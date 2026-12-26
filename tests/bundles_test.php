@@ -491,3 +491,22 @@ function test_bundle_take_stock_keeps_each_parts_price()
 
 	pg_assert_same(array('bundles.php'), $writers, 'one writer of what a set was sold with');
 }
+
+// A set's page reads the parts a sale takes: one switched off, one in the
+// Recycle Bin, never one whose product is gone. Those without an open page
+// come without their address and image, their price kept for the saving.
+function test_bundle_contents_are_what_a_sale_takes()
+{
+	$out = json_decode((string) shell_exec(escapeshellarg(PHP_BINARY) . ' ' . escapeshellarg(__DIR__ . '/helpers/bundle_contents_run.php')), true);
+	pg_assert_true(is_array($out), 'the helper answers');
+	$shown = $out['contents'][9];
+	$sold = $out['sold'][9];
+
+	pg_assert_same(array(1, 2, 3), array_map('intval', array_column($shown, 'product_id')));
+	pg_assert_same(array_column($sold, 'product_id'), array_column($shown, 'product_id'), 'the parts the sale takes');
+	pg_assert_same(array_column($sold, 'quantity'), array_column($shown, 'quantity'), 'as many of each');
+	pg_assert_same(array('on', '', ''), array_column($shown, 'address_name'));
+	pg_assert_same(array('on.jpg', '', ''), array_column($shown, 'image_name'));
+	pg_assert_same(array(100, 200, 300), array_map('intval', array_column($shown, 'price')));
+	pg_assert_same(1, $out['queries'], 'one query');
+}

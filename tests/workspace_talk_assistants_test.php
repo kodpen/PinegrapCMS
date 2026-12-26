@@ -388,7 +388,7 @@ PHP
 // the site: the rest go only where a request calls for them.
 function test_workspace_talk_assistants_context_counts_the_tools_sent()
 {
-	pg_assert_contains('ws_ai_tools_pick(ws_ai_tools(', pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/workspace/assistant_talk_told.php'));
+	pg_assert_contains('ws_ai_tools_offered($row, $state, $tools)', pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/workspace/assistant_talk_context.php'));
 }
 
 // The writing box's Context is not built where the box is not drawn: a

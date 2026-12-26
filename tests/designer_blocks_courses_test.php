@@ -62,7 +62,7 @@ function test_designer_blocks_courses_blocks_draw_sound_trees()
 
 	$hero = $got['blocks']['courses-hero'];
 	pg_assert_same(array('h1', 'h2'), $hero['headings'], 'the hero\'s h1, then the lesson\'s h2');
-	foreach (array('pg-courses-play', 'pg-courses-time', 'progress', 'progress-bar', 'ratio-16x9') as $class) {
+	foreach (array('pg-courses-play', 'pg-courses-time', 'progress', 'pg-progress-12', 'progress-bar', 'ratio-16x9') as $class) {
 		pg_assert_true(in_array($class, $hero['classes'], true), 'the hero carries ' . $class);
 	}
 	foreach (array('Browse courses', 'Watch a free lesson', 'Lesson 3 of 12', 'Up next') as $text) {
@@ -98,7 +98,7 @@ function test_designer_blocks_courses_rules_reach_the_stylesheet()
 {
 	$part = _pg_designer_block_css_parse(pg_test_designer_family_file('courses'));
 	pg_assert_same(array('pg-courses-play', 'pg-courses-time', 'pg-courses-module', 'pg-courses-enrol'), array_keys($part['rules']), 'the family\'s rules');
-	pg_assert_same(array('pg-courses-play', 'pg-courses-time'), $part['needs']['courses-hero'], 'the hero needs its play button and figures');
+	pg_assert_same(array('pg-courses-play', 'pg-courses-time', 'pg-progress-12'), $part['needs']['courses-hero'], 'the hero needs its play button, figures and bar');
 	pg_assert_same(array('pg-courses-module', 'pg-courses-time', 'pg-courses-enrol'), $part['needs']['courses-syllabus'], 'the syllabus needs its modules, figures and card');
 	$source = _pg_designer_block_css_source();
 	pg_assert_true(isset($source['rules']['pg-courses-module']), 'the block stylesheet holds the family\'s rules');

@@ -1654,6 +1654,7 @@ function pg_auto_campaign_unless_named($body, $format, array $fields, array $nam
 // due_profile_id: The one profile the campaign is made of, now: the caller has
 // already counted its schedule (pg_access_ending_mails_run()).
 // purpose: 'commercial' or 'transactional' for the profiles of that purpose alone.
+// profile_id: The one profile to make a campaign of, on its own schedule.
 // contact_id: The ID of the contact that generated the action.
 // email_address: You can pass an email address for recipient, instead of the contact above.
 // If you pass both, then the contact email address will be used.
@@ -1697,6 +1698,7 @@ function pg_auto_campaigns_write($properties)
         'order_id'                         => '',
         'due_profile_id'                   => 0,
         'purpose'                          => '',
+        'profile_id'                       => 0,
         'contact_id'                       => '',
         'email_address'                    => '',
         'fields'                           => array(),
@@ -1800,6 +1802,8 @@ function pg_auto_campaigns_write($properties)
             AND (email_campaign_profiles.action_item_id = '" . e($action_item_id) . "')
 
             " . (($due_profile_id > 0) ? "AND (email_campaign_profiles.id = '" . $due_profile_id . "')" : '') . "
+
+            " . (((int) $properties['profile_id'] > 0) ? "AND (email_campaign_profiles.id = '" . (int) $properties['profile_id'] . "')" : '') . "
 
             " . (($properties['purpose'] !== '') ? "AND (email_campaign_profiles.purpose = '" . e($properties['purpose']) . "')" : '') . "
 
@@ -3375,6 +3379,7 @@ function email($properties)
             $log .= pg_log_lang(array('string' => 'Body')) . ":\n" . $body;
         }
 
+        $log = pg_mail_failure_unnamed($log, $to, $properties);
         log_activity($log);
 
         // 'permanent' asks for the notice only when no later attempt can
@@ -3438,7 +3443,17 @@ function pg_mail_failure_body_shown($properties)
 {
     if (!is_array($properties)) return false;
     $format = isset($properties['format']) ? $properties['format'] : 'plain_text';
-    return ($format !== 'html') && empty($properties['secret']);
+    return ($format !== 'html') && empty($properties['secret']) && !isset($properties['unnamed']);
+}
+
+// The failure entry of a message whose recipient the site no longer keeps:
+// 'unnamed' => the word that stands for the address, wherever the entry or
+// the server's own answer in it has the address. Other entries stay as they
+// are. Pure.
+function pg_mail_failure_unnamed($log, $to, $properties)
+{
+    if (!is_array($properties) || !isset($properties['unnamed'])) return $log;
+    return str_ireplace(array_filter(array_map('strval', (array) $to), 'strlen'), (string) $properties['unnamed'], $log);
 }
 
 // Looks at 3 different areas of a submitted form in order to determine

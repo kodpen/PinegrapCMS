@@ -194,7 +194,7 @@ function test_workspace_flow_assist_card_waiting()
 
 	pg_assert_same('waiting', $card['state']);
 	pg_assert_same('3 proposals · 1 question', $card['pill']['label']);
-	pg_assert_same('Looked at 20 records: 3 changes wait for a yes, 16 are up to date.', $card['line']);
+	pg_assert_same('Looked at 20 records: 3 waiting for a yes, 16 up to date.', $card['line']);
 	pg_assert_same(3, count($card['rows']), 'a row a proposal, the unchanged ones in the sentence');
 	pg_assert_same(array('diff', 'apply', 'dismiss'), $card['rows'][0]['buttons']);
 	pg_assert_same(array('diff', 'dismiss'), $card['rows'][2]['buttons'], 'only what the reader may do');
@@ -453,7 +453,7 @@ function test_workspace_flow_assist_card_wiring()
 	pg_assert_contains("\$job = ((int) (\$row['assist_job_id'] ?? 0) > 0);", workspace_flow_assist_card_test_source('ws_ai_finish_fail'));
 	pg_assert_contains("'feedback'    => (\$deleted || isset(\$extra['assist'][\$id])) ? null", pg_test_function_source('ws_message_payload'), 'no Right or Wrong under a card');
 
-	pg_assert_contains("ws_assist_card_touch((int) \$job_id, in_array((string) \$kind, array('record_read', 'skipped', 'memory_read'), true));", workspace_flow_assist_card_test_source('ws_assist_log'), 'each step draws the card again');
+	pg_assert_contains("ws_assist_card_touch((int) \$job_id, in_array((string) \$kind, array('record_read', 'skipped', 'memory_read', 'looked'), true));", workspace_flow_assist_card_test_source('ws_assist_log'), 'each step draws the card again');
 	pg_assert_contains('ws_assist_card_touch((int) $job[\'id\'], true);', workspace_flow_assist_card_test_source('ws_assist_job_advance'), 'and the record taken up');
 
 	$payloads = workspace_flow_assist_card_test_source('ws_message_payloads');

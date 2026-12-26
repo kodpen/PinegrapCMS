@@ -51,6 +51,21 @@ function course_blocks_js_test_node($code)
 	return json_decode(implode("\n", $out), true);
 }
 
+// The fill gets its share, and holds open a bar its theme left without a
+// height, at 0% too; a least height the fill already has is kept.
+function test_course_blocks_js_fill_holds_the_bar_open()
+{
+	$res = course_blocks_js_test_node('function f(h, c) { var s = {style: {minHeight: h}}; C.drawFill(s, c); return [s.style.width, s.style.minHeight]; }'
+		. ' out = typeof C.drawFill !== "function" ? "missing" : ['
+		. ' f("", {done: 0, total: 2}), f("", {done: 1, total: 2}), f("20px", {done: 2, total: 2})];');
+
+	if ($res === null) {
+		return;
+	}
+
+	pg_assert_same(array(array('0%', '.75rem'), array('50%', '.75rem'), array('100%', '20px')), $res);
+}
+
 // A member whose session ended, or whose access ended, is told why the
 // press was refused: "Please try again" cannot help them.
 function test_course_blocks_js_refusal_words()

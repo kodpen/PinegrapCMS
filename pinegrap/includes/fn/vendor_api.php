@@ -195,7 +195,7 @@ function pg_vendor_api_env()
  *   stall, stall_bytes  pg_curl_run_options()' limit on a transfer that
  *            stands still (the package, whose timeout is a high ceiling)
  *   cap      bytes the body may have (default 64 KB)
- *   sink     an open file the body is written to (the package)
+ *   sink, accept  pg_curl_run_options()' (the package)
  * @return array
  */
 function pg_vendor_api_options($site, $env, $options)
@@ -239,9 +239,7 @@ function pg_vendor_api_options($site, $env, $options)
         $out['stall_bytes'] = isset($options['stall_bytes']) ? (int) $options['stall_bytes'] : 1024;
     }
 
-    if (isset($options['sink'])) {
-        $out['sink'] = $options['sink'];
-    }
+    $out += array_intersect_key($options, array('sink' => 1, 'accept' => 1));
 
     return $out;
 }

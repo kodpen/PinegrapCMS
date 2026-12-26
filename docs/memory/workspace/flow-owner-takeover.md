@@ -16,8 +16,9 @@ module: user_write
 ## What does Take over do?
 - `ws_flow_take()` (`includes/workspace/flow_takeover.php`, loaded by the action `ws_flow_take` alone). One conditional UPDATE: the owner it was read with, still gone. Of two people pressing at once one gets it; an owner who came back meanwhile keeps it. Tried on MariaDB with the row locked between the check and the write (confirmed 1, 2026-12-26).
 - The flow is paused, its anchor too; waiting starts are dropped; open runs are cancelled ("Cancelled: the flow was taken over.").
-- Kept: shares (but the new owner's own row), versions, draft, variables with their values, the web address, the home channel.
+- Kept: shares (but the new owner's own row), versions, draft, variables with their values, the home channel. The web address too: its new owner says before the flow goes live whether it is renewed or kept (`flow-web-address-after-takeover.md`).
 - A Site Log line, `workspace.flow.changed` with `taken_over`, and the bell line `flow_taken_over` for the people it is shared with.
+- Its question says that the stored values and the past runs come with the flow, and that of those runs one reads the ones started in a channel one reads.
 
 ## Why is Resume refused afterwards?
 - The version was published by the owner before: `ws_flow_resume_refusal()` answers `not_own`, and the canvas hides Resume (`resumes`). Publish checks every box with the new owner's rights and names the first one that fails.

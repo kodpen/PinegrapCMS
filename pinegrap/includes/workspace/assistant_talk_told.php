@@ -546,30 +546,38 @@ function ws_talk_read_pick($rows, $person_id, $place = '', $max = WS_TALK_READ_M
 }
 
 /**
- * The Context figure: the tokens of each kind the next request would be
- * told against the talk's limit, as a percentage. Pure.
+ * The Context figure: the tokens of each kind the next step sends against
+ * what the assistant can read, as a percentage (at least 1 once anything is
+ * told), and the conversation alone against the size at which its older
+ * turns are shortened. Pure.
  *
- * @param array $kinds     conversation, screen, tools: tokens
- * @param int   $limit
+ * @param array $kinds     conversation, screen, tools, rules: tokens
+ * @param int   $window    ws_talk_window()
  * @param int   $shortened turns told as lines
- * @return array percent, tone, tokens, limit, kinds, shortened
+ * @param int   $limit     the talk's limit, ws_talk_limit_view()
+ * @return array percent, tone, tokens, window, limit, told (the
+ *               conversation's percentage of the limit), kinds, shortened
  */
-function ws_talk_context_view($kinds, $limit, $shortened)
+function ws_talk_context_view($kinds, $window, $shortened, $limit = 0)
 {
     $kinds = array(
         'conversation' => max(0, (int) ($kinds['conversation'] ?? 0)),
         'screen'       => max(0, (int) ($kinds['screen'] ?? 0)),
         'tools'        => max(0, (int) ($kinds['tools'] ?? 0)),
+        'rules'        => max(0, (int) ($kinds['rules'] ?? 0)),
     );
     $tokens = array_sum($kinds);
-    $limit = max(1, (int) $limit);
-    $percent = min(100, (int) floor($tokens * 100 / $limit));
+    $window = max(1, (int) $window);
+    $limit = max(0, (int) $limit);
+    $percent = ($tokens > 0) ? max(1, min(100, (int) floor($tokens * 100 / $window))) : 0;
 
     return array(
         'percent'   => $percent,
         'tone'      => ($percent >= WS_TALK_CONTEXT_WARN) ? 'warning' : 'success',
         'tokens'    => $tokens,
+        'window'    => $window,
         'limit'     => $limit,
+        'told'      => ($limit > 0) ? min(100, (int) floor($kinds['conversation'] * 100 / $limit)) : 0,
         'kinds'     => $kinds,
         'shortened' => (int) $shortened > 0,
     );
@@ -1076,36 +1084,34 @@ function ws_talk_limit_set($viewer, $channel, $value)
 }
 
 /**
- * The Context figure of the talk: what the next request would be told, by
- * kind, against the limit; with Pinegrap AI also Today and This month.
+ * The Context figure of the talk: what the next step sends, by kind, against
+ * the assistant's window, and the conversation against its own limit; with
+ * Pinegrap AI also Today and This month.
  *
  * @param array $talk   the talk
  * @param array $viewer its person
  * @param int   $screen the tokens of the screen it is asked from (0 for none)
- * @return array percent, tone, tokens, limit, kinds, shortened, usage (null but with Pinegrap AI)
+ * @param bool  $sends  false: without the tools and the instructions, for
+ *                      the Studio, which counts its own
+ * @return array ws_talk_context_view(), fresh (no turn told yet), usage (null but with Pinegrap AI), cache
  */
-function ws_talk_context($talk, $viewer, $screen = 0)
+function ws_talk_context($talk, $viewer, $screen = 0, $sends = true)
 {
     $assistant = (string) ($talk['assistant'] ?? '');
     $limit = ws_talk_limit_of($talk)['limit'];
     $turns = ws_talk_told_turns($viewer, $talk);
     $told = ws_talk_told_text($turns, $limit, (int) ($talk['assistant_compact_after'] ?? 0));
-    $tools = 0;
+    $kinds = array('conversation' => $told['tokens'], 'screen' => $screen);
 
-    // The tool definitions Pinegrap AI or a model assistant is told of go
-    // with every call: those of no group and load_tools, as the rest go only
-    // where a request calls for them. Claude's are its own.
-    if (($assistant !== 'claude') && function_exists('ws_ai_tools')) {
-        $count = function () use ($talk, $viewer, $assistant) {
-            return ws_talk_tokens((string) json_encode(ws_ai_tools_pick(ws_ai_tools(array('id' => 0, 'channel_id' => (int) $talk['id'], 'requested_by' => (int) $viewer['id'], 'agent' => $assistant)), array()), JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE));
-        };
-        $model = ws_talk_model_id($assistant);
-        $agent = ($model > 0) ? ws_model_agent_row($model) : null;
-        $tools = ($model === 0) ? $count() : ($agent ? ws_model_run_as($agent, $count) : 0);
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assistant_talk_context.php');
+
+    if ($sends) {
+        $kinds += ws_talk_context_sent($talk, $viewer, $turns);
     }
 
-    $view = ws_talk_context_view(array('conversation' => $told['tokens'], 'screen' => $screen, 'tools' => $tools), $limit, $told['shortened']);
-    $view['usage'] = (($assistant === 'ai') && function_exists('pg_design_ai_usage')) ? pg_design_ai_usage() : null;
+    $view = ws_talk_context_view($kinds, ws_talk_window($assistant), $told['shortened'], $limit);
+    $view['fresh'] = !$turns;
+    $view['usage'] = ws_talk_context_usage($assistant);
     $view['cache'] = ws_talk_cache_read($talk, $turns);
 
     return $view;
@@ -1175,7 +1181,7 @@ function ws_talk_action($action, $viewer, $channel, $request)
 
     if ($action === 'ws_talk_compress') {
         $done = ws_talk_compress($viewer, $channel);
-        $text = $done['ok'] ? lang(array('string' => 'Compressed: {var:1} turns were shortened.', 'vars' => $done['shortened'])) : '';
+        $text = $done['ok'] ? (((int) $done['shortened'] === 1) ? lang('Compressed: 1 turn was shortened.') : lang(array('string' => 'Compressed: {var:1} turns were shortened.', 'vars' => $done['shortened']))) : '';
     } elseif ($action === 'ws_talk_new') {
         $done = ws_talk_new($viewer, $channel);
         $text = '';

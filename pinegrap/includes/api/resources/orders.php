@@ -767,6 +767,8 @@ function api_order_parasut_invoice_total($id) {
 
 	$own = trim((string)(isset($order['parasut_invoice_id']) ? $order['parasut_invoice_id'] : ''));
 
+	require_once(PG_FUNCTIONS_DIR . '/includes/fn/parasut.php');
+
 	if ((($own === '') || parasut_order_invoice_unsure($own)) && (parasut_order_erp_invoice($id)['state'] !== 'parasut')) {
 
 		return null;

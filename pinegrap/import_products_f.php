@@ -302,6 +302,12 @@ function pg_products_import_picture_after($product_id, $picture, $user_id)
         return false;
     }
 
+    // The main picture before it may be one a view's option was bound to.
+    if ($picture['cell'] !== '') {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_view_pictures.php');
+        pg_product_view_pictures_keep($product_id);
+    }
+
     $slots = ($picture['url'] === '') ? array() : array_merge(
         array(array('url' => $picture['url'])),
         pg_product_picture_list((array) db_values("SELECT file_name FROM products_images_xref WHERE product = '" . (int) $product_id . "'")));

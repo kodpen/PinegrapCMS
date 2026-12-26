@@ -329,7 +329,8 @@ function ws_ai_reads_unpaged()
  */
 function ws_ai_reads_scope_refusal($scope)
 {
-    $hint = function_exists('pg_agent_guide_hint') ? pg_agent_guide_hint('insufficient_scope') : null;
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/agent_guide_hints.php');
+    $hint = pg_agent_guide_hint('insufficient_scope');
 
     return 'Pinegrap AI\'s application lacks the permission ' . $scope . ', so this is not read. '
         . (is_array($hint) ? $hint['hint'] . ' ' : '')

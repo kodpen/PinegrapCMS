@@ -31,6 +31,8 @@
         return;
     }
 
+    // The frame every card that asks for a yes is drawn in.
+    var ask = window.pgAssistantAsk;
     // By card id: the card's data, its node and field, and what the person
     // did in it so far.
     var kept = {};
@@ -48,22 +50,6 @@
         if (text) {
             node.textContent = text;
         }
-
-        return node;
-    }
-
-    function icon(name) {
-        var node = el("i", "bi " + name);
-
-        node.setAttribute("aria-hidden", "true");
-
-        return node;
-    }
-
-    function button(className, text) {
-        var node = el("button", "pg-button pg-button-sm " + className, text);
-
-        node.type = "button";
 
         return node;
     }
@@ -177,11 +163,11 @@
         window.pgUI.drawer.show(dialog);
     }
 
-    // The draft as it stands: the field, the count, the switch, the foot.
+    // The draft as it stands: the field, the count, the switch, the buttons.
     function draft(state) {
         var data = state.data;
         var words = data.words;
-        var node = state.node;
+        var notes = [];
         var id = "pg_assistant_feedback_" + (seq += 1);
         var label = el("label", "visually-hidden", words.field);
         var area = el("textarea", "pg-input pg-assistant-feedback-text");
@@ -233,18 +219,7 @@
         row.appendChild(siteLabel);
         row.appendChild(site);
 
-        node.appendChild(label);
-        node.appendChild(area);
-        node.appendChild(count);
-        node.appendChild(row);
-        node.appendChild(el("p", "pg-text-meta", words.meta));
-
-        if (state.error) {
-            var trouble = el("p", "pg-text-meta fg-danger pg-assistant-card-error", state.error);
-
-            trouble.setAttribute("role", "alert");
-            node.appendChild(trouble);
-        }
+        notes.push(el("p", "pg-text-meta", words.meta));
 
         var dialog = document.getElementById("pg_feedback");
 
@@ -256,47 +231,37 @@
             mail.addEventListener("click", function () {
                 openWindow(state, dialog);
             });
-            node.appendChild(mail);
+            notes.push(mail);
         }
 
-        var foot = el("div", "pg-assistant-card-foot");
-        var go = button("pg-button-fill", words.send);
-        var away = button("pg-button-ghost pg-assistant-card-dismiss", words.dismiss);
-
-        go.disabled = state.busy;
-        go.addEventListener("click", function () {
-            send(state);
-        });
-        foot.appendChild(go);
-
-        away.disabled = state.busy;
-        away.addEventListener("click", function () {
-            dismiss(state);
-        });
-        foot.appendChild(away);
-        node.appendChild(foot);
+        return {facts: [label, area, count, row], notes: notes, buttons: [
+            {rank: "yes", text: words.send, disabled: state.busy, run: function () {
+                send(state);
+            }},
+            {rank: "no", text: words.dismiss, disabled: state.busy, run: function () {
+                dismiss(state);
+            }}
+        ]};
     }
 
     function paint(state) {
         var data = state.data;
-        var node = state.node;
-        var title = el("div", "pg-assistant-card-title");
+        var parts = (data.state === "draft") ? draft(state) : {};
 
-        node.textContent = "";
-        title.appendChild(icon("bi-chat-left-text"));
-        title.appendChild(el("span", "", data.title));
-        node.appendChild(title);
-
-        if (data.state === "draft") {
-            draft(state);
-            return;
-        }
-
-        var done = el("p", "pg-text-meta pg-assistant-card-done");
-
-        done.appendChild(icon((data.state === "sent") ? "bi-check2" : "bi-dash-circle"));
-        done.appendChild(el("span", "", data.line));
-        node.appendChild(done);
+        ask.paint(state.node, {
+            kind: "feedback",
+            id: data.id,
+            icon: "bi-chat-left-text",
+            title: data.title,
+            does: data.words.does,
+            facts: parts.facts,
+            notes: parts.notes,
+            trouble: ask.trouble(state.error),
+            buttons: parts.buttons,
+            open: data.words.open,
+            decided: (data.state === "draft") ? null : {icon: (data.state === "sent") ? "bi-check2" : "bi-dash-circle", name: data.title, text: data.line}
+        });
+        state.node.className += " pg-assistant-feedback";
     }
 
     // The caret back into the field a redraw of the talk took away.
@@ -329,7 +294,7 @@
         var held = (state.focused && state.area) ? [state.area.selectionStart, state.area.selectionEnd] : null;
 
         state.post = post;
-        state.node = el("div", "pg-card-inner pg-assistant-card pg-assistant-feedback");
+        state.node = el("div", "");
         state.node.setAttribute("role", "group");
         state.node.setAttribute("aria-label", data.title);
         paint(state);

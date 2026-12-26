@@ -18,6 +18,9 @@ module: pack
 ## What does the slip of a box closed short say?
 - "Missing from this parcel: Strawberries × 1" in a box above the lines (`pg_pack_slip_missing()`, #20422); the lines keep the units still to send. Before, the customer read two and found one. Gone once the pack is finished or the missing units are refunded.
 
+## What does it say of goods not in the shop yet?
+- "Not in this parcel: …" under a pre-order not out yet and under back-ordered pieces (`pick-pack-line-state.md`).
+
 ## Where is the button?
 - "Print Packing Slip" (`pg_pack_slip_button()`), quiet, above an open address on Pack, outside `#pack`, which the last scan empties; a printer icon on a wave's Addresses rows still in the wave. Only where the rule says yes, for who sees orders too. It opens the slip in a window of its own, as the order screen's button.
 

@@ -55,6 +55,8 @@
 
         values.forEach(function (value, index) {
             text = text.split('{' + (index + 1) + '}').join(String(value));
+            // {s1}: the English plural's ending beside the count {1}.
+            text = text.split('{s' + (index + 1) + '}').join((String(value) === '1') ? '' : 's');
         });
 
         return text;
@@ -1076,7 +1078,7 @@
             }
         }
 
-        var foot = [t('poll_voters', poll.voters)];
+        var foot = [(poll.voters === 1) ? t('poll_voters_one') : t('poll_voters', poll.voters)];
 
         if (poll.withdrawn) {
             foot.push(t('poll_taken_back'));

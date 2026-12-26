@@ -41,6 +41,8 @@ function _form_gives_load()
 		function pg_folder_binned($folder_id) { return false; }
 		function pg_folder_private_access($folder_id, $user_id, $role) { return array("access" => $GLOBALS["_gives"]["access"]); }
 		function pg_consent_log_ready() { return true; }
+		function pg_fs_contact_email($contact_id) { return "marie@example.fr"; }
+		function pg_privacy_person_token($email) { return "person"; }
 		function pg_log_lang($text) { return $text; }
 		function pg_volunteer_open_programme_ids($page_id) { return $GLOBALS["_gives"]["programmes"]; }
 		function log_activity($text) { $GLOBALS["_gives"]["log"][] = $text; }

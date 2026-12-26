@@ -12,7 +12,9 @@
  * membership, fail, field (the form's opt_in field: asked, value, staff),
  * refuse (a refusal this many seconds after the send), quiz_failed (the form's
  * quiz was not passed), hold (the address has used up its day),
- * twice (the button is pressed once more)>
+ * twice (the button is pressed once more, or the payment recorded once more),
+ * left (the member left the list), again (the form is sent once more),
+ * refused_unpaid (a refusal on another contact of the address before the payment)>
  *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
@@ -35,7 +37,7 @@ if (!class_exists('PDO') || !in_array('sqlite', PDO::getAvailableDrivers(), true
 	exit;
 }
 
-$pg_dd = json_decode((string) $argv[1], true) + array('door' => 'send', 'double' => 1, 'group' => 6, 'refused' => false, 'contact' => 0, 'groups' => array(), 'membership' => 0, 'fail' => 0, 'other' => false, 'field' => null, 'refuse' => 0, 'quiz_failed' => false, 'hold' => false, 'twice' => false);
+$pg_dd = json_decode((string) $argv[1], true) + array('door' => 'send', 'double' => 1, 'group' => 6, 'refused' => false, 'contact' => 0, 'groups' => array(), 'membership' => 0, 'fail' => 0, 'other' => false, 'field' => null, 'refuse' => 0, 'quiz_failed' => false, 'hold' => false, 'twice' => 0, 'left' => false, 'again' => 0, 'refused_unpaid' => false);
 $pg_dd_trace = array();
 
 $pg_dd_db = new PDO('sqlite::memory:');
@@ -46,7 +48,7 @@ $pg_dd_db->exec("CREATE TABLE contacts (id INTEGER PRIMARY KEY, email_address TE
 	INSERT INTO contact_groups (id, name, email_subscription) VALUES (5, 'Guests', 0), (6, 'News', 1);
 	CREATE TABLE contacts_contact_groups_xref (contact_id INTEGER, contact_group_id INTEGER);
 	CREATE TABLE opt_in (contact_id INTEGER, contact_group_id INTEGER, opt_in INTEGER);
-	CREATE TABLE consent_log (id INTEGER PRIMARY KEY, contact_id INTEGER, channel TEXT, purpose TEXT, status TEXT, created_at INTEGER);
+	CREATE TABLE consent_log (id INTEGER PRIMARY KEY, contact_id INTEGER, person_token TEXT DEFAULT '', channel TEXT, purpose TEXT, status TEXT, created_at INTEGER);
 	CREATE TABLE user (user_id INTEGER, user_contact INTEGER, user_home TEXT);
 	CREATE TABLE forms (id INTEGER PRIMARY KEY, contact_id INTEGER DEFAULT 0, gives_waiting TEXT);
 	CREATE TABLE form_fields (id INTEGER, page_id INTEGER, type TEXT, multiple INTEGER, contact_field TEXT, office_use_only INTEGER, sort_order INTEGER);
@@ -130,13 +132,17 @@ function pg_sms_contact_countries($contact) { return array(); }
 function pg_consent_sms_number_known($number, $country) { return false; }
 function pg_consent_sms_answers($asked, $known, $value) { return array(); }
 function pg_consent_log_ready() { return true; }
-function pg_privacy_person_token($email) { return ''; }
+function pg_privacy_person_token($email) { return ($email === '') ? '' : 'person ' . $email; }
 
 // What is announced, logged and mailed, in its order; the join with the
-// opt-in a commercial welcome mail would read.
+// opt-in and the list's row a commercial welcome mail would read.
 function dd_trace($what) { global $pg_dd_trace; $pg_dd_trace[] = $what; }
 function pg_announce_contact_created($contact_id, $email = null, $held = false) { dd_trace('created'); }
-function pg_announce_contact_group_members($group_id, $added) { dd_trace('joined ' . $group_id . ' at ' . (int) db_value("SELECT opt_in FROM contacts WHERE id = '" . (int) $added[0] . "'")); }
+function pg_announce_contact_group_members($group_id, $added)
+{
+	$left = db_value("SELECT COUNT(*) FROM opt_in WHERE (contact_id = '" . (int) $added[0] . "') AND (contact_group_id = '" . (int) $group_id . "') AND (opt_in = 0)");
+	dd_trace('joined ' . $group_id . ' at ' . (int) db_value("SELECT opt_in FROM contacts WHERE id = '" . (int) $added[0] . "'") . ($left ? ', left' : ''));
+}
 function pg_fs_hold_submission($form_id, $contact_id, $group_id, $by_staff = false) { global $pg_dd_link; $pg_dd_link = array((int) $contact_id, (int) $group_id); dd_trace('link'); return ''; }
 function pg_form_join_mail_make_up($contact_id, $group_id, $joined) { global $pg_dd_out; $pg_dd_out['made_up'][] = array($group_id, $joined); return 0; }
 function pg_consent_log_record($event)
@@ -198,6 +204,10 @@ if ($pg_dd['contact']) {
 	db("INSERT INTO contacts (id, email_address, opt_in) VALUES (71, 'ada@example.com', " . (int) ($pg_dd['holds'] ?? 0) . ")");
 }
 
+if ($pg_dd['left']) {
+	db("INSERT INTO opt_in (contact_id, contact_group_id, opt_in) VALUES (71, 6, 0)");
+}
+
 // The form's opt-in field, as custom_form.php hands it on.
 $pg_dd_field = array('sql' => '', 'asked' => false, 'waits' => false);
 
@@ -217,7 +227,7 @@ if ($pg_dd['quiz_failed'] || $pg_dd['hold']) {
 
 if ($pg_dd['door'] === 'staff') {
 	$pg_dd_contact = pg_submission_customer_tie(4, 31, 'AB12', true, 1, array('contact_id' => 0, 'address' => 'ada@example.com', 'groups' => $pg_dd['groups']));
-} else {
+} else do {
 	$pg_dd_gives = pg_form_gives(array(
 		'page_id' => 4, 'form_id' => 31, 'reference_code' => 'AB12', 'complete' => true, 'quiz_need' => 0,
 		'contact_group_id' => $pg_dd['group'], 'double_opt_in' => $pg_dd['double'],
@@ -230,12 +240,19 @@ if ($pg_dd['door'] === 'staff') {
 		'existing_user_found' => false, 'contact_groups' => $pg_dd['groups'], 'address_over' => $pg_dd['hold'], 'own_contact' => (bool) $pg_dd['contact'],
 	), array('sql' => "email_address = 'ada@example.com', " . $pg_dd_field['sql'], 'opt_in_asked' => $pg_dd_field['asked'], 'opt_in_waits' => $pg_dd_field['waits'], 'sms_opt_in_asked' => false, 'sms_opt_in' => ''));
 	$pg_dd_contact = (int) $pg_dd_gives['contact_id'];
-}
+} while ($pg_dd['again']-- > 0);
 
 $pg_dd_out = array('sent' => dd_contact($pg_dd_contact));
 
 if ($pg_dd['door'] === 'fee') {
-	pg_form_gives_paid(array('id' => 31, 'page_id' => 4, 'reference_code' => 'AB12', 'user_id' => 0, 'contact_id' => $pg_dd_contact));
+	if ($pg_dd['refused_unpaid']) {
+		db("INSERT INTO consent_log (contact_id, person_token, channel, purpose, status, created_at) VALUES (70, 'person ada@example.com', 'email', 'marketing', 'refused', " . (time() + 60) . ")");
+	}
+
+	do {
+		pg_form_gives_paid(array('id' => 31, 'page_id' => 4, 'reference_code' => 'AB12', 'user_id' => 0, 'contact_id' => $pg_dd_contact));
+	} while ($pg_dd['twice']-- > 0);
+
 	$pg_dd_out['paid'] = dd_contact($pg_dd_contact);
 }
 
@@ -254,7 +271,7 @@ if (!empty($pg_dd_link)) {
 		$pg_dd_out['press'][] = pg_fs_confirm($pg_dd_link[0], $pg_dd_link[1], 'ada@example.com');
 	} while ((end($pg_dd_out['press']) === false) && (count($pg_dd_out['press']) < 3));
 
-	if ($pg_dd['twice']) {
+	if ($pg_dd['twice'] > 0) {
 		$pg_dd_trace[] = 'again';
 		pg_fs_confirm($pg_dd_link[0], $pg_dd_link[1], 'ada@example.com');
 	}

@@ -18,7 +18,9 @@ if (!defined('PG_FUNCTIONS_DIR')) {
 }
 
 /**
- * A text with numbered holes the script fills: {1}, {2}.
+ * A text with numbered holes the script fills: {1}, {2}. {suffix:N} is the
+ * English plural's ending of the count in hole N: it becomes {sN}, which the
+ * script empties when that count is 1.
  *
  * @param string $string the English text with {var:N}
  * @param int    $holes
@@ -27,12 +29,14 @@ if (!defined('PG_FUNCTIONS_DIR')) {
 function ws_js_template($string, $holes)
 {
     $vars = array();
+    $suffixes = array();
 
     for ($i = 1; $i <= $holes; $i++) {
         $vars[] = '{' . $i . '}';
+        $suffixes[] = '{s' . $i . '}';
     }
 
-    return lang(array('string' => $string, 'vars' => (count($vars) === 1) ? $vars[0] : $vars));
+    return lang(array('string' => $string, 'vars' => (count($vars) === 1) ? $vars[0] : $vars, 'suffix' => $suffixes));
 }
 
 /**
@@ -57,7 +61,7 @@ function ws_js_strings()
         'apl_fold'               => lang('Fold the lines'),
         'apl_folded'             => lang('Fold application lines'),
         'apl_hidden'             => lang('Hide application lines'),
-        'apl_more'               => ws_js_template('+{var:1} lines', 1),
+        'apl_more'               => ws_js_template('+{var:1} line{suffix:1}', 1),
         'apl_one'                => lang('1 application line'),
         'all_departments'        => lang('All departments'),
         'all_items_done'         => lang('Every item is done.'),
@@ -74,7 +78,7 @@ function ws_js_strings()
         'audit_confirm'          => ws_js_template('Open #{var:1} for inspection? A line saying you opened it is written into the channel and the log.', 1),
         'audit_help'             => lang('Private channels you are not a member of. Opening one leaves a line in the channel and in the log, so the members know.'),
         'audit_readonly'         => lang('Opened for inspection: reading only.'),
-        'audit_row'              => ws_js_template('Owner: {var:1} · {var:2} members', 2),
+        'audit_row'              => ws_js_template('Owner: {var:1} · {var:2} member{suffix:2}', 2),
         'away'                   => lang('Away'),
         'board_empty'            => lang('Nobody to show. Add people to the team in the user settings.'),
         'bar_clear'              => lang('Clear'),
@@ -228,13 +232,14 @@ function ws_js_strings()
         'legend_over'            => lang('Over the day'),
         'lighter_people'         => lang('Lighter that week:'),
         'list_hidden'            => lang('This list is in a channel you cannot open; it still counts towards the progress.'),
-        'list_link_info'         => ws_js_template('The checklist in the channel becomes this task\'s list ({var:1} items). Ticked in the channel or here, the progress of the task follows.', 1),
+        'list_link_info'         => ws_js_template('The checklist in the channel becomes this task\'s list ({var:1} item{suffix:1}). Ticked in the channel or here, the progress of the task follows.', 1),
         'list_task_title'        => lang('Checklist'),
         'list_to_task'           => lang('Make the list a task'),
         'loading'                => lang('Loading…'),
         'script_missing'         => lang('A script of this screen did not load. Reload the page.'),
         'make_private'           => lang('Make it private'),
         'make_private_confirm'   => ws_js_template('Make this channel private? Its {var:1} members keep it; the rest of the team stops seeing it, what was written in it and the notes shared only here. Claude reads a private channel only if it is let in.', 1),
+        'make_private_confirm_one' => lang('Make this channel private? Its 1 member keeps it; the rest of the team stops seeing it, what was written in it and the notes shared only here. Claude reads a private channel only if it is let in.'),
         'make_public'            => lang('Open it to everyone'),
         'make_public_confirm'    => lang('Open this channel to the whole team? Everything written in it so far becomes readable by everyone. Staff can make it private again, but what was read stays read.'),
         'mark_all_read'          => lang('Mark everything read'),
@@ -405,8 +410,8 @@ function ws_js_strings()
         'note'                   => lang('Note'),
         'note_placeholder'       => lang('Write a note… @ mentions someone, # tags a record'),
         'notes'                  => lang('Notes'),
-        'notes_count'            => ws_js_template('{var:1} notes', 1),
-        'files_count'            => ws_js_template('{var:1} files', 1),
+        'notes_count'            => ws_js_template('{var:1} note{suffix:1}', 1),
+        'files_count'            => ws_js_template('{var:1} file{suffix:1}', 1),
         'nothing_found'          => lang('Nothing found.'),
         'notify_all'             => lang('Tell me about every message'),
         'notify_mentions'        => lang('Only when I am mentioned'),
@@ -469,6 +474,7 @@ function ws_js_strings()
         'aq_title'               => lang('Agent question'),
         'aq_waiting'             => lang('Not answered yet'),
         'poll_voters'            => ws_js_template('{var:1} people voted', 1),
+        'poll_voters_one' => lang('1 person voted'),
         'poll_withdraw'          => lang('Take back my vote'),
         // The poll box's option parts, take back and ask again.
         'poll_again_help'        => lang('The new poll goes to the end of the channel. This one is taken back if it is still open.'),
@@ -505,14 +511,14 @@ function ws_js_strings()
         'presence_away'          => lang('Away'),
         'presence_offline'       => lang('Offline'),
         'presence_online'        => lang('Online'),
-        'head_members'           => ws_js_template('{var:1} members', 1),
+        'head_members'           => ws_js_template('{var:1} member{suffix:1}', 1),
         'head_online'            => ws_js_template('{var:1} online', 1),
         'preview_keys'           => lang('Enter: create · Esc: cancel'),
         'previous'               => lang('Earlier days'),
         'priority'               => lang('Task priority'),
         'private_channels_audit' => lang('Private channels'),
         'progress'               => lang('Progress'),
-        'progress_text'          => ws_js_template('{var:1} of {var:2} items · {var:3}%', 3),
+        'progress_text'          => ws_js_template('{var:1} of {var:2} item{suffix:2} · {var:3}%', 3),
         'react_with'             => ws_js_template('React with {var:1}', 1),
         'reacted_by'             => ws_js_template('{var:1} reacted with {var:2}', 2),
         'remove'                 => lang('Remove'),
@@ -573,11 +579,11 @@ function ws_js_strings()
         'task_made_by_people'    => lang('Made by people'),
         'task_made_by_apps'      => lang('Made by agents'),
         'task_status_filter'     => lang('Task status'),
-        'tab_decisions_count'    => ws_js_template('{var:1} decisions and notes', 1),
-        'tab_tasks_count'        => ws_js_template('{var:1} open tasks', 1),
+        'tab_decisions_count'    => ws_js_template('Decisions and notes: {var:1}', 1),
+        'tab_tasks_count'        => ws_js_template('{var:1} open task{suffix:1}', 1),
         'tab_summary_written'    => lang('The summary is written'),
         'table_column'           => ws_js_template('Column {var:1}', 1),
-        'table_size'             => ws_js_template('{var:1} columns × {var:2} rows', 2),
+        'table_size'             => ws_js_template('{var:1} column{suffix:1} × {var:2} row{suffix:2}', 2),
         'tag_record'             => lang('Tag a record'),
         'task'                   => lang('Task'),
         'task_card_thread_note'  => lang('Posted in the channel it is made from, the card shows in this discussion too.'),
@@ -624,7 +630,7 @@ function ws_js_strings()
         'hash_key_narrow'        => lang('to narrow to the kind'),
         'hash_key_close'         => lang('to close'),
         'busiest_channels'       => lang('Busiest channels'),
-        'busiest_day'            => ws_js_template('Busiest day: {var:1} ({var:2} tasks, {var:3} messages)', 3),
+        'busiest_day'            => ws_js_template('Busiest day: {var:1} ({var:2} task{suffix:2}, {var:3} message{suffix:3})', 3),
         'channel_opened_by'      => ws_js_template('#{var:1} opened by {var:2}', 2),
         'chat_unavailable'       => lang('The chat is not available on this screen.'),
         'copied'                 => lang('Copied.'),
@@ -640,7 +646,7 @@ function ws_js_strings()
         'task_bin_view'          => lang('Deleted tasks'),
         'task_bin_empty'         => lang('No deleted tasks.'),
         'task_bin_by'            => ws_js_template('Deleted by {var:1}, {var:2}', 2),
-        'task_bin_left'          => ws_js_template('{var:1} days left', 1),
+        'task_bin_left'          => ws_js_template('{var:1} day{suffix:1} left', 1),
         'task_purge'             => lang('Delete for good'),
         'task_purge_ask'         => lang('Delete this task for good?'),
         'task_purge_note'        => lang('It cannot be brought back.'),
@@ -674,8 +680,8 @@ function ws_js_strings()
         'hl_mine_select_all'     => lang('Select all'),
         'hl_mine_pick'           => lang('Select this highlight'),
         'hl_mine_remove'         => ws_js_template('Remove ({var:1})', 1),
-        'hl_mine_confirm'        => ws_js_template('Remove {var:1} highlights? The ones everyone sees disappear for everyone.', 1),
-        'hl_mine_removed'        => ws_js_template('{var:1} highlights removed.', 1),
+        'hl_mine_confirm'        => ws_js_template('Remove {var:1} highlight{suffix:1}? The ones everyone sees disappear for everyone.', 1),
+        'hl_mine_removed'        => ws_js_template('{var:1} highlight{suffix:1} removed.', 1),
         'hl_mine_kept'           => ws_js_template('{var:1} could not be removed: you can no longer react in that conversation.', 1),
         'hl_mine_empty'          => lang('No highlights yet. Select text in a message and press Highlight.'),
         'hl_mine_none_here'      => lang('No highlights in this list.'),
@@ -727,7 +733,7 @@ function ws_js_strings()
         'least_tasks'            => lang('Least work'),
         'mark_leave_day'         => lang('Mark the day as leave'),
         'mark_waiting'           => lang('Mark as waiting'),
-        'messages_count'         => ws_js_template('{var:1} messages', 1),
+        'messages_count'         => ws_js_template('{var:1} message{suffix:1}', 1),
         'month_in_figures'       => lang('The month in figures'),
         // The bar's button that folds the Work Calendar's side column.
         'cal_figures'            => lang('Figures'),
@@ -765,7 +771,7 @@ function ws_js_strings()
         'record_workspace'       => lang('Where else it came up'),
         'show_day'               => lang('Show the day'),
         'start_work'             => lang('Start work'),
-        'task_count'             => ws_js_template('{var:1} tasks', 1),
+        'task_count'             => ws_js_template('{var:1} task{suffix:1}', 1),
         'task_span'              => ws_js_template('From {var:1} to {var:2}', 2),
         'jump_to_end'            => lang('Go to the newest message'),
         'all_priorities'         => lang('All priorities'),
@@ -795,24 +801,25 @@ function ws_js_strings()
         'edited_at'              => ws_js_template('Edited {var:1}', 1),
         'channel_settings'       => lang('Channel settings'),
         'channel_manage_denied'  => lang('Only the owner of the channel can change it.'),
-        'jump_new_count'         => ws_js_template('{var:1} new messages below', 1),
+        'jump_new_count'         => ws_js_template('{var:1} new message{suffix:1} below', 1),
         'their_board'            => lang('Their week on the board'),
         'edit_user'              => lang('Edit the user'),
         'edit_user_title'        => ws_js_template('Open the account of {var:1}', 1),
         'their_calendar'         => lang('Their month'),
         'this_month'             => lang('This month'),
         'unassigned_count'       => ws_js_template('{var:1} tasks have nobody on them.', 1),
+        'unassigned_count_one' => lang('1 task has nobody on it.'),
         'unpin'                  => lang('Unpin'),
         'unpinned_done'          => lang('Unpinned.'),
         'uploading_count'        => ws_js_template('Uploading {var:1} of {var:2}…', 2),
         // A message whose file was deleted for good.
         'file_gone'              => lang('This file was deleted.'),
         // Files sent together (ws_file_groups.php).
-        'group_files'            => ws_js_template('{var:1} files', 1),
-        'group_more_files'       => ws_js_template('{var:1} more files', 1),
+        'group_files'            => ws_js_template('{var:1} file{suffix:1}', 1),
+        'group_more_files'       => ws_js_template('{var:1} more file{suffix:1}', 1),
         'group_file_delete'      => lang('Delete this file'),
         'group_file_delete_confirm' => ws_js_template('Delete {var:1}? It is taken out of the message alone.', 1),
-        'group_delete_confirm'   => ws_js_template('Delete this message and its {var:1} files?', 1),
+        'group_delete_confirm'   => ws_js_template('Delete this message and its {var:1} file{suffix:1}?', 1),
         'videos'                 => lang('Videos'),
         // A video's frame in a message, a group and the Files tab (video_frame.php).
         'video_play'             => ws_js_template('Play {var:1}', 1),
@@ -873,12 +880,12 @@ function ws_editor_js_strings()
         'align_center'              => lang('Align center'),
         'align_left'                => lang('Align left'),
         'align_right'               => lang('Align right'),
-        'block_checklist'           => ws_js_template('Checklist · {var:1} items', 1),
-        'block_code'                => ws_js_template('Code · {var:1} lines', 1),
+        'block_checklist'           => ws_js_template('Checklist · {var:1} item{suffix:1}', 1),
+        'block_code'                => ws_js_template('Code · {var:1} line{suffix:1}', 1),
         'block_edit'                => lang('Click to edit'),
         'block_remove'              => lang('Remove from the message'),
         'block_remove_note'         => lang('Remove from the note'),
-        'block_table'               => ws_js_template('Table · {var:1} columns, {var:2} rows', 2),
+        'block_table'               => ws_js_template('Table · {var:1} column{suffix:1}, {var:2} row{suffix:2}', 2),
         'checklist_count'           => ws_js_template('{var:1} list items', 1),
         'checklist_count_one'       => ws_js_template('{var:1} list item', 1),
         'checklist_hint'            => lang('Enter starts the next item; Backspace on an empty item removes it.'),
@@ -940,8 +947,8 @@ function ws_editor_js_strings()
         // line under the grid, the menus of a column's letter and a row's
         // number.
         'table_untitled'            => lang('Untitled table'),
-        'table_size'                => ws_js_template('{var:1} columns × {var:2} rows', 2),
-        'table_size_one_column'     => ws_js_template('{var:1} column × {var:2} rows', 2),
+        'table_size'                => ws_js_template('{var:1} column{suffix:1} × {var:2} row{suffix:2}', 2),
+        'table_size_one_column'     => ws_js_template('{var:1} column × {var:2} row{suffix:2}', 2),
         'table_tools'               => lang('Table tools'),
         'table_alignment'           => lang('Alignment'),
         'table_status'              => ws_js_template('Choose a cell and type; Enter keeps it, Esc takes it back, Tab goes to the next cell. · To add, delete, move or align, click a row\'s number or a column\'s letter. · A cell that starts with = is worked out: =B2*C2, =SUM(D2:D5), IF; the names of the calculations in the same text work too (=B2*Rate). · The header is row 1. At most {var:1} columns, {var:2} rows.', 2),
@@ -1032,8 +1039,8 @@ function ws_editor_js_strings()
         'slash_inserts'             => lang('Insert into the note'),
         // The composer's length meter near WS_MESSAGE_MAX, spoken to screen
         // readers, and the server's own refusal past it.
-        'meter_near'                => ws_js_template('{var:1} characters left', 1),
-        'meter_over'                => ws_js_template('{var:1} characters over the limit of {var:2}', 2),
+        'meter_near'                => ws_js_template('{var:1} character{suffix:1} left', 1),
+        'meter_over'                => ws_js_template('{var:1} character{suffix:1} over the limit of {var:2}', 2),
         'msg_too_long'              => ws_js_template('A message can be at most {var:1} characters long.', 1),
         // The composer's "Rewrite with AI" (the ai_write panel action).
         'tool_ai_rewrite'           => lang('Rewrite with AI'),

@@ -61,7 +61,7 @@ function test_workspace_rounder_head_name_over_members_line()
 
 	$strings = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/workspace/screen.php');
 
-	pg_assert_contains("'head_members'           => ws_js_template('{var:1} members', 1),", $strings, 'the words reach the script translated');
+	pg_assert_contains("'head_members'           => ws_js_template('{var:1} member{suffix:1}', 1),", $strings, 'the words reach the script translated');
 	pg_assert_contains("'head_online'            => ws_js_template('{var:1} online', 1),", $strings);
 
 	$css = workspace_rounder_head_css();

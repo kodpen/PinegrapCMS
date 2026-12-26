@@ -160,6 +160,8 @@ function test_what_names_a_resources_function_loads_it_first()
 		// request is a design's (ws_design_ai()).
 		'includes/workspace/ai.php ws_ai_save()',
 		'includes/workspace/ai_files.php ws_ai_file_parts_flush()',
+		// The room of the context window is said where the Studio's files are.
+		'includes/workspace/assistant_talk_told.php ws_talk_context()',
 	);
 	// A route loads its file by the name in the list, with nothing beside it.
 	$alone = array();
