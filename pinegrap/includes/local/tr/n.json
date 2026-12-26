@@ -3930,6 +3930,7 @@
     "Not served": "Yayında değil",
     "Not served yet; its address is {var:1}": "Henüz sunulmuyor; adresi {var:1}",
     "Not set": "Ayarlanmamış",
+    "Not set against any document": "Hiçbir belgeye sayılmayan tutar",
     "Not set up": "Kurulmadı",
     "Not set up: no message is sent": "Kurulmadı: hiçbir mesaj gönderilmez",
     "Not set yet": "Henüz ayarlanmadı",

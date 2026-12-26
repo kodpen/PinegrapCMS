@@ -864,6 +864,8 @@ function erp_audit_mail_sentence_keys()
         'ERP invoice {var:1} was e-mailed to {var:2} through the API.' => array('type' => 'invoice', 'name' => 1, 'address' => 2),
         'erp quote {var:1} was e-mailed to {var:2}' => array('type' => 'quote', 'name' => 1, 'address' => 2),
         'ERP quote {var:1} was e-mailed to {var:2} through the API.' => array('type' => 'quote', 'name' => 1, 'address' => 2),
+        'erp receipt {var:1} was e-mailed to {var:2}' => array('type' => 'receipt', 'name' => 1, 'address' => 2),
+        'erp payment {var:1} was e-mailed to {var:2}' => array('type' => 'receipt', 'name' => 1, 'address' => 2),
         'erp purchase order {var:1} was e-mailed to {var:2}' => array('type' => 'purchase_order', 'name' => 1, 'address' => 2),
         'ERP purchase order {var:1} was e-mailed to {var:2} through the API.' => array('type' => 'purchase_order', 'name' => 1, 'address' => 2),
     );
@@ -1335,21 +1337,23 @@ function erp_audit_erase_mail_lines(array $account_ids, array $titles, $token, a
     }
 
     // A purchase invoice carries the supplier's own number and is never
-    // e-mailed.
+    // e-mailed. A receipt from before the numbers is named by its id.
     foreach (array(
         'invoice' => array('erp_invoices', " AND direction = 'sales'"),
         'quote' => array('erp_quotes', ''),
         'purchase_order' => array('erp_purchase_orders', ''),
+        'receipt' => array('erp_cash_transactions', " AND doc_type IN ('collection', 'payment')"),
     ) as $type => $source) {
         if (($in === '') || !pg_schema_has($source[0], 'account_id')) {
             continue;
         }
 
-        $numbers = array_values(array_unique(array_filter(array_map('strval', (array) db_values("SELECT full_number FROM " . $source[0] . " WHERE account_id IN (" . $in . ")" . $source[1])), 'strlen')));
+        $number = ($type !== 'receipt') ? 'full_number' : (erp_receipt_numbers_ready() ? "IF(full_number = '', CONCAT('#', id), full_number)" : "CONCAT('#', id)");
+        $numbers = array_values(array_unique(array_filter(array_map('strval', (array) db_values("SELECT " . $number . " FROM " . $source[0] . " WHERE account_id IN (" . $in . ")" . $source[1])), 'strlen')));
         $others = array();
 
         foreach (array_chunk($numbers, 200) as $chunk) {
-            $others = array_merge($others, (array) db_values("SELECT full_number FROM " . $source[0] . " WHERE full_number IN ('" . implode("', '", array_map('escape', $chunk)) . "') AND COALESCE(account_id, 0) NOT IN (" . $in . ")" . $source[1]));
+            $others = array_merge($others, (array) db_values("SELECT " . $number . " FROM " . $source[0] . " WHERE " . $number . " IN ('" . implode("', '", array_map('escape', $chunk)) . "') AND COALESCE(account_id, 0) NOT IN (" . $in . ")" . $source[1]));
         }
 
         $others = array_map('mb_strtolower', array_map('strval', $others));

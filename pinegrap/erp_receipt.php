@@ -25,6 +25,7 @@ if (!validate_erp_access($user, 'cash')) {
 }
 
 require_once(PG_FUNCTIONS_DIR . '/includes/erp/bootstrap.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/erp/receipt_paper_screen.php');
 include_once('liveform.class.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/form_saved_once.php');
 $liveform = new liveform('erp_receipt');
@@ -68,6 +69,11 @@ if ($_POST) {
     pg_request_single_values(array('erp_action', 'reason', 'settlement_id', 'invoice_id', 'over_allocated'));
 
     $action = (string) ($_POST['erp_action'] ?? '');
+
+    if ($action === 'mail') {
+        erp_receipt_mail_posted($receipt, $user);
+        go($self_url . '#erp-mail');
+    }
 
     if ($action === 'cancel') {
         // A second cancel (two tabs, a resent form) is refused in the
@@ -686,6 +692,12 @@ if (defined('WORKSPACE_ENABLED') && WORKSPACE_ENABLED) {
     $output_workspace_button = ws_record_button($user, 'receipt', (int) $cash_id, $receipt_name);
 }
 
+// Print and E-mail: the paper the other side holds.
+$paper = erp_receipt_paper($cash_id);
+$paper_letters = erp_receipt_paper_letters($paper);
+$mail_card = erp_receipt_mail_card($paper, $user, $readonly, get_token_field() . '<input type="hidden" name="id" value="' . $cash_id . '" />' . $send_to_field, $paper_letters);
+$output_toolbar = erp_receipt_toolbar($paper, $mail_card['can_mail'], $output_workspace_button);
+
 // The record this screen shows, named to the top bar's "Ask the assistant".
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/assistant_panel.php');
 pg_assistant_panel_subject('receipt', $cash_id);
@@ -710,7 +722,8 @@ pg_page_shell([
             ' . $liveform->output_errors() . '
             ' . $liveform->get_warnings() . '
             ' . $liveform->output_notices() . '
-            ' . (($output_workspace_button !== '') ? '<nav id="button_bar" class="pg-toolbar navigation" aria-label="' . lang('Button Bar') . '">' . $output_workspace_button . '</nav>' : '') . '
+            ' . erp_pdf_letters_notice($paper_letters, $receipt_name, 'get_erp_receipt_pdf.php?id=' . $cash_id) . '
+            ' . $output_toolbar . '
         </div>
 
         <!-- The work column: what the money closed and what is left to allocate. -->
@@ -719,6 +732,7 @@ pg_page_shell([
             ' . $output_allocations . '
             ' . $output_allocate . '
             ' . $output_cheque_note . '
+            ' . $mail_card['html'] . '
         </div>
 
         <!--

@@ -3798,6 +3798,7 @@
     "Not served": "No servido",
     "Not served yet; its address is {var:1}": "Aún no servido; su dirección es {var:1}",
     "Not set": "No definido",
+    "Not set against any document": "Sin aplicar a ningún documento",
     "Not set up": "Sin configurar",
     "Not set up: no message is sent": "Sin configurar: no se envía ningún mensaje",
     "Not set yet": "Aún no definido",

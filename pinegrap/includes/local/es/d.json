@@ -1449,6 +1449,7 @@
     "Document Templates": "Plantillas de documentos",
     "Document Type": "Tipo de documento",
     "Document changed since it was signed": "El documento ha cambiado desde que se firmó",
+    "Document date": "Fecha del documento",
     "Document fingerprint (SHA-256)": "Huella del documento (SHA-256)",
     "Document head": "Cabecera del documento",
     "Document language": "Idioma de los documentos",
