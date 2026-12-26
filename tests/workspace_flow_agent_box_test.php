@@ -164,7 +164,7 @@ function test_workspace_flow_agent_box_wiring()
 	pg_assert_false(strpos($ask, 'ws_message_ask_assistants(') !== false, 'no other assistant is asked');
 	pg_assert_contains("status = 'waiting'", $ask);
 	pg_assert_contains("AND status = 'running'", $ask, 'a conditional write');
-	pg_assert_contains('ws_step_agent_ask($step, $owner, $action, $routed)', workspace_flow_agent_box_test_source('ws_step_run'));
+	pg_assert_contains('ws_step_agent_ask($step, $owner, $action)', workspace_flow_agent_box_test_source('ws_step_run'));
 	pg_assert_contains('ws_step_agent_recheck($step)', workspace_flow_agent_box_test_source('ws_flow_step_recheck'));
 
 	foreach (array('ws_api_agent_request_answer', 'ws_api_agent_request_fail', 'ws_ai_deliver', 'ws_ai_finish_fail') as $function) {
