@@ -79,11 +79,13 @@ function test_count($result) { return count($result); }
 function test_affected() { return test_rows::$affected; }
 function pg_ap_remote_actor($actor) { return array('inbox' => $actor . '/inbox', 'shared_inbox' => '', 'name' => 'x', 'avatar' => ''); }
 function pg_page_cache_mark_dirty() {}
+function pg_schema_has($table, $column = null) { return $table === 'comments'; }
 function pg_comment_likes_forget_ids($ids) {}
 function pg_notification_delete_for_record($column, $ids) {}
 function pg_comments_settings($page) { return array('enabled' => true, 'require_login' => false, 'allow_new' => true, 'auto_publish' => true); }
 function pg_comments_allow_new($page_id, $item_type, $item_id, $allow) { return $allow; }
 function pg_comment_own_save($edit, $text) { return db_q('UPDATE comments SET message = ? WHERE id = ?', array($text, $edit['comment']['id'])); }
+function db_values($sql) { return array_map('current', iterator_to_array(db_q($sql))); }
 function e($value) { return str_replace("'", "''", (string) $value); }
 
 foreach (array('activitypub.php', 'activitypub_outbox.php', 'activitypub_inbox.php', 'activitypub_moderation.php', 'activitypub_comments.php') as $file) {
@@ -94,7 +96,7 @@ foreach (array('activitypub.php', 'activitypub_outbox.php', 'activitypub_inbox.p
 }
 
 // The export's condition and the erasure's own way for these comments.
-foreach (array('privacy_export.php' => array('pg_privacy_normalize_actor', '_pg_privacy_export_in'), 'privacy.php' => array('_pg_privacy_erase_apply_remote_comments')) as $file => $names) {
+foreach (array('privacy_export.php' => array('pg_privacy_normalize_actor', '_pg_privacy_export_in', '_pg_privacy_export_ids'), 'privacy.php' => array('pg_privacy_fediverse_lists', 'pg_privacy_fediverse_ids', '_pg_privacy_erase_apply_remote_comments')) as $file => $names) {
 	$source = str_replace("\r", '', (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/' . $file));
 
 	foreach ($names as $name) {
