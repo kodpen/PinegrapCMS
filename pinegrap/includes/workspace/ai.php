@@ -1888,6 +1888,12 @@ function ws_ai_step($row)
         }, $kept),
     );
 
+    // What a model assistant's API wants back with the tools' answers
+    // (ws_model_responses_items()).
+    if (!empty($response['items'])) {
+        $state['messages'][count($state['messages']) - 1]['model_items'] = $response['items'];
+    }
+
     // A tool that makes something and answered with an error in this turn
     // holds the answer of the same turn back (ws_ai_holds_answer()): the
     // model has not seen what went wrong, and its words would describe a
