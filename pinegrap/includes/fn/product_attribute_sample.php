@@ -66,6 +66,21 @@ function pg_product_attribute_sample($kind, $option, $unit = '')
 }
 
 /**
+ * An option's color or picture to stand before its words, which say its name:
+ * '' for an option drawn as anything else.
+ *
+ * @param string $kind
+ * @param array  $option label, color, color2, image_name
+ * @return string HTML
+ */
+function pg_product_attribute_dot($kind, $option)
+{
+    return in_array(pg_product_attribute_option_drawn($kind, $option), array(PG_ATTRIBUTE_KIND_COLOR, PG_ATTRIBUTE_KIND_SWATCH), true)
+        ? '<span class="flex-shrink-0" aria-hidden="true">' . pg_product_attribute_sample($kind, $option) . '</span>'
+        : '';
+}
+
+/**
  * The first options of an attribute, then how many more there are ("+N",
  * their labels its tooltip and kept in the text a list is searched by).
  *

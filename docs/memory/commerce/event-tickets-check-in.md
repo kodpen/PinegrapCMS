@@ -9,11 +9,12 @@ module: event_check_in
 - No menu entry; Edit Event links to it. `?pick=` keeps the choice.
 
 ## Who may use it?
-- No new right (architect, message 6554). An event's ticket: role < 3, or `manage_calendars` and `validate_calendar_event_access()` on its event. A product's ticket: role < 3 or `manage_ecommerce` (`pg_check_in_allowed()`). (confirmed 1, 2026-12-25)
+- No new right (architect, message 6554). An event's ticket: role < 3, or `manage_calendars` and `validate_calendar_event_access()` on its event. A product's ticket: role < 3 or `manage_ecommerce` (`pg_check_in_allowed()`). (confirmed 2, 2026-12-26)
 - Undo: role 2 (Manager) or above (`pg_check_in_may_undo()`).
 
 ## What is picked?
-- `e-<event>-<recurrence_number>` for an event's date, `p-<product>` for a product's tickets (rows with no event), `d-<date>` for a whole day (`event-check-in-day.md`). Series: `event-tickets-series.md`. Listed from the tickets sold (void left out); an event that ended over a day ago and a date no longer on the calendar drop off, then the 500 nearest dates stay (`pg_check_in_picks_nearest()`, #20209). Dates via `get_absolute_time()` (translated), site clock.
+- `e-<event>-<recurrence_number>` for an event's date, `p-<product>` for a product's tickets (rows with no event), `d-<date>` for a whole day (`event-check-in-day.md`). Series: `event-tickets-series.md`. Listed from the tickets sold (void left out); an event that ended over a day ago and a date no longer on the calendar drop off, then the 500 nearest dates stay, read together (`event-check-in-dates-together.md`; `pg_check_in_picks_nearest()`, #20209).
+- Dates via `get_absolute_time()` (translated), site clock.
 
 ## How is a ticket checked in?
 - The code (camera or typed) is hashed (`pg_event_ticket_code_hash()`) and looked up by `code_hash`; the door needs no key. The script takes the first twelve code letters in the QR text, alone or inside a link.

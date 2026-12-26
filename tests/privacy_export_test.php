@@ -18,6 +18,7 @@ if (!defined('PG_TEST_RUNNER')) {
 }
 
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/privacy_requests.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/privacy_export_mail.php');
 
 // The sections and their order are what the JSON file promises its reader; a
 // change here is a change of the file's format.
@@ -29,7 +30,7 @@ function test_privacy_export_sections_are_pinned()
 			'contact', 'contact_groups', 'tax_exemptions', 'address_book',
 			'orders', 'order_items', 'ship_tos', 'order_documents', 'returns', 'refunds', 'order_proofs', 'gift_cards', 'subscriptions', 'event_tickets', 'cart_quotes',
 			'form_submissions', 'signatures', 'applications', 'comments', 'comment_likes', 'fediverse', 'prototype_reviews', 'watchers', 'wishlist', 'stock_notify', 'customer_rhythm', 'bookings', 'feedback', 'volunteers', 'volunteer_documents', 'volunteer_hours', 'queue', 'courses', 'journey_visits', 'journey', 'interest_score', 'journey_browsers', 'campaigns', 'consents', 'ad_conversions',
-			'mail', 'mail_bounces', 'sms', 'whatsapp', 'whatsapp_received', 'chats', 'support_requests', 'erp_accounts', 'erp_documents', 'document_mails', 'workspace',
+			'mail', 'mail_bounces', 'sms', 'whatsapp', 'whatsapp_received', 'chats', 'support_requests', 'conversations', 'erp_accounts', 'erp_documents', 'document_mails', 'workspace',
 			'privacy_requests',
 		),
 		array_keys(pg_privacy_export_sections()),
@@ -656,7 +657,7 @@ function test_privacy_export_whatsapp_messages()
 
 	pg_assert_same(1, preg_match('/\$whatsapp_where = ([^;]*?);\s*\$sections\[\'whatsapp_received\'\] = _pg_privacy_export_select\("SELECT ([^"]*?) FROM whatsapp_inbox /', $source, $received), 'one read of whatsapp_inbox');
 	pg_assert_same(
-		'id, received_at, from_number, profile_name, contact_id, type, body, media_mime',
+		'id, wamid, received_at, from_number, profile_name, contact_id, type, body, media_mime',
 		isset($received[2]) ? $received[2] : '',
 		'received columns'
 	);

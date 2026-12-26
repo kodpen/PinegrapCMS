@@ -365,7 +365,7 @@ function test_workspace_channel_board_over_limit_the_screens_say_it()
 	$board = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/workspace_board_channel.js');
 	$list = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/workspace.js');
 
-	pg_assert_contains("ws_js_template('{var:1} of {var:2} tasks', 2)", $php);
+	pg_assert_contains("ws_js_template('{var:1} of {var:2} task{suffix:2}', 2)", $php);
 	pg_assert_contains("'after'    => (string) (\$request['after'] ?? ''),", $actions);
 	pg_assert_contains("'rows'      => is_array(\$request['rows'] ?? null) ? \$request['rows'] : array(),", $actions);
 	pg_assert_contains('return column.items.length + (column.unread || 0);', $board, 'a column\'s count is its tasks, not its cards');

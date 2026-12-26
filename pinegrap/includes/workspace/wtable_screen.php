@@ -1335,6 +1335,44 @@ function ws_wtable_screen_column_refused_html($refused)
 }
 
 /**
+ * What was typed into a form the store refused, kept for the page drawn
+ * next, whose script puts it back into the form by field name and marks the
+ * field at fault. Pure but for lang().
+ *
+ * @param array $post   the form as posted
+ * @param array $result a store refusal; field names the field at fault
+ * @param bool  $told   whether the page says the reason beside the form itself
+ * @return array table, action, column, field, text, values (field name => value)
+ */
+function ws_wtable_screen_typed($post, $result, $told = false)
+{
+    $values = array();
+
+    foreach ((array) $post as $name => $value) {
+        if (($name === 'token') || (strpos((string) $name, 'wt_') === 0)) {
+            continue;
+        }
+
+        // One level of array fields: options[decimals], col_name[3].
+        foreach (is_array($value) ? $value : array('' => $value) as $key => $item) {
+            if (is_scalar($item) && (count($values) < 1000)) {
+                $values[$name . (is_array($value) ? '[' . $key . ']' : '')] = mb_substr((string) $item, 0, 20000);
+            }
+        }
+    }
+
+    return array(
+        'table'  => (int) ($post['wt_table'] ?? 0),
+        'action' => (string) ($post['wt_action'] ?? ''),
+        'column' => (int) ($post['wt_column'] ?? 0),
+        // A refusal that names a column of a file is not about the field.
+        'field'  => isset($result['column']) ? '' : (string) ($result['field'] ?? ''),
+        'text'   => $told ? '' : (isset($result['column']) ? $result['column'] . ': ' : '') . ws_wtable_screen_refusal_text($result),
+        'values' => $values,
+    );
+}
+
+/**
  * A cell that does not convert as the screen lists it: its row, in the bin
  * or not, its value and why. Pure but for lang().
  *

@@ -10,7 +10,7 @@ module: designer_block_rule_fixes
 - A site that ran 11.0.340 before these rows gets them from 11.0.343 (`upgrade_2026_11_0_block_rule_fixes_earlier()`); any other site has nothing left for that step.
 
 ## Which row has no step of its own?
-- `pg-map-list` (#19041, a place card wider than a narrow phone with large text). A site updating from a release gets it from 11.0.340; one that ran 11.0.349 before keeps the old rule in saved designs until the next block-rule step.
+- `pg-map-list` (#19041, a place card wider than a narrow phone with large text). A site updating from a release gets it from 11.0.340; one that ran 11.0.349 before gets it when the steps run again (another beta build, Repair Software), as the list is then another one.
 
 ## What is the `with` key of a row?
 - A correction that moves a part of one rule to another names the rule that took it over: `pg-campsite-plot` has `'with' => '.pg-campsite-area'`, since the area's dashed border moved from the plot's rule to the area's own.

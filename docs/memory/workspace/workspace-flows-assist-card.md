@@ -12,7 +12,7 @@ description: Work card of the flow box "Complete with an assistant": the one mes
 - Box and flow names live in the job's `config` (`box_title`, `flow_name`); output `card` is the card's message id.
 
 ## Which states?
-- `ws_assist_card_state()`: Working (queued/running, blue pill, bar "5 / 9 records · reading X", Stop), Waiting (amber "N proposals · N questions", a row a proposal, questions box, "Looked at N records: N changes wait for a yes, N are up to date.", time left, Approve all, Dismiss all), Done (teal/rose/gray/violet by outcome, figures line, Run record link), Left unfinished (amber, who stopped it), Failed (rose, the error), and an empty job "Nothing to do".
+- `ws_assist_card_state()`: Working (queued/running, blue pill, bar "5 / 9 records · reading X", Stop), Waiting (amber "N proposals · N questions", a row a proposal, questions box, "Looked at N records: N waiting for a yes, N up to date.", time left, Approve all, Dismiss all), Done (teal/rose/gray/violet by outcome, figures line, Run record link), Left unfinished (amber, who stopped it), Failed (rose, the error), and an empty job "Nothing to do".
 - A job stopped while its proposals still wait leads Waiting's sentence with the stop's reason ("Stopped by Erdal. Looked at …").
 - Run record opens the run with the box selected (`?flow=&run=&box=`), its job record under the result (`workspace-flows-assist-record.md`).
 - Up to date and skipped records fold into one row each only while Working; afterwards they are counted in the sentence or the figures.

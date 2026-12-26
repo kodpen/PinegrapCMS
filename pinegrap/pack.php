@@ -27,6 +27,7 @@
 
 include('init.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/pack.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/pack_line_state.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/recipient_answers.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_note.php');
 
@@ -59,6 +60,18 @@ if (($request !== '') && (!pg_pick_user_can($user) || !pg_pick_waves_ready())) {
 }
 
 pg_pick_validate_access($user);
+
+// A pack's lines with what is not in the shop, or not paid.
+$pack_with_states = function (array $pack) {
+    $pack['lines'] = pg_pack_lines_with_states($pack['lines'], pg_pack_line_states(array($pack['ship_to_id'])));
+
+    return $pack;
+};
+
+// The units that can go into the box now; a pack closed says the whole.
+$pack_here_text = function (array $here) {
+    return lang(array('string' => '{var:1} of {var:2} units', 'vars' => array((int) $here['scanned'], (int) $here['here'])));
+};
 
 $pack_count_text = function (array $pack) {
     return lang(array('string' => '{var:1} of {var:2} units', 'vars' => array((int) $pack['scanned'], (int) $pack['units'])));
@@ -118,6 +131,8 @@ if ($request !== '') {
         }
 
         $verdict = $result['verdict'];
+        $result['pack'] = $pack_with_states($result['pack']);
+        $here = pg_pack_here($result['pack']['lines']);
         $line = ($verdict['line'] !== null && isset($result['pack']['lines'][$verdict['line']])) ? $result['pack']['lines'][$verdict['line']] : null;
 
         pack_json(array(
@@ -126,7 +141,11 @@ if ($request !== '') {
             'text' => pg_pack_verdict_text($verdict, $result['refusal']),
             'line' => ($verdict['verdict'] === 'good') ? (int) $verdict['line'] : null,
             'scanned' => $line ? (int) $line['scanned'] : 0,
-            'count' => $pack_count_text($result['pack']),
+            // A unit scanned beyond those that are here had come in after all.
+            'here' => $line ? (int) $line['here'] : 0,
+            'state' => $line ? (string) (pg_pack_state_texts($line['state'])['waits'] ?? '') : '',
+            'waits' => $here['text'],
+            'count' => $pack_here_text($here),
             'done' => $result['closed'] ? pg_pack_after_packed($address, $result['pack'], (int) $user['id']) : null,
         ));
     }
@@ -207,7 +226,7 @@ $scan_field = function ($label, $help) use ($texts) {
  * when it opens, each with its missing units and, for a product whose stock
  * is counted, the switch that sets the location's count to what was found.
  *
- * @param array $pack pg_pack_read()
+ * @param array $pack pg_pack_read(), its lines with their states
  * @return string HTML
  */
 function pack_short_drawer(array $pack)
@@ -236,6 +255,7 @@ function pack_short_drawer(array $pack)
                 <span class="pg-list-row-title">' . h($line['name']) . '</span>
                 ' . ($line['options'] ? '<strong class="pg-text-2 d-block">' . h(implode(' · ', $line['options'])) . '</strong>' : '') . '
                 <span class="pg-text-meta d-block" data-pg-pack-short-left>' . h(lang(array('string' => '{var:1} missing', 'vars' => array($left)))) . '</span>
+                ' . (($line['state']['waits'] > 0) ? '<span class="pg-text-meta d-block" data-pg-pack-short-state>' . h(pg_pack_state_texts($line['state'])['waits']) . '</span>' : '') . '
                 ' . $fix . '
             </li>';
     }
@@ -321,7 +341,8 @@ if ($ship_to_id > 0 && !$address) {
     $body = '<div class="pg-card pg-look-pad"><p class="pg-text-2">' . h(($held !== '') ? $held : lang('This address can no longer be packed: its order was cancelled or changed.')) . '</p>
         <a class="pg-button pg-button-fill" href="pack.php">' . h(lang('Next order')) . '</a></div>';
 } elseif ($address) {
-    $pack = pg_pack_read($address);
+    $pack = $pack_with_states(pg_pack_read($address));
+    $here = pg_pack_here($pack['lines']);
     $heading = lang(array('string' => 'Order {var:1}', 'vars' => array($address['order_number'])));
     $description = ($address['ship_by'] > 0)
         ? lang(array('string' => 'Ship by {var:1}', 'vars' => array(get_absolute_time(array('timestamp' => $address['ship_by'], 'type' => 'date', 'size' => 'short', 'format' => 'plain_text')))))
@@ -354,25 +375,27 @@ if ($ship_to_id > 0 && !$address) {
     $cards = '';
     $order = array_keys($pack['lines']);
     usort($order, function ($a, $b) use ($pack) {
-        return array(pg_pack_line_left($pack['lines'][$a]) === 0, $a) <=> array(pg_pack_line_left($pack['lines'][$b]) === 0, $b);
+        return array($pack['lines'][$a]['scanned'] >= $pack['lines'][$a]['here'], $a) <=> array($pack['lines'][$b]['scanned'] >= $pack['lines'][$b]['here'], $b);
     });
 
     foreach ($order as $index) {
         $line = $pack['lines'][$index];
-        $full = (pg_pack_line_left($line) === 0);
+        // One of which nothing is here is not full: there is nothing to pack.
+        $full = ($line['here'] > 0) && ($line['scanned'] >= $line['here']);
         $image = ($line['image'] !== '')
             ? '<img class="pg-pick-image" src="' . h(pg_image_panel_thumb_url(pg_file_page_address($line['image']))) . '" alt="" loading="lazy" width="48" height="48">'
             : '<span class="pg-icon-tile pg-tone-gray pg-pick-image" aria-hidden="true"><span class="bi bi-box-seam"></span></span>';
 
         $cards .= '
-            <li class="pg-card pg-pack-line' . (isset($line_forms[$index]) ? ' flex-wrap' : '') . ($full ? ' is-full' : '') . '" id="pack_line_' . (int) $index . '"' . (isset($line_forms[$index]) ? ' data-pg-pack-note' : '') . ' data-pg-pack-line="' . (int) $index . '" data-pg-pack-want="' . (int) $line['quantity'] . '" data-pg-pack-place="' . (int) $index . '">
+            <li class="pg-card pg-pack-line' . (isset($line_forms[$index]) ? ' flex-wrap' : '') . ($full ? ' is-full' : '') . '" id="pack_line_' . (int) $index . '"' . (isset($line_forms[$index]) ? ' data-pg-pack-note' : '') . ' data-pg-pack-line="' . (int) $index . '" data-pg-pack-want="' . (int) $line['quantity'] . '" data-pg-pack-here="' . (int) $line['here'] . '" data-pg-pack-place="' . (int) $index . '">
                 ' . $image . '
                 <span class="pg-list-row-main">
                     <span class="pg-list-row-title">' . h($line['name']) . '</span>
                     ' . ($line['options'] ? '<strong class="pg-text-2">' . h(implode(' · ', $line['options'])) . '</strong>' : '') . '
                     <span class="pg-text-meta text-break">' . h($line['code']) . '</span>
+                    ' . pg_pack_state_pills($line['state'], ' data-pg-pack-state') . '
                 </span>
-                <span class="pg-figure-value pg-pack-units"><span data-pg-pack-scanned>' . (int) $line['scanned'] . '</span> / ' . (int) $line['quantity'] . '</span>
+                <span class="pg-figure-value pg-pack-units"><span data-pg-pack-scanned>' . (int) $line['scanned'] . '</span> / <span data-pg-pack-of>' . (int) $line['here'] . '</span></span>
                 ' . (isset($line_forms[$index]) ? pg_pack_line_notes_html($line_forms[$index]) : '') . '
             </li>';
     }
@@ -404,9 +427,10 @@ if ($ship_to_id > 0 && !$address) {
         $body = pg_order_sent_already_html(pg_order_sent_already_read($address['ship_to_id'])) . $refunded_card . '
         <div class="pg-card pg-look-pad mb-4">
             <div class="d-flex flex-wrap align-items-center gap-2 mb-2">
-                <p class="pg-title-section mb-0" data-pg-pack-count>' . h($pack_count_text($pack)) . '</p>
+                <p class="pg-title-section mb-0" data-pg-pack-count>' . h($pack_here_text($here)) . '</p>
                 ' . $note_link . '
             </div>
+            ' . (($here['waits'] > 0) ? '<p class="pg-text-2" role="status" data-pg-pack-waits>' . h($here['text']) . '</p>' : '') . '
             ' . $scan_field(lang('Scan each product'), isset($_GET['changed']) ? lang('What is to be sent changed. Scan the last product again.') : lang('A product scanned or its code typed counts one unit.')) . '
         </div>
         ' . $note . '

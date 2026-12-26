@@ -224,7 +224,7 @@ foreach ($servers as $server) {
 
         $account = '
             <p class="small mb-3">' . h($line) . '</p>
-            ' . (($asks_first > 0) ? '<p class="small fg-secondary mb-3">' . h(lang(array('string' => '{var:1} tools here ask first: each call waits under the answer until you approve it, and runs with your own account only.', 'vars' => $asks_first))) . '</p>' : '') . '
+            ' . (($asks_first > 0) ? '<p class="small fg-secondary mb-3">' . h((((int) $asks_first === 1) ? lang('1 tool here asks first: each call waits under the answer until you approve it, and runs with your own account only.') : lang(array('string' => '{var:1} tools here ask first: each call waits under the answer until you approve it, and runs with your own account only.', 'vars' => $asks_first)))) . '</p>' : '') . '
             <div class="mb-5">' . $button . '</div>';
     }
 

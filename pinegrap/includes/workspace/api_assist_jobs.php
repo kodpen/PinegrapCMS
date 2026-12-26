@@ -326,7 +326,7 @@ function ws_assist_api_routes()
             'returns'     => 'WorkspaceAssistJob',
             'summary'     => 'One job of a flow box "Complete with an assistant"',
             'description' => 'A job as its run record and its work card show it: state, progress, the log as sentences, the questions the assistant asked and their answers, tokens. For a reader of its flow run (GET /workspace/flow-runs/{id}, where a step of kind assist names its job) or of the channel its card is in; the job itself reads it with its token (header X-Pinegrap-Job). Anything else is 404.',
-            'details'     => 'status is the job\'s row: queued, running, waiting (proposals or questions wait for a person), done, stopped, failed; state is the card\'s: working, waiting, done, unfinished, failed, empty. outcome (null while open) is the arrow the box leaves by: changed, nothing, question, partial, rejected, failed. progress counts the records: total, looked (taken up), skipped (unchanged since the last look), left (for the next run), and the changes: proposed, applied, rejected, pending, undone. log is the job\'s record, one sentence a line, oldest first; records read or skipped beyond its size fold into one line (kind folded). A record the reader may not open now is named "A record", however it was when the job read it; an application without the scope that reads such a record is given its kind and number (Contact #12), and a call with the job\'s token reads as the person the job runs for. error and a failure\'s reason in the log only for who edits the flow. The job\'s changes: GET /workspace/changes?job_id={id}.',
+            'details'     => 'status is the job\'s row: queued, running, waiting (proposals or questions wait for a person), done, stopped, failed; state is the card\'s: working, waiting, done, unfinished, failed, empty. outcome (null while open) is the arrow the box leaves by: changed, nothing, question, partial, rejected, failed. progress counts the records: total, looked (taken up), skipped (unchanged since the last look), left (for the next run), and the changes: proposed, applied, rejected, pending, undone. log is the job\'s record, one sentence a line, oldest first; records read or skipped beyond its size fold into one line (kind folded). A record the reader may not open now, or an application without the scope that reads such a record, is told by its kind and number alone (Contact #12): the question, the answer and the notes about it are left out. summary is given to a reader of every record of the job. A call with the job\'s token reads as the person the job runs for. error and a failure\'s reason in the log only for who edits the flow. The job\'s changes: GET /workspace/changes?job_id={id}.',
             'params'      => array(
                 array('name' => 'id', 'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true),
             ),
@@ -494,11 +494,11 @@ function ws_assist_api_run_jobs($run_id)
 /**
  * The questions a job's assistant asked, one for each record it asked
  * about, with the answer given on the card. A record the reader may not open
- * is named "A record", and what was asked and answered of it is left out. Pure
- * but for lang().
+ * is named "A record", to an application by its kind and number, and what was
+ * asked and answered of it is left out. Pure but for lang().
  *
  * @param array[] $items ws_assist_items of the job
- * @param array   $reader sees (record type => bool), closed (record type => ids)
+ * @param array   $reader sees (record type => bool), closed (record type => ids), numbered
  * @return array[]
  */
 function ws_assist_api_job_questions($items, $reader)
@@ -519,7 +519,8 @@ function ws_assist_api_job_questions($items, $reader)
         $out[] = array(
             'item_id'  => (int) $item['id'],
             'position' => (int) $item['position'],
-            'record'   => array('type' => $type, 'id' => (int) $item['record_id'], 'name' => $seen ? (string) $item['title'] : lang('A record')),
+            'record'   => array('type' => $type, 'id' => (int) $item['record_id'], 'name' => $seen ? (string) $item['title']
+                : (!empty($reader['numbered']) ? ws_assist_record_numbered($type, (int) $item['record_id']) : lang('A record'))),
             'question' => $seen ? $text : '',
             'choices'  => $seen ? array_values(array_map('strval', (array) ($question['choices'] ?? array()))) : array(),
             'answer'   => $seen ? (string) ($item['answer'] ?? '') : '',
@@ -686,12 +687,15 @@ function ws_assist_api_job_answer($viewer, $id)
     $items = (array) db_items("SELECT * FROM ws_assist_items WHERE job_id = '" . (int) $job['id'] . "' ORDER BY position, id");
     $changes = (array) db_items("SELECT id, record_type, record_id, status FROM ws_ai_changes WHERE assist_job_id = '" . (int) $job['id'] . "' ORDER BY id");
     $own = ws_assist_api_job();
-    $names = ($own && ((int) $own['id'] === (int) $job['id'])) ? ws_ai_viewer((int) $job['actor_id']) : $viewer;
+    $own = $own && ((int) $own['id'] === (int) $job['id']);
+    $names = $own ? ws_ai_viewer((int) $job['actor_id']) : $viewer;
     $items = ws_assist_api_items_as_read($names, $items);
     $reader = ws_assist_record_reader($viewer, $job, $access === 'edit');
     // Nobody to read for: no kind is open, so nothing of a record is told.
     $reader['sees'] = $names ? ws_assist_record_kinds($names) : array();
     $reader['closed'] = $names ? ws_assist_card_closed($names, $job, array_merge($items, $changes)) : array();
+    // An application is told a record it does not read by kind and number.
+    $reader['numbered'] = !$own && (ws_change_reader_scopes() !== null);
     $reader['tokens'] = null;
 
     // An open job's tokens are its requests' as they stand.

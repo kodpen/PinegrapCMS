@@ -341,9 +341,9 @@ function ws_flow_draft_outline($viewer, $graph, $patch = null)
     // The rest of a patch are changes, still listed beside the card's
     // picture (workspace.js hides only box_ and more lines there).
     if (($more > 0) && ($patch !== null)) {
-        $lines[] = array('name' => 'patch_more', 'label' => '', 'text' => lang(array('string' => 'and {var:1} more changes', 'vars' => $more)));
+        $lines[] = array('name' => 'patch_more', 'label' => '', 'text' => lang(array('string' => 'and {var:1} more change{suffix:1}', 'vars' => $more, 'suffix' => ((int) $more === 1) ? '' : 's')));
     } elseif ($more > 0) {
-        $lines[] = array('name' => 'more', 'label' => '', 'text' => lang(array('string' => 'and {var:1} more boxes', 'vars' => $more)));
+        $lines[] = array('name' => 'more', 'label' => '', 'text' => (($more === 1) ? lang('and 1 more box') : lang(array('string' => 'and {var:1} more boxes', 'vars' => $more))));
     }
 
     $problems = array();

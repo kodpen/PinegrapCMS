@@ -503,22 +503,6 @@ function ws_events_checks_creator($event)
 }
 
 /**
- * The delivery problem kinds a rule of shipment.problem and
- * shipment.problem_resolved may be narrowed to (pg_delivery_tower_kinds()).
- *
- * @return array kind => label
- */
-function ws_events_problem_kinds()
-{
-    return array(
-        'stuck'           => lang('Stuck in transit'),
-        'not_handed_over' => lang('Not handed over'),
-        'problem'         => lang('Delivery problem'),
-        'returned'        => lang('Returned'),
-    );
-}
-
-/**
  * The customer rhythm stages a rule of customer.rhythm_stage_changed and
  * customer.reorder_due may be narrowed to (pg_customer_rhythm_stage_codes()).
  *

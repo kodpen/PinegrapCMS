@@ -12912,6 +12912,42 @@ body.col-resizing { cursor: col-resize; user-select: none; }
 
     // ── Delete (selection in the content area) ──────────────────────────
 
+    // Asks which live flows send a page of the selection as an e-mail, before
+    // the delete is confirmed, and hands on the server's sentence ('' when
+    // none does). A selection without a page or a folder holding something is
+    // not asked about. Without an answer nothing goes on, since the person
+    // would not be told.
+    var mailFlowsAsked = false;
+
+    function askMailFlows(selected, then) {
+        var items = selected.filter(function (item) {
+            return (item.kind === 'page') || ((item.kind === 'folder') && !item.empty);
+        }).map(function (item) { return { kind: item.kind, id: item.id }; });
+
+        if (items.length === 0) { then(''); return; }
+
+        // A second press while the answer is on its way.
+        if (mailFlowsAsked) { return; }
+
+        mailFlowsAsked = true;
+
+        api({ type: 'explorer_delete_check', items: items }, function (response) {
+            mailFlowsAsked = false;
+
+            if (response.status !== 'success') { toast(response.message || L.request_failed, false); return; }
+
+            then(response.mail_flows || '');
+        }, function (xhr) {
+            mailFlowsAsked = false;
+            toast(failedText(xhr), false);
+        });
+    }
+
+    // A warning inside the delete window.
+    function deleteWarning(text) {
+        return '<div class="alert theme-warning mb-5"><p class="mb-0"><span class="bi bi-exclamation-triangle me-3" aria-hidden="true"></span>' + esc(text) + '</p></div>';
+    }
+
     function deleteSelection() {
         var selected = selectedItems();
 
@@ -12959,42 +12995,34 @@ body.col-resizing { cursor: col-resize; user-select: none; }
                 return;
             }
 
+            var moveToBin = function (items, done) {
+
+                api({ type: 'explorer_recycle_delete', items: items }, function (response) {
+
+                    done();
+
+                    if (response.status === 'error') { refusalToast(response); if (response.gone) { reload(); } return; }
+
+                    var moved = binnedItems(response, items);
+
+                    binToast(response, items.length,
+                        pushUndo({ undo: { type: 'restore', items: moved }, redo: { type: 'bin', items: moved } }));
+
+                    reload();
+                });
+            };
+
             // Anything else -- several items, or a folder among them -- goes
             // through the same modal with one word typed instead of a name.
             // This is the delete most worth stopping for, and it used to be the
-            // one that got the plain browser box.
-            if ((selected.length > 1) || (fullFolders.length > 0)) {
-
-                openDeleteSelectionModal(selected, 'bin', function (items, done) {
-
-                    api({ type: 'explorer_recycle_delete', items: items }, function (response) {
-
-                        done();
-
-                        if (response.status === 'error') { refusalToast(response); if (response.gone) { reload(); } return; }
-
-                        var moved = binnedItems(response, items);
-
-                        binToast(response, items.length,
-                            pushUndo({ undo: { type: 'restore', items: moved }, redo: { type: 'bin', items: moved } }));
-
-                        reload();
-                    });
-                });
-
-                return;
-            }
-
-            api({ type: 'explorer_recycle_delete', items: payload }, function (response) {
-
-                if (response.status === 'error') { refusalToast(response); if (response.gone) { reload(); } return; }
-
-                var moved = binnedItems(response, payload);
-
-                binToast(response, payload.length,
-                    pushUndo({ undo: { type: 'restore', items: moved }, redo: { type: 'bin', items: moved } }));
-
-                reload();
+            // one that got the plain browser box. A lone page opens it only
+            // when a live flow sends that page as an e-mail.
+            askMailFlows(selected, function (flows) {
+                if ((selected.length > 1) || (fullFolders.length > 0) || flows) {
+                    openDeleteSelectionModal(selected, 'bin', moveToBin, '', flows);
+                } else {
+                    moveToBin(payload, function () {});
+                }
             });
             return;
         }
@@ -13014,13 +13042,15 @@ body.col-resizing { cursor: col-resize; user-select: none; }
             return;
         }
 
-        openDeleteSelectionModal(selected, 'hard', function (items, done) {
+        askMailFlows(selected, function (flows) {
+            openDeleteSelectionModal(selected, 'hard', function (items, done) {
 
-            api({ type: 'explorer_hard_delete', items: items }, function (response) {
-                done();
-                binDeleteToast(response);
-                reload();
-            });
+                api({ type: 'explorer_hard_delete', items: items }, function (response) {
+                    done();
+                    binDeleteToast(response);
+                    reload();
+                });
+            }, '', flows);
         });
     }
 
@@ -13038,13 +13068,15 @@ body.col-resizing { cursor: col-resize; user-select: none; }
             return;
         }
 
-        openDeleteSelectionModal(selected, 'purge', function (items, done) {
+        askMailFlows(selected, function (flows) {
+            openDeleteSelectionModal(selected, 'purge', function (items, done) {
 
-            api({ type: 'explorer_hard_delete', items: items }, function (response) {
-                done();
-                binDeleteToast(response);
-                reload();
-            });
+                api({ type: 'explorer_hard_delete', items: items }, function (response) {
+                    done();
+                    binDeleteToast(response);
+                    reload();
+                });
+            }, '', flows);
         });
     }
 
@@ -13176,9 +13208,11 @@ body.col-resizing { cursor: col-resize; user-select: none; }
 
             // Form fields that upload into the folder keep pointing at it.
             if (response.upload_fields > 0) {
-                html += '<div class="alert theme-warning mb-5"><p class="mb-0"><span class="bi bi-exclamation-triangle me-3" aria-hidden="true"></span>' +
-                    esc(fmt(L.delete_folder_upload_fields, [String(response.upload_fields)])) + '</p></div>';
+                html += deleteWarning(fmt(L.delete_folder_upload_fields, [String(response.upload_fields)]));
             }
+
+            // The live flows that send a page of the folder as an e-mail.
+            if (response.mail_flows) { html += deleteWarning(response.mail_flows); }
 
             if (blocked) {
                 html += '<div class="alert theme-warning mb-0">';
@@ -13239,8 +13273,9 @@ body.col-resizing { cursor: col-resize; user-select: none; }
     // one name to type, and that is exactly the delete worth stopping for --
     // it used to be the plain browser confirm box while the careful one was
     // reserved for the smaller case. Same modal, same shape, one agreed word
-    // instead of a name.
-    function openDeleteSelectionModal(selected, mode, run, note) {
+    // instead of a name. warning: the live flows that mail a page of it
+    // (askMailFlows()).
+    function openDeleteSelectionModal(selected, mode, run, note, warning) {
 
         // One badge per kind that is actually in the selection, store rows
         // included -- the same modal serves the folders and the catalog, so
@@ -13293,6 +13328,8 @@ body.col-resizing { cursor: col-resize; user-select: none; }
         if (note) {
             html += '<p class="empty-note mb-5">' + esc(note) + '</p>';
         }
+
+        if (warning) { html += deleteWarning(warning); }
 
         // Typing the word is for a deletion that takes something away without
         // warning; needsWord() says which ones those are.

@@ -673,7 +673,7 @@ function ws_api_voice_transcript($message)
  * @param array|null $message ws_messages row
  * @return array[] message_id, file_id, name, kind, api_url
  */
-function ws_api_request_files($message)
+function ws_api_request_files($message, $group = null)
 {
     if (!is_array($message) || ((int) $message['deleted_at'] > 0) || !function_exists('ws_file_group_files')) {
         return array();
@@ -681,7 +681,7 @@ function ws_api_request_files($message)
 
     return array_map(function ($file) {
         return $file + array('api_url' => ws_api_file_url($file['message_id']));
-    }, ws_file_group_files($message, ws_file_group_rows($message)));
+    }, ws_file_group_files($message, $group ?? ws_file_group_rows($message)));
 }
 
 /**
@@ -693,20 +693,28 @@ function ws_api_request_files($message)
  * @param array      $row   ws_ai_requests
  * @param array|null $place its entry of ws_request_places(), read here when
  *                          the caller has none
+ * @param array|null $read  what ws_api_requests_read() read for the list it
+ *                          stands in, read here for a request on its own
  * @return array
  */
-function ws_api_claude_request_present($viewer, $row, $place = null)
+function ws_api_claude_request_present($viewer, $row, $place = null, $read = null)
 {
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/request_place.php');
     $place = $place ? $place : ws_request_place($row);
+
+    if ($read === null) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/api_requests_read.php');
+
+        return ws_api_requests_present($viewer, array($row), array((int) $row['id'] => $place))[0];
+    }
+
     $message = $place['message'];
     $channel = $place['channel'];
     $body = ($message && ((int) $message['deleted_at'] === 0)) ? (string) $message['body'] : '';
 
     // A request written as a reply (to one of Claude's answers, say): the
     // message it answers.
-    $parent = ($message && ((int) $message['parent_id'] > 0)) ? ws_message($message['parent_id']) : null;
-    $parent = ($parent && ((int) $parent['deleted_at'] === 0)) ? ws_rows_as_read($viewer, array($parent))[0] : null;
+    $parent = $message ? ($read['parents'][(int) $message['parent_id']] ?? null) : null;
 
     // A request written in a note (4.110): the line that asked, and the note
     // as it is now, figures worked out, as the context.
@@ -744,7 +752,7 @@ function ws_api_claude_request_present($viewer, $row, $place = null)
     // it, its latest notes, and what the assistants were asked and answered
     // on it before; message.text is the instruction, "" when the task itself
     // says what to do.
-    $task = ws_api_claude_task_present($place['ok'] ? $row : array());
+    $task = ws_api_claude_task_present($place['ok'] ? $row : array(), $read['askers']);
 
     if ($task['id'] > 0) {
         $body = (string) $row['note_text'];
@@ -779,17 +787,17 @@ function ws_api_claude_request_present($viewer, $row, $place = null)
         ),
         'message'          => array(
             'id'                  => (int) $row['message_id'],
-            'text'                => ($body !== '') ? ws_plain_text($viewer, $body) : '',
+            'text'                => ($body !== '') ? ws_api_requests_plain($viewer, $body, $read) : '',
             'body'                => $body,
             'reply_to_id'         => $parent ? (int) $parent['id'] : null,
-            'reply_to_text'       => $parent ? ws_plain_text($viewer, (string) $parent['body']) : '',
+            'reply_to_text'       => $parent ? ws_api_requests_plain($viewer, (string) $parent['body'], $read) : '',
             // A voice message's machine transcript, kept apart from the
             // person's own words; '' while there is none (yet).
-            'transcript'          => ($message && ($body === (string) $message['body'])) ? ws_api_voice_transcript($message) : '',
-            'reply_to_transcript' => $parent ? ws_api_voice_transcript($parent) : '',
+            'transcript'          => ($message && ($body === (string) $message['body'])) ? ws_api_requests_transcript($message, $read) : '',
+            'reply_to_transcript' => $parent ? ws_api_requests_transcript($parent, $read) : '',
             // The files it carries: every file of the group of files sent
             // with it (ws_file_groups.php), else its own; [] for none.
-            'files'               => ws_api_request_files($message),
+            'files'               => ws_api_request_files($message, $read['groups'][(int) $row['message_id']] ?? array()),
         ),
         'note'             => array(
             'id'    => $note ? (int) $note['id'] : 0,
@@ -810,7 +818,7 @@ function ws_api_claude_request_present($viewer, $row, $place = null)
         ),
         // An application's message that woke an agent (agent_queue.php):
         // the application that asked, 0 and '' for a person.
-        'requested_by'     => array('user_id' => (int) $row['requested_by'], 'name' => ws_person_name($row['requested_by'])) + ws_api_claude_request_asker($message),
+        'requested_by'     => array('user_id' => (int) $row['requested_by'], 'name' => ws_person_name($row['requested_by'])) + ws_api_claude_request_asker($message, $read['apps']),
         'reply_message_id' => ((int) $row['reply_message_id'] > 0) ? (int) $row['reply_message_id'] : null,
         // Closed without text (no_answer): answered with no reply.
         'no_answer'        => function_exists('ws_agent_request_no_answer') && ws_agent_request_no_answer($row),
@@ -831,9 +839,10 @@ function ws_api_claude_request_present($viewer, $row, $place = null)
  * requested_by names it: app_id 0 and empty names for a person.
  *
  * @param array|null $message ws_messages row
+ * @param array      $names   application id => name (ws_api_requests_app_names())
  * @return array app_id, app_handle, app_name
  */
-function ws_api_claude_request_asker($message)
+function ws_api_claude_request_asker($message, $names)
 {
     $app_id = function_exists('ws_agent_asker_app') ? ws_agent_asker_app($message) : 0;
 
@@ -842,7 +851,7 @@ function ws_api_claude_request_asker($message)
     }
 
     $named = ws_agent_asker_named($app_id, function_exists('ws_agent_tags') ? ws_agent_tags() : array(),
-        (string) db_value("SELECT name FROM api_apps WHERE id = '" . $app_id . "'"));
+        (string) ($names[$app_id] ?? ''));
 
     return array('app_id' => $app_id, 'app_handle' => $named['handle'], 'app_name' => $named['name']);
 }
@@ -890,10 +899,12 @@ function ws_api_claude_request_schema()
  * reads it. The request is the caller's own, and gives it the task by
  * ws_task_run_given(), as the brief does, whatever its scopes.
  *
- * @param array $row
+ * @param array      $row
+ * @param array|null $askers the people asked as (ws_api_requests_askers()),
+ *                           read here when the caller has none
  * @return array
  */
-function ws_api_claude_task_present($row)
+function ws_api_claude_task_present($row, $askers = null)
 {
     $out = array(
         'id'          => 0,
@@ -916,7 +927,11 @@ function ws_api_claude_task_present($row)
     }
 
     // A disabled account stands for nobody: nothing of the task is read.
-    $asker = pg_user_id_is_disabled((int) $row['requested_by']) ? null : ws_api_reader(ws_change_viewer_for_id((int) $row['requested_by']));
+    if ($askers === null) {
+        $askers = array((int) $row['requested_by'] => pg_user_id_is_disabled((int) $row['requested_by']) ? null : ws_api_reader(ws_change_viewer_for_id((int) $row['requested_by'])));
+    }
+
+    $asker = $askers[(int) $row['requested_by']] ?? null;
     $context = $asker ? ws_task_run_given($asker, $row)['context'] : null;
 
     if (!$context) {
@@ -1459,20 +1474,18 @@ function ws_api_claude_requests_list($params)
         $rows = (array) db_items("SELECT * FROM ws_ai_requests WHERE " . $where . $mine . ws_claude_only() . " ORDER BY id ASC LIMIT 50");
     }
 
-    $out = array();
     $holders = ws_claude_request_holders($rows, time());
-    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/request_place.php');
-    $places = ws_request_places($rows, null, true);
 
     // Each side lists only what it may take or took: a request waiting for
     // the asker's session is not the routine's yet.
-    foreach ($rows as $row) {
-        if (ws_claude_caller_may($holders[(int) $row['id']], $row, $owner_id, $device_id)) {
-            $out[] = ws_api_claude_request_present($viewer, $row, $places[(int) $row['id']]);
-        }
-    }
+    $rows = array_values(array_filter($rows, function ($row) use ($holders, $owner_id, $device_id) {
+        return ws_claude_caller_may($holders[(int) $row['id']], $row, $owner_id, $device_id);
+    }));
 
-    api_ok_list($out, 50);
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/request_place.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/api_requests_read.php');
+
+    api_ok_list(ws_api_requests_present($viewer, $rows, ws_request_places($rows, null, true)), 50);
 }
 
 function ws_api_claude_claim($params)

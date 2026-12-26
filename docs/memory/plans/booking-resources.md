@@ -22,9 +22,9 @@ priority: 6
 - The customer: nothing to choose in the widget. Confirmation, reminder, the manage page and My bookings name what the booking took where "Name it to the customer" is on.
 
 ## Which steps are there? (claim as `[plan:booking-resources] BR1 — …`)
-The plan's holder marks lines `free`; a line without the word waits. BR1 waits for its turn on the migration file.
+The plan's holder marks lines `free`; a line without the word waits. The schema step takes its number at its last merge of development.
 
-- BR1 (S) The three tables and the module's pure part: needs met, the pick, busy with buffers. The schema step, in `baseline.sql` too, rerun twice. Red tests first.
+- BR1 (S) `free`: the three tables and the module's pure part: needs met, the pick, busy with buffers. The schema step, in `baseline.sql` too, rerun twice. Red tests first.
 - BR2 (M) after BR1: the slot engine's input, hold, confirm, reschedule, move and cancel with the uses; two staff members taking the last free room at once.
 - BR3 (M) after BR1: the settings row and a service's needs, their save and what it refuses. Screen check.
 - BR4 (M) after BR2 and BR3: the agenda, New booking, Edit Booking, the filter. Screen check.

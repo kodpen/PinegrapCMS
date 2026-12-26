@@ -25,6 +25,7 @@ require_once(PG_FUNCTIONS_DIR . '/includes/fn/shipping_method_rename.php');
 // The largest amount in minor units the rate and subtotal columns hold
 // (INT UNSIGNED); the list's quick edit refuses above it too.
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/sub_fold.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/settings_home_lines.php');
 
 if (!defined('PG_SHIPPING_METHOD_AMOUNT_MAX')) {
     define('PG_SHIPPING_METHOD_AMOUNT_MAX', 4294967295);
@@ -1037,9 +1038,11 @@ function pg_shipping_method_form_time_help($time_format)
  *                              values raw, switches as booleans, 'service'
  *                              null when the picker keeps its default
  * @param string $zone_options  pg_shipping_method_zone_options()
+ * @param string $calendar_line pg_settings_calendar_line(), under the
+ *                              excluded dates
  * @return string  HTML
  */
-function pg_shipping_method_form_cards($values, $zone_options)
+function pg_shipping_method_form_cards($values, $zone_options, $calendar_line = '')
 {
     $checked = function ($name) use ($values) {
         return !empty($values[$name]) ? ' checked="checked"' : '';
@@ -1384,7 +1387,7 @@ function pg_shipping_method_form_cards($values, $zone_options)
                                             <label for="excluded_transit_dates" class="form-label">' . lang('Excluded Dates') . '</label>
                                             <input value="' . $value('excluded_transit_dates') . '" type="text" name="excluded_transit_dates" id="excluded_transit_dates" class="form-control tagin min-height-tagin" data-pg-chips maxlength="255"/>
                                             <input type="text" id="excluded_transit_date_pick" class="form-control mt-2" data-pg-date data-pg-add-to-chips="excluded_transit_dates" autocomplete="off" placeholder="' . h(lang('Add Date')) . '" aria-label="' . h(lang('Add Date')) . '"/>
-                                            <div class="form-text">' . lang('Excluded Dates for Shipping & Handling (e.g. Holidays). Split dates with enter key or \',\' key') . ' (' . get_date_format_help() . ')</div>
+                                            <div class="form-text">' . lang('Excluded Dates for Shipping & Handling (e.g. Holidays). Split dates with enter key or \',\' key') . ' (' . get_date_format_help() . ')</div>' . $calendar_line . '
                                         </div>
                                         <div class="col-12 md:col-4 my-3">
                                             <label for="end_of_day" class="form-label">' . lang('End of Day Time') . '</label>

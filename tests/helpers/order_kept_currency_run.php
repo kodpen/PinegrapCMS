@@ -5,7 +5,8 @@
  * Reads placed orders over an in-memory SQLite database as a visitor who has
  * picked another currency than the shop's: the currency each order is kept
  * in, an amount of it, its field values and a line's tax; with "pages" also
- * what the classic order pages and a return's mail and refund write. The
+ * what the classic order pages, a return's mail and refund and the order's
+ * text message write. The
  * orders and an open move of the base currency are the first argument, as
  * JSON; one JSON object is printed for tests/order_view_charged_total_test.php
  * and tests/order_pages_base_move_test.php. A process of its own, because a
@@ -77,9 +78,17 @@ if (!empty($case['pages'])) {
 	$pdo->exec("CREATE TABLE order_items (id INTEGER, order_id INTEGER, product_id INTEGER, price INTEGER, quantity INTEGER, tax_total INTEGER, saved_for_later INTEGER)");
 	$pdo->exec("CREATE TABLE products (id INTEGER, selection_type TEXT)");
 
-	foreach (array('order_number', 'user_id', 'billing_first_name', 'billing_last_name', 'billing_country', 'total', 'payment_method') as $column) {
+	foreach (array('order_number', 'user_id', 'billing_first_name', 'billing_last_name', 'billing_country', 'billing_phone_number', 'type', 'total', 'payment_method') as $column) {
 		$pdo->exec('ALTER TABLE orders ADD COLUMN ' . $column . " TEXT DEFAULT '0'");
 	}
+
+	$pdo->exec("UPDATE orders SET total = '55648'");
+
+	// The text message's language and number say nothing of its currency.
+	function pg_order_mail_lang($order, $build) { return $build(); }
+	function pg_sms_number($input, $country = '') { return $input; }
+	function pg_sms_dial($number) { return $number; }
+	require_once(PG_FUNCTIONS_DIR . '/includes/fn/sms_messages.php');
 
 	// The three functions alone, in a namespace whose stubs stand for what they
 	// call beside the currency.
@@ -114,11 +123,16 @@ if (!empty($case['pages'])) {
 		$page = html_entity_decode(prepare_price_for_output(55648, false, '', 'plain_text'), ENT_QUOTES, 'UTF-8');
 		pg_order_display_end($before);
 		$reads = count(preg_grep('/FROM orders/', $queries));
+		$queries = array();
+		$text = pg_sms_message_order($id)['fields']['total'];
+		$text_reads = count(preg_grep('/FROM orders/', $queries));
 		$answer[$id] = array(
 			'page'  => $page,
 			'mail'  => OrderPages\pg_return_money_text(55648, OrderPages\pg_return_mail_context($id)['currency']),
 			'plan'  => OrderPages\pg_return_money_text(55648, OrderPages\pg_return_refund_plan(OrderPages\pg_return_load($id))['order']),
 			'reads' => $reads,
+			'text'  => $text,
+			'text_reads' => $text_reads,
 		);
 	}
 
