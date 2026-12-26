@@ -684,7 +684,7 @@ function pg_catalog_closed_products(array $product_ids)
     $open = array();
 
     foreach (array_chunk($product_ids, 1000) as $ids) {
-        foreach ((array) db_items(
+        foreach ((array) db_page_items(
             'SELECT product, product_group FROM products_groups_xref WHERE product IN (' . implode(',', $ids) . ')') as $row) {
             $group_id = (int) $row['product_group'];
 
@@ -802,6 +802,22 @@ function pg_catalog_open_below_sql($group_id)
         'groups' => $groups ? 'product_groups.id NOT IN (' . implode(',', $groups) . ')' : '',
         'products' => $products ? 'products.id NOT IN (' . implode(',', $products) . ')' : '',
     );
+}
+
+/**
+ * Whether pg_catalog_open_below_sql() of a group leaves out one of the groups
+ * below it, for a tree whose levels are read together.
+ *
+ * @param int $group_id
+ * @param int $below_id a group below it that is switched on
+ * @return bool
+ */
+function pg_catalog_closed_below($group_id, $below_id)
+{
+    $state = pg_catalog_reach_visitor();
+    $group_id = (int) $group_id;
+
+    return $state['any'] && ($group_id > 0) && !isset($state['groups'][$group_id]) && !$state['all'] && pg_catalog_group_closed($below_id);
 }
 
 /**

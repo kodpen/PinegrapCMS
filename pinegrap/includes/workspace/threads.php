@@ -1807,14 +1807,16 @@ function ws_thread_copy_sync($message_id)
     }
 
     $now = time();
+    $unattended = ((string) ($message['asked_place'] ?? '') === WS_MESSAGE_UNATTENDED);
 
     db("INSERT INTO ws_messages (channel_id, parent_id, sender_kind, sender_id, kind, body, task_id, file_id, file_name,
-            marked_by, marked_at, created_at" . ($locked ? ', locked' : '') . ")
+            marked_by, marked_at, created_at" . ($locked ? ', locked' : '') . ($unattended ? ', asked_place' : '') . ")
         VALUES ('" . (int) $parent['id'] . "', 0, '" . e($message['sender_kind']) . "', '" . (int) $message['sender_id'] . "',
             '" . e($message['kind']) . "', '" . e($message['body']) . "', '" . (int) $message['task_id'] . "',
             '" . (int) $message['file_id'] . "', '" . e($message['file_name']) . "',
             '" . (int) $message['marked_by'] . "', '" . (int) $message['marked_at'] . "', '" . $now . "'"
-            . ($locked ? ", '" . (int) ($message['locked'] ?? 0) . "'" : '') . ")");
+            . ($locked ? ", '" . (int) ($message['locked'] ?? 0) . "'" : '')
+            . ($unattended ? ", '" . WS_MESSAGE_UNATTENDED . "'" : '') . ")");
 
     $copy_id = (int) mysqli_insert_id(db::$con);
 

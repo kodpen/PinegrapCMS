@@ -110,8 +110,8 @@ foreach ($page['entries'] as $entry) {
 }
 
 if ($output_rows === '') {
-    $output_rows = '<tr data-pg-sort-fixed><td colspan="3" class="text-center fg-secondary py-7">'
-        . (empty($query) ? lang('Nothing has been recorded yet. Every document, receipt and change made in the ERP from now on is listed here.') : lang('Nothing matches these filters.')) . '</td></tr>';
+    $output_rows = pg_table_empty_row(3,
+        empty($query) ? lang('Nothing has been recorded yet. Every document, receipt and change made in the ERP from now on is listed here.') : lang('Nothing matches these filters.'));
 }
 
 $user_options = '<option value="">' . lang('Everyone') . '</option><option value="@job"' . (($filters['user'] === '@job') ? ' selected' : '') . '>' . h($sources['job']) . '</option>'

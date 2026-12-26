@@ -361,7 +361,7 @@ function pg_shipment_number_shapes()
  * Whether a tracking number looks wrong for its carrier.
  *
  * A warning only: the row is written either way and still counts as shipped
- * (_order_has_shipped() reads the number, never this). What is checked:
+ * (pg_order_parcels_left() reads the number, never this). What is checked:
  *
  *   every number   letters, digits, spaces and hyphens, 5 to 40 of them and
  *                  starting with a letter or digit - a pasted link, a note

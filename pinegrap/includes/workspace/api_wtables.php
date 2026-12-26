@@ -634,10 +634,14 @@ function ws_wtable_api_routes()
  *
  * @param array      $table   ws_wtables row with access
  * @param array|null $columns ws_wtable_columns()
+ * @param array|null $cards   ws_wtables_cards_live() of the list the table is
+ *                            in, read for the one table when not given
  * @return array
  */
-function ws_api_wtable_present($table, $columns = null)
+function ws_api_wtable_present($table, $columns = null, $cards = null)
 {
+    $cards = $cards ?? ws_wtables_cards_live(array($table));
+
     return array(
         'id'          => (int) $table['id'],
         'name'        => (string) $table['name'],
@@ -648,7 +652,7 @@ function ws_api_wtable_present($table, $columns = null)
         'row_count'   => (int) $table['row_count'],
         'revision'    => (int) $table['revision'],
         // Only a card still standing in the table's channel counts.
-        'card_message_id' => (((int) ($table['card_message_id'] ?? 0) > 0) && ws_wtable_card_ready() && ws_wtable_card_live($table)) ? (int) $table['card_message_id'] : 0,
+        'card_message_id' => !empty($cards[(int) $table['id']]) ? (int) $table['card_message_id'] : 0,
         'columns'     => ($columns === null) ? null : array_values(array_map('ws_api_wtable_column_present', $columns)),
         'created_at'  => api_time($table['created_at']),
         'updated_at'  => api_time($table['updated_at']),
@@ -1187,9 +1191,11 @@ function ws_api_wtables_list($params)
         $tables = ws_api_wtables_of_channel($tables, (int) $channel['id']);
     }
 
+    $cards = ws_wtables_cards_live($tables);
+
     foreach ($tables as $table) {
         if (ws_api_wtable_reachable($viewer, $table)) {
-            $rows[] = ws_api_wtable_present($table);
+            $rows[] = ws_api_wtable_present($table, null, $cards);
         }
     }
 

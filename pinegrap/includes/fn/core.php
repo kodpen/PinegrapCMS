@@ -422,7 +422,7 @@ define('PG_DB_KEPT_MAX', 500);
 
 function &pg_db_kept()
 {
-    static $kept = array('open' => 0, 'answers' => array());
+    static $kept = array('open' => 0, 'answers' => array(), 'page' => null, 'writes' => 0);
 
     return $kept;
 }
@@ -523,11 +523,29 @@ function pg_db_kept_drop($query)
 {
     $kept = &pg_db_kept();
 
-    if (!$kept['answers']) {
+    if (!$kept['answers'] && ($kept['page'] === null)) {
         return;
     }
 
     $words = pg_db_written_words($query);
+
+    if ($kept['page'] !== null) {
+        if ($words !== array()) {
+            $kept['writes']++;
+        }
+
+        if ($words === null) {
+            $kept['page'] = array();
+        }
+
+        foreach ((array) $words as $word) {
+            foreach (array_keys($kept['page']) as $text) {
+                if (stripos((string) $text, $word) !== false) {
+                    unset($kept['page'][$text]);
+                }
+            }
+        }
+    }
 
     if ($words === null) {
         // The request a lock waited for may have changed an order or a stock,
@@ -586,6 +604,81 @@ function pg_db_kept_answer($kind, $query)
     }
 
     return null;
+}
+
+/**
+ * Calls $draw, the drawing of the one page a visitor asked for, with the
+ * answers of the reads that name themselves kept until it returns
+ * (pg_page_read()). Every other read runs as often as it is asked, and a page
+ * a job, an e-mail or a score draws is not drawn inside it, so it keeps
+ * nothing.
+ *
+ * @param callable $draw
+ * @return mixed what $draw returns
+ */
+function pg_page_drawing($draw)
+{
+    $kept = &pg_db_kept();
+    $before = $kept['page'];
+    $kept['page'] = array();
+
+    try {
+        return call_user_func($draw);
+    } finally {
+        $kept['page'] = $before;
+    }
+}
+
+/**
+ * The answer of a read several parts of a page ask for, worked out once while
+ * the page is drawn (pg_page_drawing()), each time outside it. $text is the
+ * question: it holds the name of every table the answer comes from, since a
+ * write to a table drops each kept answer whose text names it, and whatever
+ * else the answer depends on (the visitor, the order).
+ *
+ * @param string   $text
+ * @param callable $read
+ * @return mixed
+ */
+function pg_page_read($text, $read)
+{
+    $kept = &pg_db_kept();
+
+    if ($kept['page'] === null) {
+        return call_user_func($read);
+    }
+
+    if (array_key_exists($text, $kept['page'])) {
+        return $kept['page'][$text];
+    }
+
+    $writes = $kept['writes'];
+    $answer = call_user_func($read);
+
+    // An answer worked out around a write may hold what was there before it.
+    if (($writes === $kept['writes']) && ($kept['page'] !== null)) {
+        $kept['page'][$text] = $answer;
+    }
+
+    return $answer;
+}
+
+/** db_value() through pg_page_read(). */
+function db_page_value($query)
+{
+    return pg_page_read('db_value ' . $query, function () use ($query) { return db_value($query); });
+}
+
+/** db_item() through pg_page_read(). */
+function db_page_item($query)
+{
+    return pg_page_read('db_item ' . $query, function () use ($query) { return db_item($query); });
+}
+
+/** db_items() through pg_page_read(). */
+function db_page_items($query)
+{
+    return pg_page_read('db_items ' . $query, function () use ($query) { return db_items($query); });
 }
 
 /**
@@ -2736,6 +2829,11 @@ function output_error($error_message, $response_code = 0)
         if (function_exists('pg_sw_error_context')) {
             pg_sw_error_context($error_message, $response_code);
         }
+        // While the site's pages are held there is no error page to draw it
+        // in (get_error_screen()): the notice stands under the site's name.
+        if (((int) $response_code === 503) && pg_page_type_screen_kept_to_panel()) {
+            $content = pg_maintenance_card($error_message, _pg_member_site_name());
+        }
         $screen = get_error_screen($content);
         // The screen leaves the way a page does (get_page.php): the language
         // of the site, or of the language the address was asked in with the
@@ -3387,7 +3485,7 @@ function pg_date_day_month($timestamp, $year = false, $language = null)
  * punctuation. The names it writes are English; the callers put in the
  * panel language's names after.
  *
- *   'long'  'l, j F, Y'  'l, F j, Y'  German 'l, j. F Y', Spanish 'l, j \d\e F \d\e Y',
+ *   'long'  'l, j F Y'   'l, F j, Y'  German 'l, j. F Y', Spanish 'l, j \d\e F \d\e Y',
  *                                     French 'l j F Y'
  *   'short' 'D j M Y'    'D M j Y'    German 'D., j. M Y'
  *   'plain' 'j M Y'      'M j Y'      German 'j. M Y'
@@ -3417,7 +3515,9 @@ function pg_date_pattern($size, $date_format = null, $year = true, $language = n
     if ($year && ($of !== '')) {
         $year_format = ' ' . $of . ' Y';
     } elseif ($year) {
-        $year_format = (($size === 'long') && !$dot && !$bare) ? ', Y' : ' Y';
+        // The comma before the year belongs to the month-first order alone:
+        // "December 25, 2026", but "25 December 2026".
+        $year_format = (($size === 'long') && ($date_format === 'month_day')) ? ', Y' : ' Y';
     }
     if ($size === 'long') {
         return ($bare ? 'l ' : 'l, ') . $day_and_month . $year_format;
@@ -3829,7 +3929,7 @@ function get_absolute_time($properties)
     $absolute_time = strtr($absolute_time, $names);
 
     // The long date and time: the translated date, then the time, joined in
-    // the language's words ("Saturday, 31 October, 2026 at 16:12 +03"). The
+    // the language's words ("Saturday, 31 October 2026 at 16:12 +03"). The
     // time is kept out of the name table, so a zone abbreviation is never
     // read as a day name.
     if ($long_time !== null) {

@@ -50,8 +50,8 @@ function test_florist_week_report_leaves_refunded_units_out()
 	list(, $totals) = pg_shipping_report_count($lines, $dates, 'any');
 	pg_assert_same(5, (int) $totals['total'], 'both: the refunded one is neither');
 
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/view_shipping_report.php');
-	pg_assert_contains('pg_order_item_units_to_send_sql()', $source, 'the report reads the units still to send');
+	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/shipping_report.php');
+	pg_assert_contains('pg_order_item_units_to_send_sql(', $source, 'the report reads the units still to send');
 }
 
 // The list the "No date" heading opens holds the orders the column counts.
