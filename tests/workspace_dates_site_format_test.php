@@ -370,6 +370,7 @@ function test_workspace_dates_site_format_no_new_fixed_pattern()
 		'notes.php'           => 1, // read back by api_threads.php
 		'runs_ai.php'         => 1, // told to a model
 		'status.php'          => 1, // told to a model
+		'answer_inner.php'    => 1, // a day read in an answer, given back as it was written
 		// Chosen beside the month-first pattern.
 		'steps.php'           => 1,
 		'wtable_screen.php'   => 1,
