@@ -18,6 +18,7 @@ if (!defined('PG_TEST_RUNNER')) {
 }
 
 require_once(__DIR__ . '/helpers/source_reader.php');
+require_once(__DIR__ . '/helpers/php_run.php');
 
 if (!defined('PG_ERP_ENTRY')) {
 	define('PG_ERP_ENTRY', true);
@@ -71,6 +72,59 @@ function test_erp_order_credit_fitting()
 	pg_assert_same(array(4), $ids(array(erp_order_credit_tie_test_receipt(4, 350000)), 10000, 10000, 'EUR', 35.0), 'collected in the home currency');
 	pg_assert_same(array(), $ids($receipts, 10000, 10000, 'EUR', 0.0), 'no rate, no answer');
 	pg_assert_same(5, count($ids(array_fill(0, 9, $receipts[0]), 10000, 10000)), 'a handful at most');
+}
+
+// A receipt is offered while no invoice has any of its money: an allocation of
+// a closed period stays as a row, with what was taken back on a later one.
+function test_erp_order_credit_offers_a_receipt_whose_allocation_was_taken_back()
+{
+	if (!extension_loaded('pdo_sqlite')) {
+		return;
+	}
+
+	$run = pg_test_php_run(<<<'PHP'
+define('PG_FUNCTIONS_DIR', $pg_dir);
+define('PG_ERP_ENTRY', true);
+require $pg_dir . '/../tests/helpers/sqlite.php';
+$pdo = pg_test_sqlite();
+$pdo->exec("CREATE TABLE orders (id INTEGER, status)");
+$pdo->exec("CREATE TABLE erp_invoices (id INTEGER, order_id INTEGER, account_id INTEGER, direction, doc_type, status, currency, exchange_rate, grand_total_base INTEGER)");
+$pdo->exec("CREATE TABLE erp_cash_transactions (id INTEGER, cash_account_id INTEGER, account_id INTEGER, doc_date, direction, amount INTEGER, currency, amount_base INTEGER, doc_type, doc_id INTEGER, order_id INTEGER, description)");
+$pdo->exec("CREATE TABLE erp_account_transactions (id INTEGER, account_id INTEGER, direction, amount_base INTEGER, doc_type, doc_id INTEGER, held_deposit INTEGER DEFAULT 0)");
+$pdo->exec("CREATE TABLE erp_settlements (id INTEGER, invoice_id INTEGER, account_txn_id INTEGER, doc_date, amount INTEGER)");
+$pdo->exec("INSERT INTO orders VALUES (9, 'cancelled')");
+foreach (array(1, 2, 3, 4) as $id) {
+	$pdo->exec("INSERT INTO erp_cash_transactions VALUES ($id, 1, 5, '2026-11-0$id', 'in', 10000, 'EUR', 10000, 'collection', $id, 0, '')");
+	$pdo->exec("INSERT INTO erp_account_transactions VALUES (7$id, 5, 'credit', 10000, 'collection', $id, 0)");
+}
+// 1: never allocated; 2: taken back whole; 3: in part; 4: put back.
+$pdo->exec("INSERT INTO erp_settlements VALUES (1, 6, 72, '2026-11-10', 10000), (2, 6, 72, '2026-12-01', -10000),
+	(3, 6, 73, '2026-11-10', 10000), (4, 6, 73, '2026-12-01', -4000),
+	(5, 6, 74, '2026-11-10', 10000), (6, 6, 74, '2026-12-01', -10000), (7, 6, 74, '2027-01-01', 2500)");
+function db_items($sql) { return $GLOBALS['pdo']->query($sql)->fetchAll(PDO::FETCH_ASSOC); }
+function db_item($sql) { $rows = db_items($sql); return $rows ? $rows[0] : null; }
+function db_value($sql) { return $GLOBALS['pdo']->query($sql)->fetchColumn(); }
+function pg_schema_has() { return true; }
+function erp_overdue_column_exists() { return true; }
+function erp_base_currency() { return 'EUR'; }
+function erp_home_value($amount, $rate, $figures = array()) { return (int) round($amount * $rate); }
+function erp_order_invoice_currency($order, $base) { return array('currency' => 'EUR', 'rate' => 1); }
+function erp_order_invoice_account_id($order) { return 5; }
+function erp_store_credit_refunded($order) { return 10000; }
+function erp_store_credit_posted($order) { return array('amount' => 0, 'base' => 0); }
+function erp_store_credit_receipts($order, $currency, $rate) { return array(); }
+function erp_held_deposit_position($account) { return 0; }
+function erp_held_deposit_ready() { return true; }
+function erp_cheque_for_cash($id) { return null; }
+function erp_cheque_allocation_refusal($cheque) { return ''; }
+require $pg_dir . '/includes/erp/order_credit_tie.php';
+$ids = array_map('intval', array_column(erp_order_credit_untied(9)['receipts'], 'id'));
+sort($ids);
+echo json_encode($ids);
+PHP
+	);
+
+	pg_assert_same(array(1, 2), $run, 'never allocated, and taken back whole');
 }
 
 // The card asks; nothing in the step runs by itself, and a clerk without the

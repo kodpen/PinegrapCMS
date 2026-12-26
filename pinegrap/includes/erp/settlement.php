@@ -1997,20 +1997,13 @@ function erp_settlement_allocate($data)
         return $fail($refusal);
     }
 
-    $day = empty($data['from_deposit']) ? (string) $txn['doc_date'] : erp_held_deposit_allocation_day($txn_id, $invoice_id);
-
-    if (!empty($data['from_deposit']) && (($refusal = erp_lock_refusal($day)) !== '')) {
-        erp_tx_rollback();
-        return $fail($refusal);
-    }
-
     $settled = erp_settle(array(
         'invoice_id' => $invoice_id,
         'account_txn_id' => $txn_id,
         'account_id' => (int) $txn['account_id'],
         'amount' => $amount,
         'amount_base' => ($currency === $base) ? $amount : erp_home_allocation_read($invoice_id, $amount, (float) $txn['exchange_rate'], $txn_id)['base'],
-        'doc_date' => $day,
+        'doc_date' => empty($data['from_deposit']) ? (string) $txn['doc_date'] : date('Y-m-d'),
         'created_by' => $created_by,
     ));
 
