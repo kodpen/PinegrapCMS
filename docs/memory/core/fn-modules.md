@@ -404,6 +404,7 @@ description: Generated from the module field of the memory files: each includes/
 - `erp_notice_texts`: [[erp-mail-failed-bell]], [[erp-notice-texts]]
 - `erp_openings`: [[erp-start-mid-year-hunt]], [[typed-whole-amounts]]
 - `erp_settled`: [[erp-settlement-change-day]]
+- `erp_stock_list`: [[erp-stock-list-paging]]
 - `erp_waybill_list`: [[waybills-addresses-duplicate-paged-lists]]
 - `errors`: [[fn-module-errors-mail-backup-consent]]
 - `etsy`: [[etsy-categories]], [[etsy-connection]], [[etsy-hunt]], [[etsy-listings]], [[etsy-orders]], [[etsy-stock-price]], [[marketplace-etsy]]
