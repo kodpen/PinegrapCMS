@@ -10,11 +10,12 @@ module: designer_ai_calls
 - The words of the request behind it (what was asked, the answer, the work's list, attachments, who asked) go to who reads the channel (`pg_design_ai_words_open()`): any designer for a public one, `ws_can_read_channel()` for the others.
 - Who does not read the channel gets the card with "A channel you do not read" in place of the words (`pg_design_ai_card_change_only()`: a field is left out until it is named there). A proposal's `summary` counts as words: it is the answer's first words where the assistant gave none.
 - A proposal an application made with nobody's request (`request_id` 0) is open to the designers.
-- An application asks with its owner's id and role and its own `app_id`: its own proposals are open to it.
+- An application asks with its owner's id and role and its own `app_id`: its own proposals are open to it, words included. The Site API asks that way (`api/design-proposals-reader.md`).
 - A picture waiting to be drawn belongs to the person its version is kept for (`file_versions.user_id`), or goes with the proposal that places it.
 
 ## Where is it asked?
 - In one place, before a call does anything: `pg_design_ai_panel()` (`includes/designer_ai.php`) asks `pg_design_ai_call_open()` (`includes/fn/designer_ai_calls.php`). `ai_state` leaves the card out by the same rule (`pg_design_ai_linked_request()`).
+- The Workspace's Apply, Dismiss and Take it back (`pg_design_ai_ws_action()`) ask `pg_design_ai_proposal_open()` too: one not open is handled as id 0, so each button answers it as an id that is not there.
 - What a call asks beyond that stays in its own function: only the person who asked applies to the saved page, only the one who applied takes it back.
 
 ## What does a call that may not go on answer?

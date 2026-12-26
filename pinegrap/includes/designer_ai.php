@@ -5795,14 +5795,18 @@ function pg_design_ai_ws_strings()
  */
 function pg_design_ai_ws_action($viewer, $action, $id)
 {
+    // A proposal that is not open to the viewer is answered as one that is
+    // not there.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/designer_ai_calls.php');
+    $row = pg_design_ai_user_may($viewer) ? pg_design_ai_proposal($id) : null;
+    $id = ($row && pg_design_ai_proposal_open($viewer, $row)) ? (int) $id : 0;
+
     if ($action === 'apply') {
         $result = pg_design_ai_apply_to_page($viewer, $id);
     } elseif ($action === 'revert') {
         $result = pg_design_ai_revert($viewer, $id);
     } elseif ($action === 'dismiss') {
-        $row = pg_design_ai_proposal($id);
-
-        if ($row && ((int) $row['requested_by'] !== (int) $viewer['id'])) {
+        if (($id > 0) && ((int) $row['requested_by'] !== (int) $viewer['id'])) {
             return array('ok' => false, 'error' => lang('Only the person who asked can set this proposal aside.'));
         }
 

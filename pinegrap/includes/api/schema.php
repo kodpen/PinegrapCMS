@@ -6840,7 +6840,7 @@ function api_schema() {
 			'handler' => 'api_design_pages_list',
 			'returns' => array('list' => 'DesignPage'),
 			'summary' => 'Pages of the visual designs',
-			'description' => 'The pages made with the Visual Page Editor, the only ones whose layout can be read and changed here: their layout is a tree of elements. A page made with a custom style keeps its content as HTML and is not listed. pending_proposals counts the changes waiting for a person to apply them. draft says the page is kept off the site; publish_at and unpublish_at are the times it is scheduled to go on and come off (POST /design/pages/{id}), null for none. Cursor paged.',
+			'description' => 'The pages made with the Visual Page Editor, the only ones whose layout can be read and changed here: their layout is a tree of elements. A page made with a custom style keeps its content as HTML and is not listed. pending_proposals counts the changes waiting for a person to apply them, of those GET /design/pages/{id}/proposals lists for you. draft says the page is kept off the site; publish_at and unpublish_at are the times it is scheduled to go on and come off (POST /design/pages/{id}), null for none. Cursor paged.',
 			'params'  => array(
 				array('name' => 'design_id',     'in' => 'query', 'type' => 'int', 'min' => 1, 'description' => 'Only the pages of this design.'),
 				array('name' => 'q',             'in' => 'query', 'type' => 'string', 'max_length' => 190, 'description' => 'Matches the page name or its title.'),
@@ -7234,7 +7234,7 @@ function api_schema() {
 			'handler' => 'api_design_proposals_list',
 			'returns' => array('list' => 'DesignProposal'),
 			'summary' => 'Proposed changes of a page',
-			'description' => 'The latest 50, newest first. status pending is waiting for a person; applied says where (applied_to editor: onto an open tab, saved from there; page: onto the saved page); stale no longer fits the page; reverted was taken back.',
+			'description' => 'The latest 50, newest first. status pending is waiting for a person; applied says where (applied_to editor: onto an open tab, saved from there; page: onto the saved page); stale no longer fits the page; reverted was taken back. Listed are the ones this application made and the ones its owner may read where they were left; summary is empty and message_id null where the owner does not read the channel.',
 			'params'  => array(
 				array('name' => 'id',     'in' => 'path',  'type' => 'int', 'min' => 1, 'required' => true),
 				array('name' => 'status', 'in' => 'query', 'type' => 'enum', 'values' => array('all', 'pending', 'applied', 'dismissed', 'stale', 'failed', 'reverted'), 'default' => 'all')
@@ -7249,6 +7249,7 @@ function api_schema() {
 			'handler' => 'api_design_proposals_get',
 			'returns' => 'DesignProposal',
 			'summary' => 'One proposed change',
+			'description' => 'One this application made, or one its owner may read where it was left; any other is 404, as an id that is not there. summary is empty and message_id null where the owner does not read the channel.',
 			'params'  => array(
 				array('name' => 'id', 'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true)
 			)
