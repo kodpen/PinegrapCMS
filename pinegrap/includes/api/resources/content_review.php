@@ -138,9 +138,7 @@ function api_content_review_branches($filter, $owner) {
 		'bin'        => function_exists('pg_recycle_bin_folder_ids') ? pg_recycle_bin_folder_ids() : array(),
 		'records'    => function_exists('pg_coll_ready') && pg_coll_ready(),
 		'has_tree'   => "'0'",
-		'checked_at' => "'0'",
-		'traffic'    => '',
-		'views'      => 'NULL'
+		'checked_at' => "'0'"
 	));
 
 }
