@@ -8675,7 +8675,7 @@
         // The width goes through the panel's variable: Bootstrap caps it at
         // the screen less the drawer's two gaps.
         node.style.setProperty('--pg-drawer-width', '34rem');
-        node.innerHTML = '<div class="drawer-header"><h5 class="drawer-title"></h5>'
+        node.innerHTML = '<div class="drawer-header"><h5 class="drawer-title text-break"></h5>'
             + '<button type="button" class="btn-close" data-bs-dismiss="drawer"></button></div>'
             + '<div class="drawer-body"></div><div class="drawer-footer d-none d-flex gap-3 justify-content-end"></div>';
         node.querySelector('.drawer-title').textContent = title || '';
@@ -13255,6 +13255,9 @@
 
             var request;
 
+            // One press, one request; a refusal gives the button back.
+            save.disabled = true;
+
             if (channel) {
                 data.channel_id = channel.id;
                 request = api('ws_channel_update', data);
@@ -13288,6 +13291,7 @@
                     onDone(channel ? channel.id : result.channel_id);
                 }
             }).catch(function (error) {
+                save.disabled = false;
                 fail(error);
 
                 if (error.field === 'name') {
@@ -18784,7 +18788,9 @@
         channelMenu: function () {
             var self = this;
             var channel = self.channel;
-            var wrap = el('div', 'pg-menu-wrap');
+            // Found again by .ws-head-more: the share mark before it is a
+            // .pg-menu-wrap too (sharingButton()).
+            var wrap = el('div', 'pg-menu-wrap ws-head-more');
             var toggle = button('pg-icon-button pg-icon-button-sm', '', 'bi-three-dots-vertical', t('more'));
             toggle.setAttribute('data-bs-toggle', 'menu');
             toggle.setAttribute('data-bs-placement', 'bottom-end');
@@ -18877,7 +18883,7 @@
 
                         // The menu marks the new choice next time it opens.
                         var actions = self.center ? self.center.querySelector('.ws-head-channel .ws-head-actions') : null;
-                        var wrapNow = actions ? actions.querySelector(':scope > .pg-menu-wrap') : null;
+                        var wrapNow = actions ? actions.querySelector(':scope > .ws-head-more') : null;
 
                         if (wrapNow) {
                             actions.replaceChild(self.channelMenu(), wrapNow);
@@ -19921,7 +19927,7 @@
                 actions.insertBefore(sharingNew, faces || actions.firstChild);
             }
 
-            var menu = actions.querySelector(':scope > .pg-menu-wrap');
+            var menu = actions.querySelector(':scope > .ws-head-more');
 
             if (menu) {
                 actions.replaceChild(self.channelMenu(), menu);
@@ -19974,15 +19980,12 @@
                     return;
                 }
 
-                // The "New" line goes over the first new message, under its
-                // day; that message starts a run of its own.
-                if (fresh && (message.id === fresh.id)) {
-                    self.appendMessage(message, null, pane);
-                    pane.insertBefore(el('div', 'ws-new-line', (fresh.count === 1) ? t('new_line_one') : t('new_line', fresh.count)), pane.lastChild);
-                } else {
-                    self.appendMessage(message, previous, pane);
-                }
+                // The "New" line goes over the first new message.
+                var line = (fresh && (message.id === fresh.id))
+                    ? el('div', 'ws-new-line', (fresh.count === 1) ? t('new_line_one') : t('new_line', fresh.count))
+                    : null;
 
+                self.appendMessage(message, previous, pane, line);
                 previous = message;
             });
 
@@ -20246,13 +20249,21 @@
             return window.PGWsDates.words(timestamp, shape, CFG.timezone, CFG.locale);
         },
 
-        appendMessage: function (message, previous, pane) {
+        // Adds a message under the last one, after its day where a new day
+        // begins. line (or nothing) is a row that stands right over the
+        // message, under the day; the message then starts a run of its own.
+        appendMessage: function (message, previous, pane, line) {
             var self = this;
 
             pane = pane || self.pane;
 
             if (!previous || self.dayKey(previous) !== self.dayKey(message)) {
                 pane.appendChild(el('div', 'ws-day', self.dayLineText(message.timestamp)));
+                previous = null;
+            }
+
+            if (line) {
+                pane.appendChild(line);
                 previous = null;
             }
 
@@ -45508,7 +45519,19 @@
 
         // The channels, groups, discussions and inbox count came with the
         // page when the menu's list printed them: not read twice.
-        api('ws_bootstrap', inline ? { lean: 1 } : {}).then(function (data) {
+        // On a record's screen a start-up without an answer is told in the
+        // drawer, and asked again from its "Try again" (workspace_record.js).
+        function boot() {
+            return api('ws_bootstrap', inline ? { lean: 1 } : {}).catch(function (error) {
+                if ((CFG.mode !== 'record') || !window.PGWsRecordFailed) {
+                    throw error;
+                }
+
+                return window.PGWsRecordFailed(error.lost ? '' : error.message).then(boot);
+            });
+        }
+
+        boot().then(function (data) {
             BOOT = data;
 
             if (inline) {
@@ -45587,7 +45610,7 @@
             });
 
             // On a record's screen this script is fetched by the click on its
-            // Workspace button (ws_record_loader(), screen.php): from here on
+            // Workspace button (workspace_record.js): from here on
             // the listener above answers, and the click that brought the
             // script in is answered now.
             window.PGWsRecordReady = true;

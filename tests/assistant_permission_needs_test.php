@@ -22,6 +22,7 @@ require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bootstrap.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_parity.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/designer_ai.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_tool_files.php');
 
 // A tool as ws_ai_tools() makes them.
 function assistant_permission_needs_test_tool($name, $properties = array(), $description = 'Reads.')

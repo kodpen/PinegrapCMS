@@ -595,7 +595,7 @@ function get_catalog_detail($properties) {
                                 "SELECT
                                     id,
                                     label,
-                                    no_value" . pg_product_choice_columns($attribute['id']) . "
+                                    no_value
                                 FROM product_attribute_options
                                 WHERE product_attribute_id = '" . $attribute['id'] . "'
                                 ORDER BY sort_order");
@@ -1165,7 +1165,7 @@ function get_catalog_detail($properties) {
                                 "SELECT
                                     id,
                                     label,
-                                    no_value" . pg_product_choice_columns($attribute['id']) . "
+                                    no_value
                                 FROM product_attribute_options
                                 WHERE product_attribute_id = '" . $attribute['id'] . "'
                                 ORDER BY sort_order");
@@ -1421,7 +1421,8 @@ function get_catalog_detail($properties) {
             $product_groups = get_product_groups(array(
                 'id' => $catalog_page['product_group_id'],
                 'display_type' => 'browse',
-                'status' => 'enabled'));
+                'status' => 'enabled',
+                'address' => true));
 
             $catalog_url = PATH . encode_url_path($catalog_page['name']) . '/';
             $query_string = '?previous_url_id=' . urlencode(generate_url_id());
@@ -1434,7 +1435,8 @@ function get_catalog_detail($properties) {
                 // The layout templates always read this key, so it has to exist on every group.
                 $product_group['current'] = false;
 
-                $product_group['url'] = $catalog_url . encode_url_path(get_catalog_item_address_name_from_id($product_group['id'], 'product group')) . $query_string;
+                $product_group['url'] = $catalog_url . encode_url_path($product_group['address_name'] ?? '') . $query_string;
+                unset($product_group['address_name']);
 
                 // If the product group that should be marked as current
                 // has not been found yet, then check if this product group is current.

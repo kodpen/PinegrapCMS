@@ -214,8 +214,9 @@ function ws_recurrence_weekday_names()
 
 /**
  * The date() pattern of a day the Workspace heads a list with: "24 September,
- * Thursday" in English and Turkish, the language's own order where it has one
- * ("mardi 22 décembre", "Dienstag, 22. Dezember", "martes, 22 de diciembre").
+ * Thursday" in English, "24 Eylül Perşembe" in Turkish, which writes no comma
+ * there, the language's own order where it has one ("mardi 22 décembre",
+ * "Dienstag, 22. Dezember", "martes, 22 de diciembre").
  * Always the day before the month, whatever order the site's dates have. Pure.
  *
  * @param bool        $with_year
@@ -229,7 +230,9 @@ function ws_written_day_pattern($with_year, $language = null)
         return pg_date_pattern('long', 'day_month', $with_year, $language);
     }
 
-    return $with_year ? 'j F Y, l' : 'j F, l';
+    $comma = ((($language === null) ? lang(array('info' => true)) : $language) === 'tr') ? '' : ',';
+
+    return ($with_year ? 'j F Y' : 'j F') . $comma . ' l';
 }
 
 /**
@@ -258,7 +261,7 @@ function ws_written_day_label($time, $with_year)
  */
 function ws_written_day_month_pattern($language = null)
 {
-    return preg_replace('/^l,? |, l$/', '', ws_written_day_pattern(false, $language));
+    return preg_replace('/^l,? |,? l$/', '', ws_written_day_pattern(false, $language));
 }
 
 /**
@@ -1494,7 +1497,7 @@ function ws_recurrence_spawn($series, $date)
         $channel = ws_channel($channel_id);
 
         if ($channel && ws_can_post_channel($actor, $channel)) {
-            $sent = ws_message_send($actor, $channel, '', array('kind' => 'task', 'task_id' => $task_id));
+            $sent = ws_message_send($actor, $channel, '', array('kind' => 'task', 'task_id' => $task_id, 'unattended' => true));
 
             if (!empty($sent['ok'])) {
                 db("UPDATE ws_tasks SET source_message_id = '" . (int) $sent['message_id'] . "' WHERE id = '" . $task_id . "'");

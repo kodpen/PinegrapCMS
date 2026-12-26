@@ -48,9 +48,8 @@ function test_product_choices_classic_text_only_page_is_unchanged()
 	product_choices_classic_test_shop(function () {
 		$attributes = array(array('id' => 1, 'label' => 'Fit', 'options' => array(product_choices_classic_test_option(10, 'Slim'))));
 
-		pg_assert_same('', pg_product_choice_columns(1), 'the query asks for no further column');
 		pg_assert_same($attributes, pg_product_choices_drawn($attributes));
-		pg_assert_same('', pg_product_choices_script($attributes), 'no script and no stylesheet');
+		pg_assert_same('', pg_product_choices_script($attributes), 'no script and no styles');
 		pg_assert_same('{ a: 1 }', pg_product_choices_call($attributes, '{ a: 1 }'));
 	});
 }
@@ -60,20 +59,19 @@ function test_product_choices_classic_marks_the_drawn_kinds()
 	product_choices_classic_test_shop(function () {
 		$attributes = array(
 			array('id' => 1, 'label' => 'Fit', 'options' => array(product_choices_classic_test_option(10, 'Slim'))),
-			array('id' => 2, 'label' => 'Color', 'options' => array(product_choices_classic_test_option(20, 'Red', array('color' => 'D62828', 'color2' => '', 'image_name' => '')))),
+			array('id' => 2, 'label' => 'Color', 'options' => array(product_choices_classic_test_option(20, 'Red'), product_choices_classic_test_option(21, 'Blue'))),
 		);
-		$drawn = pg_product_choices_drawn($attributes);
-
-		foreach (array(2, 3, 4) as $id) {
-			pg_assert_same(', color, color2, image_name', pg_product_choice_columns($id));
-		}
+		$drawn = pg_product_choices_marked($attributes, array(2 => array('kind' => 'color', 'options' => array(20 => array('color' => 'D62828', 'color2' => '', 'image_name' => '')))));
+		$look = $drawn[1]['options'][0]['look'];
 
 		pg_assert_same($attributes[0], $drawn[0], 'the text attribute beside it stays a drop-down');
 		pg_assert_true($drawn[1]['drawn']);
 		pg_assert_same(array('id', 'label', 'no_value', 'look'), array_keys($drawn[1]['options'][0]));
-		pg_assert_contains('D62828', $drawn[1]['options'][0]['look']);
+		pg_assert_contains('<input type="radio" class="pg-attr-input" form="" name="pg_choice_2" id="pg_choice_2_20" value="20"><label class="pg-attr-option pg-attr-color" for="pg_choice_2_20"', $look, 'the radio is in no form: the drop-down is sent');
+		pg_assert_contains('D62828', $look);
+		pg_assert_contains('pg-attr-button', $drawn[1]['options'][1]['look'], 'an option without a color');
 		pg_assert_contains('pg_product_choices.js?v=', pg_product_choices_script($drawn));
-		pg_assert_contains('pg_product_choices.css?v=', pg_product_choices_script($drawn));
+		pg_assert_contains(pg_product_attribute_option_styles(), pg_product_choices_script($drawn));
 		pg_assert_same('(window.pg_product_choices || Object)({ a: 1 }, "Not available with {option}")', pg_product_choices_call($drawn, '{ a: 1 }'));
 	});
 }
@@ -86,18 +84,16 @@ function test_product_choices_classic_quality_has_its_dot()
 			51 => array('option_id' => 51, 'option_label' => 'Black & grey', 'option_sort' => 2) + $row,
 			50 => array('option_id' => 50, 'option_label' => 'Gum', 'option_sort' => 1) + $row,
 		);
-		$lines = pg_product_choices_quality_lines_of(array(7 => array(5 => $options)), array(5 => 'color'), array(
-			50 => array('label' => 'Gum', 'color' => 'C68642', 'color2' => '', 'image_name' => ''),
-			51 => array('label' => 'Black & grey', 'color' => '', 'color2' => '', 'image_name' => ''),
-		));
+		$mark = pg_product_attribute_option_mark('color', array('color' => 'C68642'), null, true);
+		$lines = pg_product_several_drawn_lines(array(7 => $options), array(50 => $mark));
 		$plain = pg_product_several_lines_of($options);
 
 		pg_assert_same($plain, array_keys($lines), 'found by the line the page prints');
 		pg_assert_same($plain[0], html_entity_decode(strip_tags($lines[$plain[0]])), 'the words stay');
-		pg_assert_same(1, substr_count($lines[$plain[0]], 'pg-quality-mark'), 'none for an option without a color');
+		pg_assert_same(1, substr_count($lines[$plain[0]], 'pg-attr-mark'), 'none for an option without a color');
 		pg_assert_contains('Black &amp; grey', $lines[$plain[0]]);
 		pg_assert_contains('C68642', pg_product_several_lines_html(array(7 => $plain), array(7 => 'Shoe'), false, $lines));
-		pg_assert_same(array(), pg_product_choices_quality_lines(array(7 => array(array('attribute_id' => 1) + $row))), 'no such quality, no query');
+		pg_assert_same(array(), pg_product_several_drawn_lines(array(7 => $options), array()), 'no dot, the plain lines');
 	});
 }
 
@@ -107,7 +103,7 @@ function test_product_choices_classic_both_layouts()
 	require_once(__DIR__ . '/helpers/source_reader.php');
 	$page = (string) pg_test_read_source(dirname(__DIR__) . '/pinegrap/get_catalog_detail.php');
 
-	foreach (array('pg_product_choice_columns(', 'pg_product_choices_drawn(', 'pg_product_choices_script(', 'pg_product_choices_call(', 'pg_product_attribute_several_sql(') as $call) {
+	foreach (array('pg_product_choices_drawn(', 'pg_product_choices_script(', 'pg_product_choices_call(', 'pg_product_attribute_several_sql(') as $call) {
 		pg_assert_same(2, substr_count($page, $call), $call);
 	}
 }
@@ -128,14 +124,23 @@ function product_choices_classic_test_node($code)
 	}
 
 	$script = <<<'JS'
-function El(tag) { this.tag = tag; this.nodeType = tag === '#text' ? 3 : 1; this.attrs = {}; this.children = []; this.style = {}; this.on = {}; this.own = ''; this.value = ''; }
+function El(tag) { this.tag = tag; this.nodeType = tag === '#text' ? 3 : 1; this.attrs = {}; this.children = []; this.style = {}; this.on = {}; this.own = ''; this.value = ''; this.className = ''; }
 El.prototype = {
-	setAttribute: function (n, v) { this.attrs[n] = String(v); }, getAttribute: function (n) { return n in this.attrs ? this.attrs[n] : null; },
+	setAttribute: function (n, v) { this.attrs[n] = String(v); }, getAttribute: function (n) { return n in this.attrs ? this.attrs[n] : null; }, removeAttribute: function (n) { delete this[n]; },
 	add: function (o) { this.options.push(o); },
 	appendChild: function (c) { c.parentNode = this; this.children.push(c); return c; },
 	insertBefore: function (c, b) { c.parentNode = this; this.children.splice(this.children.indexOf(b), 0, c); return c; },
 	addEventListener: function (n, f) { this.on[n] = f; }, closest: function () { return null; }, focus: function () { document.activeElement = this; },
-	querySelector: function (s) { var hit = null; this.children.forEach(function (c) { hit = hit || (c.tag === s ? c : c.querySelector(s)); }); return hit; },
+	querySelector: function (s) { var hit = null; this.children.forEach(function (c) { hit = hit || (c.is(s) ? c : c.querySelector(s)); }); return hit; },
+	is: function (s) { var m = s.match(/^input\[value="(\d+)"\]$/); return m ? this.tag === 'input' && this.value === m[1] : (s.charAt(0) === '.' ? this.className === s.slice(1) : this.tag === s); },
+	get classList() { var el = this; return { toggle: function (n, on) { el.closed = on; } }; },
+	get nextElementSibling() { return this.parentNode.children[this.parentNode.children.indexOf(this) + 1]; },
+	// Each option's look is here its id and its name.
+	set innerHTML(t) { var el = this; t.split(';').filter(Boolean).forEach(function (one) {
+		var radio = el.appendChild(new El('input')), label = el.appendChild(new El('label')), name = label.appendChild(new El('span'));
+		radio.value = one.split('=')[0]; name.textContent = one.split('=')[1];
+		if (name.textContent !== 'M') { label.appendChild(new El('i')).className = 'pg-attr-mark'; }
+	}); },
 	get lastChild() { return this.children[this.children.length - 1]; },
 	get textContent() { return this.own + this.children.map(function (c) { return c.textContent; }).join(''); }, set textContent(t) { this.own = t; }
 };
@@ -153,8 +158,8 @@ var document = { activeElement: null, createElement: function (t) { return new E
 var window = { software_$: function () { return { on: function (n, f) { listeners.push(f); }, trigger: function () { fill(); } }; } };
 var data = {
 	attributes: [
-		{ id: '2', label: 'Color', drawn: true, options: [{ id: '20', label: 'Red', no_value: '0', look: 'r' }, { id: '21', label: 'Blue', no_value: '0', look: 'b' }] },
-		{ id: '4', label: 'Size', drawn: true, options: [{ id: '40', label: 'S', no_value: '0', look: 's' }, { id: '41', label: 'M', no_value: '0', look: 'm' }] },
+		{ id: '2', label: 'Color', drawn: true, options: [{ id: '20', label: 'Red', no_value: '0', look: '20=Red;' }, { id: '21', label: 'Blue', no_value: '0', look: '21=Blue;' }] },
+		{ id: '4', label: 'Size', drawn: true, options: [{ id: '40', label: 'S', no_value: '0', look: '40=S;' }, { id: '41', label: 'M', no_value: '0', look: '41=M;' }] },
 		{ id: '9', label: 'Own', drawn: true, options: [] }
 	],
 	products: [{ attributes: [{ id: '2', option_id: '20' }, { id: '4', option_id: '40' }] }, { attributes: [{ id: '2', option_id: '21' }, { id: '4', option_id: '41' }] }]
@@ -168,9 +173,10 @@ function fill() {
 	listeners.forEach(function (f) { f(); });
 }
 function field(id) { return boxes[id].querySelector('select'); }
-function group(id) { return boxes[id].children.filter(function (c) { return c.className === 'pg-choices'; })[0]; }
-function said(id) { return group(id).children.map(function (c) { return c.getAttribute('aria-label') + (c.getAttribute('aria-checked') === 'true' ? '*' : '') + (c.getAttribute('aria-disabled') === 'true' ? '-' : '') + (c.tabIndex === 0 ? '@' : ''); }).join(' | '); }
-function press(id, key) { group(id).on.keydown({ key: key, preventDefault: function () {} }); }
+function group(id) { return boxes[id].children.filter(function (c) { return c.className === 'pg-attr-options'; })[0]; }
+function radios(id) { return group(id).children.filter(function (c) { return c.tag === 'input'; }); }
+function said(id) { return radios(id).map(function (c) { var l = c.nextElementSibling; return l.textContent + (c.checked ? '*' : '') + (c.disabled && l.closed ? '-' : '') + (l.title ? ' [' + l.title + ']' : ''); }).join(' | '); }
+function pick(id, at) { group(id).on.change({ target: radios(id)[at], stopPropagation: function () {} }); }
 JS;
 	$script .= "\n" . file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/pg_product_choices.js')
 		. "\nvar same = window.pg_product_choices(data, 'Not available with {option}') === data, out = null; fill();\n" . $code . "\nconsole.log(JSON.stringify(out));";
@@ -188,12 +194,12 @@ function test_product_choices_classic_script_strikes_what_does_not_exist()
 {
 	$got = product_choices_classic_test_node(<<<'JS'
 out = [same, said('2'), said('4'), field('2').style.display, group('2').getAttribute('role') + ' ' + group('2').getAttribute('aria-label')];
-group('2').children[0].on.click();
-out.push(field('2').value, boxes['2'].children[0].textContent, said('2'), said('4'));
-group('4').children[1].on.click();
-out.push(field('4').value);
-group('4').children[0].on.click(); out.push(field('4').value);
-group('2').children[1].on.click(); out.push(field('2').value, field('4').value, said('2'), said('4'));
+pick('2', 0);
+out.push(field('2').value, boxes['2'].children[0].textContent, boxes['2'].children[0].lastChild.className, said('2'), said('4'));
+pick('4', 0);
+out.push(field('4').value, boxes['4'].children[0].lastChild.textContent, boxes['4'].children[0].lastChild.className);
+pick('2', 1);
+out.push(field('2').value, field('4').value, said('2'), said('4'));
 out.push(boxes['9'].children.length, boxes['9'].children[1].style.display === undefined);
 JS
 	);
@@ -203,28 +209,9 @@ JS
 	}
 
 	pg_assert_same(array(
-		true, 'Red@ | Blue', 'S@ | M', 'none', 'radiogroup Color',
-		'20', 'Color: Red', 'Red*@ | Blue', 'S@ | M, Not available with Red-',
-		'', '40', '21', '', 'Red | Blue*@', 'S, Not available with Blue- | M@', 2, true,
-	), $got, 'the drop-down is the field sent; a struck option is not taken; a later choice gives way to an earlier one; a row without a drop-down is left alone');
-}
-
-function test_product_choices_classic_script_keyboard()
-{
-	$got = product_choices_classic_test_node(<<<'JS'
-out = [];
-group('2').children[0].focus(); press('2', ' '); out.push(field('2').value);
-press('2', 'ArrowRight'); out.push(field('2').value, document.activeElement === group('2').children[1], said('2'));
-press('2', 'ArrowDown'); out.push(field('2').value);
-press('2', 'ArrowLeft'); out.push(field('2').value);
-press('2', 'a'); out.push(field('2').value);
-group('4').children[1].focus(); press('4', 'ArrowRight'); out.push(field('4').value, said('4'));
-JS
-	);
-
-	if ($got === null) {
-		return;
-	}
-
-	pg_assert_same(array('20', '21', true, 'Red | Blue*@', '20', '21', '21', '41', 'S, Not available with Blue- | M*@'), $got, 'arrows go round, past what is struck');
+		true, 'Red [Red] | Blue [Blue]', 'S [S] | M', 'none', 'radiogroup Color',
+		'20', 'Color:Red', 'pg-attr-chosen', 'Red* [Red] | Blue [Blue]', 'S [S] | M (Not available with Red)- [M (Not available with Red)]',
+		'40', 'S', 'pg-attr-chosen pg-attr-colon',
+		'21', '', 'Red [Red] | Blue* [Blue]', 'S (Not available with Blue)- [S (Not available with Blue)] | M', 2, true,
+	), $got, 'the drop-down is the field sent; a later choice gives way to an earlier one; a row without a drop-down is left alone');
 }

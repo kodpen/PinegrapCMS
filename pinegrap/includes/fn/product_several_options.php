@@ -312,21 +312,6 @@ function pg_product_several_join($labels, $language = null)
 }
 
 /**
- * A quality's rows of one product in the attribute's own order. Pure.
- *
- * @param array $options rows with option_sort and option_id, by any key
- * @return array with the same keys
- */
-function pg_product_several_in_order($options)
-{
-    uasort($options, function ($a, $b) {
-        return array((int) $a['option_sort'], (int) $a['option_id']) <=> array((int) $b['option_sort'], (int) $b['option_id']);
-    });
-
-    return $options;
-}
-
-/**
  * The attribute rows of one product with one row for each quality, after
  * the choices, and none for a way to look at it, which is no property: its options joined in the attribute's own order.
  * Title and options are taken in the page's language here, since the joined
@@ -334,9 +319,11 @@ function pg_product_several_in_order($options)
  * back as they are.
  *
  * @param array $rows each attribute_id, name, label, option_id, option_label, option_sort, no_value, sort_order
+ * @param array $marks option id => HTML that stands before the option's word: the
+ *                     quality's row then has option_html beside option_label
  * @return array
  */
-function pg_product_several_fold_rows($rows)
+function pg_product_several_fold_rows($rows, $marks = array())
 {
     $marked = pg_product_attribute_role_ids(PG_ATTRIBUTE_ROLE_QUALITY);
     $views = pg_product_attribute_role_ids(PG_ATTRIBUTE_ROLE_VIEW);
@@ -356,12 +343,25 @@ function pg_product_several_fold_rows($rows)
     }
 
     foreach ($several as $options) {
-        $options = pg_product_several_in_order($options);
+        uasort($options, function ($a, $b) {
+            return array((int) $a['option_sort'], (int) $a['option_id']) <=> array((int) $b['option_sort'], (int) $b['option_id']);
+        });
+
         $row = reset($options);
         $row['label'] = pg_tr_data_text(pg_product_attribute_title($row['label'], $row['name']), 'text', 'option');
-        $row['option_label'] = pg_product_several_join(array_map(function ($option) {
+        $words = array_map(function ($option) {
             return pg_tr_data_text(trim((string) $option['option_label']), 'text', 'option');
-        }, $options));
+        }, $options);
+        $row['option_label'] = pg_product_several_join($words);
+
+        if (array_intersect_key($marks, $words)) {
+            foreach ($words as $id => $word) {
+                $words[$id] = ($marks[$id] ?? '') . h($word);
+            }
+
+            $row['option_html'] = pg_product_several_join($words);
+        }
+
         $row['sort_order'] = PHP_INT_MAX;
         $plain[] = $row;
     }
@@ -456,6 +456,30 @@ function pg_product_several_lines_of($rows)
 }
 
 /**
+ * The lines of products that have a dot or a small picture beside a word,
+ * found by their plain text. Pure.
+ *
+ * @param array $by_product pg_product_several_rows()
+ * @param array $marks      option id => HTML that stands before its word
+ * @return array line of pg_product_several_lines_of() => HTML
+ */
+function pg_product_several_drawn_lines($by_product, $marks)
+{
+    $drawn = array();
+
+    foreach ($marks ? $by_product : array() as $rows) {
+        foreach (pg_product_several_fold_rows($rows, $marks) as $row) {
+            if (isset($row['option_html'])) {
+                $drawn[pg_product_attribute_choice_text($row['label'], $row['name'], $row['option_label'])]
+                    = h(pg_product_attribute_choice_text($row['label'], $row['name'], '')) . $row['option_html'];
+            }
+        }
+    }
+
+    return $drawn;
+}
+
+/**
  * The lines of a classic product page. Of a group's products, what all of
  * them share is printed once; the rest hidden until the attribute system
  * finds the product chosen (software.init_product_attributes()), or, where
@@ -464,7 +488,7 @@ function pg_product_several_lines_of($rows)
  * @param array $lines  product id => its lines
  * @param array $names  product id => the name a shopper reads
  * @param bool  $chosen whether the page has a selector for each attribute
- * @param array $drawn  line => its HTML, for a line with more than its text
+ * @param array $drawn  pg_product_several_drawn_lines()
  * @return string HTML
  */
 function pg_product_several_lines_html($lines, $names, $chosen, $drawn = array())
@@ -518,5 +542,5 @@ function pg_product_several_page_html($products, $chosen)
         $names[(int) $product['id']] = pg_product_store_name($product['short_description'] ?? '', $product['name'] ?? '');
     }
 
-    return pg_product_several_lines_html($lines, $names, $chosen, pg_product_choices_quality_lines($rows));
+    return pg_product_several_lines_html($lines, $names, $chosen, pg_product_several_drawn_lines($rows, pg_sw_list_product_quality_marks($rows)));
 }

@@ -25,6 +25,7 @@ if (!defined('PG_FUNCTIONS_DIR')) {
 }
 
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/access.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/rows_ahead.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/frame.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/people.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/channels.php');

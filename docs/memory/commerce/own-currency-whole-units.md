@@ -13,6 +13,7 @@ module: market_cart, markets_site, market_prices, product_feeds, legal_documents
 ## What does a product typed as 19.99 cost in a yen shop?
 - ¥20 on the page, in the cart and in the product feed. A price stored with a fraction before stays as it is, and the API still stores what it is sent; it is rounded where it is shown or charged: `pg_market_own_minor()` (`includes/fn/market_prices.php`), `pg_market_visitor_step()`, the feed's `step`.
 - `pg_visitor_price()` is left as it was: it prints stored orders too, and those are shown with the figures they were charged.
+- A group card's range in the catalog listing prints the same whole units (`pg_catalog_own_prices()`). A bundle summed from its parts (¥19 + ¥49 less 10%) is still stored as 61.20 and shown and sold at ¥61. Symptom: the card said "¥19 - ¥61.20" (#20986).
 
 ## Can 19.99 still be typed on the panel?
 - No: `typed-whole-amounts.md`. The product import rounds it to 20 and names the row.

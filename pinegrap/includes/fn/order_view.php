@@ -1864,6 +1864,8 @@ function pg_order_view_shipping_shown($shipping_on, array $order)
  *   'mails'        the customer is e-mailed (the setting, the order's kind,
  *                  an address and the site's sender)
  *   'gift_cards'   gift cards the order issued that are still usable
+ *   'gift_cards_spent' the used ones of its cards, a lang() argument each
+ *                  (pg_order_refund_cards_spent_texts())
  *   'commissions'  affiliate commissions and recurring commission profiles
  *                  the cancel voids
  *   'event_places' event places the order holds that are given back
@@ -1937,6 +1939,10 @@ function pg_order_cancel_effects(array $facts)
         $add('gift_cards', 'secondary', 'bi-gift', array('string' => 'The {var:1} gift card{suffix:1} this order issued stop working.', 'vars' => array($gift_cards), 'suffix' => array(($gift_cards === 1) ? '' : 's')));
     }
 
+    foreach ((array) ($facts['gift_cards_spent'] ?? array()) as $spent) {
+        $add('gift_card_spent', 'warning', 'bi-gift', $spent);
+    }
+
     if ((int) ($facts['commissions'] ?? 0) > 0) {
         $add('commissions', 'secondary', 'bi-people', array('string' => 'The affiliate commission of this order is voided.'));
     }
@@ -1954,43 +1960,65 @@ function pg_order_cancel_effects(array $facts)
 }
 
 /**
- * The cancel box's "Put the stock back" switch: drawn only when the cancel
- * would put units back (pg_order_stock_put_back_units()); on unless a
- * parcel of the order left, the default a cancel with no box takes
- * (pg_order_cancel_puts_stock_back()). A counter sale has none, so it is
- * on, and its line says the goods come back at the counter. Pure.
+ * The cancel box's stock switches, by the units the cancel may put back
+ * (pg_order_cancel_stock_offer()): the units that have not left the shop, on,
+ * as a cancel with no box does, and those that left, off, for goods that came
+ * back. One with no units is not drawn. A counter sale's line says the goods
+ * come back at the counter. Pure.
  *
- * @param int  $units   the units the put-back would give
- * @param bool $shipped a parcel of the order left (_order_has_shipped())
- * @param bool $local   a counter sale (orders.type = 'local')
- * @return array|null null for no switch, else 'on' bool, 'units' int,
- *                    'line' and 'counter' (null or) lang() arguments
+ * @param array $offer here, sent (units)
+ * @param bool  $local a counter sale (orders.type = 'local')
+ * @return array list of 'name' (the posted field), 'label' (lang() argument),
+ *               'on' bool, 'units' int, 'lines' (lang() arguments)
  */
-function pg_order_cancel_stock_switch($units, $shipped, $local)
+function pg_order_cancel_stock_switches(array $offer, $local)
 {
-    $units = max(0, (int) $units);
+    $here = max(0, (int) $offer['here']);
+    $sent = max(0, (int) $offer['sent']);
+    $switches = array();
 
-    if ($units === 0) {
-        return null;
+    if ($here > 0) {
+        if ($sent > 0) {
+            $line = ($here === 1)
+                ? array('string' => '1 unit has not left and goes back to the stock.')
+                : array('string' => '{var:1} units have not left and go back to the stock.', 'vars' => array($here));
+        } else {
+            $line = ($here === 1)
+                ? array('string' => '1 unit goes back to the stock.')
+                : array('string' => '{var:1} units go back to the stock.', 'vars' => array($here));
+        }
+
+        $switches[] = array(
+            'name'  => 'put_stock_back',
+            'label' => array('string' => 'Put the stock back'),
+            'on'    => true,
+            'units' => $here,
+            'lines' => $local ? array($line, array('string' => 'The goods are expected back at the counter.')) : array($line),
+        );
     }
 
-    return array(
-        'on'      => pg_order_cancel_puts_stock_back(null, (bool) $shipped),
-        'units'   => $units,
-        'line'    => ($units === 1)
-            ? array('string' => '1 unit goes back to the stock.')
-            : array('string' => '{var:1} units go back to the stock.', 'vars' => array($units)),
-        'counter' => $local ? array('string' => 'The goods are expected back at the counter.') : null,
-    );
+    if ($sent > 0) {
+        $switches[] = array(
+            'name'  => 'put_sent_stock_back',
+            'label' => array('string' => 'Put the sent units back'),
+            'on'    => false,
+            'units' => $sent,
+            'lines' => array(($sent === 1)
+                ? array('string' => '1 unit was sent. Turn this on only when the goods came back.')
+                : array('string' => '{var:1} units were sent. Turn this on only when the goods came back.', 'vars' => array($sent))),
+        );
+    }
+
+    return $switches;
 }
 
 /**
- * The $put_stock_back the posted cancel box hands
- * process_order_cancellation(): null (the default) when the box drew no
- * switch, else the switch; an unchecked box posts nothing, hence off. Pure.
+ * What a switch of the posted cancel box says: null (the default) when the
+ * box did not draw it, else the switch; an unchecked box posts nothing, hence
+ * off. Pure.
  *
- * @param mixed $shown  the box's put_stock_back_shown field ('1' when drawn)
- * @param mixed $switch the put_stock_back checkbox
+ * @param mixed $shown  the switch's <name>_shown field ('1' when drawn)
+ * @param mixed $switch the checkbox
  * @return bool|null
  */
 function pg_order_cancel_stock_asked($shown, $switch)
@@ -2026,19 +2054,19 @@ function pg_order_view_stock_put_back_text($units)
  * The receipts a counter sale's invoice was paid with, for the order screen
  * and the printed order alike. A receipt cancelled in the ERP (its reversal
  * row) took nothing and is left out. Cash rounded to a coin: the row names the
- * cash, the difference is told apart and counts as paid. A cancelled sale
- * whose invoice was cancelled too has its receipts tied to the order, less
- * what of them pays another invoice.
+ * cash, the difference is told apart and counts as paid. A sale whose invoice
+ * was cancelled has its receipts tied to the order, less what of them pays
+ * another invoice.
  *
- * @param int $invoice_id   orders.erp_invoice_id, 0 for none
- * @param int $cancelled_id the order's id once it is cancelled, 0 before
+ * @param int $invoice_id orders.erp_invoice_id, 0 for none
+ * @param int $order_id
  * @return array [list of ['id', 'method', 'amount' minor units, 'till'],
  *               the rounding, minor units]
  */
-function pg_order_view_counter_receipts($invoice_id, $cancelled_id = 0)
+function pg_order_view_counter_receipts($invoice_id, $order_id)
 {
     if ((int) $invoice_id <= 0) {
-        return array((((int) $cancelled_id > 0) && pg_order_cancel_received_ready()) ? (array) db_items(pg_order_view_counter_tied_sql($cancelled_id)) : array(), 0);
+        return array(pg_order_cancel_received_ready() ? (array) db_items(pg_order_view_counter_tied_sql($order_id)) : array(), 0);
     }
 
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/cash_rounding.php');
@@ -2061,22 +2089,27 @@ function pg_order_view_counter_receipts($invoice_id, $cancelled_id = 0)
 }
 
 /**
- * The receipts tied to a cancelled counter sale, in the currency it was
- * invoiced in, as pg_order_cancel_received_sql() adds them up. Pure.
+ * The receipts tied to a counter sale whose invoice was cancelled, in the
+ * currency it was invoiced in (another one at the invoice's rate), as
+ * pg_order_cancel_received_sql() adds them up. Pure.
  *
  * @param int $order_id
  * @return string SQL: id, method, amount, till
  */
 function pg_order_view_counter_tied_sql($order_id)
 {
-    return "SELECT * FROM (SELECT c.id, c.payment_method AS method, ca.name AS till,
-            c.amount - (SELECT COALESCE(SUM(s.amount), 0) FROM erp_settlements s
+    $spent = "SELECT COALESCE(SUM(s.%s), 0) FROM erp_settlements s
                 INNER JOIN erp_account_transactions t ON (t.id = s.account_txn_id) AND (t.doc_type = 'collection')
-                WHERE t.doc_id = c.id) AS amount
+                WHERE t.doc_id = c.id";
+
+    return "SELECT * FROM (SELECT c.id, c.payment_method AS method, ca.name AS till,
+            CASE WHEN c.currency = bill.currency THEN c.amount - (" . sprintf($spent, 'amount') . ")
+                ELSE ROUND((c.amount_base - (" . sprintf($spent, 'amount_base') . ")) / NULLIF(bill.exchange_rate, 0)) END AS amount
         FROM erp_cash_transactions c
+        INNER JOIN erp_invoices bill ON bill.id = (SELECT MAX(last_bill.id) FROM erp_invoices last_bill
+            WHERE (last_bill.order_id = '" . (int) $order_id . "') AND (last_bill.direction = 'sales') AND (last_bill.doc_type = 'invoice'))
         LEFT JOIN erp_cash_accounts ca ON ca.id = c.cash_account_id
         WHERE (c.order_id = '" . (int) $order_id . "') AND (c.direction = 'in') AND (c.doc_type = 'collection')
-            AND EXISTS (SELECT 1 FROM erp_invoices bill WHERE (bill.order_id = c.order_id) AND (bill.direction = 'sales') AND (bill.currency = c.currency))
             AND NOT EXISTS (SELECT 1 FROM erp_cash_transactions r WHERE (r.doc_type = 'cancel') AND (r.doc_id = c.id))) tied
         WHERE tied.amount > 0
         ORDER BY tied.id";

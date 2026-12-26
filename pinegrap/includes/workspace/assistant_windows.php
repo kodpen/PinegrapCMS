@@ -55,6 +55,12 @@ function ws_assistant_windows()
  */
 function ws_assistant_abilities()
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_channel_tools.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_allowance.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_screen.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_own_plans.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_feedback.php');
+
     return array(
         'answer'       => array('answer', 'fail', 'load_tools'),
         'records'      => array('read_task', 'search_records', 'read_record', 'read_file'),
@@ -107,10 +113,8 @@ function ws_assistant_abilities()
 function ws_assistant_window_kinds()
 {
     $studio = array('studio' => 'left_out: the Studio\'s Console and its search over a whole design stand in the Studio alone');
-    $canvas = array(
-        'open_canvas' => 'left_out: no open canvas stands behind the window',
-        'drawing3d'   => 'owed: a 3D drawing is made on the open canvas alone',
-    );
+    $canvas = array('open_canvas' => 'left_out: no open canvas stands behind the window');
+    $drawing = array('drawing3d' => 'owed: a 3D drawing is made for a canvas of a talk or a channel alone');
     $talk = array(
         'channel_read' => 'left_out: a talk is read with read_talk; it is no channel others write in',
         'channel_work' => 'left_out: pins, emoji, the summary and the topic are a channel\'s, and a talk has none',
@@ -121,18 +125,17 @@ function ws_assistant_window_kinds()
         'feedback'     => 'left_out: a message to Kodpen is drafted in the person\'s own talk, where they alone send it',
         'talk_read'    => 'left_out: a talk is private; a channel reads it only for a person who chose "Remember" there',
     );
-    $task = $others + array(
+    $task = $others + $drawing + array(
         'channel_work' => 'left_out: pins, emoji, the summary and the topic are asked for in the channel itself',
         'allowance'    => 'left_out: the licence\'s figure is told in a talk or a channel (workspace-ai-allowance-left)',
         'voice'        => 'left_out: a voice message is a message of a channel or a talk',
-        'page_start'   => 'owed: a change of a page\'s content or design cannot be started from here',
-        'design'       => 'owed: a page of a design cannot be read or changed from here',
+        'page_start'   => 'left_out: the page tools themselves are here',
     );
 
     return array(
         'talk'    => $talk + $studio + $canvas,
         'canvas'  => $talk + $studio,
-        'studio'  => $talk + $canvas + array(
+        'studio'  => $talk + $canvas + $drawing + array(
             'records'      => 'owed: records, tasks and files cannot be searched or read from here',
             'look_picture' => 'owed: an older picture of the talk cannot be looked at from here',
             'change'       => 'owed: a change to a record cannot be proposed from here',
@@ -163,7 +166,8 @@ function ws_assistant_window_kinds()
         ),
         'task'    => $task,
         // What it makes and proposes stands in the asker's own talk
-        // (assistant_note_cards.php, assistant_task_note.php).
+        // (assistant_note_cards.php, assistant_task_note.php,
+        // assistant_page_proposals.php).
         'note'    => $task + array(
             'channel_read' => 'left_out: a note stands in no channel',
             'look_picture' => 'left_out: a note stands in no channel whose older pictures could be looked at',
@@ -179,6 +183,8 @@ function ws_assistant_window_kinds()
  */
 function ws_assistant_window_starters()
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/digest_ai.php');
+
     return array(
         'ws_ai_after_send'               => array('talk', 'canvas', 'channel'),
         'ws_claude_after_send'           => array('talk', 'canvas', 'channel'),
@@ -216,9 +222,9 @@ function ws_assistant_claude_routes()
         // A channel's request reads the asker's talk where they chose "Remember".
         'workspace.claude.requests.talk'          => array('ability' => 'talk_read', 'kinds' => array('talk', 'canvas', 'studio')),
         'workspace.claude.requests.talk.card'     => array('ability' => 'talk_read', 'kinds' => array('talk', 'canvas', 'studio')),
-        'workspace.claude.requests.drawing_guide' => array('ability' => 'drawing3d', 'kinds' => array('canvas')),
-        'workspace.claude.requests.drawing_draft' => array('ability' => 'drawing3d', 'kinds' => array('canvas')),
-        'workspace.claude.requests.drawing_picture' => array('ability' => 'drawing3d', 'kinds' => array('canvas')),
+        'workspace.claude.requests.drawing_guide' => array('ability' => 'drawing3d', 'kinds' => $talk),
+        'workspace.claude.requests.drawing_draft' => array('ability' => 'drawing3d', 'kinds' => $talk),
+        'workspace.claude.requests.drawing_picture' => array('ability' => 'drawing3d', 'kinds' => $talk),
         'workspace.claude.requests.screen'        => array('ability' => 'screen_look', 'kinds' => array('talk', 'canvas', 'studio')),
         'workspace.claude.requests.page_design'   => array('ability' => 'page_start', 'kinds' => $talk),
         'workspace.claude.requests.picture'       => array('ability' => 'picture', 'kinds' => array('talk', 'canvas', 'studio', 'channel', 'task', 'note')),

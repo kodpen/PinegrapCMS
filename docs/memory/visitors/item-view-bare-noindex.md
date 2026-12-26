@@ -17,5 +17,6 @@ description: A record or product page drawn with no item asked for (/blog-detay,
 ## Why noindex and not 404?
 - The page is real: menus, the designer's Preview and staff open it; a 404 would fill the 404 log and Search Console with an address nobody mistyped. sitemap.xml already leaves it out (`sitemap-listed-pages.md`).
 - The legacy form item view page type still answers 404 with no reference code (`get_form_item_view.php`), as it did.
+- A page converted from a classic page type ("Convert to design elements") is a designed page: with no item asked for it moves from the classic rule (404) to this one (200 with noindex).
 
 Tests: `tests/item_view_bare_test.php`.

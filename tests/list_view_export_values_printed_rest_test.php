@@ -56,8 +56,8 @@ function test_list_view_export_values_printed_screens()
 	pg_assert_contains("'date', (string) \$learner['enrolled'])", $read('edit_course.php'), 'the day a learner enrolled');
 	pg_assert_contains("'number', (int) \$learner['done'])", $read('edit_course.php'), 'the lessons done, without "of N"');
 	pg_assert_contains("'date', pg_list_export_time(\$learner['completed_at']))", $read('edit_course.php'), 'the day it was completed');
-	pg_assert_contains("'number', (int) \$hits)", $read('view_not_found_log.php'), 'the requests of a missing address');
-	pg_assert_contains("'number', (int) \$crawler_hits)", $read('view_not_found_log.php'), 'the search engines\' requests, 0 where a dash shows');
+	pg_assert_contains("'number', (int) \$hits)", $read('includes/fn/not_found_log_list.php'), 'the requests of a missing address');
+	pg_assert_contains("'number', (int) \$crawler_hits)", $read('includes/fn/not_found_log_list.php'), 'the search engines\' requests, 0 where a dash shows');
 	pg_assert_contains("'number', (int) \$members)", $read('view_contact_groups.php'), 'a group\'s members');
 	pg_assert_contains("'datetime', pg_list_export_time(\$backup_time))", $read('backups.php'), 'a backup\'s moment');
 	pg_assert_contains("'created' => pg_list_table_when_cell(", $read('view_visitor_reports.php'), 'Visitor Reports through the when cell');

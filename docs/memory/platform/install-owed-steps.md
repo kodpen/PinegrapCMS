@@ -29,7 +29,7 @@ module: install_owed
 ## What does the screen do when a request is cut?
 - The installation's id is written into the session before the stream starts (`session_write_close()` + `session_start()`): a killed request never writes its session.
 - The progress file carries it (`restore`). A frame ending without its end is posted again (`pg_install_after_cut()`); a second cut at the same step count shows "stopped" with Continue.
-- The lock opens only for that installation's continuation: its id posted and in the session, phase `upgrade`, state under an hour old (`pg_restore_upgrade_continues()`). A cut request the server runs on or finished: `install-run-cut-request.md`.
+- The lock opens only for that installation's continuation: its id posted and in the session, state under an hour old (`pg_restore_upgrade_continues()`); before phase `upgrade`: `install-cut-before-ready.md`. A request the server finished: `install-run-cut-request.md`.
 
 ## What do the other doors show?
 - The installer opened again when steps ran (`ran`, a backup's silent new dashboard too): only the result, its list (warning lines marked) and "Go to the control panel" (#12662, `install-existing-site-warning.md`). A design template is given up after a day (`install-owed-design-day.md`).

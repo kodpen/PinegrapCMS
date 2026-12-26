@@ -327,6 +327,7 @@ function pg_drawing_3d_settle($doc, $keep, $seconds = 20, array $context = array
 
             if ($file !== null) {
                 $change = $layer->drawing3d->change ?? null;
+                $turn = $layer->drawing3d->turn ?? null;
                 $loop = $layer->drawing3d->loop ?? null;
                 $from = $layer->drawing3d->id ?? '';
                 $layer->src = $file['url'];
@@ -336,6 +337,11 @@ function pg_drawing_3d_settle($doc, $keep, $seconds = 20, array $context = array
                 // Changed by hand and not drawn yet: the canvas orders it.
                 if (is_string($change)) {
                     $layer->drawing3d->change = $change;
+                }
+
+                // The same thing in another size: its turning object stays.
+                if ($turn instanceof stdClass) {
+                    $layer->drawing3d->turn = $turn;
                 }
 
                 // Its movements; a loop of the draft is one of its full size.

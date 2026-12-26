@@ -624,6 +624,10 @@ function pg_privacy_request_send(array $request, $text, array $operator, $refuse
         if (!in_array($dry['status'], array('ok', 'not_found', 'empty'), true)) {
             return 'refused';
         }
+
+        if (!empty($dry['gifts']['refused'])) {
+            return 'gifts';
+        }
     }
 
     // An information answer carries one signed link to the export, never
@@ -860,7 +864,7 @@ function pg_privacy_request_gather_lists($mode, array $raw, $own = 0)
         foreach ((isset($raw['tables']) && is_array($raw['tables'])) ? $raw['tables'] : array() as $key => $table) {
             // A copy of the name the software made and cleaned is no record
             // kept of the person.
-            if (in_array($key, array('site_log', 'product_audit', 'import_reports', 'webhook_queue', 'public_addresses', 'erp_bank_ledger', 'erp_bank_cash'), true)) {
+            if (in_array($key, array('site_log', 'product_audit', 'import_reports', 'import_items', 'import_files', 'key_code_notes', 'erp_reconciliation_log', 'order_vat_ids', 'subscription_vat_checks', 'invoice_vat_notes', 'order_line_watchers', 'webhook_queue', 'public_addresses', 'erp_bank_ledger', 'erp_bank_cash'), true)) {
                 continue;
             }
 
@@ -899,7 +903,8 @@ function pg_privacy_request_gather_lists($mode, array $raw, $own = 0)
 function pg_privacy_request_input(array $request, array $choice = array())
 {
     return array('email' => (string) $request['email'], 'contact_id' => (int) $request['contact_id'], 'user_id' => (int) $request['user_id'],
-        'people' => $choice['people'] ?? null, 'address_only' => !empty($choice['address_only']), 'number_only' => !empty($choice['number_only']));
+        'people' => $choice['people'] ?? null, 'address_only' => !empty($choice['address_only']), 'number_only' => !empty($choice['number_only']),
+        'gift_recipients' => $choice['gift_recipients'] ?? array());
 }
 
 /**
@@ -917,7 +922,8 @@ function pg_privacy_request_input(array $request, array $choice = array())
  *                raw and own (what the lists were made of: the answer names
  *                them again in the person's language),
  *                unsure_forms (pg_privacy_unsure_forms()), names_left (for
- *                an erasure, pg_privacy_names_left_html()),
+ *                an erasure, pg_privacy_names_left_html()), gifts (for an
+ *                erasure, pg_privacy_gift_html()),
  *                requests (the other open requests, for an erasure), links
  *                (the requests whose live link holds it)
  */
@@ -933,7 +939,8 @@ function pg_privacy_request_gather(array $request, array $operator, array $choic
 
         return array('people' => $dry['found']['people'] ?? array(), 'choice' => $choice, 'left' => (int) ($dry['left'] ?? 0), 'mode' => $mode, 'status' => $dry['status'], 'lists' => pg_privacy_request_gather_lists($mode, $dry, 1), 'raw' => array('tables' => $dry['tables'] ?? array()), 'own' => 1, 'requests' => isset($dry['requests']) ? $dry['requests'] : array(), 'links' => isset($dry['links']) ? $dry['links'] : array(),
             'threads' => $dry['threads'], 'bookings' => $dry['bookings'], 'coming' => $dry['coming'], 'unsure_forms' => $dry['unsure_forms'],
-            'names_left' => !empty($dry['names_left']) ? pg_privacy_names_left_html($dry['names_left'], $dry['scope'], (int) ($operator['role'] ?? 3), array(), false) : '');
+            'gifts' => !empty($dry['gifts']) ? pg_privacy_gift_html($dry['gifts'], 'tick') : '',
+            'names_left' => (!empty($dry['names_left']) || !empty($dry['scope']['vat_unshown'])) ? pg_privacy_names_left_html($dry['names_left'], $dry['scope'], (int) ($operator['role'] ?? 3), array(), false) : '');
     }
 
     $found = pg_privacy_export_find($input);
@@ -1403,6 +1410,11 @@ function pg_privacy_request_answer_pane(array $request, $gathered, $draft = '')
     // trail's line of the erasure keeps the same list.
     if (is_array($gathered) && !empty($gathered['names_left'])) {
         $left .= '<div class="card overflow-hidden mb-5"><div class="card-header bg-reset border-0 pg-title-section">' . h(lang('Where the name may still stand')) . '</div>' . $gathered['names_left'] . '</div>';
+    }
+
+    // Other people's orders that went to the person, to tick before sending.
+    if (is_array($gathered) && !empty($gathered['gifts'])) {
+        $left .= '<div class="card overflow-hidden mb-5"><div class="card-header bg-reset border-0 pg-title-section">' . h(lang('Other people\'s orders sent to this person')) . '</div>' . $gathered['gifts'] . '</div>';
     }
 
     if (!is_array($gathered)) {

@@ -332,6 +332,9 @@ function pg_subscription_cancelled_ends_run($now, $limit = 200)
    The list
    --------------------------------------------------------------------------- */
 
+/** The most subscriptions the my account section lists. */
+define('PG_SUBSCRIPTION_CUSTOMER_LIMIT', 50);
+
 /**
  * A customer's subscriptions, newest first, with the product's name and the
  * latest event: kind, detail, created_at as last_kind, last_detail,
@@ -357,7 +360,7 @@ function pg_subscription_customer_rows($user_id)
         LEFT JOIN products AS p ON p.id = s.product_id
         WHERE s.user_id = '" . e((int) $user_id) . "'
         ORDER BY s.id DESC
-        LIMIT 50");
+        LIMIT " . PG_SUBSCRIPTION_CUSTOMER_LIMIT);
 
     foreach ($rows as $index => $row) {
         $last = db_item("SELECT kind, detail, created_at FROM subscription_events
@@ -376,6 +379,21 @@ function pg_subscription_customer_rows($user_id)
     }
 
     return $rows;
+}
+
+/**
+ * How many subscriptions the customer has in all, listed or not.
+ *
+ * @param int $user_id
+ * @param int $listed how many pg_subscription_customer_rows() gave
+ * @return int
+ */
+function pg_subscription_customer_count($user_id, $listed)
+{
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/my_account_newest.php');
+
+    return pg_acct_newest_total($listed, PG_SUBSCRIPTION_CUSTOMER_LIMIT,
+        "SELECT COUNT(*) FROM subscriptions WHERE user_id = '" . e((int) $user_id) . "'");
 }
 
 /**

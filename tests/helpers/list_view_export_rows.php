@@ -244,6 +244,18 @@ function list_view_export_rows_key_codes()
 	return array('columns' => pg_key_code_list_columns(), 'cells' => pg_key_code_list_row_cells($key_code, '2026-11-05', array()));
 }
 
+function list_view_export_rows_short_links()
+{
+	$link = array(
+		'id' => '7', 'name' => 'promo', 'destination_type' => 'url', 'page_id' => '0', 'page_name' => null, 'product_group_id' => '0', 'product_id' => '0',
+		'product_group_address_name' => null, 'product_address_name' => null, 'url' => '/new', 'file_id' => '0', 'file_name' => null, 'tracking_code' => '', 'redirect_code' => '301', 'is_pattern' => '0',
+		'created_timestamp' => (string) list_view_export_rows_time(), 'last_modified_timestamp' => (string) list_view_export_rows_time(),
+		'created_username' => 'ali', 'last_modified_username' => 'ali',
+	);
+
+	return array('columns' => pg_short_link_list_columns(true, true), 'cells' => pg_short_link_list_cells($link, array()));
+}
+
 function list_view_export_rows_stock_moves()
 {
 	$record = array(
@@ -324,6 +336,14 @@ function list_view_export_rows_erp_orders_to_invoice()
 	return array('columns' => pg_erp_order_invoice_list_columns(), 'cells' => pg_erp_order_invoice_list_rows(array($order), '/erp_orders_to_invoice.php')[0]['cells']);
 }
 
+function list_view_export_rows_not_found()
+{
+	$record = array('id' => '7', 'path' => 'eski/adres', 'referrer' => 'https://example.com/a', 'hit_count' => '1204', 'crawler_hits' => '0',
+		'first_seen' => (string) list_view_export_rows_time(), 'last_seen' => (string) list_view_export_rows_time());
+
+	return array('columns' => pg_not_found_log_list_columns(), 'cells' => pg_not_found_log_list_rows(array($record), array(), '/view_not_found_log.php')[0]['cells']);
+}
+
 // The builder of each server list, by its name in pg_list_table_definitions().
 function list_view_export_rows_builders()
 {
@@ -336,8 +356,10 @@ function list_view_export_rows_builders()
 		'view_orders' => 'list_view_export_rows_orders',
 		'view_gift_cards' => 'list_view_export_rows_gift_cards',
 		'view_key_codes' => 'list_view_export_rows_key_codes',
+		'view_short_links' => 'list_view_export_rows_short_links',
 		'view_log' => 'list_view_export_rows_site_log',
 		'view_audit_log' => 'list_view_export_rows_audit',
+		'view_not_found_log' => 'list_view_export_rows_not_found',
 		'view_waf_log' => 'list_view_export_rows_waf',
 		'view_stock_moves' => 'list_view_export_rows_stock_moves',
 		'view_commissions' => 'list_view_export_rows_commissions',

@@ -1309,6 +1309,7 @@ function get_calendar($calendar_id, $calendars, $view, $status, $user, $date, $l
                                 ? date((TIME_FORMAT == 'twelve_hours') ? 'g:i A' : 'H:i', strtotime($event['event_start_date_and_time'])) : '',
                             'range'        => $detail['date_and_time_range'],
                             'availability' => pg_calendar_occurrence_availability($event, $detail, $user),
+                            'over'         => strtotime($detail['end_date_and_time']) < time(),
                         );
                     },
                 ));
@@ -1490,6 +1491,13 @@ function get_calendar($calendar_id, $calendars, $view, $status, $user, $date, $l
 
                             if ($day_add) {
                                 $output_day_add = pg_calendar_day_add_link($event['event_start_date'], $calendar_id, get_absolute_time(array('timestamp' => strtotime($event['event_start_date']), 'type' => 'date', 'size' => 'long', 'format' => 'plain_text')), '<span class="bi bi-plus-circle" aria-hidden="true"></span>', 'pg-cal-day-add pg-icon-button');
+                            }
+
+                            // The dashboard's small calendar has no window to open.
+                            if ($by_day && pg_calendar_day_close_offered($events, $event['event_start_date'], $user, date('Y-m-d'), function ($event) use ($event_detail) {
+                                return strtotime($event_detail($event)['end_date_and_time']) < time();
+                            })) {
+                                $output_day_add = '<span class="d-flex align-items-center gap-2">' . $output_day_add . pg_calendar_day_close_menu_html($event['event_start_date'], get_absolute_time(array('timestamp' => strtotime($event['event_start_date']), 'type' => 'date', 'size' => 'long', 'format' => 'plain_text'))) . '</span>';
                             }
 
                             $output_calendar_data .= '<section class="card pg-cal-day mb-3"><div class="card-header d-flex align-items-center justify-content-between gap-3"><h3 class="h6 mb-0">' . $output_day_title . '</h3>' . $output_day_add . '</div><div class="card-body">';

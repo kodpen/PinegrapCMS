@@ -46,7 +46,7 @@ validate_ecommerce_access($user);
 $quick_edit = pg_order_quick_edit_columns();
 
 // What Cancel Selected asks, before the bookings that rest on the orders.
-$cancel_selected_question = lang('WARNING: The selected order(s) will be cancelled; orders never completed are skipped. Customers may be sent a cancellation e-mail and payments cancelled or refunded, which cannot be undone. A cancelled order can be restored from its order screen.') . ' ' . lang('The stock of orders whose parcel has not left is put back.');
+$cancel_selected_question = lang('WARNING: The selected order(s) will be cancelled; orders never completed are skipped. Customers may be sent a cancellation e-mail and payments cancelled or refunded, which cannot be undone. A cancelled order can be restored from its order screen.') . ' ' . lang('Units that have not left the shop go back to the stock.');
 
 // A bulk action of the list: the selected orders are read from the list's
 // selection, which can be its whole range, then handed to the action as
@@ -486,7 +486,7 @@ if (($_GET['summary'] ?? '') === '1') {
         ORDER BY n DESC") as $payment_row) {
 
         $payment_split[] = array(
-            'label' => ((string) $payment_row['payment_method'] === '#local') ? lang('Counter sale') : (((string) $payment_row['payment_method'] === '') ? lang('None') : lang((string) $payment_row['payment_method'])),
+            'label' => ((string) $payment_row['payment_method'] === '#local') ? lang('Counter sale') : (((string) $payment_row['payment_method'] === '') ? lang('None') : pg_payment_method_label($payment_row['payment_method'])),
             'value' => (int) $payment_row['n'],
         );
     }
@@ -1035,7 +1035,7 @@ if (($_GET['submit_data'] ?? '') == 'Export Orders (multiple files)') {
 		}
         
 		// The payment provider's own merchant panel, in a tab of its own.
-		$output_gateway_buttons = '<a class="btn btn-sm btn-text theme-secondary" href="https://' . $output_payment_mode . '.iyzipay.com/dashboard" target="_blank" rel="noopener noreferrer"><i class="bi bi-box-arrow-up-right me-1" aria-hidden="true"></i>' . h(lang(array('string' => '{var:1} panel', 'vars' => ECOMMERCE_PAYMENT_GATEWAY))) . '</a>';
+		$output_gateway_buttons = '<a class="btn btn-sm btn-text theme-secondary" href="https://' . $output_payment_mode . '.iyzipay.com/dashboard" target="_blank" rel="noopener noreferrer"><i class="bi bi-box-arrow-up-right me-1" aria-hidden="true"></i>' . h(lang(array('string' => '{var:1} panel', 'vars' => pg_payment_driver_label('iyzico')))) . '</a>';
 	}
 
 
@@ -1378,7 +1378,7 @@ if (($_GET['submit_data'] ?? '') == 'Export Orders (multiple files)') {
                 if (!form || !orderId) return;
 
                 var label = btn.getAttribute("data-order-number") || orderId;
-                var question = ' . json_encode(lang('Are you sure you want to cancel this order?')) . ' + " (#" + label + ") " + ' . json_encode(lang('The customer may be sent a cancellation e-mail and the payment cancelled or refunded, which cannot be undone. The order can be restored from its order screen.') . ' ' . lang('The stock of orders whose parcel has not left is put back.')) . ';
+                var question = ' . json_encode(lang('Are you sure you want to cancel this order?')) . ' + " (#" + label + ") " + ' . json_encode(lang('The customer may be sent a cancellation e-mail and the payment cancelled or refunded, which cannot be undone. The order can be restored from its order screen.') . ' ' . lang('Units that have not left the shop go back to the stock.')) . ';
 
                 function submitCancel(check) {
                     form.elements["order_id"].value = orderId;

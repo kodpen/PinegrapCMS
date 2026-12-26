@@ -60,8 +60,8 @@
      * Draws the rows and follows the choice.
      *
      * @param {Object} properties what software.init_product_attributes() takes; an
-     *                            attribute drawn here has drawn: true and its options look, the
-     *                            option's markup
+     *                            attribute drawn here has drawn: true and its options look, a radio
+     *                            and its label (pg_product_choices_marked())
      * @param {String} missing    "Not available with {option}"
      * @return {Object} the same properties
      */
@@ -87,63 +87,55 @@
         function row(attribute, select) {
             var box = document.querySelector('.attribute_' + attribute.id);
             var title = box.querySelector('label') || box.querySelector('strong');
-            var arrow = select.closest('.select-option');
-            var group = document.createElement('span');
-            var said = document.createElement('span');
-            var made = { attribute: attribute, select: select, said: said, items: [] };
+            var arrow = select.closest('.select-option') || select;
+            var group = document.createElement('div');
+            var chosen = document.createElement('span');
+            var made = { attribute: attribute, select: select, chosen: chosen, radios: [] };
 
-            group.className = 'pg-choices';
+            // Beside the row's own button that takes the choice back, as the drop-down is.
+            group.style.display = 'inline-flex';
+            group.style.verticalAlign = 'middle';
+            group.className = 'pg-attr-options';
             group.setAttribute('role', 'radiogroup');
             group.setAttribute('aria-label', attribute.label);
+            group.innerHTML = attribute.options.map(function (option) { return option.look; }).join('');
+            made.radios = attribute.options.map(function (option) { return group.querySelector('input[value="' + option.id + '"]'); });
 
-            attribute.options.forEach(function (option) {
-                var item = document.createElement('span');
-
-                item.className = 'pg-choice';
-                item.setAttribute('role', 'radio');
-                item.innerHTML = option.look;
-                item.addEventListener('click', function () { choose(made, item); });
-                group.appendChild(item);
-                made.items.push(item);
+            // A radio passes over the closed ones by itself, by the arrows too.
+            group.addEventListener('change', function (event) {
+                event.stopPropagation();
+                choose(made, attribute.options[made.radios.indexOf(event.target)]);
             });
 
-            group.addEventListener('keydown', function (event) { key(made, event); });
-
             // The chosen option beside the title, read out when it changes.
-            said.className = 'pg-choice-said';
-            said.setAttribute('role', 'status');
+            chosen.className = 'pg-attr-chosen';
+            chosen.setAttribute('aria-live', 'polite');
 
             if (title) {
                 var words = title.lastChild;
 
-                // A label may be saved with a colon of its own.
+                // A layout file may write the title on a line of its own.
                 if (words && words.nodeType === 3) {
-                    words.textContent = words.textContent.replace(/[\s:]+$/, '');
+                    words.textContent = words.textContent.replace(/\s+$/, '');
                 }
 
-                title.appendChild(said);
+                if (!/:$/.test(title.textContent)) {
+                    chosen.className += ' pg-attr-colon';
+                }
+
+                title.appendChild(chosen);
             }
 
-            (arrow || select).style.display = 'none';
-            (arrow || select).parentNode.insertBefore(group, arrow || select);
+            arrow.style.display = 'none';
+            arrow.parentNode.insertBefore(group, arrow);
 
             return made;
         }
 
-        function choose(made, item) {
-            var id = String(made.attribute.options[made.items.indexOf(item)].id);
-
-            if (item.getAttribute('aria-disabled') === 'true') {
-                return;
-            }
-
-            item.focus();
-
-            if (made.select.value !== id) {
-                free(made.attribute, made.attribute.options[made.items.indexOf(item)]);
-                put(made.select, id);
-                $(made.select).trigger('change');
-            }
+        function choose(made, option) {
+            free(made.attribute, option);
+            put(made.select, String(option.id));
+            $(made.select).trigger('change');
         }
 
         // The drop-down holds only what exists with every other choice, the
@@ -198,53 +190,43 @@
             });
         }
 
-        // The arrows go round the options that can be chosen and choose; Space chooses.
-        function key(made, event) {
-            var step = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[event.key];
-            var open = made.items.filter(function (item) { return item.getAttribute('aria-disabled') !== 'true'; });
-            var at = open.indexOf(document.activeElement);
+        // Closes the option of a radio, `why` said after its name; '' opens it.
+        function close(radio, name, why) {
+            var label = radio.nextElementSibling;
+            var note = label.querySelector('.pg-attr-why');
 
-            if (event.ctrlKey || event.altKey || event.metaKey || at < 0 || (!step && event.key !== ' ')) {
-                return;
+            radio.disabled = !!why;
+            label.classList.toggle('pg-attr-closed', !!why);
+
+            if (!note) {
+                note = label.appendChild(document.createElement('span'));
+                note.className = 'pg-attr-why';
             }
 
-            event.preventDefault();
-            choose(made, open[(at + (step || 0) + open.length) % open.length]);
+            note.textContent = why ? ' (' + why + ')' : '';
+
+            if (why || label.querySelector('.pg-attr-mark')) {
+                label.title = name + note.textContent;
+            } else {
+                label.removeAttribute('title');
+            }
         }
 
         function show() {
             rows.forEach(function (made) {
-                var value = made.select.value;
-                var picked = find(made.attribute.options, value);
                 var before = chosen_before(made.attribute);
-                var stop = null;
+                var picked = find(made.attribute.options, made.select.value);
+                var name = picked ? picked.label : '';
 
                 made.attribute.options.forEach(function (option, index) {
-                    var item = made.items[index];
                     var other = against({ attribute: made.attribute, option: option }, before, properties.products);
-                    var exists = !other;
-                    var on = String(option.id) === value;
-                    var note = other ? missing.split('{option}').join(other) : '';
 
-                    item.setAttribute('aria-checked', on ? 'true' : 'false');
-                    item.setAttribute('aria-disabled', exists ? 'false' : 'true');
-                    item.setAttribute('aria-label', option.label + (note ? ', ' + note : ''));
-                    item.title = note || option.label;
-                    item.tabIndex = -1;
-
-                    if (on || (exists && !stop)) {
-                        stop = item;
-                    }
+                    made.radios[index].checked = (option === picked);
+                    close(made.radios[index], option.label, other ? missing.split('{option}').join(other) : '');
                 });
 
-                if (stop) {
-                    stop.tabIndex = 0;
-                }
-
-                var text = picked ? ': ' + picked.label : '';
-
-                if (made.said.textContent !== text) {
-                    made.said.textContent = text;
+                if (made.chosen.textContent !== name) {
+                    made.chosen.textContent = name;
                 }
             });
         }
