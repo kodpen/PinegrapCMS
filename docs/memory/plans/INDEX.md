@@ -40,8 +40,9 @@
 - assistant-asks-alike.md: Plan (owner 2026-12-26): everything an assistant asks a person in a talk looks alike, and Pinegrap AI asks questions before a job as a stack of cards like the channel's agent questions; AS1-AS6
 - assistant-chains-list.md: The chains the assistant chains plan wants, by area (orders, returns, quotes and invoices, bookings, forms, products, customers), and what the census step checks for each
 - assistant-chains-screen.md: How the chain card of the assistant chains plan is put together, in words: its head, the step lines, the press, what shows while it runs, the result, in a channel, on a phone
+- assistant-chains-steps-2.md: The assistant chains plan past the order: money steps in every area, what stays out, naming an earlier step's record, the choice at the press (CHN2a), steps CHN13 to CHN23
 - assistant-chains-steps.md: What each step of the assistant chains plan holds: the engine, the card, an order's documents, label, money, PDFs, the census, many orders, the API routes
-- assistant-chains.md: Plan (owner 2026-12-26): an assistant prepares several jobs on a record as one card, one approval applies them in order and the talk gets the links and files; steps CHN1-CHN12
+- assistant-chains.md: Plan (owner 2026-12-26): an assistant prepares several jobs on a record as one card, one approval applies them in order and the talk gets the links and files; steps CHN1-CHN23
 - assistant-conversations-screen.md: Screens of plans/assistant-conversations.md in words: the talk after New conversation, the Conversations list and its rows, reading a past one, Continue, "Continue with", the delete confirm
 - assistant-conversations-steps.md: Steps ACH1-ACH6 of plans/assistant-conversations.md: the readers, the list, continuing a past conversation, deleting one for good, the assistant's search in past conversations
 - assistant-conversations.md: Plan (owner 2026-12-26): New conversation starts clean, a person's past conversations with every assistant stand in one list, one is continued, searched or deleted for good; steps ACH1-ACH6
@@ -150,7 +151,6 @@
 - merge-candidates-census.md: Plan (owner 2026-12-22): six censuses of features built twice: the two searches, log screens, submissions and Data tables, two calendars, the person card, tasks; MC1-MC6, memory only
 - mobile-api-shelved-m8.md: Plan mobile-api-shelved, steps M8a to M8d (owner 2026-11-22, beside the other plans): sort=newest on the remaining lists, several reads in one request, a list of deleted records, a CORS allow-list
 - mobile-api-shelved.md: Team-device API work for the closed-source Pinegrap Mobile app (restarted 2026-10-24 outside this repo): what exists (M1–M7), M8 given out beside the other plans, decisions, how its needs arrive
-- named-tax-parts-india.md: NT7 of plans/named-tax-parts.md, India: the paper's title follows the reason for a zero tax (Bill of Supply, an export's invoice, Invoice-cum-Bill of Supply)
 - named-tax-parts.md: Plan (owner 2026-12-24, poll 477): a tax zone holds any number of named taxes (GST + QST, CGST + SGST), an order keeps each one's amount, every paper and report names them; steps NT1-NT8
 - open-version-schema-census.md: Plan (owner 2026-12-15): before the launch, every table, column, index and row that only 2026.11.0's migration adds and nothing uses any more leaves the step that adds it
 - order-exchanges-rules.md: Plan order-exchanges, the rules every step keeps: the wish on a return line, the exchange order's price, shipping and payment, an order sent again, what counts these orders, what is stored

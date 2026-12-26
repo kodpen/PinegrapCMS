@@ -14,6 +14,7 @@ module: comments, classic_catalog_pages
 ## How is a page read?
 - `pg_comments_rows()` with the option `part` (`size`, `page`, `comment`) answers `part` (`pg_comments_part()`, null for a thread drawn whole) and `in_parts` (more comments than a page, whatever the view).
 - The page's ids first (time, then id, newest first, `LIMIT`), then the rows of those ids: no page repeats or loses a comment of one second. The tie-break is there only above 200.
+- A record that left other pages ([[comment-record-threads]]) is read whole over all of them, since copies of one comment are told apart in PHP; its page is then cut from the rows by the same rule.
 
 ## Which page opens?
 - `?comments_page=N` wins, past the end the last; else the page that holds `?comment=<id>`; else the newest. A comment the visitor may not see opens the newest.

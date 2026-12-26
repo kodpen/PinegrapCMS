@@ -291,3 +291,50 @@ function test_comments_block_pages_stay_apart_in_the_page_cache()
 
 	pg_assert_same(array('cacheable' => true, 'reason' => ''), pg_page_cache_decide($request + array('query_string' => '', 'get' => array('page' => 'blog'))), 'the newest page');
 }
+
+// A record that moved here from page 9 is one thread over both pages: its
+// pages are cut from the comments of both, a copied comment counted once, and
+// what this page's staff may not see of the other page is in none.
+function test_comments_block_pages_moved_record()
+{
+	if (!extension_loaded('pdo_sqlite')) {
+		return;
+	}
+
+	$pdo = comments_block_pages_test_db(0, 0, false);
+	$add = $pdo->prepare("INSERT INTO comments (id, page_id, item_type, item_id, name, message, published, featured, created_timestamp) VALUES (?, ?, 'submitted_form', 12, ?, 'M', ?, ?, ?)");
+	$whole = array();
+
+	// 250 comments, by turns on the old page and the new one, pairs in one second.
+	for ($n = 1; $n <= 250; $n++) {
+		$add->execute(array($n, ($n % 2) ? 9 : 5, 'V' . $n, 1, ($n <= 2) ? 1 : 0, 1000 + 60 * intdiv($n, 2)));
+		$whole[] = $n;
+	}
+
+	$add->execute(array(900, 9, 'V250', 1, 0, 1000 + 60 * 125)); // page 9's copy of comment 250
+	$add->execute(array(901, 9, 'Waits', 0, 0, 90000)); // waits on page 9
+
+	$viewer = pg_comments_viewer_decision(true, null, false, 1, null);
+	$viewer['left_pages'] = array(9 => array('staff' => false));
+	$thread = array('item_type' => 'submitted_form', 'item_id' => 12);
+	$read = function ($page, $comment, $view) use ($pdo, $viewer, $thread) {
+		$queries = array();
+
+		return comments_block_pages_test_read($pdo, $viewer, array('view' => $view, 'part' => array('size' => 200, 'page' => $page, 'comment' => $comment)), $queries, $thread);
+	};
+
+	$first = $read(0, 0, 'all');
+	$second = $read(2, 0, 'all');
+	pg_assert_same(array(250, 2, 1, true), array($first['count'], $first['part']['pages'], $first['part']['page'], $first['in_parts']), 'one thread, the copy counted once');
+	pg_assert_same(array_slice($whole, 50), comments_block_pages_test_ids($first['rows']), 'the newest 200 of both pages');
+	pg_assert_same(array_slice($whole, 0, 50), comments_block_pages_test_ids($second['rows']), 'the rest');
+
+	foreach (array(1 => 2, 50 => 2, 51 => 1, 250 => 1) as $id => $page) {
+		$named = $read(0, $id, null);
+		pg_assert_same($page, $named['part']['page'], 'comment ' . $id . ' opens its page');
+		pg_assert_false($named['featured_view'], 'and leaves the featured filter');
+	}
+
+	$featured = $read(0, 0, null);
+	pg_assert_same(array(array(1, 2), null, true), array(comments_block_pages_test_ids($featured['rows']), $featured['part'], $featured['in_parts']), 'two featured comments need no pages');
+}

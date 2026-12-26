@@ -6,7 +6,8 @@ module: mail_bounces
 
 ## What does the return path carry?
 - A queued message (`pg_mail_queue_run()` sets `bounce_ref` = `q<id base36>`) or a campaign message (`pg_email_campaign_mail_properties()` with the campaign's `id`/`email_campaign_id`: `c<id>`) leaves with `Sender` = `<box local>+<ref>.<16 hex>@<box domain>`. The hex is HMAC-SHA256(`ENCRYPTION_KEY`, ref + "\n" + the lower-cased recipient) (`pg_mail_bounce_token()`); no table.
-- Only when `email()` sends through PHPMailer (not a connected account), the message has exactly one `to`, a Workspace mailbox is on with "Reads bounces" (`pg_mail_bounce_mailbox()`), the key exists, the local part stays within 64 characters, and the mailbox's domain equals the envelope sender `pg_mail_envelope_sender()` chose (`pg_mail_bounce_envelope()`: the SMTP account may send as it, SPF checks the same domain). Otherwise the envelope is as before.
+- Only when `email()` sends through PHPMailer (not a connected account), the message has exactly one `to`, a Workspace mailbox is on with "Reads bounces" (`pg_mail_bounce_mailbox()`), the key exists, the local part stays within 64 characters, and the mailbox's domain equals the envelope sender `pg_mail_envelope_sender()` chose (`pg_mail_bounce_envelope()`: the SMTP account may send as it, SPF checks the same domain). Else the envelope is unchanged.
+- With PHP's `mail()` a header carries it: `mail-bounce-without-smtp.md`.
 - Other mail (system mail sent at once, Workspace answers) carries no token: their reports reach the Workspace as before (`workspace/mail-sent-and-bounces.md`).
 
 ## How is a report read?
@@ -22,4 +23,4 @@ module: mail_bounces
 - `ws_mail_fetch_box()`: in such a box a downloaded mail with a token goes to `ws_mail_fetch_records_bounce()` before `ws_mail_ingest()`; recorded means taken (marked seen or moved as `after_fetch` says), never stored in the channel, counted in `bounces`. Unmatched reports are ingested as before. Uploaded `.eml` files are not read for bounces.
 
 ## Tests?
-- `tests/mail_bounce_verp_test.php` with `tests/fixtures/mail_dsn/`: Gmail, Outlook (headers only), Yahoo (soft), Postfix, Postfix delay, qmail plain text and ARF. The fixtures are written to each provider's published report layout, not captured mail. No IMAP read or real bounce was run.
+- `tests/mail_bounce_verp_test.php` with `tests/fixtures/mail_dsn/`: Gmail, Outlook (headers only), Yahoo (soft), Postfix, Postfix delay, qmail plain text and ARF. The fixtures follow each provider's published layout, not captured mail.

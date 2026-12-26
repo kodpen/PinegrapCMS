@@ -89,7 +89,7 @@ function test_workspace_ai_cards_told_block_names_each_card()
 
 	$told = pg_test_function_source('ws_talk_told_turns');
 	pg_assert_contains('ws_ai_card_work_told(', $told, 'work files are told with their handles');
-	pg_assert_contains('SELECT id, message_id, record_type', $told, 'a change is read with its id');
+	pg_assert_contains('SELECT id, message_id, requested_by, record_type', $told, 'a change is read with its id');
 
 	$parts = pg_test_function_source('ws_talk_told_parts');
 	pg_assert_contains("'read_card (handle) reads it whole'", $parts);

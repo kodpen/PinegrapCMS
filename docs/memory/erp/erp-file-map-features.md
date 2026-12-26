@@ -27,7 +27,7 @@ description: Where ERP work lives, part 2: stock, accountant pack, period lock, 
 | Pay on account at checkout | setting `erp_open_account_payment`; rule `erp_storefront_on_account()` (`storefront.php`); eligibility and reason `pg_erp_open_account()`, `pg_erp_open_account_refusal()`, `pg_erp_open_account_option()` (`includes/fn/ecommerce.php`); checked and written in `submit_order.php` (`orders.erp_on_account`) |
 | Stock count | `stock_counts.php`, `erp_stock_counts.php`, `erp_stock_count.php` |
 | Cheques and notes | `cheques.php`, `erp_cheques.php`, `erp_cheque.php` |
-| Bank statement | `bank_import.php`, `bank_guess.php` (the column screen's guess), `erp_bank_statements.php`, `erp_bank_statement.php` |
+| Bank statement | `bank_import.php`, `bank_guess.php` (the column screen's guess), `bank_side.php` (which way the money went), `bank_dates.php`, `erp_bank_statements.php`, `erp_bank_statement.php` |
 | Late payment fee | `late_fee.php`, `add_erp_late_fee_invoice.php`; settings card `erp_settings.php`; shown on `edit_erp_account.php`, `erp_reconciliation.php` |
 | Cash forecast | `cash_forecast.php`, `erp_cashflow.php?view=forecast` |
 | Counter sale (ERP side) | `includes/local_sale.php` (split payment `local_sale_split_parts()`) |

@@ -9,7 +9,7 @@ description: Decisions made, schema part 126 (2026-12-26, owner polls 558, 565 a
 ## Where is an hourly rate kept? (owner, 2026-12-26, agent channel poll 558)
 - Asked from the hours list on an invoice: is a rate stored, and at which level? The owner chose "Kişi, müşteri ve kanal düzeyinde". Not chosen: person and customer only; no stored rate.
 - Architect: one table `ws_time_rates` (id, user_id with 0 for everyone, erp_account_id with 0 for any, channel_id with 0 for any, rate in minor units an hour, currency, updated_at, updated_by), unique on person, account, channel and currency.
-- The rate that counts, first found: the person on the channel, everyone on the channel, the person for the customer, everyone for the customer, the person's own. Only rates in the draft's currency are read. Read and written with the ERP write right, Manager and above.
+- The rate that counts, first found: the person on the channel, everyone on the channel, the person for the customer, everyone for the customer, the person's own. Only rates in the draft's currency are read. Read and written by who may write in the ERP, and by a Manager or above: either is enough.
 - The hours list attached to an invoice is the invoice's paper, a kept copy: who may open and send the invoice opens the copy; making it needs the channel.
 
 ## Which columns does a conversation that can be continued and pinned get? (owner, 2026-12-26, agent channel poll 565)

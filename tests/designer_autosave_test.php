@@ -179,10 +179,11 @@ function test_designer_autosave_forget_after_save()
 {
 	$answer = designer_autosave_test_run(<<<'JS'
 var s = Store(1e9), START = NOW;
-s.setItem(key('new', 'new1'), rec(START - 500));
-s.setItem(key('new', 'new1731400000000_1'), rec(START + 900));
-s.setItem(key('new', 'new1731400000000_2'), rec(START - 100));
-s.setItem(key(837, 'new1'), rec(START - 100));
+_sdAutosaveWin = 'me';
+s.setItem(key('new', 'new1~me'), rec(START - 500));
+s.setItem(key('new', 'new1731400000000_1~me'), rec(START + 900));
+s.setItem(key('new', 'new1731400000000_2~me'), rec(START - 100));
+s.setItem(key(837, 'new1~me'), rec(START - 100));
 _sdAutosaveForget(s, 'new', ['new1', 'new1731400000000_1'], START);
 console.log(JSON.stringify(s.keys()));
 JS
@@ -193,10 +194,64 @@ JS
 	}
 
 	pg_assert_same(array(
-		'pinegrap_designer_autosave_v2:837:new1',
-		'pinegrap_designer_autosave_v2:new:new1731400000000_1',
-		'pinegrap_designer_autosave_v2:new:new1731400000000_2',
+		'pinegrap_designer_autosave_v2:837:new1~me',
+		'pinegrap_designer_autosave_v2:new:new1731400000000_1~me',
+		'pinegrap_designer_autosave_v2:new:new1731400000000_2~me',
 	), $answer);
+}
+
+// Two windows on one page keep an entry each: both are offered, newest
+// first, and a save removes its own window's. One loaded here goes with the
+// save, unless the window it came from wrote it again.
+function test_designer_autosave_one_entry_a_window()
+{
+	$answer = designer_autosave_test_run(<<<'JS'
+var s = Store(1e9), page = key(7, 'p1');
+_sdAutosaveWin = 'two';
+s.setItem(page, rec(NOW - 900));
+s.setItem(page + '~one', rec(NOW - 500));
+s.setItem(page + '~two', rec(NOW - 100));
+s.setItem(key(7, 'p11~one'), rec(NOW - 100));
+var out = { offered: _sdAutosaveOfPage(s, page).map(function (e) { return e.key.slice(page.length); }) };
+_sdAutosaveForget(s, 7, ['p1'], NOW);
+out.saved = _sdAutosaveOfPage(s, page).map(function (e) { return e.key.slice(page.length); });
+_sdAutosaveTaken[page + '~one'] = { ts: NOW - 500, at: NOW - 50 };
+_sdAutosaveTaken[page] = { ts: NOW - 1000, at: NOW - 50 };
+_sdAutosaveForget(s, 7, ['p1'], NOW);
+out.loaded = _sdAutosaveOfPage(s, page).map(function (e) { return e.key.slice(page.length); });
+out.other = s.getItem(key(7, 'p11~one')) !== null;
+console.log(JSON.stringify(out));
+JS
+	);
+
+	if ($answer === null) {
+		return;
+	}
+
+	pg_assert_same(array('~two', '~one', ''), $answer['offered']);
+	pg_assert_same(array('~one', ''), $answer['saved'], 'the other window keeps its work');
+	pg_assert_same(array(''), $answer['loaded'], 'what was loaded here is stored now; an entry written again since stays');
+	pg_assert_true($answer['other'], 'a page whose id starts the same is another page');
+}
+
+// The entries do not pile up: the newest five of a page and forty in all.
+function test_designer_autosave_keeps_the_newest()
+{
+	$answer = designer_autosave_test_run(<<<'JS'
+var s = Store(1e9);
+for (var i = 0; i < 8; i++) s.setItem(key(7, 'p1~w' + i), rec(NOW - i * 1000));
+var one = _sdAutosaveSweep(s, NOW), left = s.keys().map(function (k) { return k.split('~')[1]; });
+for (var j = 0; j < 60; j++) s.setItem(key(7, 'p' + (100 + j) + '~w'), rec(NOW - 100000 - j));
+_sdAutosaveSweep(s, NOW);
+console.log(JSON.stringify({ gone: one, left: left, all: s.length, newest: s.getItem(key(7, 'p1~w0')) !== null, oldest: s.getItem(key(7, 'p159~w')) }));
+JS
+	);
+
+	if ($answer === null) {
+		return;
+	}
+
+	pg_assert_same(array('gone' => 3, 'left' => array('w0', 'w1', 'w2', 'w3', 'w4'), 'all' => 40, 'newest' => true, 'oldest' => null), $answer);
 }
 
 // Where the editor calls them: the save no longer removes the entry before

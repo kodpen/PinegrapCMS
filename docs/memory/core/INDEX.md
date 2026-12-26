@@ -8,6 +8,7 @@
 - account-email-proven-reset-link.md: The Forgot password link's first proof of a member account's address (user_email_verified_at 0) removes its passkeys, second step and provider links, and says so once on the Set Password screen [decision: decisions-made-product-345.md]
 - account-email-proven.md: user.user_email_verified_at (11.0.324, #15457): when an account's e-mail address was proven (0 not, 1 counted at the upgrade, a time) and what a provider sign-in tie does with it [decision: decisions-made-product-238.md, decisions-made-product-291.md]
 - account-existence-doors.md: The setting "Do not say whether an address has an account": the one function that answers it, when its switch is drawn, the doors it covers by step [decision: here]
+- account-opening-one-answer.md: With "Do not say whether an address has an account" on, what a form and the checkout that open an account say: one sentence for every address, nobody signed in, the link in an e-mail of its own
 - account-own-workspace-rows.md: What only one account had in the Workspace and goes with it when the account is deleted or its person erased - profile, inbox, reads, choices, shares, notes, Data tables [decision: here]
 - account-profile-default-screen.md: The default My Account Profile screen (no page of that type): page id read with a default, labels through lang(), countries named and ordered in the site language (PR #4832)
 - account-profile-hunt.md: Bug hunt of the My Account profile screen (2026-12-06, #13982): the three faults fixed, what read clean, what was left
@@ -97,10 +98,12 @@
 - campaign-profile-screens-left.md: Profile screens after the switch to flows (MA9f): only profiles left, converted ones lead to their flow, screens leave with none, the report and who reads what of it, reasons as specs [decision: here]
 - campaign-profile-start-by-action.md: A new campaign profile starts as a notice (at once, Transactional) or a follow-up (1 day after, Commercial) by its action (#20193); the Site health hint Late Notices lists old ones
 - campaign-profile-switch-hunt.md: Bug hunt of switching e-mail campaign profiles to flows (campaign_profile_switch.php, job tick, followers, bell, 2026-12-18, #16313): four faults fixed, what read clean, what was left
-- campaign-profile-switch-writer.md: The code that switches e-mail campaign profiles to their flows (MA9e2): update step marks due, general job converts, the file in data/, the window on events, the report notice and bell, a second run [decision: here]
+- campaign-profile-switch-mark.md: The mark of campaign profiles turned into flows is a config_text row, so a restored database is converted again; when the update marks anew, what an earlier beta's file still says [decision: here]
+- campaign-profile-switch-writer.md: The code that switches e-mail campaign profiles to their flows (MA9e2): the update step marks due, the general job converts, the window on events, the report notice and bell, a second run [decision: here]
 - campaign-waiting-present-text.md: An automatic campaign e-mail still waiting to go out takes its profile's present text, sender and page; what keeps the old text (changed by hand, profile off or deleted) and why a waiting flow differs
 - checkout-billing-email-opt-out.md: Checkout writes the billing e-mail to the buyer's contact: an address that had unsubscribed stays unsubscribed when the e-mail box was not drawn, and waiting campaign e-mails follow (#18244)
-- checkout-marketing-boxes.md: What the e-mail and SMS boxes of a checkout start with over a refusal, and what the e-mail box's answer writes for a proven, an unproven and a guest buyer [decision: here]
+- checkout-consent-always-kept.md: A signed-in buyer's marketing answers at a checkout that does not update the contact ("Update my contact info" off or missing): when a yes and a no are written, for whose address and number [decision: here]
+- checkout-marketing-boxes.md: What the e-mail and SMS boxes of a checkout start with, what an answer writes for a proven, an unproven and a guest buyer [decision: here]
 - choir-orchestra-hunt.md: Bug hunt of a choir and orchestra's season (2026-12-25, #20571): scores by voice, a concert moved after the sale, passport data deleted; one fault fixed, what read clean, what was left
 - code-comment-rules.md: Mandatory prohibitions for in-code comments: English only, no AI/session/process traces, classic what-and-why style, retroactive conversion.
 - code-editor-completion.md: Code editor completion (pg_code_editor.js): css/js sources inside an HTML editor, addCompletionRanker, colour swatches, the slot sources and the lezer lookup-cache reset
@@ -225,6 +228,7 @@
 - erasure-sent-copies.md: A personal data erasure takes the person's phone number out of the notes of key codes, and their address off the reconciliation letters sent; what stays [decision] [decision: here]
 - erasure-waiting-imports.md: An import that waits or runs at a personal data erasure leaves the person's rows out: the mark beside its file, who reads it, the order of the erasure, what is said [decision] [decision: here]
 - erasure-workspace-copies.md: What a personal data erasure empties in the Workspace: proposed changes, the decision line under a card, assistants' job records, and the list of messages, tasks and comments that stay [decision: here]
+- erasure-workspace-names.md: What an erasure replaces, deletes and lists in the Workspace (channel names, guests, own lines, messages, tasks), why e-mail, SMS and WhatsApp conversations stay, and when guest sessions are deleted [decision: here]
 - error-path-missing-methods.md: liveform has add_error() for form-level messages vs mark_error() per field; never call a method that does not exist on error branches (PHP 8 gives a blank HTTP 500).
 - error-reporting.md: How PHP errors are reported (SET_ERROR_REPORTING, php_errors.log on Site Log), how a PHP error log is read and its warnings fixed by cause, never with @; what the 2026 PHP 8.5 log clean-up left
 - error-screen-language-and-status.md: The error screen output_error() draws: a site error in the site's language (pg_tr_finalize()), a panel screen's error in the panel's own frame (#9024); which "not found" screens answer 404
@@ -324,6 +328,7 @@
 - mail-bounce-screens-hunt.md: The bug hunt of the bounced and suppressed address screens (campaign delivery report, Suppressed view, export column, contact card badge and Allow again): what was fixed, what read clean
 - mail-bounce-screens.md: Where the bounce record is shown: campaign delivery counts, the Suppressed contact view and export column, the contact card badge with Allow again, personal data export and erasure
 - mail-bounce-verp.md: VERP return path with a signed per-message token, pg_mail_parse_dsn() for delivery reports and ARF complaints, and the Workspace mailbox that reads bounces and records them
+- mail-bounce-without-smtp.md: Bounces of a site that sends with PHP's mail(): the plain mailbox is the return path, the signed address stands in the X-Pinegrap-Bounce header; what is still not read (#21411)
 - mail-bounces-hunt.md: Bug hunt of the bounce record and the send gate (2026-12-19): mail_bounces.php, mail_bounce_report.php, mail_webhook.php; three faults fixed, what read clean, what was left
 - mail-bounces.md: The bounce record (mail_bounces, one row per address) and the send gate the mail queue and campaigns ask before a send; complaint withdraws e-mail consent; resubscribe or address change clears [decision: decisions-made-product-19.md]
 - mail-campaign-way.md: How campaign e-mail leaves: the layers email() reads, the campaigns' ways sheet and its stored way (config_text campaign_mail_way), why a site that never chose keeps today's order [decision: here]
@@ -403,6 +408,7 @@
 - pdf-right-to-left.md: Arabic, Persian, Urdu, Kurdish, Pashto and Hebrew in PDFs drawn by dompdf - letters joined, lines in reading order, figures that keep theirs, what the font lacks, which papers take it, copied text
 - pdf-template-fonts.md: A document template's own font (@font-face) in a PDF: pg_pdf_options() makes dompdf's options for every PDF, fonts are kept under data/cache/dompdf, never in includes/; what may be emptied
 - permission-columns.md: Adding a user right: column type and naming, the role-3 ladder files that must learn it, column probes, drawing it on the user screens, exact stored values, separate gates for a card and its links. [decision: decisions-made-product-211.md, decisions-made-product-74.md, decisions-made-schema-41.md]
+- person-marks-outlive-key-reset.md: A person's marketing answer and erasure outlive a reset of the encryption key: the kept keys (config_text person_mark_keys), the one reader pg_person_marks(), who must use it [decision: here]
 - person-records-merge-census-links.md: MC5 census (2026-12-22), part 2: which fields repeat across contact, user, ERP account and guest, how one finds the others (id, e-mail, phone, tax number, not at all), which copy wins
 - person-records-merge-census.md: MC5 census (2026-12-22), part 1: one person as contact, user, ERP account and Workspace guest: each side's screens, cards and drawers, what each shows of the others, who may see it [decision: decisions-made-product-280.md]
 - person-records-merge-proposal.md: MC5 proposal (2026-12-22): what contact, user, ERP account and guest screens build twice, one Connected records card, sizes, whose right each row asks, what the owner decides
@@ -420,7 +426,7 @@
 - php-regions-eval-and-content.md: get_page_content.php evaluates the assembled page when PHP_REGIONS is on; who may write PHP, where content-level markup is defused with pg_defuse_php_tags(), and the site importer's fetch rules. [decision: decisions-made-product-39.md]
 - php-warning-causes-report-screens.md: PHP 8.5 warnings logged by the Visitor Report, Order Report, Edit Form List View and workspace rights: which cause is fixed where; the missing collection B row
 - php85-log-warnings-already-fixed.md: Four files of the owner's PHP 8.5 error log (duplicate_products, get_file, view_order, designer_ai) whose warnings were already fixed on development between 4 and 13 November 2026, with the PR of each
-- phpmailer-embedding.md: Which PHPMailer the product loads (6.12.0 from includes/phpmailer/src), the unloaded 5.2.22 files beside it, and why both are quiet on PHP 8.5 (#9470)
+- phpmailer-embedding.md: Which PHPMailer the product loads (6.12.0 from includes/phpmailer/src), that no other PHP file stands beside it, and why it is quiet on PHP 8.5 (#9470) [decision: here]
 - picture-drawing-waiting.md: A drawing of POST /files/drawings the server could not draw: its mark, the rows of the panel's footer tag, actions drawing and drawing_take, a photo's overlay
 - picture-motion-twin.md: The server's PHP twin of the Artifact Canvas motion (#14678): presets, keyframes, a group's keys, Attach to, scenes and transitions at one moment; shared fixtures; what it does not hold
 - picture-server-frames-hunt.md: Bug hunt of the server-made translated animations and the host's ffmpeg (picture_server_frames.php, ffmpeg.php): what was fixed, what read clean, what was left
@@ -528,11 +534,14 @@
 - session-row-kind.md: auth_tokens.kind (11.0.352): which code reads only website sessions (kind web), which reads every row of the person, how each works before the upgrade step, what the customer sign-in step finds
 - session-token-binding.md: How a signed-in session is bound to its auth_tokens row (selector kept in the session), what ends a session server-side, and the rules every sign-in and minting path must follow.
 - shared-phone-number-tick.md: Records that carry only a phone number several people have, in a personal data export or erasure - their own tick, when it appears, what goes by it, what the lookup costs
+- shell-calls-listed.md: Every place where the product starts another program is a row of tests/shell_calls_listed_test.php with what it is handed; a new exec(), proc_open() or five-argument mail() needs its row
 - sign-in-account-field.md: The account box of the sign-in forms: a text field labelled "Email or username", its attributes, a page's own layout file, Forgot password, the scripts' shared sign_in.js
 - sign-in-log-line.md: Every completed sign-in leaves one site log line, worded by its road (pg_session_sign_in()); why a visit left one a page; a request without a session signs nobody in (#21124)
 - sign-in-one-message.md: The sign-in screens give one message for an unknown name and a wrong password, and an unknown name costs the same password_verify() (pg_login_refused_message(), pg_password_dummy_verify()) [decision: decisions-made-product-13.md, decisions-made-product-39.md]
 - sign-in-page-recycle-bin.md: A single-page type's page (sign-in, account, order, error) in the Recycle Bin is not the site's page: pg_page_type_live_row(), its screens, social sign-up, the comments' sign-in link
 - sign-in-sessions-hunt.md: Bug hunt of sign-in sessions (2026-12-17): token binding, device limit, remembered sign-in, log in as, guest flag, social sign-in; what was fixed, what read clean, what is left
+- sign-up-by-link.md: While accounts are not disclosed a sign-up waits in email_confirmations until its e-mail's link: what is kept, the limits, the functions shared with a membership's activation
+- sign-up-link-page.md: The page behind a sign-up's e-mailed link (confirm_sign_up.php) - what it shows, what stands there at the button counts, which consent_log rows it writes (signup_link)
 - sign-up-text-lengths.md: The longest e-mail address, username and name the sign-up, membership, e-mail preferences and account-opening custom forms take, and who refuses a longer one
 - site-fetch-language.md: Site-side fetch()/XMLHttpRequest calls send the page language (pg_lang from <html data-pg-lang>) themselves: which scripts do it, how the server reads it, the scan test
 - site-log-client-address.md: Which address a site log row, an order, a form submission, a payment call and the ERP audit log record: pg_auth_request_address(), the visitor behind a trusted proxy (#2044, PR #14549)

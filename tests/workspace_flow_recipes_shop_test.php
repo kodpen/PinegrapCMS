@@ -33,6 +33,7 @@ function flow_recipes_shop_test_list()
 		'return_arrived'    => array('orders', 'event:order.return.received', array('task_open', 'email')),
 		'proof_changes'     => array('orders', 'event:order.proof.changes_requested', array('task_open')),
 		'quote_accepted'    => array('carts', 'event:erp.quote.accepted', array('task_open')),
+		'quote_thanks'      => array('carts', 'event:erp.quote.accepted', array('email')),
 		'quote_rejected'    => array('carts', 'event:erp.quote.rejected', array('task_open')),
 		'quote_change'      => array('carts', 'event:erp.quote.change_requested', array('task_open')),
 		'cart_quote'        => array('carts', 'event:cart_quote.created', array('notify', 'task_open')),
@@ -188,9 +189,22 @@ function test_flow_recipes_shop_purposes()
 		}
 	}
 
-	pg_assert_same(array('shipment_delay' => 'info', 'order_again' => 'marketing', 'after_delivery' => 'info', 'return_arrived' => 'info', 'form_join_list' => 'marketing'), $purposes);
+	pg_assert_same(array('shipment_delay' => 'info', 'order_again' => 'marketing', 'after_delivery' => 'info', 'return_arrived' => 'info', 'quote_thanks' => 'info', 'form_join_list' => 'marketing'), $purposes);
 
 	// Joining asks the contact's own yes first.
 	$join = $list['form_join_list'] ?? array('steps' => array(1 => array('config' => array('rule' => null))));
 	pg_assert_same(array('type' => 'value', 'ref' => '{{node.step1.opt_in}}', 'op' => 'eq', 'value' => '1'), $join['steps'][1]['config']['rule']);
+}
+
+// The customer reads the quote's number alone: the record's title is worded
+// in the staff's language, and a quote fills no {{customer}}.
+function test_flow_recipes_shop_quote_thanks_reads_what_a_quote_has()
+{
+	$list = workspace_flow_recipes_test_by_key();
+	$config = $list['quote_thanks']['steps'][0]['config'] ?? array('subject' => '', 'body' => '');
+	$text = $config['subject'] . "\n" . $config['body'];
+
+	pg_assert_contains('{{trigger.number}}', $text);
+	pg_assert_false(strpos($text, '{{record_title}}') !== false);
+	pg_assert_false(strpos($text, '{{customer}}') !== false);
 }

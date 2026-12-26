@@ -473,7 +473,15 @@ if (!defined('PG_SETTINGS_ENTRY')) {
         // The key and the links kept as a hash of it, before any stored value
         // is sealed again; a key that is not on disk must not be used on the
         // stored data.
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/person_marks.php');
+
         $reset_written = pg_encryption_key_reset_write(pg_encryption_key_is_own((string) $old_encryption_key), array(
+            'keep'     => function () use ($old_encryption_key, $new_encryption_key) {
+                return pg_person_keys_keep((string) $old_encryption_key, (string) $new_encryption_key);
+            },
+            'kept'     => function () use ($old_encryption_key) {
+                pg_person_keys_drop((string) $old_encryption_key);
+            },
             'begin'    => function () {
                 return @mysqli_begin_transaction(db::$con);
             },
@@ -490,6 +498,15 @@ if (!defined('PG_SETTINGS_ENTRY')) {
                 return @mysqli_rollback(db::$con);
             },
         ));
+
+        // What was sealed with a key the file did not take opens with none.
+        if (($reset_written !== 'written') && (pg_encryption_key_config_key((string) @file_get_contents(CONFIG_FILE_PATH)) === (string) $old_encryption_key)) {
+            pg_person_keys_drop((string) $new_encryption_key);
+        }
+
+        if ($reset_written === 'unkept') {
+            output_error(lang('The encryption key could not be reset, because the database could not be written. The key is unchanged. Please try again.') . ' <a href="javascript:history.go(-1)">' . lang('Go back') . '</a>.');
+        }
 
         if ($reset_written === 'failed') {
             output_error(lang('The encryption key could not be reset, because the links already sent could not be renewed in the database. The key is unchanged. Please try again.') . ' <a href="javascript:history.go(-1)">' . lang('Go back') . '</a>.');

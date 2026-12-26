@@ -1683,8 +1683,9 @@ function ws_step_fill_value($value, $target)
 }
 
 /**
- * The values of a run with each moment a box gives as UTC ISO text (the
- * delay box's waited_until) written in the site's date and time format and
+ * The values of a run with each moment given as UTC ISO text (the delay
+ * box's waited_until, the moments of what started the run, such as an
+ * event's start_at) written in the site's date and time format and
  * time zone, for a text people read. Conditions and machine readers keep the
  * ISO value. Pure but for the site's settings.
  *
@@ -1699,6 +1700,14 @@ function ws_step_values_local_times($values)
     foreach ($values as $box => $fields) {
         if (is_array($fields) && isset($fields['waited_until']) && is_string($fields['waited_until'])) {
             $values[$box]['waited_until'] = ws_step_local_time($fields['waited_until'], $date, $time);
+        }
+
+        // A field named for a moment (…_at) alone: a visitor's own words are
+        // never rewritten.
+        foreach ((($box === WS_STEP_TRIGGER) && is_array($fields)) ? $fields : array() as $key => $value) {
+            if (is_string($value) && (substr((string) $key, -3) === '_at')) {
+                $values[$box][$key] = ws_step_local_time($value, $date, $time);
+            }
         }
     }
 
@@ -2315,7 +2324,7 @@ function ws_step_run($run, $step, $node, $graph, $owner)
     // with the owner's rights; marketing only with their consent, else the
     // box is done with nothing sent and the reason in the run.
     if (($kind === 'email') && (($config['recipient'] ?? '') === 'record_person')) {
-        $person = ws_flow_mail_person($owner, $run);
+        $person = ws_flow_mail_person($owner, $run, (($config['purpose'] ?? '') === 'marketing'));
         $refusal = ($person['error'] === '') && (($config['purpose'] ?? '') === 'marketing') ? ws_flow_mail_marketing_refusal($person['email']) : '';
 
         // A run that joining a contact group started writes no marketing
@@ -2339,8 +2348,11 @@ function ws_step_run($run, $step, $node, $graph, $owner)
     // An SMS to the person of the run's record: their mobile number read
     // now with the owner's rights; one with none leaves the box done with
     // nothing sent. Marketing consent is asked as the message is queued.
+    $sms_person = array();
+
     if (($kind === 'sms') && (($config['recipient'] ?? '') === 'record_person')) {
-        $person = ws_step_sms_person($owner, $run);
+        $person = ws_step_sms_person($owner, $run, (($config['purpose'] ?? '') === 'marketing'));
+        $sms_person = $person;
 
         if ($person['error'] !== '') {
             ws_flow_step_settle($step, 'running', 'done', 'done', $person['error'], array('sent' => 0));
@@ -2358,10 +2370,10 @@ function ws_step_run($run, $step, $node, $graph, $owner)
     $whatsapp_person = array('email' => '');
 
     if (($kind === 'whatsapp') && (($config['recipient'] ?? '') === 'record_person')) {
-        $whatsapp_person = ws_step_whatsapp_person($owner, $run, !empty($config['fallback']));
+        $whatsapp_person = ws_step_whatsapp_person($owner, $run, !empty($config['fallback']), ws_step_whatsapp_marketing($config));
 
         if (ws_step_whatsapp_nothing_goes($whatsapp_person, !empty($config['fallback']))) {
-            ws_flow_step_settle($step, 'running', 'done', 'done', $whatsapp_person['error'], array('sent' => 0, 'emailed' => 0));
+            ws_flow_step_settle($step, 'running', 'done', 'done', ws_step_whatsapp_nothing_said($whatsapp_person, !empty($config['fallback'])), array('sent' => 0, 'emailed' => 0));
             return;
         }
 
@@ -2549,7 +2561,7 @@ function ws_step_run($run, $step, $node, $graph, $owner)
     } elseif ($kind === 'records_find') {
         $done = ws_step_records_find_do($owner, $action);
     } elseif ($kind === 'sms') {
-        $done = ws_step_sms_do($action, $step_context + array('viewer' => $owner, 'row' => $row), ws_step_sms_reference($run['id'], $step['node_id'], $step['pass'] ?? 0));
+        $done = ws_step_sms_do($action + array_intersect_key($sms_person, array('language' => true)), $step_context + array('viewer' => $owner, 'row' => $row), ws_step_sms_reference($run['id'], $step['node_id'], $step['pass'] ?? 0));
     } elseif ($kind === 'whatsapp') {
         $done = ws_step_whatsapp_do($action, $step_context + array('viewer' => $owner, 'row' => $row), ws_step_whatsapp_reference($run['id'], $step['node_id'], $step['pass'] ?? 0), $whatsapp_person);
     } elseif ($kind === 'contact_group') {
@@ -2623,6 +2635,27 @@ function ws_step_open_unassigned($kind, $config, $action)
 }
 
 /**
+ * The run a box is tried with, as the person trying reads it: the records an
+ * assistant box kept the titles of are named as they may read them now.
+ *
+ * @param array $viewer
+ * @param int   $run_id 0 for none
+ * @return array run (null when they do not read it), steps
+ */
+function ws_flow_box_try_run($viewer, $run_id)
+{
+    $run = ((int) $run_id > 0) ? ws_flow_run_for($viewer, (int) $run_id) : null;
+
+    if (!$run) {
+        return array('run' => null, 'steps' => array());
+    }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_names.php');
+
+    return array('run' => $run, 'steps' => ws_assist_steps_as_read($viewer, ws_flow_run_steps((int) $run_id), ws_flow_run_graph($run)));
+}
+
+/**
  * What one box of a flow's draft would do, in words, without doing it: the
  * box is checked with the owner's rights as publishing and the run check it
  * (ws_step_check(), ws_flow_condition_check(), ws_flow_anchor_check()); a
@@ -2639,7 +2672,8 @@ function ws_step_open_unassigned($kind, $config, $action)
  * @param array $viewer
  * @param array $flow ws_flow_for() with access
  * @param array $data node_id, run_id (0 for none); trial (run, values, fill)
- *                    from ws_flow_trial() alone, never from a request
+ *                    from ws_flow_trial() alone and read (ws_flow_box_try_run())
+ *                    from here alone, never from a request
  * @return array ok, error, status, field; node_id, kind, label, outcome (what
  *               the box would leave on, '' when it would fail), refusal (why
  *               it would fail), said, texts (key, text), empty (values left
@@ -2657,6 +2691,16 @@ function ws_flow_box_try($viewer, $flow, $data)
     // does not hold (a record, a count or a channel of theirs).
     if (((string) ($flow['access'] ?? '') !== 'edit') || !ws_flow_share_manager($viewer, $flow)) {
         return ws_flow_refusal(lang('Only the owner of a flow can try its boxes.'), 403);
+    }
+
+    // The run chosen is read on the person's page; the box is looked at as
+    // the run looks at it, without that page's inspections (ws_audit_open()).
+    if (!ws_request_carried()) {
+        $data['read'] = ws_flow_box_try_run($viewer, is_array($data['trial'] ?? null) ? 0 : (int) ($data['run_id'] ?? 0));
+
+        return ws_request_carry(function () use ($viewer, $flow, $data) {
+            return ws_flow_box_try($viewer, $flow, $data);
+        });
     }
 
     $graph = ws_flow_graph_of($flow);
@@ -2700,7 +2744,8 @@ function ws_flow_box_try($viewer, $flow, $data)
         $fill = $trial['fill'];
         $run_id = 0;
     } elseif ($run_id > 0) {
-        $run = ws_flow_run_for($viewer, $run_id);
+        $read = $data['read'] ?? ws_flow_box_try_run($viewer, $run_id);
+        $run = $read['run'];
 
         if (!$run || ((int) $run['flow_id'] !== (int) $flow['id'])) {
             return ws_flow_refusal(lang('That run could not be found.'), 404, 'run_id');
@@ -2708,10 +2753,7 @@ function ws_flow_box_try($viewer, $flow, $data)
 
         // A box inside a loop reads its last pass in that run, as the run
         // view shows it: the item, its place and fields of that pass.
-        // The records an assistant box kept the titles of are named as the
-        // person trying may read them now.
-        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_names.php');
-        $steps = ws_assist_steps_as_read($viewer, ws_flow_run_steps($run_id), ws_flow_run_graph($run));
+        $steps = $read['steps'];
         $values = function_exists('ws_flow_loop_try_values') ? ws_flow_loop_try_values($graph, (string) $node['id'], $steps) : ws_step_node_values(array_filter($steps, function ($row) {
             return ws_flow_step_settled((string) $row['status']);
         }));
@@ -2763,7 +2805,7 @@ function ws_flow_box_try($viewer, $flow, $data)
                 return array('outcome' => 'done', 'said' => lang('Writes to the person of the record the run is about: choose a run to see who.')) + $answer;
             }
 
-            $person = ws_flow_mail_person($owner, $run);
+            $person = ws_flow_mail_person($owner, $run, (($config['purpose'] ?? '') === 'marketing'));
             $refusal = ($person['error'] === '') && (($config['purpose'] ?? '') === 'marketing') ? ws_flow_mail_marketing_refusal($person['email']) : '';
 
             if (($person['error'] === '') && ($refusal === '') && (($config['purpose'] ?? '') === 'marketing')) {
@@ -2785,7 +2827,7 @@ function ws_flow_box_try($viewer, $flow, $data)
                 return array('outcome' => 'done', 'said' => lang('Writes to the person of the record the run is about: choose a run to see who.')) + $answer;
             }
 
-            $person = ws_step_sms_person($owner, $run);
+            $person = ws_step_sms_person($owner, $run, (($config['purpose'] ?? '') === 'marketing'));
             $refusal = ($person['error'] === '') && (($config['purpose'] ?? '') === 'marketing') ? ws_step_sms_marketing_refusal($person['number']) : '';
 
             if (($person['error'] !== '') || ($refusal !== '')) {
@@ -2796,17 +2838,26 @@ function ws_flow_box_try($viewer, $flow, $data)
         }
 
         // A WhatsApp message to the person of the run's record, as the run
-        // reads them; the consent of a marketing template is asked as it
-        // is queued.
+        // reads them; a marketing template's consent, which the run is told
+        // as it is queued, is asked here.
         if (($kind === 'whatsapp') && (($config['recipient'] ?? '') === 'record_person')) {
             if (!$known) {
                 return array('outcome' => 'done', 'said' => lang('Writes to the person of the record the run is about: choose a run to see who.')) + $answer;
             }
 
-            $person = ws_step_whatsapp_person($owner, $run, !empty($config['fallback']));
+            $marketing = ws_step_whatsapp_marketing($config);
+            $person = ws_step_whatsapp_person($owner, $run, !empty($config['fallback']), $marketing);
 
             if (ws_step_whatsapp_nothing_goes($person, !empty($config['fallback']))) {
-                return array('outcome' => 'done', 'said' => $person['error'], 'idle' => true) + $answer;
+                return array('outcome' => 'done', 'said' => ws_step_whatsapp_nothing_said($person, !empty($config['fallback'])), 'idle' => true) + $answer;
+            }
+
+            $refused = $marketing
+                ? ws_step_whatsapp_refusal_said($person, !empty($config['fallback']), 'pg_sms_marketing_permission', 'ws_flow_mail_marketing_refusal')
+                : array('said' => '', 'idle' => false);
+
+            if ($refused['said'] !== '') {
+                return array('outcome' => 'done') + $refused + $answer;
             }
 
             $config['to'] = ($person['number'] !== '') ? pg_sms_dial($person['number']) : '';

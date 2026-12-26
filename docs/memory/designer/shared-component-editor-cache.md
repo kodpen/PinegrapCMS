@@ -23,7 +23,7 @@ description: The editor's shared component cache: prefetch keeps a changed entry
 - Symptom fixed (#1321): a button label of a system widget edited in place showed on the canvas but was never saved. The label span stops the click, so the button was never selected, and a widget added in the session (or re-read by a prefetch) had no snapshot for the save to compare with. On an existing widget it depended on where the first click landed.
 
 ## What happens at Save?
-- `_sdSharedCatchEdits()`, then `_flushDirtyShared()` (a promise the page save awaits) sends `update` (`content_update` at content level) per dirty id, skips one equal to its snapshot, and on success keeps what it sent as the new snapshot. A refused push (a loop refusal is toasted) or an unanswered one stays dirty and keeps its old snapshot, so the next save still sends it. Tests: `tests/designer_shared_edit_test.php`.
+- `_sdSharedCatchEdits()`, then `_flushDirtyShared()` (a promise the page save awaits) sends `update` (`content_update` at content level) per dirty id, skips one equal to its snapshot, and on success keeps what it sent as the new snapshot. A refused or unanswered push stays dirty with its old snapshot, so the next save sends it again. Written elsewhere since: `design-base-version.md`. Tests: `tests/designer_shared_edit_test.php`.
 
 ## What if a template widget never got its layout?
 - A row still holding the template placeholder (`_swIsTemplatePlaceholder()`: a root with one empty `loop_area`; `template_origin` in its settings) gets its kind's starter tree when a full-access editor loads it, marked dirty with a toast; the next save writes it.

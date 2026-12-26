@@ -22,8 +22,9 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
-// The library folders the product loads. includes/phpmailer/class.*.php are
-// PHPMailer 5.2 files no code loads (see the last test), so they are left out.
+require_once PG_FUNCTIONS_DIR . '/includes/fn/files.php';
+
+// The library folders the product loads.
 function pg_test_bundled_php85_files()
 {
 	$files = array();
@@ -304,31 +305,25 @@ function test_bundled_libraries_write_http_response_header_first()
 	pg_assert_same(array(), $found, 'reads of $http_response_header before a write');
 }
 
-// mail.php loads PHPMailer 6 from includes/phpmailer/src; the 5.2 files beside
-// it carry (boolean) casts and unguarded openssl_pkey_free() calls and must
-// stay unloaded.
-function test_phpmailer_5_files_are_not_loaded()
+// mail.php loads PHPMailer 6 from includes/phpmailer/src. The package holds no
+// PHP file beside it but the messages in language/: a script nothing uses has
+// no place in a package.
+function test_phpmailer_holds_the_loaded_version_alone()
 {
 	$found = array();
-	$directory = new RecursiveIteratorIterator(new RecursiveDirectoryIterator(PG_FUNCTIONS_DIR, FilesystemIterator::SKIP_DOTS));
+	$directory = new RecursiveIteratorIterator(new RecursiveDirectoryIterator(PG_FUNCTIONS_DIR . '/includes/phpmailer', FilesystemIterator::SKIP_DOTS));
 
 	foreach ($directory as $file) {
-		if (substr($file->getFilename(), -4) !== '.php') {
-			continue;
-		}
-
 		$name = pg_test_bundled_php85_name($file->getPathname());
 
-		if ((strpos($name, 'includes/phpmailer/') === 0) || (strpos($name, 'data/') === 0)) {
-			continue;
-		}
-
-		$source = (string) file_get_contents($file->getPathname());
-
-		if (preg_match('/class\.phpmailer\.php|class\.smtp\.php|PHPMailerAutoload/', $source)) {
+		if ((substr($name, -4) === '.php') && !preg_match('#^includes/phpmailer/(?:src/|language/phpmailer\.lang-)#', $name)) {
 			$found[] = $name;
 		}
 	}
 
-	pg_assert_same(array(), $found, 'files loading PHPMailer 5');
+	pg_assert_same(array(), $found, 'PHP files beside src/ and language/');
+
+	foreach (array('class.phpmailer.php', 'class.smtp.php', 'get_oauth_token.php') as $name) {
+		pg_assert_true(in_array('includes/phpmailer/' . $name, pg_clean_up_file_list(), true), $name . ' leaves an updated site through Clean Up');
+	}
 }

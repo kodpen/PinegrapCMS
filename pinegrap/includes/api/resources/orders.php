@@ -224,11 +224,14 @@ function api_order_date($value) {
 
 // The columns api_order_shipments() reads.
 //
-// ship_tos.district arrives with a migration step, and the files land before
+// ship_tos.district and ship_tos.delivered_told_at arrive with a migration
+// step, and the files land before
 // the upgrade runs: naming a missing column fails the whole query, and
 // api_rows() would then answer with no shipments at all. $district_ready
 // stands in for the schema probe in tests.
 function api_order_shipment_columns($district_ready = null) {
+
+	require_once(PG_FUNCTIONS_DIR . '/includes/fn/delivery_told.php');
 
 	if ($district_ready === null) {
 
@@ -241,7 +244,7 @@ function api_order_shipment_columns($district_ready = null) {
 			ship_tos.address_1, ship_tos.address_2, " . ($district_ready ? "ship_tos.district, " : "") . "ship_tos.city, ship_tos.state,
 			ship_tos.zip_code, ship_tos.country, ship_tos.phone_number,
 			ship_tos.shipping_cost, ship_tos.shipping_method_id, ship_tos.shipping_method_code,
-			ship_tos.arrival_date, ship_tos.ship_date, ship_tos.delivery_date, ship_tos.complete,
+			ship_tos.arrival_date, ship_tos.ship_date, ship_tos.delivery_date, ship_tos.complete, " . pg_delivery_told_column() . ",
 			shipping_methods.name AS method_name";
 
 }
@@ -340,6 +343,9 @@ function api_order_shipments($order_id) {
 			'requested_arrival' => api_order_date($row['arrival_date']),
 			'ship_date'        => api_order_date($row['ship_date']),
 			'delivery_date'    => api_order_date($row['delivery_date']),
+			// The time the address's last goods arrived and order.delivered
+			// was announced; null while a part is still to come.
+			'delivered_at'     => (pg_delivery_told($row) > 0) ? api_time(pg_delivery_told($row)) : null,
 			'complete'         => ((int)$row['complete'] === 1),
 			'tracking_numbers' => isset($numbers[$key]) ? $numbers[$key] : array(),
 			// Each number with the carrier, link, status and dates the order
@@ -1735,7 +1741,7 @@ function api_orders_ship($params) {
 		pg_order_ship_mail_address($order),
 		$plan['new']));
 
-	$detail += $notice;
+	$detail += $notice + array('waiting_lines' => $plan['waiting_lines']);
 
 	require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_proof_ship.php');
 
@@ -1777,6 +1783,8 @@ function api_orders_ship($params) {
 		pg_order_shipped_mail_status(),
 		pg_order_ship_mail_address($order),
 		$plan['new']);
+
+	$notice['waiting_lines'] = $plan['waiting_lines'];
 
 	// The carrier is written only into an empty slot. The code beside it is the
 	// shipping method the customer chose and paid for; a fulfilment system
@@ -1913,8 +1921,9 @@ function api_orders_ship_notice($notify, $mails_customer, $mail_status, $address
 // What POST /orders/{id}/shipment writes as the store stands now: 'request',
 // the address's part of the update_order() request with the lines the parcel
 // counts as sent (pg_shipping_sent_items_read(), the tracking number file's
-// own; a call without tracking_numbers reports no parcel and counts none), and
-// 'new', whether it records something new (pg_order_ship_report_new()).
+// own; a call without tracking_numbers reports no parcel and counts none),
+// 'new', whether it records something new (pg_order_ship_report_new()), and
+// 'waiting_lines', the lines counted short because the rest is not in the shop.
 function api_orders_ship_plan($order_id, $recipient, $params, $numbers) {
 
 	$ship_to_id = (int)$recipient['id'];
@@ -1932,6 +1941,7 @@ function api_orders_ship_plan($order_id, $recipient, $params, $numbers) {
 
 	return array(
 		'request' => $request,
+		'waiting_lines' => api_orders_ship_waiting_lines($items),
 		'new'     => pg_order_ship_report_new(
 			isset($request['tracking_numbers']) ? $request['tracking_numbers'] : array(),
 			pg_shipping_sent_parcels($ship_to_id),
@@ -1939,6 +1949,30 @@ function api_orders_ship_plan($order_id, $recipient, $params, $numbers) {
 			((string)$request['ship_date'] !== (string)$recipient['ship_date'])
 				|| (($carrier !== '') && ((string)$recipient['shipping_method_code'] === '')))
 	);
+
+}
+
+// What the answer says of the lines whose rest is not in the shop yet: the
+// units counted as sent and those that keep waiting. Pure.
+function api_orders_ship_waiting_lines($items) {
+
+	$lines = array();
+
+	foreach ($items as $item) {
+
+		if (!empty($item['waits'])) {
+
+			$lines[] = array(
+				'line_id' => (int)$item['id'],
+				'sent'    => (int)$item['shipped_quantity'],
+				'waiting' => (int)$item['waits']
+			);
+
+		}
+
+	}
+
+	return $lines;
 
 }
 
@@ -2854,14 +2888,16 @@ function api_order_return_refund_schema() {
 }
 
 // The answer of POST /orders/{id}/shipment: the order, and the carrier the
-// call sent as pg_shipment_api_carrier() reads it.
+// call sent as pg_shipment_api_carrier() reads it, what the customer hears
+// and the lines counted short.
 function api_order_shipment_schema() {
 
 	return api_order_schema() + array(
 		'carrier'      => 'string?',
 		'carrier_name' => 'string?',
 		'warning'      => 'string?',
-		'customer_notice' => 'string'
+		'customer_notice' => 'string',
+		'waiting_lines'   => array(array('line_id' => 'integer', 'sent' => 'integer', 'waiting' => 'integer'))
 	);
 
 }
@@ -2991,6 +3027,7 @@ function api_order_schema() {
 			'requested_arrival' => 'string?',
 			'ship_date'         => 'date?',
 			'delivery_date'     => 'date?',
+			'delivered_at'      => 'datetime?',
 			'complete'          => 'boolean',
 			'tracking_numbers'  => 'string[]',
 			'parcels' => array(array(

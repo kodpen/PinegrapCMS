@@ -789,6 +789,12 @@ function ws_channel_agent_row($channel_id, $agent_id)
         return null;
     }
 
+    $ahead = ws_row_ahead('channel_agents', $channel_id);
+
+    if ($ahead !== false) {
+        return $ahead[(int) $agent_id] ?? null;
+    }
+
     $row = db_item("SELECT * FROM ws_channel_agents WHERE channel_id = '" . (int) $channel_id . "' AND agent_id = '" . (int) $agent_id . "'");
 
     return $row ? (array) $row : null;

@@ -4,8 +4,8 @@
  *
  * Workspace - the e-mail box of a flow writing to the person of the run's
  * record (recipient record_person): an order's customer, a submitted form's
- * sender, a booking's guest, a received e-mail's sender, a contact. The
- * address is read from the record, never typed, with the flow owner's
+ * sender, a booking's guest, a received e-mail's sender, a contact, the
+ * customer of an ERP sales quote (flow_quote_person.php). The address is read from the record, never typed, with the flow owner's
  * rights as they stand when the box runs. A purpose says why it writes:
  * info needs no consent; marketing goes only to an address whose contact
  * agreed to marketing e-mail (contacts.opt_in, as campaigns read it), not
@@ -56,7 +56,8 @@ function ws_flow_mail_purposes()
  * @param string $subject_type the run's subject_type
  * @param int    $subject_id   the run's subject_id
  * @param array  $context      ws_flow_run_context()
- * @return array kind (order, form, booking, contact, mail; '' for none), id
+ * @return array kind (order, form, booking, contact, erp_quote, mail; '' for
+ *               none), id
  */
 function ws_flow_mail_person_source($subject_type, $subject_id, $context)
 {
@@ -89,7 +90,7 @@ function ws_flow_mail_person_source($subject_type, $subject_id, $context)
     if (($event !== '') && function_exists('ws_events_record_of')) {
         $record = ws_events_record_of($event, $payload);
 
-        if (in_array($record[0], array('order', 'form', 'booking', 'contact'), true) && ((int) $record[1] > 0)) {
+        if (in_array($record[0], array('order', 'form', 'booking', 'contact', 'erp_quote'), true) && ((int) $record[1] > 0)) {
             return array($record[0], (int) $record[1]);
         }
     }
@@ -134,6 +135,16 @@ function ws_flow_marketplace_buyer_line()
  */
 function ws_flow_reservation_over_line($context)
 {
+    // A record an order made: its order cancelled or its ticket given back
+    // since the run began.
+    if (((string) ($context['event'] ?? '') === 'form.submitted') && ((int) ($context['event_payload']['order_item_id'] ?? 0) > 0)) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_made_state.php');
+        $form_id = (int) ($context['event_payload']['id'] ?? 0);
+
+        return in_array(pg_order_made_states(array($form_id))[$form_id]['state'] ?? '', array('order_cancelled', 'given_back'), true)
+            ? lang('The order was cancelled or its ticket given back, so nothing was sent.') : '';
+    }
+
     if ((string) ($context['event'] ?? '') !== 'calendar_event.reserved') {
         return '';
     }
@@ -169,18 +180,22 @@ function ws_flow_address_held_line($context)
 /**
  * The person of a run's record the flow's owner may reach: their address
  * and contact, or none with why not (the buyer of an order a marketplace
- * sold among them).
+ * sold among them). A sales quote's customer comes with the language they
+ * are written to in, and gets marketing only through their account's contact.
  *
- * @param array $owner the flow's owner, on the staff
- * @param array $run   ws_flow_runs row
- * @return array email, contact_id, error ('' when found)
+ * @param array $owner     the flow's owner, on the staff
+ * @param array $run       ws_flow_runs row
+ * @param bool  $marketing whether what is written is marketing
+ * @return array email, contact_id, error ('' when found); a quote's with
+ *               language
  */
-function ws_flow_mail_person($owner, $run)
+function ws_flow_mail_person($owner, $run, $marketing = false)
 {
     $source = ws_flow_mail_person_source((string) ($run['subject_type'] ?? ''), (int) ($run['subject_id'] ?? 0), ws_flow_run_context($run));
-    $none = array('email' => '', 'contact_id' => 0, 'error' => lang('The run is about no order, form, booking, contact or e-mail with a person to write to.'));
+    $none = array('email' => '', 'contact_id' => 0, 'error' => lang('The run is about no order, form, booking, contact, sales quote or e-mail with a person to write to.'));
     $out = lang('The flow\'s owner may not read the record the run is about, so no e-mail was sent.');
     list($kind, $id) = $source;
+    $language = array();
 
     if ($kind === '') {
         return $none;
@@ -203,6 +218,21 @@ function ws_flow_mail_person($owner, $run)
 
         $email = (string) $row['customer_email'];
         $contact_id = (int) $row['contact_id'];
+    } elseif ($kind === 'erp_quote') {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/flow_quote_person.php');
+        $person = ws_flow_quote_person($owner, $id);
+
+        if ($person === null) {
+            return array('error' => $out) + $none;
+        }
+
+        if ($marketing && ($person['contact_id'] <= 0)) {
+            return array('error' => ws_flow_quote_marketing_line()) + $none;
+        }
+
+        $email = $person['email'];
+        $contact_id = $person['contact_id'];
+        $language = array('language' => $person['language']);
     } else {
         if (!ws_step_record_get_read($owner, $kind, $id)) {
             return array('error' => $out) + $none;
@@ -249,7 +279,25 @@ function ws_flow_mail_person($owner, $run)
         return array('error' => lang('The person of the record the run is about has no e-mail address.')) + $none;
     }
 
-    return array('email' => $email, 'contact_id' => $contact_id, 'error' => '');
+    return array('email' => $email, 'contact_id' => $contact_id, 'error' => '') + $language;
+}
+
+/**
+ * Builds what the software adds to a box's e-mail (its page, its footer) in
+ * the language the record's person is written to in, when the action names
+ * one; else as the request is.
+ *
+ * @param array    $action language: a site language, '' for the site's own
+ * @param callable $build
+ * @return mixed what $build returns
+ */
+function ws_flow_mail_in_language($action, callable $build)
+{
+    if (!isset($action['language'])) {
+        return $build();
+    }
+
+    return ((string) $action['language'] === '') ? pg_site_lang($build) : pg_tr_hold_language((string) $action['language'], $build);
 }
 
 /**

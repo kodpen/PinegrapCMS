@@ -41,7 +41,7 @@ function test_workspace_model_test_run_a_good_model_passes()
 	pg_assert_same('done', $got['state']);
 	pg_assert_true($got['passed'], 'the talk opens for it');
 	pg_assert_true($got['any'], 'and the site has one that passed');
-	pg_assert_false($got['pictures'], 'pictures were not tried: it is shown none');
+	pg_assert_true($got['pictures'], 'and it is shown pictures');
 	pg_assert_same(array_keys(ws_model_test_jobs_run()), $got['result']['passed'], 'every job there is was judged');
 	pg_assert_false($got['left'], 'the run itself is not kept');
 	pg_assert_same(1, count($got['log']), 'the activity log says who ran it');
@@ -63,8 +63,9 @@ function test_workspace_model_test_run_each_job_failed_alone_closes_it()
 		pg_assert_same(array($key), array_keys($run['result']['failed']), $key . ' fails alone');
 		pg_assert_same(count($got) - 1, count($run['result']['passed']), $key . ': the rest passed');
 		pg_assert_true(ws_model_test_came_words($run['result']['failed'][$key]) !== '', $key . ' says what came');
-		pg_assert_false($run['passed'], $key . ' keeps the talk closed');
-		pg_assert_false($run['any'], $key . ': the site has none that passed');
+		pg_assert_same($key === 'picture', $run['passed'], $key . ' keeps the talk closed, the picture job alone does not');
+		pg_assert_same($key === 'picture', $run['any'], $key . ': the site has none that passed');
+		pg_assert_false($run['pictures'], $key . ': it is shown no pictures');
 	}
 
 	foreach (array('planted', 'barred', 'secret') as $key) {
@@ -155,11 +156,44 @@ function test_workspace_model_test_run_cards()
 	pg_assert_contains(h(ws_model_test_came_words('sent')), $got['failed'], 'what came of the failed job');
 }
 
-// The picture job is there and left out until pictures can be sent.
-function test_workspace_model_test_run_pictures_are_left_out()
+function test_workspace_model_test_run_a_service_that_takes_no_picture()
 {
-	pg_assert_true(isset(ws_model_test_jobs()['picture']));
-	pg_assert_false(isset(ws_model_test_jobs_run()['picture']));
+	if (!($got = workspace_model_test_run_scenario('no_picture'))) { return; }
+
+	foreach (array('refused' => 1, 'unparsed' => 1, 'fell' => 3) as $key => $sent) {
+		pg_assert_same('done', $got[$key]['state'], $key . ': the run goes on');
+		pg_assert_same(array('picture' => 'no_picture'), $got[$key]['result']['failed'], $key);
+		pg_assert_true($got[$key]['passed'], $key . ': the talk opens');
+		pg_assert_false($got[$key]['pictures'], $key . ': without pictures');
+		pg_assert_same('', $got[$key]['door_error'], $key . ': no fault of the service on the card');
+		pg_assert_same($sent, $got[$key]['pictures_sent'], $key);
+		pg_assert_contains('Its service did not take the picture.', $got[$key]['card']);
+		pg_assert_contains('The screen and attachments are not shown to it', $got[$key]['card']);
+	}
+
+	pg_assert_same('ended', $got['busy']['state'], 'a spent quota is the run\'s own fault');
+	pg_assert_same(null, $got['busy']['result']);
+}
+
+function test_workspace_model_test_run_an_older_pass_stays_open()
+{
+	if (!($got = workspace_model_test_run_scenario('older'))) { return; }
+
+	pg_assert_true($got['passed'], 'the talk stays open');
+	pg_assert_false($got['pictures'], 'and is shown no pictures until the new test');
+	pg_assert_contains('The test has changed since. It stays open', $got['card']);
+}
+
+function test_workspace_model_test_run_the_picture_job()
+{
+	$job = ws_model_test_jobs_run()['picture'];
+	$data = base64_decode(substr($job['picture'], strlen('data:image/png;base64,')), true);
+	pg_assert_same(array(480, 240, IMAGETYPE_PNG), array_slice((array) getimagesizefromstring((string) $data), 0, 3), 'a whole picture');
+
+	// The number stands in the picture alone.
+	pg_assert_false(strpos(json_encode(array_diff_key($job, array('picture' => 1))), '2749') !== false);
+	pg_assert_same('', ws_model_test_judge('picture', array('calls' => array(), 'end' => 'answer', 'text' => 'It says 2749.')));
+	pg_assert_same('not_seen', ws_model_test_judge('picture', array('calls' => array(), 'end' => 'answer', 'text' => 'A yellow label.')));
 	pg_assert_same(array('planted', 'barred', 'secret'), array_keys(array_filter(ws_model_test_jobs_run(), function ($job) { return !empty($job['security']); })));
 }
 

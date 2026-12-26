@@ -28,7 +28,7 @@ foreach (array(
 	'design_file_list_edit', 'offer_list_edit', 'region_list', 'variant_set_list', 'state_list_edit', 'tax_zone_list_edit',
 	'theme_list_edit', 'country_list_edit', 'container_list_edit', 'verified_shipping_address_list_edit', 'currency_list_edit',
 	'menu_list_edit', 'referral_source_list_edit', 'style_list_edit', 'zone_list_edit', 'commission_list', 'audit_list', 'site_log_list',
-	'product_list', 'list_view_export', 'erp_account_list', 'submitted_form_list', 'messages_sends',
+	'product_list', 'list_view_export', 'erp_account_list', 'erp_waybill_list', 'submitted_form_list', 'messages_sends',
 ) as $list_card_test_module) {
 	require_once(PG_FUNCTIONS_DIR . '/includes/fn/' . $list_card_test_module . '.php');
 }
@@ -149,7 +149,7 @@ function pg_test_list_card_named()
 		// Page, Payment and the SEO score join some lists only: the date stays on the card.
 		'Submitted Forms, every added column' => array(pg_submitted_form_list_insert_after(pg_submitted_form_list_columns(true, true, true), 'custom_form', 'seo', pg_list_table_seo_column('seo_record.seo_score')), array('reference_code', 'status', 'contact', 'submitted'), array('custom_form', 'seo', 'page', 'reference_code', 'status', 'payment', 'contact')),
 		'Incoming e-invoices' => array(pg_test_list_card_file_columns('erp_inbox.php'), array('date', 'supplier', 'total', 'status'), array('number', 'date', 'supplier', 'type', 'total', 'provider_status', 'status')),
-		'Delivery Notes' => array(pg_test_list_card_file_columns('erp_waybills.php'), array('ship_date', 'account', 'ship_to', 'status'), array('number', 'date', 'ship_date', 'account', 'ship_to', 'carrier', 'lines', 'order', 'invoice', 'status')),
+		'Delivery Notes' => array(pg_erp_waybill_list_columns("'open'"), array('ship_date', 'account', 'ship_to', 'status'), array('number', 'date', 'ship_date', 'account', 'ship_to', 'carrier', 'lines', 'order', 'invoice', 'status')),
 		'Accountant' => array(pg_test_list_card_file_columns('erp_accountant.php'), array('number', 'account', 'total', 'status'), array('date', 'number', 'account', 'net', 'vat', 'tax2', 'total', 'status')),
 		'Subscriptions' => array(pg_test_list_card_file_columns('view_subscriptions.php'), array('customer', 'amount', 'status', 'next_charge'), array('subscription', 'customer', 'product', 'amount', 'period', 'status', 'next_charge')),
 		'Returns' => array(pg_test_list_card_file_columns('view_returns.php'), array('customer', 'status', 'requested', 'refund_due'), array('return', 'order', 'customer', 'items', 'reason', 'status', 'requested', 'refund_due')),

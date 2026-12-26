@@ -500,7 +500,8 @@ function pg_pick_wave_status_sync($wave_id, $sent = false)
     $wave = pg_pick_wave($wave_id);
 
     if ($wave) {
-        $lines = pg_pick_wave_lines($wave_id);
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/pack_line_state.php');
+        $lines = pg_pick_wave_lines_here($wave);
         $status = ($sent && !$lines) ? $wave['status'] : pg_pick_wave_status_now($wave['status'], $lines, $wave['picked']);
 
         if ($status !== $wave['status']) {
@@ -1035,15 +1036,18 @@ function pg_pick_wave_lines($wave_id, &$refunded = null)
 
 /**
  * Ticks or unticks a line of a wave's pick list, and moves the wave to
- * Picked when every line is ticked (back to Open when one is unticked).
+ * Picked when every line that asks for a tick is ticked (back to Open when
+ * one is unticked).
  *
  * @param int    $wave_id
- * @param string $key pg_pick_line_key()
+ * @param string $key   pg_pick_line_key()
  * @param bool   $on
+ * @param array  $drawn keys of the lines the screen drew without a box:
+ *                      goods that came in since do not hold the wave
  * @return array|null 'done', 'total', 'status'; null for a closed or
  *                    missing wave
  */
-function pg_pick_wave_tick($wave_id, $key, $on)
+function pg_pick_wave_tick($wave_id, $key, $on, array $drawn = array())
 {
     $lock = pg_pick_waves_lock_name() . '_' . (int) $wave_id;
     db_value("SELECT GET_LOCK('" . e($lock) . "', 5)");
@@ -1057,8 +1061,12 @@ function pg_pick_wave_tick($wave_id, $key, $on)
     }
 
     $picked = pg_pick_picked_toggle($wave['picked'], $key, $on);
-    $list = pg_pick_list_ticked(pg_pick_wave_lines($wave_id), $picked);
-    $status = pg_pick_wave_status_after($wave['status'], $list['done'], $list['total']);
+    // An untick opens the wave again, so its lines are asked for anew.
+    $before = $on ? $wave['status'] : PG_WAVE_OPEN;
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/pack_line_state.php');
+    $lines = pg_pick_wave_lines_here($wave);
+    $list = pg_pick_list_ticked($lines, $picked, $before, $drawn);
+    $status = pg_pick_wave_status_now($before, $lines, $picked, $drawn);
 
     // Close takes no lock: a wave closed since it was read stays closed.
     db("UPDATE pick_waves SET picked = '" . e(json_encode($picked)) . "', status = '" . (int) $status . "'

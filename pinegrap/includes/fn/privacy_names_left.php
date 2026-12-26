@@ -22,6 +22,7 @@ if (!defined('PG_FUNCTIONS_DIR')) {
 }
 
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/privacy_copied_texts.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/privacy_workspace_names.php');
 
 // Rows read of one kind at most, and the records of a kind that are linked.
 define('PG_PRIVACY_NAMES_LEFT_ROWS', 2000);
@@ -147,7 +148,7 @@ function pg_privacy_names_left_kinds(array $scope)
             'also' => array('emails' => $scope['plain_emails'], 'usernames' => $scope['usernames'], 'column' => 'log_user', 'cleaned' => $scope['copied']['site_log'] ?? array()),
             'goes' => array('log_timestamp', PG_PRIVACY_SITE_LOG_KEEP),
             'tied' => '', 'skip' => $scope['site_log_ids'], 'url' => 'view_log.php', 'area' => 'manager'),
-    );
+    ) + pg_privacy_ws_names_left_kinds($scope);
 }
 
 /**
@@ -429,6 +430,10 @@ function pg_privacy_names_left_html(array $left, array $scope, $role, array $not
 
     if ($scope['names'] && (pg_privacy_names_pattern($scope['names']) === '')) {
         $said[] = lang('The name is a single word, so it was looked for only in the person\'s own records and as the name of guest comments.');
+    }
+
+    if (!empty($scope['ws_conversations'])) {
+        $said[] = pg_privacy_ws_conversations_line();
     }
 
     $said = array_merge($said, $notes);

@@ -2859,6 +2859,8 @@ function pg_pb_delete_product($product_id)
     pg_wishlist_forget_product($product_id);
     pg_stock_notify_forget_product($product_id);
     pg_stock_hold_forget_product($product_id);
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/event_ticket_kinds.php');
+    pg_event_ticket_kinds_forget_product($product_id);
 
     // The "!= 0" guard is inherited from edit_products.php: product_id 0 means
     // "belongs to a page", and dropping that guard deletes every page form.
@@ -3333,7 +3335,7 @@ function pg_pb_render_attribute_card($attribute, $selected_option_ids = array(),
         $option_selected = (((int) $default_option_id) === (int) $option['id']) ? ' selected="selected"' : '';
 
         $output_default_options .=
-            '<option value="' . h($option['id']) . '"' . $option_selected . '>' . h($option['label']) . '</option>';
+            '<option value="' . h($option['id']) . '"' . $option_selected . '>' . h(pg_product_attribute_value_text($setting, $option['label'])) . '</option>';
 
         $output_options .= pg_pb_render_option_chip($option, in_array((int) $option['id'], $selected_option_ids), $setting);
     }

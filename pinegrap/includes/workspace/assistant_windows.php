@@ -162,10 +162,6 @@ function ws_assistant_window_kinds()
             'allowance'    => 'left_out: the tab\'s Context row shows the allowance (workspace-ai-allowance-left)',
             'voice'        => 'owed: a voice message cannot be made from here',
             'page_start'   => 'left_out: the page tools themselves are here',
-            'live_page'    => 'owed: a live page cannot be made or changed from here',
-            'canvas'       => 'owed: a canvas cannot be drawn or changed from here',
-            'video'        => 'owed: a video of a canvas cannot be made from here',
-            'document'     => 'owed: a document cannot be written as a card from here',
             'ask'          => 'left_out: the Studio\'s tab draws no questions; the person is asked in their talk',
         ),
         'channel' => $others + array(
@@ -180,7 +176,10 @@ function ws_assistant_window_kinds()
             'look_picture' => 'left_out: a note stands in no channel whose older pictures could be looked at',
         ),
         // A flow's assistant job (assist_jobs.php): it reads what a window
-        // reads, inside its box's areas (assist_reading.php).
+        // reads, inside its box's areas (assist_reading.php), and makes
+        // pictures and designs (assist_making.php). Claude has no route for
+        // these in a job (ws_assistant_claude_routes()): the job's ways are
+        // Pinegrap AI's and a model assistant's.
         'job'     => $studio + $canvas + array(
             'task_read'    => 'left_out: no task stands behind a job; a task is a record it reads with read_record',
             'channel_read' => 'left_out: no channel stands behind a job; it finds messages with search_messages',
@@ -202,10 +201,7 @@ function ws_assistant_window_kinds()
             'page_start'   => 'owed: a job cannot start a page\'s design yet',
             'design'       => 'owed: a job cannot work on a page\'s design yet',
             'live_page'    => 'owed: a job cannot make or change a live page yet',
-            'canvas'       => 'owed: a job cannot draw or change a canvas yet',
-            'photos'       => 'owed: a job cannot look for photos yet',
             'drawing3d'    => 'owed: a job cannot make a 3D drawing yet',
-            'picture'      => 'owed: a job cannot draw a picture yet',
             'video'        => 'left_out: a video is drawn in a person\'s open tab, and none stands behind a job',
             'document'     => 'owed: a job cannot write a document yet',
         ),
@@ -264,20 +260,21 @@ function ws_assistant_claude_routes()
         // A channel's request reads the asker's talk where they chose "Remember".
         'workspace.claude.requests.talk'          => array('ability' => 'talk_read', 'kinds' => array('talk', 'canvas', 'studio')),
         'workspace.claude.requests.talk.card'     => array('ability' => 'talk_read', 'kinds' => array('talk', 'canvas', 'studio')),
-        'workspace.claude.requests.drawing_guide' => array('ability' => 'drawing3d', 'kinds' => $talk),
-        'workspace.claude.requests.drawing_draft' => array('ability' => 'drawing3d', 'kinds' => $talk),
-        'workspace.claude.requests.drawing_picture' => array('ability' => 'drawing3d', 'kinds' => $talk),
+        'workspace.claude.requests.drafts'        => array('ability' => 'talk_read', 'kinds' => array('talk', 'canvas', 'studio')),
+        'workspace.claude.requests.drawing_guide' => array('ability' => 'drawing3d', 'kinds' => array('talk', 'canvas', 'channel')),
+        'workspace.claude.requests.drawing_draft' => array('ability' => 'drawing3d', 'kinds' => array('talk', 'canvas', 'channel')),
+        'workspace.claude.requests.drawing_picture' => array('ability' => 'drawing3d', 'kinds' => array('talk', 'canvas', 'channel')),
         'workspace.claude.requests.screen'        => array('ability' => 'screen_look', 'kinds' => array('talk', 'canvas', 'studio')),
         'workspace.claude.requests.page_design'   => array('ability' => 'page_start', 'kinds' => $talk),
         'workspace.claude.requests.picture'       => array('ability' => 'picture', 'kinds' => array('talk', 'canvas', 'studio', 'channel', 'task', 'note')),
-        'workspace.claude.requests.canvas'        => array('ability' => 'canvas', 'kinds' => array('talk', 'canvas', 'task', 'note')),
+        'workspace.claude.requests.canvas'        => array('ability' => 'canvas', 'kinds' => array('talk', 'canvas', 'studio', 'task', 'note')),
         // Elsewhere a live page is made with the channel's own route.
-        'workspace.claude.requests.page'          => array('ability' => 'live_page', 'kinds' => array('task', 'note')),
+        'workspace.claude.requests.page'          => array('ability' => 'live_page', 'kinds' => array('studio', 'task', 'note')),
         'workspace.claude.requests.canvas_steps'  => array('ability' => 'open_canvas', 'kinds' => array('canvas')),
         'workspace.claude.requests.canvas_picture' => array('ability' => 'open_canvas', 'kinds' => array('canvas')),
-        'workspace.claude.requests.canvas_photos' => array('ability' => 'photos', 'kinds' => array('talk', 'canvas', 'task', 'note')),
+        'workspace.claude.requests.canvas_photos' => array('ability' => 'photos', 'kinds' => array('talk', 'canvas', 'studio', 'task', 'note')),
         'workspace.claude.requests.work'          => array('ability' => '', 'kinds' => $talk),
-        'workspace.claude.requests.document'      => array('ability' => 'document', 'kinds' => array('talk', 'canvas', 'channel', 'task', 'note')),
+        'workspace.claude.requests.document'      => array('ability' => 'document', 'kinds' => array('talk', 'canvas', 'studio', 'channel', 'task', 'note')),
         'workspace.claude.requests.feedback'      => array('ability' => 'feedback', 'kinds' => array('talk', 'canvas', 'studio')),
     );
 }

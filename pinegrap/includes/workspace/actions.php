@@ -577,13 +577,18 @@ function ws_handle_action($action, $request)
             }
 
             // Task reminders whose time has come, and the tasks that went
-            // overdue since the last look (reminders.php).
+            // overdue since the last look (reminders.php), told without the
+            // inspections of whoever's screen this is.
             if (function_exists('ws_task_reminders_run')) {
-                ws_task_reminders_run();
+                ws_request_carry(function () {
+                    ws_task_reminders_run();
+                });
             }
 
             if (function_exists('ws_task_overdue_run')) {
-                ws_task_overdue_run();
+                ws_request_carry(function () {
+                    ws_task_overdue_run();
+                });
             }
 
             // Guests' links that ran out since the last look write their
@@ -1337,7 +1342,7 @@ function ws_handle_action($action, $request)
             $page = ws_flow_runs_list($viewer, $flow, array('status' => (string) ($request['status'] ?? ''), 'before_id' => (int) ($request['before_id'] ?? 0), 'limit' => 20,
                 'node' => $node, 'state' => $state, 'days' => $request['days'] ?? null));
             $numbers = ws_flow_version_numbers($page['rows']);
-            $results = ws_flow_runs_results($page['rows']);
+            $results = ws_flow_runs_results($viewer, $page['rows']);
             // A count's list: each run with the box's pass.
             $at = ws_flow_runs_at_node($page['rows'], $node, $state);
             // The contact each run is about, by name.
@@ -5457,7 +5462,8 @@ function ws_handle_action($action, $request)
         // A record change Claude proposed: applied by the person who asked,
         // with their own rights, or set aside.
         case 'ws_ai_change_apply':
-            $result = ws_change_apply($viewer, (int) ($request['change_id'] ?? 0));
+            // choices: what the person set on the card (change_choices.php).
+            $result = ws_change_apply($viewer, (int) ($request['change_id'] ?? 0), false, $request['choices'] ?? array());
 
             if (!$result['ok']) {
                 return ws_action_error($result['error']);
@@ -6608,11 +6614,18 @@ function ws_handle_action($action, $request)
             if (($action === 'ws_task_time_channel') && !empty($request['people'])) {
                 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/task_time_rates.php');
 
-                return ws_action_ok(array('people' => ws_task_time_can_invoice($viewer, $user, $channel)
-                    ? ws_task_time_invoice_people($channel, (string) ($request['from'] ?? ''), (string) ($request['to'] ?? '')) : array()));
+                return ws_action_ok(ws_task_time_can_invoice($viewer, $user, $channel)
+                    ? ws_task_time_invoice_people($channel, (string) ($request['from'] ?? ''), (string) ($request['to'] ?? '')) : array('people' => array()));
             }
 
             return ws_action_ok(array('card' => ws_task_time_channel($viewer, $user, $channel)));
+
+        // The stored hourly rates of a channel, and a person's own (time_rates.php).
+        case 'ws_time_rates':
+        case 'ws_time_rates_save':
+            require_once(PG_FUNCTIONS_DIR . '/includes/workspace/time_rates.php');
+
+            return ws_time_rates_answer($viewer, $user, $request, ($action === 'ws_time_rates_save'));
 
         // The reader's own time, week by week (My time on the tasks screen).
         case 'ws_task_time_mine':

@@ -30,4 +30,4 @@ module: privacy_copied_texts, privacy_names_left
 
 - The files of imports in use, the import keys, key code notes and letter addresses: `erasure-imports.md`, `erasure-sent-copies.md`.
 
-Related: docs/memory/core/privacy-waiting-events.md, docs/memory/core/erased-person-shown.md, docs/memory/core/erased-public-addresses.md, docs/memory/core/personal-data-erasure.md, docs/memory/erp/erp-audit-erased-person.md, docs/memory/erp/erp-bank-statement-lines.md
+Related: docs/memory/core/erasure-workspace-names.md, docs/memory/core/privacy-waiting-events.md, docs/memory/core/erased-person-shown.md, docs/memory/core/erased-public-addresses.md, docs/memory/core/personal-data-erasure.md, docs/memory/erp/erp-audit-erased-person.md, docs/memory/erp/erp-bank-statement-lines.md

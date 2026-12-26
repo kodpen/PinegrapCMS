@@ -18,6 +18,7 @@
 
 require_once(dirname(__FILE__) . '/includes/fn/shipment_correction.php');
 require_once(dirname(__FILE__) . '/includes/fn/shipment_later.php');
+require_once(dirname(__FILE__) . '/includes/fn/delivery_told.php');
 require_once(dirname(__FILE__) . '/includes/fn/order_ship_mark.php');
 require_once(dirname(__FILE__) . '/includes/fn/units_to_send.php');
 require_once(dirname(__FILE__) . '/includes/fn/units_left.php');
@@ -141,6 +142,7 @@ function update_order($request, $locked = false) {
     }
 
     $order['recipients'] = array();
+    $short_items = array();
 
     $invoice_ship_date = pg_shipment_correction_invoice_date($order['id']);
     $audit_before = pg_audit_ready() ? pg_shipment_correction_audit_read($order['id']) : null;
@@ -165,13 +167,15 @@ function update_order($request, $locked = false) {
         // starts nothing the sale's shipment starts once.
         $recipient['sent_later'] = pg_shipment_later_read($recipient['id']);
 
-        // Whether a parcel had left before this save: only the first one that
-        // does is written on lines the shop holds a part of.
-        $recipient['left_before'] = pg_units_address_left($recipient['id']);
+        // The parcels that had left before this save: one that leaves now is
+        // written on lines the shop holds a part of.
+        $recipient['left_before'] = pg_units_parcels_left($recipient['id']);
 
         // What the address held before this save, to tell a correction by.
         $stored_ship_date = (string) $recipient['ship_date'];
         $stored_delivery_date = (string) $recipient['delivery_date'];
+        $stored_told = pg_delivery_told((int) $recipient['id']);
+        $stored_told_parcels = ($stored_told > 0) ? pg_delivery_told_parcels($recipient['id']) : array();
 
         // The time the goods left, when this save states it.
         $stated_ship_time = isset($recipient_request['ship_date'])
@@ -319,10 +323,17 @@ function update_order($request, $locked = false) {
         }
 
         // A delivery date corrected or cleared also corrects the parcels that
-        // hold it, those of a number corrected in the same save included.
-        if (isset($recipient_request['delivery_date'])) {
+        // hold it, those of a number corrected in the same save included. Not
+        // one that is about a parcel sent after the address was announced.
+        $told_sent_after = ($stored_told > 0)
+            && pg_delivery_told_sent_after($stored_told, pg_delivery_told_parcels($recipient['id']), (string) $recipient['delivery_date']);
+
+        if (isset($recipient_request['delivery_date']) && !$told_sent_after) {
             pg_shipment_correction_delivery_write($recipient['id'], $stored_delivery_date, (string) $recipient_request['delivery_date']);
         }
+
+        // The time the address was announced with follows them.
+        pg_delivery_told_follow($recipient['id'], $stored_told, $stored_told_parcels, $stored_delivery_date, (string) $recipient['delivery_date'], $told_sent_after);
 
         // If there are items in the request, then deal with updating shipped qty for them.
         if (is_array($recipient_request['items'])) {
@@ -355,6 +366,13 @@ function update_order($request, $locked = false) {
 
                 $show_shipped_quantity = $shipped['show'];
                 $shipped_quantity = $shipped['quantity'];
+
+                // What a door counted of a line that is short is no figure
+                // the person typed: it is written below, on its own line.
+                if (!empty($item_request['waits'])) {
+                    $short_items[(int) $item['id']] = (int) $shipped_quantity;
+                    continue;
+                }
             
                 db("UPDATE order_items
                     SET
@@ -392,6 +410,10 @@ function update_order($request, $locked = false) {
     db("UPDATE orders SET last_modified_timestamp = UNIX_TIMESTAMP()
         WHERE id = '" . e($order['id']) . "'");
 
+    $audit_after = ($audit_before !== null) ? pg_shipment_correction_audit_read($order['id']) : null;
+
+    pg_units_left_write($order['id'], $short_items, true);
+
     // The order's ERP invoice states the ship date until its e-document goes.
     if ($invoice_ship_date !== null) {
         pg_shipment_correction_invoice_follow($order['id'], $invoice_ship_date);
@@ -405,18 +427,18 @@ function update_order($request, $locked = false) {
     // changed none leaves no line.
     if ($audit_before !== null) {
         pg_audit('update', 'order', (int) $order['id'], $audit_before,
-            pg_shipment_correction_audit_read($order['id']), pg_audit_label_of('orders', $order));
+            $audit_after, pg_audit_label_of('orders', $order));
     }
 
     // A number typed here, or the arrival of a labelled parcel, sends off what
     // the shop holds of a line, after the quantities typed in this save and on
     // an audit line of its own. A file, the API and ShipWorks count the lines
     // themselves.
+    $units_added = 0;
+
     foreach (($source === 'panel') ? $order['recipients'] : array() as $left_recipient) {
-        if (!$left_recipient['left_before']
-            && pg_units_address_left($left_recipient['id'], isset($deliveries[$left_recipient['id']]))) {
-            pg_units_left_record($order['id'], $left_recipient['id']);
-        }
+        $units_added += array_sum(pg_units_left_new($order['id'], $left_recipient['id'], $left_recipient['left_before'],
+            pg_units_parcels_left($left_recipient['id'], isset($deliveries[$left_recipient['id']]))));
     }
 
     // A shipment or delivery entered by mistake and taken back: what waits to
@@ -530,8 +552,8 @@ function update_order($request, $locked = false) {
     // The deliveries this save recorded, after the shipment so a save that
     // does both announces them in that order. pg_shipment_delivered() marks
     // the address's parcels and announces order.delivered (and starts the
-    // order_delivered e-mail) the first time only; 'first' is this save's own
-    // guard for an address without a tracking number to keep the record on.
+    // order_delivered e-mail) once, when nothing is waited for any more;
+    // 'first' says that goods without a tracking number arrived.
     // There the delivery of a first part announces nothing: the day the rest
     // arrives is entered as a new delivery date and speaks for the order.
     foreach ($order['recipients'] as $key => $delivered_recipient) {
@@ -568,5 +590,7 @@ function update_order($request, $locked = false) {
 
     return array(
         'status' => 'success',
+        // Units a further parcel's number counted (pg_units_left_new()).
+        'units_added' => $units_added,
         'order' => $order);
 }

@@ -122,7 +122,13 @@ function test_pack_line_state_on_the_slip()
 
 function test_pack_line_state_every_screen_asks_it()
 {
-	foreach (array('pick_wave.php', 'print_pick_list.php', 'pack.php', 'print_packing_slip.php') as $file) {
+	foreach (array('pick_wave.php', 'print_pick_list.php', 'includes/api/resources/pick_waves.php') as $file) {
+		pg_assert_contains('pg_pick_wave_now(', (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/' . $file), $file);
+	}
+
+	pg_assert_contains('pg_pack_line_states(', pg_test_function_source('pg_pick_wave_lines_here'));
+
+	foreach (array('pack.php', 'print_packing_slip.php') as $file) {
 		pg_assert_contains('pg_pack_line_states(', (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/' . $file), $file);
 	}
 

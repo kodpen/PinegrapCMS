@@ -709,7 +709,7 @@ function test_page_cache_panel_and_mcp_wiring()
 	$tools = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/mcp/tools.php');
 	$hook = strpos($tools, 'api_send_hook(function');
 	$dirty = strpos($tools, 'pg_page_cache_mcp_dirties($route[\'method\'], $split[\'dry_run\'], $status_code)');
-	$answer = strpos($tools, 'call_user_func($answer, $status_code, $body);');
+	$answer = strpos($tools, 'call_user_func($answer, $status_code, $body,');
 	pg_assert_true(($hook !== false) && ($dirty !== false) && ($answer !== false) && ($hook < $dirty) && ($dirty < $answer), 'in the send hook, before the answer is written');
 }
 

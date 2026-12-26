@@ -2916,6 +2916,14 @@ function ws_flow_publish_check($viewer, $flow, $data = array())
         return ws_flow_refusal(lang('The database has to be updated first.'), 503);
     }
 
+    // Asked as the run will ask: without the inspections of the publisher's
+    // page (ws_audit_open()).
+    if (!ws_request_carried()) {
+        return ws_request_carry(function () use ($viewer, $flow, $data) {
+            return ws_flow_publish_check($viewer, $flow, $data);
+        });
+    }
+
     // A converted scheduled action's flow is published by any staff member,
     // as they saved the action; it keeps running as its owner.
     $converted = ws_flow_converted((int) $flow['id']) && (ws_flow_access($viewer, $flow) === 'edit');
@@ -4462,7 +4470,7 @@ function ws_flow_js_strings()
         'fl_email_purpose'    => lang('Why'),
         'fl_email_purpose_info' => lang('Information (an answer, a reminder)'),
         'fl_email_purpose_marketing' => lang('Marketing'),
-        'fl_email_purpose_help' => lang('The order\'s customer, the form\'s sender, the booking\'s guest or the e-mail\'s sender. Marketing goes only to a person who agreed to marketing e-mail, with an unsubscribe link; otherwise the box sends nothing and the run says why.'),
+        'fl_email_purpose_help' => lang('The order\'s customer, the form\'s sender, the booking\'s guest, the sales quote\'s customer or the e-mail\'s sender. Marketing goes only to a person who agreed to marketing e-mail, with an unsubscribe link; otherwise the box sends nothing and the run says why.'),
         'fl_email_person_info' => lang('To the record\'s person'),
         'fl_email_person_marketing' => lang('Marketing to the record\'s person'),
         'fl_email_subject'    => lang('Subject'),
@@ -4705,6 +4713,7 @@ function ws_flow_js_strings()
         'fl_tpl_cells_none'   => lang('Leave empty'),
         'fl_tpl_cells_help'   => lang('A column left empty can be filled in later on the canvas.'),
         'fl_tpl_set_roles'    => lang('Which column is which'),
+        'fl_tpl_set_place'    => lang('Where the post goes'),
         'fl_tpl_roles_first'  => lang('Choose the table first.'),
         'fl_tpl_roles_column' => lang('Choose a column'),
         'fl_tpl_roles_choice' => lang('Choose a status'),
@@ -5038,6 +5047,7 @@ function ws_flow_js_strings()
         'fl_assist_level_read'   => lang('Reads'),
         'fl_assist_level_propose' => lang('Proposes'),
         'fl_assist_level_apply'  => lang('Applies'),
+        'fl_assist_level_makes'  => lang(array('string' => 'Makes (an assistant\'s area)', 'if_known' => true)) ?? lang('Makes'),
         'fl_assist_irreversible'        => lang('Changes that cannot be undone'),
         'fl_assist_irreversible_help'   => lang('deletion, price, order status, stock count'),
         'fl_assist_irreversible_pill'   => lang('tier 3'),
@@ -5121,6 +5131,11 @@ function ws_flow_js_strings()
         'fl_assist_day_fri'      => lang('Fri'),
         'fl_assist_day_sat'      => lang('Sat'),
         'fl_assist_day_sun'      => lang('Sun'),
+        'fl_assist_made_folder'  => lang('Save what it makes in'),
+        'fl_assist_made_folder_none' => lang('The report channel\'s folder'),
+        'fl_assist_made_folder_help' => lang('Only folders no visitor may open are listed.'),
+        'fl_assist_made_max'     => lang('Made things a run'),
+        'fl_assist_made_max_help' => lang('Pictures, designs, 3D drawings and documents count; a photo chosen from the free library does not.'),
         'fl_assist_report_group' => lang('Report'),
         'fl_assist_live'         => lang('Show progress live on the card'),
         'fl_assist_quiet'        => lang('No card when there is nothing to do'),
@@ -5410,7 +5425,8 @@ function ws_flow_js_config($viewer, $mode)
 
     if ($staff_build && is_array($scheduled ?? null) && function_exists('ws_flow_templates_for')) {
         $templates = ws_flow_templates_for($viewer, $scheduled, array('reads' => $steps['reads'], 'tables' => $steps['tables'],
-            'posts_why' => (string) ($steps['posts_why']['text'] ?? '')));
+            'posts' => $steps['posts'], 'posts_why' => (string) ($steps['posts_why']['text'] ?? ''), 'groups' => $steps['groups'], 'no_order' => $steps['no_order'],
+            'sms' => $steps['sms'], 'assist' => $steps['assist']));
     }
 
     // What the quick setup offers the person (flow_quick.php), a role-3

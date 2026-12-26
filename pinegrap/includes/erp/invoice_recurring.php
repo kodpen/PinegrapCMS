@@ -780,7 +780,7 @@ function erp_invoice_recurrence_create_locked($invoice_id, $options, $user_id, $
     $lines = array();
     $rows = (array) db_items("SELECT * FROM erp_invoice_items WHERE invoice_id = '" . (int) $invoice['id'] . "' ORDER BY line_no ASC, id ASC");
     foreach ($rows as $row) {
-        $lines[] = array(
+        $lines[] = erp_price_fine_of($row, 'unit_price') + array(
             'product_id' => (int) $row['product_id'],
             'description' => (string) $row['description'],
             'quantity' => (float) $row['quantity'],

@@ -1283,6 +1283,8 @@ function ws_api_flow_template_present($template)
         'roles'    => array_map(function ($role) {
             return array('key' => (string) $role['key'], 'label' => (string) $role['label'], 'types' => array_values((array) ($role['types'] ?? array())), 'of' => isset($role['of']) ? (string) $role['of'] : null);
         }, ws_flow_template_roles_of($template)),
+        // Where a post box may write, for the answer "place".
+        'places'   => (array) (array_column((array) $template['settings'], 'places', 'type')['place'] ?? array()),
         'graph'    => ws_api_flow_graph_present($template['graph'], true),
         // A template saved on the site: its own group and who may rename it.
         'saved'          => isset($template['saved']),
@@ -1310,6 +1312,7 @@ function ws_api_flow_template_schema()
         'threads'  => 'integer',
         'settings' => 'string[]',
         'roles'    => array(array('key' => 'string', 'label' => 'string', 'types' => 'string[]', 'of' => 'string?')),
+        'places'   => array(array('id' => 'integer', 'name' => 'string')),
         'graph'    => 'WorkspaceFlowGraph',
         'saved'          => 'boolean',
         'saved_category' => 'string?',
@@ -2269,7 +2272,7 @@ function ws_api_flow_runs_list($params)
 function ws_api_flow_runs_page($viewer, $page, $limit)
 {
     $numbers = ws_api_flow_version_numbers($page['rows']);
-    $results = ws_flow_runs_results($page['rows']);
+    $results = ws_flow_runs_results($viewer, $page['rows']);
     $out = array();
 
     foreach ($page['rows'] as $run) {

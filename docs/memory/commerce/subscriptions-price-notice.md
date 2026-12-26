@@ -8,7 +8,7 @@ module: subscription_renewal
 - `pg_subscription_price_notices_run()` runs at the end of `pg_subscription_renewals_run()` (daily job): every active or past_due row with a next charge, read in batches of 200 with the first order's line, `products.price` and the latest `price_notice` amount (`pg_subscription_price_notice_sql()`).
 - New amount: `pg_subscription_price_amount()` = the customer's price (`subscriptions-customer-price.md`) × line quantity + the tax at today's rate (`subscriptions-renewal-tax-rate.md`).
 - Compared with the amount last told (the latest notice, else `subscriptions.amount`): an increase and a decrease alike; the same amount is never told twice (one exception: `subscriptions-renewal-certificate.md`). A price set back before its date is told again (the old amount), which cancels a pending increase; a told decrease stays and is charged first (`subscriptions-renewal-keeps.md`).
-- Effective date (`pg_subscription_price_effective_at()`): `next_charge_at` when at least 14 days away (`pg_subscription_price_notice_days()`), else the next date of the series after it (one period later).
+- Effective date (`pg_subscription_price_effective_at()`): `next_charge_at` when at least 14 calendar days away (`days-ahead-by-calendar.md`), else the next date of the series after it (one period later).
 - Not told when the last payment comes before that date: `monthly-box-year-hunt.md`.
 - Written under the renewal's lock and checked again inside it: event kind `price_notice`, `amount` = the new charge amount (minor units, tax included), `detail` = the date `Y-m-d`, and a VAT id's (`subscriptions-renewal-vat-id.md`) or exemption's reason. No column.
 - A donation is never compared: its amount is the giver's (`supporter-gives-hunt.md`).

@@ -233,6 +233,7 @@ function pg_consent_log_sources()
     return array(
         'banner',       // the cookie notice
         'signup',       // registration and membership forms
+        'signup_link',  // an answer changed on the page behind a sign-up's link (email_confirmation.php)
         'checkout',     // express order, order preview
         'account',      // My Account preferences
         'account_unproven', // the same by an account that has not confirmed its address
@@ -421,20 +422,19 @@ function pg_consent_log_person_where(array $person)
 {
     $conditions = array();
 
-    $token = (isset($person['person_token']) && pg_privacy_is_person_token($person['person_token']))
-        ? $person['person_token']
-        : pg_privacy_person_token(isset($person['email']) ? $person['email'] : '');
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/person_marks.php');
 
-    if ($token !== '') {
-        $conditions[] = "person_token = '" . $token . "'";
+    // An address stands under the mark of each key the site has had.
+    $marks = array();
+
+    foreach (array('person_token' => 'email', 'previous_token' => 'previous_email') as $token => $email) {
+        $marks = array_merge($marks, (isset($person[$token]) && pg_privacy_is_person_token($person[$token]))
+            ? array($person[$token])
+            : pg_person_marks(isset($person[$email]) ? $person[$email] : ''));
     }
 
-    $previous = (isset($person['previous_token']) && pg_privacy_is_person_token($person['previous_token']))
-        ? $person['previous_token']
-        : pg_privacy_person_token(isset($person['previous_email']) ? $person['previous_email'] : '');
-
-    if (($previous !== '') && ($previous !== $token)) {
-        $conditions[] = "person_token = '" . $previous . "'";
+    foreach (array_unique($marks) as $mark) {
+        $conditions[] = "person_token = '" . $mark . "'";
     }
 
     foreach (array('user_id', 'contact_id') as $column) {
@@ -677,7 +677,8 @@ function pg_consent_log_answers(array $person, array $answers, $source)
 
 /**
  * The consent sources whose writes prove the address belongs to the person:
- * a signed-in person's own account, or staff in the panel. Only these (and
+ * a signed-in person's own account, the page behind the link mailed to it, or
+ * staff in the panel. Only these (and
  * the double opt-in confirmation, pg_fs_confirm()) lift a bounce or
  * complaint block. An account that has not confirmed its address, a public
  * form, a checkout, a sign-up, an import, the API,
@@ -687,7 +688,7 @@ function pg_consent_log_answers(array $person, array $answers, $source)
  */
 function pg_consent_log_proving_sources()
 {
-    return array('account', 'panel');
+    return array('account', 'signup_link', 'panel');
 }
 
 /**
@@ -855,12 +856,11 @@ function pg_consent_checkout_sms_answers($shown, $ghost, $phone, $posted, $count
 
 /**
  * Record the e-mail marketing answer a checkout has just written to the
- * contact (billing_information.php, express_order.php, submit_order()). The
- * handlers call it right after the UPDATE contacts that carries opt_in, in
- * the branch that runs only when the contact is updated, so the log holds
- * what the contact holds: a submit refused or never paid afterwards keeps its
- * row, and a signed-in buyer whose card is not updated adds none. A repeated
- * answer writes nothing (pg_consent_log_answers()).
+ * contact (billing_information.php, express_order.php, submit_order()). It is
+ * called right after the write that carries opt_in, by the handlers where the
+ * contact is updated and by pg_checkout_opt_in_alone() where it is not, so the
+ * log holds what the contact holds: a submit refused or never paid afterwards
+ * keeps its row. A repeated answer writes nothing (pg_consent_log_answers()).
  *
  * @param mixed $email             the billing e-mail address written to the contact
  * @param mixed $user_id           the buyer's account, empty for a guest
@@ -1366,6 +1366,24 @@ function pg_privacy_erase_tables()
         'ws_events' => array('find' => array('contact_id' => 'contact_ids'), 'action' => 'anonymise', 'fields' => array(
             'contact_id' => 0,
         )),
+        // The person's rooms in the Workspace stay with what was said in
+        // them; the names the software wrote there and the tie to the record
+        // that goes do not (pg_privacy_ws_names_scope()). An e-mail, SMS or
+        // WhatsApp conversation stays whole, so ws_mail_conversations and
+        // ws_mail_items are no entries.
+        // The lines read the guest's name and the room, the channel's name the
+        // guest's, the room is found by the channel's tie: hence the marks.
+        'ws_own_lines' => array('table' => 'ws_messages', 'find' => array('id' => 'ws_line_ids'), 'action' => 'anonymise', 'fields' => array(
+            'body' => '{name}',
+        )),
+        'ws_guest_sessions' => array('find' => array('guest_id' => 'ws_room_guest_ids'), 'action' => 'delete', 'fields' => array()),
+        'ws_channels' => array('last' => 1, 'find' => array('id' => 'ws_channel_ids'), 'action' => 'anonymise', 'fields' => array(
+            'name'       => '{name}',
+            'contact_id' => 0,
+        )),
+        'ws_guests' => array('last' => 2, 'find' => array('id' => 'ws_guest_ids'), 'action' => 'anonymise', 'fields' => array(
+            'name' => '{name}',
+        )),
         // A person's own plan made for the customer stays its owner's; it no
         // longer names the person.
         'ws_personal_plans' => array('find' => array('contact_id' => 'contact_ids'), 'action' => 'anonymise', 'fields' => array(
@@ -1479,6 +1497,8 @@ function pg_privacy_erase_tables()
         'ws_wtable_site_people'        => array('find' => $user, 'action' => 'delete', 'fields' => array()),
         // The mail signature, the meeting address, the working hours.
         'ws_profiles'                  => array('find' => $user, 'action' => 'delete', 'fields' => array()),
+        // What an hour of theirs is billed at.
+        'ws_time_rates'                => array('find' => $user, 'action' => 'delete', 'fields' => array()),
         // The notes nobody else reads (includes/fn/privacy_own_notes.php).
         'ws_notes'                     => array('files' => 'pg_privacy_own_notes_erase', 'find' => $user, 'action' => 'delete', 'fields' => array()),
         // The Data tables nobody else opens (includes/fn/privacy_own_tables.php),
@@ -1537,6 +1557,7 @@ function pg_privacy_erase_tables()
         // A member's course progress (lessons done, first open, completion)
         // goes whole; the course and its lessons stay.
         'course_progress'              => array('find' => $user, 'action' => 'delete', 'fields' => array()),
+        'email_confirmations'          => array('find' => array('user_id' => 'user_ids', 'email' => 'emails'), 'action' => 'delete', 'fields' => array()),
         // The visitor journey: the visits tied to the contact, its own rows,
         // the score and the browser the contact's key points at. A visit
         // no contact holds is nobody's and stays until the keep period.
@@ -1791,6 +1812,10 @@ function pg_privacy_erase_labels()
         'consent_log'                  => lang('Consents'),
         'ws_approval_guests'           => lang('Workspace approvals'),
         'ws_events'                    => lang('Customer visits'),
+        'ws_own_lines'                 => lang('Lines the Workspace wrote with the name'),
+        'ws_guest_sessions'            => lang('Browser sessions of Workspace guests'),
+        'ws_channels'                  => lang('Workspace channels about the person'),
+        'ws_guests'                    => lang('Workspace guests'),
         'ws_personal_plans'            => lang('Roadmaps'),
         'cart_quotes'                  => lang('Cart quotes'),
         'privacy_requests'             => lang('Privacy requests'),
@@ -1819,6 +1844,7 @@ function pg_privacy_erase_labels()
         'comment_likes'                => lang('Comment likes'),
         'ws_wtable_site_people'        => lang('Named on a data table\'s site access'),
         'ws_profiles'                  => lang('Workspace profile'),
+        'ws_time_rates'                => lang('Hourly rates'),
         'ws_notes'                     => lang('Own Workspace notes'),
         'ws_wtables'                   => lang('Own data tables'),
         'membership_activations'       => lang('Requests to activate a membership'),
@@ -1831,6 +1857,7 @@ function pg_privacy_erase_labels()
         'volunteers'                   => lang('Volunteer profiles'),
         'waiting_tickets'              => lang('Queue numbers'),
         'course_progress'              => lang('Course progress'),
+        'email_confirmations'          => lang('Sign-ups waiting for confirmation'),
         'lead_visits'                  => lang('Visits tied to the contact'),
         'contact_journey'              => lang('Journey'),
         'contact_scores'               => lang('Interest score'),
@@ -2052,6 +2079,7 @@ function pg_privacy_erase_scope(array $found, $listed = false)
     // stand for them alone where a record says nothing else.
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/privacy_people.php');
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/privacy_own_forms.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/person_marks.php');
     $meant = isset($found['meant']) ? $found['meant'] : null;
     $plain = (is_array($meant) && !$meant['address_only']) ? $meant['own'] : $person['emails'];
 
@@ -2061,8 +2089,9 @@ function pg_privacy_erase_scope(array $found, $listed = false)
         'member_ids'       => pg_privacy_member_accounts($person['user_ids']),
         'contact_ids'      => $person['contact_ids'],
         'emails'           => $person['emails'],
+        'kept_tokens'      => array_values(array_diff(pg_person_marks($person['emails']), array_map('pg_privacy_person_token', $person['emails']))),
         'actors'           => isset($person['actors']) ? $person['actors'] : array(),
-        'tokens'           => array_values(array_unique(array_filter(array_map('pg_privacy_person_token', $person['emails']), 'strlen'))),
+        'tokens'           => pg_person_marks($person['emails']),
         'phones'           => array(),
         'order_ids'        => array(),
         'form_ids'         => array(),
@@ -2096,7 +2125,7 @@ function pg_privacy_erase_scope(array $found, $listed = false)
     );
 
     if (is_array($meant)) {
-        $scope['own'] = array('emails' => $meant['own'], 'tokens' => array_values(array_filter(array_map('pg_privacy_person_token', $meant['own']), 'strlen')), 'phones' => array(), 'feedback_hashes' => array());
+        $scope['own'] = array('emails' => $meant['own'], 'tokens' => pg_person_marks($meant['own']), 'phones' => array(), 'feedback_hashes' => array());
     }
 
     $scope['order_ids'] = pg_privacy_erase_order_ids($scope);
@@ -3324,8 +3353,11 @@ function pg_privacy_erase_audit_entry(array $scope, array $tables, $left = 0, ar
         $entry[($done['action'] === 'delete') ? 'deleted' : 'anonymised'][$table] = (int) $done['rows'];
     }
 
-    if (count($scope['tokens']) > 1) {
-        $entry['others'] = array_values(array_slice($scope['tokens'], 1));
+    // The line is written under the site's own key alone.
+    $others = array_values(array_diff(array_slice($scope['tokens'], 1), $scope['kept_tokens'] ?? array()));
+
+    if ($others) {
+        $entry['others'] = $others;
     }
 
     if ($names_left) {

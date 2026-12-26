@@ -301,6 +301,9 @@ function get_form_list_view($properties) {
         }
     }
 
+    // Nor does it name who gave the ticket back.
+    $sql_viewer_filter .= pg_form_list_view_attendees_sql($custom_form_page_id);
+
     $attributes = '';
     $browse_or_search_required = false;
     // Set before the browse/search block, which a page with both off skips.

@@ -18,7 +18,7 @@ module: form_gives, form_subscription, form_finish
 - The yes does not hang on a quiz's result (architect, 2026-12-26), the group does: a yes on a quiz that was not passed is mailed a link without a group (`g=0`, `pg_fs_ask_yes_alone()`), whose press writes the marketing yes alone. With a fee it goes at the payment. A no, no question, or an address past its daily limit: no such link.
 
 ## What if the person refuses after the link was mailed?
-- The refusal wins: `pg_fs_refused_since()` reads the newest `marketing` and `group:<id>` answers of the consent log since the link was made; the page then says the link has expired. The next send mails a new link, the same day too.
+- The refusal wins: `pg_fs_refused_since()` reads the newest `marketing` and `group:<id>` answers since the link was made (one given elsewhere for the address only when proven, `form-join-after-yes.md`); the page then says the link has expired. The next send mails a new link, the same day too.
 - A no that repeats the last one is recorded again while a confirmation mail is not answered (`pg_consent_log_mail_waits()`), by the person or by staff.
 - A form changed in the meantime changes nothing: the link holds the contact, the group and the time.
 

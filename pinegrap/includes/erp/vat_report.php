@@ -531,6 +531,7 @@ function erp_vat_month_parts($from, $to)
  *                       on_behalf_tax the tax of purchase lines paid on the customer's
  *                       behalf, not deductible and so in neither vat nor tax2,
  *     'rates'       => erp_vat_sorted() rows (documents is a count),
+ *     'names'       => erp_vat_names_rows(), sales less returns by the tax's name,
  *     'withholding' => rows by kind, code and rate (net, tax_amount, amount, documents),
  *     'totals'      => [calculated, deductible_purchases, deductible_expenses,
  *                       deductible, difference, withheld_sales, withheld_purchases,
@@ -546,6 +547,8 @@ function erp_vat_month_parts($from, $to)
  */
 function erp_vat_report($from, $to)
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/erp/vat_report_names.php');
+    $names = array();
     $bucket = erp_vat_bucket();
     $blank = array('count' => 0, 'net' => 0, 'vat' => 0, 'tax2' => 0, 'on_behalf_tax' => 0, 'withholding' => 0, 'total' => 0);
     $kinds = array('sales' => $blank, 'sales_return' => $blank, 'purchase' => $blank, 'purchase_return' => $blank, 'expense' => $blank);
@@ -635,6 +638,7 @@ function erp_vat_report($from, $to)
             }
         }
 
+        erp_vat_names_add($names, $documents, $lines);
         unset($documents, $lines);
     }
 
@@ -738,6 +742,7 @@ function erp_vat_report($from, $to)
         'to' => $to,
         'kinds' => $kinds,
         'rates' => $rates,
+        'names' => erp_vat_names_rows($names),
         'withholding' => $withholding,
         'totals' => array(
             'calculated' => $calculated,
@@ -975,6 +980,11 @@ function erp_vat_workbook($report, $path)
     $document_columns[] = array('label' => lang('Note'), 'type' => 'text', 'width' => 24);
 
     $sheets['documents'] = array('title' => lang('Documents of the period'), 'columns' => $document_columns, 'rows' => $document_rows);
+
+    // Last, so every sheet read by its place keeps it.
+    if (!empty($report['names'])) {
+        $sheets['names'] = erp_vat_names_sheet($report['names'], $money);
+    }
 
     return erp_accountant_write_workbook($sheets, $path);
 }

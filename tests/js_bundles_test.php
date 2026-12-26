@@ -37,6 +37,9 @@ function test_js_bundles_name_files_that_exist()
 // it twice.
 function test_js_bundles_list_each_source_once()
 {
+	// The card of an assistant that is not set up is shared as well: the
+	// Workspace's boxes and the panel's talk.
+	$setup = 'assets/js/pg_assistant_setup.js';
 	$seen = array();
 	// Sources two bundles share: the Google Fonts catalogue (the designer's
 	// font picker and the image editor's Text tool read it) and the call
@@ -47,11 +50,11 @@ function test_js_bundles_list_each_source_once()
 	// same one; a second load returns at once), and the dates (the panel, the
 	// image editor on a site page and the prototype's viewer), and the keys
 	// of a write sent again (the Workspace and the guest page).
-	$shared = array('assets/js/pg_google_fonts.js' => true, 'assets/js/workspace_calls.js' => true, 'assets/js/workspace_call_background.js' => true, 'assets/js/workspace_highlights.js' => true, 'assets/js/pg_assistant_ask.js' => true, 'assets/js/pg_assistant_permission.js' => true, 'assets/js/pg_assistant_cards.js' => true, 'assets/js/pg_assistant_feedback.js' => true, 'assets/js/workspace_dates.js' => true, 'assets/js/workspace_send_key.js' => true);
+	$shared = array('assets/js/pg_google_fonts.js' => true, 'assets/js/workspace_calls.js' => true, 'assets/js/workspace_call_background.js' => true, 'assets/js/workspace_highlights.js' => true, 'assets/js/pg_assistant_ask.js' => true, 'assets/js/pg_assistant_permission.js' => true, 'assets/js/pg_assistant_cards.js' => true, 'assets/js/pg_assistant_feedback.js' => true, 'assets/js/pg_assistant_pieces.js' => true, 'assets/js/workspace_dates.js' => true, 'assets/js/workspace_send_key.js' => true);
 
 	foreach (pg_js_bundles() as $bundle => $sources) {
 		foreach ($sources as $source) {
-			if (isset($shared[$source])) {
+			if (isset($shared[$source]) || ($source === $setup)) {
 				continue;
 			}
 
