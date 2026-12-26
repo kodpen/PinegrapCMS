@@ -731,7 +731,7 @@ function pg_course_folder_ids($folder_id)
 }
 
 /**
- * The member's orders (pg_order_rights_orders_sql()) with a line that opens
+ * The orders the member was given (pg_order_given_orders_sql()) with a line that opens
  * a folder, directly or through a parent: their status and date, for
  * pg_course_enrolment_day().
  *
@@ -752,7 +752,7 @@ function pg_course_member_orders($user_id, $folder_id)
         INNER JOIN order_items ON order_items.order_id = orders.id
         INNER JOIN products ON products.id = order_items.product_id
         WHERE
-            " . pg_order_rights_orders_sql($user_id) . "
+            " . pg_order_given_orders_sql($user_id) . "
             AND (products.grant_private_access = '1')
             AND " . pg_course_grant_folder_sql(pg_course_folder_ids($folder_id)) . pg_order_item_active_sql() . pg_preorder_access_open_sql() . "
         ORDER BY order_date ASC");

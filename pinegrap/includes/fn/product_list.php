@@ -980,7 +980,7 @@ function pg_product_list_select($view)
         : '0';
 
     return 'products.id, products.name, products.enabled, products.image_name, products.inventory, products.inventory_quantity,
-        ' . pg_product_stock_minimum_sql() . ' AS min_quantity,
+        ' . pg_product_stock_minimum_sql() . ' AS min_quantity, ' . pg_product_stock_set_minimum_sql() . ' AS set_minimum,
         products.short_description, products.price, ' . ($view['compare_at'] ? 'products.compare_at_price, ' : '') . '
         products.taxable, products.form_name, products.seo_score,
         ' . (pg_seo_schema_ready() ? 'products.seo_flags, products.seo_checked_at,' : "'0' AS seo_flags, '0' AS seo_checked_at,") . '

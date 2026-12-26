@@ -9,7 +9,7 @@ description: The one list of the windows a person asks an assistant in and the t
 - The list is code, `includes/workspace/assistant_windows.php`, and `tests/assistant_windows_test.php` holds it against what each window is really given.
 
 ## Which windows are there?
-- `ws_assistant_windows()`: the Assistant column of the panel, the dashboard's box, the Workspace talk, the Artifact Canvas's Assistant tab, the Studio's Assistant tab, a channel (a discussion and a direct message too), a task, a note.
+- `ws_assistant_windows()`: the Assistant column of the panel, the dashboard's box, the column on the Workspace, the Artifact Canvas's Assistant tab, the Studio's Assistant tab, a channel (a discussion and a direct message too), a task, a note.
 - They start six kinds of request (`ws_assistant_window_kinds()`): `talk` (the first three), `canvas`, `studio`, `channel`, `task`, `note`. Windows of one kind have the same tools.
 - `ws_assistant_window_starters()` names every function that writes a request, with its kinds or why nobody asks it in a window (a flow's job, the digest, an agent's wake).
 

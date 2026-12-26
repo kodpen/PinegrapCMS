@@ -26,6 +26,7 @@ if (!validate_erp_access($user)) {
 }
 
 require_once(PG_FUNCTIONS_DIR . '/includes/erp/bootstrap.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/erp/hours_list.php');
 include_once('liveform.class.php');
 $liveform = new liveform('edit_erp_invoice');
 
@@ -82,6 +83,22 @@ if ($_POST) {
         }
 
         go(OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/edit_erp_invoice.php?id=' . $invoice_id . $send_to_query);
+    }
+
+    // The list of hours that goes with the invoice, attached or taken off.
+    if (in_array($_POST['erp_action'] ?? '', array('hours_list', 'hours_list_off'), true)) {
+
+        pg_request_single_values(array('hours_names', 'hours_rates'));
+        $hours_on = ($_POST['erp_action'] === 'hours_list');
+        $hours_error = erp_hours_list_choose($user, $invoice, array('on' => $hours_on, 'names' => !empty($_POST['hours_names']), 'rates' => !empty($_POST['hours_rates'])));
+
+        if ($hours_error !== '') {
+            $liveform->mark_error('_error', h($hours_error));
+        } else {
+            $liveform->add_notice($hours_on ? lang('The list of hours goes with the invoice.') : lang('The list of hours no longer goes with the invoice.'));
+        }
+
+        go(OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/edit_erp_invoice.php?id=' . $invoice_id . $send_to_query . '#erp-hours-list');
     }
 
     if (($_POST['erp_action'] ?? '') === 'notes') {
@@ -1645,6 +1662,10 @@ if (($mail_invoice !== null) && ((string) $invoice['direction'] === 'sales') && 
             </div>';
 }
 
+// The list of hours, on an invoice made from a channel's time.
+$hours_list = erp_hours_list_state($user, $invoice);
+$output_hours_list = ($hours_list !== null) ? erp_hours_list_card($hours_list, $invoice, $self_action) : '';
+
 // Repeating: what is running from this invoice, or the form to start it.
 $output_recurring = '';
 
@@ -1842,6 +1863,7 @@ pg_page_shell([
             ' . $output_stock . '
             ' . $output_waybill_card . '
             ' . $output_edoc . '
+            ' . $output_hours_list . '
             ' . $output_mail . '
             ' . $output_recurring . '
             ' . (((string) ($invoice['public_token_hash'] ?? '') !== '')

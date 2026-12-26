@@ -52,7 +52,8 @@
  * .pg-assistant-talk and .pg-assistant-foot (and .pg-assistant-more in its
  * head). opts: id (the field's id prefix), screen (the panel screen's
  * file), view (a list's line), source (its source), place ("workspace"
- * or "canvas" where no panel screen is behind the talk), placeId (the
+ * for the column on the Workspace, "canvas" where no panel screen is
+ * behind the talk), placeId (the
  * record of the place's own kind, or a function answering it: the canvas's
  * file), extra (a function answering more fields for the line, told
  * whether it is "Go on": the canvas's outline; the panel's screen text),
@@ -121,7 +122,8 @@
 
     // The talk's lines as rows, oldest first: a line, or a fold holding a
     // run of lines asked in another place than here. A line with no place
-    // stays with the run before it. Pure.
+    // stays with the run before it. The Workspace is a screen of the panel:
+    // its lines were asked in the same column. Pure.
     function rows(lines, here) {
         var out = [];
         var fold = null;
@@ -133,7 +135,8 @@
                 fold = null;
             }
 
-            var away = !!(here && item.origin && (item.origin !== here));
+            var origin = (item.origin === "workspace") ? "panel" : item.origin;
+            var away = !!(here && origin && (origin !== here));
 
             if (away || (fold && !item.origin)) {
                 if (fold && (!item.origin || (fold.place === item.place))) {
@@ -186,8 +189,8 @@
     var drafts = {};
 
     // "Think deeply" of the writing box, by assistant: off until pressed,
-    // kept for that talk until pressed again, in the panel's column and the
-    // Workspace's talk alike (the browser's storage, where it may be used).
+    // kept for that talk until pressed again, on every screen alike (the
+    // browser's storage, where it may be used).
     var THINK_KEY = "pg_assistant_think_";
     var thinking = {};
 
@@ -283,7 +286,9 @@
         var work = data.work || [];
         var cards = window.pgAssistantCards || null;
         var about = data.about || null;
-        var aboutOn = !!about;
+        // Why nothing can be asked here any more, "" while it can.
+        var closed = data.closed || "";
+        var aboutOn = !!about && !closed;
         // The about line shown whole (Less) or folded to three lines (More);
         // kept while it is drawn again as the field is entered.
         var aboutWhole = false;
@@ -491,7 +496,7 @@
             // Under an answer: its work list, its proposals' cards, its
             // pictures, its link buttons.
             if (cards && !item.mine && !item.quiet) {
-                node.appendChild(cards.under(item, words, decide, decideAll, {leave: leave, goOn: goOn, again: again, post: post, asked: function () {
+                node.appendChild(cards.under(item, words, decide, decideAll, {leave: leave, goOn: closed ? null : goOn, again: again, post: post, asked: function () {
                     refresh(true);
                 }}));
             }
@@ -620,6 +625,11 @@
                     other.classList.remove("is-active");
                 });
                 wrap.classList.toggle("is-active", on);
+                // Under the last line it would stand below the log's edge.
+                var bar = wrap.querySelector(":scope > .pg-assistant-tools");
+                if (on && bar) {
+                    bar.scrollIntoView({block: "nearest"});
+                }
             });
 
             return wrap;
@@ -755,11 +765,27 @@
             done();
         }
 
+        // Where a part that floats over the talk goes: the window the talk
+        // sits in (the Artifact Canvas, a panel dialog), else the body. An
+        // open <dialog> is in the browser's top layer, above everything of
+        // the page at any z-index, and the page behind it is inert. A part
+        // of that window shown full screen lies over the window in turn.
+        function floatHost() {
+            var full = document.fullscreenElement;
+
+            if (full && full.contains(holder)) {
+                return full;
+            }
+
+            return window.pgUI ? pgUI.overlayHost(holder) : document.body;
+        }
+
         // Where the clipboard API is not offered (no secure context).
         function copyByHand(text) {
             var area = el("textarea", "visually-hidden");
+            var back = document.activeElement;
             area.value = text;
-            document.body.appendChild(area);
+            floatHost().appendChild(area);
             area.select();
             try {
                 document.execCommand("copy");
@@ -767,6 +793,9 @@
                 // Nothing more can be done; the words stay on the screen.
             }
             area.remove();
+            if (back && back.isConnected && back.focus) {
+                back.focus({preventScroll: true});
+            }
         }
 
         // Reply: the row over the field names the line; the next line goes
@@ -961,13 +990,15 @@
                 pick.setAttribute("aria-haspopup", "menu");
                 pick.setAttribute("aria-expanded", "false");
             }
-            tool("bi-reply", words.reply, function () {
-                startReply(item);
-            });
+            if (!closed) {
+                tool("bi-reply", words.reply, function () {
+                    startReply(item);
+                });
+            }
             tool("bi-copy", words.copy, function () {
                 copyLine(item);
             });
-            if (item.can_edit) {
+            if (item.can_edit && !closed) {
                 tool("bi-pencil", words.edit, function () {
                     startEdit(item);
                 });
@@ -1012,8 +1043,11 @@
             }
 
             if (!emojiOnly) {
-                var entries = [["bi-reply", words.reply, function () { startReply(item); }], ["bi-copy", words.copy, function () { copyLine(item); }]];
-                if (item.can_edit) {
+                var entries = [["bi-copy", words.copy, function () { copyLine(item); }]];
+                if (!closed) {
+                    entries.unshift(["bi-reply", words.reply, function () { startReply(item); }]);
+                }
+                if (item.can_edit && !closed) {
                     entries.push(["bi-pencil", words.edit, function () { startEdit(item); }]);
                 }
                 entries.forEach(function (entry) {
@@ -1038,7 +1072,7 @@
             if (!list.children.length) {
                 return;
             }
-            document.body.appendChild(list);
+            floatHost().appendChild(list);
             menu = list;
 
             // Kept on the screen; measured without the opening scale.
@@ -1106,11 +1140,44 @@
             });
         }, true);
 
-        window.addEventListener("mousedown", function (event) {
-            if (menu && !menu.contains(event.target)) {
-                closeMenu(false);
+        // A part of the column other than the line's menu stands open: a
+        // menu of the look, the picker of assistants, the ring's box.
+        function partOpen() {
+            return !!holder.querySelector(".menu.show, .pg-assistant-pick-list:not([hidden]), .pg-assistant-pop:not([hidden])");
+        }
+
+        // A press beside the menu closes it. On the backdrop of the window
+        // the talk sits in, the click that ends the press would close that
+        // window too: it is held, and the open parts, which close on a click
+        // anywhere beside them, get one on the talk instead. The pointer's
+        // own event, as the canvas's stage lets no mousedown through.
+        var letGo = null;
+        function pressOutside(event) {
+            var under = event.target;
+
+            if (letGo) {
+                letGo();
             }
-        }, true);
+            if (menu && menu.contains(under)) {
+                return;
+            }
+            var some = !!menu || partOpen();
+            closeMenu(false);
+            if (!some || (under.tagName !== "DIALOG") || !under.contains(holder)) {
+                return;
+            }
+            var hold = function (click) {
+                letGo();
+                click.stopImmediatePropagation();
+                talkBox.click();
+            };
+            letGo = function () {
+                under.removeEventListener("click", hold, true);
+                letGo = null;
+            };
+            under.addEventListener("click", hold, true);
+        }
+        window.addEventListener("pointerdown", pressOutside, true);
         window.addEventListener("resize", function () {
             closeMenu(false);
         });
@@ -1173,7 +1240,7 @@
                     item.stopped = one.stopped;
                     var node = log.querySelector('[data-id="' + one.id + '"]');
                     if (node && cards) {
-                        cards.marks(node, item, words, {leave: leave, goOn: goOn});
+                        cards.marks(node, item, words, {leave: leave, goOn: closed ? null : goOn});
                     }
                 });
                 next = one.on || next;
@@ -1696,10 +1763,10 @@
         }
         var who = cards ? cards.picker(data.assistants || [assistant], assistant, words, picture, picked) : el("span", "pg-assistant-who", assistant.name);
         // "Think deeply" beside the picker, the look's icon toggle: in the
-        // panel's column and the Workspace's talk; disabled, with its tip,
-        // for an assistant that cannot be asked to.
+        // panel's column; disabled, with its tip, for an assistant that
+        // cannot be asked to.
         var think = null;
-        if ((here === "panel") || (opts.place === "workspace")) {
+        if (here === "panel") {
             think = el("button", "pg-icon-button pg-icon-button-sm pg-assistant-think no-popover");
             think.type = "button";
             think.setAttribute("aria-label", words.think);
@@ -1739,11 +1806,20 @@
         hint.appendChild(icon("bi-lock"));
         hint.appendChild(el("span", "", words.hint));
         foot.textContent = "";
-        foot.appendChild(form);
-        foot.appendChild(hint);
+        // The old talk of an assistant that can be asked no more: the
+        // reason and the picker stand where the box would.
+        if (closed) {
+            var shut = el("div", "pg-assistant-closed");
+            shut.appendChild(el("p", "pg-text-2", closed));
+            shut.appendChild(who);
+            foot.appendChild(shut);
+        } else {
+            foot.appendChild(form);
+            foot.appendChild(hint);
+        }
         foot.hidden = false;
 
-        if (window.pgAssistantContext) {
+        if (window.pgAssistantContext && !closed) {
             context = pgAssistantContext.attach({
                 id: opts.id,
                 holder: holder,
@@ -1760,7 +1836,7 @@
 
         // "Read my plans" in the head menu and its pill (Pinegrap AI's talk).
         if (window.pgAssistantPlans && data.plans) {
-            pgAssistantPlans.attach({holder: holder, place: opts.place || "", plans: data.plans, send: send});
+            pgAssistantPlans.attach({holder: holder, plans: data.plans, send: send});
         }
 
         // What the server is told of the screen with a command or a
@@ -1987,9 +2063,9 @@
                 return;
             }
 
-            // Pinegrap AI goes on a step at a time, carried on by a screen
-            // that waits for it.
-            if (assistant.key === "ai") {
+            // Pinegrap AI and a model assistant go on a step at a time,
+            // carried on by a screen that waits for it.
+            if ((assistant.key === "ai") || (assistant.key.indexOf("model:") === 0)) {
                 send({action: "ws_ai_kick"});
             }
 
@@ -2224,9 +2300,9 @@
                 request.file_id = file.library;
             }
 
-            // A holder with no screen behind it names its own place (the
-            // Workspace's talk: "workspace"), and the record of its own
-            // kind that place names (the canvas's saved file).
+            // A holder may name its own place (the column on the
+            // Workspace: "workspace"), and the record of its own kind that
+            // place names (the canvas's saved file).
             if (opts.place) {
                 request.place = opts.place;
 

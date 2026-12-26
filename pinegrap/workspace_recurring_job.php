@@ -160,6 +160,12 @@ if (ws_enabled() && function_exists('ws_memory_sweep')) {
     ws_memory_sweep();
 }
 
+// Anonymous polls that take no more votes: who voted is no longer kept
+// (includes/workspace/poll_anonymous.php).
+if (ws_enabled() && function_exists('ws_polls_anonymous_sweep')) {
+    ws_polls_anonymous_sweep();
+}
+
 // Share links that ended (expired or taken back) more than 30 days ago
 // (includes/workspace/share_links.php).
 if (ws_enabled() && function_exists('ws_share_links_sweep')) {

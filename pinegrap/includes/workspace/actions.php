@@ -2590,6 +2590,7 @@ function ws_handle_action($action, $request)
                 'reactions'   => ws_reaction_quick(),
                 'claude'      => function_exists('ws_claude_boot') ? ws_claude_boot() : null,
                 'ai'          => function_exists('ws_ai_boot') ? ws_ai_boot() : null,
+                'models'      => ws_talk_models_boot($viewer),
                 'mcp'         => function_exists('ws_mcp_boot') ? ws_mcp_boot() : array(),
                 'now'         => time(),
             ));
@@ -3771,6 +3772,13 @@ function ws_handle_action($action, $request)
 
             if (!$poll || !ws_can_read_channel($viewer, ws_channel($poll['channel_id']))) {
                 return ws_action_error(lang('That poll could not be found.'));
+            }
+
+            // A form of before the sentence stood under its field.
+            $untold = ($action === 'ws_poll_vote') ? ws_poll_words_untold($poll, ws_poll_other_text($request['other_text'] ?? ''), !empty($request['other_shown'])) : '';
+
+            if ($untold !== '') {
+                return ws_action_error($untold);
             }
 
             $result = ($action === 'ws_poll_vote')
@@ -6564,6 +6572,7 @@ function ws_handle_action($action, $request)
                     'from'     => (string) ($request['from'] ?? ''),
                     'to'       => (string) ($request['to'] ?? ''),
                     'rate'     => (string) ($request['rate'] ?? ''),
+                    'rates'    => is_array($request['rates'] ?? null) ? $request['rates'] : (array) json_decode((string) ($request['rates'] ?? ''), true),
                     'tax_rate' => (string) ($request['tax_rate'] ?? ''),
                 ));
 
@@ -6585,6 +6594,14 @@ function ws_handle_action($action, $request)
                 if (!$result['ok']) {
                     return ws_action_error($result['error']);
                 }
+            }
+
+            // The draft form asks whose time its days hold.
+            if (($action === 'ws_task_time_channel') && !empty($request['people'])) {
+                require_once(PG_FUNCTIONS_DIR . '/includes/workspace/task_time_rates.php');
+
+                return ws_action_ok(array('people' => ws_task_time_can_invoice($viewer, $user, $channel)
+                    ? ws_task_time_invoice_people($channel, (string) ($request['from'] ?? ''), (string) ($request['to'] ?? '')) : array()));
             }
 
             return ws_action_ok(array('card' => ws_task_time_channel($viewer, $user, $channel)));

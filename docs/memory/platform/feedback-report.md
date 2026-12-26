@@ -5,16 +5,16 @@ module: feedback_report
 ---
 
 ## Where is it, and who opens it?
-- `messages_survey_results.php`, under the Surveys tab with the link segments "Surveys" / "Results" (`pg_feedback_segments_html()`). Helpers: `includes/fn/feedback_report.php` (loaded by the two survey screens and `edit_contact.php`).
+- `messages_survey_results.php`, under the Surveys tab with the link segments "Surveys" / "Results" (`pg_feedback_segments_html()`). Helpers: `includes/fn/feedback_report.php`.
 - Gate `pg_feedback_results_may()`: role <= 2, or role 3 with the contacts right (`validate_contacts_access()`), as the architect ruled (`ui/messages-area-surveys-tab.md`). The tab's gate is `surveys` in `pg_messages_gate_allows()`; a role 3 user opening `messages_surveys.php` is sent to Results and sees no segments.
 
 ## What does the report count?
 - The surveys sent in its months (status sent, answered or no answer, by `sent_at`), so the answer rate is answers of those sends. A month is the site zone's (`pg_feedback_report_bounds()`); the month grouping is a SQL CASE over the months' starts, not the database's zone.
 - One kind at a time, since an NPS and a CSAT do not add up: the survey select holds "All NPS surveys", "All CSAT surveys", "All Effort surveys", then each survey, archived ones too (`pg_feedback_report_scope()`). "Sent after" filters what it follows.
-- Tools row: month stepper, "Last 12 months", two selects, Show, Excel.
+- Tools row: month stepper, "Last 12 months", two selects, Excel.
 - Figures: NPS (signed) or the CSAT / effort mean, Answers (with sent), Answer rate, Open follow-ups (low answers with a task and no outcome); every send whatever the grouping (`pg_feedback_report_total()`), the Total row only the grouped ones.
 - Table grouped by a segmented choice: what it follows, service, staff member, course, event, form, month (`pg_feedback_report_group_sql()`: service, course, event and form are `subject_id` of booking, course, ticket and form rows). Columns Sent, Answers, Answer rate, Score, Low scores, a Total row. `pg_feedback_report_fold()` folds `GROUP BY key, score, answered` counts.
-- Staff member: only offered to role <= 2 (`pg_feedback_report_groupings()`); a row under 5 answers (`PG_FEEDBACK_STAFF_MIN`) reads "Fewer than 5 answers", in Excel too.
+- Staff member: only offered to role <= 2 (`pg_feedback_report_groupings()`); a row under 5 answers (`PG_FEEDBACK_STAFF_MIN`) reads "Fewer than 5 answers" (`feedback-report-totals.md`).
 
 ## Comments and Frequent words?
 - "Comments": up to 50 newest answers with words, as list rows: score pill, survey, date, comment, extra answers (`feedback-extra-answers.md`), "Open the record" for a booking, order or form submission (`pg_feedback_report_record_url()`). Filter All, Low, Middle, High (`band`).
