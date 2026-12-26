@@ -1009,6 +1009,10 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - decisions-made-product-39.md: The 2026-10-19 security audit's items 2-8 (owner, 2026-10-28)
 - decisions-made-product-390.md: How do the cards an assistant asks on look? (owner, 2026-12-26, to the architect)
 - decisions-made-product-390.md: Does an assistant ask before it starts a job? (owner, 2026-12-26, to the architect)
+- decisions-made-product-391.md: Which taxes does a new shop in Canada charge on its first day? (owner, 2026-12-26, agent channel poll 546, message 8902)
+- decisions-made-product-391.md: How does the shop learn of the provincial taxes? (architect, 2026-12-26)
+- decisions-made-product-392.md: How do gender and age group reach Google? (owner, 2026-12-26, agent channel poll 548, message 8934)
+- decisions-made-product-392.md: What did the architect add? (2026-12-26)
 - decisions-made-product-4.md: How does a carrier return label work on the returns screen? (#3178)
 - decisions-made-product-4.md: What is the W20b starter library? (#3179)
 - decisions-made-product-4.md: Do published pages prefetch same-site links with Speculation Rules? (#3184)
@@ -1298,6 +1302,10 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - decisions-made-schema-120.md: Do a Fediverse comment's actor and id compare exactly? (architect, 2026-12-25, under polls 510 and 511)
 - decisions-made-schema-121.md: What is the last shape of key_codes.notes and config.product_image_code_template?
 - decisions-made-schema-121.md: Where is an agent's hourly wake limit kept?
+- decisions-made-schema-122.md: Does an order line keep why it carries no tax? (owner, 2026-12-26, agent channel poll 545, message 8901)
+- decisions-made-schema-122.md: Which column, and who writes it? (architect, 2026-12-26)
+- decisions-made-schema-122.md: Which column does order_refund_attempts get beside those of part 113? (architect, 2026-12-26)
+- decisions-made-schema-123.md: Where is the fixed value of an option kept? (owner, 2026-12-26, agent channel poll 548, message 8934)
 - decisions-made-schema-18.md: May a mail draft keep its files in a column of ws_mail_items? (owner, 2026-11-14, in the architect's window)
 - decisions-made-schema-18.md: Which tables hold a person's own plans? (owner, 2026-11-14, in the architect's window)
 - decisions-made-schema-18.md: Which columns do the mailbox features get? (owner, 2026-11-14, in the architect's window)
@@ -1514,6 +1522,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - decisions-made-waf-2.md: Where are the rules and the earlier part?
 - decisions-made-waf-2.md: How do the firewall fixes reach sites on 2026.4.10? (owner, 2026-11-13, #9125)
 - decisions-made-waf-2.md: Does Monitor mode enforce automatic bans? (owner, 2026-11-13, #9125)
+- decisions-made-waf-2.md: Whom do the content scan and the global limit spare?
 - decisions-made-waf.md: Which firewall counting rules are decided?
 - decisions-made-waf.md: Does the global limit's signed-in exemption stay as it is?
 - decisions-made-waf.md: Is there a release action for the sign-in throttle's address lock?
@@ -2734,6 +2743,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - release/released-vs-open-version.md: Released versions are closed, the unreleased one open: where the status is, how the upgrade loop compares, no new number while one is open, schema the open version gave up is taken out
 - release/rerun-upgrade-steps.md: How to re-run an open version's upgrade steps on a dev DB (config.version rollback by SQL, the Repair Software card, from a browser tab or a script) and what the package repair card does.
 - release/source-archives.md: What GitHub's "Source code" ZIP/tar.gz of a release holds, and the export-ignore list that sets it
+- release/update-package-size.md: The update package's size (#21109): it stays as the vendor's tool builds it, what a 2026.4.10 site with 128M of memory does with it, which sources the software reads, figures of a smaller package
 - release/version-cut-language-packs.md: A version, beta or final, is cut only when every offered panel language has no missing text: the count before the cut, who tops a pack up and when, why a top-up needs no quiet hour
 - ui/admin-screen-toolbar.md: Panel screen basics (frame, notices, fields, width, icons, help), the one-toolbar principle with view_folders.php as reference, slot order, classes and the pg_screen_toolbar() helper.
 - ui/advanced-filters-panel.md: The Advanced Filters panel's parts (OL2b): 48 px head with the count pill and Close, a body that alone scrolls with a 6 px bar, a foot with Clear and Update, 300 px right column from 1280 px
