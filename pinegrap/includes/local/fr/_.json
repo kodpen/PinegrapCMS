@@ -3062,6 +3062,7 @@
     "{var:1} text(s) were skipped because their source contains markup that cannot be kept as written; translate them by hand.": "{var:1} texte(s) ignoré(s), car leur source contient un balisage impossible à conserver tel quel ; traduisez-les à la main.",
     "{var:1} texts replaced: “{var:2}” for “{var:3}”": "{var:1} textes remplacés : « {var:2} » à la place de « {var:3} »",
     "{var:1} text{suffix:1}": "{var:1} texte{suffix:1}",
+    "{var:1} things to look at": "{var:1} points à regarder",
     "{var:1} ticked · {var:2} lighter.": "{var:1} cochés · {var:2} plus légers.",
     "{var:1} tickets": "{var:1} billets",
     "{var:1} ticket{suffix:1}": "{var:1} billet(s)",
