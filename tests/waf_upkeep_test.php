@@ -46,3 +46,46 @@ function test_waf_upkeep_runs_from_the_request_and_from_the_job()
 	pg_assert_contains('waf_upkeep(5);', $job);
 	pg_assert_same(false, strpos(pg_test_function_source('waf_upkeep'), 'waf_mode('), 'the switch does not decide');
 }
+
+function test_waf_text_log_is_held_to_the_period()
+{
+	$dir = sys_get_temp_dir() . '/waf_text_log_' . getmypid();
+	@mkdir($dir);
+	$file = $dir . '/firewall.log';
+	$now = time();
+	$line = function ($days, $ip) use ($now) {
+		return date('Y-m-d H:i:s', $now - $days * 86400) . ' pinegrap-firewall DENY ip=' . $ip . " status=403 path=/\n";
+	};
+	$old = $line(20, '203.0.113.1') . "a line without a time\n" . $line(15, '203.0.113.2');
+	$young = $line(13, '203.0.113.3') . "another\n" . $line(2, '203.0.113.4');
+
+	// 0 days, and a file whose first line is inside the period: untouched.
+	file_put_contents($file, $old . $young);
+	waf_text_log_upkeep($file, $now, 0);
+	pg_assert_same($old . $young, file_get_contents($file));
+	file_put_contents($file, $young);
+	waf_text_log_upkeep($file, $now, 14);
+	pg_assert_same($young, file_get_contents($file));
+	pg_assert_same(false, is_file($file . '.1'));
+
+	// Written to a moment ago: rotated whole, the lines go a day later.
+	file_put_contents($file, $old . $young);
+	file_put_contents($file . '.1', $line(30, '203.0.113.9'));
+	waf_text_log_upkeep($file, $now, 14);
+	pg_assert_same(false, is_file($file), 'the file in use is rotated, never rewritten');
+	pg_assert_same($old . $young, file_get_contents($file . '.1'));
+	touch($file . '.1', $now - 86401);
+	waf_text_log_upkeep($file, $now, 14);
+	pg_assert_same($young, file_get_contents($file . '.1'));
+
+	// Once a day: the copy just rewritten waits.
+	waf_text_log_upkeep($file, $now, 1);
+	pg_assert_same($young, file_get_contents($file . '.1'));
+
+	// Nothing left inside the period: no empty copy stays.
+	touch($file . '.1', $now - 86401);
+	waf_text_log_upkeep($file, $now, 1);
+	pg_assert_same(array(), array_values(array_diff(scandir($dir), array('.', '..'))));
+	rmdir($dir);
+	pg_assert_contains('waf_text_log_upkeep(', pg_test_function_source('waf_upkeep'));
+}

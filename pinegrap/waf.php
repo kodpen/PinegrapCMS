@@ -5448,7 +5448,8 @@ function waf_sweep()
 
 /**
  * What the firewall keeps for a period, brought down to it: the log by its
- * age and its row cap, expired automatic bans, and the reputation rows.
+ * age and its row cap, expired automatic bans, the reputation rows, and the
+ * text log by its age.
  *
  * Two callers: waf_sweep(), one slice of each on a request, and the general
  * job (job.php), slice after slice until nothing is left or its share of time
@@ -5482,7 +5483,136 @@ function waf_upkeep($seconds = 0)
         } while (($rows >= $slice) && (microtime(true) < $stop));
     }
 
+    waf_text_log_upkeep(waf_text_log_file(), time(), (int) waf_setting('waf_log_retention_days', 14));
+
     return $removed;
+}
+
+/**
+ * The text log (data/firewall.log) held to the log's period, whether or not
+ * it is still being written.
+ *
+ * The file in use is never rewritten. An outside reader (fail2ban) keeps its
+ * place in it and starts from the top when the file changes under it, which
+ * would count the last minutes' refusals twice. Once its first line is past
+ * the period it is rotated as waf_text_log() rotates it, which that reader
+ * follows; the copy this replaces holds older lines only.
+ *
+ * The copy then loses the lines past the period, at most once a day: it must
+ * not have been written to for a day, so no request still holds it open.
+ * A line is therefore gone at most a day after its period.
+ *
+ * @param string $file
+ * @param int    $now
+ * @param int    $days the log's period; 0 keeps the lines
+ */
+function waf_text_log_upkeep($file, $now, $days)
+{
+    if ((int) $days <= 0) {
+        return;
+    }
+
+    $oldest = date('Y-m-d H:i:s', (int) $now - ((int) $days * 86400));
+    $copy   = $file . '.1';
+
+    clearstatcache();
+
+    if (is_file($file) && ($handle = @fopen($file, 'rb'))) {
+        $past = @flock($handle, LOCK_EX | LOCK_NB)
+            && waf_text_log_line_past(fgets($handle), $oldest, true)
+            && waf_text_log_same_file($handle, $file);
+        fclose($handle);
+
+        if ($past) {
+            @unlink($copy);
+            @rename($file, $copy);
+            clearstatcache();
+        }
+    }
+
+    if (!is_file($copy) || ((int) @filemtime($copy) > ((int) $now - 86400)) || !($handle = @fopen($copy, 'rb'))) {
+        return;
+    }
+
+    if (!@flock($handle, LOCK_EX | LOCK_NB) || !waf_text_log_line_past(fgets($handle), $oldest, true)) {
+        fclose($handle);
+        return;
+    }
+
+    rewind($handle);
+
+    $new     = $copy . '.new';
+    $target  = @fopen($new, 'wb');
+    $written = ($target !== false);
+    $past    = true;
+    $kept    = 0;
+
+    while ($written && (($line = fgets($handle)) !== false)) {
+        $past = waf_text_log_line_past($line, $oldest, $past);
+
+        if (!$past) {
+            $written = (@fwrite($target, $line) === strlen($line));
+            $kept++;
+        }
+    }
+
+    if ($target !== false) {
+        $written = fclose($target) && $written;
+    }
+
+    // A request may have rotated the file in use onto the copy meanwhile.
+    $written = $written && waf_text_log_same_file($handle, $copy);
+    fclose($handle);
+
+    if ($written && ($kept > 0)) {
+        @rename($new, $copy);
+        return;
+    }
+
+    @unlink($new);
+
+    if ($written) {
+        @unlink($copy);
+    }
+}
+
+/**
+ * Whether a text log line is older than the period. A line without a time
+ * goes with the line before it.
+ *
+ * @param string|false $line
+ * @param string       $oldest the oldest time kept, as the lines write it
+ * @param bool         $before the answer for the line before
+ * @return bool
+ */
+function waf_text_log_line_past($line, $oldest, $before)
+{
+    if ($line === false) {
+        return false;
+    }
+
+    if (!preg_match('/^\d{4}-\d\d-\d\d \d\d:\d\d:\d\d /', $line)) {
+        return $before;
+    }
+
+    return strcmp(substr($line, 0, 19), $oldest) < 0;
+}
+
+/**
+ * Whether an open file is still the one its path names.
+ *
+ * @param resource $handle
+ * @param string   $file
+ * @return bool
+ */
+function waf_text_log_same_file($handle, $file)
+{
+    clearstatcache();
+
+    $open = fstat($handle);
+    $path = @stat($file);
+
+    return $open && $path && ($open['ino'] === $path['ino']);
 }
 
 /**
