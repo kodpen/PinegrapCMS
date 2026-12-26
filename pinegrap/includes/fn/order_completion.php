@@ -761,7 +761,7 @@ function pg_order_complete_from_payment($order_id, $status, array $paid = array(
                 'created_user_id' => 0,
                 'actor' => '',
                 'visitor_id' => 0,
-                'legal_acceptance' => array('ip' => $legal['ip'], 'user_agent' => $legal['user_agent'], 'at' => $legal['at'], 'language' => $legal['language'], 'shown' => $legal['shown']),
+                'legal_acceptance' => array('ip' => $legal['ip'], 'user_agent' => $legal['user_agent'], 'at' => $legal['at'], 'language' => $legal['language'], 'shown' => $legal['shown'], 'source' => $legal['source']),
             )
         );
 
@@ -863,9 +863,12 @@ function pg_order_checkout_page_id($page_id)
  *                             site's own, and tells nothing of its buyer
  *                             (pg_outside_mail_language_pick())
  * @param bool     $shown      whether the checkout showed any document
+ * @param string   $source     'panel' when staff acting as the customer ticked
+ *                             the boxes (pg_consent_answer_origin()): their
+ *                             address and browser are not kept
  * @return string JSON
  */
-function pg_order_legal_acceptance_json(array $types, $ip, $user_agent, $at, $language = '', $shown = true)
+function pg_order_legal_acceptance_json(array $types, $ip, $user_agent, $at, $language = '', $shown = true, $source = 'checkout')
 {
     $data = array(
         'types' => $shown ? array_values(array_intersect(array('preinfo', 'contract', 'kvkk'), $types)) : array(),
@@ -879,6 +882,10 @@ function pg_order_legal_acceptance_json(array $types, $ip, $user_agent, $at, $la
         $data['ip'] = '';
         $data['user_agent'] = '';
         $data['shown'] = false;
+    } elseif ($source === 'panel') {
+        $data['ip'] = '';
+        $data['user_agent'] = '';
+        $data['source'] = 'panel';
     }
 
     return (string) json_encode($data);
@@ -890,7 +897,9 @@ function pg_order_legal_acceptance_json(array $types, $ip, $user_agent, $at, $la
  * follow (pg_order_mail_lang()) speak the language it was ordered in. A row
  * the visitor's way to a payment service wrote keeps everything but the
  * language, which may be from an earlier try in another one; one that says no
- * document was shown takes the types a later checkout had accepted.
+ * document was shown takes the types a later checkout had accepted, and one
+ * whose boxes somebody else ticked (the buyer, or staff acting as the buyer)
+ * is written anew, so the two answers never mix.
  * A row without one gets the accepted types, the time and the language, the
  * site's own as null; the address and the browser stay with the documents'
  * own copies. An empty row would be read as both documents accepted
@@ -902,16 +911,18 @@ function pg_order_legal_acceptance_json(array $types, $ip, $user_agent, $at, $la
  * @param string      $language the checkout's pg_lang, '' for the site's own
  * @param bool|null   $shown    whether the checkout showed any document; null
  *                              when only the accepted types tell it
+ * @param string      $source   'panel' when staff acting as the customer
+ *                              accepted them
  * @return string|null JSON to write, null when the row already says it
  */
-function pg_order_legal_acceptance_in_language($json, array $types, $at, $language, $shown = null)
+function pg_order_legal_acceptance_in_language($json, array $types, $at, $language, $shown = null, $source = 'checkout')
 {
     $language = substr((string) $language, 0, 16);
     $shown = $types || $shown;
     $data = is_string($json) ? json_decode($json, true) : null;
 
     if (is_array($data) && isset($data['types']) && is_array($data['types'])) {
-        $since = $types && (($data['shown'] ?? null) === false);
+        $since = $types && ((($data['shown'] ?? null) === false) || ((($data['source'] ?? '') === 'panel') !== ($source === 'panel')));
 
         if ((($data['pg_lang'] ?? '') === $language) && !$since) {
             return null;
@@ -920,7 +931,13 @@ function pg_order_legal_acceptance_in_language($json, array $types, $at, $langua
         if ($since) {
             $data['types'] = array_values(array_intersect(array('preinfo', 'contract', 'kvkk'), $types));
             $data['at'] = (int) $at;
-            unset($data['shown']);
+            $data['ip'] = '';
+            $data['user_agent'] = '';
+            unset($data['shown'], $data['source']);
+
+            if ($source === 'panel') {
+                $data['source'] = 'panel';
+            }
         }
 
         $data['pg_lang'] = $language;
@@ -928,7 +945,7 @@ function pg_order_legal_acceptance_in_language($json, array $types, $at, $langua
         return (string) json_encode($data);
     }
 
-    return pg_order_legal_acceptance_json($types, '', '', $at, ($language === '') ? null : $language, $shown);
+    return pg_order_legal_acceptance_json($types, '', '', $at, ($language === '') ? null : $language, $shown, $source);
 }
 
 /**
@@ -970,7 +987,8 @@ function pg_order_complete_keep_language($order_id, array $documents, array $con
         $documents,
         time(),
         pg_tr_active() ? pg_tr_language() : '',
-        pg_legal_documents_enabled() || pg_legal_kvkk_enabled());
+        pg_legal_documents_enabled() || pg_legal_kvkk_enabled(),
+        pg_legal_acceptance_source());
 
     if ($json !== null) {
         db_q("UPDATE orders SET legal_acceptance = ? WHERE id = ?", array($json, (string) (int) $order_id));
@@ -987,21 +1005,22 @@ function pg_order_complete_keep_language($order_id, array $documents, array $con
  * ($served), else '' (the site's own): a row written before the key has
  * none. shown is false only for a JSON written while the checkout showed no
  * document ("shown": false): no type is accepted and no copy is kept; NULL
- * and every other row are shown. Pure.
+ * and every other row are shown. source is 'panel' when staff acting as the
+ * customer ticked the boxes, else 'checkout', the buyer. Pure.
  *
  * @param string|null $json        orders.legal_acceptance
  * @param string      $order_ip    the order's address as text ('' for none)
  * @param int         $now
  * @param string[]    $served      the languages the site serves besides its
  *                                 own (pg_tr_served_languages())
- * @return array types, ip, user_agent, at, language, shown
+ * @return array types, ip, user_agent, at, language, shown, source
  */
 function pg_order_legal_acceptance_read($json, $order_ip, $now, array $served = array())
 {
     $data = is_string($json) ? json_decode($json, true) : null;
 
     if (!is_array($data) || !isset($data['types']) || !is_array($data['types'])) {
-        return array('types' => array('preinfo', 'contract'), 'ip' => (string) $order_ip, 'user_agent' => '', 'at' => (int) $now, 'language' => '', 'shown' => true);
+        return array('types' => array('preinfo', 'contract'), 'ip' => (string) $order_ip, 'user_agent' => '', 'at' => (int) $now, 'language' => '', 'shown' => true, 'source' => 'checkout');
     }
 
     $shown = !(array_key_exists('shown', $data) && ($data['shown'] === false));
@@ -1027,6 +1046,7 @@ function pg_order_legal_acceptance_read($json, $order_ip, $now, array $served = 
         'at' => (isset($data['at']) && is_int($data['at']) && ($data['at'] > 0)) ? $data['at'] : (int) $now,
         'language' => $language,
         'shown' => $shown,
+        'source' => ($shown && (($data['source'] ?? '') === 'panel')) ? 'panel' : 'checkout',
     );
 }
 
@@ -1355,7 +1375,8 @@ function pg_order_complete($order_id, array $values, array $documents = array(),
                 array_values(array_intersect(array('preinfo', 'contract', 'kvkk'), $documents)),
                 $legal['ip'] ?? null,
                 $legal['user_agent'] ?? null,
-                $legal['at'] ?? null);
+                $legal['at'] ?? null,
+                $legal['source'] ?? 'checkout');
         });
     }
 
