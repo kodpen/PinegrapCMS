@@ -198,7 +198,12 @@ function ws_talk_work_line($name, $args, $result, $now)
         $name = 'place_3d';
     }
 
-    $ok = !(is_array($result) && isset($result['error']));
+    // The open canvas took it while the assistant worked (canvas_live.php).
+    if (($name === 'change_canvas') && is_array($result) && isset($result['look'])) {
+        $name = 'changed_canvas';
+    }
+
+    $ok = !(is_array($result) && (isset($result['error']) || (isset($result['refused'], $result['operations']) && ((int) $result['operations'] === 0))));
     $report = (($name === 'read_report') && $ok && is_scalar($args['report'] ?? null)) ? (string) $args['report'] : '';
     $line = array('tool' => $name, 'ok' => $ok, 'report' => $report, 'at' => (int) $now);
 
@@ -385,6 +390,10 @@ function ws_talk_work_label($tool, $of = '')
 
     if ($tool === 'change_canvas') {
         return lang('Prepared changes for the canvas');
+    }
+
+    if ($tool === 'changed_canvas') {
+        return lang('Changed the open canvas');
     }
 
     if ($tool === 'read_3d_guide') {

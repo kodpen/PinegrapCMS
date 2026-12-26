@@ -8421,12 +8421,13 @@ table.monthly_calendar td.today {
   }
 }
 
-/* The window "Close this day" (calendar_day_close_html.php). */
-#pg_day_close { --bs-dialog-width: 36rem; }
+/* The windows "Close this day" (calendar_day_close_html.php) and "Move to
+   another date" (event_ticket_move_html.php). */
+#pg_day_close, #pg_ticket_move { --bs-dialog-width: 36rem; }
 .pg-dc-rows { max-height: 19rem; margin: 0 0 12px; padding: 4px 0; overflow-y: auto; list-style: none; }
 .pg-dc-row { display: flex; align-items: center; gap: 12px; }
 .pg-dc-rows > .pg-dc-row { padding-block: 4px; }
-.pg-dc-row > .pg-checkbox, .pg-dc-none { flex: none; }
+.pg-dc-row > .pg-checkbox, .pg-dc-row > .radio, .pg-dc-none { flex: none; }
 .pg-dc-none { width: 18px; }
 .pg-dc-row > label { flex: 1; min-width: 0; margin: 0; padding-block: 4px; cursor: pointer; }
 .pg-dc-row .pg-list-row-title, .pg-dc-row .pg-list-row-text { display: block; overflow-wrap: anywhere; white-space: normal; }

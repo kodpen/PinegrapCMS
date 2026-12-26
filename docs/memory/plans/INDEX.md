@@ -163,6 +163,14 @@
 - order-exchanges.md: Plan (owner 2026-12-25, polls 490 and 496): the buyer asks for another size or colour on a return, a linked order the return pays, an order sent again at no price; steps EX1-EX5
 - order-line-proofs-rules.md: Plan order-line-proofs, the rules every step keeps: versions and states, who answers and how, when a line and an order wait, shipping, reminders, the file, what is stored
 - order-line-proofs.md: Plan (owner 2026-12-25, polls 493 and 497): a proof per order line with versions, approval by a signed link, an order that waits, a reminder; steps PF1-PF5
+- page-cache-forms-cart.md: Plan page-cache-forms, the first part whole: the ground (FC1) and Add to Cart (FC2), what is built, in which files, the tests, what is out; it can be released and built without the later parts
+- page-cache-forms-consent.md: Plan page-cache-forms, FC11: a visitor who answered the cookie notice gets the kept copy; the notice's script does the rest; what the trial showed, what is built, the four browser tests
+- page-cache-forms-figures.md: Plan page-cache-forms, what it saves (trial of 2026-12-26): pages kept after each part on the 2,197 addresses, time and queries of a drawn and a kept page on two shops, the browser trial
+- page-cache-forms-rules.md: Plan page-cache-forms, the rules every step keeps: the address that hands out a form's values, when it is asked, no scripts, Back and second tabs, the CAPTCHA that arrives later
+- page-cache-forms-steps.md: Steps of the plan page-cache-forms (all hold the 2026.11.0 release), claim as [plan:page-cache-forms] FC1: size in product lines, After, files, tests, measurement, what a visitor notices
+- page-cache-forms-tokens.md: Plan page-cache-forms: every place that prints the form token on a public page (get_token_field() and its twins), the script it posts to and the step that marks it, or why it stays out
+- page-cache-forms-visitor.md: Plan page-cache-forms: what in a page with a form belongs to one visitor (kept, fetched or drawn each time), how the gate keeps personal pages out, what makes a kept shop page old
+- page-cache-forms.md: Plan (architect 2026-12-25; every step holds the 2026.11.0 release): a page with a form is kept by the page cache, its token and CAPTCHA fetched when the form is touched; steps FC1-FC11
 - panel-fluent-drawing.md: Plan (2026-12-21): the panel stays fluent in a browser without graphics acceleration; steps FL1 a covered page stands still, FL2 the light drawing, FL3 the census and its test
 - photo-search-route-contract.md: Plan photo-search-route: the two calls of the Kodpen API's photos route as a site sends them, the fields of a photo, and every answer a site must handle
 - photo-search-route-rules-2.md: Plan photo-search-route, rules of 2026-12-23: a photo with a required credit goes to a canvas, never to a page; Pixabay on an open canvas; who downloads a copy in the Photos mode

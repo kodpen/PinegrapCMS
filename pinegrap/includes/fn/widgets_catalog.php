@@ -5796,6 +5796,7 @@ function pg_civ_product_line_markup(array $row)
 // variant rows of a select group), else product $p alone.
 function _civ_product_line_rows($p, array $products, $currency_symbol)
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/withdrawal_links.php');
     $rows = array();
     foreach ($products as $vp) {
         $rows[] = pg_civ_product_line_row($vp['short_description'], $vp['price_formatted'],
@@ -5806,7 +5807,7 @@ function _civ_product_line_rows($p, array $products, $currency_symbol)
     $shown = pg_product_price_shown((int)$p['id'], $p['price'], $disc[(int)$p['id']] ?? null);
     $out = (!empty($p['inventory']) && (int)$p['inventory_quantity'] <= 0 && empty($p['backorder'])) ? (string)$p['out_of_stock_message'] : '';
     return array(pg_civ_product_line_row(pg_product_store_name($p['short_description'], $p['name'] ?? ''),
-        _civ_price_shown($shown['list'], $shown['price'], $currency_symbol) . pg_tax_note_html((int)$p['id']), $out, pg_preorder_label($p, pg_preorder_today())));
+        _civ_price_shown($shown['list'], $shown['price'], $currency_symbol) . pg_tax_note_html((int)$p['id']) . pg_withdrawal_exempt_note_html((int)$p['id']), $out, pg_preorder_label($p, pg_preorder_today())));
 }
 
 // The products of a group shown without a choice (none can be ordered),
@@ -6300,7 +6301,8 @@ function pg_civ_comments_block_draws($comments_on, $has_thread_widget)
 function _pg_civ_comments_block_will_draw($page_id)
 {
     $page_id = (int)$page_id;
-    if ($page_id <= 0 || !function_exists('_pg_comments_widget_page_row')) return null;
+    if ($page_id <= 0) return null;
+    pg_widget_load('comments');
     $row = _pg_comments_widget_page_row($page_id);
     if (!is_array($row)) return null;
     $settings = pg_comments_settings(pg_comments_page_override($row, pg_comments_preview_page()));
@@ -6807,6 +6809,7 @@ function pg_civ_quantity_refusal($quantity, $cfg)
 //
 function _render_system_widget_catalog_item_view($product_group_id, $tree_json, $widget_id, $cfg = array())
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/withdrawal_links.php');
     $product_group_id = (int)$product_group_id;  // 0 = no group filter
     $widget_id        = (int)$widget_id;
     if ($tree_json === '' || $tree_json === null) return '';
@@ -7357,6 +7360,7 @@ function _render_system_widget_catalog_item_view($product_group_id, $tree_json, 
         }
         if (is_array($_civ_var_rows)) {
             pg_market_prices_read(array_unique(array_column($_civ_var_rows, 'product_id')));
+            pg_withdrawal_exempt_products(array_column($_civ_var_rows, 'product_id'));
             foreach ($_civ_var_rows as $_vr) {
                 $_pid = (int)$_vr['product_id'];
                 if (!isset($vproducts[$_pid])) {
@@ -7387,7 +7391,7 @@ function _render_system_widget_catalog_item_view($product_group_id, $tree_json, 
                     // Drawn by a script when the variant is picked, so with its
                     // version here: the page's output does not reach it.
                     $_p_image_url   = pg_file_page_address((string)$_vr['product_image'], $base_path);
-                    $_p_tax_note    = pg_tax_note_html($_pid);
+                    $_p_tax_note    = pg_tax_note_html($_pid) . pg_withdrawal_exempt_note_html($_pid);
                     $_p_rating      = _pg_catalog_rating_values($_vr['product_rating_avg'], $_vr['product_rating_count']);
                     // Plain text stays raw: pg_civ_variants.js writes a value
                     // as text unless its key holds markup (HTML_FIELDS there:
@@ -7984,7 +7988,8 @@ function _render_system_widget_catalog_item_view($product_group_id, $tree_json, 
         $_civ_shown               = pg_product_price_shown($p_id, $p['price'], $_civ_disc_prices[$p_id] ?? null);
         $original_price_cents     = $_civ_shown['list'];
         $price_cents              = $_civ_shown['price'];
-        $_civ_tax_note            = pg_tax_note_html($p_id);
+        // "Tax included", and "No right of withdrawal" on a line under it.
+        $_civ_tax_note            = pg_tax_note_html($p_id) . pg_withdrawal_exempt_note_html($p_id);
         $price_decimal            = $price_cents / 100;
         $original_price_decimal   = $original_price_cents / 100;
         $has_discount             = ($price_cents < $original_price_cents) ? 1 : 0;

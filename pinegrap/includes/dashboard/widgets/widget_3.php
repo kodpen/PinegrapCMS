@@ -310,10 +310,11 @@ function pg_dashboard_widget_3($request, $user)
 function pg_dashboard_best_sellers($since, $limit)
 {
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/gift_card_sales.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_follow_counts.php');
 
     $out = array();
 
-    foreach (db_items(pg_dashboard_best_sellers_sql($since, $limit, pg_order_base_sql(pg_order_line_charged_sql(pg_line_amount_without_tax_sql('(oi.price * oi.quantity)', 'oi.tax_total', 'o'), $since, 'oi', 'o'), 'o'), pg_gift_card_sale_products())) as $row) {
+    foreach (db_items(pg_dashboard_best_sellers_sql($since, $limit, pg_order_base_sql(pg_order_line_charged_sql(pg_line_amount_without_tax_sql('(oi.price * oi.quantity)', 'oi.tax_total', 'o'), $since, 'oi', 'o'), 'o'), pg_gift_card_sale_products(), pg_order_own_sale_sql('o'))) as $row) {
 
         $out[] = array(
             'id'         => (int) $row['id'],
@@ -369,9 +370,12 @@ function pg_dashboard_best_sellers_gift_cards($since)
  * @param int    $limit
  * @param string $line_base  SQL of one line's amount in base minor units
  * @param int[]  $cards      the gift card products, left out of the ranking
+ * @param string $own        pg_order_own_sale_sql('o'): the ranking says what
+ *                           was bought, and an exchange or goods sent again
+ *                           would count one purchase twice
  * @return string
  */
-function pg_dashboard_best_sellers_sql($since, $limit, $line_base, $cards = array())
+function pg_dashboard_best_sellers_sql($since, $limit, $line_base, $cards = array(), $own = '')
 {
     return "SELECT
             p.id,
@@ -382,7 +386,7 @@ function pg_dashboard_best_sellers_sql($since, $limit, $line_base, $cards = arra
         FROM order_items oi
         JOIN orders o ON oi.order_id = o.id
         JOIN products p ON p.id = oi.product_id
-        WHERE o.status IN ('complete', 'exported')
+        WHERE o.status IN ('complete', 'exported')" . $own . "
         " . (((int) $since > 0) ? "AND o.order_date >= " . (int) $since : '') . "
         " . ($cards ? "AND p.id NOT IN (" . implode(',', array_map('intval', $cards)) . ")" : '') . "
         GROUP BY p.id

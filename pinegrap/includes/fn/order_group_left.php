@@ -66,14 +66,17 @@ function pg_order_group_left_undone(array $order_ids)
  * The condition on order lines whose product put the buyer into its contact
  * group: a bundle's own line, never its parts. A line that waits for the
  * payment has not joined when its product waits with the group, and a
- * marketplace's order joins none.
+ * marketplace's order and goods sent again join none.
  *
  * @return string for a WHERE on orders, order_items and products
  */
 function pg_order_group_left_joined_sql()
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_follow_counts.php');
+
     return "(products.contact_group_id > 0)"
         . (pg_schema_has('orders', 'type') ? " AND NOT (orders.type <=> 'marketplace')" : '')
+        . pg_order_gave_sql()
         . pg_order_item_active_sql()
         . (pg_order_paid_access_ready() ? " AND NOT ((products.access_when_paid = 1) AND " . pg_order_paid_access_waits_sql() . ")" : '');
 }

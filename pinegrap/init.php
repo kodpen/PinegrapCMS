@@ -1120,7 +1120,8 @@ if (function_exists('pg_waf_ban_notice_send')) {
 // POST too, as does the API's POST /batch (pg_page_cache_api_path_reads()):
 // the MCP server marks a tool call that wrote itself
 // (pg_mcp_route_run()), OAuth changes no page. An API rehearsal (X-Dry-Run)
-// writes nothing.
+// writes nothing. A customer's cart and checkout leave the pages alone, a
+// staff member's do not (pg_page_cache_customer_scripts()).
 if (function_exists('pg_page_cache_request_dirties') && pg_page_cache_request_dirties(
     isset($_SERVER['REQUEST_METHOD']) ? (string) $_SERVER['REQUEST_METHOD'] : '',
     isset($_SERVER['SCRIPT_NAME']) ? (string) $_SERVER['SCRIPT_NAME'] : '',
@@ -1129,7 +1130,8 @@ if (function_exists('pg_page_cache_request_dirties') && pg_page_cache_request_di
     pg_page_cache_request_api_path(),
     pg_page_cache_api_rehearsal(
         isset($_SERVER['HTTP_X_DRY_RUN']) ? $_SERVER['HTTP_X_DRY_RUN'] : '',
-        isset($_GET['dry_run']) ? $_GET['dry_run'] : ''))) {
+        isset($_GET['dry_run']) ? $_GET['dry_run'] : ''),
+    pg_user_has_panel_access())) {
     pg_page_cache_mark_dirty();
 }
 

@@ -20,7 +20,7 @@ module: designer_ai_talk
 ## Who sees what came from a plan?
 - The person who asked. The tab's calls refuse everybody else (`../designer/studio-assistant-calls.md`).
 - A page proposal keeps the answer's first words as its summary, and its changes may hold a plan's words. It stands in the asker's own talk, so the Studio's gate (`pg_design_ai_proposal_open()`) opens it to them alone.
-- That gate lets an application read what it made. A proposal of a request that knows a plan (`own_plans_read`) is therefore kept with `app_id` 0 (`pg_design_ai_store_proposals()`): the key of Pinegrap AI's application opens none.
+- No application reads it as its own: like every proposal the site's own assistant makes for a request, it belongs to the asker (`../api/design-proposals-reader.md`). The plans have no rule of their own there.
 - "Go on" carries the stopped request's conversation, from before New conversation too, so the new request takes its mark (`ws_ai_own_plans_keep()`, third argument). The switch itself is never carried.
 
 Tests: `tests/assistant_studio_own_plans_test.php`.

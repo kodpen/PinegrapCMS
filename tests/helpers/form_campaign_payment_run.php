@@ -73,6 +73,7 @@ function pg_announce($event, $payload = array(), $options = array()) { cp_made($
 function pg_cf_form_mails_send_for_record(array $row, array $own = array()) { cp_made('mails'); }
 function pg_form_account_tell_paid(array $row) { cp_made('account'); }
 function pg_auto_campaign_renderer_language() { }
+function pg_page_cache_mark_dirty() { }
 
 function pg_order_mail_lang(array $order, callable $build)
 {

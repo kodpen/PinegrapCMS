@@ -983,6 +983,7 @@
     "{var:1} answered": "{var:1} hat geantwortet",
     "{var:1} answered HTTP {var:2}": "{var:1} hat mit HTTP {var:2} geantwortet",
     "{var:1} answered HTTP {var:2} in {var:3} ms": "{var:1} hat mit HTTP {var:2} in {var:3} ms geantwortet",
+    "{var:1} answered HTTP {var:2}, which sends on to another address. Enter that final address, or let a redirect count as an answer.": "{var:1} hat mit HTTP {var:2} geantwortet und leitet an eine andere Adresse weiter. Geben Sie die endgültige Adresse ein oder lassen Sie eine Weiterleitung als Antwort gelten.",
     "{var:1} answered HTTP {var:2}.": "{var:1} hat mit HTTP {var:2} geantwortet.",
     "{var:1} answered after you opened this conversation ({var:2}): {var:3}": "{var:1} hat nach dem Öffnen dieser Unterhaltung geantwortet ({var:2}): {var:3}",
     "{var:1} answered in {var:2} ms, slower than {var:3} ms": "{var:1} hat in {var:2} ms geantwortet, langsamer als {var:3} ms",

@@ -13,7 +13,7 @@ module: component_overrides
 - A changed row has the panel's `.sd-chg-reset` dot with "Reset to the component"; the holder stops the click so the panel's own reset never runs for these rows. The section head is filled by the part (`_sdSectHeadExtras()`).
 
 ## What does the canvas do?
-- `_sdCoCanvasWire()` adds capture listeners on such a place only. A click on an open element selects the place and focuses its row (`_sdCoFocus`). A double click on an open text types in place (`typeIn()`); a double click on another element does nothing.
+- `_sdCoCanvasWire()` adds capture listeners on such a place only. A click on an open element selects the place and focuses its row (`_sdCoFocus`). A double click on an open text types in place (`typeIn()`; a plain text is read as words, a markup text as its HTML); a double click on another element does nothing.
 - A selected place's open elements get `.sd-co-open-el` (`_sdCoOutline()`, run from `_sdPlaceSelectedChrome()`).
 
 ## Why is the rest of the component read-only?
@@ -22,7 +22,7 @@ module: component_overrides
 - At content level the lock applies only in a component opened to the operator; a closed one is read-only by its own rule.
 
 ## What does a content editor get?
-- On a page that is theirs: "This place" alone. In view mode: the read-only box with the rows disabled.
+- On a page that is theirs: "This place" alone, a text without its codes (`options-text-without-codes.md`). In view mode: the read-only box with the rows disabled.
 - Server: `_pg_dm_take_place()` in `includes/designer_access.php` takes only `props._place` of a placed component from the submission (cleaned, markers inert); the reference stays as stored.
 
 ## What does the save check?

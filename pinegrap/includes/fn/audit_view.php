@@ -686,6 +686,7 @@ function pg_audit_view_labels($kind)
             'record_deleted' => lang('Submitted form is gone'),
             // Its sender left it (includes/fn/record_sender_leave.php).
             'fee_order_ended' => lang('Unpaid fee order ended'),
+            'given'     => lang('Given to an account'),
             'download' => lang('Downloaded'),
             'pack'     => lang('Packed'),
             // The application review desk (includes/fn/application_*.php).

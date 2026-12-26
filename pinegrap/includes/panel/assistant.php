@@ -22,6 +22,7 @@
  *                                   answered, its waiting fill drawn or decided
  *   pg_panel_assistant_talk_leave   a button of a job's leave card
  *   pg_panel_assistant_talk_piece   a piece drawn in the background by this tab
+ *   pg_panel_assistant_talk_canvas  an assistant's operations taken and answered by the open canvas
  *   pg_panel_assistant_channel_sync  the reader's pieces waiting in a channel or on a task
  *   pg_panel_assistant_channel_again "Draw again" under an answer in a channel or a run on a task
  *   pg_panel_assistant_setup        the assistants an @ list names that are not set up
@@ -236,6 +237,13 @@ function pg_panel_assistant_talk_piece($request, $action)
     pg_panel_assistant_session();
     validate_token();
     respond(pg_assistant_talk_piece(pg_panel_assistant_gate(), $request));
+}
+
+function pg_panel_assistant_talk_canvas($request, $action)
+{
+    pg_panel_assistant_session();
+    validate_token();
+    respond(pg_assistant_talk_canvas_live(pg_panel_assistant_gate(), $request));
 }
 
 function pg_panel_assistant_channel_sync($request, $action)

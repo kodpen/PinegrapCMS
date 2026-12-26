@@ -236,6 +236,7 @@ function pg_withdrawal_online_line($on, $legal_days)
 function pg_withdrawal_online_fields_html($on, $legal_days)
 {
     $terms = pg_withdrawal_online_terms();
+    $page = URL_SCHEME . HOSTNAME_SETTING . pg_withdrawal_page_url();
 
     return '
                     <input type="hidden" name="withdrawal_online_card" value="1"/>'
@@ -257,6 +258,14 @@ function pg_withdrawal_online_fields_html($on, $legal_days)
                         </div>
                         <textarea class="form-control mt-3" id="withdrawal_online_terms" rows="4" readonly="readonly" aria-describedby="withdrawal_online_terms_help">' . h($terms) . '</textarea>
                         <div class="form-text" id="withdrawal_online_terms_help">' . h(lang('Buyers have to be told of it before they order. Paste this into your terms and your withdrawal policy: nothing is written there for you.')) . '</div>
+                    </div>
+                    <div class="col-12">
+                        <div class="d-flex align-items-center justify-content-between gap-3">
+                            <label for="withdrawal_online_address" class="form-label mb-0">' . h(lang('Address for the footer of your site')) . '</label>
+                            <span class="pg-copy">' . pg_copy_button($page, lang('Copy'), 'withdrawal_online_address') . '</span>
+                        </div>
+                        <input type="text" class="form-control mt-3" id="withdrawal_online_address" value="' . h($page) . '" readonly="readonly" aria-describedby="withdrawal_online_address_help">
+                        <div class="form-text" id="withdrawal_online_address_help">' . h(lang('The order page, the receipt and shipping e-mails and Track Your Shipment show the link by themselves. A site made from a design template that has it in its footer needs nothing; add this address to any other footer.')) . '</div>
                     </div>';
 }
 

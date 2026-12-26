@@ -130,7 +130,7 @@ function test_order_staff_note_is_named_only_by_what_the_staff_read()
 		// Writes why the goods are exchanged on the order it makes.
 		'includes/fn/return_exchange_press.php',
 		'includes/migrations/2026.11.0.php',
-		'includes/workspace/change_fields.php', 'includes/workspace/change_names.php', 'includes/workspace/changes.php', 'includes/workspace/claude.php', 'includes/workspace/quick_edit.php', 'includes/workspace/scheduled.php',
+		'includes/workspace/change_fields.php', 'includes/workspace/change_names.php', 'includes/fn/order_send_again_make.php', 'includes/workspace/changes.php', 'includes/workspace/claude.php', 'includes/workspace/quick_edit.php', 'includes/workspace/scheduled.php',
 	);
 	$found = array();
 	$files = new RecursiveIteratorIterator(new RecursiveCallbackFilterIterator(

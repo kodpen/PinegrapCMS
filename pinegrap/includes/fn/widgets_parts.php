@@ -131,6 +131,7 @@ function pg_sw_default_tail_parts()
     return array(
         'order_view' => array(
             array(array('__return_form', '__returns', 'order.returns', 'order.return_deliveries'), 'pg_sw_part_order_returns'),
+            array(array('__withdrawal_online_url'), 'pg_sw_part_order_withdrawal'),
             array(array('__legal_preinfo_url', '__legal_contract_url', '__legal_kvkk_url'), 'pg_sw_part_order_legal_documents'),
             array(array('__legal_kvkk_url'), 'pg_sw_part_order_legal_kvkk'),
         ),
@@ -1059,6 +1060,19 @@ function pg_sw_part_order_proofs()
     )));
 }
 
+// The link to the online withdrawal (withdraw.php), shown while the buyer can
+// withdraw from the order there. Its words are the law's, so they are a value
+// and not a text of the layout.
+function pg_sw_part_order_withdrawal($cfg = array(), $tree = array())
+{
+    return array(pg_sw_part_el('div', 'container pb-4 pg-ov-withdrawal', 'Online withdrawal', array('_bindings' => array('eo_visible_if' => 'can_withdraw_online')), array(
+        pg_sw_part_el('a', 'btn btn-outline-secondary text-wrap', 'Link to withdraw', array(
+            'text' => lang('Withdraw from contract here'), 'href' => '#',
+            '_bindings' => array('href' => '__withdrawal_online_url', 'text' => '__withdrawal_online_label'),
+        )),
+    )));
+}
+
 // One line of the legal documents card: the link to the copy of $type kept
 // with the order, in a new window, shown while that copy is kept ($flag).
 function pg_sw_part_order_legal_link($type, $token, $flag)
@@ -1149,6 +1163,8 @@ function pg_sw_part_comment_mail_about()
 // _pg_comments_star_svg() draws, shown by the comment's rating.
 function pg_sw_part_comment_star($filled, $place)
 {
+    pg_widget_load('comments');
+
     return array(
         'type'     => 'content',
         'props'    => array_merge(

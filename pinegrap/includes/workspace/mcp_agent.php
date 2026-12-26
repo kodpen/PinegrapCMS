@@ -818,7 +818,7 @@ function ws_mcp_agent_text($asker, $body, $limit)
  */
 function ws_mcp_agent_heard($asker, $row, $limit)
 {
-    $text = ws_mcp_agent_text($asker, (string) $row['body'], $limit);
+    $text = ws_mcp_agent_text($asker, (string) ws_rows_as_read($asker, array($row))[0]['body'], $limit);
 
     if (!function_exists('ws_voice_state_of') || !ws_voice_is_recording((string) ($row['file_name'] ?? ''))) {
         return $text;

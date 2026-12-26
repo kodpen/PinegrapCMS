@@ -7569,6 +7569,18 @@
         return head;
     }
 
+    // How many voted in a poll; where agents did too, they and the people
+    // are told apart.
+    function pollVotersText(poll) {
+        var voters = poll.voters || 0;
+
+        if (poll.agent_voters) {
+            return t('poll_voters_split', voters - poll.agent_voters, poll.agent_voters);
+        }
+
+        return (voters === 1) ? t('poll_voters_one') : t('poll_voters', voters);
+    }
+
     // A poll's options with their counts, as the channel shows them.
     function messageRefPoll(poll) {
         var box = el('div', 'ws-msgref-poll');
@@ -7577,7 +7589,7 @@
 
         top.appendChild(icon('bi-bar-chart-line'));
         top.appendChild(el('span', 'fw-semibold', t('poll_title')));
-        top.appendChild(el('span', 'pg-text-meta', (voters === 1) ? t('poll_voters_one') : t('poll_voters', voters)));
+        top.appendChild(el('span', 'pg-text-meta', pollVotersText(poll)));
         box.appendChild(top);
 
         (poll.options || []).forEach(function (option) {
@@ -25134,6 +25146,11 @@
                     meta.appendChild(faces);
                 }
 
+                // Agents among this option's votes, in an anonymous poll too.
+                if (option.agents) {
+                    meta.appendChild(el('span', 'text-nowrap', t('poll_voters_split', option.count - option.agents, option.agents)));
+                }
+
                 meta.appendChild(el('span', 'ws-poll-count', voters ? t('poll_share', option.count, share) : '0'));
                 // Beside the count alone the row keeps one line on a phone;
                 // a pill or faces take the row's last line.
@@ -25183,7 +25200,7 @@
                 return node;
             }
 
-            foot.appendChild(el('span', 'ws-card-count', poll.withdrawn ? t('poll_taken_back_note') : ((poll.voters === 1) ? t('poll_voters_one') : t('poll_voters', poll.voters))));
+            foot.appendChild(el('span', 'ws-card-count', poll.withdrawn ? t('poll_taken_back_note') : pollVotersText(poll)));
 
             if (poll.voted && poll.can_vote) {
                 var undo = footButton(t('poll_withdraw'), 'bi-arrow-counterclockwise');
@@ -30950,6 +30967,14 @@
                         }
                     });
                 }
+
+                // The flows a mention by name starts here (flow_mention.php),
+                // as the text the server reads.
+                ((self.channel && self.channel.mention_flows) || []).forEach(function (name) {
+                    if (!needle || nameHolds(name, query)) {
+                        items.push({ label: name, meta: t('mention_flow_meta'), icon: 'bi-diagram-3', insert: '@' + name + ' ' });
+                    }
+                });
 
                 BOOT.people.forEach(function (member) {
                     if (!needle || nameHolds(member.name, query) || nameHolds(member.username, query)) {

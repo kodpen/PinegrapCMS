@@ -402,6 +402,40 @@ function test_erp_purchase_in_parts_undone_of_a_suppliers_product()
 	pg_assert_same(15714, $out[4], 'the other two alone');
 }
 
+function test_erp_purchase_undone_of_a_suppliers_product_whatever_documents_do_to_the_count()
+{
+	$feed = array('sql', 'INSERT INTO supplier_feed_items (product_id) VALUES (1)');
+	$buys = array(
+		array('buy', 1, array(10 => array(1, 10, 100000))),
+		array('buy', 2, array(20 => array(1, 5, 100000))),
+		array('buy', 3, array(30 => array(1, 4, 120000))),
+	);
+	// What is done => the averages after each step of it.
+	$stories = array(
+		'the middle one cancelled' => array(array(array('cancel', 2)), array(15714)),
+		'three of it given back' => array(array(array('give back', 9, array(20 => 3))), array(16250)),
+		'all of it given back, the return cancelled' => array(array(array('give back', 9, array(20 => 5)), array('cancel', 9)), array(15714, 16842)),
+		'given back in two parts' => array(array(array('give back', 8, array(20 => 2)), array('give back', 9, array(20 => 3))), array(16471, 15714)),
+		'the last one cancelled' => array(array(array('cancel', 3)), array(13333)),
+		'all three cancelled' => array(array(array('cancel', 2), array('cancel', 1), array('cancel', 3)), array(15714, 30000, null)),
+		'six sold, the middle one cancelled' => array(array(array('sell', 7, array(70 => array(1, 6))), array('cancel', 2)), array(16842, 14868)),
+	);
+
+	// The setting while they were bought, and while they are taken back.
+	foreach (array(array(1, 1), array(0, 0), array(1, 0), array(0, 1)) as $setting) {
+		foreach ($stories as $story => $case) {
+			$out = erp_purchase_undone_averages(900, array_merge(array($feed, array('switch', $setting[0])), $buys, array(array('switch', $setting[1])), $case[0]));
+			pg_assert_same(array(10000, 13333, 16842), array($out[2], $out[3], $out[4]));
+			pg_assert_same($case[1], array_slice($out, 6), $story . ' ' . json_encode($setting));
+		}
+	}
+
+	// A product of the shop's own is averaged over its count, which holds
+	// nothing while documents do not change it.
+	$out = erp_purchase_undone_averages(0, array_merge(array(array('switch', 0)), $buys, array(array('cancel', 2))));
+	pg_assert_same(array(10000, 20000, 30000, 30000), array_slice($out, 1), 'no feed');
+}
+
 function test_erp_average_without_parts_stays_between_the_known_costs()
 {
 	require_once(PG_FUNCTIONS_DIR . '/includes/erp/stock.php');

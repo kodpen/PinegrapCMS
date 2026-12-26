@@ -47,14 +47,15 @@ function _csoh_run($script)
 	}
 
 	return pg_test_php_run(<<<'PHP'
+define('PG_FUNCTIONS_DIR', $pg_dir);
 $pdo = new PDO('sqlite::memory:');
 $pdo->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
 $pdo->exec("CREATE TABLE form_data (order_id INTEGER, order_item_id INTEGER, file_id INTEGER, form_id INTEGER)");
 $pdo->exec("INSERT INTO form_data VALUES (101, 1, 501, 0), (102, 2, 502, 0), (103, 3, 503, 0), (105, 4, 505, 0), (888, 5, 508, 0), (102, 0, 509, 0)");
 $pdo->exec("CREATE TABLE user (user_id INTEGER, user_contact INTEGER)");
-$pdo->exec("CREATE TABLE orders (id INTEGER, user_id INTEGER, contact_id INTEGER, type TEXT, status TEXT, erp_account_id INTEGER)");
+$pdo->exec("CREATE TABLE orders (id INTEGER, user_id INTEGER, contact_id INTEGER, type TEXT, status TEXT, erp_account_id INTEGER, follows_kind TEXT DEFAULT '')");
 $pdo->exec("INSERT INTO user VALUES (1, 10), (2, 20), (3, 0)");
-$pdo->exec("INSERT INTO orders VALUES
+$pdo->exec("INSERT INTO orders (id, user_id, contact_id, type, status, erp_account_id) VALUES
 	(101, 1, 10, NULL, 'complete', 0),
 	(102, 1, 20, 'local', 'complete', 7),
 	(103, 1, 0, 'local', 'complete', 0),
@@ -211,7 +212,7 @@ function test_counter_sale_belongs_to_one_account_in_a_list_as_on_its_page()
 {
 	$answers = _csoh_run(<<<'PHP'
 $pdo->exec("INSERT INTO user VALUES (5, 20), (6, 20)");
-$pdo->exec("INSERT INTO orders VALUES (110, 5, 20, '', 'complete', 0), (111, 6, 20, NULL, 'complete', 0)");
+$pdo->exec("INSERT INTO orders (id, user_id, contact_id, type, status, erp_account_id) VALUES (110, 5, 20, '', 'complete', 0), (111, 6, 20, NULL, 'complete', 0)");
 $answers = function () {
 	$out = array('page' => array(), 'list' => array(), 'given' => array(), 'course' => array());
 	$accounts = array_map('intval', array_column(csoh_rows("SELECT user_id FROM user"), 'user_id'));

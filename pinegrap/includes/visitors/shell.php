@@ -29,28 +29,49 @@ const PG_VISITORS_LIST_ROWS = 5;
  *
  * @param array $period pg_visitor_period()
  * @param array $user   validate_user()
+ * @param array $later  the parts that come after the page, name => address
+ *                      (pg_visitors_later()): a waiting frame in a section's
+ *                      place, for the traffic only its chart's lines
  * @return string
  */
-function pg_visitors_render_sections(array $period, array $user)
+function pg_visitors_render_sections(array $period, array $user, array $later = array())
 {
     $output = '';
 
-    foreach (array_keys(pg_visitors_sections()) as $name) {
-
-        if (!pg_visitors_section_exists($name)) {
-            continue;
-        }
-
-        require_once(PG_FUNCTIONS_DIR . '/includes/visitors/' . $name . '.php');
-
-        $function = 'pg_visitors_section_' . $name;
-
-        if (function_exists($function)) {
-            $output .= (string) $function($period, $user);
-        }
+    foreach (pg_visitors_sections() as $name => $title) {
+        $output .= (isset($later[$name]) && ($name !== 'traffic'))
+            ? pg_visitors_later_frame($name, $title, $later[$name])
+            : pg_visitors_render_section($name, $period, $user, isset($later[$name]) ? $later[$name] : '');
     }
 
     return $output;
+}
+
+/**
+ * The HTML of one section, '' when its file or function is not there.
+ *
+ * @param string $name   a key of pg_visitors_sections()
+ * @param array  $period pg_visitor_period()
+ * @param array  $user   validate_user()
+ * @param string $later  where the section's own late part is asked for, for a
+ *                       section that has one (traffic)
+ * @return string
+ */
+function pg_visitors_render_section($name, array $period, array $user, $later = '')
+{
+    if (!pg_visitors_section_exists($name)) {
+        return '';
+    }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/visitors/' . $name . '.php');
+
+    $function = 'pg_visitors_section_' . $name;
+
+    if (!function_exists($function)) {
+        return '';
+    }
+
+    return (string) (($later !== '') ? $function($period, $user, $later) : $function($period, $user));
 }
 
 /**
@@ -264,6 +285,28 @@ function pg_visitors_bars(array $rows, array $opts = array())
 }
 
 /**
+ * The next id of a table drawn without one. A section that comes after the
+ * page numbers its tables from 1 again, so it puts its own name in the ids
+ * first: the button of a table opens the table of its id.
+ *
+ * @param string|null $part set the name for the ids of this request
+ * @return string the id; '' when a name is set
+ */
+function pg_visitors_table_id($part = null)
+{
+    static $tables = 0;
+    static $name = '';
+
+    if ($part !== null) {
+        $name = ($part !== '') ? $part . '_' : '';
+
+        return '';
+    }
+
+    return 'pg_visitors_table_' . $name . ++$tables;
+}
+
+/**
  * A plain table. A cell is text (escaped here) or array('html' => markup,
  * 'sort' => value for data-sort); a heading is text or array('label' =>
  * text, 'end' => true for a right-aligned figure column).
@@ -286,7 +329,6 @@ function pg_visitors_bars(array $rows, array $opts = array())
  */
 function pg_visitors_table(array $headings, array $rows, array $opts = array())
 {
-    static $tables = 0;
 
     if (!$rows) {
         return pg_visitors_empty();
@@ -322,8 +364,7 @@ function pg_visitors_table(array $headings, array $rows, array $opts = array())
     $id = isset($opts['id']) ? (string) $opts['id'] : '';
 
     if ($more && ($id === '')) {
-        $tables++;
-        $id = 'pg_visitors_table_' . $tables;
+        $id = pg_visitors_table_id();
     }
 
     $body = '';

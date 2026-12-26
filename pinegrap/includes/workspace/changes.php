@@ -418,7 +418,7 @@ function ws_change_types()
                 'description'     => array('long', 2000, lang('Description'), 'description'),
                 // The membership the contact holds (the "member ID" of the
                 // membership pages); emptied, the membership ends.
-                'member_id'       => array('text', 50, (defined('MEMBER_ID_LABEL') && (MEMBER_ID_LABEL !== '')) ? MEMBER_ID_LABEL : lang('Member ID'), 'member_id'),
+                'member_id'       => array('text', 50, pg_member_id_label(defined('MEMBER_ID_LABEL') ? MEMBER_ID_LABEL : ''), 'member_id'),
                 'expiration_date' => array('date', 0, lang('Membership Expiration Date'), 'expiration_date'),
             ),
         ),

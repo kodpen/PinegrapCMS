@@ -27,6 +27,10 @@ ob_start();
 require __DIR__ . '/order_refund_rights_run.php';
 ob_end_clean();
 
+// Always the middle of the day: an attempt made minutes older stays on the day
+// its gift cards were stopped on.
+date_default_timezone_set('Etc/GMT' . sprintf('%+d', (int) gmdate('G') - 12));
+
 // The rule of a currency's decimals, with the words left out.
 function pg_money_fraction_refusal($label, $minor, $code, $stored = null, $typed = null)
 {

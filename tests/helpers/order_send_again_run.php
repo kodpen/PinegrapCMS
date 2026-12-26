@@ -104,6 +104,7 @@ function pg_site_lang($build) { return $build(); }
 function pg_order_mail_lang($order, $build) { shop::$did[] = 'language of ' . $order['id']; return $build(); }
 function pg_audit_record($action, $table, $id) { shop::$did[] = 'audit ' . $id; }
 function pg_log_lang($text) { return lang($text); }
+function pg_order_staff_note_add($order_id, $words) { shop::$did[] = 'staff note ' . $order_id . ' ' . $words; return true; }
 function log_activity($text) { shop::$did[] = 'log ' . $text; }
 function pg_order_log_number($order) { return (string) $order['order_number']; }
 function pg_person_name($first, $last) { return trim($first . ' ' . $last); }

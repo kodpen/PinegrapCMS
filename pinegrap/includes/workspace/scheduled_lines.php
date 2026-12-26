@@ -3,14 +3,14 @@
  * Pinegrap - Enterprise Website Platform
  *
  * Workspace - the line a channel is given when a scheduled action ran
- * (ws_scheduled_report()), as an application reads it: “Scheduled action
- * “name” was skipped: what its steps said”. Those words name the records of
- * its conditions and steps, so they are told with the scopes that read all of
- * them (flow_scopes.php); without, or where the action can no longer be told
- * for sure, the line ends after how it went. The action's name is its
- * owner's and stays.
+ * (ws_scheduled_report()), as it is read: “Scheduled action “name” was
+ * skipped: what its steps said”. Those words name the records of its
+ * conditions and steps, so they are told to a person who may see all of them
+ * and to an application with the scopes that read them (flow_scopes.php);
+ * else, or where the action can no longer be told for sure, the line ends
+ * after how it went. The action's name is its owner's and stays.
  *
- * Loaded by ws_rows_as_read() for an application's reader.
+ * Loaded by ws_rows_as_read() and the API's message lists.
  *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
@@ -21,8 +21,6 @@
 if (!defined('PG_FUNCTIONS_DIR')) {
     exit;
 }
-
-require_once(PG_FUNCTIONS_DIR . '/includes/workspace/flow_scopes.php');
 
 /**
  * What stands before and after the action's name in such a line, in every
@@ -100,20 +98,21 @@ function ws_scheduled_line_parts($text)
 }
 
 /**
- * The rows of messages with the lines of scheduled actions as an application
- * reads them. The actions and the flows that carry them out are read once
- * for all the lines.
+ * The rows of messages with the lines of scheduled actions as this reader is
+ * given them. The actions, the flows that carry them out and the records
+ * they name are read once for all the lines.
  *
+ * @param array         $viewer
  * @param array[]       $rows   ws_messages rows, or parts of them with their id
  * @param string[]|null $scopes ws_change_reader_scopes()
  * @return array[]
  */
-function ws_scheduled_lines_as_read($rows, $scopes)
+function ws_scheduled_lines_as_read($viewer, $rows, $scopes)
 {
     $lines = array();
     $partial = array();
 
-    foreach (ws_change_kinds_all_read($scopes) ? array() : $rows as $key => $row) {
+    foreach ($rows as $key => $row) {
         $parts = (!isset($row['kind']) || ((string) $row['kind'] === 'system')) ? ws_scheduled_line_parts((string) ($row['body'] ?? '')) : null;
 
         if ($parts !== null) {
@@ -149,10 +148,15 @@ function ws_scheduled_lines_as_read($rows, $scopes)
         $channels[$channel] = $channel;
     }
 
-    $actions = $lines ? ws_scheduled_line_actions(array_column($lines, 'name'), $channels, min(array_column($lines, 'at'))) : array();
+    if (!$lines) {
+        return $rows;
+    }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/flow_scopes.php');
+    $actions = ws_scheduled_line_verdicts($viewer, ws_scheduled_line_actions(array_column($lines, 'name'), $channels, min(array_column($lines, 'at'))), $scopes);
 
     foreach ($lines as $key => $line) {
-        if (!ws_scheduled_line_read($line, $actions, $scopes)) {
+        if (!ws_scheduled_line_read($line, $actions)) {
             $rows[$key] = array('body' => $line['said']) + $rows[$key];
         }
     }
@@ -211,20 +215,47 @@ function ws_scheduled_line_actions($names, $channels, $oldest)
 }
 
 /**
- * Whether these scopes read every record the steps of a line's action may
- * name: of each action of that name. An action of the channel changed since
- * may have been the one, under this name.
+ * The actions, each with whether this reader reads every record its steps
+ * may name: the person by what they may see, and an application by its
+ * scopes as well.
  *
- * @param array    $line    name, channel, at
- * @param array[]  $actions ws_scheduled_line_actions(), their verdicts kept in them
- * @param string[] $scopes
+ * @param array         $viewer
+ * @param array[]       $actions ws_scheduled_line_actions()
+ * @param string[]|null $scopes
+ * @return array[] with read
+ */
+function ws_scheduled_line_verdicts($viewer, $actions, $scopes)
+{
+    $graphs = array_filter(array_column($actions, 'graph'));
+    $person = $graphs ? ws_flow_person_reads($viewer, $graphs) : array();
+
+    foreach ($actions as $index => $action) {
+        $graph = $action['graph'];
+        // The box an action starts at says only what starts it.
+        $actions[$index]['read'] = ($graph !== null)
+            && !array_filter(ws_flow_boxes_unread($graph, $person['whole'], null, array(), $person['records']), function ($kind) {
+                return !ws_flow_box_says_counts($kind);
+            })
+            && (ws_change_kinds_all_read($scopes) || !ws_flow_boxes_unread($graph, $scopes));
+    }
+
+    return $actions;
+}
+
+/**
+ * Whether every record the steps of a line's action may name is read: of
+ * each action of that name. An action of the channel changed since may have
+ * been the one, under this name.
+ *
+ * @param array   $line    name, channel, at
+ * @param array[] $actions ws_scheduled_line_verdicts()
  * @return bool
  */
-function ws_scheduled_line_read($line, &$actions, $scopes)
+function ws_scheduled_line_read($line, $actions)
 {
     $known = false;
 
-    foreach ($actions as $index => $action) {
+    foreach ($actions as $action) {
         if (($action['channel'] !== $line['channel']) || ($action['made'] > $line['at'])) {
             continue;
         }
@@ -235,11 +266,6 @@ function ws_scheduled_line_read($line, &$actions, $scopes)
 
         if ($action['name'] !== $line['name']) {
             continue;
-        }
-
-        if (!isset($action['read'])) {
-            $action['read'] = ($action['graph'] !== null) && !ws_flow_boxes_unread($action['graph'], $scopes);
-            $actions[$index]['read'] = $action['read'];
         }
 
         if (!$action['read']) {
