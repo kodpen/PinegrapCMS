@@ -505,10 +505,11 @@ function erp_pdf_letters_log($type, $id, $name, $html)
  * @param int    $id
  * @param string $name
  * @param array  $options
+ * @param string|null $html  the rendering, when the caller has it already
  */
-function erp_pdf_letters_api_warn($type, $id, $name, $options = array())
+function erp_pdf_letters_api_warn($type, $id, $name, $options = array(), $html = null)
 {
-    $found = erp_pdf_letters_of($type, $id, $options);
+    $found = erp_pdf_letters_of($type, $id, $options, $html);
 
     if ($found) {
         api_answer_warnings(array(erp_pdf_letters_sentence($found, $name)));
