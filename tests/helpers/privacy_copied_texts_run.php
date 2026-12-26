@@ -86,10 +86,11 @@ foreach (array(
 	}
 }
 
-state::$pdo = new \PDO('sqlite::memory:');
+require_once(__DIR__ . '/sqlite.php');
+state::$pdo = \pg_test_sqlite();
 state::$pdo->setAttribute(\PDO::ATTR_ERRMODE, \PDO::ERRMODE_EXCEPTION);
 // Called as MySQL's operator is: the pattern first.
-state::$pdo->sqliteCreateFunction('REGEXP', function ($pattern, $value) {
+\pg_test_sqlite_function(state::$pdo, 'REGEXP', function ($pattern, $value) {
 	return preg_match('/' . $pattern . '/', (string) $value);
 }, 2);
 
