@@ -5,7 +5,7 @@ description: merge_train.php --build measures the bare loads on PHP 7.1 against 
 
 ## Which check runs before a train is pushed?
 - `php tools/merge_train.php --build` ends with `tools/train_memory.php`: the four loads of `tools/load_peaks.php` on PHP 7.1, each with its peak, its ceiling, what is left and the train's part of it. By hand on any branch: `php tools/train_memory.php [--base=<commit>]`.
-- Why: about 1.2 to 1.7 MB is left there (2026-12-26), many small PRs share it, and CI's PHP 7.1 job reads it only on the train: one over its ceiling costs a CI round. Before, the merging session measured by hand.
+- Why: about 1.2 to 1.7 MB is left there (2026-12-26), many small PRs share it, and CI's PHP 7.1 job reads it only on the train: one over its ceiling costs a CI round. Before, the merging session measured by hand (#21738).
 
 ## What do its lines mean?
 - `OVER` and `RED:`: a load is over its ceiling, and the train is not pushed (exit 1). Its merges stay on the branch.

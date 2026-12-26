@@ -5,7 +5,7 @@ description: merge_train.php --check, also run by --land before its push: names 
 
 ## What is read again before a train lands?
 - `php tools/merge_train.php --check` on the train's branch, and `--land` by itself just before its push: each PR of the train against GitHub at that moment. One that changed is named and the train stops (exit 1), with the commands that build it without that PR.
-- Why: a train waits for CI, and in that time a session can push again, or take its PR back because it found a fault. The train would land the old commit.
+- Why: a train waits for CI, and in that time a session can push again, or take its PR back because it found a fault. The train would land the old commit (#21738).
 
 ## Which head was a PR taken with?
 - The second parent of its merge commit "<title> (#n)" on the train. No list is kept. A bot PR taken as a squash names no head: only its state and label are read.
