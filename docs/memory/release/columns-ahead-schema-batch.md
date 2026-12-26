@@ -13,7 +13,6 @@ description: Tables and columns 2026.11.0 adds in one PR (#21213) before the job
 | `erp_cash_accounts.swift_code`, `routing_code` | poll 517 | #20607 |
 | `on_behalf` on `erp_invoice_items`, `products`, `erp_expenses`, `erp_expense_categories` | poll 518 | #20636 |
 | `products.maximum_quantity_scope`, `maximum_quantity_days` | poll 521 | #20642 |
-| table `calendar_event_products`; `calendar_events.reservations_close_minutes` | polls 503, 508 | #20779 |
 | tables `order_withdrawals`, `order_withdrawal_items`; `order_returns.withdrawal_id`; `products.withdrawal_exempt` | poll 492 | #20780 |
 | table `email_confirmations` | poll 527 | #20801 |
 | `order_return_items.exchange_product_id`; `order_returns.exchange_order_id`; `orders.follows_order_id` (indexed), `follows_kind` | poll 496 | #20823 and the plan's next steps |

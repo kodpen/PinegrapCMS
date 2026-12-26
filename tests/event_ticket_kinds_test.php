@@ -363,13 +363,16 @@ PHP
 	pg_assert_same(array(array(4, '6:0', '6:0'), array(4, '6:0', '6:1')), $run, 'the same questions for one event and for sixty');
 }
 
-// A bulk cancel is one request: each order's freed date is read anew.
+// One request may sell and cancel many orders: each reads the count anew.
 function test_event_ticket_kinds_places_given_back_are_counted_anew()
 {
 	$run = event_ticket_kinds_test_run(<<<'PHP'
 $kind = array('product_id' => 6, 'places' => 4, 'max_per_date' => 1, 'sold' => true);
-$GLOBALS['sold'] = array(array(9, 0, 6, 1), array(9, 1, 6, 1));
+$GLOBALS['sold'] = array(array(9, 0, 6, 1));
 $left = array(pg_event_kind_left($kind, 9, 0), pg_event_kind_left($kind, 9, 1));
+$GLOBALS['sold'][] = array(9, 1, 6, 1);
+$left[] = pg_event_kind_left($kind, 9, 1);
+pg_event_ticket_kinds_prime(array(9));
 $GLOBALS['sold'] = array(array(9, 0, 6, 1));
 $dates = pg_event_kind_dates_freed(array(array('calendar_event_id' => 9, 'recurrence_number' => 1, 'product_id' => 6)));
 echo json_encode(array($left, $dates, pg_event_kind_left($kind, 9, 1)));
@@ -380,7 +383,7 @@ PHP
 		return;
 	}
 
-	pg_assert_same(array(array(0, 0), array(array(9, 1)), 1), $run, 'the second date is open after its cancel');
+	pg_assert_same(array(array(0, 1, 0), array(array(9, 1)), 1), $run, 'sold and full, then open after its cancel');
 }
 
 // The table and the column stand in the installer and the baseline; this
@@ -388,7 +391,7 @@ PHP
 function test_event_ticket_kinds_step()
 {
 	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/migrations/2026.11.0.php');
-	pg_assert_same(1, preg_match('/^\tupgrade_2026_11_0_event_ticket_kinds\(\);\s+\/\/ 11\.0\.\d+$/m', $source), 'called with its label');
+	pg_assert_same(1, preg_match('/^\tupgrade_2026_11_0_event_ticket_kinds\(\);\s+\/\/ 11\.0\.\d+$/m', $source), 'the one step stands');
 	pg_assert_contains("'calendar_event_products',", (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/install/index.php'), 'a reinstall takes the table with it');
 	$baseline = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/install/baseline.sql');
 	pg_assert_contains('CREATE TABLE `calendar_event_products`', $baseline);

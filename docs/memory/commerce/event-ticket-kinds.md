@@ -5,8 +5,9 @@ module: event_ticket_kinds
 ---
 
 ## Which products does an event sell?
-- One function answers: `pg_event_ticket_kinds($event_id)` (`includes/fn/event_ticket_kinds.php`): the rows of `calendar_event_products` in `sort_order` or, with none, the event's own product taking one place. `pg_event_ticket_kind_rows($ids)` reads many events at once. Nothing else reads `calendar_events.product_id` for it (a test lists the files that name the column).
+- One function answers: `pg_event_ticket_kinds($event_id)` (`includes/fn/event_ticket_kinds.php`): the rows of `calendar_event_products` in `sort_order` or, with none, the event's own product taking one place. `pg_event_ticket_kinds_prime($ids)` reads all a list of events asks (rows, pieces sold, products offered) in 4 queries, for one event or sixty. Nothing else reads `calendar_events.product_id` for it (a test lists the files that name the column).
 - `product_id` stays the first kind. Every write goes through `pg_event_ticket_kinds_save()`: Edit and Create Event, Duplicate (`pg_event_ticket_kinds_copy()`) and a deleted product (`pg_event_ticket_kinds_forget_product()`: the next kind moves up). The API and the Workspace create events without a product.
+- The file is loaded by `require_once` in each function that calls it, never by `functions.php`.
 - An event with one product, one place a piece and no most per date has no row and stays as it was; saving it writes none.
 
 ## How is a date's count shared?
@@ -16,11 +17,11 @@ module: event_ticket_kinds
 - As before kinds, two orders paid at the same moment can pass the check together: neither is refused after its payment, the `oversold` bell names it, for a most per date too (`pg_event_kinds_short()`).
 
 ## What is "Most per date"?
-- The most pieces of a kind on one date, 0 for none, counted from placed orders less refunded units (`pg_event_kind_left()`), so a cancel frees it with "Tickets" off too, and also where the event does not limit its places.
+- The most pieces of a kind on one date, 0 for none, counted from placed orders less refunded units (`pg_event_kind_left()`), read anew at each question outside a primed list, so a cancel frees it with "Tickets" off too, and also where the event does not limit its places.
 - `pg_event_date_full()`: fewer places left than one piece takes, or the most is sold. The waiting list follows it.
 
 ## What does "Bookings close" do?
-- `calendar_events.reservations_close_minutes` before a date's start; 0 sells until the date ends. At most a year. The event page, the Reserve button, the cart and the waiting list read "Closed", never full.
+- `calendar_events.reservations_close_minutes` before a date's start; 0 sells until the date ends. At most a year. The event page, the Reserve button, the cart, the waiting list and an entry of "Day with times" read "Closed", never full.
 - A series that shares its places sells in the cart until its last date closes (`pg_event_sale_closed_for_line()`).
 
 ## What does the site offer with several kinds?
@@ -32,4 +33,4 @@ module: event_ticket_kinds
 
 Tests: `tests/event_ticket_kinds_test.php`. PR #20779.
 
-Related: [[event-tickets]], [[reservation-spots-write]], [[calendar-reserve-occurrence]], [[event-tickets-waiting-list-requests]]
+Related: [[event-tickets]], [[reservation-spots-write]], [[calendar-reserve-occurrence]], [[event-tickets-waiting-list-requests]], [[calendar-day-with-times]], [[event-check-in-day]]

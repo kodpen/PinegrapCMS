@@ -71,8 +71,9 @@ function pg_event_ticket_kinds_of(array $rows, $product_id)
 }
 
 /**
- * What was read in this request: rows and sold by event id, products (those
- * pg_event_ticket_kinds_prime() read) by product id.
+ * What was read in this request: rows by event id and, from
+ * pg_event_ticket_kinds_prime() alone, sold by event id and products by
+ * product id.
  *
  * @param bool $forget true empties it, after a write
  * @return array by reference
@@ -273,11 +274,11 @@ function pg_event_kind_pieces_read(array $event_ids, $except_order_id = 0)
 }
 
 /**
- * pg_event_kind_pieces_read() for one event, kept for the request until
- * pieces are given back (pg_event_kind_dates_freed()).
+ * pg_event_kind_pieces_read() for one event: as pg_event_ticket_kinds_prime()
+ * read it, else read now, since one request may sell and cancel many orders.
  *
  * @param int $event_id
- * @param int $except_order_id such a question reads the orders anew
+ * @param int $except_order_id such a question always reads the orders
  * @return array date => product id => pieces
  */
 function pg_event_kind_pieces_sold($event_id, $except_order_id = 0)
@@ -285,15 +286,11 @@ function pg_event_kind_pieces_sold($event_id, $except_order_id = 0)
     $cache = &pg_event_ticket_kinds_cache();
     $event_id = (int) $event_id;
 
-    if ((int) $except_order_id > 0) {
-        return pg_event_kind_pieces_read(array($event_id), $except_order_id)[$event_id];
+    if (((int) $except_order_id === 0) && isset($cache['sold'][$event_id])) {
+        return $cache['sold'][$event_id];
     }
 
-    if (!isset($cache['sold'][$event_id])) {
-        $cache['sold'] += pg_event_kind_pieces_read(array($event_id));
-    }
-
-    return $cache['sold'][$event_id];
+    return pg_event_kind_pieces_read(array($event_id), $except_order_id)[$event_id];
 }
 
 /**
