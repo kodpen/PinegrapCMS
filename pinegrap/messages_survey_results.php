@@ -57,7 +57,8 @@ $kinds = pg_feedback_kind_names();
 $report = pg_feedback_report_read($scope, $touchpoint, $grouping, $months);
 $fold = pg_feedback_report_fold($kind, $report['cells']);
 // Figures that would tell the score of a staff member with few answers are
-// held back: that member's row, a further one's, the totals.
+// held back: that member's row, a row of such answers alone, a further
+// one's, the totals.
 $hold = $report['hold'];
 $held = $hold['total'];
 $held_total = $hold['table'];
@@ -91,14 +92,17 @@ if ($held || $held_total) {
 $lines = array();
 
 foreach ($fold['rows'] as $key => $row) {
+    $why = pg_feedback_report_row_held($hold, $grouping, (string) $key, $row);
     $few = '';
 
-    if (pg_feedback_report_row_held($hold, $grouping, (string) $key, $row)) {
-        $few = pg_feedback_report_few($grouping, $row) ? lang('Fewer than 5 answers') : $held_text;
+    if ($why === 'few') {
+        $few = ($grouping === 'staff') ? lang('Fewer than 5 answers') : lang('Held back until its staff members have enough answers');
+    } elseif ($why !== '') {
+        $few = $held_text;
 
-        if (($grouping === 'staff') && ($few === $held_text)) {
+        if ($grouping === 'staff') {
             $notes_held[0] = lang('A further person\'s score is held back as well, so that nobody\'s can be reckoned from the total.');
-        } elseif ($grouping !== 'staff') {
+        } else {
             $notes_held[1] = $held_reason;
         }
     }
@@ -124,7 +128,7 @@ if (($_GET['export'] ?? '') === 'xlsx') {
     foreach ($lines as $line) {
         $row = $line['row'];
         $table[] = ($line['few'] !== '')
-            ? array($line['name'], $row['sent'], null, null, ($grouping === 'staff') ? $line['few'] : $held_reason, null)
+            ? array($line['name'], $row['sent'], null, null, (($grouping !== 'staff') && ($line['few'] === $held_text)) ? $held_reason : $line['few'], null)
             : array($line['name'], $row['sent'], $row['answered'], $row['rate'], pg_feedback_report_score_text($kind, $row['sum']), $row['low']);
     }
 

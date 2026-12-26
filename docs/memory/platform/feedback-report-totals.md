@@ -5,19 +5,21 @@ module: feedback_report
 ---
 
 ## What is the rule?
-- A staff member with fewer than 5 answers (`PG_FEEDBACK_STAFF_MIN`) has no score shown, and a total is shown only when it tells no such person's score, by subtraction neither.
+- A staff member with fewer than 5 answers (`PG_FEEDBACK_STAFF_MIN`) has no score shown; nor has a row of another tab whose every answer belongs to people the Staff member tab holds back. A total is shown only when it tells no such score, by subtraction neither.
+- An answer of no staff member is nobody's: a row with one such answer, or one of a person who is shown, shows its score.
 
 ## Which side gives way?
 - The Staff member tab: with the people under 5 answers the next smallest are held back too, until at least two people with 5 answers together are. The totals and headline figures stay on every tab.
 - Only when the staff members do not suffice (one person alone, or all of them under 5 together) their Total row is held back. The headline figures go with it unless answers of no staff member stand among them and make at least 5 together.
-- The other tabs then hold back a row made of those people's answers alone, or of fewer than 5, and the next smallest rows until other answers are among the hidden ones; their Total row where none are. At any other time a service shows from one answer on.
+- On the other tabs, held rows that are not at least two people's with 5 answers together take the next smallest row with them, or their Total row where there is none. While the headline figures are held back, every row with an answer of those people is too.
 - Counted per filter: month or year, survey, sent after; for every role. A read that failed holds everything back.
 
 ## What does the screen say?
-- "Fewer than 5 answers" in the row of such a person, "Score held back" in any other row or Total held back, the reason in a sentence under the table; a held figure is a dash. Surveys sent stay. Excel writes the reason in the cell of a Total or a row that is not a person's.
+- "Fewer than 5 answers" in the row of such a person, "Held back until its staff members have enough answers" in a row of held-back people alone, "Score held back" in a further row or Total, with the reason in a sentence under the table; a held figure is a dash. Surveys sent stay. Excel writes the same, and the reason in a further row or Total.
+- API: `few` is true for the first two, `held` for all three.
 
 ## Who decides it?
-- `pg_feedback_report_hold()` and `pg_feedback_report_hold_rows()` (pure), carried by `pg_feedback_report_read()` as `hold`, and `pg_feedback_report_row_held()`. `messages_survey_results.php` (screen and Excel) and `GET /feedback/summary` ask them; a new figure, chart or export of this report asks them too.
+- `pg_feedback_report_hold()` and `pg_feedback_report_hold_rows()` (pure), carried by `pg_feedback_report_read()` as `hold`, and `pg_feedback_report_row_held()` (`few`, `further` or empty). Each row's staff members come from one grouped read for the whole table. `messages_survey_results.php` (screen and Excel) and `GET /feedback/summary` ask them; a new figure, chart or export of this report asks them too.
 
 ## What does it not cover?
 - Comparing two periods or filters, and the lists that show single answers by design.

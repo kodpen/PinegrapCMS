@@ -488,13 +488,11 @@ function api_feedback_summary_present(array $report) {
 
 		$key = (string)$key;
 
-		$few = pg_feedback_report_few($report['group'], $row);
-
 		$figures = api_feedback_figures_present($kind, $row);
 
 		$held = pg_feedback_report_row_held($report['hold'], $report['group'], $key, $row);
 
-		if ($held) {
+		if ($held !== '') {
 
 			$figures = api_feedback_figures_held($figures);
 
@@ -503,8 +501,8 @@ function api_feedback_summary_present(array $report) {
 		$rows[] = array(
 			'key'  => $key,
 			'name' => (isset($report['labels'][$key]) && ($report['labels'][$key] !== '')) ? (string)$report['labels'][$key] : $key,
-			'few'  => $few,
-			'held' => $held
+			'few'  => ($held === 'few'),
+			'held' => ($held !== '')
 		) + $figures;
 
 	}

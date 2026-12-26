@@ -345,66 +345,74 @@ function pg_feedback_report_hold($kind, array $cells, $answered)
 }
 
 /**
- * The rows another grouping holds back while the staff members with few
- * answers have no one to hide behind: a row made of their answers alone, or
- * of fewer than PG_FEEDBACK_STAFF_MIN, and the next smallest until other
- * answers stand among the hidden ones; the Total row where none do. Pure.
+ * The rows another grouping holds back: each one whose every answer belongs
+ * to staff members held back (few), since its score is theirs. Where such
+ * rows are not at least two people's with PG_FEEDBACK_STAFF_MIN answers
+ * together, the Total less the rows shown would tell it: the next smallest
+ * row goes with them, or the Total row where there is none. While the
+ * report's totals are held back, a row with any answer of those people is
+ * as well. An answer of no staff member is nobody's. Pure.
  *
  * @param array $answers row key => answers
- * @param array $told    row key => the answers of those staff members in it
- * @return array rows (string[]), table (bool, the Total row is held back)
+ * @param array $people  row key => (staff member => answers)
+ * @param array $hold    pg_feedback_report_hold()
+ * @return array rows (string[], every row held back), few (string[], those
+ *               of staff members held back alone), table, total (bool)
  */
-function pg_feedback_report_hold_rows(array $answers, array $told)
+function pg_feedback_report_hold_rows(array $answers, array $people, array $hold)
 {
-    $rows = array();
-    $sum = 0;
-    $others = 0;
+    $held = array_flip($hold['rows']);
+    $few = array();
+    $further = array();
     $rest = array();
+    $whose = array();
+    $sum = 0;
 
     foreach ($answers as $key => $count) {
-        $mine = (int) ($told[$key] ?? 0);
+        $mine = array_intersect_key($people[$key] ?? array(), $held);
 
-        if (($mine > 0) && (($count <= $mine) || ($count < PG_FEEDBACK_STAFF_MIN))) {
-            $rows[] = (string) $key;
+        if (($count > 0) && $mine && (array_sum($mine) >= $count)) {
+            $few[] = (string) $key;
+            $whose += $mine;
             $sum += $count;
-            $others += max(0, $count - $mine);
+        } elseif ($mine && $hold['total']) {
+            $further[] = (string) $key;
         } elseif ($count > 0) {
-            $rest[(string) $key] = $count;
+            $rest[$key] = $count;
         }
     }
 
-    if (!$rows) {
-        return array('rows' => array(), 'table' => false);
-    }
+    $table = $hold['total'];
 
-    asort($rest);
-
-    foreach ($rest as $key => $count) {
-        if (($others > 0) && ($sum >= PG_FEEDBACK_STAFF_MIN)) {
-            break;
+    if ($few && !$table && ((count($whose) < 2) || ($sum < PG_FEEDBACK_STAFF_MIN))) {
+        if ($rest) {
+            $further[] = (string) array_search(min($rest), $rest, true);
+        } else {
+            $table = true;
         }
-
-        $rows[] = (string) $key;
-        $sum += $count;
-        $others += $count - (int) ($told[$key] ?? 0);
     }
 
-    return array('rows' => $rows, 'table' => ($others === 0) || ($sum < PG_FEEDBACK_STAFF_MIN));
+    return array('rows' => array_merge($few, $further), 'few' => $few, 'table' => $table, 'total' => $hold['total']);
 }
 
 /**
- * Whether a row's figures are held back: a staff member with few answers,
- * or a row the report holds back with them. Pure.
+ * Why a row's figures are held back: few, a staff member with few answers
+ * or a row of staff members held back alone; further, a row held back so
+ * that no total tells such a score. Pure.
  *
  * @param array  $hold     the report's hold (pg_feedback_report_read())
  * @param string $grouping
  * @param string $key
  * @param array  $row
- * @return bool
+ * @return string few, further, or '' for a row that shows
  */
 function pg_feedback_report_row_held(array $hold, $grouping, $key, array $row)
 {
-    return pg_feedback_report_few($grouping, $row) || !isset($hold['rows']) || in_array((string) $key, $hold['rows'], true);
+    if (pg_feedback_report_few($grouping, $row) || in_array((string) $key, $hold['few'] ?? array(), true)) {
+        return 'few';
+    }
+
+    return (!isset($hold['rows']) || in_array((string) $key, $hold['rows'], true)) ? 'further' : '';
 }
 
 /**
@@ -675,7 +683,8 @@ function pg_feedback_report_where(array $scope, $touchpoint, array $bounds)
  * @param string[] $months
  * @return array cells (pg_feedback_report_fold()), whole (every send's
  *               cells, null when the grouping keeps every send), open, hold
- *               (rows: the keys held back, null for all; table: the Total
+ *               (rows: the keys held back, null for all; few: those of
+ *               staff members held back alone; table: the Total
  *               row; total: the report's totals; everything when a query
  *               failed), read (false when a query failed and the figures are not whole)
  */
@@ -707,34 +716,31 @@ function pg_feedback_report_read(array $scope, $touchpoint, $grouping, array $mo
     }
 
     // The same totals stand over every grouping, so what they would tell is
-    // asked whatever the grouping.
+    // asked whatever the grouping: each row's answers by staff member, and
+    // those of the sends the grouping leaves out, in one read.
     $staff = $cells;
+    $people = array();
 
     if ($grouping !== 'staff') {
         $staff = array();
-        $result = db_q('SELECT r.staff_user_id AS k, r.score AS s, 1 AS a, COUNT(*) AS n' . $from . ' AND r.staff_user_id <> 0 AND r.status = ' . PG_FEEDBACK_ANSWERED . ' GROUP BY k, s', $where['params']);
+        $result = db_q('SELECT ' . $group['key'] . ' AS k, r.staff_user_id AS u, (1 = 1' . $group['where'] . ') AS kept, COUNT(*) AS n' . $from . ' AND r.staff_user_id <> 0 AND r.status = ' . PG_FEEDBACK_ANSWERED . ' GROUP BY k, u, kept', $where['params']);
         $read = $read && $result;
 
         while ($result && ($row = mysqli_fetch_assoc($result))) {
-            $staff[] = $row;
+            $staff[] = array('k' => $row['u'], 's' => '0', 'a' => '1', 'n' => $row['n']);
+
+            if ((int) $row['kept'] === 1) {
+                $people[(string) $row['k']][(int) $row['u']] = (int) $row['n'];
+            }
         }
     }
 
     $hold = pg_feedback_report_hold($scope['kind'], $staff, pg_feedback_report_total($scope['kind'], array('cells' => $cells, 'whole' => $whole))['answered']);
 
     if ($grouping !== 'staff') {
-        $told = array();
-
-        if ($hold['table']) {
-            $result = db_q('SELECT ' . $group['key'] . ' AS k, COUNT(*) AS n' . $from . $group['where'] . ' AND r.status = ' . PG_FEEDBACK_ANSWERED . ' AND r.staff_user_id IN (' . implode(', ', array_map('intval', $hold['rows'])) . ') GROUP BY k', $where['params']);
-            $read = $read && $result;
-
-            while ($result && ($row = mysqli_fetch_assoc($result))) {
-                $told[(string) $row['k']] = (int) $row['n'];
-            }
-        }
-
-        $hold = pg_feedback_report_hold_rows(array_map(function ($row) { return $row['answered']; }, pg_feedback_report_fold($scope['kind'], $cells)['rows']), $told) + $hold;
+        $hold = pg_feedback_report_hold_rows(array_map(function ($row) {
+            return $row['answered'];
+        }, pg_feedback_report_fold($scope['kind'], $cells)['rows']), $people, $hold);
     }
 
     if (!$read) {

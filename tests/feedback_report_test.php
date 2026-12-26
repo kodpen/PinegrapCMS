@@ -161,21 +161,34 @@ function test_feedback_report_total_least_answers()
 	}
 }
 
-// The rows of another grouping, by their answers and by those of the staff
-// members who have no one to hide behind.
+// The rows of another grouping, by the staff members their answers belong
+// to: 7 and 8 are held back, 9 is shown, 0 is no staff member.
 function test_feedback_report_rows_least_answers()
 {
 	$cases = array(
-		array(array('5' => 40, '6' => 1), array(), array(), false, 'nobody to hide: a row shows from one answer on'),
-		array(array('5' => 3), array('5' => 3), array('5'), true, 'one row of that person alone, so is the Total'),
-		array(array('booking' => 3, 'periodic' => 10, 'form' => 20), array('booking' => 3), array('booking', 'periodic'), false, 'the next smallest row with it'),
-		array(array('booking' => 3, 'form' => 1), array('booking' => 3), array('booking', 'form'), true, 'too few with it'),
-		array(array('2026-02' => 13, '2026-03' => 4), array('2026-02' => 3), array(), false, 'a row with enough other answers shows'),
-		array(array('5' => 2, '6' => 1, '7' => 0), array('5' => 2, '6' => 1), array('5', '6'), true, 'two rows of that person alone'),
+		array(array('5' => array(9 => 1), '6' => array(0 => 1)), false, array(), array(), false, 'nobody held back in them: a row shows from one answer on'),
+		array(array('5' => array(7 => 3), '6' => array(9 => 8), '4' => array(9 => 20)), false, array('5'), array('6'), false, 'one person held back: the next smallest row goes with it'),
+		array(array('5' => array(7 => 3, 8 => 3), '6' => array(9 => 8)), false, array('5'), array(), false, 'two people held back, six answers'),
+		array(array('5' => array(7 => 3), '6' => array(8 => 6), '4' => array(9 => 8)), false, array('5', '6'), array(), false, 'two rows of two people hide each other'),
+		array(array('5' => array(7 => 1, 8 => 2), '6' => array(9 => 8)), false, array('5'), array('6'), false, 'two people with three answers do not'),
+		array(array('5' => array(7 => 3, 9 => 1), '6' => array(9 => 8)), false, array(), array(), false, 'one answer of a person shown'),
+		array(array('5' => array(7 => 3, 0 => 1), '6' => array(0 => 8)), false, array(), array(), false, 'one answer of no staff member'),
+		array(array('5' => array(7 => 3)), false, array('5'), array(), true, 'no other row: the Total row goes with it'),
+		array(array('2026-02' => array(7 => 2), '2026-03' => array(7 => 1)), true, array('2026-02', '2026-03'), array(), true, 'one person alone in the report'),
+		array(array('5' => array(7 => 2), '6' => array(7 => 1, 0 => 1)), true, array('5'), array('6'), true, 'a row with that person while the totals are held back'),
+		array(array('5' => array(), '6' => array(9 => 8)), false, array(), array(), false, 'a row with no answer'),
 	);
 
 	foreach ($cases as $case) {
-		pg_assert_same(array('rows' => $case[2], 'table' => $case[3]), pg_feedback_report_hold_rows($case[0], $case[1]), $case[4]);
+		pg_assert_same(
+			array('rows' => array_merge($case[2], $case[3]), 'few' => $case[2], 'table' => $case[4], 'total' => $case[1]),
+			pg_feedback_report_hold_rows(array_map('array_sum', $case[0]), array_map(function ($people) {
+				unset($people[0]);
+
+				return $people;
+			}, $case[0]), array('rows' => array('7', '8'), 'table' => true, 'total' => $case[1])),
+			$case[5]
+		);
 	}
 }
 
@@ -184,11 +197,14 @@ function test_feedback_report_row_held()
 	$hold = array('rows' => array('8', '7'), 'table' => false, 'total' => false);
 	$row = array('answered' => 40);
 
-	pg_assert_true(pg_feedback_report_row_held($hold, 'staff', '7', $row), 'the further person');
-	pg_assert_false(pg_feedback_report_row_held($hold, 'staff', '9', $row), 'another one shows');
-	pg_assert_true(pg_feedback_report_row_held($hold, 'staff', '9', array('answered' => 0)), 'one with no answer reads as few');
-	pg_assert_false(pg_feedback_report_row_held($hold, 'service', '9', array('answered' => 1)), 'a service shows from one answer on');
-	pg_assert_true(pg_feedback_report_row_held(array('rows' => null) + $hold, 'service', '9', $row), 'a read that failed holds every row back');
+	pg_assert_same('further', pg_feedback_report_row_held($hold, 'staff', '7', $row), 'the further person');
+	pg_assert_same('', pg_feedback_report_row_held($hold, 'staff', '9', $row), 'another one shows');
+	pg_assert_same('few', pg_feedback_report_row_held($hold, 'staff', '8', array('answered' => 3)), 'a person with few answers');
+	pg_assert_same('few', pg_feedback_report_row_held($hold, 'staff', '9', array('answered' => 0)), 'one with no answer reads as few');
+	pg_assert_same('', pg_feedback_report_row_held($hold, 'service', '9', array('answered' => 1)), 'a service shows from one answer on');
+	pg_assert_same('few', pg_feedback_report_row_held(array('few' => array('8')) + $hold, 'service', '8', $row), 'a row of people held back alone');
+	pg_assert_same('further', pg_feedback_report_row_held(array('few' => array('8')) + $hold, 'service', '7', $row), 'a further row');
+	pg_assert_same('further', pg_feedback_report_row_held(array('rows' => null) + $hold, 'service', '9', $row), 'a read that failed holds every row back');
 }
 
 function test_feedback_report_band_key()

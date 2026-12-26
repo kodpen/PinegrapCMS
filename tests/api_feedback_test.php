@@ -175,7 +175,7 @@ function test_api_feedback_summary_total_held()
 		'ready' => true, 'kind' => PG_FEEDBACK_NPS, 'survey_id' => 0, 'touchpoint' => '', 'period' => 'month',
 		'months' => array('2026-11'), 'group' => 'touchpoint', 'labels' => array(), 'open' => 2, 'words' => array(),
 		'fold' => pg_feedback_report_fold(PG_FEEDBACK_NPS, array(array('k' => 'booking', 's' => 3, 'a' => 1, 'n' => 3))),
-		'hold' => array('rows' => array('booking'), 'table' => true, 'total' => true),
+		'hold' => array('rows' => array('booking'), 'few' => array('booking'), 'table' => true, 'total' => true),
 	));
 
 	pg_assert_same(array_keys(api_feedback_summary_schema()), array_keys($out), 'the declared fields in order');
@@ -187,7 +187,7 @@ function test_api_feedback_summary_total_held()
 		pg_assert_same(array(null, null, null, null), array($figures['score'], $figures['low'], $figures['rate'], $figures['detractors']), 'the figures do not');
 	}
 
-	pg_assert_same(array(false, true), array($out['rows'][0]['few'], $out['rows'][0]['held']), 'a row that adds up to the total');
+	pg_assert_same(array(true, true), array($out['rows'][0]['few'], $out['rows'][0]['held']), 'a row of staff members held back alone');
 }
 
 function test_api_feedback_summary_present_csat_has_average()
