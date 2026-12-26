@@ -4912,6 +4912,51 @@ body.sd-resizing * { cursor: col-resize !important; }
     border-top: 1px solid #14171a;
     padding: .5rem .75rem;
 }
+/* A window that carries both classes on its <dialog> (Style guide, Clean up,
+   Preview on a phone, "Move to…", Help): its own ground, line and text, in
+   the chrome's tokens. It is dark whatever the panel's scheme: color-scheme
+   turns every light-dark() colour inside it to the dark side, and the panel
+   tokens that follow data-bs-theme instead are set here. */
+.sd-settings-modal-dark.sd-modal-content {
+    color-scheme: dark;
+    background: var(--sd-panel-bg);
+    border: 1px solid var(--sd-border-strong);
+    color: var(--sd-text);
+    --sd-icon-quiet: var(--sd-text-muted);
+    --pg-bg-body: var(--sd-raised-bg);
+    --pg-fg-body: var(--sd-text);
+    --pg-primary: var(--sd-accent-strong);
+    --pg-primary-hover: color-mix(in srgb, var(--sd-accent-strong) 88%, var(--sd-shadow));
+    --pg-primary-active: color-mix(in srgb, var(--sd-accent-strong) 80%, var(--sd-shadow));
+    --pg-primary-ink: var(--sd-accent);
+    --pg-secondary-ink: var(--sd-label);
+    --pg-on-accent: var(--sd-on-accent);
+}
+.sd-settings-modal-dark.sd-modal-content :is(.sd-modal-header, .sd-modal-body, .sd-modal-footer) {
+    background: transparent;
+    border-color: var(--sd-panel-border);
+}
+.sd-settings-modal-dark.sd-modal-content :is(.sd-cu-body, .sd-move-body) { padding: .75rem 1rem; }
+/* The panel fills an outlined quiet button under the pointer with a light
+   grey, and its white text is 2.6:1 there. */
+.sd-settings-modal-dark.sd-modal-content .btn-outline.theme-secondary {
+    --bs-btn-hover-bg: var(--sd-raised-bg-2);
+    --bs-btn-hover-color: var(--sd-text);
+    --bs-btn-active-bg: var(--sd-input-bg);
+    --bs-btn-active-color: var(--sd-text);
+}
+/* The body colour behind a tick box is worked out at the page's root, where
+   the panel's scheme still rules. */
+.sd-settings-modal-dark.sd-modal-content .check {
+    --bs-check-bg: var(--sd-input-bg);
+    --bs-check-border-color: var(--sd-text-muted);
+}
+.sd-settings-modal-dark.sd-modal-content ::placeholder { color: var(--sd-text-muted); opacity: 1; }
+/* The picked place is white on the accent (2.8:1): on the strong one it
+   reads. Its own rule sits outside this layer, so the token is set. */
+.sd-settings-modal-dark.sd-modal-content .sd-move-place-on { --sd-accent: var(--sd-accent-strong); }
+/* The scheme switch cuts off what is drawn outside it, the ring included. */
+.sd-settings-modal-dark.sd-modal-content .sd-sg-seg button:focus-visible { outline-offset: -3px; }
 
 /* Settings modal sections */
 .sd-sm-section {
