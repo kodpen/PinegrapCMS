@@ -78,7 +78,7 @@ $preview_html = function ($mapping, $rows) use ($statement, $card) {
 // one means where the file does not say.
 $sides_html = function ($mapping, $rows, $marks = null, $wrong = array()) use ($card) {
     // Without a direction there is nothing to ask, and no gap in its place.
-    $html = '<div class="col-12" data-erp-bank-sides>';
+    $html = '<div data-erp-bank-sides>';
     $body = erp_bank_body($rows, $mapping);
     $values = erp_bank_direction_values($body, $mapping);
 
@@ -583,6 +583,8 @@ if ((string) $statement['status'] === 'mapping') {
                     </div>
                 </div>';
 
+    $sides = $sides_html($shown, $rows, $side_marks, $side_errors);
+
     $output_body = '
             <div class="card my-7">
                 <h2 class="card-header bg-reset border-0 pg-title-section">' . lang('The first lines of the file') . '</h2>
@@ -607,7 +609,7 @@ if ((string) $statement['status'] === 'mapping') {
                     ' . $select('col_credit', 'credit', lang('Money in'), true) . '
                     ' . $select('col_balance', 'balance', lang('Running balance'), true, lang('Not taken in: the lines are checked against it.')) . '
                     ' . $decimal_select . '
-                    <div style="display:contents" data-erp-bank-sides-box>' . $sides_html($shown, $rows, $side_marks, $side_errors) . '</div>
+                    <div class="col-12" data-erp-bank-sides-box' . ((strpos($sides, '<div data-erp-bank-sides hidden>') === 0) ? ' hidden' : '') . '>' . $sides . '</div>
                     <div class="col-12"><div class="form-field"><input class="check" type="checkbox" id="header_row" name="header" value="1"' . (($posted ? !empty($liveform->get_field_value('header')) : !empty($mapping['header'])) ? ' checked' : '') . ' /><label class="" for="header_row">' . lang('The first line is the column names') . '</label></div></div>
                     <div class="col-12 form-text">' . lang('Either one amount column, with its plus and minus or a direction beside it, or a money-out and a money-in column. Lines without a date or an amount (totals, balances, headings) are left out.') . '</div>
                     <div class="col-12" data-erp-bank-preview-box aria-live="polite">' . $preview_html($shown, $rows) . '</div>
@@ -901,6 +903,7 @@ pg_page_shell([
                 // The box being answered keeps the focus.
                 var at = sides.contains(document.activeElement) ? document.activeElement.id : "";
                 sides.replaceChildren(asks);
+                sides.hidden = asks.hidden;
                 var again = at ? document.getElementById(at) : null;
                 if (again) { again.focus(); }
             } else {
