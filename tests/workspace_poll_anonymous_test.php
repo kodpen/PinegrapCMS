@@ -35,14 +35,17 @@ function workspace_poll_anonymous_test_run($scenario)
 
 	$world = <<<'PHP'
 define('PG_FUNCTIONS_DIR', $pg_dir);
-$pdo = new PDO('sqlite::memory:');
+// PDO's own sqliteCreateFunction() is deprecated from PHP 8.5 on.
+$driver = class_exists('Pdo\\Sqlite') ? 'Pdo\\Sqlite' : 'PDO';
+$define = ($driver === 'PDO') ? 'sqliteCreateFunction' : 'createFunction';
+$pdo = new $driver('sqlite::memory:');
 $pdo->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
 $affected = 0;
 $lock_held = false;
 $log = array();
 $asked = array();
-$pdo->sqliteCreateFunction('GET_LOCK', function () { return $GLOBALS['lock_held'] ? 0 : 1; });
-$pdo->sqliteCreateFunction('RELEASE_LOCK', function () { return 1; });
+$pdo->$define('GET_LOCK', function () { return $GLOBALS['lock_held'] ? 0 : 1; });
+$pdo->$define('RELEASE_LOCK', function () { return 1; });
 class db { public static $con = null; }
 function affected() { return $GLOBALS['affected']; }
 function e($value) { return str_replace("'", "''", (string) $value); }
