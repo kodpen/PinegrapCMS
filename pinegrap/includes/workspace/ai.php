@@ -6275,14 +6275,15 @@ function ws_ai_tools_picked_for($row)
  * The tools a step of a request is sent: ws_ai_tools() with every gate,
  * narrowed to what the request's words, its kind and load_tools call for.
  *
- * @param array $row
- * @param array $state
+ * @param array        $row
+ * @param array        $state
+ * @param array[]|null $tools the request's tools, ws_ai_request_tools() for null
  * @return array[]
  */
-function ws_ai_tools_offered($row, $state)
+function ws_ai_tools_offered($row, $state, $tools = null)
 {
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_tool_files.php');
-    $tools = ws_ai_request_tools($row);
+    $tools = ($tools === null) ? ws_ai_request_tools($row) : $tools;
     $loaded = (array) ($state['tools_loaded'] ?? array());
 
     if (ws_assistant_window_of($row) === 'studio') {

@@ -105,15 +105,16 @@ function pg_design_ai_context_talk_tokens($text)
  * A conversation's tokens by kind. The first person message is the brief
  * that carries the page, so it counts as a page read, but for the page's
  * conversation it carries, which counts as Conversation; the tools' own
- * definitions and the calls' arguments count as tools. Pure.
+ * definitions and the calls' arguments count as tools, the system text as
+ * the standing instructions. Pure.
  *
  * @param array[] $messages chat messages (role, content, tool_calls, tool_call_id)
  * @param int     $tools    the tokens of the tool definitions sent with each call
- * @return array conversation, pages, recipes, tools (tokens)
+ * @return array conversation, pages, recipes, tools, rules (tokens)
  */
 function pg_design_ai_context_measure($messages, $tools = 0)
 {
-    $out = array('conversation' => 0, 'pages' => 0, 'recipes' => 0, 'tools' => max(0, (int) $tools));
+    $out = array('conversation' => 0, 'pages' => 0, 'recipes' => 0, 'tools' => max(0, (int) $tools), 'rules' => 0);
     $names = array();
     $brief = false;
 
@@ -139,6 +140,8 @@ function pg_design_ai_context_measure($messages, $tools = 0)
             $talk = min($tokens, pg_design_ai_context_talk_tokens($message['content'] ?? ''));
             $out['conversation'] += $talk;
             $out['pages'] += $tokens - $talk;
+        } elseif ($role === 'system') {
+            $out['rules'] += $tokens;
         } else {
             $out['conversation'] += $tokens;
         }
@@ -161,7 +164,7 @@ function pg_design_ai_context_view($context)
     $kinds = array();
     $total = 0;
 
-    foreach (array('conversation', 'pages', 'recipes', 'tools') as $kind) {
+    foreach (array('conversation', 'pages', 'recipes', 'tools', 'rules') as $kind) {
         $tokens = max(0, (int) ($context['kinds'][$kind] ?? 0));
         $total += $tokens;
         $kinds[$kind] = min(100, (int) round($tokens * 100 / $window));
@@ -245,8 +248,12 @@ function pg_design_ai_context_step($row, $state)
     $id = (int) $row['id'];
     $work = pg_design_ai_work_read($id);
 
-    if (!isset($state['tools_tokens'])) {
-        $state['tools_tokens'] = function_exists('ws_ai_tools') ? pg_design_ai_context_tokens(ws_ai_tools($row)) : 0;
+    // The tools a step is sent, counted again only when load_tools brought more.
+    $loaded = implode(',', (array) ($state['tools_loaded'] ?? array()));
+
+    if (!isset($state['tools_tokens'], $state['tools_counted']) || ($state['tools_counted'] !== $loaded)) {
+        $state['tools_tokens'] = pg_design_ai_context_tokens(ws_ai_tools_offered($row, $state));
+        $state['tools_counted'] = $loaded;
     }
 
     $window = PG_DESIGN_AI_WINDOW_AI;
