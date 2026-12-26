@@ -182,7 +182,7 @@ if ($spent) {
 }
 
 $answer = array('writes' => array(), 'paused' => array());
-// The step file's own compiling stands in the peak already.
+// The peak so far, not the use: reading the migration file is not the step's
 $before = memory_get_peak_usage();
 foreach (array(1, 2) as $run) {
 	$GLOBALS['fake_writes'] = array();

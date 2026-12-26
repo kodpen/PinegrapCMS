@@ -290,7 +290,7 @@ function test_erp_audit_sentences_with_an_address_are_complete()
 	sort($known);
 	sort($found);
 	pg_assert_same($found, $known, 'the sentences with an address');
-	pg_assert_same(7, count($known), 'and how many they are');
+	pg_assert_same(9, count($known), 'and how many they are');
 
 	$known = array_keys(erp_audit_numbered_account_sentence_keys());
 	$found = array_keys($numbered);

@@ -4539,7 +4539,8 @@ CREATE TABLE `order_items` (
   KEY `calendar_event_id` (`calendar_event_id`),
   KEY `recurrence_number` (`recurrence_number`),
   KEY `offer_action_id` (`offer_action_id`),
-  KEY `idx_saved_for_later` (`saved_for_later`)
+  KEY `idx_saved_for_later` (`saved_for_later`),
+  KEY `idx_preorder_date` (`preorder_date`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 CREATE TABLE `order_packs` (
   `id` int(10) unsigned NOT NULL AUTO_INCREMENT,
@@ -4949,7 +4950,8 @@ CREATE TABLE `page` (
   KEY `idx_seo_score` (`seo_score`),
   KEY `idx_publish_at` (`publish_at`),
   KEY `idx_unpublish_at` (`unpublish_at`),
-  KEY `idx_page_style` (`page_style`)
+  KEY `idx_page_style` (`page_style`),
+  KEY `idx_seo_stale` (`seo_analysis_current`,`page_timestamp`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 CREATE TABLE `page_bundle` (
   `id` int(10) unsigned NOT NULL AUTO_INCREMENT,
@@ -6853,9 +6855,9 @@ CREATE TABLE `visitor_content_hourly` (
   PRIMARY KEY (`id`),
   UNIQUE KEY `uniq_bucket` (`bucket_key`),
   KEY `idx_date_hour` (`stat_date`,`stat_hour`),
-  KEY `idx_date_views` (`stat_date`,`views`),
   KEY `idx_page_date` (`page_id`,`stat_date`),
-  KEY `idx_item_date_views` (`item_type`,`item_id`,`stat_date`,`views`)
+  KEY `idx_item_date_views` (`item_type`,`item_id`,`stat_date`,`views`),
+  KEY `idx_date_content` (`stat_date`,`item_type`,`item_id`,`page_id`,`stat_hour`,`views`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 CREATE TABLE `visitor_report_filters` (
   `id` int(10) unsigned NOT NULL AUTO_INCREMENT,

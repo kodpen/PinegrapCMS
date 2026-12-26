@@ -35,4 +35,4 @@ description: What the average cost becomes when a purchase invoice is cancelled 
 ## What about a purchase returned before this?
 - Nothing is rewritten. Cancel the return and enter it again; the cost goes.
 
-Tests: `tests/erp_purchase_undone_test.php`. Related: docs/memory/erp/erp-stock-moves-and-cost.md, docs/memory/erp/erp-stock-return-cost-rounding.md
+Tests: `tests/erp_purchase_undone_test.php`. Parts of a unit: docs/memory/erp/erp-stock-part-taken-back-cost.md. Related: docs/memory/erp/erp-stock-moves-and-cost.md, docs/memory/erp/erp-stock-return-cost-rounding.md

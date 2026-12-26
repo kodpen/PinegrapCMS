@@ -58,7 +58,7 @@ Panel screens, settings modal, dashboard, panel JavaScript pitfalls.
 - `rich-text-*`: 12 files; start at `rich-text-overview.md`.
 - `settings-card-*`: 8 files.
 - `settings-ecommerce-*`: 9 files; start at `settings-ecommerce.md`.
-- `settings-maintenance-*`: 14 files; start at `settings-maintenance.md`.
+- `settings-maintenance-*`: 15 files; start at `settings-maintenance.md`.
 - `settings-modal-*`: 14 files; start at `settings-modal-overview.md`.
 - `site-log-*`: 6 files.
 - `submitted-form-*`: 29 files; start at `submitted-form-overview.md`.
