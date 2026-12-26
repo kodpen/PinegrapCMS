@@ -97,7 +97,7 @@ function pg_product_feed_columns($format)
     return array(
         'item_id', 'title', 'description', 'url', 'brand', 'seller_name', 'image_url',
         'availability', 'price', 'sale_price', 'additional_image_urls', 'gtin', 'mpn',
-        'condition', 'product_category', 'group_id', 'listing_has_variations', 'variant_dict',
+        'condition', 'product_category', 'color', 'size', 'material', 'gender', 'age_group', 'group_id', 'listing_has_variations', 'variant_dict',
         'is_eligible_search', 'is_eligible_checkout', 'seller_url', 'seller_privacy_policy',
         'seller_tos',
     );
@@ -804,6 +804,10 @@ function pg_product_feed_openai_row($item, $seller, &$reason = null)
     if ($item['category_path'] !== '') {
         $row['product_category'] = $item['category_path'];
     }
+
+    // Free text but for gender and age group, whose words are Google's; the
+    // specification has no pattern.
+    $row += array_intersect_key($item['meanings'] ?? array(), array('color' => true, 'size' => true, 'material' => true, 'gender' => true, 'age_group' => true));
 
     if ($item['group_id'] !== '') {
         $row['group_id'] = $item['group_id'];

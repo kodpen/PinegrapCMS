@@ -276,7 +276,7 @@ function test_office_csv_utf16_is_offered_no_list()
 function test_office_csv_offers_only_what_the_server_reads()
 {
 	$script = '<?php define("PG_TEST_RUNNER", 1); define("TRANSLATION_SOURCE_LANGUAGE", "pl"); error_reporting(E_ALL);'
-		. ' require ' . var_export(PG_FUNCTIONS_DIR . '/functions.php', true) . ';'
+		. ' require ' . var_export(PG_FUNCTIONS_DIR . '/functions.php', true) . '; pg_office_load();'
 		. ' $path = tempnam(sys_get_temp_dir(), "pgcs"); file_put_contents($path, "a;\xF1\n");'
 		. ' $read = pg_office_csv_read($path, "a.csv", array("encoding" => "windows-1253")); unlink($path);'
 		. ' echo json_encode(array(function_exists("iconv"), array_column($read["csv_sets"], "encoding"), $read["csv"]["encoding"], pg_office_csv_other_set("utf-8")["encoding"]));';
@@ -338,7 +338,7 @@ function test_office_csv_doors_offer_the_preview()
 	pg_assert_contains('pg_office_csv_choice($request)', $door, 'and reads it again the chosen way');
 
 	$messages = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/messages.php');
-	pg_assert_contains("'office'   => function_exists('pg_office_preview_kind') && (pg_office_preview_kind(\$row['file_name']) !== '')", $messages, 'its file card offers Preview');
+	pg_assert_contains("'office'   => (pg_office_preview_kind(\$row['file_name']) !== '')", $messages, 'its file card offers Preview');
 
 	pg_assert_same(array('delimiter' => 'tab', 'encoding' => ''), pg_office_csv_choice(array('delimiter' => 'tab', 'edit' => 1)), 'the choice is read from the request');
 	pg_assert_same(array('delimiter' => '', 'encoding' => ''), pg_office_csv_choice(array('delimiter' => array('x'))), 'never an array');

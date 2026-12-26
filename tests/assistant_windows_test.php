@@ -319,7 +319,9 @@ function test_assistant_windows_wired()
 {
 	$source = pg_test_function_source('ws_ai_request_tools');
 
-	pg_assert_same(1, substr_count($source, 'return '), 'one way out');
+	// The made-up site of a model assistant's test has tools of its own.
+	pg_assert_contains("if (ws_ai_test_site(\$row)) {\n        return ws_model_test_tools();", $source);
+	pg_assert_same(2, substr_count($source, 'return '), 'one way out for every real request');
 	pg_assert_contains('return ws_assistant_window_tools($tools, ws_assistant_window_of($row));', $source);
 	pg_assert_contains('/includes/workspace/assistant_windows.php', (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/assistant_permission_needs.php'));
 

@@ -4,7 +4,7 @@ description: The words a customer or a supplier reads for a cancelled receipt or
 ---
 
 ## What does a paper a customer or a supplier reads say of a cancelled movement?
-- A paper a customer reads names a cancelled movement by its document; the reason staff typed stays in the books: "Cancellation of receipt #12 dated …", "Cancellation of payment #12 dated …", "Cheque A-1 bounced", "Cheque A-1 passed on".
+- A paper a customer reads names a cancelled movement by its document; the reason staff typed stays in the books: "Cancellation of receipt PGFR2026000000012 dated …" ("#12" for one without a number), "Cancellation of payment … dated …", "Cheque A-1 bounced", "Cheque A-1 passed on".
 - The words are made when the paper is, in its own language (`erp-document-language.md`), so an old movement reads the same way. Nothing is stored for it.
 - A document that cannot be read any more: "Cancellation of a receipt", "Cancellation of a payment", "Cancellation of an earlier movement".
 - A receipt's own description is written for its reader and stays, also one the bank statement or an order gave it.

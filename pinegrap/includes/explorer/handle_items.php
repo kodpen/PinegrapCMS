@@ -86,6 +86,8 @@ function pg_explorer_new_kind_default($kind)
         return lang('New file') . '.txt';
     }
 
+    pg_office_load();
+
     return pg_office_new_name($kind);
 }
 
@@ -409,6 +411,8 @@ function pg_explorer_handle_create_file($type, $request, $user)
 // the person may add a file to, which the screen then opens for editing.
 function pg_explorer_handle_create_office($type, $request, $user)
 {
+    pg_office_load();
+
     $parent_id = (int) (isset($request['folder_id']) ? $request['folder_id'] : 0);
     $kind = (string) (isset($request['kind']) ? $request['kind'] : '');
 

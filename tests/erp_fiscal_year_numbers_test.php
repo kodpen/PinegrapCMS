@@ -205,11 +205,11 @@ function test_erp_fiscal_year_numbers_every_document_hands_over_its_date()
 
 		foreach ($found[1] as $arguments) {
 			$calls++;
-			pg_assert_same(1, preg_match('/, (?:\$issue_date|\$header\[\'issue_date\'\])$/', $arguments), $file->getFilename() . ' passes the document\'s date: ' . $arguments);
+			pg_assert_same(1, preg_match('/, (?:\$issue_date|\$header\[\'issue_date\'\]|\$date)$/', $arguments), $file->getFilename() . ' passes the document\'s date: ' . $arguments);
 		}
 	}
 
-	pg_assert_same(6, $calls, 'invoice, order invoice, return, delivery note, quote and purchase order');
+	pg_assert_same(7, $calls, 'invoice, order invoice, return, delivery note, quote, purchase order and receipt');
 }
 
 function erp_fiscal_year_numbers_test_state(array $over = array())

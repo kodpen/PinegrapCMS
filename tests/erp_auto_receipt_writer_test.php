@@ -130,7 +130,7 @@ $pdo->exec("CREATE TABLE erp_invoices (id INTEGER, order_id INTEGER, account_id 
 $pdo->exec("CREATE TABLE erp_cash_accounts (id INTEGER, name TEXT, kind TEXT, currency TEXT, is_active INTEGER, sort_order INTEGER DEFAULT 0)");
 $pdo->exec("CREATE TABLE erp_cash_transactions (id INTEGER PRIMARY KEY, cash_account_id INTEGER, account_id INTEGER, order_id INTEGER DEFAULT 0, direction TEXT, doc_type TEXT, doc_id INTEGER DEFAULT 0, amount INTEGER, amount_base INTEGER, currency TEXT, exchange_rate TEXT DEFAULT '1', exchange_rate_date TEXT DEFAULT '', exchange_rate_source TEXT DEFAULT 'base', payment_method TEXT, description TEXT, created_by INTEGER DEFAULT 0)");
 $pdo->exec("CREATE TABLE erp_account_transactions (id INTEGER PRIMARY KEY, doc_type TEXT, doc_id INTEGER, amount INTEGER)");
-$pdo->exec("CREATE TABLE erp_settlements (id INTEGER PRIMARY KEY, invoice_id INTEGER, account_txn_id INTEGER, amount INTEGER, amount_base INTEGER)");
+$pdo->exec("CREATE TABLE erp_settlements (id INTEGER PRIMARY KEY, invoice_id INTEGER, account_txn_id INTEGER, amount INTEGER, amount_base INTEGER, doc_date TEXT, created_at INTEGER)");
 $pdo->exec("INSERT INTO orders (id, order_number, status, type, payment_method, transaction_id, paid_at, order_date, total, contact_id) VALUES (9, '1009', 'complete', 'online', 'Offline Payment', '', 1766000000, 1766000000, 5000, 4)");
 $pdo->exec("INSERT INTO erp_accounts VALUES (40, 4)");
 $pdo->exec("INSERT INTO erp_cash_accounts (id, name, kind, currency, is_active) VALUES (1, 'Bank', 'bank', '', 1), (2, 'Euro bank', 'bank', 'EUR', 1), (3, 'Old', 'bank', 'GBP', 0)");
@@ -184,6 +184,7 @@ foreach (array('erp_order_billable_statuses', 'erp_invoice_for_order', 'erp_orde
 	preg_match('/^function ' . $name . '\(.*?^\}/ms', $bridge, $m);
 	eval($m[0]);
 }
+require_once $pg_dir . '/includes/fn/erp_settled.php';
 // The module's own files are read without what they load at their head.
 foreach (array('auto_receipts.php', 'auto_receipt_writer.php', 'auto_receipt_back.php') as $file) {
 	eval('?>' . preg_replace('/^\s*require_once\(.*?\);$/m', '', file_get_contents($pg_dir . '/includes/erp/' . $file)));

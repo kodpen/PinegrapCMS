@@ -25,6 +25,7 @@ if (!defined('PG_ERP_ENTRY')) {
 }
 
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/base_move_erp.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/erp/receipt_numbers.php');
 
 /**
  * Run a statement without ending the request when it fails.
@@ -442,7 +443,8 @@ function erp_account_statement($account_id, $from = '', $to = '')
           AND IF(i.doc_type = 'return', p.supplier_invoice_no, i.supplier_invoice_no) <> ''") as $invoice) {
         $numbers[(int) $invoice['id']] = (string) $invoice['supplier_invoice_no'];
     }
-    $rows = erp_statement_money_words(erp_statement_supplier_numbers($rows, $numbers));
+    $rows = erp_statement_supplier_numbers($rows, $numbers);
+    $rows = erp_statement_money_words(erp_statement_receipt_numbers($rows, erp_receipt_numbers_of_account($account_id)));
 
     $running = $opening;
     foreach ($rows as $index => $row) {

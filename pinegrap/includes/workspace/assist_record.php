@@ -45,6 +45,7 @@ function ws_assist_record_tile($kind, $values)
         'edited'      => array('bi-pencil-square', 'amber'),
         'refused'     => array('bi-shield-x', 'rose'),
         'question'    => array('bi-question-lg', 'violet'),
+        'answered'    => array('bi-reply', ''),
         'waiting'     => array('bi-hourglass-split', ''),
         'queued'      => array('bi-hourglass', ''),
         'decided'     => array('bi-x-lg', ''),
@@ -218,6 +219,19 @@ function ws_assist_record_sentence($line, $context)
 
         case 'question':
             return array('text' => lang('Question asked'), 'detail' => array($title($values['record_type'] ?? '', $values['record_id'] ?? 0)));
+
+        case 'answered':
+            $name = (string) (($context['names'] ?? array())[(int) ($values['by'] ?? 0)] ?? '');
+            $detail[] = $title($values['record_type'] ?? '', $values['record_id'] ?? 0);
+
+            if ($name !== '') {
+                $detail[] = $name;
+            }
+
+            // An erasure of personal data takes the question away with the
+            // record's words (_pg_privacy_erase_apply_ws_assist_items()).
+            return array('text' => !empty($values['erased']) ? lang('Question closed by a personal data erasure')
+                : (!empty($values['leave']) ? lang('Question left') : lang('Question answered')), 'detail' => $detail);
 
         case 'queued':
             return array('text' => lang('Queued behind the job before it'), 'detail' => array());
@@ -861,7 +875,7 @@ function ws_assist_record_reader($viewer, $job, $edit)
             }
         }
 
-        if (in_array((string) $line['kind'], array('stopped', 'undone', 'approved', 'declined', 'edited', 'rule_added', 'looked'), true) && ((int) ($line['values']['by'] ?? 0) > 0)) {
+        if (in_array((string) $line['kind'], array('stopped', 'undone', 'approved', 'declined', 'edited', 'answered', 'rule_added', 'looked'), true) && ((int) ($line['values']['by'] ?? 0) > 0)) {
             $names[(int) $line['values']['by']] = ws_person_name((int) $line['values']['by']);
         }
     }
