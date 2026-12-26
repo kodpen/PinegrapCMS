@@ -4907,16 +4907,20 @@ function pg_image_editor_canvas_keep($file_id, $doc, $user_id, $source = 'new', 
  * The canvas document a file was drawn from, while the file still holds
  * those pixels (not changed outside since); null for any other picture.
  *
- * @param int $file_id
+ * @param int         $file_id
+ * @param string|null $stored  the file's name as stored, '' when it is gone; null reads it
  * @return object|null decoded as objects
  */
-function pg_image_editor_canvas_open_doc($file_id)
+function pg_image_editor_canvas_open_doc($file_id, $stored = null)
 {
     if (!pg_file_versions_ready()) {
         return null;
     }
 
-    $stored = (string) db_value("SELECT name FROM files WHERE id = '" . (int) $file_id . "'");
+    if ($stored === null) {
+        $stored = (string) db_value("SELECT name FROM files WHERE id = '" . (int) $file_id . "'");
+    }
+
     $newest = ($stored !== '') ? pg_file_versions_newest((int) $file_id) : null;
 
     if (!$newest || ((string) $newest['doc_json'] === '') || !pg_file_versions_matches_file($newest, FILE_DIRECTORY_PATH . '/' . basename($stored))) {
