@@ -1000,8 +1000,9 @@ function erp_profitability_orders_sold_lines($lines)
         return $lines;
     }
 
-    $orders = erp_order_profit_with_returns(erp_order_profit_with_unsent(db_items("SELECT id, refunded_amount, erp_invoice_id" . pg_order_card_rate_select_sql() . " FROM orders
-        WHERE id IN (" . implode(',', $ids) . ") AND (refunded_amount > 0 OR erp_invoice_id > 0)")));
+    $orders = erp_order_profit_with_returns(erp_order_profit_with_unsent(db_items("SELECT id, refunded_amount, erp_invoice_id"
+        . (pg_schema_has('orders', 'follows_kind') ? ', follows_kind' : '') . pg_order_card_rate_select_sql() . " FROM orders
+        WHERE id IN (" . implode(',', $ids) . ") AND (refunded_amount > 0 OR erp_invoice_id > 0 OR " . erp_order_sent_again_sql('orders') . ")")));
     $returns = erp_order_profit_returns_read($orders, $lines);
 
     foreach ($orders as $order) {

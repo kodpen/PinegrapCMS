@@ -93,6 +93,15 @@ if (function_exists('erp_profit_report')) {
             'bi-box-arrow-down', 'erp_profit.php?range=month&month=' . substr($month_from, 0, 7), '', 'gray');
     }
 
+    // Goods sent again at no price, below zero when more of them came back.
+    $month_sent_again = (int) $month_report['totals']['goods_sent_again'];
+
+    if ($month_sent_again !== 0) {
+        $cards_month[] = $card(lang('Goods sent again this month'), erp_money_out($month_sent_again),
+            ($month_sent_again > 0) ? lang('Already off the profit') : lang('More came back than was sent'),
+            'bi-arrow-repeat', 'erp_profit.php?range=month&month=' . substr($month_from, 0, 7), '', 'gray');
+    }
+
     if (erp_expenses_ready()) {
         $month_expenses = $month_report['expenses']['total'];
         $expenses_open = erp_expense_unpaid_summary();

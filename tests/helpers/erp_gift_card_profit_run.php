@@ -7,7 +7,8 @@
  * tables they read, in a PHP of its own so its stubs meet no other test's
  * functions. Prints one JSON object for tests/erp_profit_gift_card_test.php,
  * tests/erp_profit_exchange_difference_test.php,
- * tests/erp_profit_goods_lost_test.php, tests/erp_profit_unsent_units_test.php
+ * tests/erp_profit_goods_lost_test.php, tests/erp_profit_unsent_units_test.php,
+ * tests/erp_profit_goods_sent_again_test.php
  * and tests/erp_on_behalf_reports_test.php.
  *
  * @author      Erdal Güral (Kodpen)
@@ -100,6 +101,17 @@ if (isset($shop['marked'])) {
     $tables['erp_expenses'] = 'id INTEGER PRIMARY KEY, category_id INTEGER DEFAULT 1, status DEFAULT \'paid\', expense_date, due_date DEFAULT \'0000-00-00\','
         . ' cash_account_id INTEGER DEFAULT 0, account_id INTEGER DEFAULT 0, document_no DEFAULT \'\', currency DEFAULT \'TRY\', supplier DEFAULT \'\', supplier_tax_number DEFAULT \'\','
         . ' description DEFAULT \'\', tax_deductible INTEGER DEFAULT 1, tax_rate REAL DEFAULT 0, net_base INTEGER, tax_base INTEGER DEFAULT 0, total_base INTEGER, on_behalf INTEGER DEFAULT 0';
+}
+
+// A site that can send the goods of an order again, with sets and the units
+// each line took from the stock.
+if (isset($shop['sent_again'])) {
+    $tables['orders'] .= ', follows_order_id INTEGER DEFAULT 0, follows_kind DEFAULT \'\'';
+    $tables['order_items'] .= ', stock_taken INTEGER DEFAULT NULL, stock_returned INTEGER DEFAULT NULL';
+    $tables['order_item_components'] = 'id INTEGER PRIMARY KEY, order_id INTEGER, order_item_id INTEGER, product_id INTEGER, quantity INTEGER DEFAULT 1, unit_cost DEFAULT NULL,'
+        . ' stock_taken INTEGER DEFAULT NULL, stock_returned INTEGER DEFAULT NULL';
+    $tables['product_bundle_items'] = 'id INTEGER PRIMARY KEY, bundle_id INTEGER, product_id INTEGER, quantity INTEGER DEFAULT 1, sort_order INTEGER DEFAULT 0';
+    $tables['order_return_item_parts'] = 'id INTEGER PRIMARY KEY, return_id INTEGER, return_item_id INTEGER, product_id INTEGER, quantity INTEGER, kept_quantity INTEGER DEFAULT 0, fit_quantity INTEGER DEFAULT NULL';
 }
 
 foreach ($tables as $name => $columns) {
@@ -216,17 +228,21 @@ if (isset($shop['from'])) {
 if (isset($shop['lost'])) {
     foreach (array('invoices' => false, 'all' => true) as $name => $orders) {
         $report = erp_profit_report($shop['lost'][0], $shop['lost'][1], array('orders' => $orders));
-        $out['lost'][$name] = array('totals' => $report['totals'], 'months' => $report['months'], 'parts' => $report['goods_lost'], 'uncosted' => $report['uncosted_lines']);
+        $out['lost'][$name] = array('totals' => $report['totals'], 'months' => $report['months'], 'parts' => $report['goods_lost'], 'uncosted' => $report['uncosted_lines'],
+            'sent' => $report['goods_sent_again'] ?? null, 'orders' => $report['orders'], 'products' => array_column($report['products'], 'cost', 'product_id'));
     }
 
-    $path = tempnam(sys_get_temp_dir(), 'pgt');
-    erp_profit_workbook($report, $path);
-    $zip = new ZipArchive();
-    $zip->open($path);
-    $out['workbook'] = (string) $zip->getFromName('xl/worksheets/sheet1.xml') . (string) $zip->getFromName('xl/sharedStrings.xml');
-    $out['workbook_months'] = (string) $zip->getFromName('xl/worksheets/sheet2.xml');
-    $zip->close();
-    unlink($path);
+    // The workbook of a shop with gift cards loads the whole module.
+    if (!array_filter(array_column($shop['products'] ?? array(), 'gift_card'))) {
+        $path = tempnam(sys_get_temp_dir(), 'pgt');
+        erp_profit_workbook($report, $path);
+        $zip = new ZipArchive();
+        $zip->open($path);
+        $out['workbook'] = (string) $zip->getFromName('xl/worksheets/sheet1.xml') . (string) $zip->getFromName('xl/sharedStrings.xml');
+        $out['workbook_months'] = (string) $zip->getFromName('xl/worksheets/sheet2.xml');
+        $zip->close();
+        unlink($path);
+    }
 
     $out['returns_screen'] = pg_return_goods_figures(strtotime($shop['lost'][0] . ' 00:00:00'), true, '', strtotime($shop['lost'][1] . ' 23:59:59'))['lost'];
     $out['api'] = erp_api_profit_report_present($report, 50);
