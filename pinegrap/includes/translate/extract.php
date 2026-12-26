@@ -941,7 +941,8 @@ function pg_tr_extract_all($deadline = 0, $from = 0)
  * among the translatable pages (deleted, in the recycle bin, no longer of a
  * visual design) - its body, its title and description, its references -
  * those of a shared component or a menu no page references, and those of a
- * calendar event that is over (pg_tr_calendar_events_prune()). They kept
+ * calendar event that is over (pg_tr_calendar_events_prune()) or of a deleted
+ * product's pictures (pg_tr_product_pictures_prune()). They kept
  * the texts in the site's counts and among the pending texts sent to the
  * engines. The strings and their translations stay, as source texts always
  * do: a page restored from the bin has its texts back, translations and all,
@@ -984,7 +985,7 @@ function pg_tr_uses_prune($page_ids)
         }
     }
 
-    return $removed + pg_tr_calendar_events_prune($page_ids);
+    return $removed + pg_tr_product_pictures_prune() + pg_tr_calendar_events_prune($page_ids);
 }
 
 /**

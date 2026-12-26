@@ -101,6 +101,7 @@ function ws_ai_store_kinds()
             'tag'        => '',
             'scope'      => $scopes['return']['read'],
             'table'      => 'order_returns',
+            'hangs'      => array('order' => 'order_id'),
             'actions'    => array('update'),
             'names'      => array(),
             'fields'     => array(

@@ -157,6 +157,33 @@ function ws_change_agent_key($agent)
 }
 
 /**
+ * The changes of a body one by one, the steps of a chain among them, each
+ * under the name a refusal gives it. Pure.
+ *
+ * @param mixed $changes the changes, as sent
+ * @return array changes[0], chain[1]... => the change
+ */
+function ws_proposal_changes_flat($changes)
+{
+    $out = array();
+
+    foreach (is_array($changes) ? array_values($changes) : array() as $index => $change) {
+        if (!is_array($change) || !isset($change['chain'])) {
+            $out['changes[' . $index . ']'] = $change;
+            continue;
+        }
+
+        foreach (is_array($change['chain']) ? array_values($change['chain']) : array() as $step => $one) {
+            // A second chain is refused, and its steps are checked before that.
+            $at = 'chain[' . $step . ']';
+            $out[isset($out[$at]) ? 'changes[' . $index . '].' . $at : $at] = $one;
+        }
+    }
+
+    return $out;
+}
+
+/**
  * The read scopes the kinds of record these changes name are read with
  * elsewhere in the API (ws_change_own_scope()): a proposal answers with what
  * the record holds now, so a caller must be able to read the kind it
@@ -174,7 +201,7 @@ function ws_proposal_scopes($changes, $types)
 {
     $out = array();
 
-    foreach (is_array($changes) ? $changes : array() as $change) {
+    foreach (ws_proposal_changes_flat($changes) as $change) {
         $type = is_array($change) ? (string) ($change['type'] ?? '') : '';
 
         if (isset($types[$type])) {
@@ -212,6 +239,11 @@ function ws_proposal_closed_change($changes, $types)
 {
     foreach (is_array($changes) ? array_values($changes) : array() as $index => $change) {
         $type = is_array($change) ? (string) ($change['type'] ?? '') : '';
+
+        // A chain is closed when one of its steps is.
+        if (is_array($change) && isset($change['chain']) && (ws_proposal_closed_change($change['chain'], $types) >= 0)) {
+            return $index;
+        }
 
         if (isset($types[$type]) && (((string) $types[$type]['tag'] === 'user_account') || in_array($type, array('setting', 'own_status', 'own_quiet_hours', 'own_plan'), true))) {
             return $index;
