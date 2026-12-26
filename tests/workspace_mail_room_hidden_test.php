@@ -187,7 +187,6 @@ function workspace_mail_room_hidden_test_readers()
 		// a parent ws_channels_for() lists (ws_notice_thread_rows()).
 		'includes/workspace/notice_places.php::ws_notice_apply'            => array('id'),
 		'includes/workspace/refs.php::ws_ref_search'                       => array('hidden'),
-		'includes/workspace/refs.php::ws_refs_resolve'                     => array('id'),
 		'includes/workspace/scheduled.php::ws_scheduled_execute'           => array('id'),
 		'includes/workspace/scheduled.php::ws_scheduled_fill'              => array('id'),
 		'includes/workspace/scheduled.php::ws_scheduled_lead'              => array('key:contact_id'),
