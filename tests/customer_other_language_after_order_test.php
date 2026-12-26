@@ -148,7 +148,7 @@ function test_customer_other_language_invoice_mail()
 	pg_assert_contains('pg_order_mail_lang($invoice, $build)', pg_test_function_source('erp_mail_invoice_lang'));
 	pg_assert_contains('LEFT JOIN orders o ON o.id = i.order_id', pg_test_function_source('erp_mail_invoice'));
 	customer_other_language_test_order('erp_mail_invoice_defaults', array('erp_mail_invoice_lang(', 'erp_mail_invoice_kind(', 'erp_mail_default_message('), 'the subject and the text');
-	customer_other_language_test_order('erp_mail_invoice_send', array('erp_mail_invoice_attachment(', 'erp_mail_invoice_lang(', 'erp_mail_invoice_html(', 'email(array('), 'the document outside, the figures inside');
+	customer_other_language_test_order('erp_mail_invoice_send', array('erp_mail_invoice_attachments(', 'erp_mail_invoice_lang(', 'erp_mail_invoice_html(', 'email(array('), 'the document outside, the figures inside');
 }
 
 // A subscription the payment service ended is told by the job, which has no

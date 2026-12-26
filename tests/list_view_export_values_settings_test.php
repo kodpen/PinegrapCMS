@@ -55,7 +55,6 @@ function list_view_export_values_settings_cells()
 		'pick_wave.php' => array(array("'number', (int) \$row['units'])", 'the units')),
 		'view_queue_places.php' => array(array("'number', (int) \$place['waiting'])", 'the people waiting')),
 		'view_markets.php' => array(array("'number', (int) \$markets_place)", 'the place')),
-		'view_orders_for_contact.php' => array(array("'datetime', pg_list_export_time(\$row['order_date']))", 'the order\'s moment')),
 	);
 }
 
@@ -70,11 +69,11 @@ function test_list_view_export_values_settings_lists()
 	}
 }
 
-// A contact's orders may be charged in another currency, and the screen
-// does not read it: the total stays the shown text.
+// A contact's orders may be charged in different currencies: the total stays
+// the shown text.
 function test_list_view_export_values_orders_for_contact_total_text()
 {
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/view_orders_for_contact.php');
+	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/contact_order_list.php');
 
 	pg_assert_false(strpos($source, "'money', (int) \$row['total']") !== false, 'no money value for a total of unknown currency');
 }

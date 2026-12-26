@@ -33,15 +33,18 @@ require_once(__DIR__ . '/sqlite.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_attributes.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_attribute_several.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_several_options.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_pictures_write.php');
+require_once(__DIR__ . '/function_text.php');
+eval(pg_test_function_text('includes/fn/ecommerce.php', 'pg_product_more_images'));
 
 $pg_shop = pg_test_sqlite();
-$pg_shop->exec("CREATE TABLE products (id INTEGER PRIMARY KEY, image_name TEXT);
-	CREATE TABLE products_images_xref (product INT, file_name TEXT);
+$pg_shop->exec("CREATE TABLE products (id INTEGER PRIMARY KEY, image_name TEXT, image_alt TEXT DEFAULT '');
+	CREATE TABLE products_images_xref (id INTEGER PRIMARY KEY, product INT, file_name TEXT, sort_order INT DEFAULT 0, alt TEXT DEFAULT '');
 	CREATE TABLE product_attributes (id INTEGER PRIMARY KEY, name TEXT, label TEXT, several INT DEFAULT 0, kind TEXT DEFAULT 'text', role TEXT DEFAULT 'choice', meaning TEXT DEFAULT '', unit TEXT DEFAULT '', view_list TEXT DEFAULT 'switch', view_product INT DEFAULT 1);
 	CREATE TABLE product_attribute_options (id INTEGER PRIMARY KEY, product_attribute_id INT, label TEXT, sort_order INT);
 	CREATE TABLE products_attributes_xref (product_id INT, attribute_id INT, option_id INT, sort_order INT, image_name TEXT DEFAULT '');
-	INSERT INTO products VALUES (5, 'front.jpg');
-	INSERT INTO products_images_xref VALUES (5, 'lit.jpg'), (5, 'dark.jpg');
+	INSERT INTO products (id, image_name) VALUES (5, 'front.jpg');
+	INSERT INTO products_images_xref (product, file_name) VALUES (5, 'lit.jpg'), (5, 'dark.jpg');
 	INSERT INTO product_attributes (id, name, label, role) VALUES (1, 'Color', '', 'choice'), (7, 'Light', '', 'view');
 	INSERT INTO product_attribute_options VALUES (10, 1, 'Red', 1), (11, 1, 'Blue', 2), (71, 7, 'Lit', 1), (72, 7, 'Unlit', 2);
 	INSERT INTO products_attributes_xref VALUES (5, 1, 10, 1, ''), (5, 7, 71, 2, 'lit.jpg')");
@@ -53,6 +56,7 @@ function pg_schema_has() { return true; }
 function lang($text) { return is_array($text) ? $text['string'] : $text; }
 function e($value) { return str_replace("'", "''", (string) $value); }
 function db_items($sql) { global $pg_shop, $pg_reads; $pg_reads++; return $pg_shop->query($sql)->fetchAll(PDO::FETCH_ASSOC); }
+function db_page_items($sql) { return db_items($sql); }
 function db_values($sql) { return array_map('current', db_items($sql)); }
 function db_value($sql) { return preg_match('/GET_LOCK|RELEASE_LOCK/', $sql) ? 1 : (string) current(db_values($sql)); }
 function db($sql) { global $pg_shop, $pg_writes; $pg_writes++; return $pg_shop->exec(str_replace(' LIMIT 1', '', $sql)); }

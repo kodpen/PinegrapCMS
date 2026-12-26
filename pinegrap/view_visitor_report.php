@@ -822,13 +822,15 @@ if (!$_POST) {
         $sql_order_by = 'ORDER BY ' . implode(', ', $aliases);
     }
 
-    $query =
-        "SELECT
+    $from_visits = "FROM visitors $sql_text_joins $where";
+    $by_date = pg_visitor_report_date_groups_sql($group_expressions, $summary_groupings, $sql_totals, $from_visits, $site_time_from, $site_time_to);
+
+    $query = ($by_date !== '')
+        ? "$by_date $sql_group_by $sql_order_by"
+        : "SELECT
             $sql_group_select
             $sql_totals
-        FROM visitors
-        $sql_text_joins
-        $where
+        $from_visits
         $sql_group_by
         $sql_order_by";
     $result = mysqli_query(db::$con, $query) or output_error('Query failed.');
@@ -838,6 +840,9 @@ if (!$_POST) {
     while ($row = mysqli_fetch_assoc($result)) {
         $group_rows[] = $row;
     }
+
+    // Every visit the filter leaves is in one of the groups read above.
+    $raw_count = (int) array_sum(array_column($group_rows, 'row_count'));
 
     // The summarized days join the raw groups in the order the query would
     // have given them.
@@ -1078,7 +1083,7 @@ if (!$_POST) {
 
     if ($detail_on) {
 
-        $detail_total = (int) db_value("SELECT COUNT(*) FROM visitors $sql_text_joins $where");
+        $detail_total = $raw_count;
 
         // A page past the last one (a link kept after the range shrank)
         // shows the last page instead of an empty list.

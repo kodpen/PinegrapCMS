@@ -289,6 +289,8 @@ function pg_design_ai_card_change_only($card)
  */
 function pg_design_ai_picture_open($user, $file_id)
 {
+    pg_picture_load();
+
     $name = (string) db_value("SELECT name FROM files WHERE id = '" . (int) $file_id . "'");
     $newest = (($name !== '') && pg_file_versions_ready()) ? pg_file_versions_newest((int) $file_id) : null;
 
