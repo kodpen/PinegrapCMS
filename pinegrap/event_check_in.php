@@ -19,6 +19,7 @@ include('init.php');
 
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/event_check_in.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/event_check_in_member.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/event_ticket_move_html.php');
 
 $request = (isset($_POST['request']) && is_string($_POST['request'])) ? $_POST['request'] : '';
 
@@ -305,6 +306,7 @@ $texts = array(
     'more'        => lang('Load more'),
     'check_in'    => lang('Check in'),
     'undo'        => lang('Undo check-in'),
+    'move'        => lang('Move to another date'),
     'undone'      => lang('Not checked in'),
     'entry_in'    => lang('{var:1} of {var:2} checked in'),
 );
@@ -397,6 +399,7 @@ pg_page_shell(array(
         ' . $body . '
     </div>
 </main>
+' . pg_event_ticket_move_dialog() . '
 ' . pg_qr_scan_script() . '
 <script src="' . OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/assets/js/event_check_in.js?v=' . @filemtime(PG_FUNCTIONS_DIR . '/assets/js/event_check_in.js') . '"></script>
 ' .

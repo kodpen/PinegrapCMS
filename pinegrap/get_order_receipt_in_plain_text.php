@@ -63,6 +63,7 @@ function get_order_receipt_in_plain_text_content($order_id)
     // The member number under a membership's line and a subscription that
     // will not renew.
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_receipt_notes.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/withdrawal_links.php');
     $receipt_notes = pg_order_receipt_notes($order_id);
 
     // A text that may hold HTML, as the e-mail prints it. A rich text (a
@@ -1142,6 +1143,7 @@ function get_order_receipt_in_plain_text_content($order_id)
         $output_applied_gift_cards .
         $output_payment_information .
         $output_auto_registration .
-        (($receipt_notes['return_shipping'] !== '') ? "\n\n" . $receipt_notes['return_shipping'] : '');
+        (($receipt_notes['return_shipping'] !== '') ? "\n\n" . $receipt_notes['return_shipping'] : '') .
+        (($receipt_notes['withdrawal_url'] !== '') ? "\n\n" . pg_withdrawal_mail_line($receipt_notes['withdrawal_url'], 'plain_text') : '');
 }
 ?>

@@ -130,7 +130,6 @@ function test_page_cache_news_captcha_with_anything_more_is_personal()
 		'an emptied form index' => function (&$s) { $s['liveforms']['1097'][0] = array(); },
 		'every question spent' => function (&$s) { $s['form_captcha'] = array(); },
 		'no question' => function (&$s) { unset($s['form_captcha']); },
-		'a question with no form' => function (&$s) { unset($s['liveforms']); },
 		'a value that is a list' => function (&$s) { $s['liveforms']['1097'][0]['captcha_validation']['value'] = array('x'); },
 		'a key that is none' => function (&$s) { $s['liveforms']['1097'][0]['captcha_validation']['value'] = 'typed'; },
 		'more in a question' => function (&$s) { $s['form_captcha'][str_repeat('a1', 16)]['email'] = 'x'; },

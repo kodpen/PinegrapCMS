@@ -604,6 +604,13 @@ function pg_reservation_spots_write($event_id, $date, $mode, $quantity, $initial
         if (($mode === 'take') || (($mode === 'retake') && $plan['changed'])) {
             pg_order_places_taken_record($order_item_id, pg_reservation_spots_taken($had, $quantity) + (($mode === 'retake') ? max(0, (int) $refunded) : 0));
         }
+
+        // A date that is full now, or has a place again, says so on pages
+        // the page cache keeps.
+        if ($plan['changed']) {
+            require_once(PG_FUNCTIONS_DIR . '/includes/fn/page_cache_sale.php');
+            pg_page_cache_places_written($event_id, $date, $had);
+        }
     }
 
     if ($locked) {

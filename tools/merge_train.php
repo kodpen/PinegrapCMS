@@ -976,7 +976,7 @@ function merge_train_wait_settings(array $arguments)
 }
 
 // The test runner loads this file for the functions above.
-if (defined('PG_TEST_RUNNER')) {
+if (defined('PG_TEST_RUNNER') || (realpath($_SERVER['SCRIPT_FILENAME']) !== __FILE__)) {
 	return;
 }
 

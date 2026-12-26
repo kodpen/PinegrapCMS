@@ -1271,12 +1271,15 @@ function pg_return_repeat_of($recent, $reason, $note, $requested, $now, $pieces 
  * counts. One query for an order without a statement, as its rows are asked
  * for in the same one.
  *
- * @param int $order_id
+ * @param int   $order_id
+ * @param array $withdrawn set to the lines (order item id => true) a statement
+ *                         holds pieces of and no return does
  * @return array order item id => quantity
  */
-function pg_return_held($order_id)
+function pg_return_held($order_id, &$withdrawn = array())
 {
     $held = array();
+    $withdrawn = array();
     $stated = pg_schema_has('order_withdrawals') && pg_schema_has('order_returns', 'withdrawal_id');
 
     $rows = db_items(
@@ -1293,17 +1296,21 @@ function pg_return_held($order_id)
         UNION ALL
         SELECT 'stated', 0, 0, 0, 0, 0 FROM order_withdrawals WHERE order_withdrawals.order_id = '" . (int) $order_id . "'" : ""));
 
-    if (in_array('stated', array_column((array) $rows, 'status'), true)) {
-        require_once(PG_FUNCTIONS_DIR . '/includes/fn/withdrawals.php');
-
-        return pg_withdrawal_taken_of_order($order_id, false);
-    }
+    $has_statement = in_array('stated', array_column((array) $rows, 'status'), true);
 
     foreach ($rows as $row) {
-        if (pg_return_holds_goods($row)) {
+        if (($row['status'] !== 'stated') && pg_return_holds_goods($row)) {
             $item_id = (int) $row['order_item_id'];
             $held[$item_id] = (isset($held[$item_id]) ? $held[$item_id] : 0) + (int) $row['quantity'];
         }
+    }
+
+    if ($has_statement) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/withdrawals.php');
+        $taken = pg_withdrawal_taken_of_order($order_id, false);
+        $withdrawn = array_fill_keys(array_keys(array_diff_key(array_filter($taken), array_filter($held))), true);
+
+        return $taken;
     }
 
     return $held;
@@ -1451,7 +1458,7 @@ function pg_return_order_lines($order_id, $ship_to_id = 0, $staff = false)
             " . (($ship_to_id > 0) ? "AND (order_items.ship_to_id = '" . $ship_to_id . "')" : "") . "
         ORDER BY order_items.id");
 
-    $held = pg_return_held($order_id);
+    $held = pg_return_held($order_id, $withdrawn);
     $lines = array();
 
     $shipping_on = defined('ECOMMERCE_SHIPPING') && (ECOMMERCE_SHIPPING == true);
@@ -1476,6 +1483,7 @@ function pg_return_order_lines($order_id, $ship_to_id = 0, $staff = false)
             'price'            => (int) $row['price'],
             'shipped_quantity' => (int) $row['shipped_quantity'],
             'held'             => $line_held,
+            'withdrawn'        => isset($withdrawn[$id]),
             'gift_card'        => $gift_card,
             'returnable'       => pg_return_returnable($row['quantity'], $line_held, $gift_card),
         );
@@ -5575,8 +5583,8 @@ function pg_return_refund_estimate_whole($lines, $quantities, $discount, $step, 
  *
  * @param int  $order_id
  * @param int  $return_id  the return left out, 0 for none
- * @param bool $paid       only the returns that paid money: one marked
- *                         refunded with 0 was paid back on the order screen,
+ * @param bool $paid       only the returns that paid money or an exchange
+ *                         order: another marked refunded with 0 was paid back on the order screen,
  *                         which keeps its own note of the lines
  * @return array order item id => quantity
  */
@@ -5588,13 +5596,15 @@ function pg_return_refunded_quantities($order_id, $return_id, $paid = false)
         return $given;
     }
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_follow_counts.php');
+
     foreach ((array) db_items(
         "SELECT order_return_items.order_item_id, SUM(order_return_items.quantity) AS quantity
         FROM order_returns
         JOIN order_return_items ON order_return_items.return_id = order_returns.id
         WHERE (order_returns.order_id = '" . (int) $order_id . "')
             AND (order_returns.id != '" . (int) $return_id . "')
-            AND (order_returns.refunded_at > 0)" . ($paid ? " AND (order_returns.refund_amount > 0)" : "") . "
+            AND (order_returns.refunded_at > 0)" . ($paid ? " AND NOT " . pg_return_only_recorded_sql() : "") . "
         GROUP BY order_return_items.order_item_id") as $row) {
         $given[(int) $row['order_item_id']] = (int) $row['quantity'];
     }

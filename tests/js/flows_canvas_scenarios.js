@@ -1544,7 +1544,7 @@ module.exports = [
             h.same('it asks first, naming the version', dialog.text, h.t('fl_publish_ask', 1));
             await h.until('published', () => h.store.callsOf('ws_flow_publish').length === 1, 3000);
             await h.settle();
-            h.same('on the draft the screen shows', h.store.callsOf('ws_flow_publish')[0].data, { flow_id: 7, draft_rev: 4 });
+            h.same('on the draft the screen shows', h.store.callsOf('ws_flow_publish')[0].data, { flow_id: 7, draft_rev: 4, web_address: '' });
             await h.waitFor('the toolbar says so', (harness, text) => harness.state().status === text, 3000, h.t('fl_status_live', 1));
             await h.waitFor('a toast says so', (harness, text) => harness.toasts.some((toast) => toast.text === text), 3000, h.t('fl_published', 1));
             h.ok('nothing left to publish', (await h.state()).publish.disabled);
