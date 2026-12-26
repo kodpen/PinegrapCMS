@@ -1069,6 +1069,9 @@ function ws_talk_extras($viewer, $rows, $changes, $lines)
     // The screens the reader may open, read only when an answer links into
     // the panel (assistant_talk_screens.php).
     $full = ws_talk_screens_base();
+    // The records of what was decided a moment ago, for the open screens.
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_open_records.php');
+    $written = ws_change_open_records_of($changes ? array_merge(...array_map('array_values', array_values($changes))) : array());
     $path = (string) (parse_url($full, PHP_URL_PATH) ?: '/');
     $mine = null;
 
@@ -1094,6 +1097,7 @@ function ws_talk_extras($viewer, $rows, $changes, $lines)
             $cards[] = ws_talk_change_card($change, (string) ($icons[(string) ($change['type'] ?? '')] ?? ''));
         }
 
+        $cards = ws_change_cards_open_records($cards, $written);
         $cards = ws_talk_cards_refused(ws_talk_cards_asks($cards, $asks), $leaves[$id]['refused'] ?? array());
 
         $cards = array_merge($cards, (array) ($design_cards[$id] ?? array()));
@@ -1290,6 +1294,9 @@ function ws_talk_answer_cards($viewer, $message_id)
     // the leave, as ws_talk_extras() draws them: the screen redraws the
     // cards a decision sends back.
     $entry = ws_talk_answer_leave($viewer, (int) $message_id);
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_open_records.php');
+    $cards = ws_change_cards_open_records($cards, ws_change_open_records_of($changes));
 
     return ws_talk_cards_refused(ws_talk_cards_asks($cards, (array) ($entry['asks'] ?? array())), (array) ($entry['refused'] ?? array()));
 }

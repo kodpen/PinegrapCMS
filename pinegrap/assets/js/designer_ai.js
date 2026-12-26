@@ -3016,6 +3016,9 @@
             var item = req.records;
             var after = data.card;
 
+            // A list or form open in another tab shows it as well.
+            window.pgAssistantCards.told(item.cards, data.cards || (after ? [after] : []));
+
             if (data.cards) {
                 // A page's card is drawn by the request, not here.
                 item.cards = data.cards.filter(function (one) { return String(one.id).indexOf('design:') !== 0; });

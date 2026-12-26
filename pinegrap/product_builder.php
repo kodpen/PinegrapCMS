@@ -4550,6 +4550,7 @@ function pg_pb_render_head($product_id, $recycled, $has_form)
     ));
 
     return pg_record_head(array(
+        'part' => true,
         'id' => 'pg_pb_head_title',
         'title' => (trim((string) $row['short_description']) !== '') ? (string) $row['short_description'] : $sku,
         'pills' => pg_product_insights_head_pills($row),
@@ -4561,7 +4562,7 @@ function pg_pb_render_head($product_id, $recycled, $has_form)
             '<span class="pg-tabular">' . pg_format_money(((int) $row['price']) / 100, BASE_CURRENCY_SYMBOL) . '</span>',
             h((string) $group),
             ((int) $row['timestamp'] > 0)
-                ? h(lang(array('string' => 'last changed {var:1}', 'vars' => array(get_relative_time(array('timestamp' => (int) $row['timestamp'], 'format' => 'plain_text', 'mid_sentence' => true))))))
+                ? '<span data-pg-records-time>' . h(lang(array('string' => 'last changed {var:1}', 'vars' => array(get_relative_time(array('timestamp' => (int) $row['timestamp'], 'format' => 'plain_text', 'mid_sentence' => true)))))) . '</span>'
                 : '',
         ),
         'actions' => $toolbar,
@@ -6754,7 +6755,7 @@ function pg_pb_render_product_screen($values = array(), $context = array())
         </div>
     </div>
 
-    <form name="form" id="pg_pb_form" action="' . (($pg_mode === 'edit') ? 'edit_product.php' : 'add_product.php') . '" method="post">
+    <form name="form" id="pg_pb_form" action="' . (($pg_mode === 'edit') ? 'edit_product.php' : 'add_product.php') . '" method="post"' . (($pg_mode === 'edit') ? pg_record_form_attributes('product', $pg_product_id) : '') . '>
     ' . (($pg_mode === 'edit') ? '<input type="hidden" name="id" value="' . h($pg_product_id) . '" />' : '') . '
         ' . get_token_field() . '
         <!-- A save is a fresh request with no query string on it, so where the

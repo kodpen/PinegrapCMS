@@ -325,7 +325,11 @@ function pg_list_table_sort_columns(array $columns)
  *                    back with every rows request), 'edit' (quick edit:
  *                    array('url' => the screen pg_list_edit_request()
  *                    answers on, 'columns' => its field => definition);
- *                    left out for a viewer who may not change the list)
+ *                    left out for a viewer who may not change the list),
+ *                    'records' (the kinds of record the rows are, as their
+ *                    tags name them, e.g. 'product'; several by a space:
+ *                    the row of one an assistant has just changed is drawn
+ *                    again in place, assets/js/pg_record_follow.js)
  * @return array
  */
 function pg_list_table_source(array $spec)
@@ -382,6 +386,7 @@ function pg_list_table_source(array $spec)
         // Quick edit already on when the list opens (an address asked for
         // it); nothing is remembered for the next visit.
         'edit_on' => !empty($spec['edit_on']),
+        'records' => (string) ($spec['records'] ?? ''),
     );
 }
 
@@ -487,6 +492,41 @@ function pg_list_table_lazy_answer(array $source, array $ids)
     }
 
     return array('status' => 'success', 'rows' => $rows);
+}
+
+/**
+ * Rows already on screen, read again after their records changed: the
+ * batch's own query held to these ids, so the condition with the user's
+ * rights, the columns and the cells are the list's. A record that left the
+ * list (deleted, or out of its filter) has no row in the answer. The search
+ * box is not asked: a row stays where it is until the list is loaded again.
+ *
+ * @param array $source pg_list_table_show()'s source
+ * @param array $ids    pg_list_table_ids()
+ * @return array|false the rows action's answer; false when a query failed
+ */
+function pg_list_table_again_answer(array $source, array $ids)
+{
+    if (!$ids) {
+        return array('status' => 'success', 'rows' => array());
+    }
+
+    if (!empty($source['page'])) {
+        // A list with a reader of its own takes the picked rows from here.
+        $source['selection'] = array('mode' => 'ids', 'ids' => $ids);
+    } else {
+        $picked = pg_list_table_selection_where($source, array('mode' => 'ids', 'ids' => $ids));
+        $source['where'] = '(' . $source['where'] . ') AND ' . $picked['sql'];
+        $source['params'] = array_merge($source['params'], $picked['params']);
+    }
+
+    $page = pg_list_table_page($source, array(), null, count($ids));
+
+    if ($page === false) {
+        return false;
+    }
+
+    return array('status' => 'success', 'rows' => pg_list_table_answer($page, $source['columns'])['rows']);
 }
 
 /**
@@ -1556,6 +1596,13 @@ function pg_list_table_texts()
         'exporting' => lang('Preparing the Excel file…'),
         'exported' => lang('The Excel file is ready.'),
         'exportFailed' => lang('The Excel file could not be written.'),
+        // A row whose record changed while the list was open.
+        'changed' => lang('Changed'),
+        'changedHint' => lang('This record changed and may no longer be in this list. Reload the page to see it.'),
+        'gone' => lang('Deleted'),
+        'goneHint' => lang('This record was deleted or put in the Recycle Bin.'),
+        'rowOne' => lang('1 row was updated.'),
+        'rowMany' => lang(array('string' => '{var:1} rows were updated.', 'vars' => array('%n'))),
     );
 }
 
@@ -1613,6 +1660,7 @@ function pg_list_table_html(array $source, array $page, $label, $actions = '')
     $json = JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_UNESCAPED_UNICODE;
 
     $output = '<div class="pg-list-table pg-card" data-pg-list-table="' . h($source['list']) . '"'
+        . (($source['records'] !== '') ? ' data-pg-records="' . h($source['records']) . '"' : '')
         . ' data-pg-list-mode="' . ($source['all'] ? 'browser' : 'server') . '"'
         . (!empty($source['printed']) ? ' data-pg-list-printed="1"' : '')
         . (!empty($source['ids_field']) ? ' data-pg-list-ids-field="' . h($source['ids_field']) . '"' : '')
@@ -1939,6 +1987,7 @@ function pg_list_table_printed(array $spec)
         'columns' => $specs,
         'all' => true,
         'edit' => $spec['edit'] ?? null,
+        'records' => $spec['records'] ?? '',
     ));
 
     foreach ($source['columns'] as $key => $column) {

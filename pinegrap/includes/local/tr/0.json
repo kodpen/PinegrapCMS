@@ -233,6 +233,7 @@
     "1 row skipped: this person's data was erased.": "1 satır atlandı: bu kişinin verileri silindi.",
     "1 row was imported.": "1 satır içe aktarıldı.",
     "1 row was refused (the header is row 1):": "1 satır reddedildi (başlık 1. satırdır):",
+    "1 row was updated.": "1 satır güncellendi.",
     "1 rule": "1 kural",
     "1 rule is on": "1 kural açık",
     "1 run failed at “{var:1}” on these days and is tried again.": "Bu günlerde “{var:1}” kutusunda 1 çalıştırma başarısız oldu; tekrar denenir.",

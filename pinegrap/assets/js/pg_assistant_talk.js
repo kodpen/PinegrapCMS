@@ -1388,6 +1388,9 @@
                         after.flow = answer.data.flow_id ? {id: answer.data.flow_id, notes: answer.data.notes || []} : null;
                     }
 
+                    if (cards) {
+                        cards.told(cards.cardsOf(lines), answer.data.cards || [after]);
+                    }
                     lines.forEach(function (item) {
                         (item.cards || []).forEach(function (one, index) {
                             if (one.id === id) {
@@ -1460,6 +1463,9 @@
                         return;
                     }
 
+                    if (cards) {
+                        cards.told(cards.cardsOf(lines), cards.cardsOf(got.lines));
+                    }
                     lines = merge(got.lines || [], lines);
                     draw(false);
                     resolve();
@@ -1484,6 +1490,9 @@
                         return;
                     }
 
+                    if (cards) {
+                        cards.told(cards.cardsOf(lines), data.cards);
+                    }
                     lines.forEach(function (item) {
                         if (item.id === messageId) {
                             item.cards = data.cards;
@@ -2212,6 +2221,10 @@
 
                 var pending = work.length;
 
+                // Applied as the answer came, under a leave given before.
+                if (cards) {
+                    cards.told(cards.cardsOf(lines), cards.cardsOf(fresh));
+                }
                 lines = merge(lines, got.lines || []);
                 running = !!got.running;
                 resting = !!got.resting;
@@ -2293,6 +2306,9 @@
                 held = got.held || "";
 
                 takeQuestions(got);
+                if (cards) {
+                    cards.told(cards.cardsOf(lines), cards.cardsOf(after));
+                }
                 // Nothing new: the drawn cards keep the lines they hold.
                 if (running || got.questions || (JSON.stringify(after) !== before)) {
                     lines = after;

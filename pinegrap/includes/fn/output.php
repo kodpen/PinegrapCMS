@@ -108,6 +108,11 @@ function output_control_panel_header_includes($include_assistant = true, $help_t
     $translate = array(
         'No data available in table' => lang('No data available in table'),
         'Query failed.' => lang('Query failed.'),
+        // An open form whose record an assistant changed (pg_record_follow.js).
+        'This record has changed.' => lang('This record has changed.'),
+        'This record has changed. The screen shows the new values.' => lang('This record has changed. The screen shows the new values.'),
+        'This record was deleted or put in the Recycle Bin.' => lang('This record was deleted or put in the Recycle Bin.'),
+        'Reload' => lang('Reload'),
         'Hold, move and reposition' => lang('Hold, move and reposition'),
         'Pin' => lang('Pin'),
         'Remove' => lang('Remove'),
@@ -2402,7 +2407,9 @@ function pg_record_head(array $head)
     $actions = (string) ($head['actions'] ?? '');
     $media = (string) ($head['media'] ?? '');
 
-    return '<div class="pg-record-head">' . (($media !== '') ? '
+    // part: the head follows its record while the screen is open
+    // (assets/js/pg_record_follow.js).
+    return '<div class="pg-record-head"' . (!empty($head['part']) ? ' data-pg-records-part="head"' : '') . '>' . (($media !== '') ? '
                 <div class="pg-record-head-media">' . $media . '</div>' : '') . '
                 <div class="pg-record-head-main">
                     <div class="pg-record-head-line">
