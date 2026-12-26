@@ -1330,6 +1330,8 @@
     "Messages go out through the site's own WhatsApp Business account. The account is kept on WhatsApp's page of Connections.": "Mesajlar sitenin kendi WhatsApp Business hesabından gider. Hesap, Bağlantılar'daki WhatsApp sayfasında tutulur.",
     "Messages go to people's phones.": "Mesajlar kişilerin telefonlarına gider.",
     "Messages here cannot be marked as unread.": "Buradaki mesajlar okunmamış olarak işaretlenemez.",
+    "Messages in channels": "Kanallardaki mesajlar",
+    "Messages in the Workspace": "Workspace'teki mesajlar",
     "Messages of site chats": "Site sohbetlerinin mesajları",
     "Messages sent from the contact page are collected in the panel, ready to answer.": "İletişim sayfasından gönderilen mesajlar panelde toplanır, yanıtlamaya hazır bekler.",
     "Messages set to be sent later, on their own.": "Daha sonra kendiliğinden gönderilecek mesajlar.",

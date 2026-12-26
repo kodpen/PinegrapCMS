@@ -70,6 +70,8 @@ function workspace_mail_room_hidden_test_readers()
 		// Whether the channel a note is shared with is still there.
 		'includes/fn/privacy_own_notes.php::pg_privacy_own_notes_where'    => array('id'),
 		'includes/fn/privacy_own_tables.php::pg_privacy_own_tables_where'  => array('id', 'id'),
+		// The channels tied to the person whose data is erased.
+		'includes/fn/privacy_workspace_names.php::pg_privacy_ws_names_scope' => array('by:the channels tied to the contact, account or current account erased'),
 		'includes/fn/content_proposals.php::pg_content_proposals_channel_offered' => array('kinds'),
 		// The public channels a survey's low scores may be told in.
 		'includes/fn/feedback_surveys.php::pg_feedback_survey_choices'      => array('kinds'),

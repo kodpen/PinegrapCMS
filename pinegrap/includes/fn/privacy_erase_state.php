@@ -1129,6 +1129,7 @@ function pg_privacy_erase(array $input, array $operator, $apply = false, $let_th
     $result['coming'] = pg_privacy_coming($scope['public_addresses'], $scope, time());
     $result['erp_audit_left'] = $trail['left'];
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/privacy_names_left.php');
+    $scope = pg_privacy_ws_names_scope($scope);
     $result['names_left'] = pg_privacy_erase_names_left($work->names_left, pg_privacy_names_left($scope));
     // Other people's orders that went to them; a tick that is none of these
     // stops the erasure before anything is written.

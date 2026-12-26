@@ -113,6 +113,7 @@ function pg_privacy_inventory_retentions()
         'import_keys'      => 'Keys of imported contacts and authors: 30 days after the import',
         'import_files'     => 'Uploaded import files: 30 days after the import, 7 days for one not started',
         'record_imports'   => 'Import files: 7 days after the import, 1 day for a preview',
+        'guest_sessions'   => 'Sessions of Workspace guests: 30 days after they end',
         'list_imports'     => 'Cut-off imports: 7 days after the last row',
         'lead_journey'     => 'The journey\'s keep period (13 months)',
     );
@@ -360,6 +361,14 @@ function pg_privacy_inventory()
             'purpose' => 'Guests who approve Workspace items', 'ground' => 'contract', 'retention' => 'until_erased', 'person' => array('email', 'text')),
         'ws_events' => array('categories' => array('identity'), 'subjects' => array('customer'),
             'purpose' => 'Customer visits on the Work Calendar', 'ground' => 'legitimate_interest', 'retention' => 'until_erased', 'person' => $contact),
+        'ws_channels' => array('categories' => array('identity', 'messages'), 'subjects' => array('customer', 'staff'),
+            'purpose' => 'Channels of the Workspace, some about a customer', 'ground' => 'legitimate_interest', 'retention' => 'until_erased', 'person' => $contact),
+        'ws_messages' => array('categories' => array('identity', 'messages'), 'subjects' => array('customer', 'staff'),
+            'purpose' => 'Messages in the Workspace', 'ground' => 'legitimate_interest', 'retention' => 'until_erased'),
+        'ws_guests' => array('categories' => array('identity'), 'subjects' => array('customer', 'visitor'),
+            'purpose' => 'Guests of Workspace channels', 'ground' => 'legitimate_interest', 'retention' => 'until_erased'),
+        'ws_guest_sessions' => array('categories' => array('ip_cookie'), 'subjects' => array('customer', 'visitor'),
+            'purpose' => 'Browser sessions of Workspace guests', 'ground' => 'legitimate_interest', 'retention' => 'guest_sessions'),
         'ws_personal_plans' => array('categories' => array('identity'), 'subjects' => array('customer'),
             'purpose' => 'Personal plans made for a customer', 'ground' => 'legitimate_interest', 'retention' => 'until_erased', 'person' => $contact),
         // A run goes 30 days after it ended; one that waits stays as long.
