@@ -1,0 +1,194 @@
+<?php
+/**
+ * Pinegrap - Enterprise Website Platform
+ *
+ * Makes one call of POST /workspace/agent-door (ws_api_agent_door_set())
+ * against stand-ins for the database, the API's answers and the network:
+ * pg_curl_run() notes what it is sent and gives the answer of the input. A
+ * process of its own, because the test runner has the real functions.
+ * Usage: php agent_door_set_run.php < json: params, holds (whether
+ * the agent holds the security test; missing: the product's own answer), answer (pg_curl_run()'s fields),
+ * agent (fields over the default row), dry_run, hits (changes made this
+ * hour), knock (a request id: knocks the agent's door instead), moved (the row read again after the trial, null for a gone agent)
+ *
+ * @author      Erdal Güral (Kodpen)
+ * @link        https://kodpen.com
+ * @copyright   2017–2026 Kodpen
+ * @license     https://opensource.org/licenses/mit-license.html MIT License
+ */
+
+if (PHP_SAPI !== 'cli') {
+	exit;
+}
+
+define('PG_FUNCTIONS_DIR', dirname(dirname(__DIR__)) . '/pinegrap');
+define('PG_API_ENTRY', true);
+define('PG_INIT_LOADED', true);
+define('ENCRYPTION_KEY', 'test');
+
+$pg_ds_input = json_decode((string) stream_get_contents(STDIN), true);
+$pg_ds_out = array('sql' => array(), 'lines' => array(), 'log' => array(), 'sent' => array(), 'counted' => 0, 'headers' => array());
+$pg_ds_agent = (array) ($pg_ds_input['agent'] ?? array()) + array('id' => 7, 'kind' => 'app', 'status' => 'active', 'handle' => 'helper', 'app_id' => 13,
+	'door_kind' => 'poll', 'door_url' => '', 'door_secret_sealed' => '', 'door_last_knock' => 0, 'door_failures' => 0, 'door_error' => '');
+
+function pg_ds_end($status, $body)
+{
+	global $pg_ds_out;
+
+	echo json_encode(array('status' => $status, 'body' => $body) + $pg_ds_out);
+	exit;
+}
+
+function lang($text)
+{
+	if (!is_array($text)) {
+		return $text;
+	}
+
+	foreach (array_values((array) $text['vars']) as $index => $value) {
+		$text['string'] = str_replace('{var:' . ($index + 1) . '}', (string) $value, $text['string']);
+	}
+
+	return $text['string'];
+}
+
+function e($value)
+{
+	return addslashes((string) $value);
+}
+
+function db($sql)
+{
+	$GLOBALS['pg_ds_out']['sql'][] = $sql;
+
+	return true;
+}
+
+function db_values($sql)
+{
+	return array(4, 9);
+}
+
+function encrypt_string_with_iv($plain)
+{
+	return array('sealed' . strlen($plain), 'iv');
+}
+
+function api_fail($status, $code, $message, $field = null, $errors = null, $id = null, $more = array())
+{
+	pg_ds_end($status, array('code' => $code, 'message' => $message, 'field' => $field) + $more);
+}
+
+function api_fail_validation($message, $field = null)
+{
+	api_fail(422, 'validation_failed', $message, $field);
+}
+
+function api_ok($data)
+{
+	pg_ds_end(200, $data);
+}
+
+function api_extra_headers($name, $value)
+{
+	$GLOBALS['pg_ds_out']['headers'][$name] = $value;
+}
+
+function api_dry_run_requested()
+{
+	return !empty($GLOBALS['pg_ds_input']['dry_run']);
+}
+
+function api_dry_run_stop($would, $resource, $detail = array())
+{
+	if (api_dry_run_requested()) {
+		pg_ds_end(200, array('dry_run' => true, 'would' => $would, 'detail' => $detail));
+	}
+}
+
+function ws_api_agent_caller()
+{
+	return $GLOBALS['pg_ds_agent'];
+}
+
+function ws_api_agent_caller_row()
+{
+	global $pg_ds_input, $pg_ds_agent;
+
+	if (!array_key_exists('moved', $pg_ds_input)) {
+		return $pg_ds_agent;
+	}
+
+	return is_array($pg_ds_input['moved']) ? $pg_ds_input['moved'] + $pg_ds_agent : null;
+}
+
+function ws_api_log($what)
+{
+	$GLOBALS['pg_ds_out']['log'][] = $what;
+}
+
+function ws_claude_api_base()
+{
+	return 'https://shop.example/pinegrap/integration.php';
+}
+
+function ws_claude_url_valid($url)
+{
+	return strpos((string) $url, 'https://api.anthropic.com/v1/claude_code/routines/') === 0;
+}
+
+function ws_channel($id)
+{
+	return array('id' => $id, 'kind' => 'public', 'archived_at' => ($id === 9) ? 5 : 0);
+}
+
+function ws_message_system($channel_id, $line)
+{
+	$GLOBALS['pg_ds_out']['lines'][] = array($channel_id, $line);
+}
+
+function ws_model_hold_seconds($failures)
+{
+	return 60;
+}
+
+function waf_rate_hits($subject, $scope, $window)
+{
+	return (int) ($GLOBALS['pg_ds_input']['hits'] ?? 0);
+}
+
+function waf_rate_exceeded($subject, $scope, $limit, $window)
+{
+	$GLOBALS['pg_ds_out']['counted']++;
+
+	return (waf_rate_hits($subject, $scope, $window) + 1) > $limit;
+}
+
+function pg_curl_run($method, $url, $options)
+{
+	global $pg_ds_input, $pg_ds_out;
+
+	$pg_ds_out['sent'][] = array('method' => $method, 'url' => $url, 'options' => $options);
+
+	return (array) ($pg_ds_input['answer'] ?? array()) + array('status' => 204, 'errno' => 0, 'error' => '', 'body' => '');
+}
+
+if (isset($pg_ds_input['holds'])) {
+	function ws_agent_security_test_holds($agent)
+	{
+		return $GLOBALS['pg_ds_input']['holds'];
+	}
+}
+
+define('WS_MODEL_HOLD_MAX', 3600);
+
+require(PG_FUNCTIONS_DIR . '/includes/workspace/agents.php');
+require(PG_FUNCTIONS_DIR . '/includes/workspace/agent_queue.php');
+require(PG_FUNCTIONS_DIR . '/includes/workspace/api_agent_door.php');
+
+if (isset($pg_ds_input['knock'])) {
+	pg_ds_end(200, ws_agent_knock($pg_ds_agent, $pg_ds_input['knock']));
+}
+
+ws_api_agent_door_set($pg_ds_input['params']);
+pg_ds_end(0, 'no answer');

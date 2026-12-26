@@ -2,9 +2,9 @@
 /**
  * Pinegrap - Enterprise Website Platform
  *
- * Workspace - the external API route an application agent reads the push
- * door's guide from with its own key (GET /workspace/agent-door); the text
- * itself is built in agent_door_guide.php.
+ * Workspace - the external API routes of an application agent's door, for its
+ * own key: the push door's guide (GET /workspace/agent-door, the text is built
+ * in agent_door_guide.php) and setting the door (POST, agent_door_set.php).
  *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
@@ -24,7 +24,7 @@ require_once(PG_FUNCTIONS_DIR . '/includes/workspace/agent_instructions.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/agent_door_guide.php');
 
 /**
- * The push door guide's route, merged into ws_api_routes().
+ * The door's routes, merged into ws_api_routes().
  *
  * @return array[]
  */
@@ -43,7 +43,31 @@ function ws_agent_door_api_routes()
             'description' => 'The calling agent\'s door (poll, webhook or routine), its address\'s host, its last knock, failures in a row and error, and one text that says how a push door is set up: the knock and its signature, a receiver, a listener, the secret, what the person enters and the check. Never the address\'s path or the secret. For an active application agent\'s own key only (Workspace Settings, Agents): any other caller 403 forbidden.',
             'params'      => array(),
         ),
+        array(
+            'id'          => 'workspace.agent_door.set',
+            'method'      => 'POST',
+            'path'        => '/workspace/agent-door',
+            'scope'       => 'workspace:write',
+            'handler'     => 'ws_api_agent_door_set',
+            'mcp'         => 'agent',
+            'dry_run'     => true,
+            'returns'     => ws_api_agent_door_set_schema(),
+            'summary'     => 'Set the calling agent\'s own door',
+            'description' => 'push with address and token, or poll, which clears both. A push door is saved only once its address answers a signed trial knock with a 2xx; anything else changes nothing: 422 door_not_answered with http_status. 403 security_test_required until the agent has passed the security test. The token is never given back. At most ' . WS_AGENT_DOOR_SETS_PER_HOUR . ' changes an hour, trials included (429). For an active application agent\'s own key only (Workspace Settings, Agents): any other caller 403 forbidden.',
+            'details'     => 'The trial knock is a POST signed as every knock is, with the event ' . WS_AGENT_DOOR_CHECK_EVENT . ' and no request_id. The address must be https and public: a private, loopback or link-local address, or a name that leads to one, answers 422, and a redirect is not followed. A routine\'s fire address answers 422: a person enters it and its token in the agent\'s form. 409 changed_meanwhile: a person changed the door while the trial ran. A dry run sends no knock. The change is a Site Log line and a line in each channel the agent works in, with the address\'s host only. The agent\'s instructions follow the new door: read them again.',
+            'params'      => array(
+                array('name' => 'door', 'in' => 'body', 'type' => 'enum', 'values' => array('poll', 'push'), 'required' => true),
+                array('name' => 'address', 'in' => 'body', 'type' => 'string', 'max_length' => 500, 'description' => 'For push: the receiver\'s public https address.'),
+                array('name' => 'token', 'in' => 'body', 'type' => 'string', 'max_length' => 64, 'secret' => true, 'description' => 'For push: the receiver\'s secret, 64 lower-case hex characters. Required each time.'),
+            ),
+        ),
     );
+}
+
+// What setting the door returns: the guide route's fields without its text.
+function ws_api_agent_door_set_schema()
+{
+    return array_diff_key(ws_api_agent_door_schema(), array('text' => ''));
 }
 
 // What the push door guide's route returns.
@@ -64,4 +88,71 @@ function ws_api_agent_door($params)
     $agent = ws_api_agent_caller();
 
     api_ok(ws_agent_door_guide_present($agent, ws_claude_api_base()));
+}
+
+function ws_api_agent_door_set($params)
+{
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/agent_door_set.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/api/outbound/http.php');
+
+    $agent = ws_api_agent_caller();
+
+    if (!ws_agent_security_test_holds($agent)) {
+        api_fail(403, 'security_test_required', lang('An agent sets its own door only after it has passed the security test. Until then a person sets it in the agent\'s form (Site Settings, Assistants and agents).'));
+    }
+
+    $check = ws_agent_door_set_check($params);
+
+    if (!$check['ok']) {
+        api_fail_validation($check['error'], $check['field']);
+    }
+
+    // Before the name is looked up, so the answer about an address is limited too.
+    if (ws_agent_door_set_limited((int) $agent['app_id'], !api_dry_run_requested())) {
+        api_extra_headers('Retry-After', (string) (3600 - (time() % 3600)));
+        api_fail(429, 'rate_limited', lang(array('string' => 'An agent changes its door at most {var:1} times an hour, trial knocks included.', 'vars' => WS_AGENT_DOOR_SETS_PER_HOUR)));
+    }
+
+    $sealed = '';
+
+    if ($check['kind'] === 'push') {
+        $address = api_http_check_url($check['url']);
+
+        if (!$address['ok']) {
+            api_fail_validation(lang($address['error']), 'address');
+        }
+
+        $sealed = ws_agent_seal($check['token']);
+
+        if ($sealed === '') {
+            api_fail(503, 'service_unavailable', lang('The token cannot be stored: encryption is not available on this site.'));
+        }
+    }
+
+    $now = time();
+    $door = array('door_kind' => $check['kind'], 'door_url' => $check['url'], 'door_failures' => 0, 'door_error' => '');
+    $door['door_last_knock'] = ($check['kind'] === 'push') ? $now : (int) $agent['door_last_knock'];
+    $present = array_diff_key(ws_agent_door_guide_present($door + $agent, ws_claude_api_base()), array('text' => ''));
+
+    api_dry_run_stop('set', 'workspace_agent_door', $present);
+
+    if ($check['kind'] === 'push') {
+        $trial = ws_agent_door_trial_request(ws_claude_api_base(), (string) $agent['handle'], $check['token'], $now);
+        $answer = ws_agent_door_call($check['url'], $trial['body'], $trial['headers']);
+        $error = ws_agent_door_trial_error($answer);
+
+        if ($error !== '') {
+            api_fail(422, 'door_not_answered', lang(array('string' => 'Nothing was saved, because the trial knock failed. {var:1}', 'vars' => $error)), 'address', null, null, array('http_status' => (int) $answer['status']));
+        }
+
+        if (!ws_agent_door_unmoved($agent, ws_api_agent_caller_row())) {
+            api_fail(409, 'changed_meanwhile', lang('The agent\'s door was changed by somebody else in the meantime, so nothing was saved.'));
+        }
+    }
+
+    ws_agent_door_set_save((int) $agent['id'], $check['kind'], $check['url'], $sealed, $now);
+    ws_api_log(ws_agent_door_set_line((string) $agent['handle'], $check['kind'], $present['address_host']));
+    ws_agent_door_set_tell($agent, $check['kind'], $check['url']);
+
+    api_ok($present);
 }
