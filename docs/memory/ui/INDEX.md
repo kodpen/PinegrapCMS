@@ -118,12 +118,14 @@
 - calendar-phone-and-card.md: The Calendars screen's month on a phone (one column of the days that hold an event) and the dashboard's Calendars card, an event over several days on each of its days; what the site's rows keep
 - calendar-repeat-walk.md: One walk gives a repeating site event's dates, pg_calendar_event_recurrence_dates() in fn/calendar.php: who calls it, the RSS feed's copy left in get_page.php, the function for one date
 - calendar-shared-form.md: The calendar create and edit screens share includes/forms/calendar_form.php: what it holds and what stays in the screens
+- calendar-shown-on-pages.md: Calendars, Edit Calendar and Edit Calendar Event name the page of the site that shows a calendar or an event, or say "No page shows this yet." (#20953)
 - calendar-upcoming-running-events.md: When an event leaves a calendar's upcoming list and its RSS feed: at its end, not at the end of its first day; how a running event's dates read; events with no end [decision: decisions-made-product-348.md]
 - calendar-view-date.md: The date a calendar view is asked for (?date=, kept in the session): format, check and why it is written with two-digit month and day
 - calendars-and-events-hunt.md: Bug hunt of calendars and calendar events (2026-12-21): removed repeats kept on save, the room check, the weekly view's links, the dashboard card; what read clean
 - campaign-content-step.md: The content card of New campaign and Edit Campaign (MA5b #9426): body as a design, pasted HTML or plain text, the preview and phone preview, "Take the design again", what is stored
 - campaign-ease-round.md: Ease round ER7 of New Campaign (add_email_campaign.php, includes/forms/email_campaign_form.php): what stopped the job, the purpose as choice cards in plain words, card names
 - campaign-ease-second-round.md: Ease round ES4 of New Campaign and Edit Campaign: groups table stacked on a phone, Tab order of the body kind, the send-time line, Edit's Recipients as a look alert and value rows
+- campaign-fields-not-filled.md: Which mail-merge fields (^^first_name^^) each kind of campaign fills, the one list, and the warning on the screens, in the API and on an assistant's card about the others
 - campaign-test-send.md: "Send a test to me" on Edit Campaign (MA5e): to oneself and five more, the stored body after a save, never counted, ten tests an hour per user, the sample photo warning
 - campaigns-list-channel-warnings.md: When Communication › Campaigns warns "SMS is not set up" and when it says the server cannot send e-mail: only about a channel one of the listed campaigns uses
 - canvas-presentation-doors.md: Presentations in the Artifact Canvas as a whole: scenes saved as a .pptx, the 16:9 size, "New presentation" doors, Present, the Slides view outside the editor and its doors [decision: decisions-made-product-126.md, decisions-made-product-131.md]
