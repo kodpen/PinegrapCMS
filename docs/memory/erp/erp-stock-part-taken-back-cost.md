@@ -14,10 +14,15 @@ description: What the average cost becomes when a purchase in parts of a unit (2
 - A supplier feed's product is averaged over its documents, which hold the parts already: they were added twice.
 - With most of the stock sold between two purchases the figure left the costs altogether: 207.99 where the dearest was 41.10.
 
+## What happens when another purchase came after it?
+- Nothing sold or counted since: today's count less the later purchases is the count before it, so the average is worked back through them and forward again without the goods (`erp_stock_average_replayed()`). 40 typed at 300.00, 24.35 at 210.00, 10 at 220.00, the 24.35 cancelled: 283.99, by hand 284.00. A typed (opening) cost comes back too, in whichever order two purchases are cancelled.
+- Something sold or counted since (`erp_stock_count_touched_since()`: orders, typed invoices, an applied stock count, the stock history of a store with locations): the result stays between the prices that stand and the average of now. A typed cost is then not reached: no row keeps it, Opening costs writes over `avg_cost` and the log names no figure.
+
 ## Which limits stay?
-- After a later purchase the result lies between the prices that stand and the average of now, never past them. So a typed (opening) cost under two purchases in parts does not come back when both are cancelled: 203.78 stays where 200.00 was typed. The cost row does not say that a cost was typed; it is typed again in Opening costs.
-- A purchase is averaged over the count, so parts bought before it weigh nothing in it: 40 at 200.00, 24.35 at 210.00, 10 at 300.00, the middle one cancelled: 229.36, by the goods 220.00.
-- A stock count in between that put the goods in changes nothing while no other purchase came after. With one, they are added twice (219.01 in the example above). Nothing on the move tells: `stock_wanted` and `stock_applied` are 0 either way, and a count writes no ERP move.
+- A stock figure lowered by hand before a later purchase leaves no trace on a store without stock locations: the result can then leave the costs that took part.
+- A typed cost equal to the purchase's price goes with it, as for whole quantities.
+- With a stock count in between, goods it put in are added twice when another purchase came after: 40 at 200.00, 24.35 at 210.00, 24 counted in, 10 at 300.00, the middle one cancelled gives 219.01, by hand 220.00.
+- A supplier feed's product bought in whole units, documents not changing stock: added twice (#21573).
 - A cost finer than a hundredth is step FP4 of the plan `erp-fine-unit-prices`; it changes the rounding, not these units.
 
 ## Does another reader work the average out again?
