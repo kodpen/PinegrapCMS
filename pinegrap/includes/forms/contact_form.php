@@ -1352,8 +1352,7 @@ function pg_contact_form_more_card($values)
  */
 function pg_contact_form_groups($user)
 {
-    $open = ($user['role'] < 3) ? null : array_flip(array_map('intval', (array) db_values(
-        "SELECT contact_group_id FROM users_contact_groups_xref WHERE user_id = '" . (int) $user['id'] . "'")));
+    $open = ($user['role'] < 3) ? null : pg_contact_group_rights_of($user['id']);
 
     $contact_groups = array();
 
