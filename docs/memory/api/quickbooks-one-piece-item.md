@@ -24,8 +24,8 @@ module: accounting_sync_quickbooks
 - Left: a part of a unit returned of a line sold on the own item goes there as one.
 
 ## Does Xero have the same?
-- Yes, by the code: `pg_accounting_sync_xero_line()` sends such a line with Quantity 1 and the product's own ItemCode, and `pg_accounting_sync_xero_items_for()` takes the item it finds by code, tracked or not. Rarer there: an invoice's discount goes as DiscountAmount and a price of four decimals as it is, so it is a credit note's discounted line, a total that is not quantity × price, and a price Xero cannot take. Not changed.
+- Yes (#21694): a second item that Xero does not track, with its own code, limit and credit note lines (`xero-one-piece-item.md`). The names, the choice of the item and the sold line are one rule for both (`one-piece-item-rule.md`).
 
 Tests: `tests/quickbooks_one_piece_item_test.php` against a stand-in (`tests/helpers/quickbooks_stand_in.php`); no real company was tried.
 
-Related: docs/memory/api/quickbooks-sync-driver.md, docs/memory/erp/erp-fine-unit-price-services.md
+Related: docs/memory/api/one-piece-item-rule.md, docs/memory/api/xero-one-piece-item.md, docs/memory/api/quickbooks-sync-driver.md, docs/memory/erp/erp-fine-unit-price-services.md
