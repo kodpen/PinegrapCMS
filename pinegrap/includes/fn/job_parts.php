@@ -104,11 +104,12 @@ function pg_job_part_failed($thrown)
     // The number only: MySQL's own text can hold a value of a row. It is in
     // the server's error log.
     try {
-        if ($place['helper'] && (db::$con instanceof mysqli) && (($errno = mysqli_errno(db::$con)) !== 0)) {
-            $message .= ' (MySQL ' . $errno . ')';
+        if ($place['helper'] && (db::$con instanceof mysqli)) {
+            $message .= pg_job_errno_note(@mysqli_errno(db::$con));
         }
     } catch (Throwable $closed) {
-        // The part closed its connection.
+        // The part closed its connection: PHP 8 throws, PHP 7 warns and
+        // returns null.
     }
 
     pg_job_part_give_back();
@@ -127,6 +128,18 @@ function pg_job_part_failed($thrown)
     });
 
     echo pg_job_part_answer($failure, PHP_SAPI !== 'cli');
+}
+
+/**
+ * MySQL's error number as the end of a failure's message; '' when there is
+ * none (no error, or a connection that is closed). Pure.
+ *
+ * @param int|null|false $errno what mysqli_errno() returned
+ * @return string
+ */
+function pg_job_errno_note($errno)
+{
+    return ((int) $errno > 0) ? ' (MySQL ' . (int) $errno . ')' : '';
 }
 
 /**
