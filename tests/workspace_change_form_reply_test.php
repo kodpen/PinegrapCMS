@@ -306,3 +306,13 @@ function test_change_form_reply_and_contact_are_offered_to_every_proposer()
 	pg_assert_contains('contact (form only', $api, 'the API\'s changes parameter');
 	pg_assert_contains('form (update, reply, contact)', $claude, 'Claude\'s guide');
 }
+
+// Pinegrap AI names one field a call: the person's choice between two
+// contacts is kept until the contact comes.
+function test_change_form_contact_choice_waits_for_its_contact()
+{
+	pg_assert_same(array('contact'), ws_change_waits_for('form', array('chosen')));
+	pg_assert_same(array(), ws_change_waits_for('form', array('chosen', 'contact')));
+	pg_assert_same(array(), ws_change_waits_for('form', array('contact')), 'a contact alone is checked at once');
+	pg_assert_contains("in_array(\$action, array('update', 'contact'), true) ? ws_change_waits_for(", pg_test_function_source('ws_ai_propose_change'));
+}

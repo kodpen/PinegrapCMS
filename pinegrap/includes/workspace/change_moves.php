@@ -113,6 +113,10 @@ function ws_change_waits_for($type, $names)
         'booking' => array(
             'notify' => array(array('staff_id', 'start_at')),
         ),
+        // The person's choice between two contacts of a submission.
+        'form' => array(
+            'chosen' => array(array('contact')),
+        ),
     );
     $waits = array();
 

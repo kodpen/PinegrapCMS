@@ -241,7 +241,7 @@ function ws_change_form_reply_rows($fields)
         $to = (string) ($item['seen']['to'] ?? '');
         $text = (string) ($item['to'] ?? '');
         $rows[] = array('name' => 'reply_to', 'label' => lang('To'), 'from' => '', 'to' => $to, 'html' => '');
-        $rows[] = array('name' => 'message', 'label' => lang('Reply'), 'from' => '', 'to' => $text, 'html' => str_replace("\n", '<br>', h($text)));
+        $rows[] = array('name' => 'message', 'label' => lang('Message'), 'from' => '', 'to' => $text, 'html' => str_replace("\n", '<br>', h($text)));
     }
 
     return $rows;

@@ -2683,7 +2683,7 @@ function ws_ai_finish_answer($row, $state, $text, $steps, $content = '', $call_i
     } elseif ($looked !== '') {
         $result = array('ok' => false, 'error' => $looked);
     } elseif (empty($state['proposals']['tasks']) && empty($state['proposals']['scheduled']) && empty($state['proposals']['flows']) && empty($state['task_nudged']) && ((int) ($row['note_id'] ?? 0) === 0) && ((int) ($row['task_id'] ?? 0) === 0) && ((int) ($row['assist_job_id'] ?? 0) === 0) && empty($state['design'])
-        && !in_array('task', ws_ai_new_names((array) ($state['proposals'] ?? array())), true) && !in_array('task', array_column((array) ($state['proposals']['changes'] ?? array()), 'type'), true) && ws_ai_asks_for_task($state) && $room) {
+        && !in_array('task', ws_ai_new_names((array) ($state['proposals'] ?? array())), true) && !ws_ai_changes_have((array) ($state['proposals']['changes'] ?? array()), 'task') && ws_ai_asks_for_task($state) && $room) {
         $result = array('ok' => false, 'error' => 'The request asks for a task: call propose_task for it first, then call answer again.');
         $state['task_nudged'] = 1;
     } elseif (empty($state['proposals']['changes']) && empty($state['proposals']['pages']) && empty($state['proposals']['scheduled']) && empty($state['proposals']['flows']) && empty($state['canvas_done']) && empty($state['live_page_done']) && empty($state['screen_filled']) && empty($state['voice_done']) && empty($state['done_nudged']) && ((int) ($row['note_id'] ?? 0) === 0) && (empty($state['design']) || !empty($state['tools_loaded']))
@@ -4103,7 +4103,7 @@ function ws_ai_propose_change($row, &$state, $args)
 
     // Nor is the second field of a pair held against its first
     // (change_moves.php).
-    $waits = ($action === 'update') ? ws_change_waits_for($type, array_keys($change['fields'])) : array();
+    $waits = in_array($action, array('update', 'contact'), true) ? ws_change_waits_for($type, array_keys($change['fields'])) : array();
     $half = $checked['ok'] ? '' : ws_booking_move_half($type, $action, $change['fields'], $checked['error']);
 
     if ($half !== '') {
