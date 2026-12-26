@@ -70,6 +70,7 @@
     "\"earlier\" or \"later\" is required.": "„earlier“ oder „later“ ist erforderlich.",
     "\"page\" on the current language, empty otherwise": "„page“ bei der aktuellen Sprache, sonst leer",
     "\"{1}\" is saved as a team template. The team can use it under New roadmap on a customer's card.": "„{1}“ ist als Teamvorlage gespeichert. Das Team kann sie unter Neue Roadmap auf der Karte eines Kunden verwenden.",
+    "\"{var:1}\" (its product is priced in {var:2})": "\"{var:1}\" (Preis des Produkts in {var:2})",
     "\"{var:1}\" ({var:2} answer{suffix:2})": "„{var:1}“ ({var:2} Antwort(en))",
     "\"{var:1}\" and its notes are deleted. The pages stay.": "„{var:1}“ und die zugehörigen Notizen werden gelöscht. Die Seiten bleiben.",
     "\"{var:1}\" cannot be saved: {var:2}": "„{var:1}“ kann nicht gespeichert werden: {var:2}",

@@ -1559,6 +1559,7 @@
     "Issued by Logo support for your account.": "Fourni par l’assistance Logo pour votre compte.",
     "Issued by staff": "Accordé par le personnel",
     "Issued straight away": "Émis aussitôt",
+    "Issued with lines at {var:1}: {var:2}.": "Émise avec des lignes à {var:1} : {var:2}.",
     "Issued without collection: {var:1} will not be collected on delivery.": "Émis sans encaissement : {var:1} ne sera pas encaissé à la livraison.",
     "Issues: {var:1} disapproving, {var:2} demoting, {var:3} warnings (read {var:4}).": "Problèmes : {var:1} refus, {var:2} rétrogradation(s), {var:3} avertissement(s) (lu le {var:4}).",
     "Istanbul": "Istanbul",

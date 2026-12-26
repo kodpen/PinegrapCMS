@@ -47,9 +47,10 @@ PHP
 	);
 }
 
-function erp_zero_price_asked_test_line($description, $unit_price, $product_id = 0)
+// $line_total: what the line is stored with, for a quantity other than one.
+function erp_zero_price_asked_test_line($description, $unit_price, $product_id = 0, $line_total = null)
 {
-	return array('description' => $description, 'unit_price' => $unit_price, 'product_id' => $product_id, 'quantity' => 1, 'discount_rate' => 0);
+	return array('description' => $description, 'unit_price' => $unit_price, 'line_total' => ($line_total === null) ? $unit_price : $line_total, 'product_id' => $product_id, 'quantity' => 1, 'discount_rate' => 0);
 }
 
 function test_erp_zero_price_asked_names_the_lines()
@@ -65,7 +66,7 @@ function test_erp_zero_price_asked_names_the_lines()
 		return;
 	}
 
-	pg_assert_same('The unit price is 0.00 EUR on: line 1 "Membership" (its product is priced in USD), line 3 "Gift".', $run['text'] ?? json_encode($run));
+	pg_assert_same('These lines come to 0.00 EUR: "Membership" (its product is priced in USD), "Gift".', $run['text'] ?? json_encode($run));
 }
 
 // In the home currency nothing is priced elsewhere, and no product is read.
@@ -78,7 +79,7 @@ function test_erp_zero_price_asked_home_currency()
 		return;
 	}
 
-	pg_assert_same(array('text' => 'The unit price is 0.00 USD on: line 1 "Membership".', 'reads' => 0), $run);
+	pg_assert_same(array('text' => 'These lines come to 0.00 USD: "Membership".', 'reads' => 0), $run);
 }
 
 // A purchase line's own price is the last cost, not the list price.
@@ -94,7 +95,7 @@ function test_erp_zero_price_asked_purchase_goes_by_the_cost()
 		return;
 	}
 
-	pg_assert_same('The unit price is 0.00 EUR on: line 1 "Listed", line 2 "Bought" (its product is priced in USD).', $run['text'] ?? json_encode($run));
+	pg_assert_same('These lines come to 0.00 EUR: "Listed", "Bought" (its product is priced in USD).', $run['text'] ?? json_encode($run));
 }
 
 // A typed price a discount takes whole was given on purpose.
@@ -112,6 +113,24 @@ function test_erp_zero_price_asked_not_for_a_full_discount()
 	pg_assert_same(array('text' => '', 'reads' => 0), $run);
 }
 
+// The stored total decides: 0.01 x 0.1 bills nothing though it has a price,
+// and a price under a hundredth is asked about only when its total is 0.
+function test_erp_zero_price_asked_by_the_line_total()
+{
+	$run = erp_zero_price_asked_test_refusal(array(
+		erp_zero_price_asked_test_line('Screw', 1, 5, 0),
+		erp_zero_price_asked_test_line('Drop', 0.4, 5, 400),
+	), 'EUR', 'sales');
+
+	if ($run === null) {
+		pg_assert_true(true, 'PHP cannot be started again here');
+		return;
+	}
+
+	// Its price was typed, so the product's currency is not the reason.
+	pg_assert_same(array('text' => 'These lines come to 0.00 EUR: "Screw".', 'reads' => 0), $run);
+}
+
 function test_erp_zero_price_asked_counts_a_long_list()
 {
 	$lines = array();
@@ -126,8 +145,8 @@ function test_erp_zero_price_asked_counts_a_long_list()
 	}
 
 	$text = (string) ($run['text'] ?? json_encode($run));
-	pg_assert_contains('line 1 "' . str_repeat('ğ', 59) . '…"', $text);
-	pg_assert_contains('line 5 "Part 5", and 3 more.', $text);
+	pg_assert_contains(': "' . str_repeat('ğ', 59) . '…"', $text);
+	pg_assert_contains('"Part 5", and 3 more.', $text);
 	pg_assert_true(strpos($text, 'Part 6') === false, 'the sixth is counted, not named');
 }
 
@@ -159,17 +178,35 @@ function test_erp_zero_price_asked_by_the_api_before_a_dry_run_ends()
 		$body = erp_zero_price_asked_test_body('includes/erp/api_documents.php', $function);
 		$asked = strpos($body, 'erp_zero_price_refusal(');
 		pg_assert_true(($asked !== false) && ($asked < strpos($body, 'api_dry_run_stop(')), $function . '() asks before the dry run ends');
-		pg_assert_contains("!empty(\$params['accept_zero_price'])", $body);
+		pg_assert_contains("!empty(\$params['confirm_zero_price'])", $body);
 	}
 }
 
-// A repeat is asked about when it is started; its runs never are.
+// A repeat is asked about when it is started; its runs never are, and one
+// nobody was asked about says what it issued.
 function test_erp_zero_price_asked_when_a_repeat_starts()
 {
 	$start = erp_zero_price_asked_test_body('includes/erp/invoice_recurring.php', 'erp_invoice_recurrence_create_locked');
 	pg_assert_contains("(\$mode === 'issue') && empty(\$options['zero_price_ok'])", $start);
+	pg_assert_contains("\$data['zero_price_ok'] = true;", $start, 'the yes is kept on the repeat');
 
 	$run = erp_zero_price_asked_test_body('includes/erp/invoice_recurring.php', 'erp_invoice_recurring_make');
+	$seen = strpos($run, "\$zero_price_seen = !empty(\$data['zero_price_ok']);");
 	$mark = strpos($run, "\$data['zero_price_ok'] = true;");
-	pg_assert_true(($mark !== false) && ($mark < strpos($run, 'erp_invoice_create_manual(')), 'a run passes the answer');
+	pg_assert_true(($seen !== false) && ($seen < $mark) && ($mark < strpos($run, 'erp_invoice_create_manual(')), 'a run passes the answer');
+	pg_assert_contains("if (!\$zero_price_seen && !empty(\$saved['success']))", $run);
+}
+
+// The answer is a field of the form itself, so it can be given without the
+// script.
+function test_erp_zero_price_asked_box_is_in_the_form()
+{
+	pg_assert_contains('type="checkbox" class="check" name="zero_price_ok" value="1"', erp_zero_price_asked_test_body('includes/erp/zero_price.php', 'erp_zero_price_ask'));
+
+	foreach (array('add_erp_manual_invoice.php' => '<form name="form"', 'edit_erp_invoice_draft.php' => '<form name="form"', 'edit_erp_invoice.php' => 'name="erp_action" value="recur_start"') as $file => $form) {
+		$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/' . $file);
+		$from = (int) strpos($source, $form);
+		$box = strpos($source, 'erp_zero_price_ask(', $from);
+		pg_assert_true(($box !== false) && ($box < strpos($source, '</form>', $from)), $file . ' prints it inside the form');
+	}
 }

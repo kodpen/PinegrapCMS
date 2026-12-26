@@ -2194,8 +2194,6 @@
     "line style": "çizgi stili",
     "line wrapping": "satır kaydırma",
     "line {var:1}": "satır {var:1}",
-    "line {var:1} \"{var:2}\"": "{var:1}. satır \"{var:2}\"",
-    "line {var:1} \"{var:2}\" (its product is priced in {var:3})": "{var:1}. satır \"{var:2}\" (ürünün fiyatı {var:3} olarak tutuluyor)",
     "line {var:1} · {var:2} · dropped": "satır {var:1} · {var:2} · çıkarılır",
     "linear {var} degrees": "doğrusal {var} derece",
     "linen": "keten",

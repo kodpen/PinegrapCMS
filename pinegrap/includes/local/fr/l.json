@@ -2175,8 +2175,6 @@
     "line style": "style de ligne",
     "line wrapping": "retour à la ligne",
     "line {var:1}": "ligne {var:1}",
-    "line {var:1} \"{var:2}\"": "ligne {var:1} « {var:2} »",
-    "line {var:1} \"{var:2}\" (its product is priced in {var:3})": "ligne {var:1} « {var:2} » (le prix de son produit est en {var:3})",
     "line {var:1} · {var:2} · dropped": "ligne {var:1} · {var:2} · écartée",
     "linear {var} degrees": "linéaire {var} degrés",
     "linen": "lin",

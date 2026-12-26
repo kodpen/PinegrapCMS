@@ -2176,8 +2176,6 @@
     "line style": "Linienstil",
     "line wrapping": "Zeilenumbruch",
     "line {var:1}": "Zeile {var:1}",
-    "line {var:1} \"{var:2}\"": "Zeile {var:1} „{var:2}“",
-    "line {var:1} \"{var:2}\" (its product is priced in {var:3})": "Zeile {var:1} „{var:2}“ (Preis des Produkts in {var:3})",
     "line {var:1} · {var:2} · dropped": "Zeile {var:1} · {var:2} · entfernt",
     "linear {var} degrees": "linear {var} Grad",
     "linen": "Leinen",

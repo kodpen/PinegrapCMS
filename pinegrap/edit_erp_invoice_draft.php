@@ -156,6 +156,7 @@ if (!$_POST) {
                 ? ''
                 : '<nav class="buttons navigation text-center mb-7" aria-label="' . h(lang('data edit buttons')) . '">
             <div class="container">
+                ' . erp_zero_price_ask((string) $liveform->get_field_value('zero_price_question'), 'button[name="erp_action"][value="issue"]', lang('Issue the invoice with a line at 0?'), lang('Issue It Like This')) . '
                 <div class="btn-group flex-wrap justify-content-center">
                     ' . pg_save_bar_return_button() . '
                     <button type="submit" name="erp_action" value="draft" data-pg-save-shortcut class="btn my-1 btn-outline theme-secondary"><i class="bi bi-save me-3" aria-hidden="true"></i><span class="pg-btn-label">' . lang('Save Draft') . '</span></button>
@@ -166,7 +167,7 @@ if (!$_POST) {
         </nav>'),
         )) . '
     </form>
-    ' . erp_zero_price_ask((string) $liveform->get_field_value('zero_price_question'), 'button[name="erp_action"][value="issue"]', lang('Issue the invoice with a line at 0?'), lang('Issue It Like This')) . erp_account_quick_modal() . '
+    ' . erp_account_quick_modal() . '
 </main>' .
     output_footer();
 

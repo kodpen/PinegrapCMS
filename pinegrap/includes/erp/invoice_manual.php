@@ -948,7 +948,7 @@ function erp_invoice_issue_party_row($invoice)
  * Refused when the row is not a draft, the account is passive or is not the
  * one of the delivery note the draft was opened from, there are no lines, or
  * a foreign-currency document has no rate and none is recorded for its issue
- * date. Lines at a price of 0 are named in a refusal of their own
+ * date. Lines that come to 0 are named in a refusal of their own
  * ('zero_price') until the caller says they were seen (zero_price.php).
  *
  * @param int  $invoice_id

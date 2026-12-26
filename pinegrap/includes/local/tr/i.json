@@ -1583,6 +1583,7 @@
     "Issued by Logo support for your account.": "Hesabınız için Logo desteği tarafından verilir.",
     "Issued by staff": "Personel tarafından verildi",
     "Issued straight away": "Hemen kesilerek",
+    "Issued with lines at {var:1}: {var:2}.": "Tutarı {var:1} olan satırlarla kesildi: {var:2}.",
     "Issued without collection: {var:1} will not be collected on delivery.": "Tahsilatsız oluşturuldu: teslimatta {var:1} tahsil edilmeyecek.",
     "Issues: {var:1} disapproving, {var:2} demoting, {var:3} warnings (read {var:4}).": "Sorunlar: {var:1} onaylanmayan, {var:2} geri plana düşüren, {var:3} uyarı (okunma: {var:4}).",
     "Istanbul": "İstanbul",

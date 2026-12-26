@@ -8174,6 +8174,7 @@ function api_error_catalogue() {
 		'unknown_domain'           => array(409, 'An e-mail address names a domain that does not exist, so the mail would not arrive. Correct the address, or send the same call again with send_anyway true.'),
 		'idempotency_in_progress'  => array(409, 'A request with the same Idempotency-Key is still being carried out. Retry-After says when to send it again; the answer is then the first request\'s.'),
 
+		'zero_price'               => array(409, 'Lines of the invoice come to 0 before any discount; the message names them. Set their price, or send confirm_zero_price once the person confirmed that they are meant to be free.'),
 		'booking_state'            => array(409, 'The booking\'s status or time does not allow this any more. Read the booking; to give the customer another time once it can no longer be moved, make a new booking.'),
 		'booking_changed'          => array(409, 'The booking was changed after the call read it; nothing was moved. Read it again and repeat the move if it is still wanted.'),
 		'slot_taken'               => array(409, 'The time is not free with that staff member. Read GET /bookings/slots again and send one of its starts.'),
@@ -8199,7 +8200,6 @@ function api_error_catalogue() {
 		'design_op_invalid'        => array(422, 'A design operation is missing a field or holds a wrong one; field names it as ops[N].'),
 		'design_page_invalid'      => array(422, 'The design operations together make a page that is not valid.'),
 		'credit_limit'             => array(422, 'The sale would take the customer past the credit limit the store enforces. Take a payment first, or raise the limit on the account.'),
-		'zero_price'               => array(422, 'Lines of the invoice have a unit price of 0; the message names them. Set their price, or send accept_zero_price once a person has said they are meant to be free.'),
 
 		'rate_limited'             => array(429, 'Too many calls. Retry-After says how long to wait.'),
 

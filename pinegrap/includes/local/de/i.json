@@ -1559,6 +1559,7 @@
     "Issued by Logo support for your account.": "Vom Logo-Support für Ihr Konto ausgegeben.",
     "Issued by staff": "Von Mitarbeitern ausgestellt",
     "Issued straight away": "Sofort ausgestellt",
+    "Issued with lines at {var:1}: {var:2}.": "Mit Zeilen über {var:1} ausgestellt: {var:2}.",
     "Issued without collection: {var:1} will not be collected on delivery.": "Ohne Nachnahme ausgestellt: {var:1} wird bei der Lieferung nicht kassiert.",
     "Issues: {var:1} disapproving, {var:2} demoting, {var:3} warnings (read {var:4}).": "Probleme: {var:1} ablehnend, {var:2} herabstufend, {var:3} Warnungen (lesen Sie {var:4}).",
     "Istanbul": "Istanbul",
