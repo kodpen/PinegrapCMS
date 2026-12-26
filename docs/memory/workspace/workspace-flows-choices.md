@@ -23,7 +23,7 @@ description: GET /workspace/flow-choices (ws_flow_choices()): what a flow editor
 ## Can a caller read a part? (#14915)
 - Yes, since the whole answers were too large for an MCP tool (flow-choices ~112 KB, flow-kinds ~61 KB, flow-templates ~44 KB, each sent twice in an MCP answer). Nothing sent: the whole answer, as before.
 - flow-choices: `part` (one of `ws_flow_choice_parts()`, the schema keys but build, member, workspace, which always come), `event` (one start event in `events`), `type` (one record kind in `records` and `changes`); pure `ws_flow_choices_part()`. A new list goes into `ws_flow_choice_parts()` and the route's `part` values (tested against the schema).
-- flow-kinds: `kind` (`ws_flow_kind_catalogue_only()`), 404 for an unknown one. flow-templates: `key`, `category` (team, site, sales, assist, saved; `ws_api_flow_templates_only()`).
+- flow-kinds: `kind` (`ws_flow_kind_catalogue_only()`), 404 for an unknown one. flow-templates: `key`, `category` (team, site, sales, assist, saved; `ws_api_flow_templates_only()`), and `view=short` with `area` and `search` ([[workspace-flows-ready-list]]).
 - Tests: `tests/workspace_flow_choices_test.php`, `tests/workspace_answers_record_names_test.php`.
 
 Related: docs/memory/workspace/workspace-flows-catalogue.md

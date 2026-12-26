@@ -1267,6 +1267,8 @@ function ws_api_flow_from_template($templates, $params, $data, $reach = null, $f
 // One template as GET /workspace/flow-templates answers it.
 function ws_api_flow_template_present($template)
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/flow_ready.php');
+
     return array(
         'key'      => (string) $template['key'],
         'category' => (string) $template['category'],
@@ -1296,6 +1298,11 @@ function ws_api_flow_template_present($template)
         'usable'          => !isset($template['usable']) || !empty($template['usable']),
         'unusable_code'   => (isset($template['usable']) && !$template['usable']) ? (string) $template['unusable_code'] : null,
         'unusable_reason' => (isset($template['usable']) && !$template['usable']) ? (string) $template['unusable_reason'] : null,
+        // Beside the ready setups in one list (flow_ready.php).
+        'kind'            => 'template',
+        'area'            => ws_flow_ready_area(ws_flow_ready_start($template['graph'])),
+        'asks'            => ws_flow_ready_template_asks($template),
+        'url'             => null,
     );
 }
 
@@ -1313,7 +1320,7 @@ function ws_api_flow_template_schema()
         'settings' => 'string[]',
         'roles'    => array(array('key' => 'string', 'label' => 'string', 'types' => 'string[]', 'of' => 'string?')),
         'places'   => array(array('id' => 'integer', 'name' => 'string')),
-        'graph'    => 'WorkspaceFlowGraph',
+        'graph'    => 'WorkspaceFlowGraph?',
         'saved'          => 'boolean',
         'saved_category' => 'string?',
         'source_flow_id' => 'integer?',
@@ -1321,40 +1328,39 @@ function ws_api_flow_template_schema()
         'usable'          => 'boolean',
         'unusable_code'   => 'string?',
         'unusable_reason' => 'string?',
+        'kind'            => 'string',
+        'area'            => 'string',
+        'asks'            => 'string[]',
+        'url'             => 'string?',
     );
 }
 
-// The templates the canvas's gallery offers the owner of the application,
-// filled for them (their own e-mail and site name); nobody who may not
-// build flows is offered any.
+// The ready-made flows offered to the owner of the application, filled for
+// them (their own e-mail and site name). Asked as before the ready setups
+// came to it (key or category, or nothing), it answers the gallery's
+// templates; with one of the newer parameters, or the key of a setup, the
+// one list of both kinds (flow_ready.php).
 function ws_api_flow_templates_list($params)
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/api_flow_ready.php');
+
     $viewer = ws_api_viewer();
 
     ws_api_flows_ready();
 
+    foreach (array('view', 'kind', 'area', 'search', 'limit', 'cursor') as $name) {
+        if ((string) ($params[$name] ?? '') !== '') {
+            ws_api_flow_ready_list($viewer, $params);
+        }
+    }
+
     $templates = array_map('ws_api_flow_template_present', ws_api_flow_templates_only(ws_flow_templates_for($viewer), $params));
 
+    if (empty($templates) && ((string) ($params['key'] ?? '') !== '')) {
+        ws_api_flow_ready_list($viewer, array('kind' => 'setup') + $params);
+    }
+
     api_ok_list($templates, count($templates));
-}
-
-/**
- * The templates GET /workspace/flow-templates was asked for: the one of key,
- * those of category, or all when neither is sent. Pure.
- *
- * @param array[] $templates ws_flow_templates_for() rows
- * @param array   $params    key and category
- * @return array[]
- */
-function ws_api_flow_templates_only($templates, $params)
-{
-    $key = (string) ($params['key'] ?? '');
-    $category = (string) ($params['category'] ?? '');
-
-    return array_values(array_filter((array) $templates, function ($template) use ($key, $category) {
-        return ($key === '' || (string) $template['key'] === $key)
-            && ($category === '' || (string) $template['category'] === $category);
-    }));
 }
 
 /**
