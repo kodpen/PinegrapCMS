@@ -140,6 +140,7 @@ function import_marks_import_marked_rows_of_a_workbook()
 {
 	require_once(PG_FUNCTIONS_DIR . '/includes/fn/list_import_run.php');
 	require_once(PG_FUNCTIONS_DIR . '/includes/fn/sheet_import.php');
+	require_once(PG_FUNCTIONS_DIR . '/includes/fn/core.php');
 	$book = import_marks_test_path();
 	file_put_contents($book, 'PK');
 	pg_sheet_import_made($book);
