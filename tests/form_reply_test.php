@@ -44,6 +44,7 @@ function test_form_reply_answered_sql()
 	pg_assert_contains('answer_comment.created_user_id > 0', $sql, 'a guest never answers');
 	pg_assert_contains('answer_comment.created_user_id <> forms.user_id', $sql, 'not the submitter');
 	pg_assert_false(strpos($sql, 'page_id') !== false, 'any page or none');
+	pg_assert_contains('FROM comments AS answer_comment FORCE INDEX (item_id) WHERE', $sql, 'found from the submission\'s own comments, not by walking the site\'s');
 	pg_assert_contains('answer_comment.item_id = f.id', pg_form_answered_sql('f'), 'forms alias');
 	pg_assert_contains('answer_comment.created_user_id <> f.user_id', pg_form_answered_sql('f'), 'forms alias, the submitter');
 }
@@ -576,6 +577,7 @@ function test_form_reply_answered_in_either_place()
 	$db->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
 	$db->exec('CREATE TABLE forms (id INTEGER, user_id INTEGER)');
 	$db->exec('CREATE TABLE comments (id INTEGER PRIMARY KEY, item_type TEXT, item_id INTEGER, published TEXT, created_user_id INTEGER, created_timestamp INTEGER)');
+	$db->exec('CREATE INDEX item_id ON comments (item_id)');
 	$db->exec('CREATE TABLE ws_mail_conversations (id INTEGER, source TEXT, source_id INTEGER, customer_email TEXT, last_in_at INTEGER, last_out_at INTEGER)');
 	$db->exec('CREATE TABLE ws_mail_items (conversation_id INTEGER, direction TEXT, user_id INTEGER, send_state TEXT, to_list TEXT, cc_list TEXT, sent_at INTEGER, created_at INTEGER)');
 
@@ -597,6 +599,8 @@ function test_form_reply_answered_in_either_place()
 		'no request, no word'                         => array(null, array(), array(), 0),
 		'no request, a reply'                         => array(null, array(array(5, 200)), array(), 1),
 		'no request, the visitor last'                => array(null, array(array(5, 200), array(0, 300)), array(), 0),
+		'an older reply written later'                => array(null, array(array(0, 300), array(5, 200)), array(), 0),
+		'two of one second, the later row'            => array(null, array(array(0, 300), array(5, 300)), array(), 1),
 	);
 	$id = 0;
 
@@ -617,9 +621,9 @@ function test_form_reply_answered_in_either_place()
 		}
 	}
 
-	// SQLite spells two of the functions otherwise.
+	// SQLite spells two of the functions and the index asked for otherwise.
 	$run = function ($sql) use ($db) {
-		return $db->query(preg_replace(array('/\bGREATEST\(/', '/\bIF\(/'), array('MAX(', 'IIF('), $sql))->fetchAll(PDO::FETCH_COLUMN);
+		return $db->query(preg_replace(array('/\bGREATEST\(/', '/\bIF\(/', '/\bFORCE INDEX \((\w+)\)/'), array('MAX(', 'IIF(', 'INDEXED BY $1'), $sql))->fetchAll(PDO::FETCH_COLUMN);
 	};
 	$said = $run('SELECT ' . pg_form_answered_sql('forms', true) . ' FROM forms ORDER BY id');
 	$waiting = $run('SELECT id FROM forms WHERE NOT ' . pg_form_answered_sql('forms', true));
