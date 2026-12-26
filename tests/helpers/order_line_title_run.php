@@ -127,6 +127,18 @@ function sold_parts()
 }
 
 $out['parts'] = sold_parts();
+
+// The parts of a returned set the buyer kept, of the order alone; product 25
+// is in a set whose contents were not kept with the order.
+$found = array();
+preg_match('/^function pg_return_kept_names\(.*?^\}/ms', str_replace("\r\n", "\n", (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/returns_kept.php')), $found);
+eval($found[0]);
+$con->exec("INSERT INTO products VALUES (25, 'BOX', 'Box')");
+$con->exec("INSERT INTO order_items (id, order_id) VALUES (60, 66), (61, 67)");
+$out['kept'] = pg_return_kept_names(array(21, 22, 23, 24, 25, 22), 66);
+$upgraded = false;
+$out['kept_before_the_upgrade'] = pg_return_kept_names(array(21, 22), 66);
+$upgraded = true;
 $out['part_answers'] = parts("SELECT " . pg_order_part_answer_title_sql() . " AS shown, part.name FROM form_data
 	LEFT JOIN products AS part ON part.id = form_data.part_product_id ORDER BY form_data.id");
 $upgraded = false;

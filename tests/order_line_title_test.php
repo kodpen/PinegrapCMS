@@ -261,6 +261,15 @@ function test_order_part_title_a_renamed_or_deleted_part_keeps_its_name()
 	pg_assert_same(array('Mug 2026', 'A removed product', 'Tray 2026', 'A removed product'), $run['parts_before_the_upgrade']);
 }
 
+// The return and its invoice name the parts the buyer kept as they were sold.
+function test_order_part_title_names_the_kept_parts_of_a_return()
+{
+	$run = order_line_title_test_run();
+
+	pg_assert_same(array(21 => 'Mug 2025', 22 => 'Tea 2025', 23 => 'Tray 2026', 24 => 'A removed product', 25 => 'Box'), $run['kept']);
+	pg_assert_same(array(21 => 'Mug 2026', 22 => 'A removed product'), $run['kept_before_the_upgrade']);
+}
+
 // Written once, by the sale, from the product's own name in the order's
 // language: nothing a buyer writes reaches it and nothing rewrites it.
 function test_order_part_title_is_kept_by_the_sale_alone()
