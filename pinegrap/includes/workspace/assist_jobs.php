@@ -1726,6 +1726,7 @@ function ws_assist_tool_run($row, &$state, $name, $args)
     };
 
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_making.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/answer_readers.php');
 
     if (in_array($name, ws_assist_making_names(), true)) {
         return ws_assist_making_run($row, $state, $job, $name, $args);
@@ -1741,7 +1742,7 @@ function ws_assist_tool_run($row, &$state, $name, $args)
             }
 
             // A page's or a record's texts, where translations are not off.
-            $present = ws_assist_tr_read(ws_ai_record_present(ws_ai_viewer((int) $job['actor_id']), $type, $id), $job, $type, $id);
+            $present = ws_assist_tr_read(ws_ai_record_present(ws_ai_asker($row), $type, $id), $job, $type, $id);
 
             if ($type === 'order') {
                 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_chain_order.php');

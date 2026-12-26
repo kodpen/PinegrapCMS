@@ -1373,7 +1373,9 @@ function ws_inbox_visible_rows($viewer, $rows)
         }
     }
 
-    if (!empty($hidden)) {
+    // Left out of an answer others read (ws_ai_asker()), a line is still the
+    // person's own, unread.
+    if (!empty($hidden) && !ws_viewer_answers_others($viewer)) {
         db("UPDATE ws_inbox SET read_at = '" . time() . "' WHERE read_at = 0 AND id IN (" . implode(',', $hidden) . ")");
 
         // Counted as read in the bell too, so its badge does not keep a

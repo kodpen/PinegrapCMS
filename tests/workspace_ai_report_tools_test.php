@@ -274,7 +274,7 @@ function test_workspace_ai_report_tools_rights_person()
 
 	pg_assert_contains('api_load_owner((int) $asker[\'id\'])', $read, 'the asker is the caller');
 	pg_assert_contains('ws_report_ai_scopes($owner)', $read, 'under the key narrowed to the asker');
-	pg_assert_contains('ws_report_ai_route_run(ws_report_ai_route_for($route, $owner), $query, $scopes)', $read, 'run with the asker as its owner');
+	pg_assert_contains('ws_report_ai_route_run(ws_report_ai_route_for($route, $owner, $asker), $query, $scopes)', $read, 'run with the asker as its owner');
 	pg_assert_contains('in_array($key, ws_report_ai_offered($row, $asker), true)', $read, 'the gate again at each call');
 	pg_assert_contains('api_effective_scopes(', workspace_ai_report_tools_source('includes/workspace/report_ai.php', 'ws_report_ai_scopes'));
 
@@ -376,7 +376,7 @@ function test_workspace_ai_report_tools_owner_reports()
 	pg_assert_same(array('total' => 5), ws_report_ai_figures('erp_dashboard', array('receivables' => array('total' => 5, 'top_overdue' => array(array('title' => 'A'))), 'payables' => array('top_overdue' => array())))['receivables'], 'no account named');
 	pg_assert_same(array('net' => 3), ws_report_ai_figures('cash_forecast', array('net' => 3, 'items' => array(array('title' => 'A')))), 'no item named');
 
-	$route = ws_report_ai_route_for(array('id' => 'reports.sales', 'handler' => 'api_reports_sales'), array('id' => 1));
+	$route = ws_report_ai_route_for(array('id' => 'reports.sales', 'handler' => 'api_reports_sales'), array('id' => 1), array('id' => 1));
 
 	pg_assert_same('api_reports_sales', $route['handler'], 'a handler that reads no application runs as it is');
 }

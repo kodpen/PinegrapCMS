@@ -516,7 +516,7 @@ function ws_ai_module_reads_memory($row, $asker, $args)
     // The general memory is kept for the agent channels, not read here.
     $channel = ($channel_id > 0) ? ws_channel($channel_id) : null;
 
-    if (!$channel || !ws_can_read_channel($asker, $channel) || !ws_ai_loop_channel_told($channel, (int) ($here['id'] ?? 0))) {
+    if (!$channel || !ws_can_read_channel($asker, $channel) || !ws_ai_loop_channel_told($channel, $asker)) {
         return array('error' => ($id > 0) ? 'There is no memory entry ' . $id . ' the person who asked may read.' : 'Name a channel the person who asked may read, with of_id.');
     }
 
@@ -589,6 +589,10 @@ function ws_ai_module_reads_read($row, $asker, $args)
         return array('error' => 'The person who asked may not open ' . $key . ' in the panel, so it is not read for them. Say so; do not guess.');
     }
 
+    if (($key === 'time_entries') && ws_viewer_answers_others($asker)) {
+        return array('error' => 'The time a person wrote is read in their own talk with you only, as others read the answer here.');
+    }
+
     if (($kind['area'] === 'workspace') || ($kind['area'] === 'plans')) {
         // The routes' own presenters and row functions (api_day.php,
         // api_memory.php, api_commands.php, api_meeting_link.php).
@@ -628,7 +632,7 @@ function ws_ai_module_reads_read($row, $asker, $args)
         return array('error' => 'A ' . $key . ' read needs ' . ((substr_count((string) $route['path'], '{') === 2) ? 'of_id and id' : ($one ? 'id' : 'of_id')) . '.');
     }
 
-    $route = ws_report_ai_route_for($route, $owner);
+    $route = ws_report_ai_route_for($route, $owner, $asker);
 
     $params = array();
 

@@ -143,7 +143,7 @@ function ws_mail_ai_card_tag($row)
 function ws_mail_ai_channel_reached($asker, $channel)
 {
     return is_array($channel) && $channel && ws_mail_ai_channel_kind_read((string) ($channel['kind'] ?? ''))
-        && ws_ai_loop_channel_told($channel)
+        && ws_ai_loop_channel_told($channel, $asker)
         && ws_can_read_channel($asker, $channel);
 }
 
