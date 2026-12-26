@@ -223,7 +223,8 @@ function ws_change_chain_money($row)
  *   record_html, record_label, fields (label, from, to, html), reason,
  *   warning, hidden, marks (key, text), after (positions), after_text,
  *   state (waiting, running, done, failed, left, undone), error, already,
- *   made_html, choices (key, form, label, off, on), chosen, can_undo
+ *   made_html, choices (key, form, label, off, on), chosen, can_undo, found
+ *   (ws_after_look_found(), null where there is nothing to look at)
  * - money: position, amount and where of each step that gives money back,
  *   for the person who asked
  * - can_apply, can_try, can_leave: which presses ws_change_chain_act() takes
@@ -349,6 +350,7 @@ function ws_change_chain_card($viewer, $chain_id)
             'choices'      => $choices,
             'chosen'       => $entry['chosen'] ?? array(),
             'can_undo'     => !empty($entry['can_undo']),
+            'found'        => $entry['found'] ?? null,
         );
     }
 
@@ -431,6 +433,8 @@ function ws_change_chain_does($step)
         'create'  => lang('added'),
         'delete'  => ws_change_binned((string) $step['record_type']) ? lang('moved to the Recycle Bin') : lang('deleted'),
         'ship'    => lang('marked as shipped'),
+        'reply'   => lang('answered by e-mail'),
+        'contact' => lang('tied to a contact'),
         'invoice' => lang('made into an invoice draft'),
     );
 

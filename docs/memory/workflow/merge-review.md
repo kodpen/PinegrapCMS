@@ -7,6 +7,7 @@ description: Rule (2026-10-25): the merging session reviews each PR once, fixes 
 - One reading of the PR's diff and the files it shares with `development` and the other PRs in the train, by the merging session itself. No reviewer fan-out, no refuter rounds. In one day the old "two lenses, three refuters" review cost about 26 million sub-agent tokens for 13 merged PRs and hit the session limit three times, while more than 17 new PRs opened.
 - Deeper verification (a second reader, or a refuter for a blocking finding) only for a PR that touches access control or roles, payments, SQL that builds queries from input, or the schema.
 - A PR within the size limit that touches none of those areas and no shared file (`git-branches-and-shared-files.md`) is read as its body and file list, not line by line: CI and the author's own checks carry it. Reading every diff of a ten-PR train is tens of thousands of lines per window.
+- Before a train is built: `php tools/overlap.php --all` names the PRs that change one function's signature; a pair whose calls no longer fit does not land untouched (`overlap-tool.md`).
 
 ## Which findings are fixed before merging?
 - Blocking ones only: a security hole, data loss, a wrong result on a real path, a broken install or upgrade, red CI. Fix it on the branch (small) or send the PR back (below).

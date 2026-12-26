@@ -159,7 +159,80 @@
         rowButton.addEventListener("click", function () {
             rowOpen = !rowOpen;
             draw();
+            if (rowOpen) {
+                askLeaves(0);
+            }
         });
+
+        // What the person allowed this assistant for good: read each time the
+        // row opens, and again as one is taken back.
+        var leaves = [];
+        var leaveTrouble = "";
+
+        function askLeaves(back) {
+            if (!context || !context.leaves) {
+                return;
+            }
+
+            leaveTrouble = "";
+            window.fetch((window.path || "/") + (window.software_directory || "pinegrap") + "/api.php", {
+                method: "POST",
+                credentials: "same-origin",
+                headers: {"Content-Type": "application/json", "X-Requested-With": "XMLHttpRequest", "Accept": "application/json"},
+                body: JSON.stringify({action: "assistant_leaves", assistant: opts.assistant, take_back: back, token: window.software_token || ""})
+            }).then(function (answer) {
+                return answer.json();
+            }).catch(function () {
+                return null;
+            }).then(function (answer) {
+                if (answer && answer.status === "success" && answer.data) {
+                    leaves = answer.data.items || [];
+                } else {
+                    leaveTrouble = (answer && answer.message) || words.standing_failed || "";
+                }
+                draw();
+                if (back) {
+                    (kinds.querySelector(".pg-assistant-leaves button") || rowButton).focus();
+                }
+            });
+        }
+
+        function leaveRows(box) {
+            if (!leaves.length && !leaveTrouble) {
+                return;
+            }
+
+            var list = el("div", "pg-assistant-leaves");
+            list.setAttribute("role", "group");
+            list.setAttribute("aria-label", words.standing || "");
+            list.appendChild(el("p", "pg-assistant-leaves-title", words.standing));
+            leaves.forEach(function (leave) {
+                var row = el("div", "pg-assistant-leave");
+                var text = el("div", "pg-assistant-leave-text");
+                var button = el("button", "pg-button pg-button-quiet pg-button-sm", words.standing_back);
+
+                text.appendChild(el("span", "", leave.text));
+                text.appendChild(el("small", "pg-text-meta", leave.given));
+                if (!leave.holds) {
+                    text.appendChild(el("small", "pg-text-meta", leave.rests));
+                }
+                button.type = "button";
+                button.setAttribute("aria-label", words.standing_back + ": " + leave.text);
+                button.addEventListener("click", function () {
+                    button.disabled = true;
+                    askLeaves(leave.id);
+                });
+                row.appendChild(text);
+                row.appendChild(button);
+                list.appendChild(row);
+            });
+            if (leaveTrouble) {
+                var trouble = el("p", "pg-text-meta fg-danger", leaveTrouble);
+                trouble.setAttribute("role", "alert");
+                list.appendChild(trouble);
+            }
+            box.appendChild(list);
+        }
 
         // The ring beside Send, and its popover above it.
         var ring = el("button", "pg-assistant-ring no-popover");
@@ -232,6 +305,7 @@
                     }
                     rowOpen = true;
                     draw();
+                    askLeaves(0);
                     rowButton.focus();
                 });
                 menu.appendChild(entry);
@@ -367,6 +441,7 @@
             kinds.hidden = !rowOpen;
             if (rowOpen) {
                 kindRows(kinds);
+                leaveRows(kinds);
                 actions(kinds);
             }
 

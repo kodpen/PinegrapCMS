@@ -422,8 +422,10 @@ function upgrade_to_2026_11_0() {
 	upgrade_2026_11_0_order_document_source();  // 11.0.433
 	upgrade_2026_11_0_form_data_part();         // 11.0.434
 	upgrade_2026_11_0_order_pack_parcels();     // 11.0.435
+	upgrade_2026_11_0_standing_leaves();        // 11.0.436
 	upgrade_2026_11_0_ws_memory_kinds();        // 11.0.437
 	upgrade_2026_11_0_form_number_boxes();      // 11.0.438
+	upgrade_2026_11_0_ws_poll_agent_votes();    // 11.0.439
 
 }
 
@@ -15673,6 +15675,29 @@ function upgrade_2026_11_0_order_pack_parcels() {
 
 }
 
+// 11.0.436 - What an assistant was allowed for good. user_id is whose work it
+// is for, channel_id the channel of an application working by itself, both 0
+// on the whole site's row; assistant is its key ("ai", "claude", "mcp:<id>",
+// "agent:<id>", "model:<id>"). Taking it back deletes the row.
+function upgrade_2026_11_0_standing_leaves() {
+
+	install_create_table('ws_standing_leaves', "CREATE TABLE ws_standing_leaves (
+		id          INT UNSIGNED NOT NULL AUTO_INCREMENT,
+		user_id     INT UNSIGNED NOT NULL DEFAULT 0,
+		channel_id  INT UNSIGNED NOT NULL DEFAULT 0,
+		assistant   VARCHAR(16) NOT NULL DEFAULT '',
+		kind        VARCHAR(32) NOT NULL DEFAULT '',
+		given_by    INT UNSIGNED NOT NULL DEFAULT 0,
+		given_at    INT UNSIGNED NOT NULL DEFAULT 0,
+		PRIMARY KEY (id),
+		UNIQUE KEY uniq_leave (user_id, channel_id, assistant, kind),
+		KEY idx_given_by (given_by)
+	) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci");
+
+	install_note(lang('A person can allow an assistant a change for good, and take it back.'));
+
+}
+
 // 11.0.437 - The three kinds of memory (includes/workspace/channel_memory.php).
 //
 // ws_channel_memory.user_id: the person whose own record it is, in no channel
@@ -15810,6 +15835,47 @@ function upgrade_2026_11_0_form_number_boxes() {
 	} elseif ($marked === 0) {
 
 		install_skipped($nothing);
+
+	}
+
+}
+
+// 11.0.439 - An agent of an agent channel votes in its polls as itself
+// (includes/workspace/poll_agent_votes.php): ws_poll_votes.app_id, 0 for a
+// person's and a guest's vote. An agent's row has user_id and guest_id 0, so
+// both keys take app_id in; the primary key keeps guest_id, which alone tells
+// the guests' votes apart. No vote is changed.
+function upgrade_2026_11_0_ws_poll_agent_votes() {
+
+	if (!install_table_exists('ws_poll_votes') || !install_column_exists('ws_poll_votes', 'guest_id')) {
+
+		install_skipped('ws_poll_votes.guest_id does not exist, skipped');
+
+		return;
+
+	}
+
+	install_add_column('ws_poll_votes', 'app_id', "INT UNSIGNED NOT NULL DEFAULT 0 AFTER guest_id");
+
+	foreach (array('PRIMARY' => array('PRIMARY KEY', 'poll_id, option_id, user_id, guest_id, app_id'), 'idx_voter' => array('INDEX idx_voter', 'poll_id, user_id, app_id')) as $name => $key) {
+
+		$columns = array_map(function ($row) {
+			return (string) $row['Column_name'];
+		}, (array) db_items("SHOW INDEX FROM ws_poll_votes WHERE Key_name = '" . $name . "'"));
+
+		if (implode(', ', $columns) === $key[1]) {
+
+			install_skipped(lang(array('string' => '{var:1} already exists', 'vars' => 'ws_poll_votes ' . $name . ' (app_id)')));
+
+			continue;
+
+		}
+
+		// One statement, so the table is never without the key.
+		db("ALTER TABLE ws_poll_votes " . ((count($columns) > 0) ? 'DROP ' . (($name === 'PRIMARY') ? 'PRIMARY KEY' : 'INDEX ' . $name) . ', ' : '')
+			. "ADD " . $key[0] . " (" . $key[1] . ")");
+
+		install_ran(lang(array('string' => '{var:1} changed', 'vars' => 'ws_poll_votes ' . $name)));
 
 	}
 

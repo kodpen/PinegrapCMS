@@ -5,14 +5,14 @@ module: booking_settings
 ---
 
 ## How is the pane laid out?
-- Six folded rows (`pg_settings_fold()`, `ui/settings-fold-rows.md`), each holding its card with its id: Bookable services, Staff, Booking rules, Messages (`ui/booking-settings-messages.md`), Contact for bookings (`commerce/booking-contact.md`), Booking widget texts.
+- Seven folded rows (`pg_settings_fold()`, `ui/settings-fold-rows.md`), each holding its card with its id: Bookable services, Staff, Rooms and equipment (`ui/booking-settings-rooms-rows.md`), Booking rules, Messages (`ui/booking-settings-messages.md`), Contact for bookings (`commerce/booking-contact.md`), Booking widget texts.
 - Lines from `pg_booking_settings_fold_lines()`: "3 services, 2 can be booked" (none: "No service yet"), "2 take bookings", "Up to 60 days ahead · confirmed at once", "1 of 4 texts set" (none: "The widget's own wording"). Bookable services opens first; an anchor opens its row. Before the tables every row holds the upgrade note.
 - Row names keep the registry's section labels: "Bookable services", not "Services", whose Turkish key reads as a shuttle (`test_booking_settings_pane_labels_and_reminder_keyboard`).
 - Switches are look A's `pg-switch` (Can be booked, Takes bookings, the two rules). The services' search keywords include "deposit".
 
 ## How is a service shown and edited?
 - One list row each (icon tile, name, `pg_booking_settings_service_line()`: "30 min · 250,00 TRY · Can be booked" or "Switched off", Edit, a menu with Move up and Move down).
-- Edit opens the service's drawer `pgset-booking-service-<id>` (`pg_settings_drawer()`, `ui/settings-drawer-card-form.md`): Name, Duration, the two breaks, Price, Deposit and its product, Description, Can be booked; its boxes carry `form=` and post as `booking_service[<id>][…]`;
+- Edit opens the service's drawer `pgset-booking-service-<id>` (`pg_settings_drawer()`, `ui/settings-drawer-card-form.md`): Name, Duration, the two breaks, Needs, Price, Deposit and its product, Description, Can be booked; its boxes carry `form=` and post as `booking_service[<id>][…]`;
 - The drawer's foot is a quiet Cancel, which only closes the drawer, and Save, the pane's Save, both at the end (#12547; before, Save stood alone at the start, against `ui/screen-composition-rules.md`). The staff drawers share the foot.
 - "Add a service" in the row's head opens `pgset-booking-service-new` (`booking_service[new]`); a typed name adds it, an empty one is passed over. No empty block is drawn (#11008).
 

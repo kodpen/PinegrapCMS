@@ -7569,6 +7569,18 @@
         return head;
     }
 
+    // How many voted in a poll; where agents did too, they and the people
+    // are told apart.
+    function pollVotersText(poll) {
+        var voters = poll.voters || 0;
+
+        if (poll.agent_voters) {
+            return t('poll_voters_split', voters - poll.agent_voters, poll.agent_voters);
+        }
+
+        return (voters === 1) ? t('poll_voters_one') : t('poll_voters', voters);
+    }
+
     // A poll's options with their counts, as the channel shows them.
     function messageRefPoll(poll) {
         var box = el('div', 'ws-msgref-poll');
@@ -7577,7 +7589,7 @@
 
         top.appendChild(icon('bi-bar-chart-line'));
         top.appendChild(el('span', 'fw-semibold', t('poll_title')));
-        top.appendChild(el('span', 'pg-text-meta', (voters === 1) ? t('poll_voters_one') : t('poll_voters', voters)));
+        top.appendChild(el('span', 'pg-text-meta', pollVotersText(poll)));
         box.appendChild(top);
 
         (poll.options || []).forEach(function (option) {
@@ -24135,8 +24147,9 @@
                     // A change asked every time has its own two answers.
                     var allow = (change.words && change.words.apply) || t('change_apply');
                     var apply = button('pg-button pg-button-fill pg-button-sm', allow, 'bi-check2');
-
-                    apply.addEventListener('click', function () {
+                    // Applied, and not asked again.
+                    var forGood = change.for_good ? button('pg-button pg-button-quiet pg-button-sm', change.for_good.text, 'bi-check2-all') : null;
+                    var applying = function (always) {
                         var question = (change.bulk && change.bulk.work) ? change.bulk.confirm : change.bulk ? t(change.bulk.delete ? 'bulk_delete_warning' : (change.bulk.create ? 'bulk_create_warning' : 'bulk_warning'), change.bulk.total) : change.warning;
                         var missing = choices ? choices.querySelector('[data-ws-choice][required]:not(:checked)') : null;
 
@@ -24163,13 +24176,13 @@
                                 return;
                             }
 
-                            apply.disabled = true;
+                            [apply, forGood, dismiss].forEach(function (one) {
+                                if (one) {
+                                    one.disabled = true;
+                                }
+                            });
 
-                            if (dismiss) {
-                                dismiss.disabled = true;
-                            }
-
-                            api('ws_ai_change_apply', { change_id: change.id, choices: set }).then(function (answer) {
+                            api('ws_ai_change_apply', { change_id: change.id, choices: set, for_good: always ? 1 : 0 }).then(function (answer) {
                                 // A leave over bookings already made says so.
                                 if (answer && answer.bookings) {
                                     planItemSaved(answer);
@@ -24185,9 +24198,16 @@
                                 self.sync();
                             });
                         });
-                    });
+                    };
 
+                    apply.addEventListener('click', function () { applying(false); });
                     actions.appendChild(apply);
+
+                    if (forGood) {
+                        card.appendChild(el('div', 'pg-text-meta', change.for_good.help));
+                        forGood.addEventListener('click', function () { applying(true); });
+                        actions.appendChild(forGood);
+                    }
                 }
 
                 // A drafted scheduled action opens as a new flow of the one
@@ -24295,6 +24315,8 @@
                         card.appendChild(el('div', 'ws-draft-done', line));
                     });
 
+                    self.foundNode(card, done, change.found);
+
                     // Applied at once within the agent's tier: a member who
                     // may change the record puts it back for 7 days.
                     if (change.can_undo) {
@@ -24336,6 +24358,43 @@
             return box;
         },
 
+        // What was found on an applied card: how many on its line, each in a
+        // list under it, and the asker's button that has them mended.
+        foundNode: function (card, line, found) {
+            var self = this;
+
+            if (!found) {
+                return;
+            }
+
+            line.appendChild(el('span', '', ' · ' + found.line));
+
+            var list = el('ul', 'pg-text-meta mt-1 mb-0');
+
+            found.lines.forEach(function (one) {
+                list.appendChild(el('li', '', one));
+            });
+            card.appendChild(list);
+
+            if (!found.fix) {
+                return;
+            }
+
+            var fix = button('pg-button pg-button-quiet pg-button-sm mt-2', t('change_found_fix'), 'bi-magic');
+
+            fix.addEventListener('click', function () {
+                fix.disabled = true;
+
+                api('ws_ai_found_fix', { request_id: found.request }).then(function () {
+                    self.sync();
+                }).catch(function (error) {
+                    fix.disabled = false;
+                    fail(error);
+                });
+            });
+            card.appendChild(fix);
+        },
+
         // Page changes an answer proposes (includes/designer_ai.php): what they
         // do in a line or two, a preview in the editor, and - for the person
         // who asked - applying it to the saved page or taking it back.
@@ -24362,6 +24421,30 @@
                 if (proposal.summary) {
                     card.appendChild(el('div', 'ws-draft-text', proposal.summary));
                 }
+
+                // The rules of the page's CSS that go, change and are
+                // added; a long list is folded.
+                (proposal.css || []).forEach(function (css) {
+                    var line = el('div', css.kind === 'lost' ? 'ws-change-warning' : 'ws-draft-meta');
+
+                    var fold = (css.rules.length > 6) ? el('details', '') : null;
+                    var first = fold ? el('summary', '') : line;
+
+                    if (css.kind === 'lost') {
+                        first.appendChild(icon('bi-exclamation-triangle', 'me-1'));
+                    }
+
+                    if (fold) {
+                        first.appendChild(document.createTextNode(css.line));
+                        fold.appendChild(first);
+                        fold.appendChild(document.createTextNode(css.rules.join(' · ')));
+                        line.appendChild(fold);
+                    } else {
+                        line.appendChild(document.createTextNode(css.line + ': ' + css.rules.join(' · ')));
+                    }
+
+                    card.appendChild(line);
+                });
 
                 if (proposal.removed && proposal.removed.length) {
                     var removed = el('div', 'ws-change-warning');
@@ -24450,7 +24533,10 @@
                 } else if (proposal.status === 'pending' && !proposal.can_apply) {
                     card.appendChild(el('div', 'ws-draft-done', t('design_waiting', proposal.asker)));
                 } else if (proposal.status === 'applied') {
-                    card.appendChild(el('div', 'ws-draft-done', t(proposal.applied_to === 'page' ? 'design_applied_page' : 'design_applied_editor', proposal.decider)));
+                    var applied = el('div', 'ws-draft-done', t(proposal.applied_to === 'page' ? 'design_applied_page' : 'design_applied_editor', proposal.decider));
+
+                    card.appendChild(applied);
+                    self.foundNode(card, applied, proposal.found);
                 } else if (proposal.status === 'reverted') {
                     card.appendChild(el('div', 'ws-draft-done', t('design_reverted', proposal.decider)));
                 } else if (proposal.status === 'dismissed') {
@@ -25102,6 +25188,11 @@
                     meta.appendChild(faces);
                 }
 
+                // Agents among this option's votes, in an anonymous poll too.
+                if (option.agents) {
+                    meta.appendChild(el('span', 'text-nowrap', t('poll_voters_split', option.count - option.agents, option.agents)));
+                }
+
                 meta.appendChild(el('span', 'ws-poll-count', voters ? t('poll_share', option.count, share) : '0'));
                 // Beside the count alone the row keeps one line on a phone;
                 // a pill or faces take the row's last line.
@@ -25151,7 +25242,7 @@
                 return node;
             }
 
-            foot.appendChild(el('span', 'ws-card-count', poll.withdrawn ? t('poll_taken_back_note') : ((poll.voters === 1) ? t('poll_voters_one') : t('poll_voters', poll.voters))));
+            foot.appendChild(el('span', 'ws-card-count', poll.withdrawn ? t('poll_taken_back_note') : pollVotersText(poll)));
 
             if (poll.voted && poll.can_vote) {
                 var undo = footButton(t('poll_withdraw'), 'bi-arrow-counterclockwise');
@@ -30918,6 +31009,14 @@
                         }
                     });
                 }
+
+                // The flows a mention by name starts here (flow_mention.php),
+                // as the text the server reads.
+                ((self.channel && self.channel.mention_flows) || []).forEach(function (name) {
+                    if (!needle || nameHolds(name, query)) {
+                        items.push({ label: name, meta: t('mention_flow_meta'), icon: 'bi-diagram-3', insert: '@' + name + ' ' });
+                    }
+                });
 
                 BOOT.people.forEach(function (member) {
                     if (!needle || nameHolds(member.name, query) || nameHolds(member.username, query)) {

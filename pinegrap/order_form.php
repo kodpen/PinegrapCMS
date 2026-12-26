@@ -75,6 +75,14 @@ if (check_view_access($folder_id) == false) {
     output_error(lang('You do not have access to submit this order form.') . ' <a href="javascript:history.go(-1);">' . lang('Go back') . '</a>.');
 }
 
+// The widget's box that takes the order as a pasted list posts here too.
+if (isset($_POST['order_list'])) {
+    $order_list_page_id = (int) $liveform->get_field_value('page_id');
+    $liveform->remove_form('order_form');
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/pasted_order_site.php');
+    pg_pasted_site_post($order_list_page_id, $add_button_next_page_id);
+}
+
 // if the add button was clicked or the enter key was pressed, then proceed with adding products to order
 if (($liveform->field_in_session('submit_add') == true) || ($liveform->field_in_session('submit_skip') == false)) {
     // Nothing is sold while the shop's prices are carried over to another base currency.

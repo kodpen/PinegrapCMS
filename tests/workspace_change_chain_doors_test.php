@@ -54,7 +54,7 @@ function ws_assist_log($id, $kind, $more = array()) { $GLOBALS['job_log'][] = $k
 function ws_assist_decide_all_text() { return ''; }
 function ws_ai_viewer($id) { return array('id' => $id, 'role' => 0); }
 take('agent_tiers', array('ws_agent_applies_at_once', 'ws_agent_apply_within_tier'));
-take('assistant_talk_leave', array('ws_talk_leave_row_may', 'ws_talk_leave_apply'));
+take('assistant_talk_leave', array('ws_talk_leave_row_may', 'ws_talk_leave_may', 'ws_talk_leave_standing', 'ws_talk_leave_apply'));
 take('assist_deciders', array('ws_assist_decide_apply', 'ws_assist_decide_close', 'ws_assist_close_plan'));
 take('assist_card', array('ws_assist_decide_all', 'ws_assist_decide_each'));
 take('assist_jobs', array('ws_assist_apply_at_once'));

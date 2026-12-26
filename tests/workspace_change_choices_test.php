@@ -71,6 +71,7 @@ function ws_change_allowed($viewer, $type, $id) { return true; }
 function ws_change_person_only($type, $types = null) { return false; }
 function ws_order_document_is($type, $action) { return false; }
 function ws_change_row_asks_always($change, $types = null) { return false; }
+function ws_change_standing_leave($change, $types = null) { return null; }
 function ws_agent_undo_asked($change, $types = null) { return false; }
 function ws_change_erp_readonly_refusal($viewer, $type) { return ''; }
 function ws_channel($id) { return array('id' => $id); }
@@ -280,7 +281,8 @@ function test_workspace_change_choices_only_the_press_hands_them_on()
 	$handed = array();
 
 	foreach (new RecursiveIteratorIterator(new RecursiveDirectoryIterator(PG_FUNCTIONS_DIR . '/includes', FilesystemIterator::SKIP_DOTS)) as $file) {
-		if ($file->getExtension() !== 'php') {
+		// "Allow for good" (standing_leave.php) is a press as well.
+		if (($file->getExtension() !== 'php') || ($file->getFilename() === 'standing_leave.php')) {
 			continue;
 		}
 

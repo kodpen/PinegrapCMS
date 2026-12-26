@@ -262,6 +262,23 @@ function ws_talk_leave_row_may($row, $types = null)
 }
 
 /**
+ * Whether a change that writes a field asked every time goes under the leave
+ * all the same: that field is allowed for good (standing_leave.php) and what
+ * stands beside it goes under the leave by itself.
+ *
+ * @param array      $row
+ * @param array|null $types
+ * @return bool
+ */
+function ws_talk_leave_standing($row, $types = null)
+{
+    $type = (string) ($row['record_type'] ?? '');
+    $rest = array_diff((array) ws_change_row_names($row), ws_change_standing_kinds()[$type] ?? array());
+
+    return ws_talk_leave_may($type, (string) ($row['action'] ?? 'update'), $rest, $types) && (ws_change_standing_leave($row, $types) !== null);
+}
+
+/**
  * The leave as a request's work file keeps it, cleaned: the choice (job or
  * no), who gave it and when, and when it was taken back. Pure.
  *
@@ -459,7 +476,7 @@ function ws_talk_leave_apply($viewer, $rows, $one = false, $first_id = 0)
     $applied = 0;
 
     foreach ((array) $rows as $row) {
-        if (!ws_talk_leave_row_may($row, $types)) {
+        if (!ws_talk_leave_row_may($row, $types) && !ws_talk_leave_standing($row, $types)) {
             continue;
         }
 
@@ -853,8 +870,9 @@ function ws_talk_job_go_on_check($viewer, $talk, $request_id)
 
     $first = ws_talk_job_first_of($row);
     $job = count(ws_talk_job_ids($first, ws_talk_work_file($first))) - 1;
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_after_look.php');
 
-    return ws_talk_job_can_go_on($row, ws_talk_work_file((int) $row['id']), $job) ? $first : 0;
+    return ws_talk_job_can_go_on($row, ws_after_look_more((int) $row['id'], ws_talk_work_file((int) $row['id']), false), $job) ? $first : 0;
 }
 
 /**
@@ -1110,7 +1128,15 @@ function ws_talk_leave_lines($viewer, $requests, $cards)
         $entry['waiting'] = count($waiting);
         $types = ($types === null) ? ws_change_types() : $types;
 
-        if (ws_talk_job_can_go_on($row, $file, count($ids) - 1)) {
+        // Under a leave that stands, what was found on its cards is mended too.
+        $follows = $file;
+
+        if ($entry['stands']) {
+            require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_after_look.php');
+            $follows = ws_after_look_more((int) $row['id'], $file, true);
+        }
+
+        if (ws_talk_job_can_go_on($row, $follows, count($ids) - 1)) {
             $entry['go_on'] = (int) $row['id'];
             $channel_id = (int) $row['channel_id'];
 
@@ -1129,7 +1155,7 @@ function ws_talk_leave_lines($viewer, $requests, $cards)
                 // which the line under these would deny.
                 if (((int) $change['request_id'] === (int) $row['id']) && !ws_talk_leave_row_may($change, $types)
                     && !ws_change_person_only((string) ($change['record_type'] ?? ''), $types)
-                    && !(ws_change_row_asks_always($change, $types) && (ws_change_row_tier($change, $types) === WS_TIER_REVERSIBLE))) {
+                    && !((ws_change_row_asks_always($change, $types) || ws_agent_undo_asked($change, $types)) && (ws_change_row_tier($change, $types) === WS_TIER_REVERSIBLE))) {
                     $entry['asks'][] = (int) $change['id'];
                 }
             }

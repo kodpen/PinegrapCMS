@@ -102,6 +102,15 @@ function ws_change_chain_already($row)
         return (($address > 0) && pg_order_ship_mark_has_told((int) $record['id'], $address)) ? $same : null;
     }
 
+    // Tied to that very contact by now. A reply is never taken for sent.
+    if (($type === 'form') && ($action === 'contact')) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_form_reply.php');
+        $contact_id = (int) (((array) (array_column($fields, 'to', 'name')['contact'] ?? array()))[0] ?? 0);
+        $now = ws_change_form_contact_now($record);
+
+        return (($now > 0) && ($now === (int) pg_contact_merged_into($contact_id))) ? $same : null;
+    }
+
     if (ws_order_document_is($type, $action)) {
         return ws_order_documents_already(ws_change_viewer_for_id((int) $row['requested_by']), $action, (int) $record['id'], array_column($fields, 'to', 'name'));
     }

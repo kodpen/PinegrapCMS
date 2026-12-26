@@ -12,8 +12,7 @@ module: accounting_sync_xero
 - Sale, ERP off (`orders`): an AUTHORISED ACCREC invoice of the order's lines as its ERP invoice carries them (`erp_order_charged_items()` + `erp_order_lines()`), dated `paid_at`, charged currency, Reference the order number, Xero's number. Lines not coming to the order's total are refused.
 - Sale, ERP on (`erp_invoices`): the invoice's `erp_invoice_items`, InvoiceNumber `full_number`, its currency and due date (no CurrencyRate: Xero takes its day rate). Withholding or a second tax is refused.
 - Lines: Exclusive, AccountID the income account (gift card products: Gift cards), TaxType from the tax pairing, TaxAmount the site's own line tax.
-- A price of 0.085: `erp/erp-fine-unit-price-services.md`.
-- DiscountAmount on ACCREC only: a credit note's discounted line, and one whose total is not quantity × price, go at their net amount (2026-12-18).
+- A price of 0.085: `erp/erp-fine-unit-price-services.md`. DiscountAmount on ACCREC only; a line sent as one, a credit note's line: `xero-one-piece-item.md`.
 - Payment, ERP off: on `paid_at` once the sale is sent (else waits), gift cards' and service's parts apart (`accounting-sync-gift-cards.md`). ERP on: one Payment per settlement of the receipt, of its invoice or of the return's credit note (`accounting-sync-erp-receipt.md`).
 - Payment account: bank for `Offline Payment`, ERP `cash` and `transfer`; clearing for the rest (cards, payment services).
 - Refund, ERP off (`order_refunds`): once the sale is sent (else waits), an Inclusive credit note, one line per tax rate of the sale, the refund shared by what each rate came to, then paid out from the payment account. Store credit and gift card refunds (type with `credit` or `gift_card`) are not paid out: credit stays on the contact.

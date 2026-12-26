@@ -38,7 +38,7 @@ Visual designer, system widgets, data binding, designer forms, member widgets, c
 - `comments-widget-*`: 32 files; start at `comments-widget.md`.
 - `component-overrides-*`: 8 files; start at `component-overrides-overview.md`.
 - `content-proposals-*`: 11 files; start at `content-proposals.md`.
-- `custom-form-*`: 56 files; start at `custom-form-overview.md`.
+- `custom-form-*`: 57 files; start at `custom-form-overview.md`.
 - `data-view-*`: 14 files; start at `data-view-overview.md`.
 - `design-template-*`: 332 files; start at `design-template-overview.md`.
 - `design-theme-*`: 12 files; start at `design-theme-overview.md`.
@@ -46,7 +46,7 @@ Visual designer, system widgets, data binding, designer forms, member widgets, c
 - `designer-activity-*`: 10 files; start at `designer-activity.md`.
 - `designer-assistant-*`: 12 files; start at `designer-assistant-overview.md`.
 - `designer-blocks-*`: 82 files; start at `designer-blocks-overview.md`.
-- `designer-canvas-*`: 28 files; start at `designer-canvas-overview.md`.
+- `designer-canvas-*`: 30 files; start at `designer-canvas-overview.md`.
 - `designer-cleanup-*`: 6 files; start at `designer-cleanup.md`.
 - `designer-code-*`: 6 files.
 - `designer-compare-*`: 11 files; start at `designer-compare-overview.md`.
@@ -81,7 +81,7 @@ Visual designer, system widgets, data binding, designer forms, member widgets, c
 - `site-plan-*`: 7 files.
 - `site-run-*`: 7 files; start at `site-run.md`.
 - `site-search-*`: 9 files.
-- `studio-assistant-*`: 16 files; start at `studio-assistant-overview.md`.
+- `studio-assistant-*`: 17 files; start at `studio-assistant-overview.md`.
 - `system-widget-*`: 9 files.
 - `theme-picker-*`: 10 files; start at `theme-picker.md`.
 - `widget-default-*`: 14 files; start at `widget-default-overview.md`.

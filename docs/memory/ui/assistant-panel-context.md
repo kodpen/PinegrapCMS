@@ -5,7 +5,7 @@ module: assistant_panel_context
 ---
 
 ## What does the Context row show?
-- Under the head: "Context", a 4 px bar, the percentage, a chevron; amber from 80 %. Opened: Conversation ("812 / 32,768 tokens", of the size at which it is shortened), This screen, Tools and Instructions in tokens, "Read from the cache", "Older turns were shortened" when the talk told turns as lines, "Compress" and "New conversation".
+- Under the head: "Context", a 4 px bar, the percentage, a chevron; amber from 80 %. Opened: Conversation ("812 / 32,768 tokens", of the size at which it is shortened), This screen, Tools and Instructions in tokens, "Read from the cache", "Older turns were shortened" when the talk told turns as lines, "Compress" and "New conversation"; then "Allowed for good" (`workspace/assistant-standing-leave.md`).
 - The percentage is what the next step sends of what the assistant can read: `ws_talk_context()` through `pg_assistant_panel_context()`. This screen: the about line's record label or list source. No talk yet: the empty figure.
 - After New conversation it reads 0 % until the next line (`pg_assistant_panel_context_view()`), tools included.
 
@@ -30,6 +30,6 @@ module: assistant_panel_context
 - That line is drawn as the mark row "New conversation · Today 15:20"; above it one row "Previous conversation · 42 lines" (`ws_talk_previous()`: lines before the floor, refusals counted, earlier marks not) opens them in place, read with `assistant_talk_open` `past` (`ws_talk_past_page()`, 30 a page, "Show earlier").
 
 ## Where are the tests?
-- `tests/assistant_panel_context_test.php`, `tests/assistant_context_figure_test.php`.
+- `assistant_panel_context_test.php`, `assistant_context_figure_test.php`.
 
-Related: docs/memory/ui/assistant-panel.md, docs/memory/ui/assistant-panel-talk.md, docs/memory/designer/designer-assistant-context.md
+Related: assistant-panel.md, designer/designer-assistant-context.md

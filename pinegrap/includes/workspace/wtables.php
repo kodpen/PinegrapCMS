@@ -1528,8 +1528,21 @@ function ws_wtable_access($viewer, $table, $shares = null)
  */
 function ws_wtable_for($viewer, $table_id, $need = 'view')
 {
-    $table = ws_wtable($table_id);
-    $access = ws_wtable_access($viewer, $table);
+    return ws_wtable_given($viewer, ws_wtable($table_id), null, $need);
+}
+
+/**
+ * ws_wtable_for() of a table whose row is read already.
+ *
+ * @param array        $viewer
+ * @param array|null   $table  its row, null for one that is not there
+ * @param array[]|null $shares its shares, every person's; null reads them
+ * @param string       $need   view, edit or owner
+ * @return array|null
+ */
+function ws_wtable_given($viewer, $table, $shares, $need = 'view')
+{
+    $access = ws_wtable_access($viewer, $table, $shares);
 
     if (($access === '') || (ws_wtable_access_rank($access) < ws_wtable_access_rank($need))) {
         return null;
@@ -1538,6 +1551,64 @@ function ws_wtable_for($viewer, $table_id, $need = 'view')
     $table['access'] = $access;
 
     return $table;
+}
+
+/**
+ * The rows of several tables with their shares, and what deciding on them
+ * reads beside (the channels they live in or are shared with, their owners'
+ * places in the team), one query a kind. Decides nothing: whoever reads them
+ * asks ws_wtable_given() of each.
+ *
+ * @param array $viewer
+ * @param int[] $table_ids
+ * @return array tables (id => row; one that is gone is left out), shares (id => rows)
+ */
+function ws_wtables_with_shares($viewer, $table_ids)
+{
+    $out = array('tables' => array(), 'shares' => array());
+    $ids = array_unique(array_filter(array_map('intval', (array) $table_ids), function ($id) {
+        return $id > 0;
+    }));
+
+    // Nobody outside the team reaches a table: nothing is read for them.
+    if (!$ids || empty($viewer['member']) || !ws_wtables_ready()) {
+        return $out;
+    }
+
+    foreach ((array) db_items("SELECT * FROM ws_wtables WHERE id IN (" . implode(',', $ids) . ")" . ws_wtable_live_sql()) as $row) {
+        $out['tables'][(int) $row['id']] = $row;
+    }
+
+    if (!$out['tables']) {
+        return $out;
+    }
+
+    $channels = array();
+
+    foreach ((array) db_items("SELECT table_id, target_type, target_id, level FROM ws_wtable_shares WHERE table_id IN (" . implode(',', array_keys($out['tables'])) . ") ORDER BY id") as $share) {
+        $out['shares'][(int) $share['table_id']][] = $share;
+
+        if ((string) $share['target_type'] === 'channel') {
+            $channels[] = (int) $share['target_id'];
+        }
+    }
+
+    ws_flow_channel_readable($viewer, $channels[0] ?? 0, $channels);
+
+    $homes = ws_wtable_home_ready() ? array_filter(array_map('intval', array_column($out['tables'], 'channel_id'))) : array();
+
+    if ($homes) {
+        ws_wtable_home_channel(max($homes), $homes);
+        ws_channels_can_read_ahead($viewer, array_filter(array_map('ws_wtable_home_channel', $homes)));
+    }
+
+    $owners = array_filter(array_map('intval', array_column($out['tables'], 'user_id')));
+
+    if ($owners) {
+        ws_wtable_owner_present(max($owners), $owners);
+    }
+
+    return $out;
 }
 
 /**

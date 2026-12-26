@@ -19,7 +19,7 @@ description: How opening a Workspace channel, the unread counts, "has more", the
 - How many people are in it: the greeting (`ws_channel_briefing()`) counts them on a first visit alone, as only the welcome says it.
 - The channel's agents: one `ws_agent_reach_rows()`, handed to the @ picker and to "Ask for approval".
 - The people mentioned outside the channel: `ws_message_mentions_inside()` reads the memberships of a page's mentions together.
-- The settings texts: `pg_config_text_ahead($names)` fills what `pg_config_text()` answers from.
+- The settings texts: `pg_config_text_ahead($names)` fills what `pg_config_text()` answers from; the six of the spoken answers (`ws_voice_speech_*`) are among them.
 
 ## Which lists replace one query a person?
 - `ws_capacities_ahead($ids)` before `ws_capacity()`, `ws_users_department_ids($ids)` for `ws_user_department_ids()` (`ws_board()`), and the people taken out in `ws_settings_candidates()`.

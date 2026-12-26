@@ -181,12 +181,29 @@ function ws_talk_work_line($name, $args, $result, $now)
         return null;
     }
 
+    // A side read is one row, once it has ended (ai_side_read.php).
+    $aside = null;
+
+    if ($name === 'read_aside') {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_side_read.php');
+        $aside = ws_side_read_line($result);
+
+        if ($aside === null) {
+            return null;
+        }
+    }
+
     // A 3D drawing laid on the canvas is told as that.
     if (($name === 'change_canvas') && !empty($result['placed'])) {
         $name = 'place_3d';
     }
 
-    $ok = !(is_array($result) && isset($result['error']));
+    // The open canvas took it while the assistant worked (canvas_live.php).
+    if (($name === 'change_canvas') && is_array($result) && isset($result['look'])) {
+        $name = 'changed_canvas';
+    }
+
+    $ok = !(is_array($result) && (isset($result['error']) || (isset($result['refused'], $result['operations']) && ((int) $result['operations'] === 0))));
     $report = (($name === 'read_report') && $ok && is_scalar($args['report'] ?? null)) ? (string) $args['report'] : '';
     $line = array('tool' => $name, 'ok' => $ok, 'report' => $report, 'at' => (int) $now);
 
@@ -205,7 +222,7 @@ function ws_talk_work_line($name, $args, $result, $now)
         $line['of'] = mb_substr((string) ($result['page'] ?? ''), 0, 100);
     }
 
-    return $line;
+    return $line + (array) $aside;
 }
 
 /**
@@ -268,6 +285,12 @@ function ws_talk_work_label($tool, $of = '')
 {
     if ($tool === 'read_page_as_visitor') {
         return ($of !== '') ? lang(array('string' => 'Read the page {var:1} as a visitor', 'vars' => $of)) : lang('Read a page as a visitor');
+    }
+
+    if ($tool === 'read_aside') {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_side_read.php');
+
+        return ws_side_read_label($of);
     }
 
     $read = array('read_channel', 'read_task', 'read_record', 'read_flow', 'read_page', 'read_canvas', 'read_live_page', 'read_mail_conversation', 'read_flow_runs', 'read_talk', 'read_site', 'read_module');
@@ -367,6 +390,10 @@ function ws_talk_work_label($tool, $of = '')
 
     if ($tool === 'change_canvas') {
         return lang('Prepared changes for the canvas');
+    }
+
+    if ($tool === 'changed_canvas') {
+        return lang('Changed the open canvas');
     }
 
     if ($tool === 'read_3d_guide') {
@@ -613,15 +640,23 @@ function ws_talk_change_does($change)
         return lang('Changes the whole site.');
     }
 
+    $reach = $bulk ? (int) (!empty($bulk['work']) ? ($bulk['open'] ?? ($bulk['total'] ?? 0)) : ($bulk['total'] ?? 0)) : 0;
+
+    // One record is spoken of as one.
+    if ($reach === 1) {
+        return !empty($bulk['work']) ? lang('Does this to the record.')
+            : (!empty($bulk['delete']) ? lang('Deletes this record.') : (!empty($bulk['create']) ? lang('Adds this new record.') : lang('Writes the new values to this record.')));
+    }
+
     // One act on many records (bulk_work.php): its rows say which.
     if ($bulk && !empty($bulk['work'])) {
-        return lang(array('string' => 'Does this to {var:1} records at once.', 'vars' => (int) ($bulk['open'] ?? ($bulk['total'] ?? 0))));
+        return lang(array('string' => 'Does this to {var:1} records at once.', 'vars' => $reach));
     }
 
     if ($bulk) {
         return lang(array(
             'string' => !empty($bulk['delete']) ? 'Deletes these {var:1} records at once.' : (!empty($bulk['create']) ? 'Makes these {var:1} new records at once.' : 'Changes these {var:1} records at once.'),
-            'vars'   => (int) ($bulk['total'] ?? 0),
+            'vars'   => $reach,
         ));
     }
 
@@ -696,7 +731,10 @@ function ws_talk_change_card($change, $icon)
     if (($status === 'applied') && $draft) {
         $line = ws_talk_decided_line('Opened as a flow', $by, $decided);
     } elseif ($status === 'applied') {
-        $line = ws_talk_decided_line('Applied', $by, $decided);
+        // The decision's own line is not drawn in a talk: the card names the
+        // permission nobody was asked under.
+        $stood = (string) ($change['stood_on'] ?? '');
+        $line = ($stood !== '') ? (($decided !== '') ? rtrim($stood, '.') . ' · ' . $decided : $stood) : ws_talk_decided_line('Applied', $by, $decided);
     } elseif ($status === 'dismissed') {
         // Set aside for its corrected proposal, or closed unanswered.
         $line = ((string) ($change['error'] ?? '') !== '') ? (string) $change['error'] : ws_talk_decided_line('Dismissed', $by, $decided);
@@ -843,12 +881,17 @@ function ws_talk_change_card($change, $icon)
         // Apply and Dismiss.
         'yes'         => (string) ($change['words']['apply'] ?? ''),
         'no'          => (string) ($change['words']['dismiss'] ?? ''),
+        // "Allow for good" beside them, and the sentence that says what it
+        // means (standing_leave.php).
+        'for_good'    => ($here && !$bulk && is_array($change['for_good'] ?? null)) ? $change['for_good'] : null,
         // The person who applied a bulk change carries it on a slice at a
         // time while the card is open (ws_ai_bulk_step); the screens' tick
         // and the Workspace job finish what a closed one left.
         'step'        => $bulk && ($status === 'applying') && !empty($bulk['mine']),
         'status'      => $status,
         'line'        => $line,
+        // What was found on it once it was applied (change_after_look.php).
+        'found'       => ($status === 'applied') ? ($change['found'] ?? null) : null,
         'can_apply'   => $here && !empty($change['can_apply']),
         'can_dismiss' => ($here || $draft) && !empty($change['can_dismiss']),
         'can_undo'    => $here && !empty($change['can_undo']) && ($status === 'applied'),
@@ -1262,6 +1305,9 @@ function ws_talk_decide($viewer, $talk, $change_id, $decision)
     } elseif (preg_match('/^apply:([a-z_]{1,40}(?:,[a-z_]{1,40}){0,9})$/D', (string) $decision, $match)) {
         $decision = 'apply';
         $given = array('choices' => explode(',', $match[1]));
+    } elseif (preg_match('/^for_good(?::([a-z_]{1,40}(?:,[a-z_]{1,40}){0,9}))?$/D', (string) $decision, $match)) {
+        $decision = 'for_good';
+        $given = array('for_good' => 1) + (isset($match[1]) ? array('choices' => explode(',', $match[1])) : array());
     }
 
     $row = ((int) $change_id > 0) ? db_item("SELECT id, channel_id, message_id, record_type, snapshot FROM ws_ai_changes WHERE id = '" . (int) $change_id . "'") : null;
@@ -1334,7 +1380,7 @@ function ws_talk_twin_lines($viewer, $talk, $message_id)
  */
 function ws_talk_decide_actions()
 {
-    return array('apply' => 'ws_ai_change_apply', 'dismiss' => 'ws_ai_change_dismiss', 'undo' => 'ws_agent_change_undo', 'open' => 'ws_flow_from_draft', 'step' => 'ws_ai_bulk_step', 'take_out' => 'ws_assist_change_edit', 'apply_row' => 'ws_assist_change_edit');
+    return array('apply' => 'ws_ai_change_apply', 'for_good' => 'ws_ai_change_apply', 'dismiss' => 'ws_ai_change_dismiss', 'undo' => 'ws_agent_change_undo', 'open' => 'ws_flow_from_draft', 'step' => 'ws_ai_bulk_step', 'take_out' => 'ws_assist_change_edit', 'apply_row' => 'ws_assist_change_edit');
 }
 
 /**

@@ -272,34 +272,15 @@ function pg_consent_answer_throttled()
  * Whether a post comes from a page of this site. The answer endpoint is
  * anonymous and a cached page carries no form token, so this stands in for
  * the CSRF check: Sec-Fetch-Site when the browser sends it, otherwise the
- * Origin's host (and port) against the Host header. A post with neither is
- * refused; every browser that runs the notice sends Origin on a POST.
+ * Origin's host (pg_request_same_origin()). A post with neither is refused;
+ * every browser that runs the notice sends Origin on a POST.
  *
  * @param array $server $_SERVER
  * @return bool
  */
 function pg_consent_answer_same_origin(array $server)
 {
-    if (isset($server['HTTP_SEC_FETCH_SITE']) && is_string($server['HTTP_SEC_FETCH_SITE'])) {
-        return ($server['HTTP_SEC_FETCH_SITE'] === 'same-origin');
-    }
-
-    $origin = isset($server['HTTP_ORIGIN']) && is_string($server['HTTP_ORIGIN']) ? $server['HTTP_ORIGIN'] : '';
-    $host = isset($server['HTTP_HOST']) && is_string($server['HTTP_HOST']) ? strtolower(trim($server['HTTP_HOST'])) : '';
-
-    if (($origin === '') || ($host === '')) {
-        return false;
-    }
-
-    $parts = parse_url($origin);
-
-    if (!is_array($parts) || empty($parts['host'])) {
-        return false;
-    }
-
-    $from = strtolower($parts['host']) . (isset($parts['port']) ? ':' . $parts['port'] : '');
-
-    return hash_equals($host, $from);
+    return pg_request_same_origin($server);
 }
 
 /**

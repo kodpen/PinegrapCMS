@@ -73,6 +73,7 @@ function erp_audit_open_sentence_keys()
         'erp account ({var:1}) was opened under the name GİB registers for its tax number instead of {var:2}' => array(),
         'erp account ({var:1}) was sent to {var:2}' => array(),
         'erp account ({var:1}) was taken in from {var:2}' => array(),
+        'erp account ({var:1}): an exchange difference written while a deposit was held was taken back ({var:2})' => array(),
         'erp account ({var:1}): the exchange difference left at a zero balance was written ({var:2})' => array(),
         'erp account sync handled in bulk ({var:1}: {var:2} done, {var:3} failed)' => array(),
         'ERP accounting rules changed: VAT withheld on sales {var:1}; exemption code for zero-rated lines {var:2}.' => array(),

@@ -647,6 +647,9 @@ function erp_settlement_write($data, $amount, $amount_base)
             created_at = '" . time() . "'");
     }
 
+    // A part of a deposit moves from the deposits to the ordinary money.
+    erp_fx_positions_allocated($txn_id, $change, is_array($last) ? (int) ($closed ? $rows[0]['created_at'] : $last['created_at']) : 0, is_array($last) && !$closed, (int) ($data['created_by'] ?? 0));
+
     return ($written !== false) && erp_invoice_refresh_paid($invoice_id);
 }
 

@@ -188,6 +188,46 @@
             return on ? on.value : '';
         }
 
+        function leavesNode(agent, state) {
+            var box = el('div', 'ws-cha-field');
+
+            box.setAttribute('role', 'group');
+            box.setAttribute('aria-label', t('cha_leaves'));
+            box.appendChild(el('div', 'pg-field-label', t('cha_leaves')));
+
+            agent.leaves.forEach(function (leave) {
+                var row = el('div', 'ws-cha-switch-row');
+                var text = el('div', 'ws-cha-switch-text');
+
+                text.appendChild(el('div', 'pg-text-2 ws-cha-choice-title', leave.text));
+                text.appendChild(el('div', 'pg-text-meta', leave.given));
+
+                if (!leave.holds) {
+                    text.appendChild(el('div', 'pg-text-meta', leave.rests));
+                }
+
+                row.appendChild(text);
+
+                if (state.can_tier) {
+                    var back = h.button('pg-button pg-button-quiet pg-button-sm text-nowrap', t('cha_leave_back'));
+
+                    back.setAttribute('aria-label', t('cha_leave_back') + ': ' + leave.text);
+                    back.addEventListener('click', function () {
+                        back.disabled = true;
+                        h.api('ws_channel_agents_take_back', { channel_id: channel.id, leave_id: leave.id }).then(draw).catch(function (problem) {
+                            back.disabled = false;
+                            h.fail(problem);
+                        });
+                    });
+                    row.appendChild(back);
+                }
+
+                box.appendChild(row);
+            });
+
+            return box;
+        }
+
         function bodyNode(agent, state, bodyId) {
             var body = el('div', 'ws-cha-body');
             var wakeName = nextId();
@@ -255,6 +295,12 @@
 
             if (!state.can_tier) {
                 body.appendChild(el('div', 'pg-field-help ws-cha-tier-note', t('cha_tier_help')));
+            }
+
+            // What it may do here without asking, allowed for good on a
+            // change's card; the channel's manager takes it back.
+            if ((agent.leaves || []).length) {
+                body.appendChild(leavesNode(agent, state));
             }
 
             // The loop guard: a switch at the row's end, its reason at the

@@ -903,7 +903,7 @@ function ws_ai_setting_show($type, $name, $value, $record_id = 0)
     if ((($name === 'realtime_service') || ($name === 'direction')) && is_string($value)) {
         $words = array('' => lang('(empty)'), 'earlier' => lang('Earlier'), 'later' => lang('Later'));
 
-        return $words[$value] ?? $value;
+        return $words[$value] ?? null;
     }
 
     $tables = array('zone_ids' => 'zones', 'country_id' => 'countries', 'state_id' => 'states', 'shipping_method_id' => 'shipping_methods');

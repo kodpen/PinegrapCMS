@@ -366,6 +366,7 @@ function api_openapi_example_said()
         'workspace.claude.requests.canvas_steps' => array('operations' => array(array('op' => 'add', 'type' => 'text', 'text' => 'Opening day', 'x' => 40, 'y' => 40))),
         'workspace.claude.requests.picture' => array('layers' => array(array('type' => 'text', 'text' => 'Opening day', 'preset' => 'heading'))),
         'workspace.claude.requests.work'    => array('steps' => array(array('kind' => 'read', 'ok' => true, 'report' => 'Read the page'))),
+        'workspace.claude.requests.questions' => array('questions' => array(array('question' => 'Which products go in the campaign?', 'choices' => array(array('label' => 'Summer', 'description' => 'The summer folder', 'recommended' => true), array('label' => 'All products', 'description' => 'Every product on sale', 'recommended' => false)), 'multiple' => false, 'picture' => 0))),
         'workspace.claude.requests.answer'  => array('changes' => $change),
         'forms.submission_create'       => array('values' => array(array('name' => 'message', 'value' => 'Hello'))),
         'forms.submission_update'       => array('values' => array(array('name' => 'message', 'value' => 'Hello'))),

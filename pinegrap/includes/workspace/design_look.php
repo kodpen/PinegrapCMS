@@ -50,6 +50,8 @@ if (!defined('WS_DESIGN_LOOK_THING')) {
  */
 function ws_design_look_css($page_id, $before, $after, $ops, $framework)
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/designer_ai.php');
+
     $bare = pg_design_ai_bare_classes($ops, $after, $framework);
     $orphans = array_values(array_diff(pg_design_ai_orphan_classes($after, $framework), pg_design_ai_orphan_classes($before, $framework)));
     $clashes = array_values(array_diff(pg_design_ai_clashes($after), pg_design_ai_clashes($before)));
@@ -303,7 +305,7 @@ function ws_design_look_claude($row, $id, $page_id, $ops)
 function ws_design_look_claude_told($found, $look, $id)
 {
     $faults = array_map(function ($text) {
-        return strtr($text, array('with page_set add_classes' => 'with update add_classes', 'with page_set remove_classes' => 'with update remove_classes', 'with page_css' => 'with the css operation', 'page_css rules' => 'css rules'));
+        return strtr($text, array('with page_set add_classes' => 'with update add_classes', 'with page_set remove_classes' => 'with update remove_classes', 'with page_css' => 'with the css_add operation', 'page_css rules' => 'css rules'));
     }, array_merge($found['css'], $found['check']));
     $told = 'The check found nothing to mend.';
 

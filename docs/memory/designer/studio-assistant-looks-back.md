@@ -15,7 +15,7 @@ description: An assistant reads the page with its own changes (read_page), runs 
 - A clean look costs no round. After the second round the answer goes out, what is left stands on the proposal's card, and no round starts by itself.
 
 ## How many calls may a request make?
-- `ws_ai_request_turns($row, $state)`: an assistant job's own number (`ws_assist_turns()`), else `WS_AI_MAX_STEPS`, plus the calls of the rounds.
+- `ws_ai_request_turns($row, $state)`: an assistant job's own number (`ws_assist_turns()`), else `WS_AI_MAX_STEPS`, plus the calls of the rounds and of the side reads (workspace/assistant-side-read.md).
 
 ## What does the work's list draw?
 - "Looked at the result" with the finding, "Mended 1 thing", "Looked twice; 1 thing left" (amber); "Nothing to mend" only when the assistant asked with check_design (`looked` 2). The sentences: `ws_design_look_lines()`.

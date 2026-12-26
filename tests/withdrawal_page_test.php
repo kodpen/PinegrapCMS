@@ -157,6 +157,7 @@ function test_withdrawal_pieces_kept_from_a_return()
 	$held = _withdrawal_page_run()['held'];
 
 	pg_assert_same(array(101 => 4), $held['stated']);
+	pg_assert_same(array(array(101), array(), array()), _withdrawal_page_run()['withdrawn'], 'a line a statement alone holds; once a return holds it, or without a statement, none');
 	pg_assert_same(array(101 => 4), $held['its own return'], 'the return opened from a statement is about its piece');
 	pg_assert_same(array(101 => 5), $held['a larger return']);
 	pg_assert_same(array(101 => 5, 102 => 1), $held['another return']);

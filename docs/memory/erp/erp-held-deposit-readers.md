@@ -16,8 +16,8 @@ description: Who reads the mark of a deposit that is to be given back: it covers
 
 ## Whose is the exchange difference of a deposit given back at another rate? (#21504)
 - The deposit's. Its row is ordinary (`fx_square`, `held_deposit` 0), so the part is worked out at reading, for rows already on a site too: once a standing difference counted a give-back (`erp_held_deposit_squared_sql()`, the rule of `erp_fx_square_holds()`), the deposit is worth its unreturned part at its own rate (`erp_held_deposit_base_sql()`).
-- The rest of that difference is ordinary money, and the two are always the ledger's balance. Nothing held: "without the deposits" is the balance. Before, the difference stayed in it for good, in the statement, the next letter and the credit limit.
-- The statement moves the deposits' part under the deposits, splitting the row where an invoice shares it. Until a difference is written (euros still open, or `erp_fx_auto_diff()` off) what the rates left stays with the deposits. Aging counts no exchange difference.
+- The deposits' difference is written when they come to zero by themselves, whatever invoices are open (`erp-fx-two-positions.md`). The rest is ordinary money, and the two are always the ledger's balance. Nothing held: "without the deposits" is the balance. Before, the difference stayed in it for good, in the statement, the next letter and the credit limit.
+- The statement moves the deposits' part under the deposits, splitting an older row an invoice shares. Until a difference is written (a deposit still held, or `erp_fx_auto_diff()` off) what the rates left stays with the deposits. Aging counts no exchange difference.
 
 ## What does a new reader of an account's money do?
 - Money no document has taken: `erp_aging_unallocated()` or `erp_account_open_deposits()`, which leave deposits out. What an account owes: `erp_credit_owed()`. A query of its own over receipts leaves out `held_deposit` rows (`erp_held_deposit_ordinary_sql()`).

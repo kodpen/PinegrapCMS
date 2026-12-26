@@ -8653,10 +8653,11 @@ CREATE TABLE `ws_poll_votes` (
   `option_id` int(10) unsigned NOT NULL DEFAULT 0,
   `user_id` int(10) unsigned NOT NULL DEFAULT 0,
   `guest_id` int(10) unsigned NOT NULL DEFAULT 0,
+  `app_id` int(10) unsigned NOT NULL DEFAULT 0,
   `created_at` int(10) unsigned NOT NULL DEFAULT 0,
   `other_text` varchar(255) NOT NULL DEFAULT '',
-  PRIMARY KEY (`poll_id`,`option_id`,`user_id`,`guest_id`),
-  KEY `idx_voter` (`poll_id`,`user_id`)
+  PRIMARY KEY (`poll_id`,`option_id`,`user_id`,`guest_id`,`app_id`),
+  KEY `idx_voter` (`poll_id`,`user_id`,`app_id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 CREATE TABLE `ws_polls` (
   `id` int(10) unsigned NOT NULL AUTO_INCREMENT,
@@ -8841,6 +8842,18 @@ CREATE TABLE `ws_share_links` (
   UNIQUE KEY `uniq_token` (`token_hash`),
   KEY `idx_channel` (`channel_id`),
   KEY `idx_item` (`kind`,`item_id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+CREATE TABLE `ws_standing_leaves` (
+  `id` int(10) unsigned NOT NULL AUTO_INCREMENT,
+  `user_id` int(10) unsigned NOT NULL DEFAULT 0,
+  `channel_id` int(10) unsigned NOT NULL DEFAULT 0,
+  `assistant` varchar(16) NOT NULL DEFAULT '',
+  `kind` varchar(32) NOT NULL DEFAULT '',
+  `given_by` int(10) unsigned NOT NULL DEFAULT 0,
+  `given_at` int(10) unsigned NOT NULL DEFAULT 0,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uniq_leave` (`user_id`,`channel_id`,`assistant`,`kind`),
+  KEY `idx_given_by` (`given_by`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 CREATE TABLE `ws_status_updates` (
   `id` int(10) unsigned NOT NULL AUTO_INCREMENT,

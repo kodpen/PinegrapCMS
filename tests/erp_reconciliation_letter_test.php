@@ -24,7 +24,8 @@ function test_erp_reconciliation_intro_points_at_the_balance_above()
 	// The letter and the covering e-mail both print the balance before this
 	// sentence, so "the balance below" sent the reader to the movement list.
 	pg_assert_true(strpos($source, 'the balance below') === false, 'no sentence asks to compare a balance "below"');
-	pg_assert_same(2, substr_count($source, "lang('Please compare this balance with your own records and let us know whether you agree.')"), 'the letter and the e-mail ask to compare this balance');
+	pg_assert_same(1, substr_count($source, "lang('Please compare this balance with your own records and let us know whether you agree.')"), 'the letter asks to compare this balance');
+	pg_assert_contains("h(\$data['label']['intro'])", $source, 'and the e-mail in the same words');
 }
 
 function test_erp_reconciliation_signature_lines_are_not_fill_in_blanks()

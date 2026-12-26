@@ -69,6 +69,12 @@ if (!defined('WAF_QUEUE_STATUS_RATE_LIMIT')) {
     define('WAF_QUEUE_STATUS_RATE_LIMIT', 240);
 }
 
+// Calls for the values of a kept page's forms a single address may send in a
+// minute; see waf_handle_rate_form_values().
+if (!defined('WAF_FORM_VALUES_RATE_LIMIT')) {
+    define('WAF_FORM_VALUES_RATE_LIMIT', 240);
+}
+
 // Firewall log aggregation bucket, in seconds. Identical events inside one
 // bucket become a single row with a hit counter rather than N rows. Five
 // minutes keeps enough resolution to read an attack's shape while collapsing
@@ -3533,6 +3539,12 @@ function waf_sensitive_request_counts($method, $script, $dest, $accept, array $q
     // (waf_handle_rate_beacon()), and so is a queue number's status read
     // (waf_handle_rate_queue_status()).
     if (in_array($script, waf_beacon_scripts(), true) || waf_queue_status_read($method, $script, $query)) {
+        return false;
+    }
+
+    // So are the calls for the values of a kept page's forms
+    // (waf_handle_rate_form_values()): one at the first touch of a form.
+    if ($script === 'form_values.php') {
         return false;
     }
 
@@ -7132,6 +7144,11 @@ function waf_run($stage = 'init')
                 waf_handle_rate_queue_status($ip, $blocking);
             }
 
+            if ($stage === 'init' && empty($done['rate_form_values'])) {
+                $done['rate_form_values'] = true;
+                waf_handle_rate_form_values($ip, $blocking);
+            }
+
             if ($stage === 'init' && empty($done['rate_ap_inbox'])) {
                 $done['rate_ap_inbox'] = true;
                 waf_handle_rate_ap_inbox($ip, $blocking);
@@ -8803,10 +8820,40 @@ function waf_handle_rate_beacon($ip, $blocking)
  */
 function waf_handle_rate_queue_status($ip, $blocking)
 {
-    if (!waf_queue_status_read(isset($_SERVER['REQUEST_METHOD']) ? $_SERVER['REQUEST_METHOD'] : '', waf_script_name(), $_GET)) {
-        return;
+    if (waf_queue_status_read(isset($_SERVER['REQUEST_METHOD']) ? $_SERVER['REQUEST_METHOD'] : '', waf_script_name(), $_GET)) {
+        waf_rate_small_bucket($ip, $blocking, 'queue_status', WAF_QUEUE_STATUS_RATE_LIMIT, 15);
     }
+}
 
+/**
+ * The allowance for the values of a kept page's forms (form_values.php),
+ * which the page asks for at the first touch of a form. On the sensitive
+ * allowance a school or an office behind one address would spend the 30 a
+ * minute its sign-ins and orders are then sent with. Over the limit the call
+ * gets a 429 without running the script, and the form goes the way of a
+ * browser without scripts, so nobody is kept from sending it.
+ */
+function waf_handle_rate_form_values($ip, $blocking)
+{
+    if (waf_script_name() === 'form_values.php') {
+        waf_rate_small_bucket($ip, $blocking, 'form_values', WAF_FORM_VALUES_RATE_LIMIT, 60);
+    }
+}
+
+/**
+ * Counts a request on a bucket of its own and answers it with an empty 429
+ * over the limit: no offence, no line in data/firewall.log, one waf_log row a
+ * minute (waf_beacon_bucket_answer()); Monitor mode logs would-rate and lets
+ * it run.
+ *
+ * @param string $ip
+ * @param bool   $blocking
+ * @param string $scope    the counter's name; the rule logged is rate-<scope>
+ * @param int    $limit    requests allowed in a minute
+ * @param int    $retry    seconds, for Retry-After
+ */
+function waf_rate_small_bucket($ip, $blocking, $scope, $limit, $retry)
+{
     if (waf_bot_rate_exempt(waf_bot_verified())) {
         return;
     }
@@ -8817,15 +8864,14 @@ function waf_handle_rate_queue_status($ip, $blocking)
         return;
     }
 
-    $limit = WAF_QUEUE_STATUS_RATE_LIMIT;
-    $answer = waf_beacon_bucket_answer(waf_rate_record(waf_ip_subject($ip), 'queue_status', 60), $limit);
+    $answer = waf_beacon_bucket_answer(waf_rate_record(waf_ip_subject($ip), $scope, 60), $limit);
 
     if ($answer === 'pass') {
         return;
     }
 
     if ($answer === 'log') {
-        waf_log_event($blocking ? 'rate' : 'would-rate', 'rate-queue-status', 'rate', 3, waf_script_name(), $limit . '/min');
+        waf_log_event($blocking ? 'rate' : 'would-rate', 'rate-' . str_replace('_', '-', $scope), 'rate', 3, waf_script_name(), $limit . '/min');
     }
 
     // The same promise waf_deny() keeps: Monitor mode stops nothing.
@@ -8835,7 +8881,7 @@ function waf_handle_rate_queue_status($ip, $blocking)
 
     if (!headers_sent()) {
         http_response_code(429);
-        header('Retry-After: 15');
+        header('Retry-After: ' . (int) $retry);
         header('Cache-Control: no-store');
     }
 

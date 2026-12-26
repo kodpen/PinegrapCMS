@@ -16,7 +16,8 @@ module: calendar_event_back
 
 ## What does it say of the reservation?
 - It gives nobody a place back. Each line has one state: still reserved; refunded; cancelled (an order cancelled with no refund made).
-- A place on other dates of the same event is named beside it: the reservation was moved there by a new order, as no screen moves an order line to another date.
+- A place on other dates of the same event is named beside it.
+- A reservation staff moved to another date since (`event-ticket-move.md`) is left out: its buyer was told then, and it is no place of this date (`pg_calendar_event_back_stayed()`).
 
 ## Why does nobody get it twice?
 - Only the request whose DELETE took the removed date away sends, and it deletes the kept row. A reload or a second click finds no removed date and mails nobody.

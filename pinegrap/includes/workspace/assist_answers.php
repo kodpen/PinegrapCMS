@@ -451,6 +451,7 @@ function ws_assist_followup_brief($row, $job, $asker, $brief)
     }
 
     $name = ws_person_name((int) $row['requested_by']);
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_money.php');
 
     if ($kind === 'answer') {
         $item = ws_assist_request_item($row);
@@ -463,7 +464,7 @@ function ws_assist_followup_brief($row, $job, $asker, $brief)
         $question = json_decode((string) $item['question'], true);
 
         return array('ok' => true, 'error' => '', 'item' => $item, 'brief' => $brief . "\n\n"
-            . ws_assist_answer_brief($item, is_array($question) ? $question : array(), (string) $item['answer'], $name, ws_assist_fields_text((array) ($fields['fields'] ?? array()))));
+            . ws_assist_answer_brief($item, is_array($question) ? $question : array(), (string) $item['answer'], $name, ws_assist_fields_text(ws_ai_money_record((string) $item['record_type'], $fields)['fields'] ?? array())));
     }
 
     $types = ws_change_types();
@@ -472,7 +473,7 @@ function ws_assist_followup_brief($row, $job, $asker, $brief)
     foreach ((array) db_items("SELECT record_type, record_id, fields FROM ws_ai_changes WHERE assist_job_id = '" . (int) $job['id'] . "' AND status = 'pending' ORDER BY id LIMIT 20") as $change) {
         $type = (string) $change['record_type'];
         $tag = (string) ($types[$type]['tag'] ?? $type);
-        $lines[] = '- <#' . $tag . ':' . (int) $change['record_id'] . '> ' . $type . ': ' . mb_substr((string) $change['fields'], 0, 1500);
+        $lines[] = '- <#' . $tag . ':' . (int) $change['record_id'] . '> ' . $type . ': ' . mb_substr(ws_ai_money_card_text($type, (string) $change['fields']), 0, 1500);
     }
 
     $reply = trim((string) ws_assist_reply_text((int) $row['message_id']));

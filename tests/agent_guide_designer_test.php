@@ -57,11 +57,11 @@ function agent_guide_designer_test_text()
 function test_agent_guide_designer_assistant_prompt_stays_word_for_word()
 {
 	$cases = array(
-		array(array('node_id' => 'sd_4'), array('page_name' => 'home', 'page_id' => 7, 'framework' => 'bootstrap5'), '7656659bce78b3d02e2289950f6500b286b9e12b84535eb67c27416290ba9392'),
-		array(array('node_id' => ''), array('page_name' => 'about', 'page_id' => 9, 'framework' => 'custom'), '199221902e54962c2a6fc75a8ef8052819e3e499fa5123a6a1d0cddc5c450037'),
+		array(array('node_id' => 'sd_4'), array('page_name' => 'home', 'page_id' => 7, 'framework' => 'bootstrap5'), 'afeba5d4f3afb1bc3ce5ad775d2309319a75c36b313463f87ea438e7fd7864d6'),
+		array(array('node_id' => ''), array('page_name' => 'about', 'page_id' => 9, 'framework' => 'custom'), 'd995b0b58b5e63081e26fd045fdcd1bd08fd5c1cc629df6e21e6d1b77ed62488'),
 		// A request for the whole site, standing on a page (its own lines,
 		// changed on purpose when they change).
-		array(array('node_id' => PG_DESIGN_AI_SITE, 'page_id' => 9, 'message_id' => 0, 'note_id' => 0), array('page_name' => 'about', 'page_id' => 9, 'framework' => 'bootstrap5'), '65f8e6e1d7644bc299eeafe6140827140874751f1dd1f15de78acfb6992808fc')
+		array(array('node_id' => PG_DESIGN_AI_SITE, 'page_id' => 9, 'message_id' => 0, 'note_id' => 0), array('page_name' => 'about', 'page_id' => 9, 'framework' => 'bootstrap5'), '9a49bde79a063ceb7c4d42edd14cfd429154811c5778e6284061a69b6e3eace0')
 	);
 
 	foreach ($cases as $case) {

@@ -267,7 +267,7 @@ function test_workspace_ai_image_of_a_closed_channel_is_not_sent()
 	$start = strpos($source, "\nfunction ws_ai_image_can_open(");
 	$body = substr($source, $start, strpos($source, "\n}\n", $start) - $start);
 
-	pg_assert_contains('ws_ai_file_channel_reached($asker, ws_channel((int) $message[\'channel_id\']), $asked_in)', $body, 'the gate of read_file');
+	pg_assert_contains('ws_ai_file_channel_reached($asker, ws_channel((int) $message[\'channel_id\']))', $body, 'the gate of read_file');
 	pg_assert_false(strpos($body, 'ws_can_read_channel(') !== false, 'not the asker\'s right alone');
 }
 

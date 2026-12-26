@@ -834,6 +834,7 @@ function erp_audit_erase_signer_in_line($line, array $signers, $name)
 function erp_audit_account_sentence_keys()
 {
     return array(
+        'erp account ({var:1}): an exchange difference written while a deposit was held was taken back ({var:2})' => 1,
         'erp account ({var:1}): the exchange difference left at a zero balance was written ({var:2})' => 1,
         'erp account ({var:1}) was aligned with {var:2}: {var:3}' => 1,
         'erp account ({var:1}) was changed' => 1,

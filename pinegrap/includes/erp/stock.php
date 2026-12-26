@@ -919,14 +919,15 @@ function erp_stock_record($move)
             // They hold while no other purchase came after this one, whatever
             // was sold or counted since. Otherwise the count of now is taken,
             // with the goods on top of it that never reached it. The units of
-            // a supplier's product are read from the documents, parts and all.
+            // a supplier's product are read from the documents, which hold the
+            // goods whether or not documents change the count.
             $exact = $tracked && ((float) $cost['costed_quantity'] > 0) && !erp_stock_average_moved_since($purchase, $product_id);
-            require_once(PG_FUNCTIONS_DIR . '/includes/fn/stock_supplier_held.php');
             $uncounted = $tracked ? erp_stock_purchase_uncounted($purchase, $product_id, $move_id) : array('units' => 0.0, 'parts' => false);
 
             require_once(PG_FUNCTIONS_DIR . '/includes/fn/stock_supplier_held.php');
+            $held = $tracked && (bool) pg_stock_supplier_held(array($product_id));
 
-            if ($uncounted['parts'] && pg_stock_supplier_held(array($product_id))) {
+            if ($held) {
                 $uncounted['units'] = 0.0;
             }
 
@@ -935,7 +936,7 @@ function erp_stock_record($move)
             $without = $uncounted['parts'] ? 'erp_stock_average_without_parts' : 'erp_stock_average_without';
             $replayed = null;
 
-            if (!$exact && $uncounted['parts'] && !pg_stock_supplier_held(array($product_id))) {
+            if (!$exact && $uncounted['parts'] && !$held) {
                 $since = erp_stock_purchase_side_since($purchase, $product_id, $move_id);
                 $oldest = $purchase;
 

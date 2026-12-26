@@ -2069,6 +2069,7 @@ function ws_api_poll_present($poll)
         'closes_at'         => api_time($poll['closes_at']),
         'closed_at'         => api_time($poll['closed_at'] ?? 0),
         'voters'            => (int) $poll['voters'],
+        'agent_voters'      => (int) ($poll['agent_voters'] ?? 0),
         'voted'             => !empty($poll['voted']),
         'can_vote'          => !empty($poll['can_vote']),
         'can_edit'          => !empty($poll['can_edit']),
@@ -2107,7 +2108,7 @@ function ws_api_poll_option_present($option)
     $voters = array();
 
     foreach ((array) $option['voters'] as $voter) {
-        $voters[] = array('user_id' => ((int) $voter['id'] > 0) ? (int) $voter['id'] : null, 'name' => (string) $voter['name'], 'text' => (string) ($voter['text'] ?? ''));
+        $voters[] = array('user_id' => ((int) $voter['id'] > 0) ? (int) $voter['id'] : null, 'app_id' => !empty($voter['agent']) ? (int) $voter['app_id'] : null, 'name' => (string) $voter['name'], 'text' => (string) ($voter['text'] ?? ''));
     }
 
     $picture = is_array($option['picture'] ?? null) ? array(
@@ -2120,6 +2121,7 @@ function ws_api_poll_option_present($option)
         'id'          => (int) $option['id'],
         'label'       => (string) $option['label'],
         'count'       => (int) $option['count'],
+        'agent_count' => (int) ($option['agents'] ?? 0),
         'mine'        => !empty($option['mine']),
         'leading'     => !empty($option['leading']),
         'voters'      => $voters,
@@ -2146,12 +2148,13 @@ function ws_api_poll_schema()
         'closes_at'         => 'datetime?',
         'closed_at'         => 'datetime?',
         'voters'            => 'integer',
+        'agent_voters'      => 'integer',
         'voted'             => 'boolean',
         'can_vote'          => 'boolean',
         'can_edit'          => 'boolean',
         'can_close'         => 'boolean',
-        'options'           => array(array('id' => 'integer', 'label' => 'string', 'count' => 'integer', 'mine' => 'boolean', 'leading' => 'boolean',
-            'voters' => array(array('user_id' => 'integer?', 'name' => 'string', 'text' => 'string')),
+        'options'           => array(array('id' => 'integer', 'label' => 'string', 'count' => 'integer', 'agent_count' => 'integer', 'mine' => 'boolean', 'leading' => 'boolean',
+            'voters' => array(array('user_id' => 'integer?', 'app_id' => 'integer?', 'name' => 'string', 'text' => 'string')),
             'description' => 'string', 'picture' => 'object?', 'links' => array(array('url' => 'string', 'label' => 'string')),
             'recommended' => 'boolean', 'other' => 'boolean', 'my_text' => 'string', 'words' => array('string'))),
         'result_message_id' => 'integer?',
@@ -2240,7 +2243,7 @@ function ws_api_messages_present($viewer, $rows)
 
     $rows = array_map(function ($row) {
         return $row + array('lines_read' => true);
-    }, ws_scheduled_lines_as_read($rows, ws_change_reader_scopes()));
+    }, ws_scheduled_lines_as_read($viewer, $rows, ws_change_reader_scopes()));
     $tokens = array();
 
     foreach ($rows as $row) {
@@ -3262,13 +3265,7 @@ function ws_api_messages_update($params)
     $viewer = ws_api_viewer();
     $message = ws_api_message_or_404($viewer, $params['id']);
 
-    // An agent's own key changes the agent's own messages (agent_shown.php);
-    // any other caller only the person's.
-    $as_app = function_exists('ws_api_agent_own_app') ? ws_api_agent_own_app() : 0;
-
-    if ($as_app <= 0) {
-        ws_api_own_words_only();
-    }
+    $as_app = ws_api_message_own_writer($viewer, $message);
 
     // The checks ws_message_edit() makes, made first so that a dry run meets
     // the same refusals.
@@ -3288,9 +3285,9 @@ function ws_api_messages_update($params)
 
     $row = ws_message($message['id']);
 
-    // A tag the edit adds asks as in a new message: an agent's own edit
-    // wakes only the registry's agents it names.
-    ws_api_assistants_carry_on(ws_message_ask_added($viewer, ws_channel($message['channel_id']), $message['id'], (string) $message['body'], (string) $row['body'], $as_app > 0));
+    // A tag the edit adds asks as in a new message: an application's edit,
+    // a connection's too, wakes only the registry's agents it names.
+    ws_api_assistants_carry_on(ws_message_ask_added($viewer, ws_channel($message['channel_id']), $message['id'], (string) $message['body'], (string) $row['body'], !ws_api_device_writes_as_person(api_current_device())));
 
     api_ok(ws_api_message_present($viewer, $row, ws_refs_resolve($viewer, ws_tokens($row['body']))) + ws_api_mention_notice($result));
 }
@@ -3300,11 +3297,7 @@ function ws_api_messages_delete($params)
     ws_api_direct_reads_open();
     $viewer = ws_api_viewer();
     $message = ws_api_message_or_404($viewer, $params['id']);
-    $as_app = function_exists('ws_api_agent_own_app') ? ws_api_agent_own_app() : 0;
-
-    if ($as_app <= 0) {
-        ws_api_own_words_only();
-    }
+    $as_app = ws_api_message_own_writer($viewer, $message, true);
 
     $checked = ws_message_delete_check($viewer, $message, $as_app);
 
@@ -4640,7 +4633,8 @@ function ws_api_messages_mention_invite($params)
 }
 
 /**
- * Casts the person's vote in a poll, the way the poll in a channel does: the
+ * Casts the person's vote in a poll, or that of an agent in its agent
+ * channel, the way the poll in a channel does: the
  * options chosen replace the ones chosen before, and an empty list takes the
  * vote back. The answer is the message that asks the poll.
  */
@@ -4649,7 +4643,16 @@ function ws_api_polls_vote($params)
     $viewer = ws_api_viewer();
     $poll = ws_api_poll_or_404($viewer, $params['id']);
 
-    ws_api_person_only();
+    // An agent of the poll's agent channel votes with its own key as itself
+    // (poll_agent_votes.php); any other key is refused, since a vote is the
+    // person's own answer.
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/poll_agent_votes.php');
+    $agent = ws_poll_calling_agent();
+    $app_id = ws_poll_agent_may_vote($agent, $poll) ? (int) $agent['app_id'] : 0;
+
+    if ($app_id === 0) {
+        ws_api_person_only();
+    }
 
     // An agent question is answered from the person's own team devices
     // session only: an OAuth connection passes the gate above as the person
@@ -4710,7 +4713,7 @@ function ws_api_polls_vote($params)
 
     api_dry_run_stop('voted', 'workspace_poll', array('id' => (int) $poll['id'], 'message_id' => (int) $poll['message_id'], 'option_ids' => $chosen));
 
-    $result = ws_poll_vote($viewer, $poll, $chosen, $other_text);
+    $result = ws_poll_vote($viewer, $poll, $chosen, $other_text, $app_id);
 
     if (!$result['ok']) {
         ws_api_poll_refused($result['error'], (string) ($result['field'] ?? ''));
@@ -5379,11 +5382,9 @@ function ws_api_messages_ack_request($params)
 }
 
 /**
- * The message pinned to the top of a channel (pins.php) is set from the
- * person's own app: the channel then says who pinned it, so like a change
- * to their words it comes from a team devices session only. The pin bar is
- * drawn from the channel's state, which reaches that session alone
- * (ws_api_sync_channel_state()).
+ * The message whose pin is closed for the person alone (pins.php): their own
+ * view, so like a change to their words it comes from a team devices session
+ * only.
  *
  * @param array $viewer
  * @param int   $id the message's
@@ -5393,7 +5394,7 @@ function ws_api_pin_target($viewer, $id)
 {
     $message = ws_api_message_or_404($viewer, $id);
 
-    ws_api_own_words_only(lang('Only the person\'s own team devices session (POST /auth/login) can pin a message, take the pin off or close it; an application key or an OAuth connection cannot do it for them.'));
+    ws_api_own_words_only(lang('Only the person\'s own team devices session (POST /auth/login) can close the pinned message for them; an application key or an OAuth connection cannot do it for them.'));
 
     if (!ws_pins_ready()) {
         api_fail(503, 'service_unavailable', lang('The database has to be updated first.'));
@@ -5413,9 +5414,14 @@ function ws_api_pin_target($viewer, $id)
 function ws_api_messages_pin($params)
 {
     $viewer = ws_api_viewer();
-    $target = ws_api_pin_target($viewer, $params['id']);
-    $message = $target['message'];
-    $channel = $target['channel'];
+    $message = ws_api_message_or_404($viewer, $params['id']);
+    ws_api_message_own_writer($viewer, $message);
+    $by = ws_api_writer_shown();
+    $channel = ws_channel($message['channel_id']);
+
+    if (!ws_pins_ready()) {
+        api_fail(503, 'service_unavailable', lang('The database has to be updated first.'));
+    }
 
     if (ws_channel_is_thread($channel)) {
         api_fail_validation(lang('A discussion has no message pinned to the top.'));
@@ -5443,7 +5449,7 @@ function ws_api_messages_pin($params)
     ));
 
     if ($changes) {
-        $result = ws_channel_pin_message($viewer, $channel, $on ? (int) $message['id'] : 0);
+        $result = ws_channel_pin_message($viewer, $channel, $on ? (int) $message['id'] : 0, 0, $by['name'], $by['asked']);
 
         if (!$result['ok']) {
             api_fail_validation($result['error']);
@@ -5580,6 +5586,7 @@ function ws_api_approval_present($viewer, $row, $asked = null)
         $agents[] = ws_api_approval_agent_present($asked_agent, ws_approval_agent_row($asked_agent['agent']));
     }
 
+    $record = ws_approval_record($row);
     $asks = ws_api_approval_answer($row, ($asked !== null) ? $asked : ws_approval_answers_asked(ws_api_approval_open_ids(array($row))));
 
     return array(
@@ -5593,7 +5600,7 @@ function ws_api_approval_present($viewer, $row, $asked = null)
         // What an approval has to carry in its note (decide), while open.
         'answer'            => $asks['answer'],
         'answer_label'      => ($asks['label'] !== '') ? $asks['label'] : null,
-        'record'            => (((string) $row['record_type'] !== '') && !ws_approval_scheduled($row)) ? array('type' => (string) $row['record_type'], 'id' => (int) $row['record_id']) : null,
+        'record'            => ($record['record_type'] !== '') ? array('type' => $record['record_type'], 'id' => $record['record_id']) : null,
         // The task it is about, as record names it, for a filter by task.
         'task_id'           => ws_api_approval_task_id($row),
         'people'            => $people,
@@ -6994,13 +7001,23 @@ function ws_api_task_note_or_404($task, $note_id)
 }
 
 /**
- * Changing or deleting a note is the person's own word: from their team
- * devices session only (ws_api_own_words_only()), so the routes are no MCP
- * tools.
+ * Whose note the caller may change or delete: the person's own from their
+ * team devices session, an application's own with its key. A note does not
+ * keep which OAuth connection wrote it, so a connection changes none.
+ *
+ * @return int the application whose notes alone they are, 0 for the person's
  */
 function ws_api_task_note_own_words()
 {
-    ws_api_own_words_only(lang('Only the person\'s own team devices session (POST /auth/login) can change or delete their notes; an application key or an OAuth connection cannot do it for them.'));
+    $app_id = ws_api_key_own_app();
+
+    if ($app_id > 0) {
+        return $app_id;
+    }
+
+    ws_api_own_words_only(lang('Only the person\'s own team devices session (POST /auth/login) can change or delete their notes; an OAuth connection cannot do it for them, and an application key changes only the notes it wrote itself.'));
+
+    return 0;
 }
 
 function ws_api_task_notes_update($params)
@@ -7009,11 +7026,11 @@ function ws_api_task_notes_update($params)
     $task = ws_api_task_or_404($viewer, $params['id']);
     $note = ws_api_task_note_or_404($task, $params['note_id']);
 
-    ws_api_task_note_own_words();
+    $as_app = ws_api_task_note_own_words();
 
     // The checks ws_task_note_edit() makes, made first so that a dry run
     // meets the same refusals.
-    $checked = ws_task_note_edit_check($viewer, $note, (string) $params['text']);
+    $checked = ws_task_note_edit_check($viewer, $note, (string) $params['text'], $as_app);
 
     if (!$checked['mine']) {
         api_fail(403, 'forbidden', $checked['error']);
@@ -7025,7 +7042,7 @@ function ws_api_task_notes_update($params)
 
     api_dry_run_stop('updated', 'workspace_task_note', array('id' => (int) $note['id'], 'task_id' => (int) $task['id']));
 
-    $result = ws_task_note_edit($viewer, $task, $note, (string) $params['text']);
+    $result = ws_task_note_edit($viewer, $task, $note, (string) $params['text'], $as_app);
 
     if (!$result['ok']) {
         api_fail_validation($result['error'], 'text');
@@ -7040,9 +7057,9 @@ function ws_api_task_notes_delete($params)
     $task = ws_api_task_or_404($viewer, $params['id']);
     $note = ws_api_task_note_or_404($task, $params['note_id']);
 
-    ws_api_task_note_own_words();
+    $as_app = ws_api_task_note_own_words();
 
-    $checked = ws_task_note_delete_check($viewer, $note);
+    $checked = ws_task_note_delete_check($viewer, $note, $as_app);
 
     if (!$checked['ok']) {
         api_fail(403, 'forbidden', $checked['error']);
@@ -7050,7 +7067,7 @@ function ws_api_task_notes_delete($params)
 
     api_dry_run_stop('deleted', 'workspace_task_note', array('id' => (int) $note['id'], 'task_id' => (int) $task['id']));
 
-    $result = ws_task_note_delete($viewer, $task, $note);
+    $result = ws_task_note_delete($viewer, $task, $note, $as_app);
 
     if (!$result['ok']) {
         api_fail(403, 'forbidden', $result['error']);
@@ -8420,8 +8437,9 @@ function ws_api_change_refused($result, $change = null)
  */
 function ws_api_proposal_decision_gate($change)
 {
-    // A field asked every time is a person's press too (agent_tiers.php).
-    if (ws_change_row_asks_always($change)) {
+    // A field asked every time is a person's press too (agent_tiers.php), one
+    // somebody allowed an assistant for good as well.
+    if (ws_change_row_asks_always($change) || ws_agent_undo_asked($change)) {
         ws_api_own_words_only(lang('Only the person\'s own team devices session (POST /auth/login) can apply or set aside this change; an application key or an OAuth connection cannot.'));
     }
 

@@ -146,12 +146,15 @@ function pg_assistant_panel_context($talk, $viewer, $assistant, $screen = 0)
 
     if (!$talk) {
         $view = ws_talk_context_view(array(), ws_talk_window($assistant), 0, ws_talk_limit_view(0, $assistant, ws_talk_site_cap())['limit']);
+        $view['leaves'] = pg_schema_has('ws_standing_leaves');
         $view['usage'] = (($assistant === 'ai') && function_exists('pg_design_ai_usage')) ? pg_design_ai_usage() : null;
 
         return $view;
     }
 
     $view = ws_talk_context($talk, $viewer, $screen);
+    // The opened row asks for what the person allowed the assistant for good.
+    $view['leaves'] = pg_schema_has('ws_standing_leaves');
 
     return pg_assistant_panel_context_view($view, $view['fresh']);
 }
@@ -192,6 +195,9 @@ function pg_assistant_panel_previous($viewer, $talk)
 function pg_assistant_panel_context_words()
 {
     return array(
+        'standing'     => lang('What it may do without asking'),
+        'standing_back' => lang('Take back'),
+        'standing_failed' => lang('An error occurred.'),
         'context'      => lang('Context'),
         'context_hint' => lang('What the assistant holds of this conversation'),
         'conversation' => lang('Conversation'),
@@ -219,6 +225,37 @@ function pg_assistant_panel_context_words()
         'previous'     => lang('Previous conversation'),
         'earlier'      => lang('Show earlier'),
     );
+}
+
+/**
+ * assistant_leaves: what the person allowed this assistant for good, in
+ * their own work, as the opened Context row lists it; with take_back, that
+ * one taken back first (standing_leave.php).
+ *
+ * @param array $user    validate_user()
+ * @param array $request assistant; take_back: the row's id
+ * @return array a respond() answer: items (id, text, given, holds)
+ */
+function pg_assistant_panel_leaves($user, $request)
+{
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/standing_leave.php');
+    $viewer = ws_viewer($user);
+    $key = pg_assistant_panel_pick(pg_assistant_panel_assistants(ws_assistants()), $request['assistant'] ?? '');
+
+    if ($key === '') {
+        return array('status' => 'error', 'message' => lang('This assistant is not available.'));
+    }
+
+    $items = ws_standing_list((int) $viewer['id'], 0, $key);
+    $id = (int) ($request['take_back'] ?? 0);
+
+    // One that is gone already is taken back.
+    if (in_array($id, array_column($items, 'id'), true)) {
+        ws_standing_take_back($viewer, $id);
+        $items = ws_standing_list((int) $viewer['id'], 0, $key);
+    }
+
+    return array('status' => 'success', 'data' => array('items' => $items));
 }
 
 /**

@@ -81,7 +81,7 @@ function ws_change_money_kinds()
  * kind is marked create_reversible. Pure but for the catalogue.
  *
  * @param string   $type   a key of ws_change_types()
- * @param string   $action update, create, delete, add, remove, invoice, ship
+ * @param string   $action update, create, delete, add, remove, invoice, ship, reply, contact
  * @param string[] $fields the fields the change writes
  * @param array|null $types the catalogue, ws_change_types() when null
  * @return int 2 or 3
@@ -95,8 +95,9 @@ function ws_change_tier($type, $action, $fields = array(), $types = null)
         return WS_TIER_IRREVERSIBLE;
     }
 
-    // An order marked as shipped mails the customer where the shop does.
-    if (in_array((string) $type, ws_change_tier3_types(), true) || in_array((string) $action, array('delete', 'invoice', 'ship', 'edocument', 'waybill', 'unbill', 'return_inv', 'label'), true)) {
+    // An order marked as shipped mails the customer where the shop does; a
+    // submission's reply mails its sender, and its contact has no way back.
+    if (in_array((string) $type, ws_change_tier3_types(), true) || in_array((string) $action, array('delete', 'invoice', 'ship', 'reply', 'contact', 'edocument', 'waybill', 'unbill', 'return_inv', 'label'), true)) {
         return WS_TIER_IRREVERSIBLE;
     }
 
@@ -342,14 +343,21 @@ function ws_change_standing_kinds()
 
 /**
  * Is there a standing permission for this change of this person with this
- * assistant? None is kept, so the answer is no.
+ * assistant (standing_leave.php)? Whatever cannot be read is none, and the
+ * change is asked.
  *
  * @param array $row ws_ai_changes
  * @return bool
  */
 function ws_change_standing_permission($row)
 {
-    return false;
+    if (!isset(ws_change_standing_kinds()[(string) ($row['record_type'] ?? '')])) {
+        return false;
+    }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/standing_leave.php');
+
+    return ws_standing_of_row($row, ws_request_carried()) !== null;
 }
 
 /**

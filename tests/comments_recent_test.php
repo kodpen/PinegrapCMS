@@ -1293,9 +1293,7 @@ function test_comments_recent_default_tree_matches_starter()
 
 function test_comments_recent_wiring()
 {
-	pg_assert_contains("require_once(PG_FUNCTIONS_DIR . '/includes/fn/widgets_comments_recent.php');", comments_recent_test_source('functions.php'), 'loaded with the other widgets');
-	$functions = comments_recent_test_source('functions.php');
-	pg_assert_true(strpos($functions, 'widgets_comments.php') < strpos($functions, 'widgets_comments_recent.php'), 'right after the thread\'s module');
+	pg_assert_contains("'/includes/fn/widgets_comments.php',\n            '/includes/fn/widgets_comments_recent.php',", str_replace("\r\n", "\n", comments_recent_test_source('includes/fn/widget_load.php')), 'right after the thread\'s module, in its family');
 
 	$module = comments_recent_test_source('includes/fn/widgets_comments_recent.php');
 	pg_assert_contains("if (!defined('PG_FUNCTIONS_DIR'))", $module, 'gated');

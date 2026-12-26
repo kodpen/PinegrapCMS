@@ -217,6 +217,7 @@ function ws_ai_module_reads_tools($tool, $keys)
         return array();
     }
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_money.php');
     $catalogue = ws_ai_module_reads_catalogue();
     $about = array();
 
@@ -225,7 +226,7 @@ function ws_ai_module_reads_tools($tool, $keys)
     }
 
     return array(
-        $tool('read_module', 'List the records of the accounting, translations, calendars and bookings, volunteers, forms and their submissions, campaigns, the team\'s plan and planning board, departments, the asker\'s day, time, / commands and meeting link, and the channel\'s memory, or read one by id, as the Site API answers Claude, within Pinegrap AI\'s permissions and what the person who asked may open: ' . implode('; ', $about) . '. Money is in minor units. Nothing is changed.', array(
+        $tool('read_module', 'List the records of the accounting, translations, calendars and bookings, volunteers, forms and their submissions, campaigns, the team\'s plan and planning board, departments, the asker\'s day, time, / commands and meeting link, and the channel\'s memory, or read one by id, as the Site API answers Claude, within Pinegrap AI\'s permissions and what the person who asked may open: ' . implode('; ', $about) . '. ' . WS_AI_MONEY_TOLD . '. Nothing is changed.', array(
             'kind'     => array('type' => 'string', 'enum' => array_values($keys)),
             'id'       => array('type' => 'integer', 'description' => 'Optional: one record\'s id; the list is read when left out.'),
             'of_id'    => array('type' => 'integer', 'description' => 'Optional, or needed where the kind says so: the record it belongs to.'),
@@ -516,7 +517,7 @@ function ws_ai_module_reads_memory($row, $asker, $args)
     // The general memory is kept for the agent channels, not read here.
     $channel = ($channel_id > 0) ? ws_channel($channel_id) : null;
 
-    if (!$channel || !ws_can_read_channel($asker, $channel) || !ws_ai_loop_channel_told($channel, (int) ($here['id'] ?? 0))) {
+    if (!$channel || !ws_can_read_channel($asker, $channel) || !ws_ai_loop_channel_told($channel, $asker)) {
         return array('error' => ($id > 0) ? 'There is no memory entry ' . $id . ' the person who asked may read.' : 'Name a channel the person who asked may read, with of_id.');
     }
 
@@ -589,6 +590,10 @@ function ws_ai_module_reads_read($row, $asker, $args)
         return array('error' => 'The person who asked may not open ' . $key . ' in the panel, so it is not read for them. Say so; do not guess.');
     }
 
+    if (($key === 'time_entries') && ws_viewer_answers_others($asker)) {
+        return array('error' => 'The time a person wrote is read in their own talk with you only, as others read the answer here.');
+    }
+
     if (($kind['area'] === 'workspace') || ($kind['area'] === 'plans')) {
         // The routes' own presenters and row functions (api_day.php,
         // api_memory.php, api_commands.php, api_meeting_link.php).
@@ -628,7 +633,7 @@ function ws_ai_module_reads_read($row, $asker, $args)
         return array('error' => 'A ' . $key . ' read needs ' . ((substr_count((string) $route['path'], '{') === 2) ? 'of_id and id' : ($one ? 'id' : 'of_id')) . '.');
     }
 
-    $route = ws_report_ai_route_for($route, $owner);
+    $route = ws_report_ai_route_for($route, $owner, $asker);
 
     $params = array();
 
@@ -640,8 +645,10 @@ function ws_ai_module_reads_read($row, $asker, $args)
 
     $route['path'] = $path['path'];
     $route['path_values'] = $path['values'];
-    $run = function ($query) use ($route, $effective) {
-        return ws_report_ai_route_run($route, $query, $effective);
+    // The amounts are written before the answer is measured and fitted.
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_money.php');
+    $run = function ($query) use ($route, $effective, $key) {
+        return ws_ai_money_run(ws_report_ai_route_run($route, $query, $effective), $key);
     };
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_draft_reads.php');
     $drafts = ws_ai_draft_reads_asked($row, $args);

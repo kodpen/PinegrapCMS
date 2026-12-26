@@ -985,6 +985,8 @@ function ws_bulk_sample($asker, $spec, $ids)
         return $out;
     }
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_record_title.php');
+
     foreach (array_slice($ids, 0, WS_BULK_ROWS * 3) as $id) {
         $record = ws_change_record($spec['type'], $id);
 
@@ -995,7 +997,7 @@ function ws_bulk_sample($asker, $spec, $ids)
             continue;
         }
 
-        $name = ws_change_record_name($spec['type'], $record);
+        $name = ws_change_card_name($spec['type'], $record);
         $label = ($name !== '') ? $name : '#' . (int) $id;
 
         if ($spec['action'] === 'delete') {
@@ -1812,6 +1814,7 @@ function ws_bulk_generate($viewer, $spec, $ids)
         return null;
     }
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_money.php');
     $types = ws_change_types();
     $type = $types[$spec['type']];
     $limits = array();
@@ -1823,7 +1826,7 @@ function ws_bulk_generate($viewer, $spec, $ids)
     }
 
     foreach ($ids as $id) {
-        $present = ws_ai_record_present($viewer, $spec['type'], (int) $id);
+        $present = ws_ai_money_record($spec['type'], ws_ai_record_present($viewer, $spec['type'], (int) $id));
 
         if (!empty($present['error'])) {
             continue;

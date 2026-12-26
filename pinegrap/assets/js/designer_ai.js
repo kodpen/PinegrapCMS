@@ -2991,7 +2991,9 @@
                 return decideRecord(requestById(id) || req, { change_id: changeId, decision: decision });
             }, function (answer, decision) {
                 return decideRecord(requestById(id) || req, { all: 1, decision: decision });
-            }, { post: window.pgAssistantCards.post, again: askAgain }));
+            }, { post: window.pgAssistantCards.post, again: askAgain, mend: function (answered) {
+                mendFound(requestById(id) || req, answered);
+            } }));
             // What waits to be drawn, and what was given up.
             (item.lines || []).forEach(function (line) {
                 var p = document.createElement('p');
@@ -3163,6 +3165,21 @@
 
             return '<li>' + pick + '<span>' + esc(d.line) +
                 (vals ? '<span class="sd-ai-card-val">' + esc(vals) + '</span>' : '') + shot + '</span></li>';
+        }).join('');
+    }
+
+    // The rules of the page's own CSS a proposal takes away (warned of, as
+    // the parts it removes) or changes and adds (lines); a long list is
+    // folded until "Show all".
+    function drawCss(p, lost) {
+        return (p.css || []).filter(function (c) { return (c.kind === 'lost') === lost; }).map(function (c) {
+            var shown = (state.showAll[p.id] || c.rules.length <= 6) ? c.rules : c.rules.slice(0, 6);
+            var more = shown.length < c.rules.length ? ' … <button type="button" class="sd-ai-link" data-act="show-all">' + esc(t('show_all')) + '</button>' : '';
+            var rules = esc(shown.join(' · ')) + more;
+
+            return lost
+                ? '<div class="sd-ai-warn"><span class="bi bi-exclamation-triangle" aria-hidden="true"></span> ' + esc(c.line) + ': ' + rules + '</div>'
+                : '<li><span class="bi bi-circle-fill" aria-hidden="true"></span><span>' + esc(c.line) + '<span class="sd-ai-card-val">' + rules + '</span></span></li>';
         }).join('');
     }
 
@@ -3340,7 +3357,7 @@
             html += '<div class="sd-ai-card-sum">' + esc(p.summary) + '</div>';
         }
 
-        var lines = drawDetails(p);
+        var lines = drawDetails(p) + drawCss(p, false);
 
         if (p.whole_page) {
             lines += '<li><span class="bi bi-circle-fill" aria-hidden="true"></span><span>' + esc(t('whole')) + '</span></li>';
@@ -3350,7 +3367,7 @@
             html += '<ul class="sd-ai-card-lines">' + lines + '</ul>';
         }
 
-        html += drawWords(p);
+        html += drawWords(p) + drawCss(p, true);
 
         if (p.removed && p.removed.length) {
             html += '<div class="sd-ai-warn"><span class="bi bi-exclamation-triangle" aria-hidden="true"></span> ' + esc(t('removes', { list: p.removed.join(', ') })) + '</div>';
@@ -3470,13 +3487,13 @@
             '<div class="sd-ai-prop-sum"><strong>' + esc(title) + '</strong> ' +
             '<span class="sd-ai-muted">· ' + esc(facts.join(' · ')) + '</span></div>';
 
-        var details = drawDetails(p);
+        var details = drawDetails(p) + drawCss(p, false);
 
         if (details) {
             html += '<ul class="sd-ai-card-lines sd-ai-set-lines">' + details + '</ul>';
         }
 
-        html += drawWords(p);
+        html += drawWords(p) + drawCss(p, true);
 
         if (p.removed && p.removed.length) {
             html += '<div class="sd-ai-warn"><span class="bi bi-exclamation-triangle" aria-hidden="true"></span> ' + esc(t('removes', { list: p.removed.join(', ') })) + '</div>';
@@ -3689,6 +3706,22 @@
             prompt: req.prompt,
             continues: req.id,
             mode: mode
+        }, false);
+    }
+
+    // "Fix what is found" on an applied card: the same assistant is asked,
+    // and the server hands it what was found.
+    function mendFound(req, answered) {
+        if (state.sending) {
+            return;
+        }
+
+        ask({
+            scope: req.scope === 'site' ? 'site' : 'page',
+            node_id: '',
+            agent: req.agent,
+            prompt: cfg.cardWords.found_fix,
+            mends: answered
         }, false);
     }
 

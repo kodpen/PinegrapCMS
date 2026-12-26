@@ -411,6 +411,8 @@ function pg_privacy_inventory()
             'purpose' => 'Workspace profiles of the team', 'ground' => 'legitimate_interest', 'retention' => 'until_erased', 'person' => $user),
         'ws_time_rates' => array('categories' => array('identity'), 'subjects' => array('staff'),
             'purpose' => 'Hourly rates of the team', 'ground' => 'legitimate_interest', 'retention' => 'until_erased', 'person' => $user),
+        'ws_standing_leaves' => array('categories' => array('identity'), 'subjects' => array('staff'),
+            'purpose' => 'What an assistant may do without asking', 'ground' => 'legitimate_interest', 'retention' => 'until_erased', 'person' => $user),
         'ws_notes' => array('categories' => array('messages', 'uploads'), 'subjects' => array('staff'),
             'purpose' => 'Notes in the Workspace', 'ground' => 'legitimate_interest', 'retention' => 'until_erased', 'person' => $user),
         'ws_wtables' => array('categories' => array('messages'), 'subjects' => array('staff'),

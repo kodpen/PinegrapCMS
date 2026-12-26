@@ -2240,6 +2240,10 @@ Work through the queue:
       steps you took with POST /workspace/claude/requests/{id}/work (read,
       search, report with its key, proposal): they are the work list under
       your answer, and a report read gives it the button to that report.
+      When only that person can tell you something that changes what you would
+      do in their talk, ask before you make anything, once a job, with
+      POST /workspace/claude/requests/{id}/questions: it ends the request
+      instead of an answer, and what they chose comes in a new one's brief.
       Asked in the person's talk with you, in a note or on a task for a design, a document to download
       or a drawing (a poster, a price list, a slide), draw it on the Artifact
       Canvas with POST /workspace/claude/requests/{id}/canvas (action draw with
@@ -2253,7 +2257,8 @@ Work through the queue:
       and edit with message_id). When the brief carries a canvas block, the person
       has that canvas open: change it with
       POST /workspace/claude/requests/{id}/canvas-steps, whose steps they can
-      undo before they save; first read its picture with
+      undo before they save and whose answer says what the canvas refused and
+      what is to be mended; first read its picture with
       GET /workspace/claude/requests/{id}/canvas-picture and look at it, so
       text and shapes stay clear of a photo's subject, and say in your answer
       what you saw and where you put things. A free photo for either is found with
@@ -2277,6 +2282,8 @@ Work through the queue:
       "changes": [{"type": "...", "action": "update|create|delete|add|remove|invoice",
       "id": ID, "fields": {"field": "new value"}, "product_ids": [ids],
       "reason": "..."}], at most 10, with every field the request asks for.
+      Read your own cards first: the same answer sent with X-Dry-Run: true
+      writes nothing and gives them as "cards"; put right what is wrong there.
       action is update when left out; create takes no id, delete and invoice no
       fields, add and remove product_ids instead of fields. In your text name a
       field by its label, as change-types gives it and the card shows it, never
@@ -2437,9 +2444,12 @@ Work through the queue:
           comments_login (signed-in visitors only). A deleted page goes to the
           Recycle Bin; the home page and the pages the shop and the account area
           need are not deleted.
-        form (update): complete, answers - a submitted form (a #form tag); answers
-          is an object of field name => new answer for its text fields (text box,
-          text area, e-mail address), only the ones to change.
+        form (update, reply, contact): complete, answers - a submitted form (a
+          #form tag); answers is an object of field name => new answer for its
+          text fields (text box, text area, e-mail address), only the ones to
+          change. reply e-mails its sender message, plain text. contact ties it
+          to the contact it is from: contact, one contact id with its e-mail
+          address; where several have it, ask which, then add chosen true.
         file (update, delete): description, folder_id (moves it), content (the
           whole new text of a text file - Markdown, plain text, CSV and the like).
           Its name is its address and is not changed. A deleted file goes to the
@@ -2649,6 +2659,7 @@ function ws_claude_js_strings()
         'change_dismissed'      => ws_js_template('Set aside by {var:1}', 1),
         'change_applied_agent'  => ws_js_template('Applied at once by {var:1} · {var:2}', 2),
         'change_undo'           => lang('Undo'),
+        'change_found_fix'      => lang('Fix what is found'),
         'change_undo_ask'       => lang('Put the record back as it was before this change?'),
         'change_undone'         => ws_js_template('Undone by {var:1} · {var:2}', 2),
         'change_undo_done'      => lang('The change was undone.'),

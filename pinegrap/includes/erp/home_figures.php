@@ -247,7 +247,7 @@ function erp_home_allocation_read($invoice_id, $amount, $rate, $txn_id = 0)
  * zero it takes what they come to at home, where that is a unit away at most:
  * that much is rounding, not a rate. Pure but for the home currency.
  *
- * @param array  $position   erp_fx_square_position()
+ * @param array  $position   the one of erp_fx_positions() the money goes to
  * @param int    $amount
  * @param float  $rate
  * @param string $direction  debit | credit
@@ -273,9 +273,10 @@ function erp_home_on_account($position, $amount, $rate, $direction)
  * @param int    $amount
  * @param float  $rate
  * @param string $direction   the ledger row's: debit | credit
+ * @param bool   $held        a deposit, or a movement that gives one back
  * @return int
  */
-function erp_home_receipt_base($invoice_id, $account_id, $currency, $amount, $rate, $direction)
+function erp_home_receipt_base($invoice_id, $account_id, $currency, $amount, $rate, $direction, $held = false)
 {
     if ($currency === erp_base_currency()) {
         return (int) $amount;
@@ -298,7 +299,9 @@ function erp_home_receipt_base($invoice_id, $account_id, $currency, $amount, $ra
 
     $own = erp_account_own_currency(db_value("SELECT currency FROM erp_accounts WHERE id = '" . (int) $account_id . "' LIMIT 1"));
 
-    return erp_home_on_account(erp_fx_square_position($account_id, $currency, array(), $own === erp_base_currency()), $amount, $rate, $direction);
+    $positions = erp_fx_positions($account_id, $currency, $own === erp_base_currency());
+
+    return erp_home_on_account($held ? ($positions['held'] ?? array('amount' => 0, 'base' => 0)) : $positions['own'], $amount, $rate, $direction);
 }
 
 /**

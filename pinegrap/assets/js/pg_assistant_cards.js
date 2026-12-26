@@ -321,7 +321,8 @@
 
     // A proposal's card. decide(id, decision) answers with the card as it
     // stands after, or rejects with the server's sentence.
-    function card(data, words, decide) {
+    // mend(request) asks for what was found on an applied card to be mended.
+    function card(data, words, decide, mend) {
         var pending = (data.status === "pending");
         var facts = [];
         var notes = [];
@@ -507,7 +508,7 @@
                 }
                 if (canvas && after.flow) {
                     if (node.parentNode) {
-                        node.parentNode.replaceChild(card(after, words, decide), node);
+                        node.parentNode.replaceChild(card(after, words, decide, mend), node);
                     }
                     canvas.show(after.flow.id, after.flow.notes).catch(function () {
                         window.location.href = after.go;
@@ -520,7 +521,7 @@
                     window.location.href = after.go;
                     return;
                 }
-                var fresh = card(after || data, words, decide);
+                var fresh = card(after || data, words, decide, mend);
                 node.parentNode.replaceChild(fresh, node);
                 var next = (place === undefined) ? [] : Array.prototype.filter.call(fresh.querySelectorAll(".pg-assistant-card-take button"), function (one) {
                     return !one.parentNode.hidden;
@@ -543,14 +544,14 @@
         var ways = [];
         var deciding = function () {
             return buttons.filter(function (one) {
-                return one.rank !== "other";
+                return one.rank !== "other" || one.decides;
             }).map(function (one) {
                 return one.node;
             });
         };
 
         if (data.can_apply) {
-            buttons.push({rank: "yes", text: data.yes || words.apply, run: function () {
+            var applying = function (word) {
                 var missing = choices ? choices.querySelector("[data-ws-choice][required]:not(:checked)") : null;
                 if (missing) {
                     missing.reportValidity();
@@ -559,7 +560,7 @@
                 var set = Array.prototype.map.call(choices ? choices.querySelectorAll("[data-ws-choice]:checked") : [], function (box) {
                     return box.getAttribute("data-ws-choice");
                 });
-                var apply = "apply" + (set.length ? ":" + set.join(",") : "");
+                var apply = word + (set.length ? ":" + set.join(",") : "");
                 // A bulk change asks first, naming how many records.
                 if (!data.confirm) {
                     act(apply, deciding());
@@ -570,7 +571,18 @@
                         act(apply, deciding());
                     }
                 });
+            };
+            buttons.push({rank: "yes", text: data.yes || words.apply, run: function () {
+                applying("apply");
             }});
+            // Applied, and not asked again; the line above the buttons says
+            // what that means.
+            if (data.for_good) {
+                notes.push(el("p", "pg-text-meta", data.for_good.help));
+                buttons.push({rank: "other", decides: true, text: data.for_good.text, run: function () {
+                    applying("for_good");
+                }});
+            }
         }
         // A flow draft is opened as a new flow and a proposed task as a task:
         // neither is applied.
@@ -614,6 +626,10 @@
             notes.push(left);
         }
 
+        if (data.found) {
+            notes.push(found(data.found, words, mend));
+        }
+
         var failed = (data.status === "failed") || (data.status === "stale");
         var node = ask.card({
             kind: data.ask || "",
@@ -630,7 +646,7 @@
             decided: pending ? null : {
                 icon: (data.status === "applied") ? "bi-check2" : (failed ? "bi-exclamation-triangle" : ((data.status === "applying") ? "bi-hourglass-split" : "bi-dash-circle")),
                 name: data.ask ? (called || kind) : "",
-                text: data.line,
+                text: data.line + (data.found ? " · " + data.found.line : ""),
                 trouble: failed,
                 ways: ways
             }
@@ -650,7 +666,7 @@
                 decide(data.id, "step").then(function (after) {
                     stepping[data.id] = false;
                     if (node.parentNode) {
-                        node.parentNode.replaceChild(card(after || data, words, decide), node);
+                        node.parentNode.replaceChild(card(after || data, words, decide, mend), node);
                     }
                 }, function () {
                     stepping[data.id] = false;
@@ -659,6 +675,29 @@
         }
 
         return node;
+    }
+
+    // What was found on a card once it was applied, and its button.
+    function found(data, words, mend) {
+        var box = el("div", "pg-assistant-card-row");
+        var list = el("ul", "pg-text-meta");
+
+        data.lines.forEach(function (one) {
+            list.appendChild(el("li", "", one));
+        });
+        box.appendChild(list);
+        if (data.fix && mend) {
+            var fix = button("pg-button-quiet", words.found_fix, "bi-magic");
+            fix.addEventListener("click", function () {
+                fix.disabled = true;
+                // Asked for: the card drawn again offers it no more.
+                data.fix = false;
+                mend(data.request);
+            });
+            box.appendChild(fix);
+        }
+
+        return box;
     }
 
     // The bulk changes whose next slice is asked for now, by id.
@@ -1439,7 +1478,7 @@
     // An answer's cards and, under the last, "Apply all (9)" and "Dismiss
     // all" while two or more wait. decideAll(answer id, decision) answers
     // with the cards as they stand after, the row and the sentence.
-    function cardList(item, words, decide, decideAll) {
+    function cardList(item, words, decide, decideAll, mend) {
         var box = el("div", "pg-assistant-cards");
         var list = el("div", "pg-assistant-cards-list");
         var foot = el("div", "pg-assistant-bulk");
@@ -1465,7 +1504,7 @@
         function drawCards(cards) {
             list.textContent = "";
             cards.forEach(function (one) {
-                list.appendChild(card(one, words, decideOne));
+                list.appendChild(card(one, words, decideOne, mend));
             });
         }
 
@@ -1549,7 +1588,8 @@
     // What stands under an answer: its folded work list, the job's leave
     // card above its first proposal, its cards with their "Apply all" row,
     // "Go on", its link buttons. job: {leave: choose(request, choice),
-    // goOn: go(request), again: put(text) in the writing box,
+    // goOn: go(request), mend: go(request) where it is not goOn,
+    // again: put(text) in the writing box,
     // post: send(request) as a Promise of the action's data}.
     function under(item, words, decide, decideAll, job) {
         var out = document.createDocumentFragment();
@@ -1573,7 +1613,7 @@
             out.appendChild(made);
         }
         if (item.cards && item.cards.length) {
-            out.appendChild(cardList(item, words, decide, decideAll));
+            out.appendChild(cardList(item, words, decide, decideAll, job.mend || job.goOn));
         }
 
         // A drafted message to Kodpen (pg_assistant_feedback.js).

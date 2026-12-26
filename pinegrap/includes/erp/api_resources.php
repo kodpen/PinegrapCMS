@@ -966,7 +966,65 @@ function erp_api_accounts_reconciliation($params)
 
     erp_pdf_letters_api_warn('reconciliation', $account_id, lang('Reconciliation Letter'), $options, $html);
 
-    api_ok(erp_api_document_present(erp_reconciliation_file_name($account_id, $options['as_of']) . '.pdf', 'application/pdf', $pdf));
+    $balance = erp_reconciliation_balance($account_id, $options['as_of']);
+
+    api_ok(erp_api_reconciliation_present(
+        erp_api_document_present(erp_reconciliation_file_name($account_id, $options['as_of']) . '.pdf', 'application/pdf', $pdf),
+        $options['as_of'],
+        $balance,
+        erp_reconciliation_sums($account_id, $options['as_of'], $balance)
+    ));
+}
+
+/**
+ * The letter's file and the sums it asks the other side to agree to.
+ *
+ * @param array      $document  erp_api_document_present()
+ * @param string     $as_of     Y-m-d
+ * @param array      $balance   erp_reconciliation_balance()
+ * @param array|null $sums      erp_reconciliation_sums()
+ * @return array
+ */
+function erp_api_reconciliation_present($document, $as_of, $balance, $sums)
+{
+    $owed = ($sums !== null) ? $sums['owed'] : $balance;
+    $deposits = array();
+
+    foreach (($sums['deposits'] ?? array()) as $deposit) {
+        $deposits[] = array(
+            'direction' => ($deposit['direction'] === 'purchase') ? 'payment' : 'collection',
+            'currency' => $deposit['currency'],
+            'amount' => api_money($deposit['amount']),
+        );
+    }
+
+    return $document + array(
+        'as_of' => (string) $as_of,
+        'currency' => erp_account_own_currency($balance['currency']),
+        'owed' => api_money($owed['base']),
+        'owed_fc' => api_money($owed['fc']),
+        'held_deposits' => $deposits,
+        'balance' => api_money($balance['base']),
+        'balance_fc' => api_money($balance['fc']),
+    );
+}
+
+// What erp_api_reconciliation_present() returns.
+function erp_api_reconciliation_schema()
+{
+    return erp_api_document_schema() + array(
+        'as_of' => 'date',
+        'currency' => 'string',
+        'owed' => 'integer',
+        'owed_fc' => 'integer',
+        'held_deposits' => array(array(
+            'direction' => 'string',
+            'currency' => 'string',
+            'amount' => 'integer',
+        )),
+        'balance' => 'integer',
+        'balance_fc' => 'integer',
+    );
 }
 
 /* ---------------------------------------------------------------------------

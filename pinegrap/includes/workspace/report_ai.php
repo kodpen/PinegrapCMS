@@ -487,7 +487,7 @@ function ws_report_ai_channel_passes($channel)
  */
 function ws_report_ai_scopes($owner)
 {
-    $app = ws_ai_app();
+    $app = ws_ai_tool_app();
 
     return api_effective_scopes((array) ($app['scopes'] ?? array()), $owner);
 }
@@ -625,9 +625,10 @@ function ws_report_ai_plain_routes()
  *
  * @param array $route
  * @param array $owner api_load_owner() of the asker
+ * @param array $asker ws_ai_asker(): where the answer is written
  * @return array
  */
-function ws_report_ai_route_for($route, $owner)
+function ws_report_ai_route_for($route, $owner, $asker)
 {
     api_route_load($route);
 
@@ -644,14 +645,16 @@ function ws_report_ai_route_for($route, $owner)
     }
 
     if (ws_report_ai_runner_takes_viewer($runner)) {
-        $route['handler'] = function ($params) use ($runner, $owner) {
-            $viewer = ws_viewer((array) $owner);
+        $route['handler'] = function ($params) use ($runner, $owner, $asker) {
+            $viewer = array_intersect_key($asker, array('answers_in' => 1)) + ws_viewer((array) $owner);
 
             if (empty($viewer['member'])) {
                 api_fail(403, 'forbidden', 'The person who asked is not a member of the workspace.');
             }
 
-            call_user_func($runner, $viewer, $params, 'ws_ai_loop_channel_told');
+            call_user_func($runner, $viewer, $params, function ($channel) use ($viewer) {
+                return ws_ai_loop_channel_told($channel, $viewer);
+            });
         };
 
         return $route;
@@ -833,14 +836,15 @@ function ws_report_ai_read($row, $asker, &$state, $args)
     } elseif ($key === 'cash_flow') {
         $done = ws_report_ai_cash_flow($owner, $query);
     } else {
-        $done = ws_report_ai_route_run(ws_report_ai_route_for($route, $owner), $query, $scopes);
+        $done = ws_report_ai_route_run(ws_report_ai_route_for($route, $owner, $asker), $query, $scopes);
     }
 
     if ($done['status'] !== 200) {
         return array('error' => ws_report_ai_refusal($done['status'], $done['body'], $key));
     }
 
-    $figures = ws_report_ai_figures($key, (array) $done['body']);
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_money.php');
+    $figures = ws_ai_money_tell(ws_report_ai_figures($key, (array) $done['body']), 'report:' . $key);
 
     if ($key === 'seo_issues') {
         ws_ai_seen_add($state, ws_report_ai_seen_tags($figures));
@@ -853,7 +857,7 @@ function ws_report_ai_read($row, $asker, &$state, $args)
     return array(
         'report'  => $key,
         'period'  => ws_report_ai_period_read($key, $period, $query),
-        'note'    => 'Money is in minor units (cents) of the currency given.',
+        'note'    => 'Money is written as the site shows it, with its currency: tell it as it is written.',
         'figures' => $figures,
     );
 }

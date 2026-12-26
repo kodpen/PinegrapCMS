@@ -69,40 +69,48 @@ function ws_canvas_card_versions($parts)
 }
 
 /**
- * The version rows of a drawing with each agent version's handle.
+ * What the versions list takes of several drawings' versions, in one query:
+ * each with its agent's handle, never the documents.
  *
- * @param int $file_id
- * @return array[]
+ * @param int[] $file_ids
+ * @return array file id => rows oldest first (version_no, source, user_id, created_at, by)
  */
-function ws_canvas_card_drawing_rows($file_id)
+function ws_canvas_card_drawing_rows_map($file_ids)
 {
     pg_picture_load();
 
-    $rows = pg_file_versions_rows((int) $file_id);
-    $by = array();
+    $ids = array_unique(array_filter(array_map('intval', (array) $file_ids), function ($id) {
+        return $id > 0;
+    }));
+    $map = array();
 
-    foreach ((array) db_items("SELECT version_no, SUBSTRING(doc_json, LOCATE('\"by\":{', doc_json), 300) AS by_part FROM file_versions
-        WHERE file_id = '" . (int) $file_id . "' AND source = 'agent'") as $row) {
-        $by[(int) $row['version_no']] = ws_canvas_by_handle((string) $row['by_part']);
+    if (!$ids || !pg_file_versions_ready()) {
+        return $map;
     }
 
-    foreach ($rows as $i => $row) {
-        $rows[$i]['by'] = $by[(int) $row['version_no']] ?? '';
+    foreach ((array) db_items("SELECT file_id, version_no, source, user_id, created_at,
+            IF(source = 'agent', SUBSTRING(doc_json, LOCATE('\"by\":{', doc_json), 300), '') AS by_part
+        FROM file_versions WHERE file_id IN (" . implode(',', $ids) . ") ORDER BY file_id, version_no") as $row) {
+        $map[(int) $row['file_id']][] = array(
+            'version_no' => $row['version_no'],
+            'source'     => $row['source'],
+            'user_id'    => $row['user_id'],
+            'created_at' => $row['created_at'],
+            'by'         => ws_canvas_by_handle((string) $row['by_part']),
+        );
     }
 
-    return $rows;
+    return $map;
 }
 
 /**
- * The version rows of a page with each version's maker.
+ * The version rows of a page with each version's maker. Pure.
  *
- * @param int $file_id
+ * @param array[] $rows ws_page_versions()
  * @return array[]
  */
-function ws_canvas_card_page_rows($file_id)
+function ws_canvas_card_page_rows($rows)
 {
-    $rows = ws_page_versions((int) $file_id);
-
     foreach ($rows as $i => $row) {
         $by = ws_page_version_by($row['doc_json'] ?? '');
         $rows[$i]['by'] = $by ? $by['handle'] : '';
@@ -112,27 +120,73 @@ function ws_canvas_card_page_rows($file_id)
 }
 
 /**
+ * What the cards of live pages and joined canvases on a page of messages
+ * are drawn from, one query a kind: the pages' versions, the drawings'
+ * versions, the tables bound to them and those tables with their shares.
+ * Rows alone: what of them this reader may see is asked by each card
+ * (ws_canvas_tables_card()). A drawing's own document stays unread here, as
+ * one may be megabytes.
+ *
+ * @param array $viewer
+ * @param array $files  message id => file id, of the messages whose file is an .html
+ * @param array $joined message id => file id, of the messages with a part row
+ * @param array $parts  ws_canvas_part_rows_map()
+ * @return array pages, drawings (file id => versions), bindings (message id
+ *               => rows), tables, shares (ws_wtables_with_shares())
+ */
+function ws_canvas_cards_read($viewer, $files, $joined, $parts)
+{
+    $page_ids = array_values($files + $joined);
+    $drawing_ids = array_values($joined);
+
+    foreach ($joined as $id => $file_id) {
+        $page_ids[] = (int) ($parts[$id]['page'] ?? 0);
+        $drawing_ids[] = (int) ($parts[$id]['drawing'] ?? 0);
+    }
+
+    $pages = ws_page_versions_map($page_ids);
+    $bindings = function_exists('ws_canvas_tables_map') ? ws_canvas_tables_map(array_keys($files + $joined)) : array();
+
+    return array(
+        'pages'    => $pages,
+        'drawings' => ws_canvas_card_drawing_rows_map(array_diff($drawing_ids, array_keys($pages))),
+        'bindings' => $bindings,
+    ) + ($bindings ? ws_wtables_with_shares($viewer, array_column(array_merge(...array_values($bindings)), 'table_id')) : array('tables' => array(), 'shares' => array()));
+}
+
+/**
  * What the payload carries for a canvas with two parts, or null for a
  * canvas with one (its own card stays): the drawing's picture and state,
  * the page card's state read from the page part, the versions over both,
  * and whether this reader may put a version back.
  *
- * @param array $message  ws_messages row
- * @param bool  $can_post may the reader write in the channel
- * @param array $viewer
+ * @param array      $message  ws_messages row
+ * @param bool       $can_post may the reader write in the channel
+ * @param array      $viewer
+ * @param array|null $read     ws_message_files_read() of the page the message
+ *                             is on; null reads for this one message
  * @return array|null
  */
-function ws_canvas_joined_card($message, $can_post, $viewer)
+function ws_canvas_joined_card($message, $can_post, $viewer, $read = null)
 {
-    if (!ws_canvas_part_rows((int) $message['id'])) {
+    if (!isset($read['cards'])) {
+        $read = ws_message_files_read(array($message), $viewer);
+    }
+
+    $parts = $read['canvas_parts'][(int) $message['id']] ?? array();
+
+    if (!$parts) {
         return null;
     }
 
-    $drawing_id = ws_canvas_part_file($message, 'drawing');
-    $page_id = ws_canvas_part_file($message, 'page');
-    $page = ($page_id > 0) ? ws_page_card((int) $message['id'], $page_id, $can_post, $viewer) : null;
-    $stored = ($drawing_id > 0) ? (string) db_value("SELECT name FROM files WHERE id = '" . $drawing_id . "'") : '';
-    $state = ($stored !== '') ? ws_canvas_message_state($drawing_id) : null;
+    $own = (int) $message['file_id'];
+    $names = $read['file_names'];
+    $kind = isset($read['cards']['pages'][$own]) ? 'page' : (ws_canvas_open_doc($own, (string) ($names[$own] ?? '')) ? 'drawing' : '');
+    $drawing_id = ws_canvas_part_file_pick('drawing', $own, $kind, $parts);
+    $page_id = ws_canvas_part_file_pick('page', $own, $kind, $parts);
+    $page = ($page_id > 0) ? ws_page_card((int) $message['id'], $page_id, $can_post, $viewer, $read['cards']) : null;
+    $stored = (string) ($names[$drawing_id] ?? '');
+    $state = ($stored !== '') ? ($read['canvas_states'][$drawing_id] ?? null) : null;
 
     if (!$page || !$state) {
         return null;
@@ -152,8 +206,8 @@ function ws_canvas_joined_card($message, $can_post, $viewer)
         ),
         'page'     => $page,
         'versions' => ws_canvas_card_versions(array(
-            'drawing' => ws_canvas_card_drawing_rows($drawing_id),
-            'page'    => ws_canvas_card_page_rows($page_id),
+            'drawing' => $read['cards']['drawings'][$drawing_id] ?? array(),
+            'page'    => ws_canvas_card_page_rows($read['cards']['pages'][$page_id] ?? array()),
         )),
         'can_restore' => (bool) $can_post,
     );

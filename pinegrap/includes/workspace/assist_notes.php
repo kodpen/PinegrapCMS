@@ -529,12 +529,13 @@ function ws_assist_notes_ask($job_id)
     }
 
     $rows = array();
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_money.php');
 
     foreach ((array) db_items("SELECT c.record_type, c.record_id, c.fields, c.reason, i.title FROM ws_ai_changes c
         LEFT JOIN ws_assist_items i ON i.job_id = c.assist_job_id AND i.record_type = c.record_type AND i.record_id = c.record_id
         WHERE c.assist_job_id = '" . (int) $job['id'] . "' AND c.status = 'dismissed' AND c.decided_by > 0 ORDER BY c.id LIMIT 10") as $change) {
         $rows[] = '- ' . trim((string) ($change['title'] ?? '')) . ' (' . $change['record_type'] . ' #' . (int) $change['record_id'] . '): '
-            . mb_substr((string) $change['fields'], 0, 400) . (((string) $change['reason'] !== '') ? ' · why: ' . mb_substr((string) $change['reason'], 0, 200) : '');
+            . mb_substr(ws_ai_money_card_text((string) $change['record_type'], (string) $change['fields']), 0, 400) . (((string) $change['reason'] !== '') ? ' · why: ' . mb_substr((string) $change['reason'], 0, 200) : '');
     }
 
     if (empty($rows)) {
