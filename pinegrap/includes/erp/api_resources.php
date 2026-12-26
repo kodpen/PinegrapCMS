@@ -4003,6 +4003,7 @@ function erp_api_vat_report_present($report)
             'expense' => erp_api_vat_kind_present($kinds['expense'] ?? array()),
         ),
         'rates' => array_values(array_map('erp_api_vat_rate_present', $report['rates'])),
+        'tax_names' => erp_vat_names_api($report['names']),
         'withholding' => array_values(array_map('erp_api_vat_withholding_present', $report['withholding'])),
         'months' => array_values(array_map('erp_api_vat_month_present', array_keys($report['months']), array_values($report['months']))),
         'cancelled' => (int) $report['cancelled'],
@@ -4053,6 +4054,12 @@ function erp_api_vat_report_schema()
             'tax_amount' => 'integer',
             'documents' => 'integer',
             'at_import' => 'boolean',
+        )),
+        'tax_names' => array(array(
+            'name' => 'string?',
+            'rate' => 'number?',
+            'net' => 'integer',
+            'tax_amount' => 'integer',
         )),
         'withholding' => array(array(
             'kind' => 'string',
