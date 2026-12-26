@@ -32,9 +32,12 @@ define('PG_FEEDBACK_STAFF_MIN', 5);
 /** Frequent words shown beside the comments. */
 define('PG_FEEDBACK_WORDS_MAX', 20);
 
-/** Comments read for the frequent words; the newest are listed. */
+/** Answers with a comment or an extra answer read for the frequent words and Excel; the newest are listed. */
 define('PG_FEEDBACK_COMMENTS_READ', 2000);
 define('PG_FEEDBACK_COMMENTS_SHOWN', 50);
+
+/** Extra questions with a column of their own on Excel's Comments sheet. */
+define('PG_FEEDBACK_SHEET_QUESTIONS', 20);
 
 /**
  * The groupings of the results table, in the order of the choice. English;
@@ -201,17 +204,18 @@ function pg_feedback_report_group_sql($grouping, array $months)
 /**
  * Counted cells folded into rows: per key the surveys sent, the answers,
  * the answer rate, the low answers and the kind's sum
- * (pg_feedback_sum()); and the same for all of them. Pure.
+ * (pg_feedback_sum()) and the answers with an extra question answered; and
+ * the same for all of them. Pure.
  *
  * @param int   $kind
- * @param array $cells each k (key), s (score), a (1 answered), n (count)
+ * @param array $cells each k (key), s (score), a (1 answered), n (count), x (those with an extra answer)
  * @return array rows (key => row, in the order met), total
  */
 function pg_feedback_report_fold($kind, array $cells)
 {
     $scores = array();
     $rows = array();
-    $blank = array('sent' => 0, 'answered' => 0, 'low' => 0);
+    $blank = array('sent' => 0, 'answered' => 0, 'low' => 0, 'extra' => 0);
     $total = $blank;
     $all = array();
 
@@ -236,6 +240,9 @@ function pg_feedback_report_fold($kind, array $cells)
         $rows[$key]['low'] += $low;
         $total['answered'] += $count;
         $total['low'] += $low;
+        $extra = min($count, max(0, (int) ($cell['x'] ?? 0)));
+        $rows[$key]['extra'] += $extra;
+        $total['extra'] += $extra;
         $fill = array_fill(0, $count, (int) $cell['s']);
         $scores[$key] = array_merge($scores[$key], $fill);
         $all = array_merge($all, $fill);
@@ -453,6 +460,60 @@ function pg_feedback_report_sheet(array $head, array $lines)
 }
 
 /**
+ * The head and lines of Excel's Comments sheet: when, survey, score,
+ * comment, then a column for each extra question, so its answers sort and
+ * filter; the questions past PG_FEEDBACK_SHEET_QUESTIONS, and an answer
+ * whose question was not kept, share a last column. Pure but for lang().
+ *
+ * @param array[] $comments pg_feedback_report_comments()
+ * @return array head, lines (as pg_feedback_report_sheet() takes them)
+ */
+function pg_feedback_report_notes(array $comments)
+{
+    $columns = array();
+    $lines = array();
+    $rests = array();
+
+    foreach ($comments as $index => $comment) {
+        $lines[$index] = array(array('date' => date('Y-m-d H:i', (int) $comment['answered_at'])), (string) $comment['survey'], (int) $comment['score'], (string) $comment['comment']);
+
+        foreach ($comment['answers'] as $answer) {
+            $question = $answer['question'];
+
+            if (($question !== '') && !isset($columns[$question]) && (count($columns) < PG_FEEDBACK_SHEET_QUESTIONS)) {
+                $columns[$question] = 4 + count($columns);
+            }
+
+            if (($question !== '') && isset($columns[$question]) && !isset($lines[$index][$columns[$question]])) {
+                $lines[$index][$columns[$question]] = $answer['answer'];
+            } else {
+                $rests[$index][] = (($question !== '') ? $question . ': ' : '') . $answer['answer'];
+            }
+        }
+    }
+
+    $head = array_merge(array(lang('Answered'), lang('Survey'), lang('Score'), lang('Comment')), array_map('strval', array_keys($columns)));
+    $width = count($head);
+
+    if ($rests) {
+        $head[] = lang('Other extra answers');
+    }
+
+    foreach ($lines as $index => $line) {
+        $line += array_fill(0, $width, null);
+        ksort($line);
+
+        if ($rests) {
+            $line[$width] = isset($rests[$index]) ? implode("\n", $rests[$index]) : null;
+        }
+
+        $lines[$index] = $line;
+    }
+
+    return array($head, $lines);
+}
+
+/**
  * The panel screen an answer's record opens on, '' for none. Pure.
  *
  * @param string $type feedback_responses.record_type
@@ -547,6 +608,16 @@ function pg_feedback_report_where(array $scope, $touchpoint, array $bounds)
 }
 
 /**
+ * The SQL condition, 1 or 0, of a row that holds an extra answer.
+ *
+ * @return string
+ */
+function pg_feedback_answers_sql()
+{
+    return "(COALESCE(r.answers, '') NOT IN ('', '[]'))";
+}
+
+/**
  * A report's counted cells for a grouping, and its open follow-ups.
  *
  * @param array    $scope
@@ -563,7 +634,7 @@ function pg_feedback_report_read(array $scope, $touchpoint, $grouping, array $mo
     $group = pg_feedback_report_group_sql($grouping, $months);
     $from = ' FROM feedback_responses r INNER JOIN feedback_surveys s ON s.id = r.survey_id WHERE ' . $where['sql'];
     $cells = array();
-    $result = db_q('SELECT ' . $group['key'] . ' AS k, r.score AS s, (r.status = ' . PG_FEEDBACK_ANSWERED . ') AS a, COUNT(*) AS n' . $from . $group['where'] . ' GROUP BY k, s, a', $where['params']);
+    $result = db_q('SELECT ' . $group['key'] . ' AS k, r.score AS s, (r.status = ' . PG_FEEDBACK_ANSWERED . ') AS a, COUNT(*) AS n, SUM(' . pg_feedback_answers_sql() . ') AS x' . $from . $group['where'] . ' GROUP BY k, s, a', $where['params']);
     $read = (bool) $result;
 
     while ($result && ($row = mysqli_fetch_assoc($result))) {
@@ -652,20 +723,22 @@ function pg_feedback_report_labels($grouping, array $keys)
 }
 
 /**
- * The comments of a report's answers, newest first, of a band or all.
+ * What people wrote in a report's answers, newest first, of a band or all:
+ * the answers with a comment, an extra question answered, or both.
  *
  * @param array  $scope
  * @param string $touchpoint
  * @param int[]  $bounds
  * @param int    $band 0 for all
- * @return array[] id, answered_at, survey, score, band, comment, record_type, record_id
+ * @return array[] id, answered_at, survey, score, band, comment, answers
+ *                 (pg_feedback_answers_read()), record_type, record_id
  */
 function pg_feedback_report_comments(array $scope, $touchpoint, array $bounds, $band)
 {
     $where = pg_feedback_report_where($scope, $touchpoint, $bounds);
-    $sql = "SELECT r.id, r.answered_at, s.name AS survey, r.score, r.band, r.comment, r.record_type, r.record_id
+    $sql = "SELECT r.id, r.answered_at, s.name AS survey, r.score, r.band, r.comment, r.answers, r.record_type, r.record_id
         FROM feedback_responses r INNER JOIN feedback_surveys s ON s.id = r.survey_id
-        WHERE " . $where['sql'] . " AND r.status = " . PG_FEEDBACK_ANSWERED . " AND r.comment IS NOT NULL AND r.comment <> ''";
+        WHERE " . $where['sql'] . " AND r.status = " . PG_FEEDBACK_ANSWERED . " AND (COALESCE(r.comment, '') <> '' OR " . pg_feedback_answers_sql() . ")";
 
     if ($band > 0) {
         $sql .= ' AND r.band = ' . (int) $band;
@@ -675,7 +748,12 @@ function pg_feedback_report_comments(array $scope, $touchpoint, array $bounds, $
     $result = db_q($sql . ' ORDER BY r.answered_at DESC LIMIT ' . PG_FEEDBACK_COMMENTS_READ, $where['params']);
 
     while ($result && ($row = mysqli_fetch_assoc($result))) {
-        $out[] = $row;
+        $row['answers'] = pg_feedback_answers_read($row['answers']);
+
+        // A stored value nothing can be read from leaves a line with no words.
+        if (((string) $row['comment'] !== '') || $row['answers']) {
+            $out[] = $row;
+        }
     }
 
     return $out;
@@ -690,7 +768,7 @@ function pg_feedback_report_comments(array $scope, $touchpoint, array $bounds, $
  * @param string $email
  * @param string $phone
  * @param string|array $country the contact's, as pg_sms_number() takes it
- * @return array[] answered_at, survey, kind, score, band
+ * @return array[] answered_at, survey, kind, score, band, answers (as stored)
  */
 function pg_feedback_contact_scores($contact_id, $email, $phone, $country = '')
 {
@@ -707,7 +785,7 @@ function pg_feedback_contact_scores($contact_id, $email, $phone, $country = '')
     // so the placeholders are bound by db_q().
     $out = array();
     $result = db_q(
-        "SELECT r.answered_at, s.name AS survey, s.kind, r.score, r.band
+        "SELECT r.answered_at, s.name AS survey, s.kind, r.score, r.band, r.answers
         FROM feedback_responses r INNER JOIN feedback_surveys s ON s.id = r.survey_id
         WHERE " . $match . " AND r.status = " . PG_FEEDBACK_ANSWERED . "
         ORDER BY r.answered_at DESC LIMIT 50", $params);
@@ -721,7 +799,7 @@ function pg_feedback_contact_scores($contact_id, $email, $phone, $country = '')
 
 /**
  * The contact card's "Scores": a plain row per answer, date, survey and
- * the score's pill. '' before the update or with no answer.
+ * the score's pill, its extra answers under it. '' before the update or with no answer.
  *
  * @param int   $contact_id
  * @param array $contact the contacts row
@@ -745,7 +823,8 @@ function pg_feedback_contact_card($contact_id, array $contact)
     foreach ($scores as $score) {
         $rows .= '<div class="pg-gather-line"><span>' . h(get_absolute_time(array('timestamp' => (int) $score['answered_at'], 'type' => 'date', 'format' => 'plain_text'))) . '</span>'
             . '<span class="text-break">' . h((string) $score['survey']) . ' · ' . h(lang($kinds[(int) $score['kind']] ?? 'NPS')) . '</span>'
-            . '<span class="pg-gather-line-end">' . pg_feedback_score_pill((int) $score['score'], (int) $score['band']) . '</span></div>';
+            . '<span class="pg-gather-line-end">' . pg_feedback_score_pill((int) $score['score'], (int) $score['band']) . '</span></div>'
+            . pg_feedback_answers_html(pg_feedback_answers_read($score['answers'] ?? null));
     }
 
     return '

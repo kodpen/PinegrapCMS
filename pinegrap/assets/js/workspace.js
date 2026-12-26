@@ -12025,6 +12025,23 @@
                 wrap.appendChild(el('blockquote', 'small fg-secondary mt-1 mb-0 text-break', part.comment));
             }
 
+            // The extra questions answered with it.
+            if (part.answers && part.answers.length) {
+                var given = el('div', 'pg-gather');
+
+                part.answers.forEach(function (answer) {
+                    var line = el('div', 'pg-gather-line');
+
+                    if (answer.question) {
+                        line.appendChild(el('b', '', answer.question));
+                    }
+
+                    line.appendChild(el('span', '', answer.answer));
+                    given.appendChild(line);
+                });
+                wrap.appendChild(given);
+            }
+
             wrap.appendChild(el('div', 'small fg-secondary mt-3 mb-1', part.label));
 
             var seg = this.outcomeSeg(part, part.outcome, function (value) {
