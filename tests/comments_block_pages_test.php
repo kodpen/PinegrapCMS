@@ -275,3 +275,19 @@ function test_comments_block_pages_share_address()
 		pg_assert_same('["http://x.test/p?comment=5#c-5","http://x.test/p?r=A&comments=all&comment=5#c-5"]', implode("\n", $out), $script);
 	}
 }
+
+// The page cache keeps no address that names a page of comments or a comment,
+// and never answers one from the page's first copy.
+function test_comments_block_pages_stay_apart_in_the_page_cache()
+{
+	$request = array('ttl' => 120, 'method' => 'GET', 'status' => 200, 'rendered_html_page' => true, 'access_control_type' => 'public', 'session_name' => 'PHPSESSID');
+	$asked = array('ttl' => 120, 'file' => true, 'generation_known' => true, 'method' => 'GET', 'host' => 'example.com', 'hostname' => 'example.com', 'cookies' => array());
+
+	foreach (array('comments_page' => '2', 'comment' => '7') as $name => $value) {
+		$query = $name . '=' . $value;
+		pg_assert_same(array('cacheable' => false, 'reason' => 'query'), pg_page_cache_decide($request + array('query_string' => $query, 'get' => array('page' => 'blog', $name => $value))), $query);
+		pg_assert_same('query', pg_page_cache_serve_check($asked + array('uri' => '/blog?' . $query)), $query . ' is not answered from the first page');
+	}
+
+	pg_assert_same(array('cacheable' => true, 'reason' => ''), pg_page_cache_decide($request + array('query_string' => '', 'get' => array('page' => 'blog'))), 'the newest page');
+}
