@@ -3529,6 +3529,7 @@
     "{var:1} · told when {var:2} are ahead": "{var:1} · önünde {var:2} kişi kalınca haber verilir",
     "{var:1} · version {var:2}": "{var:1} · sürüm {var:2}",
     "{var:1} · {var:2}": "{var:1} · {var:2}",
+    "{var:1} · {var:2} line(s)": "{var:1} · {var:2} satır",
     "{var:1} · {var:2} lines": "{var:1} · {var:2} kalem",
     "{var:1} · {var:2} line{suffix:1}": "{var:1} · {var:2} kalem",
     "{var:1} · {var:2} plan{suffix:2} · written {var:3}": "{var:1} · {var:2} plan · yazıldı {var:3}",
