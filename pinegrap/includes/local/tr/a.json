@@ -3448,6 +3448,7 @@
     "A quiz is scored from the answers in the file, not from its quiz_score column.": "Bir sınavın puanı dosyadaki yanıtlardan hesaplanır, quiz_score sütunundan alınmaz.",
     "A quiz lesson needs a score from 1 to 100.": "Sınavlı bir ders için 1 ile 100 arasında bir puan gerekir.",
     "A quotation with its source underneath.": "Altında kaynağı yazan alıntı.",
+    "A quote is accepted: mail of thanks": "Teklif kabul edildi: teşekkür e-postası",
     "A quote is accepted: prepare the order": "Teklif kabul edildi: siparişi hazırla",
     "A quote is free. Nothing is booked or paid now.": "Fiyat teklifi ücretsizdir. Şimdi hiçbir şey ayrılmaz ya da ödenmez.",
     "A quote is rejected: call the customer": "Teklif reddedildi: müşteriyi ara",

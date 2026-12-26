@@ -4462,7 +4462,7 @@ function ws_flow_js_strings()
         'fl_email_purpose'    => lang('Why'),
         'fl_email_purpose_info' => lang('Information (an answer, a reminder)'),
         'fl_email_purpose_marketing' => lang('Marketing'),
-        'fl_email_purpose_help' => lang('The order\'s customer, the form\'s sender, the booking\'s guest or the e-mail\'s sender. Marketing goes only to a person who agreed to marketing e-mail, with an unsubscribe link; otherwise the box sends nothing and the run says why.'),
+        'fl_email_purpose_help' => lang('The order\'s customer, the form\'s sender, the booking\'s guest, the sales quote\'s customer or the e-mail\'s sender. Marketing goes only to a person who agreed to marketing e-mail, with an unsubscribe link; otherwise the box sends nothing and the run says why.'),
         'fl_email_person_info' => lang('To the record\'s person'),
         'fl_email_person_marketing' => lang('Marketing to the record\'s person'),
         'fl_email_subject'    => lang('Subject'),

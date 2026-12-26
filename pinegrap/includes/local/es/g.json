@@ -674,6 +674,7 @@
     "Goes to @{var:1} once {var:2} approves it": "Va a @{var:1} cuando {var:2} lo apruebe",
     "Goes to the account's e-mail address under Contact Information. Switch it off for a customer who asked not to be written to.": "Va a la dirección de correo de la cuenta, en Información de contacto. Desactívelo para un cliente que pidió que no le escriban.",
     "Goes to the accountant with the purchases.": "Va al contador con las compras.",
+    "Goes to the address the quote is e-mailed to.": "Va a la dirección a la que se envía el presupuesto por correo.",
     "Goes to the addresses above; the campaign is saved first. A test is never counted in the campaign.": "Va a las direcciones de arriba; la campaña se guarda primero. Una prueba nunca se cuenta en la campaña.",
     "Goes to the e-mail address above. Switch it off for a customer who asked not to be written to.": "Va a la dirección de correo de arriba. Desactívelo para un cliente que pidió que no le escriban.",
     "Goes to you ({var:1}) and the addresses above; the campaign is saved first. A test is never counted in the campaign.": "Va a usted ({var:1}) y a las direcciones de arriba; la campaña se guarda primero. Una prueba nunca se cuenta en la campaña.",
