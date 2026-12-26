@@ -93,7 +93,7 @@ function test_restore_writes_the_keywords_back()
 	$body = recycled_product_pickers_test_part('includes/explorer/handle_catalog.php', "\nfunction pg_explorer_handle_catalog_restore(", "\nfunction ");
 
 	foreach (array('$variant_ids', '$item_id') as $ids) {
-		$call = strpos($body, 'pg_explorer_catalog_restore_keywords(' . $ids . ');');
+		$call = strpos($body, 'pg_tag_cloud_follow_products(' . $ids . ');');
 
 		pg_assert_true($call !== false, $ids . ' synced');
 		pg_assert_true(strrpos(substr($body, 0, (int) $call), 'enabled = recycled_enabled') !== false, 'after the restore of ' . $ids);

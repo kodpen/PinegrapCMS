@@ -2005,11 +2005,6 @@ function pg_pb_create_product($product, $relations = array())
         'id',
         $product_id);
 
-    pg_pb_sync_tag_cloud_keywords(
-        $product_id,
-        isset($product['keywords']) ? $product['keywords'] : '',
-        !empty($product['enabled']));
-
     pg_pb_save_submit_form_fields($product_id, $submit_form);
 
     if ($images) {
@@ -2026,6 +2021,10 @@ function pg_pb_create_product($product, $relations = array())
             ));
         }
     }
+
+    // The search pages' tag clouds, once the groups are written.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/tag_cloud_products.php');
+    pg_tag_cloud_follow_products($product_id);
 
     pg_pb_save_zones($product_id, $zone_ids);
 
@@ -8336,13 +8335,6 @@ function pg_pb_update_product($product_id)
 
     pg_bundle_preorder_moved($product_id, $ships_from_was);
 
-    pg_pb_sync_tag_cloud_keywords(
-        $product_id,
-        in_array('keywords', $untouched, true) ? (string) $product['keywords'] : (isset($_POST['keywords']) ? $_POST['keywords'] : ''),
-        array_key_exists('enabled', $product)
-            ? !empty($product['enabled'])
-            : ((string) db_value("SELECT enabled FROM products WHERE id = '" . (int) $product_id . "'") === '1'));
-
     // Only the groups added or taken off: a row the product stays in keeps
     // its sort order, featured mark and new date (pg_pb_group_links_change()).
     $group_links = pg_pb_group_links_change(
@@ -8362,6 +8354,10 @@ function pg_pb_update_product($product_id)
             'product_group' => (int) $group_id,
         ));
     }
+
+    // The search pages' tag clouds follow the row and its groups.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/tag_cloud_products.php');
+    pg_tag_cloud_follow_products($product_id);
 
     if ($shipping_on) {
         pg_pb_save_zones($product_id, (!empty($_POST['allowed_zones']) && is_array($_POST['allowed_zones'])) ? $_POST['allowed_zones'] : array());
@@ -8403,75 +8399,6 @@ function pg_pb_update_product($product_id)
 /* ------------------------------------------------------------------ *
  * Side effects of saving a product
  * ------------------------------------------------------------------ */
-
-/**
- * Keep the tag cloud in step with the product's site-search keywords.
- *
- * Ported from edit_product.php (:1841-1919), including its two conditions,
- * which are easy to read as bugs and are not:
- *
- *   Only products that already have a tag cloud xref record are updated. The
- *   xref says which clouds a product belongs to and is managed elsewhere; a
- *   product in no cloud has no keywords to keep in step.
- *
- *   A disabled product loses its keywords entirely. The cloud is a visitor
- *   facing list, and a disabled product is not for sale.
- */
-function pg_pb_sync_tag_cloud_keywords($product_id, $keywords, $enabled)
-{
-    $product_id = (int) $product_id;
-
-    if (!$product_id) {
-        return;
-    }
-
-    if (!$enabled) {
-        db("DELETE FROM tag_cloud_keywords WHERE (item_id = '" . e($product_id) . "') AND (item_type = 'product')");
-        return;
-    }
-
-    $in_a_cloud = db_value(
-        "SELECT COUNT(*) FROM tag_cloud_keywords_xref
-        WHERE (item_id = '" . e($product_id) . "') AND (item_type = 'product')");
-
-    if (!$in_a_cloud) {
-        return;
-    }
-
-    $wanted = array();
-
-    foreach (explode(',', (string) $keywords) as $keyword) {
-        $keyword = trim($keyword);
-        if ($keyword !== '') {
-            $wanted[$keyword] = $keyword;
-        }
-    }
-
-    $current = array();
-
-    foreach (db_items("SELECT keyword FROM tag_cloud_keywords WHERE (item_id = '" . e($product_id) . "') AND (item_type = 'product')") as $row) {
-        $current[$row['keyword']] = $row['keyword'];
-    }
-
-    // Only the difference is written. Deleting everything and re-inserting
-    // would work, but tag_cloud_keywords is read by the storefront and would
-    // briefly show the product with no keywords at all.
-    foreach (array_diff_key($current, $wanted) as $keyword) {
-        db("DELETE FROM tag_cloud_keywords
-            WHERE (keyword = '" . e($keyword) . "')
-                AND (item_id = '" . e($product_id) . "')
-                AND (item_type = 'product')");
-    }
-
-    foreach (array_diff_key($wanted, $current) as $keyword) {
-        pg_pb_insert_row('tag_cloud_keywords', array(
-            'keyword'   => $keyword,
-            'item_id'   => $product_id,
-            'item_type' => 'product',
-        ));
-    }
-}
-
 
 /**
  * The product codes (products.name) a post of the product screen writes,
@@ -10106,7 +10033,8 @@ function pg_pb_quick_update($product_id, $field, $value, $user = null, $was = nu
         }
 
         if ($field === 'enabled') {
-            pg_pb_sync_tag_cloud_keywords($product_id, $current['keywords'], ($change['enabled'] === '1'));
+            require_once(PG_FUNCTIONS_DIR . '/includes/fn/tag_cloud_products.php');
+            pg_tag_cloud_follow_products($product_id);
         }
 
         // A marketplace is told about what its connectors send: availability,

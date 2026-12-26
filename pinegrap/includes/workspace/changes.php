@@ -7003,12 +7003,11 @@ function ws_change_write_product($viewer, $action, $record, $values)
         $refused = ws_pf_write_stock((int) $record['id'], $values);
     }
 
-    // Site search keeps its own index of the promoted keywords.
-    $indexed = db_item("SELECT name, keywords, enabled FROM products WHERE id = '" . (int) $record['id'] . "' LIMIT 1");
+    // The search pages' tag clouds follow the row as stored.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/tag_cloud_products.php');
+    pg_tag_cloud_follow_products((int) $record['id']);
 
-    if (is_array($indexed) && function_exists('pg_pb_sync_tag_cloud_keywords')) {
-        pg_pb_sync_tag_cloud_keywords((int) $record['id'], $indexed['keywords'], ((int) $indexed['enabled'] === 1));
-    }
+    $indexed = db_item("SELECT name FROM products WHERE id = '" . (int) $record['id'] . "' LIMIT 1");
 
     ws_change_log(lang(array('string' => 'Product ({var:1}) was changed in the Workspace, on Claude\'s proposal.', 'vars' => $record['name'])));
 
@@ -8021,7 +8020,8 @@ function ws_change_write_product_group($viewer, $action, $record, $values)
             }
         }
 
-        ws_change_group_clouds($id);
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/tag_cloud_products.php');
+        pg_tag_cloud_follow_products((array) ($values['product_ids'] ?? array()));
         ws_change_log(lang(array('string' => 'Products of product group ({var:1}) were changed in the Workspace, on Claude\'s proposal.', 'vars' => $record['name'])));
         pg_announce('product_group.updated', array('id' => $id, 'name' => (string) $record['name']));
 
