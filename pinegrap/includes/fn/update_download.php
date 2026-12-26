@@ -263,7 +263,9 @@ function pg_vendor_update_download($pin, $state = array(), $with = array())
         return $failed(lang('Could not create the update file. Check write permission for the software directory.'), '');
     }
 
-    @chmod($path, 0600);
+    if (function_exists('chmod')) {
+        @chmod($path, 0600);
+    }
     fseek($handle, 0, SEEK_END);
     $received = (int) ftell($handle);
 
