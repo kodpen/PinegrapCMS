@@ -17,7 +17,7 @@ module: bookings
 ## How does `pg_booking_slots()` pick slots?
 - Pure; input comes in (`$busy`, `$now`, `$policy`: zone, lead_minutes, horizon_days, step_minutes, holidays). Returns unix starts.
 - The day's exception wins over weekly hours; a holiday closes the day unless an exception sets hours for it (`pg_booking_ws_ranges()`).
-- Walked in real time: a DST spring day offers an hour less, an autumn day an hour more; its repeated hour's times name the zone (`pg_booking_time_labels()`: 1:00 AM EDT, EST).
+- Walked in real time: a DST spring day offers an hour less, an autumn day an hour more; its repeated hour's times name the zone (1:00 AM EDT, EST: [[booking-repeated-hour]]).
 - 1,440 minutes are the whole day (`pg_booking_end_at()`), 23 or 25 hours on a clock change.
 - The length must fit in the hours ([[booking-past-midnight]]); buffers only keep the slot apart from busy ranges (half-open), never shortening the hours.
 - Busy from bookings: `pg_booking_busy_from_rows()` skips cancelled rows, no-shows (#20381: free at once) and holds past `hold_until`; the caller adds Workspace times. A yearly event counts in every later year (`pg_booking_ws_yearly()`) in the site's `pg_booking_busy_between()` and New booking's `pg_booking_agenda_ws_busy()`.

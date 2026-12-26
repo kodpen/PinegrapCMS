@@ -22,7 +22,7 @@
  * expenses list by someone who may change them, so a store without a crontab
  * still gets its rent written. A run catches up at most twelve missed
  * occurrences of one recurrence; a date inside a locked period is skipped and
- * said so on the recurrence.
+ * said so on the recurrence and on the bell.
  *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
@@ -960,6 +960,8 @@ function erp_expense_recurring_run($today = null, $limit = 50)
             } elseif ($made['state'] === 'skipped') {
                 $result['skipped']++;
                 $skipped[] = $date;
+                // Said after the commit that moved the date on, so once.
+                erp_alert_expense_repeat((int) $recurrence['id'], $date);
             } else {
                 if ($made['state'] === 'failed') {
                     $result['errors'][] = '#' . (int) $recurrence['id'] . ' ' . $date . ': ' . $made['error'];

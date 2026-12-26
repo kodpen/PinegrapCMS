@@ -129,7 +129,7 @@ function api_openapi_example_within($param, $number)
 function api_openapi_example_off()
 {
     return array(
-        'permanent', 'force', 'overwrite', 'all', 'send_anyway', 'confirm_no_collection', 'remove_picture',
+        'permanent', 'force', 'overwrite', 'all', 'send_anyway', 'confirm_no_collection', 'confirm_zero_price', 'remove_picture',
         'disabled', 'archived', 'notify', 'notify_reserved', 'send_notifications'
     );
 }

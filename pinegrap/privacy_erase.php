@@ -37,13 +37,15 @@ if (!pg_audit_ready()) {
 // the erasure.
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/privacy_requests.php');
 
+// The erasure itself, and what is left of one to finish.
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/privacy_erase_state.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/privacy_people.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/privacy_gift_recipients.php');
 
 include_once('liveform.class.php');
 $liveform = new liveform('privacy_erase');
 
-$privacy_erase_input = array('email' => '', 'user_id' => 0, 'contact_id' => 0, 'fediverse' => '', 'people' => null, 'address_only' => false, 'number_only' => false);
+$privacy_erase_input = array('email' => '', 'user_id' => 0, 'contact_id' => 0, 'fediverse' => '', 'people' => null, 'address_only' => false, 'number_only' => false, 'unfinished' => '');
 $privacy_erase_apply = false;
 $privacy_erase_gifts = array();
 $privacy_erase_email_ok = true;
@@ -83,6 +85,26 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
 
 $privacy_erase_result = null;
 
+// An unfinished erasure is opened by its own id: its person is found by
+// their contact or account, and by the address typed again when neither
+// finds them.
+$privacy_erase_unfinished = $_POST['unfinished'] ?? $_GET['unfinished'] ?? '';
+$privacy_erase_unfinished = is_string($privacy_erase_unfinished) ? (pg_privacy_erase_left_works()[$privacy_erase_unfinished] ?? null) : null;
+
+if ($privacy_erase_unfinished !== null) {
+    $privacy_erase_input['unfinished'] = $privacy_erase_unfinished->id;
+
+    foreach (array('contact_id' => $privacy_erase_unfinished->contact_ids, 'user_id' => $privacy_erase_unfinished->user_ids) as $privacy_erase_key => $privacy_erase_ids) {
+        $privacy_erase_input[$privacy_erase_key] = ($privacy_erase_input[$privacy_erase_key] > 0) ? $privacy_erase_input[$privacy_erase_key] : (int) reset($privacy_erase_ids);
+    }
+}
+
+// One erasure at a time.
+if ($privacy_erase_apply && !pg_privacy_erase_turn()) {
+    $privacy_erase_apply = false;
+    $liveform->mark_error('', lang('Another erasure is running now. Try again in a minute.'));
+}
+
 if ($privacy_erase_email_ok) {
     $privacy_erase_result = pg_privacy_erase(
         $privacy_erase_input + array('gift_recipients' => $privacy_erase_gifts),
@@ -102,6 +124,15 @@ if ($privacy_erase_done) {
     log_activity(lang('personal data of a person was erased'), $_SESSION['sessionusername']);
     $liveform->add_notice(lang('The person has been erased. The records below were deleted or kept with their personal fields replaced.'));
 }
+
+if ($privacy_erase_apply && is_array($privacy_erase_result) && ($privacy_erase_result['status'] === 'unfinished')) {
+    // The sections done so far are erased; the screen reads anew what is left.
+    log_activity(pg_log_lang('personal data erasure of a person is not finished'), $_SESSION['sessionusername']);
+    header('Location: ' . URL_SCHEME . HOSTNAME . PATH . SOFTWARE_DIRECTORY . '/privacy_erase.php?unfinished=' . $privacy_erase_result['work']->id);
+    exit();
+}
+
+$privacy_erase_begun = (is_array($privacy_erase_result) && !$privacy_erase_done && ($privacy_erase_result['work']->id !== '')) ? $privacy_erase_result['work'] : null;
 
 $liveform->assign_field_value('email', $privacy_erase_done ? '' : $privacy_erase_input['email']);
 $liveform->assign_field_value('fediverse', $privacy_erase_done ? '' : $privacy_erase_input['fediverse']);
@@ -150,6 +181,11 @@ if (is_array($privacy_erase_result) && in_array($privacy_erase_result['status'],
                 </div>
             </div>';
 
+} elseif (is_array($privacy_erase_result) && ($privacy_erase_result['status'] === 'address')) {
+
+    $privacy_erase_body = '
+            <div class="alert theme-warning">' . h(pg_privacy_erase_left_text($privacy_erase_begun) . ' ' . lang('Type the person\'s e-mail address again to finish it: the address itself is not kept.')) . '</div>';
+
 } elseif (is_array($privacy_erase_result) && ($privacy_erase_result['status'] === 'not_found')) {
 
     $privacy_erase_body = '
@@ -163,6 +199,9 @@ if (is_array($privacy_erase_result) && in_array($privacy_erase_result['status'],
     $privacy_erase_categories = pg_privacy_inventory_categories();
     $privacy_erase_rows = array('delete' => '', 'anonymise' => '');
     $privacy_erase_threads = pg_privacy_thread_notes($privacy_erase_result['threads']);
+    $privacy_erase_body = (($privacy_erase_begun !== null) ? '
+            <div class="alert theme-warning">' . h(pg_privacy_erase_left_text($privacy_erase_begun)) . '</div>' : '')
+        . ($privacy_erase_done ? '' : pg_privacy_erase_cannot_html($privacy_erase_result['work']->cannot));
 
     foreach ($privacy_erase_result['tables'] as $privacy_erase_table => $privacy_erase_done_table) {
         // What a kept section replaces, by the inventory's categories.
@@ -259,7 +298,7 @@ if (is_array($privacy_erase_result) && in_array($privacy_erase_result['status'],
                                 <input type="checkbox" class="check" id="confirm" name="confirm" value="1" required>
                                 <label class="" for="confirm">' . h(lang('I understand that the erasure cannot be undone.')) . '</label>
                             </div>
-                            <button type="submit" class="btn btn-sm btn-solid theme-danger rounded-pill px-5" data-confirm-content="' . h(lang('WARNING: This person\'s data will be erased for good.')) . '"><i class="bi bi-person-x me-1" aria-hidden="true"></i>' . h(lang('Erase')) . '</button>
+                            <button type="submit" class="btn btn-sm btn-solid theme-danger rounded-pill px-5" data-confirm-content="' . h(lang('WARNING: This person\'s data will be erased for good.')) . '"><i class="bi bi-person-x me-1" aria-hidden="true"></i>' . h(($privacy_erase_begun !== null) ? lang('Finish the erasure') : lang('Erase')) . '</button>
                         </form>
                         <p class="small fg-secondary mt-5 mb-0">' . h(lang('Orders and invoices are kept for the legal retention period without the person\'s name, address and contact details. The erasure is recorded in the audit trail without them.')) . ' ' . h(lang('When records of a shared e-mail address or phone number stay behind, after an erasure or after a contact that had it is deleted, merged or changed, the audit trail keeps a mark made from it, not the address or number itself, so that later requests ask again whose they are.')) . '</p>
                         <form action="privacy_export.php" method="post" class="disable_shortcut mt-5">
@@ -284,6 +323,8 @@ if (is_array($privacy_erase_result) && in_array($privacy_erase_result['status'],
             </div>';
 }
 
+$privacy_erase_works = pg_privacy_erase_left_works();
+$privacy_erase_address = ($privacy_erase_begun !== null) ? '<input type="hidden" name="unfinished" value="' . h($privacy_erase_begun->id) . '">' : '';
 $privacy_erase_search = '
             <div class="card mb-12">
                 <div class="card-header bg-reset border-0 pg-title-section d-flex justify-content-between align-items-center">
@@ -291,7 +332,7 @@ $privacy_erase_search = '
                 </div>
                 <div class="card-body">
                     <form action="privacy_erase.php" method="post" class="disable_shortcut row g-3 align-items-end">
-                        ' . get_token_field() . '
+                        ' . get_token_field() . $privacy_erase_address . '
                         <div class="col-12 md:col-6">
                             <label for="email" class="form-label">' . h(lang('E-mail Address')) . '</label>
                             ' . $liveform->output_field(array('type' => 'email', 'id' => 'email', 'name' => 'email', 'class' => 'form-control', 'maxlength' => '254', 'autocomplete' => 'off')) . '
@@ -326,6 +367,7 @@ pg_page_shell(array(
         <div class="col-12 lg:col-8 2xl:col-9 order-1">
             ' . $privacy_erase_search . $privacy_erase_people_card . '
             ' . $privacy_erase_body . '
+            ' . pg_privacy_erase_left_card(($privacy_erase_begun !== null) ? array_diff_key($privacy_erase_works, array($privacy_erase_begun->id => 0)) : $privacy_erase_works) . '
         </div>
         <div class="col-12 lg:col-4 2xl:col-3 order-2">
             ' . $privacy_erase_side . '

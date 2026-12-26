@@ -49,6 +49,11 @@
     var reloadButton = document.getElementById('check_in_reload');
     var csvLink = document.getElementById('check_in_csv');
     var excelLink = document.getElementById('check_in_excel');
+    var entriesCard = document.getElementById('check_in_entries_card');
+    var entriesBox = document.getElementById('check_in_entries');
+    var entriesList = document.getElementById('check_in_entries_list');
+    var dayOver = document.getElementById('check_in_day_over');
+    var dayOpen = document.getElementById('check_in_day_open');
     var filters = {};
 
     ['all', 'not_in', 'in'].forEach(function (value) {
@@ -59,6 +64,8 @@
     var lastTicketId = 0;
     var searchTimer = 0;
     var countsDrawn = 0;
+    var entriesAt = -1;
+    var newDay = null;
     var show = 'all';
 
     // The rows on the screen by ticket id, the ticket the next page starts
@@ -123,6 +130,10 @@
         return Promise.race([asked, late]).then(function (data) {
             window.clearTimeout(limit);
 
+            if (data && (data.code === 'day') && (body.get('pick') === pick.value)) {
+                showDayOver(data);
+            }
+
             return data;
         }, function (error) {
             window.clearTimeout(limit);
@@ -135,7 +146,70 @@
         if (data && data.counts && counts) {
             counts.textContent = data.counts.text;
             countsDrawn++;
+            drawEntries(data.counts.entries || [], data.counts.at);
+
+            if (data.counts.day) {
+                offerDay(data.counts.day, data.counts.day_text);
+            }
         }
+    }
+
+    // The day's entries, how many of each came. The strip goes to the entry
+    // of now when that changes, and stays where the helper moved it between.
+    function drawEntries(entries, at) {
+        var moved = at !== entriesAt;
+        var now = null;
+
+        entriesCard.classList.toggle('d-none', !entries.length);
+        entriesList.textContent = '';
+        entriesAt = entries.length ? at : -1;
+
+        entries.forEach(function (entry, i) {
+            var item = make('li', 'pg-card-inner flex-shrink-0 px-3 py-2');
+            var value = make('div', 'pg-figure-value', String(entry.in));
+
+            if (entry.hour) {
+                item.appendChild(make('div', 'pg-figure-label', entry.hour));
+            }
+
+            value.setAttribute('aria-hidden', 'true');
+            value.appendChild(make('small', '', ' / ' + entry.sold));
+            item.appendChild(value);
+            item.appendChild(make('span', 'visually-hidden', texts.entry_in.replace('{var:1}', entry.in).replace('{var:2}', entry.sold)));
+
+            if (entry.title) {
+                item.appendChild(make('div', 'pg-figure-note text-truncate', entry.title));
+            }
+
+            if (i === at) {
+                item.setAttribute('aria-current', 'time');
+                item.classList.add('pg-chosen');
+                now = item;
+            }
+
+            entriesList.appendChild(item);
+        });
+
+        // Only once every entry stands: until then the last one is as far as the box can go.
+        if (now && moved) {
+            entriesBox.scrollLeft = now.offsetLeft - entriesList.offsetLeft;
+        }
+    }
+
+    // The page was left open past the end of its day: nothing more is
+    // checked in under it, and the new day is one press away.
+    function showDayOver(data) {
+        scanner.stop();
+        work.classList.add('d-none');
+        counts.textContent = '';
+        offerDay(data.day, data.message);
+    }
+
+    function offerDay(day, message) {
+        newDay = day || null;
+        document.getElementById('check_in_day_over_text').textContent = message;
+        dayOpen.classList.toggle('d-none', !newDay);
+        dayOver.classList.remove('d-none');
     }
 
     // The numbers move with the other telephones too. An answer that was
@@ -163,8 +237,9 @@
 
     // The answer card: the whole of it in the answer's tone, read at arm's
     // length in the sun, and in view wherever the page was scrolled to.
-    function drawCard(state, title, detail, tone, awaiting) {
+    function drawCard(state, title, detail, tone, awaiting, timing) {
         var pill = document.getElementById('check_in_answer_pill');
+        var timingPill = document.getElementById('check_in_answer_timing');
         var awaitingPill = document.getElementById('check_in_answer_awaiting');
 
         ['gray', 'teal', 'amber', 'rose'].forEach(function (name) {
@@ -172,6 +247,8 @@
         });
         pill.className = 'pg-pill pg-tone-' + tone;
         pill.textContent = state;
+        timingPill.textContent = timing || '';
+        timingPill.classList.toggle('d-none', !timing);
         awaitingPill.textContent = awaiting || '';
         awaitingPill.classList.toggle('d-none', !awaiting);
         document.getElementById('check_in_answer_title').textContent = title;
@@ -209,7 +286,7 @@
     function showAnswer(data) {
         var text = data.text || { pill: '!', title: data.message || texts.failed, detail: '', tone: 'rose' };
 
-        drawCard(text.pill || '', text.title || '', text.detail || '', text.tone || 'gray', text.awaiting);
+        drawCard(text.pill || '', text.title || '', text.detail || '', text.tone || 'gray', text.awaiting, text.timing);
 
         lastTicketId = (data.ticket && data.ticket.state === 'used') ? data.ticket.id : 0;
 
@@ -376,7 +453,7 @@
         // Whole lines, not .pg-list-row-text: that one cuts the text off after
         // two lines, and on a phone the name of who let the guest in went
         // with the rest.
-        [row.of, row.came, row.note, problem].forEach(function (text) {
+        [row.entry, row.of, row.came, row.note, problem].forEach(function (text) {
             if (text) {
                 main.appendChild(make('div', 'pg-text-2 text-break', text));
             }
@@ -626,6 +703,8 @@
         listAsked++;
         search.value = '';
         counts.textContent = '';
+        dayOver.classList.add('d-none');
+        drawEntries([], -1);
 
         if (!chosen) {
             scanner.stop();
@@ -638,6 +717,15 @@
     }
 
     pick.addEventListener('change', choose);
+
+    dayOpen.addEventListener('click', function () {
+        var option = pick.options[pick.selectedIndex];
+
+        option.value = newDay.value;
+        option.textContent = newDay.label + ' — ' + newDay.detail;
+        choose();
+        pick.focus();
+    });
 
     cameraButton.addEventListener('click', function () {
         if (scanner.wanted()) {

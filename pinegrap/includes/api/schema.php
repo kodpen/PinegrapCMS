@@ -67,6 +67,8 @@ function api_version() {
 //             is refused rather than rounded, because rounding someone's price
 //             silently is worse than telling them the format is wrong
 //   list      array of objects, for the bulk endpoints
+//
+// 'mcp' => false on a parameter keeps it out of the route's MCP tool.
 function api_schema() {
 
 	$routes = array(
@@ -1193,7 +1195,7 @@ function api_schema() {
 			'description' => 'A local sale (type local, no shipping address), as Add Local Order completes it: the products at the customer\'s price with their VAT, or without tax (tax_exempt). A product switched off, or more units than a stock-tracked product has, is refused with 422 and nothing is written. The order is numbered and the stock goes down; with the ERP module on, the invoice is issued and the payment recorded when the owner holds the ERP cash right. A failed invoice or payment comes back in warnings, with the order. Send an Idempotency-Key so a retry does not sell twice.',
 			'details' => 'The sale is rung up by the application\'s owner. The lines are checked the way the till checks its cart: lines of one product are counted together, and the 422 names the product. The order holds the lines sent: a product that another one requires (required_product_id) is neither added nor asked for. A line takes the catalogue price, or with the ERP module on the price agreed with the customer\'s account when that is lower; a request cannot set another one. Where the shop\'s prices hold their tax, that price is what the buyer pays and the VAT is worked out of it; else the VAT is added to it. The rule of the moment stays on the order (prices_include_tax). order.created is announced; walk-in sales are invoiced to the walk-in account, and the money goes to the till or bank account given. Once the order exists it stays complete. A field a line does not take, such as price, is not read and is named in warnings. A retried call with the same Idempotency-Key answers the first sale. A 503 service_unavailable means the sale could not be made right now: no order number could be taken, another sale is still being completed, or the shop is changing its base currency (then with Retry-After). Nothing is left written and the stock is untouched, so send the call again with the same Idempotency-Key. A contact with no account of its own is billed to the one active customer account that has the tax number of its card, at that account\'s prices and term: existing_account is then true, and account names the account to a key with erp:read (payment_days is null where the account\'s own contact is not one of the owner\'s). What a sale leaves owed (later, split) is weighed against the account\'s credit limit: past it the sale is refused with 422 credit_limit, or made with a warning, as the ERP settings say. A dry run makes every check and answers the line count, units, total, customer, account and warnings.',
 			'params'  => array(
-				array('name' => 'items',          'in' => 'body', 'type' => 'list', 'of' => array('product_id' => 'integer', 'quantity' => 'integer'), 'max_items' => 100, 'required' => true, 'description' => 'Objects of {product_id, quantity}: quantity a whole number from 1 to 9999. A product named twice is one line of both quantities.'),
+				array('name' => 'items',          'in' => 'body', 'type' => 'list', 'of' => array('product_id' => 'integer', 'quantity' => 'integer', 'product_title' => 'string'), 'max_items' => 100, 'required' => true, 'description' => 'Objects of {product_id, quantity, product_title}: quantity a whole number from 1 to 9999. product_title (optional) is the name the order line keeps, cut at 255 characters; empty, the product\'s name now. A product named twice is one line of both quantities, under the first name given.'),
 				array('name' => 'contact_id',     'in' => 'body', 'type' => 'int', 'min' => 1, 'description' => 'The customer (GET /customers): for an owner with the user role, one of its contact groups (422 otherwise). Left out with account_id, the sale is a walk-in sale.'),
 				array('name' => 'account_id',     'in' => 'body', 'type' => 'int', 'min' => 1, 'description' => 'An ERP account to bill instead of a contact; only with the ERP module on. An account linked to a contact follows the rule of contact_id.'),
 				array('name' => 'separate_account', 'in' => 'body', 'type' => 'bool', 'description' => 'With contact_id: true opens the contact\'s own account even when another account already has the same tax number (a VAT group). Left out or false, a contact with no account is sold to the one active customer account of that number. Needs erp:write.'),
@@ -1519,7 +1521,7 @@ function api_schema() {
 			'returns' => 'FeedbackSummary',
 			'summary' => 'Satisfaction survey figures for a month or a year',
 			'description' => 'The figures of Communication > Surveys > Results: the surveys sent in a month (or the twelve months ending with it), their answers, answer rate, low answers, the score, open follow-ups, a row per group and the frequent words of the comments. One kind at a time, since an NPS and a CSAT do not add up: kind, or a survey_id, which uses its own kind. Read only.',
-			'details' => 'A month is the site\'s, YYYY-MM; a later one reads as the current month. score is the NPS (-100 to 100, with promoters, passives and detractors) or the share of satisfied (CSAT 4-5) or easy (effort 1-2) answers in percent; average is the CSAT or effort mean. rate is answers of the sends in percent. group: touchpoint (the default), service, staff, course, event, form or month; staff is refused with 403 below the manager role. A staff member with fewer than staff_min answers has few true and only sent and answered. rows come with the most answers first, months in time order. words lists the 20 words found in the most comments, each counted once a comment, without stop words; no AI. open_followups counts low answers whose follow-up task has no outcome yet. Before the update with surveys ready is false and every figure is empty.',
+			'details' => 'A month is the site\'s, YYYY-MM; a later one reads as the current month. score is the NPS (-100 to 100, with promoters, passives and detractors) or the share of satisfied (CSAT 4-5) or easy (effort 1-2) answers in percent; average is the CSAT or effort mean. rate is answers of the sends in percent. group: touchpoint (the default), service, staff, course, event, form or month; staff is refused with 403 below the manager role. A row with held true gives only sent and answered. few is true for a staff member with fewer than staff_min answers and, in another group, for a row of fewer than staff_min answers that all belong to one staff member held back; held without few is a further row held back so that nobody\'s score can be reckoned from the total. When no one else has answers, total_held is true, total gives only sent and answered, and open_followups is null. rows come with the most answers first, months in time order. words lists the 20 words found in the most comments, each counted once a comment, without stop words; no AI. open_followups counts low answers whose follow-up task has no outcome yet. Before the update with surveys ready is false and every figure is empty.',
 			'params'  => array(
 				array('name' => 'month',      'in' => 'query', 'type' => 'string', 'max_length' => 7, 'description' => 'The month as YYYY-MM; with period=year, the last of the twelve. Defaults to the current month.'),
 				array('name' => 'period',     'in' => 'query', 'type' => 'enum', 'values' => array('month', 'year'), 'default' => 'month'),
@@ -1661,21 +1663,22 @@ function api_schema() {
 			'returns' => 'OrderReturn',
 			'summary' => 'Move a return request',
 			'description' => 'The screen\'s moves (from status). approve, reject (requested; reject needs note); without_goods (requested, approved; goods not wanted); ship (approved); receive (approved, shipped, closed in transit); not_sent (closed in transit); stock (received) needs items; close (open or refunded); give_back (received, unrefunded); refund (received or without_goods) needs amount and method. 409 return_not_movable, return_changed, return_in_progress (retry), refund_driver_unavailable (use manual), refund_order_cancelled, refund_money_elsewhere, refund_refused.',
-			'details' => 'The move is made by the application\'s owner, with what the screen does after it. A field the action does not read is refused. approve without carrier and carrier_code uses the screen\'s suggestion: the delivery\'s carrier, else the site\'s default, else the latest approval\'s, and that carrier\'s latest code; a carrier sent without its code takes that carrier\'s latest code. reject mails the customer the note. without_goods is for goods that arrived dead or broken, or are not worth the way: a request is approved by it, a return approved before stays approved as long as nothing was sent, and the customer is mailed that nothing has to be sent back. It counts for every line of the return; record two returns to have only some goods back. Its note, left out, keeps the one an approved return has. The answer has without_goods true, refund takes the return from approved, and no stock moves. ship with an empty carrier keeps the approval\'s. close settles the case outside these steps; a request closed before the goods were sent frees its lines to be asked for again, one closed after they were received holds them. A return closed in transit, while its parcel was on its way, holds them too: receive takes it up again when the parcel arrives after all (closed_at is null again and the refund can follow), and not_sent says the customer never sent it (the return stays closed, shipped_at is null, its lines can be returned again; nobody is mailed and nothing is announced). give_back says that received goods went back to the customer with no refund, a repaired piece: the return ends as given_back, its lines can be returned again and its units leave the stock. receive without items changes no stock, nor does a line left out of them. The locations are those of GET /inventory/locations; unfit_reason says why the others are not fit; parts names the fit units of each product of a set. stock takes a return received, refunded or closed and moves only the difference to what was said before; the answer\'s stock_moves list what moved (quantity is signed), empty when nothing did. 409 stock_refused: units to be taken out are no longer there; nothing was changed. refund: never more than is left to refund; driver gives the money back through the order\'s payment service (more than 0), manual records money given back another way (0 marks it refunded when the order screen already paid it back), with an optional reference; the customer is mailed for an amount over 0, and the mail names the amount only with driver: manual says that the return is settled; the return invoice of an ERP order is issued on the panel. Announced: order.return.approved, order.return.received, order.return.refunded. 409 return_not_movable: the action does not start from the return\'s status. 409 return_changed: another move came first, or status_was is not the return\'s status. 409 return_in_progress: another return of the order is being saved; send the call again in a moment. 409 refund_driver_unavailable: the order\'s payment cannot be refunded through its service; refund it another way and record it with manual. 409 refund_order_cancelled: the order is no longer complete or exported; a cancelled order\'s money goes back with the cancellation, not with the return. 409 refund_money_elsewhere: part of the money already pays another ERP invoice of the customer, named with its amount in message; nothing moves until the call carries confirm_money_elsewhere true. That call also takes the amount off that invoice, see the field; where it may not, the invoice still reads paid afterwards. 409 refund_refused: the payment service refused the refund, the return stays where it was; message has the service\'s words. A driver refund whose answer was unclear (no answer in time, an unreadable one) keeps the return refunded with refund.unclear true and answers 200: the money may have gone back, so check the payment service\'s own screen before anything else.',
+			'details' => 'The move is made by the application\'s owner, with what the screen does after it. A field the action does not read is refused. approve without carrier and carrier_code uses the screen\'s suggestion: the delivery\'s carrier, else the site\'s default, else the latest approval\'s, and that carrier\'s latest code; a carrier sent without its code takes that carrier\'s latest code. reject mails the customer the note. without_goods is for goods that arrived dead or broken, or are not worth the way: a request is approved by it, a return approved before stays approved as long as nothing was sent, and the customer is mailed that nothing has to be sent back. It counts for every line of the return; record two returns to have only some goods back. Its note, left out, keeps the one an approved return has. The answer has without_goods true, refund takes the return from approved, and no stock moves. ship with an empty carrier keeps the approval\'s. close settles the case outside these steps; a request closed before the goods were sent frees its lines to be asked for again, one closed after they were received holds them. A return closed in transit, while its parcel was on its way, holds them too: receive takes it up again when the parcel arrives after all (closed_at is null again and the refund can follow), and not_sent says the customer never sent it (the return stays closed, shipped_at is null, its lines can be returned again; nobody is mailed and nothing is announced). give_back says that received goods went back to the customer with no refund, a repaired piece: the return ends as given_back, its lines can be returned again and its units leave the stock. receive without items changes no stock, nor does a line left out of them. The locations are those of GET /inventory/locations; unfit_reason says why the others are not fit; parts names the fit units of each product of a set. stock takes a return received, refunded or closed and moves only the difference to what was said before; the answer\'s stock_moves list what moved (quantity is signed), empty when nothing did. 409 stock_refused: units to be taken out are no longer there; nothing was changed. refund: never more than is left to refund; driver gives the money back through the order\'s payment service (more than 0), manual records money given back another way (0 marks it refunded when the order screen already paid it back), with an optional reference; the customer is mailed for an amount over 0; the mail names the amount and a manual refund\'s reference, but only says that the return is settled for a manual refund whose money did not go to the buyer (money_to_buyer); the return invoice of an ERP order is issued on the panel. Announced: order.return.approved, order.return.received, order.return.refunded. 409 return_not_movable: the action does not start from the return\'s status. 409 return_changed: another move came first, or status_was is not the return\'s status. 409 return_in_progress: another return of the order is being saved; send the call again in a moment. 409 refund_driver_unavailable: the order\'s payment cannot be refunded through its service; refund it another way and record it with manual. 409 refund_order_cancelled: the order is no longer complete or exported; a cancelled order\'s money goes back with the cancellation, not with the return. 409 refund_money_elsewhere: part of the money already pays another ERP invoice of the customer, named with its amount in message; nothing moves until the call carries confirm_money_elsewhere true. A dry run refuses it the same way. That call also takes the amount off that invoice, when it may record ERP receipts and payments (erp_cash:write) and the allocation is not dated in the closed period; where it may not, the invoice still reads paid afterwards. 409 refund_refused: the payment service refused the refund, the return stays where it was; message has the service\'s words. A driver refund whose answer was unclear (no answer in time, an unreadable one) keeps the return refunded with refund.unclear true and answers 200: the money may have gone back, so check the payment service\'s own screen before anything else.',
 			'params'  => array(
 				array('name' => 'id',              'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true),
 				array('name' => 'action',          'in' => 'body', 'type' => 'enum', 'values' => array('approve', 'without_goods', 'reject', 'ship', 'receive', 'stock', 'close', 'not_sent', 'give_back', 'refund'), 'required' => true, 'description' => 'The move to make.'),
 				array('name' => 'status_was',      'in' => 'body', 'type' => 'enum', 'values' => array('requested', 'approved', 'rejected', 'shipped', 'received', 'refunded', 'closed', 'given_back'), 'description' => 'The status the caller last saw. When sent and the return has another one, nothing is done (409 return_changed).'),
 				array('name' => 'note',            'in' => 'body', 'type' => 'string', 'max_length' => 2000, 'description' => 'approve, without_goods, reject: words to the customer. Required with reject, and with approve without carrier, carrier_code or a site address.'),
 				array('name' => 'notify',          'in' => 'body', 'type' => 'bool', 'description' => 'false: the buyer is not e-mailed (approve, without_goods, reject, refund).'),
+				array('name' => 'money_to_buyer',  'in' => 'body', 'type' => 'bool', 'description' => 'manual: false, the e-mail names no amount. Left out: false if the goods went to someone else.'),
 				array('name' => 'carrier',         'in' => 'body', 'type' => 'string', 'max_length' => 32, 'nullable' => true, 'description' => 'approve, ship: the carrier the goods go back with, a carrier key such as yurtici or its name. Left out on approve, the screen\'s suggestion; empty on ship, the approval\'s.'),
 				array('name' => 'carrier_code',    'in' => 'body', 'type' => 'string', 'max_length' => 64, 'nullable' => true, 'description' => 'approve: the code the customer gives the carrier; left out, that carrier\'s latest code.'),
 				array('name' => 'tracking_number', 'in' => 'body', 'type' => 'string', 'max_length' => 100, 'nullable' => true, 'description' => 'ship: the tracking number of the parcel sent back.'),
 				array('name' => 'items',           'in' => 'body', 'type' => 'list', 'of' => array('order_item_id' => 'integer', 'fit_quantity' => 'integer', 'fit_location_id' => 'integer', 'unfit_location_id' => 'integer', 'unfit_reason' => 'string', 'parts' => array(array('product_id' => 'integer', 'fit_quantity' => 'integer'))), 'max_items' => 200, 'description' => 'receive (optional), stock: where the goods go. fit_quantity units go into fit_location_id, a location open to sale (none on a site without locations); the others into unfit_location_id, one closed to sale, or nowhere. A set: fit_quantity in complete sets, or parts.'),
-				array('name' => 'amount',          'in' => 'body', 'type' => 'money', 'min' => 0, 'max' => 2147483647, 'description' => 'refund: required, minor units (1999 is 19.99). driver needs more than 0; manual 0 marks a refund the order screen already made.'),
+				array('name' => 'amount',          'in' => 'body', 'type' => 'money', 'min' => 0, 'max' => 2147483647, 'description' => 'refund: required. driver needs more than 0; manual 0 marks a refund the order screen already made.'),
 				array('name' => 'method',          'in' => 'body', 'type' => 'enum', 'values' => array('driver', 'manual'), 'description' => 'refund: required. driver: through the order\'s payment service (an unclear answer keeps it refunded with refund.unclear true: check the service before anything else); manual: money given back another way, recorded.'),
 				array('name' => 'reference',       'in' => 'body', 'type' => 'string', 'max_length' => 255, 'nullable' => true, 'description' => 'refund with manual: a reference of the transfer. A driver refund keeps the service\'s own refund id.'),
-				array('name' => 'confirm_money_elsewhere', 'in' => 'body', 'type' => 'bool', 'description' => 'refund: true once the person confirmed that money which already pays another ERP invoice is given back, after a 409 refund_money_elsewhere. The confirmed call also takes that amount off the invoice named, when it may record ERP receipts and payments (erp_cash:write) and the allocation is not dated in the closed period. Left out, that refund is refused; a dry run refuses it the same way.')
+				array('name' => 'confirm_money_elsewhere', 'in' => 'body', 'type' => 'bool', 'description' => 'refund: true once the person confirmed that money which already pays another ERP invoice is given back, after a 409 refund_money_elsewhere. With erp_cash:write the amount also comes off the invoice named. Left out, that refund is refused.')
 			)
 		),
 
@@ -3094,7 +3097,7 @@ function api_schema() {
 			'details' => 'An HTML campaign is made from a page on the create screen. An entered address nobody has yet becomes a contact that is not opted in, for an account above the user role, as on the screen.',
 			'params'  => array(
 				array('name' => 'subject',                    'in' => 'body', 'type' => 'string', 'max_length' => 255, 'required' => true),
-				array('name' => 'body',                       'in' => 'body', 'type' => 'string', 'max_length' => 200000, 'required' => true, 'description' => 'The text of the message.'),
+				array('name' => 'body',                       'in' => 'body', 'type' => 'string', 'max_length' => 200000, 'required' => true, 'description' => 'The text of the message. It and the subject fill ^^name^^, ^^first_name^^ and ^^last_name^^; unfilled_fields in the answer names any other.'),
 				array('name' => 'from_name',                  'in' => 'body', 'type' => 'string', 'max_length' => 100),
 				array('name' => 'from_email',                 'in' => 'body', 'type' => 'string', 'max_length' => 100, 'required' => true),
 				array('name' => 'reply_to',                   'in' => 'body', 'type' => 'string', 'max_length' => 100),
@@ -3115,7 +3118,7 @@ function api_schema() {
 			'dry_run' => true,
 			'returns' => 'Campaign',
 			'summary' => 'Release a draft campaign for sending',
-			'description' => 'Moves a paused campaign to ready with send_at as its time (as soon as the job runs when it is left out or empty). Nothing is sent by this call: the scheduled e-mail job sends it, and where the site runs no job it waits for Send Campaign on its screen. Any other status is refused with 409 campaign_not_paused. An account with the user role reaches only the campaigns it created.',
+			'description' => 'Moves a paused campaign to ready with send_at as its time (as soon as the job runs when it is left out or empty). Nothing is sent by this call: the scheduled e-mail job sends it, and where the site runs no job it waits for Send Campaign on its screen. Any other status is refused with 409 campaign_not_paused. unfilled_fields, in the answer and in detail of a dry run, names the fields (^^key_code^^) this campaign cannot fill: every recipient would get them as written. An account with the user role reaches only the campaigns it created.',
 			'params'  => array(
 				array('name' => 'id',      'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true),
 				array('name' => 'send_at', 'in' => 'body', 'type' => 'datetime', 'nullable' => true)
@@ -3250,7 +3253,7 @@ function api_schema() {
 			'returns' => 'SmsCampaign',
 			'summary' => 'Release an SMS campaign for sending',
 			'description' => 'Schedules a draft, gives a scheduled one another time or releases a paused one. The SMS provider bills every part of every message: make a dry run first, whose detail.sending says how many numbers are written to, how many are refused and why, how many contacts have a number that cannot be read (unreadable, in the answer too), and the parts. The scheduled job queues the messages at send_at, or with its next run when it is left out or empty. 422 without a text or a group, or for a time that has passed; 409 campaign_not_open when queued or cancelled.',
-			'details' => 'Messages still waiting 6 hours after they were queued expire unsent (reach in the dry run). 422 for a group the account may not use, 409 campaign_changed when the campaign moved on while the call ran, 409 sms_not_set_up (its message says which) without a sender identity or an SMS provider. An account with the user role reaches only the campaigns it created.',
+			'details' => 'unfilled_fields, in the answer and in detail of a dry run, names the ^^fields^^ of the text: an SMS campaign fills none. Messages still waiting 6 hours after they were queued expire unsent (reach in the dry run). 422 for a group the account may not use, 409 campaign_changed when the campaign moved on while the call ran, 409 sms_not_set_up (its message says which) without a sender identity or an SMS provider. An account with the user role reaches only the campaigns it created.',
 			'params'  => array(
 				array('name' => 'id',      'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true),
 				array('name' => 'send_at', 'in' => 'body', 'type' => 'datetime', 'nullable' => true)
@@ -4836,6 +4839,21 @@ function api_schema() {
 		),
 
 		array(
+			'id'      => 'users.own_contact',
+			'method'  => 'POST',
+			'path'    => '/users/{id}/own-contact',
+			'scope'   => 'users:write',
+			'handler' => 'api_users_own_contact',
+			'dry_run' => true,
+			'returns' => 'UserUpdated',
+			'summary' => 'Give an account a customer record of its own',
+			'description' => 'For an account whose customer record is another account\'s too, as "Give this account its own contact" on the user screen: a new customer record with the account\'s e-mail address is made and linked. The one it leaves stays with the other accounts, with its membership and every counter sale made to it. A marketing refusal of the address comes along; no consent is made up. 409 customer_not_shared when no other account has the record. The key also needs customers:write.',
+			'params'  => array(
+				array('name' => 'id', 'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true)
+			)
+		),
+
+		array(
 			'id'      => 'users.delete',
 			'method'  => 'DELETE',
 			'path'    => '/users/{id}',
@@ -5333,7 +5351,7 @@ function api_schema() {
 			'handler' => 'api_application_programs_list',
 			'returns' => array('list' => 'ApplicationProgram'),
 			'summary' => 'List application programmes',
-			'description' => 'The application programmes run on forms: status (draft, open, closed), the period, the current round and each round\'s criteria with their weights (a criterion id is the key of a review\'s scores), reviewers per entry and end. form_id is the form\'s page id. An account with the user role sees only programmes on forms in folders it may edit. 503 service_unavailable until the database update has made the programme tables.',
+			'description' => 'The application programmes run on forms: status (draft, open, closed), the period, the current round and each round\'s criteria with their weights (a criterion id is the key of a review\'s scores), reviewers per application and end. form_id is the form\'s page id. An account with the user role sees only programmes on forms in folders it may edit. 503 service_unavailable until the database update has made the programme tables.',
 			'params'  => array(
 				array('name' => 'form_id', 'in' => 'query', 'type' => 'int', 'min' => 1, 'description' => 'Only the programmes of this form (page id).'),
 				array('name' => 'status',  'in' => 'query', 'type' => 'enum', 'values' => array('draft', 'open', 'closed'), 'description' => 'Only programmes in this status.'),
@@ -5349,14 +5367,14 @@ function api_schema() {
 			'scope'   => 'forms:read',
 			'handler' => 'api_application_program_entries',
 			'returns' => array('list' => 'ApplicationEntry'),
-			'summary' => 'Entries of an application programme, with their scores',
-			'description' => 'Cursor paged by id. Each entry: its submission, category, round, eligibility, the combined scores of its round (null before a review is sent), consensus, shortlisted, decision with decided_at and mailed_at, and its sent reviews (round, weighted total, each criterion\'s score 1-10). A review never names its reviewer or carries a note. A programme on a form in a folder the owner may not edit is 404.',
-			'details' => 'submission_id is read through /forms/{form_id}/submissions/{submission_id}. eligible is unchecked, yes, no or let_in (a not eligible entry a manager let in). score_raw is the mean of the weighted totals, score_adjusted the corrected mean that evens out strict and generous reviewers, spread how far the totals lie apart. consensus is none, needed or settled; decision none, accepted, rejected, waitlisted or declined. A review\'s scores are keyed by the criterion ids of GET /application-programs.',
+			'summary' => 'Applications to an application programme, with their scores',
+			'description' => 'Cursor paged by id. Each application: its submission, category, round, eligibility, the combined scores of its round (null before a review is sent), consensus, shortlisted, decision with decided_at and mailed_at, and its sent reviews (round, weighted total, each criterion\'s score 1-10). A review never names its reviewer or carries a note. A programme on a form in a folder the owner may not edit is 404.',
+			'details' => 'submission_id is read through /forms/{form_id}/submissions/{submission_id}. eligible is unchecked, yes, no or let_in (a not eligible application a manager let in). score_raw is the mean of the weighted totals, score_adjusted the corrected mean that evens out strict and generous reviewers, spread how far the totals lie apart. consensus is none, needed or settled; decision none, accepted, rejected, waitlisted or declined. A review\'s scores are keyed by the criterion ids of GET /application-programs.',
 			'params'  => array(
 				array('name' => 'id',          'in' => 'path',  'type' => 'int', 'min' => 1, 'required' => true, 'description' => 'The programme id.'),
-				array('name' => 'round',       'in' => 'query', 'type' => 'int', 'min' => 1, 'max' => 255, 'description' => 'Only entries now in this round.'),
-				array('name' => 'category',    'in' => 'query', 'type' => 'string', 'max_length' => 100, 'description' => 'Only entries of this category (the value of the category field\'s choice).'),
-				array('name' => 'decision',    'in' => 'query', 'type' => 'enum', 'values' => array('none', 'accepted', 'rejected', 'waitlisted', 'declined'), 'description' => 'Only entries with this decision.'),
+				array('name' => 'round',       'in' => 'query', 'type' => 'int', 'min' => 1, 'max' => 255, 'description' => 'Only applications now in this round.'),
+				array('name' => 'category',    'in' => 'query', 'type' => 'string', 'max_length' => 100, 'description' => 'Only applications of this category (the value of the category field\'s choice).'),
+				array('name' => 'decision',    'in' => 'query', 'type' => 'enum', 'values' => array('none', 'accepted', 'rejected', 'waitlisted', 'declined'), 'description' => 'Only applications with this decision.'),
 				array('name' => 'shortlisted', 'in' => 'query', 'type' => 'bool', 'description' => 'true for the shortlist only, false for the rest.'),
 				array('name' => 'limit',       'in' => 'query', 'type' => 'int', 'min' => 1, 'max' => 250, 'default' => 50, 'description' => '1-250. Rows per page.'),
 				array('name' => 'cursor',      'in' => 'query', 'type' => 'string', 'max_length' => 255, 'description' => 'next_cursor from the previous page.')
@@ -6369,20 +6387,88 @@ function api_schema() {
 			'scope'   => 'files:write',
 			'handler' => 'api_file_drawings_create',
 			'dry_run' => true,
-			'returns' => array('file' => 'File', 'texts' => 'integer', 'texts_left' => array(array('text' => 'string', 'reason' => 'string')), 'pictures_left' => array(array('picture' => 'string', 'reason' => 'string')), 'pending' => 'boolean', 'layers_kept' => 'boolean', 'layers_why' => 'string'),
+			'returns' => array('file' => 'File', 'texts' => 'integer', 'texts_left' => array(array('text' => 'string', 'reason' => 'string')), 'pictures_left' => array(array('picture' => 'string', 'reason' => 'string')), 'drawing' => 'string', 'pending' => 'boolean', 'layers_kept' => 'boolean', 'layers_why' => 'string'),
 			'status'  => 201,
 			'summary' => 'Draw a picture with words into Files',
 			'description' => 'A new file in the applications\' folder whose words stay text layers, so another language shows it translated. Send svg, or layers (texts and shapes); file lays a picture of the site under them. The answer gives texts (words that became layers) and texts_left with reasons; pending is true while an open panel page still has to draw it.',
-			'details' => 'The file opens in the Artifact Canvas with its layers. The application\'s owner has to be allowed to edit the folder (403 forbidden). texts_left gives a reason word: filter, mask, clip, blend, path, slant, font, part, line, fill, stroke, style, rtl, long, covered or reused; pictures_left the same for the SVG\'s pictures, file for one that is not a public file of the site. Words and shapes over file alone keep that file\'s format (JPEG, PNG, WebP or AVIF); any other drawing is a PNG. layers_kept is false when the picture was saved but its layers were not, and layers_why says why. A rehearsal answers name, width, height, texts, texts_left and pictures_left and writes nothing.',
+			'details' => 'The file opens in the Artifact Canvas with its layers. The application\'s owner has to be allowed to edit the folder (403 forbidden). texts_left gives a reason word: filter, mask, clip, blend, path, slant, font, part, line, fill, stroke, style, rtl, long, covered or reused; pictures_left the same for the SVG\'s pictures, file for one that is not a public file of the site. Words and shapes over file alone keep that file\'s format (JPEG, PNG, WebP or AVIF); any other drawing is a PNG. layers_kept is false when the picture was saved but its layers were not, and layers_why says why. With drawing, the 3D drawing\'s full size is waited for at most 15 seconds and kept as a file of its own beside the picture; drawing in the answer is full, or draft when it was not there in time (the Artifact Canvas puts it in when the file is opened), and empty without one; 403 drawing_off while the site makes no 3D drawings. A rehearsal answers name, width, height, texts, texts_left and pictures_left and writes nothing.',
 			'params'  => array(
 				array('name' => 'name',        'in' => 'body', 'type' => 'string', 'max_length' => 80, 'description' => 'File name; the extension is set by the picture. A name already in use gets a [1] suffix.'),
 				array('name' => 'description', 'in' => 'body', 'type' => 'string', 'max_length' => 500, 'description' => 'What the picture shows: the site uses it as the image\'s alternative text.'),
 				array('name' => 'svg',         'in' => 'body', 'type' => 'string', 'max_length' => 1048576, 'description' => 'The drawing as SVG, at most 1 MB. Its texts, at any depth, become text layers; its pictures are public files of the site, named by their address. Send this or layers.'),
 				array('name' => 'layers',      'in' => 'body', 'type' => 'list', 'of' => array('type' => 'string', 'text' => 'string', 'preset' => 'string', 'shape' => 'string', 'x' => 'number', 'y' => 'number', 'w' => 'number', 'h' => 'number', 'x1' => 'number', 'y1' => 'number', 'x2' => 'number', 'y2' => 'number', 'size' => 'number', 'weight' => 'number', 'align' => 'string', 'font' => 'string', 'color' => 'string', 'fill' => 'string', 'opacity' => 'number'), 'max_items' => 12, 'description' => 'Texts and shapes from back to front: type text (text; preset heading, subheading or body; font, size, weight, align, color) or shape (shape rectangle or ellipse with w and h, or line with x1, y1, x2, y2; color, fill solid or none), x and y the top left corner in pixels of the board, centred when left out; opacity 0 to 1. Send this or svg.'),
 				array('name' => 'file',        'in' => 'body', 'type' => 'string', 'max_length' => 2000, 'description' => 'A picture of the site under the drawing, by its id or address, filling the board and cut to it. One that GET /files lists.'),
+				array('name' => 'drawing',     'in' => 'body', 'type' => 'string', 'max_length' => 64, 'mcp' => false, 'description' => 'Instead of file: the id of a finished 3D draft of this application (POST /files/drawings/3d-drafts), filling the board; width and height left out are its board\'s.'),
 				array('name' => 'width',       'in' => 'body', 'type' => 'int', 'min' => 16, 'max' => 4000, 'description' => 'Pixels. Left out: the SVG\'s own, else the file\'s, else 1200. An SVG is fitted into the size asked for.'),
 				array('name' => 'height',      'in' => 'body', 'type' => 'int', 'min' => 16, 'max' => 4000, 'description' => 'Pixels. Left out: the SVG\'s own, else the file\'s, else 600.'),
 				array('name' => 'background',  'in' => 'body', 'type' => 'string', 'max_length' => 20, 'description' => '#rrggbb or transparent; white when left out.')
+			)
+		),
+
+		// The 3D drawings (includes/api/resources/file_drawings_3d.php). They are
+		// no tools of the MCP server, which would offer them also on a site that
+		// makes none.
+		array(
+			'id'      => 'files.drawings.3d_guide',
+			'method'  => 'GET',
+			'path'    => '/files/drawings/3d-guide',
+			'scope'   => 'files:read',
+			'handler' => 'api_file_drawing_3d_guide',
+			'mcp'     => false,
+			'returns' => array('text' => 'string', 'note' => 'string'),
+			'summary' => 'Read how a 3D drawing is described',
+			'description' => 'How the recipe of a picture with the look of a 3D render is written: in text the guide, the list of ready things and the recipes of the two finished examples nearest to for; in note how the drawing is made and used. English, about 20,000 characters; read it once, before the first POST /files/drawings/3d-drafts. 403 drawing_off while the site makes no 3D drawings, 503 when the guide cannot be had.',
+			'params'  => array(
+				array('name' => 'for', 'in' => 'query', 'type' => 'string', 'max_length' => 500, 'description' => 'What the picture is for, in any language, such as "a cover about coffee, title on the left": it picks the examples.')
+			)
+		),
+
+		array(
+			'id'      => 'files.drawings.3d_drafts.create',
+			'method'  => 'POST',
+			'path'    => '/files/drawings/3d-drafts',
+			'scope'   => 'files:write',
+			'handler' => 'api_file_drawing_3d_draft',
+			'mcp'     => false,
+			'dry_run' => true,
+			'returns' => array('id' => 'string', 'state' => 'string', 'size' => 'integer[]', 'items' => 'object', 'free' => 'object', 'beside' => 'object', 'places_are' => 'string', 'room' => 'object?', 'board' => 'integer[]', 'notes' => 'string[]', 'picture' => 'string', 'note' => 'string'),
+			'summary' => 'Draw a 3D draft',
+			'description' => 'Draws a picture with the look of a 3D render from a recipe, as a draft, and waits up to 20 seconds for it. Send scene, or from with change. The answer gives its id, its things with their boxes and the places words fit on (items), the free share of each side (free, beside), board, the size in pixels of a picture made of it, room, the empty space beside the things in the pixels of board (null when no side is free enough, or for a cut-out), notes on what to look at, and picture, the address of its look. No file is made: POST /files/drawings with drawing lays it under your words.',
+			'details' => 'state running: it is still being drawn, ask GET /files/drawings/3d-drafts/{id} again. A draft is kept for two days and is this application\'s alone; the same recipe is the same draft and counts once. A recipe the drawing service refuses is 422 with its reason, to mend that place alone, and does not count. 403 drawing_off while the site makes no 3D drawings; 429 quota_exceeded when the day\'s drafts of the licence or the site are used up (Retry-After says when they start again); 429 rate_limited past 30 orders a minute of one application; 503 when the drawing service is away. A rehearsal checks the call and the form of the recipe; it draws nothing and asks the drawing service nothing.',
+			'params'  => array(
+				array('name' => 'scene',  'in' => 'body', 'type' => 'string', 'max_length' => 60000, 'description' => 'The whole recipe: a JSON object written as a text, as GET /files/drawings/3d-guide describes it. Send this or from.'),
+				array('name' => 'from',   'in' => 'body', 'type' => 'string', 'max_length' => 64, 'description' => 'The id of a draft of this application to change. Send this or scene.'),
+				array('name' => 'change', 'in' => 'body', 'type' => 'string', 'max_length' => 60000, 'description' => 'With from: only what changes, a JSON object written as a text, such as {"light":"warm","items":{"box":{"turn":20},"star":null}}. Left out, the draft itself is asked for again.')
+			)
+		),
+
+		array(
+			'id'      => 'files.drawings.3d_drafts.get',
+			'method'  => 'GET',
+			'path'    => '/files/drawings/3d-drafts/{id}',
+			'scope'   => 'files:read',
+			'handler' => 'api_file_drawing_3d_get',
+			'mcp'     => false,
+			'returns' => array('id' => 'string', 'state' => 'string', 'size' => 'integer[]', 'items' => 'object', 'free' => 'object', 'beside' => 'object', 'places_are' => 'string', 'room' => 'object?', 'board' => 'integer[]', 'notes' => 'string[]', 'picture' => 'string', 'note' => 'string', 'reason' => 'string', 'scene' => 'string'),
+			'summary' => 'One 3D draft',
+			'description' => 'How far a draft of POST /files/drawings/3d-drafts is, waited for up to 20 seconds while it runs: state is running, done, refused or failed, with reason for the last two. A finished one has the fields of that answer and scene, its whole recipe as drawn. 404 not_found for a draft this application did not make or that is no longer kept (two days). 403 drawing_off while the site makes no 3D drawings.',
+			'params'  => array(
+				array('name' => 'id', 'in' => 'path', 'type' => 'string', 'max_length' => 64, 'required' => true)
+			)
+		),
+
+		array(
+			'id'      => 'files.drawings.3d_drafts.picture',
+			'method'  => 'GET',
+			'path'    => '/files/drawings/3d-drafts/{id}/picture',
+			'scope'   => 'files:read',
+			'handler' => 'api_file_drawing_3d_picture',
+			'mcp'     => false,
+			'binary'  => true,
+			'summary' => 'The picture of a 3D draft',
+			'description' => 'A finished draft as a JPEG of at most 1024 px on its long side, its own bytes rather than JSON: look at it before you use the draft. 404 not_found for a draft that is not finished, that this application did not make or that is no longer kept (two days). 403 drawing_off while the site makes no 3D drawings.',
+			'params'  => array(
+				array('name' => 'id', 'in' => 'path', 'type' => 'string', 'max_length' => 64, 'required' => true)
 			)
 		),
 
@@ -7939,7 +8025,7 @@ function api_schema() {
 			'params'  => array(
 				array('name' => 'service_id', 'in' => 'body', 'type' => 'int', 'min' => 1, 'required' => true),
 				array('name' => 'staff_id',   'in' => 'body', 'type' => 'int', 'min' => 1, 'required' => true),
-				array('name' => 'start_at',   'in' => 'body', 'type' => 'datetime', 'required' => true, 'description' => 'The start, ISO-8601 with its zone.'),
+				array('name' => 'start_at',   'in' => 'body', 'type' => 'datetime', 'required' => true, 'real_clock' => true, 'description' => 'The start, ISO-8601 with its zone. Without an offset it is read in the site\'s zone: a time the clocks skip in spring is refused, and of the hour that comes twice in autumn the second one is taken.'),
 				array('name' => 'name',       'in' => 'body', 'type' => 'string', 'max_length' => 100, 'required' => true),
 				array('name' => 'email',      'in' => 'body', 'type' => 'string', 'max_length' => 191),
 				array('name' => 'phone',      'in' => 'body', 'type' => 'string', 'max_length' => 40),
@@ -7979,7 +8065,7 @@ function api_schema() {
 			'params'  => array(
 				array('name' => 'id',       'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true),
 				array('name' => 'staff_id', 'in' => 'body', 'type' => 'int', 'min' => 1, 'description' => 'The staff member it is handed to; the present one by default.'),
-				array('name' => 'start',    'in' => 'body', 'type' => 'datetime', 'description' => 'The new start, ISO-8601 with its zone; without one it is read in the site\'s zone. The present start by default.'),
+				array('name' => 'start',    'in' => 'body', 'type' => 'datetime', 'real_clock' => true, 'description' => 'The new start, ISO-8601 with its zone. Without an offset it is read in the site\'s zone: a time the clocks skip in spring is refused, and of the hour that comes twice in autumn the second one is taken. The present start by default.'),
 				array('name' => 'notify',   'in' => 'body', 'type' => 'bool', 'default' => true, 'description' => 'false sends the customer no e-mail or text.')
 			)
 		),
@@ -8154,6 +8240,7 @@ function api_error_catalogue() {
 		'job_token_invalid'        => array(403, 'X-Pinegrap-Job (MCP argument job) holds no token made for this assistant job and this application.'),
 		'job_ended'                => array(403, 'The assistant job the token was given for has ended; its token ended with it.'),
 		'outside_permission'       => array(403, 'The call is beyond what the assistant job may do: the flow box\'s permission, the site\'s settings or the rights of the person the flow runs for. Leave that record and go on.'),
+		'drawing_off'              => array(403, 'The site makes no 3D drawings now: no licence with them, or they are switched off on Connections. Do not ask again until a person has changed that.'),
 		'application_disabled'     => array(403, 'The application was switched off in the panel.'),
 		'application_expired'      => array(403, 'The application reached the date it was set to stop working.'),
 		'owner_unavailable'        => array(403, 'The account that owns the application is gone or cannot be used.'),
@@ -8177,6 +8264,7 @@ function api_error_catalogue() {
 		'unknown_domain'           => array(409, 'An e-mail address names a domain that does not exist, so the mail would not arrive. Correct the address, or send the same call again with send_anyway true.'),
 		'idempotency_in_progress'  => array(409, 'A request with the same Idempotency-Key is still being carried out. Retry-After says when to send it again; the answer is then the first request\'s.'),
 
+		'zero_price'               => array(409, 'Lines of the invoice come to 0 before any discount; the message names them. Set their price, or send confirm_zero_price once the person confirmed that they are meant to be free.'),
 		'booking_state'            => array(409, 'The booking\'s status or time does not allow this any more. Read the booking; to give the customer another time once it can no longer be moved, make a new booking.'),
 		'booking_changed'          => array(409, 'The booking was changed after the call read it; nothing was moved. Read it again and repeat the move if it is still wanted.'),
 		'slot_taken'               => array(409, 'The time is not free with that staff member. Read GET /bookings/slots again and send one of its starts.'),

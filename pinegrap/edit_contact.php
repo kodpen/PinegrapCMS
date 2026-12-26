@@ -239,7 +239,11 @@ if (!$_POST) {
             $row['expiration_date'] = '';
         }
 
-        $row['expiration_date'] = prepare_form_data_for_output($row['expiration_date'], 'date');
+        // A stored date that is none (2027-00-10) is shown as it is stored, so
+        // it posts back unchanged.
+        if (pg_date_input_iso($row['expiration_date']) !== '') {
+            $row['expiration_date'] = prepare_form_data_for_output($row['expiration_date'], 'date');
+        }
     }
 
     $contact_groups = pg_contact_form_groups($user);
@@ -302,7 +306,7 @@ if (!$_POST) {
                                         <div class="col-12 md:col-6 my-3">
                                             <label for="email_address" class="form-label pg-field-label">' . lang('Email') . '</label>
                                             <span class="pg-input">
-                                                <input value="' . $email_address . '" type="text" name="email_address" id="email_address" autocomplete="off" maxlength="100" inputmode="email" data-inputmask-alias="email" />
+                                                <input value="' . $email_address . '" type="text" name="email_address" id="email_address" autocomplete="off" maxlength="100" inputmode="email"' . pg_contact_form_email_mask($row['email_address'] ?? '') . ' />
                                                 ' . (($email_address !== '') ? '<a class="pg-icon-button pg-icon-button-sm" href="mailto:' . $email_address . '" aria-label="' . h(lang('Send Email')) . '"><span class="bi bi-envelope" aria-hidden="true"></span></a>' : '') . '
                                             </span>
                                         </div>
@@ -387,10 +391,12 @@ if (!$_POST) {
 
         // A box nobody changed here stands for what is stored now, in the
         // checks and in everything the save sets off.
-        $_POST = pg_contact_form_keep_unchanged($_POST, (array) db_item("SELECT * FROM contacts WHERE id = '" . (int) $id . "'"), AFFILIATE_PROGRAM == true);
+        $stored_row = (array) db_item("SELECT * FROM contacts WHERE id = '" . (int) $id . "'");
+        $untouched = pg_contact_form_untouched($_POST, AFFILIATE_PROGRAM == true);
+        $_POST = pg_contact_form_keep_unchanged($_POST, $stored_row, AFFILIATE_PROGRAM == true);
 
         // A refusal goes back to the form with what was typed.
-        $problem = pg_contact_form_problem($user, pg_contact_form_all_groups(), $_POST, $id);
+        $problem = pg_contact_form_problem($user, pg_contact_form_all_groups(), $_POST, $id, $untouched);
 
         if ($problem) {
             $send_to_query = pg_contact_form_send_to_query();
@@ -422,10 +428,16 @@ if (!$_POST) {
             $original_affiliate = (array) $row;
             $original_affiliate_approved = $row['affiliate_approved'];
 
-            $affiliate_code = pg_contact_form_affiliate_code($_POST, $contact_id);
+            // A code left alone is not asked again whether another contact has it.
+            $affiliate_code = pg_contact_form_affiliate_code_kept($_POST, $untouched)
+                ? pg_contact_form_affiliate_code($_POST, $contact_id, function () { return false; })
+                : pg_contact_form_affiliate_code($_POST, $contact_id);
 
             $columns += pg_contact_form_affiliate_columns($_POST, $affiliate_code);
         }
+
+        $kept_columns = pg_contact_form_kept_columns($columns, $stored_row, $untouched);
+        $columns = $kept_columns + $columns;
 
         $audit_before = pg_audit_fetch('contacts', (int) $contact_id);
 
@@ -436,9 +448,10 @@ if (!$_POST) {
             $columns['opt_in_unasked'] = '0';
         }
 
+        $written = array_diff_key($columns, $kept_columns);
         $assignments = array();
 
-        foreach (array_keys($columns) as $column) {
+        foreach (array_keys($written) as $column) {
             $assignments[] = $column . ' = ?';
         }
 
@@ -446,7 +459,7 @@ if (!$_POST) {
             "UPDATE contacts
             SET " . implode(', ', $assignments) . ", timestamp = UNIX_TIMESTAMP()
             WHERE id = ?",
-            array_merge(array_values($columns), array($contact_id))) or output_error('Query failed');
+            array_merge(array_values($written), array($contact_id))) or output_error('Query failed');
 
         // The other contacts with this address take a switch moved here; this
         // contact's own line is written below. With the switch left alone they

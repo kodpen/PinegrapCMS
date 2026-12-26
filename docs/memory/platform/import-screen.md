@@ -22,7 +22,7 @@ module: importers
 - The fields of the offered forms are printed once as JSON (form id → [id, label, type]); the script fills a field select when its form is chosen. Printing them as options in each row made the page about 1 MB on a site with 1,900 fields.
 
 ## Why can the dry run say "Will be skipped"?
-- `pg_import_dry_run()` asks `pg_import_precheck($kind, $item)` for an item not imported before; a writer may define `pg_import_precheck_<kind>()` (contact: no name or address held; product: store off, row error, type, SKU held; user: address invalid or held). A refusal is tallied under `failed` in the dry-run counts, shown as "Will be skipped", and its reason fills the First items' Note column. The contact and user writers call their precheck themselves.
+- `pg_import_dry_run()` asks `pg_import_precheck($kind, $item)` for an item not imported before; a writer may define `pg_import_precheck_<kind>()` (contact: no name or address held; product: store off, row error, type, SKU held; user: address invalid or held; page: `import-pages-without-design.md`). A refusal is tallied under `failed` in the dry-run counts, shown as "Will be skipped", and its reason fills the First items' Note column.
 
 ## What happens to an upload that is never started?
 - The Checked page has "Discard the upload" (`action=discard`, `pg_import_discard()`): only `uploaded`/`dry_run` rows, which made nothing; the row, the source file and the cursor go. `pg_import_job_tick()` discards such rows older than 7 days (`PG_IMPORT_UNSTARTED_DAYS`, 50 a tick).

@@ -177,6 +177,7 @@ function erp_profit_goods_lost_sales(array $order_ids, $orders)
  */
 function erp_profit_goods_lost_unsent(array $orders)
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/units_to_send.php');
     require_once(PG_FUNCTIONS_DIR . '/includes/erp/order_profit.php');
 
     // One read answers both: what never left, and what did.

@@ -586,7 +586,8 @@ function ws_ai_made_may_keep($user_id, $piece)
  */
 function ws_ai_made_touch($piece)
 {
-    if (((string) $piece['kind'] === 'video') && ((string) ($piece['window'] ?? '') !== 'channel')) {
+    // The loop of a 3D drawing is made in a talk alone.
+    if (((string) $piece['kind'] === 'loop') || (((string) $piece['kind'] === 'video') && ((string) ($piece['window'] ?? '') !== 'channel'))) {
         return;
     }
 

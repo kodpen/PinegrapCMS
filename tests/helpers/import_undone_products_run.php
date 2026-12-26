@@ -47,6 +47,8 @@ foreach (array(
     'product_groups (id INTEGER PRIMARY KEY, name, short_description, address_name, parent_id INTEGER, display_type, enabled INTEGER, user INTEGER, timestamp INTEGER, recycled INTEGER DEFAULT 0, recycled_enabled INTEGER DEFAULT 0)',
     'products_groups_xref (product INTEGER, product_group INTEGER)',
     'short_links (id INTEGER PRIMARY KEY, name)',
+    'user (user_id INTEGER PRIMARY KEY, user_role INTEGER)',
+    'style (style_id INTEGER PRIMARY KEY, style_layout)',
 ) as $table) {
     $pdo->exec('CREATE TABLE ' . $table);
 }
@@ -268,6 +270,24 @@ try {
     $out['restored'] = pg_import_precheck('product', $pot);
     pg_catalog_bin_product($made['id'], 1);
     $out['restored_deleted'] = pg_import_precheck('product', $pot);
+
+    // ---- Pages the site cannot take ----
+    $page = array('kind' => 'page', 'source_key' => 'page:1', 'title' => 'About', 'data' => array());
+    $pages = $new_import(30, 'wordpress');
+    $ask = function () use ($page, $pages) {
+        $run = pg_import_write($pages, array(30), $page);
+
+        return array(pg_import_precheck('page', $page, $pages), $run['result'], $run['reason']);
+    };
+    db("INSERT INTO user VALUES (1, 2)");
+    $out['page_manager'] = $ask();
+    db("UPDATE user SET user_role = 1");
+    $out['page_no_design'] = $ask();
+    db("INSERT INTO style VALUES (4, 'visual_designer')");
+    $out['page_ready'] = pg_import_precheck('page', $page, $pages);
+    $out['page_nobody'] = pg_import_precheck('page', $page, array('user_id' => 77) + $pages);
+    db("DELETE FROM user");
+    db("DELETE FROM style");
 
     // ---- Part of a bundle ----
     $new_import(11);

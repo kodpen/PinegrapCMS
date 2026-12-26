@@ -40,9 +40,9 @@ class db
 	public static $asked = array();
 }
 
-db::$pdo = new PDO('sqlite::memory:');
-db::$pdo->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
-db::$pdo->sqliteCreateFunction('IF', function ($if, $then, $else) {
+require_once(__DIR__ . '/sqlite.php');
+db::$pdo = pg_test_sqlite();
+pg_test_sqlite_function(db::$pdo, 'IF', function ($if, $then, $else) {
 	return $if ? $then : $else;
 }, 3);
 

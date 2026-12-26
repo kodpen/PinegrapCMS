@@ -145,8 +145,8 @@ function test_product_question_wiring()
 	pg_assert_true(strpos($edit, 'pg_product_question_answer_save($comment_id') !== false, 'the answer is saved');
 	pg_assert_true(strpos($edit, "&& (\$comment_kind === 'comment');") !== false, 'no store reply on a question');
 
-	$list = product_questions_test_source('view_comments.php');
-	pg_assert_true(strpos($list, 'pg_product_question_filter_sql($question_filter, $questions_ready)') !== false, 'the list filters');
+	$list = product_questions_test_source('includes/fn/comment_list.php');
+	pg_assert_true(strpos($list, "pg_product_question_filter_sql(\$filters['questions'], \$questions_ready)") !== false, 'the list filters');
 
 	$widget = product_questions_test_source('includes/fn/widgets_comments.php');
 	pg_assert_true(strpos($widget, "\$read_options['kind'] = 'questions';") !== false, 'the widget reads questions');

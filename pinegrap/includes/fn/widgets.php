@@ -18,6 +18,8 @@ if (!defined('PG_FUNCTIONS_DIR')) {
     exit;
 }
 
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_line_title.php');
+
 /**
  * A month's name in the site's language, for the 'd M Y' long-date format.
  *
@@ -5180,6 +5182,9 @@ function _render_system_widget_my_account($tree_json, $widget_id, $cfg = array()
     // Before the sections: an order history without rows leaves the tree.
     // The sample account of a Preview (id 0) bought nothing.
     if ($logged_in && $viewer['id'] > 0) {
+        // A design without a place for the store credit shows it under the
+        // orders. Placed first: the bought access goes between the two.
+        pg_acct_place_store_credit($tree_decoded, $extras['sections']['store_credit']);
         require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_access_account.php');
         pg_acct_place_bought_access($tree_decoded, pg_acct_bought_access_html(pg_order_access_bought($viewer['id'], date('Y-m-d'))));
         // Only on an account page, as the bought access: not in a greeting
@@ -10138,7 +10143,7 @@ function _render_system_widget_order_view($tree_json, $widget_id, $cfg = array()
                 billing_city, billing_state, billing_zip_code, billing_country,
                 subtotal, discount, tax, shipping, surcharge, total,
                 payment_method, transaction_id, special_offer_code,
-                payment_installment, installment_charges,
+                gift_card_discount, payment_installment, installment_charges,
                 reference_code, tracking_code,
                 card_type, card_number,
                 user_id, contact_id
@@ -10337,7 +10342,7 @@ function _render_system_widget_order_view($tree_json, $widget_id, $cfg = array()
         "SELECT oi.id AS item_id, oi.product_name,
                 oi.quantity, oi.price, oi.discounted_by_offer, oi.ship_to_id,
                 p.price AS product_price, p.id AS product_id, p.address_name, p.enabled AS product_enabled, p.image_name,
-                p.short_description, p.full_description,
+                " . pg_order_line_title_sql('oi', 'p') . " AS short_description, p.full_description,
                 p.form AS product_has_form, p.form_name, p.form_quantity_type,
                 p.gift_card AS product_is_gift_card,
                 p.inventory, " . pg_stock_web_sql('p', 'public') . " AS inventory_quantity" . pg_preorder_select_sql('p', pg_product_preorder_ready()) . pg_preorder_line_select_sql('oi', $_ov_line_preorder) . $_ov_entity_sql . ",
@@ -10922,6 +10927,16 @@ function _render_system_widget_order_view($tree_json, $widget_id, $cfg = array()
     }
     // A gift card's line above the total, where the design has none.
     pg_ov_add_gift_card_row($tree_decoded);
+    // It names the store credit that paid it; where plain cards paid too,
+    // each has a line.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/credit_in_totals.php');
+    $_ov_gift = array('credit' => 0, 'cards' => 0);
+    foreach (((int)$order['gift_card_discount'] > 0) ? pg_credit_order_totals_lines((int)$order['id'], (int)$order['gift_card_discount']) : array() as $_ov_gift_line) {
+        $_ov_gift[$_ov_gift_line['key']] = $_ov_gift_line['amount'];
+    }
+    $_ov_gift_split = pg_credit_name_line($tree_decoded, '__order_gift_card_discount', '__order_store_credit', $_ov_gift['credit'] > 0, $_ov_gift['cards'] > 0);
+    $_ov_vis_ctx['has_store_credit_line'] = $_ov_gift['credit'] > 0;
+    $_ov_vis_ctx['has_gift_card_line'] = $_ov_gift['cards'] > 0;
     // A converted classic layout's flags: the order's further columns and
     // the shipped quantities read only when the tree names one.
     $_ov_tree_json = json_encode($tree_decoded);
@@ -11211,6 +11226,9 @@ function _render_system_widget_order_view($tree_json, $widget_id, $cfg = array()
         // whole order.
         '__ship_to_key'             => '0',
     ) + pg_order_view_told_values($_ov_told);
+    // Where the credit has a line of its own the other is the plain cards'.
+    $static_values['__order_store_credit'] = $fmt_money($_ov_gift['credit']);
+    if ($_ov_gift_split) $static_values['__order_gift_card_discount'] = $fmt_money($_ov_gift['cards']);
     // The tax by name under its amount, read only where the page prints it.
     if (strpos($_ov_tree_json, '__order_tax') !== false) {
         require_once(PG_FUNCTIONS_DIR . '/includes/fn/tax_parts_lines.php');

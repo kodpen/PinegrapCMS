@@ -109,7 +109,12 @@ function test_workspace_assist_job_read_empty_and_hidden()
 	$questions = ws_assist_api_job_questions($items, array());
 
 	pg_assert_same(1, count($questions), 'an item that asked nothing is no question');
-	pg_assert_same(array('A record', 'Yes', false), array($questions[0]['record']['name'], $questions[0]['answer'], $questions[0]['open']));
+	pg_assert_same(array('A record', '', '', array(), false),
+		array($questions[0]['record']['name'], $questions[0]['question'], $questions[0]['answer'], $questions[0]['choices'], $questions[0]['open']));
+
+	$sees = array('sees' => array('page' => true));
+	pg_assert_same('Yes', ws_assist_api_job_questions($items, $sees)[0]['answer']);
+	pg_assert_same('', ws_assist_api_job_questions($items, $sees + array('closed' => array('page' => array((int) $items[0]['record_id']))))[0]['answer'], 'a page the reader may not open');
 }
 
 // A run's assist step names its job; another kind of step none.

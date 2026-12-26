@@ -466,3 +466,53 @@ function test_erp_late_fee_api_names_the_days_left_out()
 		pg_assert_same(3, substr_count($api, "'" . $field . "' =>"), $field . ' in the answer, its schema and the dry run');
 	}
 }
+
+/**
+ * In a home currency without decimals the fee is an amount on an invoice, so
+ * each invoice's fee is whole and the fees make the draft's one line.
+ */
+function test_erp_late_fee_whole_units()
+{
+	$invoices = array(
+		array('id' => 1, 'full_number' => 'A1', 'grand_total' => 1020700, 'grand_total_base' => 1020700, 'effective_due' => '2026-12-31',
+			'reductions' => array(array('date' => '2027-02-10', 'amount' => 500000))),
+		array('id' => 2, 'full_number' => 'A2', 'grand_total' => 1020700, 'grand_total_base' => 1020700, 'effective_due' => '2027-01-31', 'reductions' => array()),
+	);
+	$hundredths = erp_late_fee_lines($invoices, '', '2027-03-02', 2);
+	$whole = erp_late_fee_lines($invoices, '', '2027-03-02', 2, 100);
+
+	pg_assert_same(array(34842, 20414), array_column($hundredths['lines'], 'fee'), 'a currency with decimals, as before');
+	pg_assert_same(array(34800, 20400), array_column($whole['lines'], 'fee'));
+	pg_assert_same(array(856800, 1020700), array_column($whole['lines'], 'average'));
+	pg_assert_same(55200, $whole['total'], 'the notes add up to the line');
+
+	// The days left out are whole too, and the two parts make the whole.
+	$left_out = erp_late_fee_left_out($invoices, '', '2027-01-31', '2027-03-02', 2, 100);
+	pg_assert_same($whole['total'], erp_late_fee_lines($invoices, '2027-01-31', '2027-03-02', 2, 100)['total'] + $left_out['total']);
+
+	// Rounded once, on the exact product: 149.4966 is 149, never 149.50 and
+	// then 150.
+	pg_assert_same(14900, erp_late_fee_for_invoice(747483, '2026-01-01', array(), '', '2026-01-31', 2, 100)['fee']);
+	pg_assert_same(15000, erp_late_fee_for_invoice(747500, '2026-01-01', array(), '', '2026-01-31', 2, 100)['fee']);
+}
+
+// An invoice in another currency than the home one: its own cents while it is
+// worked out, the home currency's unit once it is converted, both ways round.
+function test_erp_late_fee_whole_units_foreign_invoice()
+{
+	// $146.80 at 150.5 is 22,093 yen; 30 days at 2% is $2.94, 442.45 yen.
+	$fee = erp_late_fee_for_document(14680, 2209300, '2026-01-01', array(), '', '2026-01-31', 2, 100);
+	pg_assert_same(array('fee' => 44200, 'days' => 30, 'average' => 2209300), $fee);
+
+	// 22,093 yen booked as $146.80 in a dollar shop keeps its cents.
+	$fee = erp_late_fee_for_document(2209300, 14680, '2026-01-01', array(), '', '2026-01-31', 2, 1);
+	pg_assert_same(array('fee' => 294, 'days' => 30, 'average' => 14680), $fee);
+}
+
+function test_erp_late_fee_asks_the_home_unit()
+{
+	$source = pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/erp/late_fee.php');
+
+	pg_assert_same(3, substr_count($source, "\$as_of, \$result['rate'], \$unit)"), 'the fee, the fee without the money held and the days left out');
+	pg_assert_contains('$unit = erp_home_unit();', $source);
+}

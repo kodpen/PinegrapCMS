@@ -2286,7 +2286,13 @@ function pg_order_list_status_html($order, $paid_known)
     // unsure mark a create with no answer leaves there is no invoice: the
     // order is marked to be checked at Paraşüt instead.
     $parasut_invoice_id = trim((string) ($order['parasut_invoice_id'] ?? ''));
-    $parasut_unsure = parasut_order_invoice_unsure($parasut_invoice_id);
+    $parasut_unsure = false;
+
+    if ($parasut_invoice_id !== '') {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/parasut.php');
+        $parasut_unsure = parasut_order_invoice_unsure($parasut_invoice_id);
+    }
+
     $parasut_invoiced = ($parasut_invoice_id !== '') && !$parasut_unsure;
 
     if (((int) ($order['parasut_exported'] ?? 0) != 0) || $parasut_invoiced) {
@@ -3484,7 +3490,79 @@ function pg_product_stock_minimum_sql($on = null)
         return '0';
     }
 
-    return "COALESCE((SELECT own_minimum.min_quantity FROM erp_stock_minimums AS own_minimum WHERE own_minimum.product_id = products.id), 0)";
+    // What was typed on a set is the need of its parts, never its own.
+    $set = pg_product_stock_set_minimums_used() ? "IF(products.bundle = '1', 0, " : '';
+
+    return $set . "COALESCE((SELECT own_minimum.min_quantity FROM erp_stock_minimums AS own_minimum WHERE own_minimum.product_id = products.id), 0)" . (($set !== '') ? ')' : '');
+}
+
+
+/**
+ * Whether a set on sale has a minimum: only then is a part asked what the
+ * sets need of it, and every other shop keeps its plain queries.
+ *
+ * @param bool $again read again, after minimums were saved in this request
+ * @return bool
+ */
+function pg_product_stock_set_minimums_used($again = false)
+{
+    static $used = null;
+
+    if (($used === null) || $again) {
+        $used = pg_product_stock_minimums_on() && pg_bundles_ready() && (db_value("SELECT set_minimum.product_id
+            FROM erp_stock_minimums AS set_minimum
+            INNER JOIN products AS minimum_set ON minimum_set.id = set_minimum.product_id AND minimum_set.bundle = '1' AND minimum_set.enabled = '1'" . pg_catalog_bin_live_sql('minimum_set') . "
+            WHERE set_minimum.min_quantity > 0 LIMIT 1") != '');
+    }
+
+    return $used;
+}
+
+
+/**
+ * How many units the sets that hold a product need of it, as a column: a
+ * set's stock is what its parts allow, so a set at its minimum of M that
+ * holds N of a part needs M x N of it on the shelf. The largest need of the
+ * sets counts, not their sum: every set's stock, and the part sold alone,
+ * reads the same units. Only sets on sale and out of the Recycle Bin ask.
+ *
+ * @param string    $table the products table or its alias in the query
+ * @param bool|null $used  null asks pg_product_stock_set_minimums_used()
+ * @return string
+ */
+function pg_product_stock_set_minimum_sql($table = 'products', $used = null)
+{
+    if (!(($used === null) ? pg_product_stock_set_minimums_used() : $used)) {
+        return '0';
+    }
+
+    return "COALESCE((SELECT MAX(set_minimum.min_quantity * minimum_part.quantity)
+        FROM product_bundle_items AS minimum_part
+        INNER JOIN products AS minimum_set ON minimum_set.id = minimum_part.bundle_id AND minimum_set.bundle = '1' AND minimum_set.enabled = '1'" . pg_catalog_bin_live_sql('minimum_set') . "
+        INNER JOIN erp_stock_minimums AS set_minimum ON set_minimum.product_id = minimum_part.bundle_id
+        WHERE minimum_part.product_id = " . $table . ".id), 0)";
+}
+
+
+/**
+ * The minimum a product is held to: the larger of its own, which counts while
+ * it is on sale, and what the sets that hold it need, which counts while they
+ * are, as a part switched off is still sold inside them. A set has none: its
+ * minimum is its parts' need. Pure.
+ *
+ * @param array $product min_quantity, set_minimum, bundle and enabled; each
+ *                       may be absent (none, none, no set, on sale)
+ * @return int 0 for none
+ */
+function pg_product_stock_need($product)
+{
+    if ((string) ($product['bundle'] ?? '0') === '1') {
+        return 0;
+    }
+
+    $own = ((string) ($product['enabled'] ?? '1') === '1') ? (int) ($product['min_quantity'] ?? 0) : 0;
+
+    return max(0, $own, (int) ($product['set_minimum'] ?? 0));
 }
 
 
@@ -3496,23 +3574,27 @@ function pg_product_stock_minimum_sql($on = null)
  * backorder. pg_product_low_stock_where() is its SQL twin and changes with
  * it. What a shopper reads goes by the threshold alone, not by this. Pure.
  *
- * @param array $product   inventory_quantity; min_quantity (0 or absent for
- *                         none), backorder, and enabled and inventory, which
- *                         count as on when absent
+ * @param array $product   inventory_quantity; min_quantity, set_minimum and
+ *                         bundle (pg_product_stock_need()), backorder, and
+ *                         enabled and inventory, which count as on when absent
  * @param int   $threshold pg_product_stock_threshold(), 0 for none
  * @return bool
  */
 function pg_product_stock_low($product, $threshold)
 {
-    if (((string) ($product['enabled'] ?? '1') !== '1') || ((string) ($product['inventory'] ?? '1') !== '1')) {
+    if ((string) ($product['inventory'] ?? '1') !== '1') {
         return false;
     }
 
     $quantity = (int) $product['inventory_quantity'];
-    $minimum = (int) ($product['min_quantity'] ?? 0);
+    $minimum = pg_product_stock_need($product);
 
     if ($minimum > 0) {
         return $quantity <= $minimum;
+    }
+
+    if ((string) ($product['enabled'] ?? '1') !== '1') {
+        return false;
     }
 
     return ((string) ($product['backorder'] ?? '0') !== '1') && ($quantity >= 1) && ($quantity <= (int) $threshold);
@@ -3525,9 +3607,10 @@ function pg_product_stock_low($product, $threshold)
  *
  * @param int  $threshold pg_product_stock_threshold(), 0 for none
  * @param bool $minimums  pg_product_stock_minimums_used()
+ * @param bool $sets      pg_product_stock_set_minimums_used()
  * @return string SQL over products, or ''
  */
-function pg_product_low_stock_where($threshold, $minimums = false)
+function pg_product_low_stock_where($threshold, $minimums = false, $sets = false)
 {
     $threshold = (int) $threshold;
     $base = "products.enabled = '1' AND products.inventory = '1'";
@@ -3539,6 +3622,16 @@ function pg_product_low_stock_where($threshold, $minimums = false)
 
     $own = "EXISTS (SELECT 1 FROM erp_stock_minimums AS low_minimum WHERE low_minimum.product_id = products.id"
         . " AND low_minimum.min_quantity > 0 AND low_minimum.min_quantity >= products.inventory_quantity)";
+
+    if ($sets) {
+        // The need is worked out once a product, so it is compared, not joined.
+        $need = pg_product_stock_set_minimum_sql('products', true);
+        $any = "EXISTS (SELECT 1 FROM erp_stock_minimums AS any_minimum WHERE any_minimum.product_id = products.id AND any_minimum.min_quantity > 0)";
+
+        return "(products.inventory = '1' AND (GREATEST(products.inventory_quantity, 1) <= " . $need
+            . " OR (products.enabled = '1' AND ((products.bundle = '0' AND " . $own . ')'
+            . (($under !== '') ? ' OR (' . $under . " AND NOT (products.bundle = '0' AND " . $any . ') AND ' . $need . ' = 0)' : '') . '))))';
+    }
 
     if ($under === '') {
         return '(' . $base . ' AND ' . $own . ')';
@@ -3557,7 +3650,7 @@ function pg_product_low_stock_where($threshold, $minimums = false)
  */
 function pg_product_low_stock_site_where()
 {
-    return pg_product_low_stock_where(pg_product_stock_threshold(), pg_product_stock_minimums_used());
+    return pg_product_low_stock_where(pg_product_stock_threshold(), pg_product_stock_minimums_used(), pg_product_stock_set_minimums_used());
 }
 
 
@@ -3569,10 +3662,15 @@ function pg_product_low_stock_site_where()
  * @param int  $minimum   the product's own minimum, 0 for none
  * @param int  $threshold pg_product_stock_threshold(), 0 for none
  * @param bool $on_sale   products.enabled
+ * @param int  $for_sets  pg_product_stock_set_minimum_sql()'s value
  * @return int
  */
-function pg_product_stock_low_line($minimum, $threshold, $on_sale = true)
+function pg_product_stock_low_line($minimum, $threshold, $on_sale = true, $for_sets = 0)
 {
+    if ((int) $for_sets > 0) {
+        return max((int) $for_sets, $on_sale ? (int) $minimum : 0);
+    }
+
     if ((int) $minimum > 0) {
         return $on_sale ? (int) $minimum : 0;
     }
@@ -3591,10 +3689,10 @@ function pg_product_stock_low_line($minimum, $threshold, $on_sale = true)
 function pg_product_stock_low_line_of($product_id)
 {
     $row = pg_product_stock_minimums_on()
-        ? db_item("SELECT enabled, " . pg_product_stock_minimum_sql(true) . " AS min_quantity FROM products WHERE id = '" . (int) $product_id . "' LIMIT 1")
+        ? db_item("SELECT enabled, " . pg_product_stock_minimum_sql(true) . " AS min_quantity, " . pg_product_stock_set_minimum_sql() . " AS set_minimum FROM products WHERE id = '" . (int) $product_id . "' LIMIT 1")
         : null;
 
-    return pg_product_stock_low_line($row ? $row['min_quantity'] : 0, pg_product_stock_threshold(), $row ? ((string) $row['enabled'] === '1') : true);
+    return pg_product_stock_low_line($row ? $row['min_quantity'] : 0, pg_product_stock_threshold(), $row ? ((string) $row['enabled'] === '1') : true, $row ? $row['set_minimum'] : 0);
 }
 
 
@@ -3808,7 +3906,7 @@ function pg_product_stock_changed($product_id, $before, $after, $source, $locati
         }
     }
 
-    $row = db_item("SELECT name, enabled, inventory, inventory_quantity, " . pg_product_stock_minimum_sql() . " AS min_quantity FROM products WHERE id = '" . $product_id . "' LIMIT 1");
+    $row = db_item("SELECT name, enabled, inventory, inventory_quantity, " . pg_product_stock_minimum_sql() . " AS min_quantity, " . pg_product_stock_set_minimum_sql() . " AS set_minimum FROM products WHERE id = '" . $product_id . "' LIMIT 1");
 
     if (!$row) {
         return null;
@@ -3824,7 +3922,7 @@ function pg_product_stock_changed($product_id, $before, $after, $source, $locati
         ((string) $row['inventory'] === '1'),
         ($before === null) ? null : (int) $before,
         $after,
-        pg_product_stock_low_line($row['min_quantity'], pg_product_stock_threshold(), (string) $row['enabled'] === '1'),
+        pg_product_stock_low_line($row['min_quantity'], pg_product_stock_threshold(), (string) $row['enabled'] === '1', $row['set_minimum']),
         $source,
         $location);
 
@@ -5392,7 +5490,7 @@ function pg_import_yes_no($value)
  * - opt_in, affiliate_approved: pg_import_yes_no(); empty or unknown is 0,
  *   an unknown one with a problem ("Evet" stored as 0 before, silently).
  * - expiration_date: pg_date_input_iso() (site order with / - , . or ISO);
- *   empty or unreadable is 0000-00-00 (no end), an unreadable one with a
+ *   empty, zeros only or unreadable is 0000-00-00 (no end), an unreadable one with a
  *   problem ("31.12.2026" was stored as no end, silently).
  * - a text cell longer than $max_length is cut there, with a problem (the
  *   non-strict session cut it without a word).
@@ -5427,7 +5525,9 @@ function pg_import_contact_value($column_name, $value, $max_length = 0, $heading
     }
 
     if ($column_name === 'expiration_date') {
-        if (($value === '') || ($value === '0000-00-00')) {
+        // A date of zeros only, with or without a time, is how other systems
+        // write "no end".
+        if (($value === '') || preg_match('~^0+(([-/.])0+\2 ?0+([ T][0:.]+)?)?$~D', $value)) {
             return array('value' => '0000-00-00', 'problem' => '');
         }
 
@@ -6303,8 +6403,12 @@ function pg_order_charges_taxed()
  */
 function pg_order_charges_settle_rates()
 {
-    $invoiced = (defined('ERP_ENABLED') && ERP_ENABLED)
-        || (function_exists('parasut_order_buttons_on') && parasut_order_buttons_on());
+    $invoiced = defined('ERP_ENABLED') && ERP_ENABLED;
+
+    if (!$invoiced) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/parasut.php');
+        $invoiced = parasut_order_buttons_on();
+    }
 
     return $invoiced
         && defined('ECOMMERCE_TAX') && (ECOMMERCE_TAX == true)
@@ -14696,13 +14800,13 @@ function pg_key_code_import_flag($value)
 /**
  * An expiration date cell of an imported key code file as the column keeps
  * it: Y-m-d, '0000-00-00' for an empty cell (the code does not expire, as
- * the export writes it), false for a cell that is not a date. Besides the
- * export's Y-m-d, a date Excel wrote back in the computer's own format
- * reads: day.month.year with dots, and with slashes or dashes in the site's
- * order (DATE_FORMAT), the other order when the site's is not a date
- * (12/31/2026 on a day-first site). A two-digit year or a time after the
- * date is not read: the row is reported instead of a code that never
- * expires.
+ * the export writes it) or one of zeros only (pg_date_input_zero()), false
+ * for a cell that is not a date. Besides the export's Y-m-d, a date Excel
+ * wrote back in the computer's own format reads: day.month.year with dots,
+ * and with slashes or dashes in the site's order (DATE_FORMAT), the other
+ * order when the site's is not a date (12/31/2026 on a day-first site). A
+ * two-digit year or a time after the date is not read: the row is reported
+ * instead of a code that never expires.
  *
  * @param string $value
  * @param string $date_format month_day | day_month
@@ -14712,7 +14816,7 @@ function pg_key_code_import_date($value, $date_format)
 {
     $value = trim((string) $value);
 
-    if (($value === '') || ($value === '0000-00-00')) {
+    if (($value === '') || pg_date_input_zero($value)) {
         return '0000-00-00';
     }
 

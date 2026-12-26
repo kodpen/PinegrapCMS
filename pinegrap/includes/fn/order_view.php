@@ -1118,10 +1118,13 @@ function pg_order_update_request_error(array $recipients, $order_id, array $ship
  * the subtotal and the total always have one.
  *
  * @param array $order orders row (minor units); a missing column counts as 0
+ * @param array $gift_cards the gift card discount by name
+ *                          (pg_credit_order_totals_lines()): a row for each
  * @return array list of ['key', 'amount' (minor units, not negative),
- *                       'negative' (taken off), 'grand' (the total)]
+ *                       'negative' (taken off), 'grand' (the total)], a named
+ *                       gift card row with its 'label'
  */
-function pg_order_print_totals(array $order)
+function pg_order_print_totals(array $order, array $gift_cards = array())
 {
     $figures = array(
         'subtotal' => false,
@@ -1139,6 +1142,14 @@ function pg_order_print_totals(array $order)
         $amount = (int) ($order[$column] ?? 0);
 
         if (($amount <= 0) && ($column !== 'subtotal')) {
+            continue;
+        }
+
+        if (($column === 'gift_card_discount') && $gift_cards) {
+            foreach ($gift_cards as $line) {
+                $rows[] = array('key' => 'gift_card', 'label' => $line['label'], 'amount' => (int) $line['amount'], 'negative' => true, 'grand' => false);
+            }
+
             continue;
         }
 
@@ -1653,6 +1664,50 @@ function pg_order_view_contact_orders_count($contact_id)
     }
 
     return (int) db_value("SELECT COUNT(*) FROM orders WHERE contact_id = '" . $contact_id . "' AND status <> 'incomplete'");
+}
+
+/**
+ * The account that holds a counter sale's rights, for a contact with more
+ * than one account: one query.
+ *
+ * @param mixed $contact_id orders.contact_id
+ * @param int   $user_id    pg_order_rights_user_id()
+ * @return array|null user_id, user_username, user_role and accounts (how many
+ *                    the contact has); null for one account or none
+ */
+function pg_order_view_sale_account($contact_id, $user_id)
+{
+    $contact_id = (int) $contact_id;
+
+    if (($contact_id < 1) || ((int) $user_id < 1)) {
+        return null;
+    }
+
+    $row = db_item("SELECT user_id, user_username, user_role,
+            (SELECT COUNT(*) FROM user AS contact_account WHERE contact_account.user_contact = '" . $contact_id . "') AS accounts
+        FROM user WHERE user_id = '" . (int) $user_id . "' LIMIT 1");
+
+    return (is_array($row) && ((int) $row['accounts'] > 1)) ? $row : null;
+}
+
+/**
+ * The Customer card's value for that account: its name, a link for a viewer
+ * who may open it, and how many accounts the contact has. Pure but for lang().
+ *
+ * @param array|null $account  pg_order_view_sale_account()
+ * @param bool       $may_open pg_can_open_user()
+ * @return string HTML, '' without an account to name
+ */
+function pg_order_view_sale_account_html($account, $may_open)
+{
+    if (!is_array($account)) {
+        return '';
+    }
+
+    $name = h((string) $account['user_username']);
+
+    return ($may_open ? '<a class="pg-link-secondary" href="edit_user.php?id=' . (int) $account['user_id'] . '">' . $name . '</a>' : $name)
+        . '<span class="pg-kv-note">' . h(lang(array('string' => 'This contact has {var:1} accounts. The sale belongs to this one.', 'vars' => array((int) $account['accounts'])))) . '</span>';
 }
 
 /**

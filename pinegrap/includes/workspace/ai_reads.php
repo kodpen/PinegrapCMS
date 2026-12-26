@@ -130,7 +130,7 @@ function ws_ai_reads_offered_for($row, $asker, $studio)
  */
 function ws_ai_reads_offered($row, $asker)
 {
-    $studio = ((int) ($row['page_id'] ?? 0) > 0) && function_exists('pg_design_ai_is_design_request') && pg_design_ai_is_design_request($row);
+    $studio = ((int) ($row['page_id'] ?? 0) > 0) && ws_design_ai() && pg_design_ai_is_design_request($row);
 
     return ws_ai_reads_offered_for($row, $asker, $studio);
 }
@@ -329,7 +329,8 @@ function ws_ai_reads_unpaged()
  */
 function ws_ai_reads_scope_refusal($scope)
 {
-    $hint = function_exists('pg_agent_guide_hint') ? pg_agent_guide_hint('insufficient_scope') : null;
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/agent_guide_hints.php');
+    $hint = pg_agent_guide_hint('insufficient_scope');
 
     return 'Pinegrap AI\'s application lacks the permission ' . $scope . ', so this is not read. '
         . (is_array($hint) ? $hint['hint'] . ' ' : '')

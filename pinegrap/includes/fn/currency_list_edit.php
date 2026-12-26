@@ -137,6 +137,8 @@ function pg_currency_quick_value($currency, $field)
  */
 function pg_currency_quick_change($currency, $field, $value)
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/forms/currency_form.php');
+
     $refuse = function ($message, $code = 'invalid') {
         return array('ok' => false, 'code' => $code, 'message' => (string) $message);
     };
@@ -421,6 +423,8 @@ function pg_currency_quick_saved(array $cells, $field, array $others = array(), 
  */
 function pg_currency_quick_update($currency_id, $field, $value, $user_id, array $quick_edit)
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/forms/currency_form.php');
+
     $currency_id = (int) $currency_id;
     $currency = db_item(pg_currency_list_sql($currency_id));
 

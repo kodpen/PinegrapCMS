@@ -115,3 +115,61 @@ function pg_check_in_member_answer($text, $today, $read = null)
         'rows'  => $rows,
     );
 }
+
+// Member numbers one account may look up in an hour.
+define('PG_CHECK_IN_MEMBER_HOUR', 600);
+
+/**
+ * Whether a typed text is looked up as a member number: it holds a digit,
+ * so a guest's name is a guest search alone. Pure.
+ *
+ * @param string $text
+ * @return bool
+ */
+function pg_check_in_member_number_like($text)
+{
+    return (preg_match('/[0-9]/', (string) $text) === 1) && (pg_check_in_member_sql(trim((string) $text)) !== null);
+}
+
+/**
+ * pg_check_in_member_answer() for an account, at most
+ * PG_CHECK_IN_MEMBER_HOUR numbers an hour, found or not. Past it the card is
+ * one sentence with the time the next hour begins, no contact is read, and
+ * the Site Log gets one line for the hour.
+ *
+ * @param string        $text
+ * @param string        $today   the site's date, Y-m-d
+ * @param int           $user_id
+ * @param int           $now
+ * @param callable|null $record  waf_rate_record() by default
+ * @param callable|null $log     function (string $line), log_activity() by default
+ * @param callable|null $read    as in pg_check_in_member_answer()
+ * @return array|null as pg_check_in_member_answer()
+ */
+function pg_check_in_member_asked($text, $today, $user_id, $now, $record = null, $log = null, $read = null)
+{
+    if (!pg_check_in_member_number_like($text)) {
+        return null;
+    }
+
+    $count = (int) call_user_func(($record === null) ? 'waf_rate_record' : $record, 'u:' . (int) $user_id, 'door_member', 3600);
+
+    if ($count <= PG_CHECK_IN_MEMBER_HOUR) {
+        return pg_check_in_member_answer($text, $today, $read);
+    }
+
+    // The count is this request's own, so one request alone meets this one.
+    if ($count === PG_CHECK_IN_MEMBER_HOUR + 1) {
+        call_user_func(($log === null) ? 'log_activity' : $log, lang(array(
+            'string' => 'Ticket check-in: the account looked up {var:1} member numbers in an hour, and may look up more in the next one.',
+            'vars'   => array(PG_CHECK_IN_MEMBER_HOUR))));
+    }
+
+    $again = get_absolute_time(array('timestamp' => $now - ($now % 3600) + 3600, 'type' => 'time', 'format' => 'plain_text', 'timezone_type' => 'site'));
+
+    return array(
+        'title' => lang('Member'),
+        'note'  => lang(array('string' => 'Your account has looked up too many members for now. It may again at {var:1}.', 'vars' => array($again))),
+        'rows'  => array(),
+    );
+}

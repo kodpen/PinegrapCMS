@@ -38,6 +38,7 @@ define('PG_CONTACT_BOOKINGS_READ', 200);
  */
 function pg_contact_bookings_read($contact_id, $contact, $scope, $user_ids = null)
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/booking_agenda.php');
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/booking_phone_person.php');
 
     $email = trim((string) ($contact['email_address'] ?? ''));
@@ -184,6 +185,8 @@ function pg_contact_bookings_split($rows, $now)
  */
 function pg_contact_bookings_row_html($row, $staff)
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/booking_agenda.php');
+
     $service = trim((string) $row['service_name']);
 
     return '

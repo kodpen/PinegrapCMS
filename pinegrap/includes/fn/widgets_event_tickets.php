@@ -17,6 +17,8 @@ if (!defined('PG_FUNCTIONS_DIR')) {
     exit;
 }
 
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_line_title.php');
+
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/calendar_event_changed.php');
 
 /** The most orders the my account tickets section lists. */
@@ -48,7 +50,7 @@ function pg_event_tickets_account_rows($user_id, &$total = 0)
             orders.order_date,
             COUNT(event_tickets.id) AS tickets,
             SUM(event_tickets.state = 'valid') AS valid,
-            GROUP_CONCAT(DISTINCT COALESCE(NULLIF(calendar_events.name, ''), NULLIF(products.short_description, ''), NULLIF(products.name, ''), NULLIF(order_items.product_name, ''))
+            GROUP_CONCAT(DISTINCT COALESCE(NULLIF(calendar_events.name, ''), NULLIF(" . pg_order_line_title_sql() . ", ''), NULLIF(products.name, ''), NULLIF(order_items.product_name, ''))
                 ORDER BY event_tickets.order_item_id SEPARATOR '\n') AS titles
         FROM orders
         JOIN event_tickets ON event_tickets.order_id = orders.id

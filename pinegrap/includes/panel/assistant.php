@@ -207,6 +207,13 @@ function pg_panel_assistant_permission_give($request, $action)
         : array('status' => $done['card'] ? 'success' : 'error', 'message' => $done['error'], 'data' => array('card' => $done['card'], 'refused' => $done['error'])));
 }
 
+function pg_panel_assistant_talk_answers($request, $action)
+{
+    pg_panel_assistant_session();
+    validate_token();
+    respond(pg_assistant_talk_answers(pg_panel_assistant_gate(), $request));
+}
+
 function pg_panel_assistant_talk_leave($request, $action)
 {
     pg_panel_assistant_session();

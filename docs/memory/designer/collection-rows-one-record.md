@@ -16,7 +16,7 @@ module: collection_rows
 - It opens and saves. Only the codes a save adds are asked; the ones the record lists already may stay, also when their record is gone. Nothing repairs such a pair.
 
 ## What happens to a shared row taken off one list?
-- A row another record still lists is taken off, not deleted (`pg_coll_rows_held_elsewhere()`; staff, a visitor, the API's restore and a record's delete alike).
+- A row another record still lists is taken off, not deleted (`pg_coll_rows_held_elsewhere()`; staff, a visitor, the API's restore and a record's delete alike). An erasure keeps the same rule: `core/privacy-erasure-shared-row.md`.
 
 ## What does the check cost?
 - Three queries whatever the number of rows: the stored list, the child form's records, the other lists.

@@ -153,7 +153,7 @@ function ws_ai_task_file_add($asker, $row, $file, $words = '')
         return array('ok' => false, 'error' => $refused, 'file_id' => 0, 'message_id' => 0);
     }
 
-    $app = ((string) ($row['agent'] ?? 'claude') === 'claude') ? ws_claude_app() : ws_ai_app();
+    $app = ws_talk_assistant_app((string) ($row['agent'] ?? 'claude'));
 
     return ws_task_file_add($asker, ws_task((int) $row['task_id']), $file, false, array('app_id' => (int) ($app['id'] ?? 0), 'words' => (string) $words));
 }

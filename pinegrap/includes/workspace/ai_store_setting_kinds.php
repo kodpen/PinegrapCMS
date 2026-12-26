@@ -341,6 +341,20 @@ function ws_ai_setting_call($call)
 }
 
 /**
+ * Loads the functions of the store.* routes this file calls.
+ *
+ * @return void
+ */
+function ws_ai_setting_load()
+{
+    ws_report_ai_api_load();
+    require_once(PG_FUNCTIONS_DIR . '/includes/api/resources/store.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/api/resources/store_regions.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/api/resources/store_lookups.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/api/resources/store_currencies.php');
+}
+
+/**
  * A list line "left<separator>right" as its two parts, the right one ''
  * when there is none. Pure.
  *
@@ -483,6 +497,8 @@ function ws_ai_setting_prepare($type, $record, $values, $user_id)
     $params = ws_ai_setting_params($values);
 
     return ws_ai_setting_call(function () use ($type, $record, $params, $user_id) {
+        ws_ai_setting_load();
+
         switch ($type) {
             case 'shipping_method':
                 return api_store_shipping_method_write_prepare($params, $record);
@@ -533,6 +549,8 @@ function ws_ai_setting_check($viewer, $type, $action, $record, $values)
         }
 
         $done = ws_ai_setting_call(function () use ($record) {
+            ws_ai_setting_load();
+
             return api_store_currency_delete_refusal($record)[1];
         });
 
@@ -773,6 +791,8 @@ function ws_ai_setting_record_of($type, $row)
  */
 function ws_ai_setting_extras($type, $row)
 {
+    ws_ai_setting_load();
+
     $id = (int) $row['id'];
 
     if (($type === 'shipping_zone') || ($type === 'tax_zone')) {
@@ -802,6 +822,7 @@ function ws_ai_setting_extras($type, $row)
     }
 
     if ($type === 'ship_date_adjustment') {
+        require_once(PG_FUNCTIONS_DIR . '/includes/forms/ship_date_adjustment_form.php');
         $fields = pg_ship_date_adjustment_form_fields((int) $row['adjustment']);
 
         return array('__days' => (int) $fields['adjustment_days'], '__direction' => (string) $fields['adjustment_type']);
@@ -826,6 +847,8 @@ function ws_ai_setting_extras($type, $row)
  */
 function ws_ai_setting_method_extras($row, $zone_ids, $dates)
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/api/resources/store.php');
+
     $shown = api_store_shipping_method_present($row, $zone_ids, $dates);
     $moment = function ($column, $always) use ($shown, $row) {
         return ($shown[$always] === null) ? '' : substr((string) $row[$column], 0, 16);

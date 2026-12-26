@@ -904,6 +904,8 @@ function api_inventory_list_where($params, $location, $default_id, $bin, $bundle
 
 function api_inventory_list($params) {
 
+	require_once(dirname(__FILE__) . '/products.php');
+
 	$location = api_inventory_location(isset($params['location']) ? $params['location'] : null);
 
 	if ($location === null) {
