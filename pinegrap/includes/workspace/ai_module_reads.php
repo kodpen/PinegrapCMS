@@ -605,7 +605,9 @@ function ws_ai_module_reads_read($row, $asker, $args)
             $read = ($key === 'plan_items') ? ws_ai_module_reads_plan($asker, (array) $args, $effective) : ws_ai_module_reads_memory($row, $asker, (array) $args);
         }
 
-        return isset($read['error']) ? $read : array('kind' => $key, 'read' => $read);
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_times.php');
+
+        return isset($read['error']) ? $read : array('kind' => $key, 'read' => ws_ai_times_tell($read));
     }
 
     $one = (($id > 0) && ($kind['get'] !== '')) || ($kind['list'] === '');

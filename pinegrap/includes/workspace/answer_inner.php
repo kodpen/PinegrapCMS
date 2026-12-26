@@ -184,7 +184,8 @@ function ws_answer_inner_ids($text, $asked, $given)
 }
 
 /**
- * Times in UTC said in the site's time. Pure.
+ * Times in UTC, or with their distance from it, said in the site's time.
+ * Pure.
  *
  * @param string $text
  * @param string $asked
@@ -226,6 +227,18 @@ function ws_answer_inner_times($text, $asked, $given)
         // The day as the answer writes days, the time as the site writes times.
         return array($read->format($format), $read->format($clock), $read->format($format) === $day, substr($read->format('Y-m-d\TH:i'), 11));
     };
+
+    // A time with its distance from UTC, as the reading tools give it
+    // (ws_ai_time_in_zone()): said without that distance.
+    $text = preg_replace_callback('/(?<![\w:.\-\/])([0-9]{4}-[0-9]{2}-[0-9]{2})T([0-9]{2}:[0-9]{2})(?::[0-9]{2})?(?:\.[0-9]+)?([+\-][0-9]{2}:?[0-9]{2})(?![0-9])/', function ($match) use ($zone, $clock) {
+        $read = DateTime::createFromFormat('!Y-m-d\TH:iP', $match[1] . 'T' . $match[2] . $match[3]);
+
+        if (!$read || ($read->format('Y-m-d\TH:i') !== $match[1] . 'T' . $match[2])) {
+            return $match[0];
+        }
+
+        return $read->setTimezone($zone)->format('Y-m-d ' . $clock);
+    }, $text);
 
     // The site's time with the same time in UTC behind it.
     if ($steady) {
@@ -282,7 +295,7 @@ function ws_answer_inner_times($text, $asked, $given)
  */
 function ws_answer_inner_found($text)
 {
-    return (bool) preg_match('/(?<!\w)(?:[ctsdpvg][1-9][0-9]*|UTC|GMT)(?!\w)|\(\s*(?:record\s+|kayıt\s+)?ID\W*[0-9]|(?<!\w)[a-z][a-z_]{2,40}:[1-9]|[0-9]:[0-9]{2}(?:\.[0-9]+)?(?:Z|\+00)|(?:—|–|…|\.{3})\s*(?:let me|scratch that|düzeltiyorum|baştan|yeniden|yanlış)/iu', (string) $text);
+    return (bool) preg_match('/(?<!\w)(?:[ctsdpvg][1-9][0-9]*|UTC|GMT)(?!\w)|\(\s*(?:record\s+|kayıt\s+)?ID\W*[0-9]|(?<!\w)[a-z][a-z_]{2,40}:[1-9]|[0-9]:[0-9]{2}(?:\.[0-9]+)?(?:Z|\+00)|[0-9]T[0-9]{2}:[0-9]{2}[0-9:.]*[+\-][0-9]{2}|(?:—|–|…|\.{3})\s*(?:let me|scratch that|düzeltiyorum|baştan|yeniden|yanlış)/iu', (string) $text);
 }
 
 /**

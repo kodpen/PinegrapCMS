@@ -394,6 +394,9 @@ function ws_ai_reads_rows_held($body)
  */
 function ws_ai_reads_rows_fit($body)
 {
+    // Written before the rows are measured.
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_times.php');
+    $body = ws_ai_times_tell($body);
     $count = count($body['data']);
     $held = ws_ai_reads_rows_held($body);
 

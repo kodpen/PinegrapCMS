@@ -711,7 +711,9 @@ function ws_record_ai_row_read($asker, &$state, $id)
 function ws_record_ai_search($asker, &$state, $kind, $tries, $row = array())
 {
     if (isset(ws_record_site_kind_info()[$kind])) {
-        return ws_record_site_search($row, $asker, $state, $kind, $tries);
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_times.php');
+
+        return ws_ai_times_tell((array) ws_record_site_search($row, $asker, $state, $kind, $tries));
     }
 
     return ($kind === 'note') ? ws_record_ai_notes_search($asker, $tries) : ws_record_ai_rows_search($asker, $state, $tries);

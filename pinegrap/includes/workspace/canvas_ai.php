@@ -341,7 +341,8 @@ function ws_canvas_ai_tool_run($row, &$state, $name, $args, $asker, $app = null,
 
     $task = ((int) ($row['task_id'] ?? 0) > 0);
     // Claude's own turns are not made here: no picture reaches them.
-    $sees = ($by === null) && ws_ai_vision();
+    $made_here = ($by === null);
+    $sees = $made_here && ws_ai_vision();
     ws_ai_cards_load();
 
     if ($task) {
@@ -480,7 +481,10 @@ function ws_canvas_ai_tool_run($row, &$state, $name, $args, $asker, $app = null,
     }
 
     if ($name === 'read_canvas') {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_times.php');
         $read = ws_canvas_ai_read($target['message'], $target['doc']);
+        // Read over the Site API its times stay in UTC.
+        $read = $made_here ? ws_ai_times_versions($read) : $read;
 
         // "Make the cup green" named no 3D drawing: its tools come now.
         if (array_filter(array_column($read['layers'], 'drawing3d'))) {
