@@ -1368,6 +1368,24 @@
             return true;
         }
 
+        // The answers whose cards a decision closed beside its own, since
+        // they would have done the same: drawn where they stand.
+        function others(list) {
+            (list || []).forEach(function (one) {
+                lines.forEach(function (item) {
+                    if (item.id !== one.id) {
+                        return;
+                    }
+                    item.cards = one.cards;
+                    item.bulk = one.bulk || null;
+                    var node = log.querySelector('[data-id="' + one.id + '"]');
+                    if (node && node.parentNode) {
+                        node.parentNode.replaceChild(lineRow(item), node);
+                    }
+                });
+            });
+        }
+
         // Apply, Dismiss, Undo or Open as a flow on a card: the card as it stands after
         // is kept on its line, so a redraw shows it decided.
         function decide(id, decision) {
@@ -1408,6 +1426,7 @@
                         });
                     });
                     resolve(after);
+                    others(answer.data.others);
                     jobMarks(answer.data.job);
                     if (answer.data.cards) {
                         window.setTimeout(function () {
@@ -1499,6 +1518,7 @@
                             item.bulk = data.bulk || null;
                         }
                     });
+                    others(data.others);
                     data.goes = jobMarks(data.job);
                     resolve(data);
                 }).fail(function () {

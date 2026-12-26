@@ -4046,6 +4046,15 @@ function ws_changes_input($changes, $asker_id, $channel_id = 0, $task_id = 0, $f
                 return $refuse($checked['error']);
             }
 
+            // One record an assistant can change on a card of its own; an
+            // application sends its list however long it is.
+            require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_twins.php');
+            $one = $for_proposal ? null : ws_change_twins_one($checked);
+
+            if ($one) {
+                return $refuse(lang(array('string' => 'This bulk change is for one record alone. Send it as a change of its own: type {var:1}, action {var:2}{var:3}.', 'vars' => array($one['type'], $one['action'], ($one['id'] > 0) ? ', id ' . $one['id'] : ''))));
+            }
+
             $out['rows'][] = array(
                 'type'      => $type,
                 'action'    => 'bulk',
@@ -4427,6 +4436,11 @@ function ws_changes_input($changes, $asker_id, $channel_id = 0, $task_id = 0, $f
             }
         }
 
+        // Asked for once more, so it is no twin of an equal one that waits
+        // (change_twins.php): kept with the proposal.
+        $again = !$for_proposal && ($action === 'create') && !empty($change['again']);
+        $snapshot = $again ? array('again' => true) + (array) $snapshot : $snapshot;
+
         $out['rows'][] = array(
             'type'      => $type,
             'action'    => $action,
@@ -4437,7 +4451,8 @@ function ws_changes_input($changes, $asker_id, $channel_id = 0, $task_id = 0, $f
         ) + (($new !== '') ? array('new' => $new) : array())
             + (($lifts !== '') ? array('waits' => $lifts) : array())
             // An application never sets a card aside (proposals.php).
-            + ((!$for_proposal && ws_change_new_replaces($change['replaces'] ?? '')) ? array('replaces' => (string) $change['replaces']) : array());
+            + ((!$for_proposal && ws_change_new_replaces($change['replaces'] ?? '')) ? array('replaces' => (string) $change['replaces']) : array())
+            + ($again ? array('again' => true) : array());
 
         if ($new !== '') {
             $named[$new] = $type;
@@ -4576,6 +4591,9 @@ function ws_changes_store($request, $message_id, $rows, $made = array())
 
         $ids[] = $change_id;
     }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_twins.php');
+    ws_change_twins_stored($request);
 
     return $ids;
 }
@@ -5132,6 +5150,7 @@ function ws_changes_map($viewer, $ids, $by = 'message_id')
             $pending = ($row['status'] === 'pending');
             $bulk = ws_bulk_present($row);
             $spec = json_decode((string) $row['fields'], true);
+            $held = (array) json_decode((string) $row['snapshot'], true);
 
             // E-mail conversations: only those of a channel the reader reads.
             if (ws_ai_mk_is($spec)) {
@@ -5193,7 +5212,7 @@ function ws_changes_map($viewer, $ids, $by = 'message_id')
                     'undone'   => $bulk['undone'],
                 ) + ($work ? ws_bulk_work_entry($bulk, $pending && $may && !empty($can_post[$place]), (int) ($row['assist_job_id'] ?? 0) > 0) : array()),
                 'status'       => (string) $row['status'],
-                'error'        => ($sees || ((string) $row['error'] === '')) ? (string) $row['error'] : lang('It could not be applied.'),
+                'error'        => ($sees || ((string) $row['error'] === '') || ($row['status'] === 'dismissed')) ? (string) $row['error'] : lang('It could not be applied.'),
                 'asker'        => (string) ($people[(int) $row['requested_by']]['name'] ?? ''),
                 'decided_by'   => (string) ($people[(int) $row['decided_by']]['name'] ?? ''),
                 'decided'      => ((int) $row['decided_at'] > 0) ? ws_time_label($row['decided_at']) : '',
@@ -5206,6 +5225,13 @@ function ws_changes_map($viewer, $ids, $by = 'message_id')
                 'undone_by'    => (string) ($people[(int) ($row['undone_by'] ?? 0)]['name'] ?? ''),
                 'undone'       => ((int) ($row['undone_at'] ?? 0) > 0) ? ws_time_label($row['undone_at']) : '',
             );
+
+            // Rows another card holds or did are off it, and its line says so.
+            if ($sees && isset($held['twins'])) {
+                require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_twins.php');
+                $at = count($out[(int) $row[$by]]) - 1;
+                $out[(int) $row[$by]][$at]['note'] = trim($out[(int) $row[$by]][$at]['note'] . ' ' . ws_change_twins_line($held));
+            }
 
             continue;
         }
@@ -5550,7 +5576,7 @@ function ws_changes_map($viewer, $ids, $by = 'message_id')
             'off_sale'     => $sees ? ws_off_sale_line_change($type, $action, (int) $row['record_id'], $values, (string) $row['status']) : null,
             'ways_in'      => $sees ? ws_ways_in_line_change($viewer, $row, $action, $fields) : null,
             'status'       => (string) $row['status'],
-            'error'        => ($sees || ((string) $row['error'] === '')) ? (string) $row['error'] : lang('It could not be applied.'),
+            'error'        => ($sees || ((string) $row['error'] === '') || ($row['status'] === 'dismissed')) ? (string) $row['error'] : lang('It could not be applied.'),
             'asker'        => (string) ($people[(int) $row['requested_by']]['name'] ?? ''),
             'decided_by'   => (string) ($people[(int) $row['decided_by']]['name'] ?? ''),
             'decided'      => ((int) $row['decided_at'] > 0) ? ws_time_label($row['decided_at']) : '',
@@ -6116,6 +6142,8 @@ function ws_change_apply($viewer, $change_id, $by_app = false, $choices = array(
             WHERE id = '" . (int) $change['id'] . "'");
         ws_change_told_job($change);
         ws_change_new_decided('change:' . (int) $change['id'], 0);
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_twins.php');
+        ws_change_twins_done($check['change'], $record_id);
 
         return array('ok' => true, 'error' => '', 'stale' => false, 'decision_id' => 0, 'warnings' => $warnings, 'bookings' => $bookings)
             + (($chain > 0) ? array('done' => $done) : array());
@@ -6191,6 +6219,8 @@ function ws_change_apply($viewer, $change_id, $by_app = false, $choices = array(
     ws_message_touch($change['message_id']);
     ws_change_told_job($change);
     ws_change_new_decided('change:' . (int) $change['id'], (int) $change['message_id']);
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_twins.php');
+    ws_change_twins_done($check['change'], $record_id);
 
     return array('ok' => true, 'error' => '', 'stale' => false, 'decision_id' => $decision_id, 'warnings' => $warnings, 'bookings' => $bookings);
 }

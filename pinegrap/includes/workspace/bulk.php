@@ -1243,6 +1243,8 @@ function ws_bulk_start($viewer, $change)
     $state['failed'] = 0;
     $state['errors'] = array();
     $state['lines'] = array();
+    // Which records or rows were written: change_twins.php.
+    $state['made'] = array();
     $state['started_by'] = (int) $viewer['id'];
     // The products it takes off sale, for the sentence at its end.
     $state['on_sale'] = ws_off_sale_bulk_before($spec, $viewer, $match['ids']);
@@ -1374,13 +1376,25 @@ function ws_bulk_step($change_id)
         }
 
         if (ws_bulk_pictures_is($spec)) {
+            $before = (int) $state['done'];
             ws_bulk_pictures_write($viewer, (int) $change['id'], $spec, $state, (int) $id);
+
+            if ((int) $state['done'] > $before) {
+                $state['made'][(int) $id] = (int) $id;
+            }
+
             continue;
         }
 
         if (ws_ai_mk_is($spec)) {
             require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_kind_files.php');
+            $before = (int) $state['done'];
             ws_ai_mk_bulk_write($viewer, (int) $change['id'], $spec, $state, (int) $id);
+
+            if ((int) $state['done'] > $before) {
+                $state['made'][(int) $id] = (int) $id;
+            }
+
             continue;
         }
 
@@ -1445,6 +1459,7 @@ function ws_bulk_step($change_id)
         }
 
         $state['done']++;
+        $state['made'][(int) $id] = (int) $id;
 
         if (count($state['lines']) < 30) {
             $state['lines'][] = '<#' . $types[$type]['tag'] . ':' . (int) $id . '>';
@@ -1479,6 +1494,16 @@ function ws_bulk_step($change_id)
 
     db_value("SELECT RELEASE_LOCK('" . e($lock) . "')");
     ws_message_touch($change['message_id']);
+
+    // What it wrote closes the waiting cards that would write the same.
+    if ($finished && ($state['done'] > 0)) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_twins.php');
+        $after = db_item("SELECT * FROM ws_ai_changes WHERE id = '" . (int) $change['id'] . "'");
+
+        if (is_array($after)) {
+            ws_change_twins_done($after);
+        }
+    }
 
     return array('status' => $finished ? 'applied' : 'applying', 'progress' => ws_bulk_present(array('fields' => $change['fields'], 'snapshot' => json_encode($state)))['progress']);
 }
@@ -1601,6 +1626,7 @@ function ws_bulk_create_row($viewer, $change_id, $spec, &$state, $index)
     }
 
     $state['done']++;
+    $state['made'][(int) $index] = (int) $done['id'];
 
     if (count($state['lines']) < 30) {
         $state['lines'][] = '<#' . $types[$type]['tag'] . ':' . (int) $done['id'] . '>';

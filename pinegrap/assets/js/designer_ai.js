@@ -3025,10 +3025,11 @@
     }
 
     // The requests whose cards may have changed: one with a piece that
-    // waited, and one with a canvas, which a later request may have changed.
+    // waited, one with a canvas, which a later request may have changed, and
+    // one with a card that waits, whose place a later one may have taken.
     function readMade() {
         state.requests.filter(function (r) {
-            return r.records && (r.records.drawing || (r.records.designs || []).length);
+            return r.records && (r.records.drawing || (r.records.designs || []).length || (r.records.cards || []).some(function (one) { return one.status === 'pending'; }));
         }).forEach(function (r) {
             post('ai_status', { request_id: r.id }).then(function (resp) {
                 replace(resp.request);
@@ -3060,6 +3061,24 @@
 
             if ('bulk' in data) {
                 item.bulk = data.bulk || null;
+            }
+
+            // The cards of other requests that would have done the same.
+            var closed = (data.others || []).filter(function (one) {
+                return state.requests.some(function (r) {
+                    if (!r.records || (r.records.id !== one.id)) {
+                        return false;
+                    }
+
+                    r.records.cards = one.cards.filter(function (card) { return String(card.id).indexOf('design:') !== 0; });
+                    r.records.bulk = one.bulk || null;
+
+                    return true;
+                });
+            });
+
+            if (closed.length && !data.cards) {
+                window.setTimeout(drawList, 0);
             }
 
             if (press.all) {

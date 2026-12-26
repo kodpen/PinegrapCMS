@@ -12820,6 +12820,7 @@
     "This browser origin may not call this endpoint. Add it to the allowed browser origins on Application Access.": "Bu tarayıcı kökeni bu uç noktayı çağıramaz. Onu Uygulama Erişimi'ndeki izin verilen tarayıcı kökenlerine ekleyin.",
     "This browser writes the recording out on this device; the text goes with it for the assistants.": "Bu tarayıcı kaydı bu cihazda yazıya döker; metin asistanlar için kayıtla birlikte gider.",
     "This bucket name cannot be part of a host name. Switch on path-style addresses.": "Bu kova adı bir sunucu adının parçası olamaz. Yol biçimli adresleri açın.",
+    "This bulk change is for one record alone. Send it as a change of its own: type {var:1}, action {var:2}{var:3}.": "Bu toplu değişiklik tek bir kayıt için. Kendi başına bir değişiklik olarak gönderin: type {var:1}, action {var:2}{var:3}.",
     "This bundle cannot be sold until a product is added to it.": "Bu pakete bir ürün eklenene kadar paket satılamaz.",
     "This bundle was taken back and tried again in another bundle.": "Bu paket geri alındı ve başka bir pakette yeniden denendi.",
     "This bundle was taken back. Try again puts its pages into a new bundle: a copy stands for the same page on the site again.": "Bu paket geri alındı. Tekrar dene, sayfalarını yeni bir pakete koyar: her kopya sitedeki aynı sayfanın yerine geçer.",

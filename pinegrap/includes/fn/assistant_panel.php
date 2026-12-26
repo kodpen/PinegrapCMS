@@ -1186,7 +1186,8 @@ function pg_assistant_panel_lasts($viewer, $assistants)
  * @param array $request assistant, change_id, decision (apply, dismiss,
  *                       undo, open); or message_id, all, decision (apply, dismiss)
  * @return array a respond() answer: card and bulk (after open also flow_url,
- *               flow_id, notes and left), or cards, bulk and sentence
+ *               flow_id, notes and left), or cards, bulk and sentence; others
+ *               (the answers whose cards closed with it: id, cards, bulk)
  */
 function pg_assistant_talk_decide($user, $request)
 {
@@ -1209,7 +1210,7 @@ function pg_assistant_talk_decide($user, $request)
         $done = ws_talk_decide_all($viewer, $talk, (int) ($request['message_id'] ?? 0), $decision);
 
         return $done['ok']
-            ? array('status' => 'success', 'data' => array('cards' => $done['cards'], 'bulk' => $done['bulk'], 'sentence' => $done['sentence']) + $job())
+            ? array('status' => 'success', 'data' => array('cards' => $done['cards'], 'bulk' => $done['bulk'], 'sentence' => $done['sentence'], 'others' => $done['others']) + $job())
             : array('status' => 'error', 'message' => $done['error']);
     }
 
@@ -1221,7 +1222,7 @@ function pg_assistant_talk_decide($user, $request)
         $done = ws_talk_task_decide($viewer, $talk, $task, $decision);
 
         return $done['ok']
-            ? array('status' => 'success', 'data' => array_intersect_key($done, array_flip(array('card', 'cards', 'bulk'))) + $job())
+            ? array('status' => 'success', 'data' => array_intersect_key($done, array_flip(array('card', 'cards', 'bulk', 'others'))) + $job())
             : array('status' => 'error', 'message' => $done['error']);
     }
 
@@ -1248,7 +1249,7 @@ function pg_assistant_talk_decide($user, $request)
     return $done['ok']
         // A design proposal's decision answers no row: the row the
         // answer's changes keep stays as it is.
-        ? array('status' => 'success', 'data' => array_intersect_key($done, array_flip(array('card', 'cards', 'bulk', 'flow_url', 'left', 'flow_id', 'notes'))) + $job())
+        ? array('status' => 'success', 'data' => array_intersect_key($done, array_flip(array('card', 'cards', 'bulk', 'others', 'flow_url', 'left', 'flow_id', 'notes'))) + $job())
         : array('status' => 'error', 'message' => $done['error']);
 }
 

@@ -476,6 +476,12 @@ function ws_ai_new_settle($row, $state)
         $twins = $once['twins'];
         $names = array();
         $kept = array();
+        $rows = array();
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_twins.php');
+
+        foreach (ws_ai_drafts_input($proposals['tasks'])['rows'] as $at => $task) {
+            $rows['task ' . $at] = array('requested_by' => (int) $row['requested_by'], 'again' => !empty($task['again'])) + ws_change_twin_draft(array('task_id' => 0) + $task);
+        }
 
         foreach ($proposals['tasks'] as $task) {
             if ((string) ($task['new'] ?? '') !== '') {
@@ -493,10 +499,17 @@ function ws_ai_new_settle($row, $state)
             }
 
             $kept[$key] = $change;
+            $rows[$key] = ws_change_twin_row($checked['rows'][0], $row);
 
             if ((string) ($change['new'] ?? '') !== '') {
                 $names[(string) $change['new']] = (string) $change['type'];
             }
+        }
+
+        // A bulk change whose every row stands on a card of its own.
+        foreach (ws_change_twins_whole($rows) as $key) {
+            unset($kept[$key]);
+            $twins++;
         }
 
         $proposals['changes'] = $kept;
