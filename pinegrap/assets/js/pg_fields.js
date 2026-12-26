@@ -738,7 +738,10 @@
                 say(String(data.error));
                 return;
             }
-            results.forEach(function (r) {
+            // The screen may read what was found, or leave some of it out.
+            var heard = new CustomEvent('pgfields:results', { bubbles: true, detail: { results: results } });
+            el.dispatchEvent(heard);
+            heard.detail.results.forEach(function (r) {
                 var id = String(r.id);
                 if (seen[id]) {
                     return;
@@ -1318,10 +1321,23 @@
         return mode === 'date' ? formatDate(iso) : (formatDate(iso) + ' ' + DT.clockTime(time));
     }
 
+    // Marks a native store invalid while its box says what it cannot hold,
+    // with the last day of the year (or 17:00) as the form to write, which
+    // tells the day from the month; takes back its own mark only.
+    function refuse(el, mode, on) {
+        if (!el.setCustomValidity || (!on && !el.pgUnreadable)) {
+            return;
+        }
+        el.pgUnreadable = on;
+        el.setCustomValidity(on ? label('unreadable', 'This could not be read. Write it like this: {example}')
+            .replace('{example}', shownParts(new Date().getFullYear() + '-12-31', '17:00', mode)) : '');
+    }
+
     // The hidden field gets the box in its own store, whatever the clock.
     // An empty box empties it, a date without a time is midnight. Text that
     // says no date or time posts as typed, for the server to refuse as it
-    // always did; a native input cannot hold it and is left empty.
+    // always did; a native input cannot hold it, is left empty and refuses
+    // the form as it does a half typed date (refuse()).
     function writeParts(el, box, mode) {
         var text = String(box.value).trim(), r = readParts(text, mode), store = storeOf(el);
         var ok = mode === 'time' ? r.time : r.iso;
@@ -1332,6 +1348,7 @@
         } else {
             el.value = store === 'iso' ? '' : text;
         }
+        refuse(el, mode, store === 'iso' && text !== '' && !ok);
         el.pgPartsWriting = true;
         try {
             fireChange(el);
@@ -1345,6 +1362,7 @@
     function fillParts(el) {
         var p = el.pgParts, r = readStore(el, p.mode), ok = p.mode === 'time' ? r.time : r.iso;
         p.box.value = ok ? shownParts(r.iso, r.time, p.mode) : (storeOf(el) === 'iso' ? '' : String(el.value || ''));
+        refuse(el, p.mode, false);
     }
 
     // A native input's min and max as the calendar's first and last day.
@@ -1382,6 +1400,14 @@
             }
         };
         el.addEventListener('change', stored);
+        // A form put back to its first state ("Start over" of a form with
+        // steps) shows the store again, once the reset has been done.
+        var form = el.form || null, restored = function () {
+            window.setTimeout(function () { showParts(el); }, 0);
+        };
+        if (form) {
+            form.addEventListener('reset', restored);
+        }
         // A script that moves the store's min or max (a designed form's "Not
         // before this field") moves the calendar's first and last day.
         var Observer = window.MutationObserver, limits = (Observer && boundsOf(el)) ? new Observer(function () {
@@ -1395,6 +1421,9 @@
         }
         el.pgParts = { box: box, mode: mode, off: function () {
             el.removeEventListener('change', stored);
+            if (form) {
+                form.removeEventListener('reset', restored);
+            }
             unwatch();
             if (limits) {
                 limits.disconnect();

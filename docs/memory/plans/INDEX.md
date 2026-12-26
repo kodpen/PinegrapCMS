@@ -191,7 +191,7 @@
 - reverse-oauth-leftovers.md: Remaining outside-account connections (Meta, Business Profile, social posting, AI accounts), the connect.pinegrap.com broker and open decisions
 - screen-query-sweep.md: Plan (owner 2026-12-25, poll 538): a speed sweep over the screens and pages; a census by area first, then one screen a step, queries counted before and after; rules and what is not a step's to decide
 - settings-tidy-census-modules.md: Census of settings kept outside Site Settings (store lists, ERP, Workspace, bookings, Connections): what is scattered, what stays, the questions
-- settings-tidy-census-open-lines.md: Settings census, second round, the lines the first left open: the location database on two screens, two switches for deleting many at once; readers, ways to join
+- settings-tidy-census-open-lines.md: Settings census, second round, the line the first left open: two switches for deleting many at once; readers, ways to join
 - settings-tidy-census-order.md: Survey of the Site Settings categories, its second part: which categories still look old, their plans, and what is decided for every tidy
 - settings-tidy-census-since-november.md: Second survey of Site Settings: what was added since 2026-11-21 that stands in two places, outside its group, in an old look or beside a second Save, with the category that mends it
 - settings-tidy-census.md: Survey of the Site Settings categories (owner 2026-11-21: tidy every settings screen): the contradictions and scattered settings still open, with the plan that takes each

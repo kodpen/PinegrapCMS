@@ -33,6 +33,7 @@
     var L = D.labels;
     var S = D.state;
     var C = D.context;
+    // The products the offer names; a search adds what it found.
     var PRODUCTS = D.products;
     var METHODS = D.shipping_methods;
     var GROUPS = D.product_groups || [];
@@ -301,15 +302,16 @@
         var names = c.product_ids.map(productLabel).filter(Boolean);
         return fmt(L.productsText, ['<b>' + esc(c.quantity || '?') + '</b>', '<b>' + esc(names.length ? names.join(' / ') : '?') + '</b>']);
     }
-    function productPicker(onchange, index, exclude, selectedId, placeholder) {
-        var h = '<select class="form-control form-control-sm" aria-label="' + esc(placeholder) + '" data-on="' + esc(onchange) + '" data-index="' + index + '">';
+    // The list holds the row's own product; the others are searched on the
+    // server while typing (data-pg-source, pg_fields.js).
+    function productPicker(onchange, index, selectedId, placeholder) {
+        var h = '<select class="form-control form-control-sm" style="width:100%" data-placeholder="' + esc(placeholder) + '" data-pg-combobox data-pg-source="' + esc(C.edit_url) + '?request=products" data-pg-min-length="2" aria-label="' + esc(placeholder) + '" data-on="' + esc(onchange) + '" data-index="' + index + '">';
         h += '<option value="">' + esc(placeholder) + '</option>';
         PRODUCTS.forEach(function (p) {
-            if (exclude && exclude.indexOf(p.id) >= 0) { return; }
-            // A product in the Recycle Bin is not offered; the one this row
-            // already names stays, so the row keeps saying what it holds.
-            if (p.recycled && (selectedId != p.id)) { return; }
-            h += '<option value="' + p.id + '"' + (selectedId == p.id ? ' selected' : '') + '>' + esc(p.label) + (p.code ? ' · ' + esc(p.code) : '') + (p.recycled ? ' [' + esc(L.recycledProduct) + ']' : (p.enabled ? '' : ' [' + esc(L.disabledProduct) + ']')) + '</option>';
+            // One in the Recycle Bin is named too, so the row keeps saying
+            // what it holds; the search does not offer it.
+            if (selectedId != p.id) { return; }
+            h += '<option value="' + p.id + '" selected>' + esc(p.label) + (p.code ? ' · ' + esc(p.code) : '') + (p.recycled ? ' [' + esc(L.recycledProduct) + ']' : (p.enabled ? '' : ' [' + esc(L.disabledProduct) + ']')) + '</option>';
         });
         return h + '</select>';
     }
@@ -341,7 +343,7 @@
                     return tagHtml(productLabel(id) || ('#' + id), 'cond-product-remove', i, id, 'primary');
                 }).join('');
                 cols = (tags ? '<div class="col-12 lg:col-auto d-flex flex-wrap align-items-center gap-1">' + tags + '</div>' : '') +
-                    '<div class="col-12 sm:col-7 lg:col-4 2xl:col-3">' + productPicker('cond-product-add', i, c.product_ids, 0, L.addProduct) + '</div>' +
+                    '<div class="col-12 sm:col-7 lg:col-4 2xl:col-3">' + productPicker('cond-product-add', i, 0, L.addProduct) + '</div>' +
                     '<div class="col-auto fg-secondary small">' + esc(L.atLeast) + '</div>' +
                     '<div class="col-3 sm:col-2 lg:col-1">' +
                     '<input type="text" class="form-control form-control-sm text-center" inputmode="numeric" value="' + esc(c.quantity || '') + '" aria-label="' + esc(L.quantity) + '" data-on="cond-quantity" data-index="' + i + '">' +
@@ -623,7 +625,7 @@
         S.actions.forEach(function (a, i) {
             var t = ACTION_TYPES[a.type] || { label: a.type, icon: 'bi-question' };
             var err = actionError(a, i);
-            var picker = '<div class="col-12 sm:col-7 lg:col-4 2xl:col-3">' + productPicker('act-product', i, null, a.product_id, L.selectProductPlaceholder) + '</div>';
+            var picker = '<div class="col-12 sm:col-7 lg:col-4 2xl:col-3">' + productPicker('act-product', i, a.product_id, L.selectProductPlaceholder) + '</div>';
             var cols = '';
             if (a.type === 'discount order') {
                 cols = tierToggle(a, i) + (hasTiers(a) ? tierRows(a, i) : valueInput(a, i));
@@ -1178,6 +1180,19 @@
                 S.offer.end_date = displayToIso(el.value); datesEdited(); renderSummary(); break;
         }
     });
+    // What a product list's search found: kept, so that a pick can be named,
+    // and without the products the condition holds already.
+    root.addEventListener('pgfields:results', function (e) {
+        var on = e.target.getAttribute('data-on');
+        if (on !== 'cond-product-add' && on !== 'act-product') { return; }
+        e.detail.results.forEach(function (p) {
+            if (!productLabel(p.id)) { PRODUCTS.push(p); }
+        });
+        if (on === 'cond-product-add') {
+            var held = S.conditions[parseInt(e.target.getAttribute('data-index'), 10)].product_ids;
+            e.detail.results = e.detail.results.filter(function (p) { return held.indexOf(p.id) < 0; });
+        }
+    });
     window.addEventListener('beforeunload', function (e) {
         if (dirty) { e.preventDefault(); e.returnValue = ''; }
     });
@@ -1232,10 +1247,7 @@
         });
     }
     function quickStart(key) {
-        var firstProduct = 0;
-        for (var p = 0; p < PRODUCTS.length; p++) {
-            if (!PRODUCTS[p].recycled) { firstProduct = PRODUCTS[p].id; break; }
-        }
+        var firstProduct = D.first_product || 0;
         // A group under another is the likelier campaign target: the top of
         // the tree is usually "All product groups", with no product of its own.
         var firstGroup = 0;

@@ -2624,8 +2624,13 @@ function ws_refs_resolve($viewer, $tokens)
     }
 
     if (!empty($ids['task'])) {
-        $rows = (array) db_items("SELECT * FROM ws_tasks WHERE id IN (" . $in('task') . ") AND " . ws_task_live_sql());
-        $assignees = ws_task_assignees_map(array_keys($ids['task']));
+        $rows = ws_rows_ahead_all('task', $ids['task']);
+        $assignees = ws_rows_ahead_all('task_people', $ids['task']);
+
+        if (($rows === null) || ($assignees === null)) {
+            $rows = (array) db_items("SELECT * FROM ws_tasks WHERE id IN (" . $in('task') . ") AND " . ws_task_live_sql());
+            $assignees = ws_task_assignees_map(array_keys($ids['task']));
+        }
 
         foreach ($rows as $row) {
             $id = (int) $row['id'];
@@ -2641,7 +2646,8 @@ function ws_refs_resolve($viewer, $tokens)
     }
 
     if (!empty($ids['channel'])) {
-        $rows = (array) db_items("SELECT * FROM ws_channels WHERE id IN (" . $in('channel') . ")");
+        $rows = ws_channels_by_ids($ids['channel']);
+        ksort($rows);
 
         ws_channels_can_read_ahead($viewer, $rows);
 

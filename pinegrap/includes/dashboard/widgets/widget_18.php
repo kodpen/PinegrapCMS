@@ -82,6 +82,8 @@ function pg_dashboard_widget_18($request, $user)
     $fm_largest_items  = array();
     $fm_optimize_total = 0;
 
+    pg_picture_load();
+
     if (!$fm_no_access) {
 
         $fm_needs = pg_dashboard_files_needs_optimizing($user, $fm_optimize_limit);
@@ -460,6 +462,8 @@ function pg_dashboard_files_needs_optimizing($user, $limit)
     }
 
     $condition = pg_dashboard_files_optimize_condition(pg_optimizable_image_types(), pg_dashboard_files_large_image_bytes());
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/picture_translation.php');
 
     // A language's picture of a translated Artifact Canvas picture is in no
     // file list: it is made again from its source, never optimized by hand.

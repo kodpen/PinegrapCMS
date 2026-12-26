@@ -48,6 +48,8 @@ function ws_canvas_page_version($message)
 {
     $file_id = is_array($message) ? ws_canvas_part_file($message, 'page') : 0;
 
+    pg_picture_load();
+
     if (($file_id <= 0) || !pg_file_versions_ready()) {
         return 0;
     }

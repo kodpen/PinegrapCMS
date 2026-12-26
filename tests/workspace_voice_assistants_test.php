@@ -98,7 +98,7 @@ function test_ws_voice_push_and_search_are_wired()
 		return (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/' . $path);
 	};
 
-	pg_assert_same(3, substr_count($read('includes/workspace/notify.php'), 'ws_voice_excerpt($viewer, $message, 140)'), 'the mention, the read-receipt reminder and an application\'s question');
+	pg_assert_same(3, substr_count($read('includes/workspace/notify.php'), 'ws_voice_excerpt($viewer, ws_rows_as_read($viewer, array($message))[0], 140)'), 'the mention, the read-receipt reminder and an application\'s question');
 	pg_assert_contains('ws_search_message_fields()', $read('includes/workspace/messages.php'), 'the message search');
 	pg_assert_contains("'sql' => WS_VOICE_TRANSCRIPT_SQL", $read('includes/workspace/search_words.php'), 'reads the transcript as the text');
 	pg_assert_contains("'file_id > 0', ws_search_message_fields(true)", $read('includes/workspace/palette.php'), 'the files group');
