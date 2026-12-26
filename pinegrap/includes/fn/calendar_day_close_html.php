@@ -161,6 +161,9 @@ function pg_calendar_day_close_pick_html(array $list, $calendar = '')
     $date_format = pg_sw_default_date_format('date');
     $time_format = pg_calendar_event_notice_time_format();
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/event_ticket_kinds.php');
+    pg_event_ticket_kind_rows(array_column($list['dates'], 'event_id'));
+
     foreach ($list['dates'] as $i => $date) {
         $line = pg_calendar_day_close_hours($date, $date_format, $time_format);
         $mark = $date['published'] ? '' : pg_calendar_unpublished_mark();

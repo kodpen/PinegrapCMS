@@ -127,9 +127,11 @@ function pg_cart_link_take_over($order_id)
 // the row, which every checkout screen would otherwise prefill for the
 // opener and send with their order. Their tax-exempt flag and VIES-confirmed
 // VAT id go too: update_order_item_taxes() reads both from the row, so the
-// opener's cart would be priced on the builder's exemption. $vat_ready says
-// whether orders carries the VAT columns (null: pg_vat_order_ready()).
-function pg_cart_link_reset_columns($vat_ready = null)
+// opener's cart would be priced on the builder's exemption. So do the tax
+// number and office typed with those details. $vat_ready says whether orders
+// carries the VAT columns (null: pg_vat_order_ready()), $tax_ready the tax
+// number's (null: pg_order_tax_ready()).
+function pg_cart_link_reset_columns($vat_ready = null, $tax_ready = null)
 {
     $columns = array(
         'billing_salutation'       => '',
@@ -163,6 +165,16 @@ function pg_cart_link_reset_columns($vat_ready = null)
         $columns['vat_id'] = '';
         $columns['vat_checked_at'] = '0';
         $columns['vat_request_id'] = '';
+    }
+
+    if ($tax_ready === null) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_tax_number.php');
+        $tax_ready = pg_order_tax_ready();
+    }
+
+    if ($tax_ready) {
+        $columns['tax_number'] = '';
+        $columns['tax_office'] = '';
     }
 
     return $columns;

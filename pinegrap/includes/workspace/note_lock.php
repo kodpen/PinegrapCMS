@@ -911,6 +911,13 @@ function ws_note_behind_lock($user_id, $note)
         return true;
     }
 
+    // Whose locked groups hold the note, each person asked for by their own.
+    $places = ws_row_ahead('note_locked_places', $note['id']);
+
+    if ($places !== false) {
+        return in_array((int) $user_id, $places, true);
+    }
+
     return (bool) db_value("SELECT 1 FROM ws_note_places p
         INNER JOIN ws_note_groups g ON g.id = p.group_id
         WHERE p.user_id = '" . (int) $user_id . "' AND p.note_id = '" . (int) $note['id'] . "'

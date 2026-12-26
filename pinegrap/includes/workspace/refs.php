@@ -1996,6 +1996,47 @@ function ws_cart_quote_ref($row, $now, $base)
 }
 
 /**
+ * The pages of a set that have a content change waiting for approval this
+ * person may read: any for who decides them (the designers), else one they
+ * made. An assistant reads them with its own tools (ai_draft_reads.php).
+ *
+ * @param array  $viewer
+ * @param string $in quoted page ids for an IN ()
+ * @return int[] page ids
+ */
+function ws_refs_pages_waiting($viewer, $in)
+{
+    if (!empty($viewer['of_request']) || ((int) ($viewer['id'] ?? 0) <= 0) || !pg_schema_has('design_proposals', 'agent')) {
+        return array();
+    }
+
+    return array_map('intval', (array) db_values("SELECT DISTINCT page_id FROM design_proposals WHERE page_id IN (" . $in . ") AND agent = 'editor' AND status = 'pending'"
+        . (((int) ($viewer['role'] ?? 3) <= 1) ? '' : " AND requested_by = '" . (int) $viewer['id'] . "'")));
+}
+
+/**
+ * The status on a page's tag for a person who may open the page: a change
+ * waits for approval, the page is a draft, or none. None for an assistant.
+ *
+ * @param array $viewer
+ * @param array $row     page_id, page_folder
+ * @param int[] $waiting ws_refs_pages_waiting()
+ * @return string
+ */
+function ws_refs_page_status($viewer, $row, $waiting)
+{
+    if (!empty($viewer['of_request'])) {
+        return '';
+    }
+
+    if (in_array((int) $row['page_id'], $waiting, true)) {
+        return lang('Waiting for approval');
+    }
+
+    return pg_page_is_draft((int) $row['page_folder']) ? lang('Draft') : '';
+}
+
+/**
  * What each tag in a set looks like to this reader.
  *
  * One query per type, however many messages the tags came from.
@@ -2242,9 +2283,12 @@ function ws_refs_resolve($viewer, $tokens)
     }
 
     if (!empty($ids['page'])) {
+        $waiting = ws_refs_pages_waiting($viewer, $in('page'));
+
         foreach ((array) db_items("SELECT page_id, page_name, page_folder FROM page WHERE page_id IN (" . $in('page') . ")") as $row) {
             if ($folder_open($row['page_folder'])) {
-                $put('page', $row['page_id'], pg_row_own_name($row['page_name'], $row['page_id']), OUTPUT_PATH . encode_url_path($row['page_name']), '', '', true, 'bi-window');
+                $put('page', $row['page_id'], pg_row_own_name($row['page_name'], $row['page_id']), OUTPUT_PATH . encode_url_path($row['page_name']), '',
+                    ws_refs_page_status($viewer, $row, $waiting), true, 'bi-window');
             } else {
                 $put('page', $row['page_id'], lang('Page'), '', '', '', false, 'bi-window');
             }
@@ -2382,11 +2426,15 @@ function ws_refs_resolve($viewer, $tokens)
                 WHERE c.id IN (" . $in('receipt') . ") AND c.doc_type IN ('collection', 'payment')")
             : array();
 
+        $receipt_numbers = $rows ? array_column((array) db_items("SELECT c.id, " . ws_erp_receipt_number_sql() . " AS full_number
+            FROM erp_cash_transactions c WHERE c.id IN (" . $in('receipt') . ")"), 'full_number', 'id') : array();
+
         foreach ($rows as $row) {
-            $title = ($row['doc_type'] === 'collection') ? lang('Receipt') : lang('Payment');
+            $title = (($row['doc_type'] === 'collection') ? lang('Receipt') : lang('Payment')) . ' '
+                . (((string) ($receipt_numbers[$row['id']] ?? '') !== '') ? $receipt_numbers[$row['id']] : '#' . (int) $row['id']);
 
             if ($viewer['erp_cash']) {
-                $put('receipt', $row['id'], $title . ' #' . (int) $row['id'], $base . 'erp_receipt.php?id=' . (int) $row['id'],
+                $put('receipt', $row['id'], $title, $base . 'erp_receipt.php?id=' . (int) $row['id'],
                     trim((string) $row['account_title'] . ' · ' . ws_erp_money_out($row['amount'], $row['currency']) . ' · ' . $date_out($row['doc_date']), ' ·'),
                     '', true, 'bi-cash-coin');
                 $finish('receipt', $row['id'], ws_erp_money_out($row['amount'], $row['currency']), '');
@@ -2458,6 +2506,9 @@ function ws_refs_resolve($viewer, $tokens)
 
         $opened = array();
 
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_made_state.php');
+        $tickets = pg_order_made_states(array_column($rows, 'id'));
+
         foreach ($rows as $row) {
             if ($viewer['forms'] && $folder_open($row['page_folder'])) {
                 $name = ((string) $row['form_name'] !== '') ? $row['form_name'] : lang('Form');
@@ -2465,7 +2516,7 @@ function ws_refs_resolve($viewer, $tokens)
                 list($label, $code) = ws_form_ref_name($name, $row['reference_code'], $row['title']);
 
                 $put('form', $row['id'], $label, ws_record_address('form', $row['id'], $base),
-                    trim($code . ' · ' . $date_out($row['submitted_timestamp']), ' ·'), ((int) $row['complete'] === 1) ? '' : lang('Incomplete'), true, 'bi-ui-checks');
+                    trim($code . ' · ' . $date_out($row['submitted_timestamp']), ' ·'), ((int) $row['complete'] === 1) ? pg_order_made_state_text($tickets[(int) $row['id']] ?? null) : lang('Incomplete'), true, 'bi-ui-checks');
                 $opened[] = (int) $row['id'];
             } else {
                 $put('form', $row['id'], lang('Form'), '', '', '', false, 'bi-ui-checks');
@@ -2573,8 +2624,13 @@ function ws_refs_resolve($viewer, $tokens)
     }
 
     if (!empty($ids['task'])) {
-        $rows = (array) db_items("SELECT * FROM ws_tasks WHERE id IN (" . $in('task') . ") AND " . ws_task_live_sql());
-        $assignees = ws_task_assignees_map(array_keys($ids['task']));
+        $rows = ws_rows_ahead_all('task', $ids['task']);
+        $assignees = ws_rows_ahead_all('task_people', $ids['task']);
+
+        if (($rows === null) || ($assignees === null)) {
+            $rows = (array) db_items("SELECT * FROM ws_tasks WHERE id IN (" . $in('task') . ") AND " . ws_task_live_sql());
+            $assignees = ws_task_assignees_map(array_keys($ids['task']));
+        }
 
         foreach ($rows as $row) {
             $id = (int) $row['id'];
@@ -2590,7 +2646,8 @@ function ws_refs_resolve($viewer, $tokens)
     }
 
     if (!empty($ids['channel'])) {
-        $rows = (array) db_items("SELECT * FROM ws_channels WHERE id IN (" . $in('channel') . ")");
+        $rows = ws_channels_by_ids($ids['channel']);
+        ksort($rows);
 
         ws_channels_can_read_ahead($viewer, $rows);
 
@@ -2745,6 +2802,18 @@ function ws_ref_search_grouped($viewer, $query, $per)
     }
 
     return $out;
+}
+
+/**
+ * The number of a receipt or a payment, erp_cash_transactions read as c: ''
+ * until the update adds the column. Read here and not from the ERP's own
+ * file, which is not loaded for a tag.
+ *
+ * @return string
+ */
+function ws_erp_receipt_number_sql()
+{
+    return waf_table_has_column('erp_cash_transactions', 'full_number') ? 'c.full_number' : "''";
 }
 
 /**
@@ -3036,9 +3105,13 @@ function ws_ref_search($viewer, $type, $query, $limit = 8, $only = null)
                 ? "c.id = '" . (int) $number . "'"
                 : ws_ref_search_like_sql($query, array_merge(pg_name_search_columns(ws_erp_account_copy_search_columns('erp_cash_transactions', 'c', 'a')), array('c.description')));
 
+            // The receipt's number, whole or in part; digits alone are the end
+            // of one, after the receipt with that id.
+            $where = "(" . $where . " OR " . ws_erp_receipt_number_sql() . " LIKE '%" . e(escape_like(($number !== '') ? $number : (string) $query)) . (($number !== '') ? '' : '%') . "')";
+
             $found = db_values("SELECT c.id FROM erp_cash_transactions c LEFT JOIN erp_accounts a ON a.id = c.account_id
                 WHERE c.doc_type IN ('collection', 'payment') AND " . $where . "
-                ORDER BY c.id DESC LIMIT " . $limit);
+                ORDER BY " . (($number !== '') ? "(c.id = '" . (int) $number . "') DESC, " : '') . "c.id DESC LIMIT " . $limit);
             break;
 
         case 'edoc':

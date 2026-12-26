@@ -20,6 +20,7 @@ if (!defined('PG_FUNCTIONS_DIR')) {
 
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/return_exchange_order.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_return_paid.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_staff_note.php');
 
 /**
  * Makes the exchange order of a return. One a return: the press holds the
@@ -186,6 +187,13 @@ function pg_return_exchange_order_make_locked($return_id, $posted, $seen, $only_
 
     db("UPDATE order_returns SET exchange_order_id = '" . $order_id . "'" . pg_return_touch_sql() . " WHERE id = '" . (int) $return['id'] . "'");
 
+    // Why the goods are exchanged, for whoever opens the new order.
+    $words = pg_return_exchange_reason_words($return);
+
+    if ($words !== '') {
+        pg_order_staff_note_add($order_id, $words);
+    }
+
     // The return takes all of the first order's money: its commission goes,
     // as with a refund that gives the last of it back.
     if ($commission['taken_back']) {
@@ -193,6 +201,23 @@ function pg_return_exchange_order_make_locked($return_id, $posted, $seen, $only_
     }
 
     return array('ok' => true, 'error' => '', 'code' => '', 'order_id' => $order_id, 'order_number' => $number, 'sums' => $sums);
+}
+
+/**
+ * Why the buyer sent the goods back, in the staff's language: the reason they
+ * chose and what they wrote beside it.
+ *
+ * @param array $return an order_returns row
+ * @return string plain text, '' when they said nothing
+ */
+function pg_return_exchange_reason_words(array $return)
+{
+    $reason = (string) ($return['reason'] ?? '');
+    $label = pg_staff_lang(function () use ($reason) {
+        return (string) (pg_return_reasons()[$reason] ?? '');
+    });
+
+    return implode(': ', array_filter(array($label, trim((string) ($return['customer_note'] ?? ''))), 'strlen'));
 }
 
 /**

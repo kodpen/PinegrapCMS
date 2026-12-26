@@ -18,8 +18,8 @@ module: payments
 - Judged by the switch alone (`'returned' => true` of `pg_payment_checkout_methods()`, asked by `pg_payment_express_refusal()`); an iyzico return never asks the list.
 
 ## What does the customer read when nothing is left?
-- What a shop without a method says: "there is not an available payment method" on the classic pages, "No payment methods are configured." in the Express Order widget. With gift cards on, the classic pages draw only the gift card box, as before.
-- The order preview pages never opened their payment part for Pay with iyzico alone (`payment-method-lists.md`), but did when PayPal Express was switched on beside it. They still do with PayPal's keys missing: `pg_payment_preview_redirect_open()`.
+- What a shop without a method says: "there is not an available payment method" on the classic pages, "No payment methods are configured." in the Express Order widget. The purchase button goes; with gift cards on the gift card box stays (`pay-with-iyzico-pages.md`).
+- Pay with iyzico alone opens the payment part of both pages, beside a PayPal without keys too. A page's own layout file that does not draw it opens for it only beside a PayPal switched on, as before: `pg_checkout_preview_redirect_open()`.
 
 ## What does Site Settings › Ecommerce say?
 - The closed row: "Connect PayPal Express Checkout in Connections", amber (`ui/settings-ecommerce-row-lines.md`).

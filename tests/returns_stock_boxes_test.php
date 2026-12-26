@@ -107,7 +107,13 @@ function test_returns_stock_boxes_short_form_figure()
 	$short = substr($source, (int) strpos($source, 'function pg_return_stock_short('));
 	$short = substr($short, 0, (int) strpos($short, "\n}\n"));
 	pg_assert_contains('pg_return_stock_figure($post, \'fit_\' . $id)', $short);
-	pg_assert_contains('&& !$unread && ', $short, 'a figure it cannot read is named before a missing place');
+
+	$lines = returns_stock_boxes_test_lines();
+	$places = array('location' => 0, 'unfit_location' => 0, 'reason' => '');
+	$asked = function ($boxes) use ($lines, $places) {
+		return pg_return_stock_short_said(array(50 => $lines[50]), array(50 => $boxes), array(), true, $places)['asks_place'];
+	};
+	pg_assert_same(array(true, true, false, false), array($asked(''), $asked('2'), $asked('0'), $asked(false)), 'a figure it cannot read is named before a missing place');
 }
 
 function test_returns_stock_boxes_keep_and_mark_what_was_typed()

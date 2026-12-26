@@ -130,8 +130,24 @@ function test_double_opt_in_yes_is_written_at_the_press_at_every_door()
 			array('paid' => '0 in 6', 'send_trace' => array('refused marketing', 'joined 6 at 0'))),
 		'single opt-in with a fee, refused before, the question answered no' => array(array('double' => 0, 'door' => 'fee', 'refused' => true, 'field' => array(true, 0, false)),
 			array('paid' => '0 in 6', 'send_trace' => array('refused marketing', 'created', 'joined 6 at 0'), 'other' => '0 in ')),
-		'single opt-in with a fee, refused on another contact before the payment' => array(array('double' => 0, 'door' => 'fee', 'refused_unpaid' => true),
+		'single opt-in with a fee, refused before the payment by its link' => array(array('double' => 0, 'door' => 'fee', 'refused_unpaid' => array('other', 'unsubscribe', 0)),
 			array('paid' => '0 unasked in 6', 'send_trace' => array('created', 'joined 6 at 0'))),
+		'single opt-in with a fee, refused before the payment by staff' => array(array('double' => 0, 'door' => 'fee', 'refused_unpaid' => array('other', 'panel', 0)),
+			array('paid' => '0 unasked in 6', 'send_trace' => array('created', 'joined 6 at 0'))),
+		'single opt-in with a fee, refused before the payment at a sign-up by an account that proved the address' => array(array('double' => 0, 'door' => 'fee', 'refused_unpaid' => array('other', 'signup', 8)),
+			array('paid' => '0 unasked in 6', 'send_trace' => array('created', 'joined 6 at 0'))),
+		'single opt-in with a fee, refused before the payment on the form\'s own contact by a guest' => array(array('double' => 0, 'door' => 'fee', 'refused_unpaid' => array('own', 'checkout', 0)),
+			array('paid' => '0 unasked in 6', 'send_trace' => array('created', 'joined 6 at 0'))),
+		'single opt-in with a fee, refused before the payment by an account that has not proven the address' => array(array('double' => 0, 'door' => 'fee', 'refused_unpaid' => array('other', 'account_unproven', 9)),
+			array('paid' => '1 in 6')),
+		'single opt-in with a fee, refused before the payment at a sign-up by such an account' => array(array('double' => 0, 'door' => 'fee', 'refused_unpaid' => array('other', 'signup', 9)),
+			array('paid' => '1 in 6')),
+		'single opt-in with a fee, refused before the payment at a checkout by a guest' => array(array('double' => 0, 'door' => 'fee', 'refused_unpaid' => array('other', 'checkout', 0)),
+			array('paid' => '1 in 6')),
+		'single opt-in with a fee, refused before the payment at a checkout by an account of another address' => array(array('double' => 0, 'door' => 'fee', 'refused_unpaid' => array('other', 'checkout', 10)),
+			array('paid' => '1 in 6')),
+		'single opt-in with a fee, refused before the payment on a form by nobody known' => array(array('double' => 0, 'door' => 'fee', 'refused_unpaid' => array('other', 'form', 0)),
+			array('paid' => '1 in 6')),
 		'single opt-in, a member whose e-mail is off, sent twice' => array(array('double' => 0, 'contact' => 71, 'again' => 1),
 			array('sent' => '1 in 6', 'send_trace' => array('granted marketing', 'joined 6 at 1'))),
 		'single opt-in, a member who left the list' => array(array('double' => 0, 'contact' => 71, 'left' => true),
@@ -165,6 +181,21 @@ function test_double_opt_in_a_later_refusal_wins_over_the_link()
 		}
 
 		pg_assert_same($expected, $seen['refused_since'] ?? $seen, $after . ' seconds after the link');
+	}
+
+	foreach (array(
+		'a guest, on the contact itself' => array(array('own', 'checkout', 0), true),
+		'staff' => array(array('other', 'panel', 0), true),
+		'a mailed link' => array(array('other', 'unsubscribe', 0), true),
+		'the provider' => array(array('other', 'complaint', 0), true),
+		'an account that proved the address' => array(array('other', 'checkout', 8), true),
+		'an account that has not' => array(array('other', 'account_unproven', 9), false),
+		'a sign-up of such an account' => array(array('other', 'signup', 9), false),
+		'a guest' => array(array('other', 'checkout', 0), false),
+		'an account of another address' => array(array('other', 'form', 10), false),
+	) as $who => $case) {
+		$seen = _double_opt_in_door(array('refuse' => 60, 'refuse_by' => $case[0]));
+		pg_assert_same($case[1], $seen['refused_since'] ?? $seen, 'refused by ' . $who);
 	}
 
 	$link = array('s' => str_repeat('a', 64), 't' => 1000);

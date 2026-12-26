@@ -1521,23 +1521,6 @@ function pg_payment_builtin_offered($method, $config = null, $keys = true)
 }
 
 /**
- * Whether PayPal Express Checkout or Pay with iyzico opens the payment part
- * of an order preview page. PayPal does. Pay with iyzico alone does not
- * (docs/memory/commerce/payment-method-lists.md), but beside a PayPal that
- * is switched on it was always shown there, so it stays when only PayPal's
- * keys are missing.
- *
- * @param bool       $recurring the order has a recurring line
- * @param array|null $config    constant => value; null reads the constants
- * @return bool
- */
-function pg_payment_preview_redirect_open($recurring, $config = null)
-{
-    return !$recurring && (pg_payment_builtin_offered('PayPal Express Checkout', $config)
-        || (pg_payment_builtin_offered('PayPal Express Checkout', $config, false) && pg_payment_builtin_offered('Pay With Iyzico', $config)));
-}
-
-/**
  * Whether each built-in method can be offered, from the store's config
  * (pg_payment_builtin_offered()). With $card_brands the card counts as on
  * only while at least one card brand is accepted, as the designer's express
@@ -2898,7 +2881,11 @@ function pg_payment_cancel_outcome($order_number, $transaction_id, $answer, $ser
 
     $message = (isset($answer['raw']['message']) && is_scalar($answer['raw']['message'])) ? (string) $answer['raw']['message'] : '';
 
-    if (isset($answer['raw']['exception'])) {
+    if ($answer['unclear'] && !isset($answer['raw']['exception'])) {
+        $log[] = pg_log_lang(array(
+            'string' => 'Auto-refund got NO CLEAR ANSWER from {var:1} — order #{var:2}. The money may have been sent. Gateway message: {var:3}',
+            'vars'   => array($service, $order_number, ($message !== '') ? $message : pg_log_lang(array('string' => '(no message)')))));
+    } elseif (isset($answer['raw']['exception'])) {
         $log[] = pg_log_lang(array('string' => 'Auto-refund EXCEPTION — order #{var:1}. MANUAL REFUND REQUIRED. {var:2}', 'vars' => array($order_number, $message)));
     } else {
         $log[] = pg_log_lang(array(

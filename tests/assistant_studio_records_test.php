@@ -62,6 +62,23 @@ function test_assistant_studio_records_pick()
 	pg_assert_same(array('answer', 'a_new_tool'), assistant_studio_records_names(ws_ai_studio_tools_pick(assistant_studio_records_tools(array('answer', 'a_new_tool')), array())), 'a tool of no group is not lost');
 }
 
+// The Studio's own 3D tools wait behind load_tools too, and the talk's never
+// take their place.
+function test_assistant_studio_records_3d()
+{
+	$tools = assistant_studio_records_tools(array('answer', 'page_set', 'draw_picture', 'read_3d_guide', 'draw_3d'));
+	$first = ws_ai_studio_tools_pick($tools, array());
+
+	pg_assert_same(array('answer', 'page_set', 'draw_picture', 'load_tools'), assistant_studio_records_names($first));
+	pg_assert_contains('read_3d_guide, draw_3d (draw things', $first[3]['function']['description']);
+	pg_assert_contains('for a picture of the page', $first[3]['function']['description']);
+
+	$loaded = ws_ai_load_tools_groups(array('draw_3d'), array('read_3d_guide', 'draw_3d'), array(), ws_ai_studio_groups())['loaded'];
+	pg_assert_same(array('drawing3d'), $loaded);
+	pg_assert_same(array('answer', 'page_set', 'draw_picture', 'read_3d_guide', 'draw_3d'), assistant_studio_records_names(ws_ai_studio_tools_pick($tools, $loaded)));
+	pg_assert_same(array(), ws_ai_studio_brought(assistant_studio_records_tools(array('read_3d_guide', 'draw_3d'))));
+}
+
 // load_tools finds the groups a talk is always given too.
 function test_assistant_studio_records_load()
 {
@@ -76,8 +93,8 @@ function test_assistant_studio_records_brought()
 {
 	$talk = assistant_studio_records_tools(array('answer', 'search_records', 'ask_page_design', 'read_page', 'draw_picture', 'draw_canvas', 'make_video', 'propose_flow', 'look_at_screen'));
 
-	pg_assert_same(array('search_records', 'propose_flow'), assistant_studio_records_names(ws_ai_studio_brought($talk)));
-	pg_assert_same(array('page_id' => 0, 'node_id' => '', 'id' => 5, 'channel_id' => 6), ws_ai_studio_as_talk(array('id' => 5, 'channel_id' => 6, 'page_id' => 4, 'node_id' => 'sd_2')));
+	pg_assert_same(array('search_records', 'draw_canvas', 'make_video', 'propose_flow'), assistant_studio_records_names(ws_ai_studio_brought($talk)));
+	pg_assert_same(array('page_id' => 0, 'node_id' => '', 'from_studio' => 1, 'id' => 5, 'channel_id' => 6), ws_ai_studio_as_talk(array('id' => 5, 'channel_id' => 6, 'page_id' => 4, 'node_id' => 'sd_2')));
 }
 
 // ws_ai_studio_answer() copied as asr_, with the site answered from $GLOBALS.

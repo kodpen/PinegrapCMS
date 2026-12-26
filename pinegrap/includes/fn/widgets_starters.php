@@ -1095,8 +1095,12 @@ function _pg_st_calendar_view()
         )),
         _pg_st_el('span', 'small text-nowrap', lang('Places left'), array(),
             $show('__event_is_bookable', 'not_empty', array('text' => lang(array('string' => '{var:1} left', 'vars' => '12')), '_bindings' => array('text' => '__event_places_text')))),
-        _pg_st_el('span', 'badge text-bg-secondary', lang('Full'), array(),
-            $show('__event_is_full', 'not_empty', array('text' => lang('Full'), '_bindings' => array('text' => '__event_places_text')))),
+        // "Full", or "Closed" once the sale has closed.
+        _pg_st_el('span', 'badge text-bg-secondary', lang('Full'), array(), array(
+            'text'        => lang('Full'),
+            '_bindings'   => array('text' => '__event_places_text', 'show_if' => '__event_places_text', 'show_if_2' => '__event_is_bookable'),
+            '_bindParams' => array('show_if' => array('op' => 'not_empty'), 'show_if_2' => array('op' => 'empty')),
+        )),
     ), array('href' => '#', '_bindings' => array('href' => '__event_url')));
 
     return array(array('key' => 'day_times', 'label' => lang('Day with times'), 'body' => array(_pg_st_container(array(

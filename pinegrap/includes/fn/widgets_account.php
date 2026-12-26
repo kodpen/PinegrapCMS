@@ -2142,11 +2142,13 @@ function _pg_acct_invoices_hours_link($row_tree)
 //
 // Visibility flags: has_documents, no_documents, has_balance (the member
 // owes), has_credit (the store owes the member), no_balance, has_overdue,
-// has_held_money (the account holds money no invoice has taken).
+// has_held_money (the account holds money no invoice has taken),
+// has_held_deposit (it holds a deposit to be given back).
 // Tokens: ^^__account_title^^, ^^__balance^^, ^^__overdue_total^^,
 // ^^__document_count^^, ^^__statement_url^^, ^^__held_money^^ (the sentence
 // on that money, one per currency). A tree without it gets the sentence as a
-// note above its documents (_pg_acct_invoices_held_note()).
+// note above its documents (_pg_acct_invoices_held_note()), and so it does for
+// ^^__held_deposit^^: a deposit the store will give back, which pays nothing.
 // Errors: none - nothing posts from this widget; its Messages node is named
 // for it so it leaves the page's other alerts alone.
 // cfg: max_results (default 50, at most 500). ^^__document_count^^ counts
@@ -2175,6 +2177,7 @@ function _render_system_widget_account_invoices($tree_json, $widget_id, $cfg = a
 
     _pg_inject_messages_node($tree, 'account_invoices');
     if ($figures['held']) $tree = _pg_acct_invoices_held_note($tree);
+    if ($figures['deposits']) $tree = _pg_acct_invoices_held_note($tree, 'held_deposit');
 
     // After the notes above it, so that it stands right over the documents.
     if ($total > count($documents)) $tree = _pg_acct_invoices_more_note($tree);
@@ -2188,6 +2191,7 @@ function _render_system_widget_account_invoices($tree_json, $widget_id, $cfg = a
         'no_balance'    => $figures['balance'] === 0,
         'has_overdue'   => $figures['overdue_count'] > 0,
         'has_held_money' => count($figures['held']) > 0,
+        'has_held_deposit' => count($figures['deposits']) > 0,
     ));
 
     $status_text = array(
@@ -2202,6 +2206,8 @@ function _render_system_widget_account_invoices($tree_json, $widget_id, $cfg = a
     if ($split['loop_children'] !== null) {
         require_once(PG_FUNCTIONS_DIR . '/includes/erp/hours_list.php');
         $with_hours = erp_hours_list_among(array_column($documents, 'id'));
+        require_once(PG_FUNCTIONS_DIR . '/includes/erp/india_papers.php');
+        $goods_titles = erp_india_invoice_titles(array_column($documents, 'id'));
         $row_tree = array('type' => 'root', 'props' => array(), 'children' => $split['loop_children']);
         foreach ($documents as $d) {
             $state     = (string)$d['state'];
@@ -2224,7 +2230,7 @@ function _render_system_widget_account_invoices($tree_json, $widget_id, $cfg = a
             foreach ($t['children'] as $child) $html .= _render_tree_node($child, 0, 0);
             $html = _pg_sw_fill_tokens($html, pg_sw_escape_token_values(array(
                 '__invoice_number'       => (string)$d['full_number'],
-                '__invoice_kind'         => $is_return ? lang('Return') : lang('Invoice'),
+                '__invoice_kind'         => $is_return ? lang('Return') : (isset($goods_titles[(int)$d['id']]) ? erp_india_title_name($goods_titles[(int)$d['id']]) : lang('Invoice')),
                 '__invoice_date'         => erp_document_date((string)$d['issue_date']),
                 '__invoice_due_date'     => $is_return ? '' : erp_document_date((string)$d['effective_due']),
                 '__invoice_total'        => erp_money_out_currency((int)$d['grand_total'], (string)$d['currency']),
@@ -2250,6 +2256,7 @@ function _render_system_widget_account_invoices($tree_json, $widget_id, $cfg = a
         '__documents_note' => erp_storefront_documents_note(count($documents), $total),
         '__statement_url'  => $endpoint . '?statement=1&download=1',
         '__held_money'     => implode(' ', erp_held_money_texts($figures['held'])),
+        '__held_deposit'   => implode(' ', erp_held_deposit_texts($figures['deposits'])),
     )));
 }
 
@@ -2259,16 +2266,17 @@ function _render_system_widget_account_invoices($tree_json, $widget_id, $cfg = a
  * a widget saved before the token would ask for its invoices and keep quiet
  * about money the account holds. Pure.
  *
- * @param array $tree the widget's tree, its Messages node in place
+ * @param array  $tree the widget's tree, its Messages node in place
+ * @param string $name held_money, or held_deposit for a deposit to be given back
  * @return array
  */
-function _pg_acct_invoices_held_note($tree)
+function _pg_acct_invoices_held_note($tree, $name = 'held_money')
 {
-    if (strpos((string)json_encode($tree), '__held_money') !== false) return $tree;
+    if (strpos((string)json_encode($tree), '__' . $name) !== false) return $tree;
 
     $note = array('type' => 'semantic', 'props' => array(
         'tag' => 'div', 'cssClass' => 'alert alert-info', 'text' => '',
-        '_bindings' => array('text' => '__held_money', 'eo_visible_if' => 'has_held_money'),
+        '_bindings' => array('text' => '__' . $name, 'eo_visible_if' => 'has_' . $name),
     ), 'children' => array());
 
     return _pg_acct_invoices_note_above($tree, $note);

@@ -33,6 +33,7 @@ if (!defined('PG_ERP_ENTRY')) {
 }
 
 require_once(PG_FUNCTIONS_DIR . '/includes/erp/fiscal_year.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/erp/on_behalf.php');
 
 if (!defined('ERP_EXPENSE_FILE_MAX_BYTES')) {
     define('ERP_EXPENSE_FILE_MAX_BYTES', 10 * 1048576);
@@ -396,8 +397,8 @@ function erp_expense_categories_new_row_blank($new)
  * leaves the list as it was.
  *
  * @param array $rows  id => ['name', 'code', 'sort_order', 'is_active',
- *                     'tax_deductible']
- * @param array $new   ['name', 'code', 'tax_deductible']
+ *                     'tax_deductible', 'on_behalf']; a mark left out stays
+ * @param array $new   ['name', 'code', 'tax_deductible', 'on_behalf']
  * @return array ['success' => bool, 'error' => string, 'added' => int,
  *               'id' => the refused row, when one is]
  */
@@ -413,6 +414,7 @@ function erp_expense_categories_save($rows, $new = array())
     }
 
     $with_deductible = erp_expense_categories_have_deductible();
+    $with_on_behalf = erp_on_behalf_ready('erp_expense_categories');
 
     // Every row is checked before any is written: a blank name further down
     // used to leave the rows above it saved behind a "nothing saved" error.
@@ -462,7 +464,8 @@ function erp_expense_categories_save($rows, $new = array())
                 sort_order = '" . (int) ($row['sort_order'] ?? $known[$id]['sort_order']) . "',
                 is_active = '" . (!empty($row['is_active']) ? 1 : 0) . "',"
                 . (($with_deductible && array_key_exists('tax_deductible', $row)) ? "
-                tax_deductible = '" . (!empty($row['tax_deductible']) ? 1 : 0) . "'," : "") . "
+                tax_deductible = '" . (!empty($row['tax_deductible']) ? 1 : 0) . "'," : "")
+                . (array_key_exists('on_behalf', $row) ? erp_on_behalf_sql($row, 'erp_expense_categories') : '') . "
                 updated_at = '" . time() . "'
             WHERE id = '" . $id . "'");
 
@@ -480,11 +483,11 @@ function erp_expense_categories_save($rows, $new = array())
     if ($new_name !== '') {
         $order = (int) db_value("SELECT COALESCE(MAX(sort_order), 0) FROM erp_expense_categories") + 10;
 
-        $inserted = db("INSERT INTO erp_expense_categories (name, code, sort_order, is_active, " . ($with_deductible ? "tax_deductible, " : "") . "created_at, updated_at)
+        $inserted = db("INSERT INTO erp_expense_categories (name, code, sort_order, is_active, " . ($with_deductible ? "tax_deductible, " : "") . ($with_on_behalf ? "on_behalf, " : "") . "created_at, updated_at)
             VALUES (
                 '" . escape(mb_substr($new_name, 0, 100)) . "',
                 '" . escape(mb_substr(trim((string) ($new['code'] ?? '')), 0, 32)) . "',
-                '" . $order . "', 1, " . ($with_deductible ? "'" . ((!array_key_exists('tax_deductible', $new) || !empty($new['tax_deductible'])) ? 1 : 0) . "', " : "") . "'" . time() . "', '" . time() . "')");
+                '" . $order . "', 1, " . ($with_deductible ? "'" . ((!array_key_exists('tax_deductible', $new) || !empty($new['tax_deductible'])) ? 1 : 0) . "', " : "") . ($with_on_behalf ? "'" . (erp_on_behalf_marked($new) ? 1 : 0) . "', " : "") . "'" . time() . "', '" . time() . "')");
 
         if ($inserted === false) {
             $error = erp_db_error();
@@ -1143,6 +1146,12 @@ function erp_expense_save_check($data, $id = 0)
         'tax_deductible' => !empty($data['tax_deductible']) ? 1 : 0,
     );
 
+    // Money paid for a customer; the receipt's tax figures stay as printed
+    // and none of it is taken back.
+    if (erp_on_behalf_ready('erp_expenses')) {
+        $columns = erp_on_behalf_expense_columns($columns, erp_on_behalf_expense((array) $data, $existing));
+    }
+
     if (!$paid) {
         $date_pattern = '/^\d{4}-\d{2}-\d{2}$/';
         $expense_date = (string) ($data['expense_date'] ?? '');
@@ -1284,7 +1293,8 @@ function erp_expense_save_payment($data, $expense_date)
  *                        exchange_rate_date, exchange_rate_source, amount (kurus),
  *                        includes_tax (bool), tax_rate, tax_amount (kurus or null),
  *                        tax_only (bool: the whole amount is tax, paid at customs),
- *                        tax_deductible (bool), due_date; to pay it now:
+ *                        tax_deductible (bool), on_behalf (bool; left out, the
+ *                        stored one or the category's), due_date; to pay it now:
  *                        pay (bool), cash_account_id, payment_method, paid_date
  * @param int   $user_id
  * @param int   $id       0 to record a new one

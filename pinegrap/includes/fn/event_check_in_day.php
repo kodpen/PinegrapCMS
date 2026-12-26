@@ -384,15 +384,21 @@ function pg_check_in_day_entry_label(array $entry)
 }
 
 /**
- * How many people a ticket admits, as the answer card names it: one, as a
- * ticket is one place. The kind of ticket belongs here once a ticket has one.
+ * How many people a ticket admits, as the answer card names it: the places a
+ * piece of its kind takes, and one person where it takes none.
  *
- * @param array $ticket
+ * @param array    $ticket calendar_event_id, product_id
+ * @param int|null $places null reads the kind (pg_event_ticket_piece_places())
  * @return string
  */
-function pg_check_in_admits_text(array $ticket)
+function pg_check_in_admits_text(array $ticket, $places = null)
 {
-    return lang('Admits 1 person');
+    if (($places === null) && ((int) ($ticket['calendar_event_id'] ?? 0) > 0) && ((int) ($ticket['product_id'] ?? 0) > 0)) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/event_ticket_kinds.php');
+        $places = pg_event_ticket_piece_places($ticket['calendar_event_id'], $ticket['product_id']);
+    }
+
+    return ((int) $places > 1) ? lang(array('string' => 'Admits {var:1} people', 'vars' => array((string) (int) $places))) : lang('Admits 1 person');
 }
 
 /**

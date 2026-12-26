@@ -27,7 +27,7 @@ description: SQL that runs without an error but reads or writes the wrong thing:
 - Probe before reading (`pg_schema_has()`) behind a readiness function (pattern `pg_page_noindex_ready()`); when a step adds several columns the function asks for all of them (`release/schema-probe-rules.md`).
 
 ## Which table-specific traps are known?
-- `products_images_xref` has no `id` column: `products-images-xref-columns.md`.
+- `products_images_xref` has `id` and `sort_order` only from 2026.11.0 on: `products-images-xref-columns.md`.
 - Product forms: `commerce/form-fields-zero-id-query-trap.md`. IP address columns: `waf/waf-ipv6-ban-column-width.md`. Orders: `orders-table-write-traps.md`.
 
 Related: docs/memory/data/db-helpers-and-error-contract.md

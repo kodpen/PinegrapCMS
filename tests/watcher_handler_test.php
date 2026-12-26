@@ -58,7 +58,7 @@ function test_watcher_lookups_by_address_skip_blank_addresses()
 
 	pg_assert_same(0, preg_match('/OR \(email_address = \'" \. escape\(USER_EMAIL_ADDRESS\)/', $source), 'the view access lookup no longer matches a blank address');
 	pg_assert_contains("OR ((\" . pg_email_address_sql('email_address', pg_proven_email_address(USER_ID, USER_EMAIL_ADDRESS)) . \") AND (email_address != ''))", $source, 'the view access lookup skips blank addresses');
-	pg_assert_same(3, substr_count($source, "|| ((\" . pg_email_address_sql('email_address', pg_proven_email_address(USER_ID, USER_EMAIL_ADDRESS)) . \") && (email_address != ''))\n                )\n                AND (page_id = ?)"), 'both self lookups and the self delete skip blank addresses');
+	pg_assert_same(3, substr_count($source, "|| ((\" . pg_email_address_sql('email_address', pg_proven_email_address(USER_ID, USER_EMAIL_ADDRESS)) . \") && (email_address != ''))\n                )\n                AND (page_id IN (\" . \$sql_watch_pages . \"))"), 'both self lookups and the self delete skip blank addresses');
 }
 
 // A manager's add with the box left empty looked up "user_username = ''

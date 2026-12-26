@@ -61,7 +61,7 @@ function test_ws_flow_ai_start_state()
 
 	$code = pg_test_function_source('ws_flow_ai_start');
 	pg_assert_contains('ws_user_may_use_assistants(', $code, 'the right of the person');
-	pg_assert_contains('pg_assistant_panel_assistants(array_intersect_key(ws_assistants(), array_flip(ws_talk_assistants_own())))', $code, 'Pinegrap AI or Claude, as the column lists them');
+	pg_assert_contains('pg_assistant_panel_assistants(ws_assistants())', $code, 'any assistant the column lists');
 	pg_assert_contains("'ai_start' => \$staff_build ? ws_flow_ai_start(", pg_test_function_source('ws_flow_js_config'), 'nobody else is offered the card');
 }
 

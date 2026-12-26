@@ -3,7 +3,8 @@
  * Pinegrap - Enterprise Website Platform
  *
  * The File Manager's delete windows name the live flows that send a page as
- * an e-mail: one page, several, a folder with such a page in it. The server's
+ * an e-mail: one page, several, a folder with such a page in it, all that the
+ * Recycle Bin holds. The server's
  * answer runs in a process of its own with a stand-in for the database; the
  * screen's functions run under node.
  *
@@ -22,13 +23,15 @@ require_once(__DIR__ . '/helpers/php_run.php');
 
 // The answer of explorer_delete_check for a request, with the queries it
 // asked. Folders: 1 root, 2 below it, 3 below 2, 4 beside them. $pages: page
-// id => folder id. $closed: folders the person may not edit.
-function explorer_delete_mail_flows_answer($request, $pages, $closed = array())
+// id => folder id. $closed: folders the person may not edit. $bin: the rows
+// of the Recycle Bin, whose folder is 2.
+function explorer_delete_mail_flows_answer($request, $pages, $closed = array(), $bin = array())
 {
 	return pg_test_php_run('define("PG_FUNCTIONS_DIR", $pg_dir);
 $request = ' . var_export($request, true) . ';
 $pages = ' . var_export($pages, true) . ';
 $closed = ' . var_export($closed, true) . ';
+$bin = ' . var_export($bin, true) . ';
 ' . <<<'PHP'
 $queries = array();
 $asked = array();
@@ -40,6 +43,8 @@ function pg_explorer_own_name($name, $id) { return $name; }
 function pg_recycle_live_themes_in($ids) { return array(); }
 function pg_recycle_live_theme_folder_refusal($name, $themes) { return ''; }
 function pg_recycle_workspace_refusal($id) { return ''; }
+function pg_recycle_ready() { return true; }
+function pg_recycle_folder_id($create) { return 2; }
 function db_value($sql) { return 0; }
 function db_values($sql) { return array(); }
 
@@ -55,6 +60,10 @@ function pg_explorer_folder_map() {
 
 function db_items($sql) {
 	$GLOBALS['queries'][] = $sql;
+
+	if (strpos($sql, 'FROM recycle_bin') !== false) {
+		return $GLOBALS['bin'];
+	}
 
 	if (strpos($sql, 'FROM page') === false) {
 		return array();
@@ -83,7 +92,7 @@ function pg_explorer_page_mail_flows($user, $page_ids) {
 }
 
 function pg_explorer_page_mail_flows_text($names, $many) {
-	return $names ? ($many ? 'many: ' : 'one: ') . implode(', ', $names) : '';
+	return $names ? (($many === 'bin') ? 'bin: ' : ($many ? 'many: ' : 'one: ')) . implode(', ', $names) : '';
 }
 
 require PG_FUNCTIONS_DIR . '/includes/explorer/handle_recycle.php';
@@ -166,6 +175,30 @@ function test_explorer_delete_check_names_flows_of_a_folder()
 	pg_assert_same('', $other['mail_flows'] ?? $other, 'a folder without such a page');
 }
 
+// "Empty Recycle Bin": the pages it would delete, in the bin itself and in a
+// folder of the bin. Folder 2 is the bin, folder 3 lies in it.
+function test_explorer_empty_bin_names_flows()
+{
+	$ask = function ($pages, $bin, $closed = array()) {
+		return explorer_delete_mail_flows_answer(array('all' => true), $pages, $closed, $bin);
+	};
+	$row = function ($type, $id) { return array('item_type' => $type, 'item_id' => (string) $id); };
+	$answer = $ask(array(9 => 2, 10 => 2, 11 => 4), array($row('page', 9), $row('page', 10)));
+
+	if ($answer === null) {
+		return;
+	}
+
+	pg_assert_same('bin: Shipped', $answer['mail_flows'] ?? $answer);
+	pg_assert_same(array(array(9, 10)), $answer['asked'], 'the pages of the bin, at once');
+	pg_assert_same(2, count($answer['queries']), 'one query for the bin and one for its pages');
+	pg_assert_same('bin: Shipped', $ask(array(9 => 3), array($row('folder', 3)))['mail_flows'], 'a page in a binned folder');
+	pg_assert_same('', $ask(array(9 => 4), array($row('page', 9)))['mail_flows'], 'a page that left the bin another way stays');
+	pg_assert_same('', $ask(array(9 => 4), array($row('folder', 4)))['mail_flows'], 'and so does a folder');
+	pg_assert_same('', $ask(array(9 => 2), array())['mail_flows'], 'a page without a record is not emptied');
+	pg_assert_same('', $ask(array(9 => 2), array($row('page', 9)), array(2))['mail_flows'], 'a person who may not edit the bin');
+}
+
 // One function of the screen's script, up to the next one at the same indent.
 function explorer_delete_mail_flows_function($name)
 {
@@ -187,7 +220,7 @@ function test_explorer_delete_windows_say_the_flows()
 {
 	$functions = '';
 
-	foreach (array('askMailFlows', 'deleteSelection', 'permanentDeleteSelection') as $name) {
+	foreach (array('askMailFlows', 'askMailFlowsOf', 'deleteSelection', 'permanentDeleteSelection', 'emptyRecycleBin') as $name) {
 		$functions .= explorer_delete_mail_flows_function($name);
 	}
 
@@ -228,7 +261,7 @@ function toast(text) { log.push('toast ' + text); }
 function openDeleteFolderModal(id, mode) { log.push('folder ' + id + ' ' + (mode || 'hard')); }
 function openDeleteSelectionModal(items, mode, run, note, warning) { log.push('window ' + mode + ' ' + items.length + ' [' + (warning || '') + ']'); }
 function api(payload, done, fail) {
-	log.push(payload.type + ' ' + payload.items.map(function (item) { return item.kind + item.id; }).join(','));
+	log.push(payload.type + ' ' + (payload.all ? 'all' : payload.items.map(function (item) { return item.kind + item.id; }).join(',')));
 	if (payload.type !== 'explorer_delete_check') { return; }
 	if (answer === 'wait') { return; }
 	if (answer === 'fail') { fail({}); return; }
@@ -244,8 +277,19 @@ function press(items, options) {
 	deleteSelection();
 	return log;
 }
+function fmt(text, values) { return text + ' ' + values.join(); }
+var window = { confirm: function (text) { log.push('confirm ' + text); return yes; } }, yes = true;
+function empty(options) {
+	log = [];
+	L.bin_confirm_empty = 'items';
+	state.recycle.count = (options.count === undefined) ? 3 : options.count;
+	yes = options.yes !== false;
+	answer = options.answer || { status: 'success', mail_flows: '' };
+	emptyRecycleBin();
+	return log;
+}
 var page = { kind: 'page', id: 9 }, other = { kind: 'page', id: 10 }, file = { kind: 'file', id: 1 };
-var full = { kind: 'folder', id: 9 }, empty = { kind: 'folder', id: 4, empty: true };
+var full = { kind: 'folder', id: 9 }, emptyFolder = { kind: 'folder', id: 4, empty: true };
 var out = {
 	one: press([page]),
 	plain: press([other]),
@@ -253,11 +297,16 @@ var out = {
 	folders: press([full, file]),
 	folder: press([full]),
 	files: press([file, { kind: 'file', id: 2 }]),
-	empty: press([empty]),
+	empty: press([emptyFolder]),
 	purge: press([page], { inside: true }),
 	hard: press([page], { bin: false }),
 	refused: press([page], { answer: { status: 'error', message: 'no' } }),
-	fail: press([page], { answer: 'fail' })
+	fail: press([page], { answer: 'fail' }),
+	bin: empty({ answer: { status: 'success', mail_flows: 'Shipped' } }),
+	binPlain: empty({}),
+	binNo: empty({ yes: false }),
+	binNone: empty({ count: 0 }),
+	binFail: empty({ answer: 'fail' })
 };
 out.wait = press([page], { answer: 'wait' });
 deleteSelection();
@@ -286,6 +335,11 @@ JS;
 		'hard' => array('explorer_delete_check page9', 'window hard 1 [Shipped]'),
 		'refused' => array('explorer_delete_check page9', 'toast no'),
 		'fail' => array('explorer_delete_check page9', 'toast failed'),
+		'bin' => array('explorer_delete_check all', "confirm items 3\n\nShipped", 'explorer_hard_delete all'),
+		'binPlain' => array('explorer_delete_check all', 'confirm items 3', 'explorer_hard_delete all'),
+		'binNo' => array('explorer_delete_check all', 'confirm items 3'),
+		'binNone' => array(),
+		'binFail' => array('explorer_delete_check all', 'toast failed'),
 		'wait' => array('explorer_delete_check page9'),
 		'twice' => array('explorer_delete_check page9'),
 	);

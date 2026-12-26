@@ -241,7 +241,8 @@ function pg_privacy_people_with_numbers(array $found, array $input)
     $kept = null;
 
     $sorted = pg_privacy_numbers_sort($rows, $mine, $live, function (array $asked) use ($found, $names, $meant, &$kept) {
-        $kept = pg_privacy_marks_kept(array_combine($asked, array_map('pg_privacy_number_token', $asked)));
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/person_marks.php');
+        $kept = pg_privacy_marks_kept(pg_person_number_marks_of($asked));
         $shared = array_merge($kept['emails'] ?? array(), array_intersect($meant['others_phones'] ?? array(), $asked));
 
         foreach (pg_privacy_number_holders(array_values(array_diff($asked, $shared))) as $number => $contacts) {

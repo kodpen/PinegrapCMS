@@ -226,13 +226,21 @@ function test_workspace_flows_upkeep_erased_run_is_emptied()
 	pg_assert_same(array('trigger' => 'event', 'node' => 'start', 'channel_id' => 3, 'flow_name' => 'Call', 'sched_run' => 9, 'erased' => true), $kept);
 
 	// Nothing of it is done again.
-	pg_assert_contains("['erased']", workspace_flows_upkeep_test_source('ws_flow_step_mend_check'));
+	pg_assert_contains("['erased']", workspace_flows_upkeep_test_source('ws_flow_run_mend_refusal'));
+	pg_assert_contains('ws_flow_run_mend_refusal(', workspace_flows_upkeep_test_source('ws_flow_step_mend_check'));
 	pg_assert_contains('erased', workspace_flows_upkeep_test_source('ws_flow_runs_again_check'));
 
 	// The dry run counts them, the open ones on a line of their own, before
 	// the records that find them go.
 	$keys = array_keys(pg_privacy_erase_tables());
 	pg_assert_true(array_search('ws_flow_runs_open', $keys, true) < array_search('ws_flow_runs', $keys, true));
+
+	// Closing an assistant's open question ends its job, and the job's end
+	// moves an open run on: what flows hold of the person goes first.
+	foreach (array('ws_events_in', 'ws_scheduled_queue', 'ws_flow_runs_open') as $key) {
+		pg_assert_true(array_search($key, $keys, true) < array_search('ws_assist_items', $keys, true), $key . ' before the assistants\' jobs');
+	}
+
 	pg_assert_true(array_search('ws_flow_runs', $keys, true) < array_search('forms', $keys, true));
 
 	$erase = workspace_flows_upkeep_test_source('pg_privacy_erase');

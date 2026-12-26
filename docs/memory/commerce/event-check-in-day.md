@@ -16,7 +16,7 @@ module: event_check_in_day
 
 ## What do "Early" and "Late" say?
 - A second pill on the answer, before the entry's start or after its end (`pg_check_in_day_timing()`). The hour never refuses a ticket. The line names the entry's hour, and the event where several begin at that hour.
-- "Admits 1 person" comes from `pg_check_in_admits_text($ticket)`: the one place for a ticket's kind or a number of people.
+- "Admits 1 person" or "Admits 4 people" comes from `pg_check_in_admits_text($ticket)`: the places a piece of the ticket's kind takes now, one person where it takes none. The counts are still tickets, not people.
 
 ## What is "Entries of the day"?
 - Under the scan box, one small counter an entry: hour, in / sold. It scrolls in itself, opens at the entry of now (framed, `aria-current="time"`) and follows each scan and undo; other phones' scans come with the 15 s refresh.

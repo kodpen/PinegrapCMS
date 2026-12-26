@@ -17,7 +17,7 @@
  */
 
 include('init.php');
-require_once(PG_FUNCTIONS_DIR . '/includes/fn/list_table.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/contact_order_list.php');
 
 $user = validate_user();
 validate_contacts_access($user);
@@ -64,83 +64,31 @@ if (!$row) {
 
 $contact_name = pg_contact_heading_name($row);
 
-// The columns this list sorts by, in the order the table shows them.
-// pg_list_state() keeps the choice in the session as a code, so it survives
-// a language change, and falls back to the default for anything else.
-$sort_columns = array(
-    'order_number' => lang('Order Number'),
-    'total'        => lang('Total'),
-    'status'       => lang('Status'),
-    'order_date'   => lang('Order Date'),
-);
-
-$sort_default = array('sort' => 'order_date', 'order' => 'desc');
-
-$list_state = pg_list_state('view_orders_for_contact', $sort_columns, $sort_default);
-$sort_levels = $list_state['sorts'];
+// pg_list_state() keeps the sort in the session as a code, so it survives a
+// language change, and falls back to the default for anything else.
+$sort_columns = pg_contact_order_list_sort_columns();
+$sort_default = pg_contact_order_list_sort_default();
+$sort_levels = pg_list_state('view_orders_for_contact', $sort_columns, $sort_default)['sorts'];
 
 // The sort menu's links keep the contact in the address, so the access
 // check at the top sees the same contact the list shows.
 $sort_query = array('id' => $id);
 
-// The Awaiting Payment badge reads paid_at, which an older schema lacks.
-$paid_at_column_exists = pg_schema_has('orders', 'paid_at');
+// The list table driver prints the first rows; the next ones come from its
+// list_table_rows action (includes/panel/lists.php) as the list scrolls. The
+// source asks for the rights again on each of them, and for the contact the
+// session kept when the address names none.
+$list_source = pg_contact_order_list_source($user, array('id' => $id));
 
-// The status changes in place as on the orders list, through its own
-// screen's answer (view_orders.php), for a user who may change orders.
-$quick_edit = (($user['role'] < 3) || !empty($user['manage_ecommerce'])) ? pg_order_quick_edit_columns() : array();
-
-// Every order of the contact is printed: the list table driver sorts and
-// searches them in the browser (browser mode). An open cart (status
-// incomplete) is not an order yet: it has no number and a zero total, and
-// the contacts list's My Customers view leaves it out too.
-$list_rows = array();
-
-// A market's order keeps its total in the currency it was charged in: the
-// row reads that currency and prints the total in it, as the orders list does.
-$query = "SELECT " . pg_order_contact_list_columns_sql(pg_order_charged_ready(), $paid_at_column_exists, pg_order_gift_card_short_ready()) . "
-    FROM orders
-    WHERE contact_id = ? AND status != 'incomplete'
-    ORDER BY order_date DESC";
-$result = db_q($query, array((string) $id)) or output_error('Query failed.');
-
-$contact_orders = array();
-
-while ($row = mysqli_fetch_assoc($result)) {
-    $contact_orders[] = $row;
+if ($list_source === null) {
+    output_error(lang('Access denied.'));
 }
 
-require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_proofs.php');
-$proofs_waiting = pg_order_proofs_waiting(array_column($contact_orders, 'id'));
+$list_page = pg_list_table_page($list_source, array(), null);
 
-foreach ($contact_orders as $row) {
-    $order_id = (int) $row['id'];
-    $row['proof_waits'] = isset($proofs_waiting[$order_id]);
-    $status = (string) $row['status'];
-    $list_rows[] = array(
-        'id' => $order_id,
-        'cells' => array(
-            'order_number' => pg_list_cell('<a href="view_order.php?id=' . $order_id . '&amp;send_to=' . h(urlencode(REQUEST_URL)) . '" data-pg-open>' . h(((string) $row['order_number'] !== '') ? $row['order_number'] : '#' . $order_id) . '</a>'),
-            'total' => pg_list_cell(pg_order_list_amount_html($status, $row['total'], null, $row), 'align-middle text-nowrap', array('data-pg-sort-value' => (int) $row['total'])),
-            'status' => pg_list_cell(pg_order_list_status_html($row, $paid_at_column_exists), 'align-middle text-nowrap',
-                (isset($quick_edit['status']['options'][$status]) ? pg_list_edit_cell_attributes($quick_edit, 'status', $order_id, $status) : array()) + array('data-pg-sort-value' => $status)),
-            'order_date' => pg_list_cell_export(pg_list_cell(get_relative_time(array('timestamp' => $row['order_date'])), 'align-middle text-nowrap', array('data-pg-sort-value' => (int) $row['order_date'])), 'datetime', pg_list_export_time($row['order_date'])),
-        ),
-    );
+if ($list_page === false) {
+    output_error(lang('Query failed.'));
 }
-
-$list = pg_list_table_printed(array(
-    'list' => 'view_orders_for_contact',
-    'columns' => array(
-        'order_number' => array('heading' => lang('Order Number')),
-        'total' => array('heading' => lang('Total'), 'kind' => 'money'),
-        'status' => array('heading' => lang('Status'), 'kind' => 'badge', 'editable' => $quick_edit ? 'select' : false),
-        'order_date' => array('heading' => lang('Order Date'), 'kind' => 'date'),
-    ),
-    'levels' => $sort_levels,
-    'rows' => $list_rows,
-    'edit' => $quick_edit ? array('url' => 'view_orders.php', 'columns' => $quick_edit) : null,
-));
 
 echo
 pg_page_shell(
@@ -164,7 +112,7 @@ pg_page_shell(
             ' . pg_screen_toolbar(array(
                 'search' => array(pg_list_table_search_box('view_orders_for_contact'), pg_list_sort_menu('view_orders_for_contact.php', $sort_columns, $sort_levels, $sort_default, $sort_query)),
             )) . '
-            ' . pg_list_table_html($list['source'], $list['page'], lang('All Orders for Contact')) . '
+            ' . pg_list_table_html($list_source, $list_page, lang('All Orders for Contact')) . '
         </div>
     </div>
 </main>

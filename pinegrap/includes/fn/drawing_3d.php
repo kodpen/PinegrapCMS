@@ -139,7 +139,9 @@ function pg_drawing_3d_key(array $context = array())
  *             busy_until: too many wait; used_until {draft, final, long}: the
  *             day's number is used up; used_site: it is the site's share;
  * fault       the last call refused for its form, as logged; fault_at;
- *             refused: the last question for the status was, and how.
+ *             refused: the last question for the status was, and how;
+ * applications  what applications have drawn: until (when that day ends),
+ *             draft, final, long (drawing_3d_share.php).
  *
  * One kept for another key counts as none: it is told by a short sum of the
  * key, which the key cannot be read from. Pure.
@@ -172,6 +174,10 @@ function pg_drawing_3d_state_normalize($data, $key)
     foreach (array('fault', 'refused') as $name) {
         $fault = $data[$name] ?? null;
         $state[$name] = (is_string($fault) && (preg_match('/\A[0-9]{3}(?: [a-z][a-z0-9_]{0,63})?\z/', $fault) === 1)) ? $fault : '';
+    }
+
+    foreach (array('until', 'draft', 'final', 'long') as $name) {
+        $state['applications'][$name] = $number($data['applications'][$name] ?? 0);
     }
 
     foreach (array('draft', 'final', 'long') as $group) {
@@ -210,15 +216,42 @@ function pg_drawing_3d_state(array $context = array())
  */
 function pg_drawing_3d_state_set(array $values, array $context = array())
 {
-    $state = pg_drawing_3d_state($context);
-
-    foreach (array('used_until', 'used_site') as $name) {
-        if (isset($values[$name])) {
-            $values[$name] += $state[$name];
+    return pg_drawing_3d_state_change(function ($state) use ($values) {
+        foreach (array('used_until', 'used_site') as $name) {
+            if (isset($values[$name])) {
+                $values[$name] += $state[$name];
+            }
         }
+
+        return $values;
+    }, $context);
+}
+
+/**
+ * Changes the state as it stands now, one request after another, so that
+ * nothing counted meanwhile is lost.
+ *
+ * @param callable $change  the state => the values to write, none to leave it
+ * @param array    $context
+ * @return bool
+ */
+function pg_drawing_3d_state_change($change, array $context = array())
+{
+    $lock = @fopen(pg_drawing_3d_folder($context) . '/state.lock', 'c');
+
+    if ($lock) {
+        flock($lock, LOCK_EX);
     }
 
-    return pg_drawing_3d_keep('state.json', (string) json_encode($values + $state, JSON_PRETTY_PRINT) . "\n", $context);
+    $state = pg_drawing_3d_state($context);
+    $values = $change($state);
+    $kept = !$values || pg_drawing_3d_keep('state.json', (string) json_encode($values + $state, JSON_PRETTY_PRINT) . "\n", $context);
+
+    if ($lock) {
+        fclose($lock);
+    }
+
+    return $kept;
 }
 
 /**
@@ -296,7 +329,7 @@ function pg_drawing_3d_used_by(array $state, $group, $now)
  * What a person reads when the day's number is used up: the one place of the
  * sentence. Pure but for lang().
  *
- * @param string $by   licence or site
+ * @param string $by   licence, site or applications
  * @param string $time when it starts again, for people; '' where that is
  *                     said beside it or not known
  * @return string plain text
@@ -305,7 +338,9 @@ function pg_drawing_3d_used_text($by, $time = '')
 {
     $text = ($by === 'site')
         ? lang('This site\'s share of today\'s 3D drawings is used up.')
-        : lang('Today\'s 3D drawings of the licence are used up.');
+        : (($by === 'applications')
+            ? lang('The share of today\'s 3D drawings that applications may make is used up.')
+            : lang('Today\'s 3D drawings of the licence are used up.'));
 
     return $text . (($time === '') ? '' : ' ' . lang(array('string' => 'Starts again at {var:1}.', 'vars' => array($time))));
 }
@@ -483,7 +518,9 @@ function pg_drawing_3d_answer(array $answer, $now, $named = false, $file = false
  *                        force (asked whatever wait is kept)
  * @param array  $context (all optional) now; path (the folder of what is
  *                        kept); url (the API's base); version; key; mark;
- *                        demo; on (the site's switch); transport (function
+ *                        demo; on (the site's switch); applications (true:
+ *                        an order counts in their share of the day,
+ *                        drawing_3d_share.php); transport (function
  *                        ($method, $url, $options), pg_curl_run()'s answer);
  *                        sleep (function (seconds)); log (function (text))
  * @return array pg_drawing_3d_answer()'s with bytes (a file's), etag and cut
@@ -689,7 +726,7 @@ function pg_drawing_3d_daily(array $context = array())
     foreach (array('' => PG_DRAWING_3D_KEEP, 'things/' => 30 * PG_PROBLEM_REPORT_DAY, 'examples/' => 30 * PG_PROBLEM_REPORT_DAY) as $below => $keep) {
         foreach ((array) glob(pg_drawing_3d_folder($context) . '/' . $below . '*') as $path) {
             // The state and the catalogue stay.
-            if (is_file($path) && !in_array(basename($path), array('state.json', 'catalogue.json'), true) && (filemtime($path) < ($now - $keep))) {
+            if (is_file($path) && !in_array(basename($path), array('state.json', 'state.lock', 'catalogue.json'), true) && (filemtime($path) < ($now - $keep))) {
                 @unlink($path);
             }
         }
@@ -766,7 +803,18 @@ function pg_drawing_3d_order($kind, $scene, array $more = array(), $wait = 0, ar
         return array('id' => '', 'result' => 'refused', 'wait' => 0, 'body' => (object) array('state' => 'refused', 'reason' => 'The recipe is not a JSON object.'), 'fault' => '');
     }
 
-    return pg_drawing_3d_send((string) $kind, $body, $wait, false, $context);
+    $send = function () use ($kind, $body, $wait, $context) {
+        return pg_drawing_3d_send((string) $kind, $body, $wait, false, $context);
+    };
+
+    // An application's order counts in the applications' share of the day.
+    if (!empty($context['applications'])) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/drawing_3d_share.php');
+
+        return pg_drawing_3d_share_order(pg_drawing_3d_id($body), pg_drawing_3d_group($kind), $send, $context);
+    }
+
+    return $send();
 }
 
 /**
@@ -873,9 +921,14 @@ function pg_drawing_3d_read($id, $wait = 0, array $context = array())
 
     $kept = pg_drawing_3d_kept($id, $context);
     $wait = (($kept !== null) && (pg_drawing_3d_group($kept->kind) === 'long')) ? 0 : max(0, min(10, (int) $wait));
-    $read = pg_drawing_3d_call('GET', '/3d/drawings/' . $id . '?wait=' . $wait, array('named' => true, 'draws' => true, 'timeout' => $wait + 8), $context);
+    $read = pg_drawing_3d_settled($id, pg_drawing_3d_call('GET', '/3d/drawings/' . $id . '?wait=' . $wait, array('named' => true, 'draws' => true, 'timeout' => $wait + 8), $context), $wait, $context);
 
-    return pg_drawing_3d_settled($id, $read, $wait, $context);
+    if (!empty($kept->applications)) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/drawing_3d_share.php');
+        pg_drawing_3d_share_ended($kept, $read, $context);
+    }
+
+    return $read;
 }
 
 /**

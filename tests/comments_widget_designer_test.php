@@ -743,7 +743,7 @@ function test_comments_widget_designer_preview_wiring()
 	$panel = comments_widget_designer_test_source('includes/panel/designer.php');
 	$case = substr($panel, (int) strpos($panel, "case 'preview_widgets':"), 900);
 	pg_assert_contains("comment_settings", $case, 'the endpoint reads the comment settings');
-	pg_assert_contains('pg_designer_page_access(', $case, 'the endpoint checks the page');
+	pg_assert_contains('pg_designer_preview_page_access(', $case, 'the endpoint checks the page');
 	pg_assert_contains('pg_designer_preview_input(', $case, 'and decides what the Preview may use by the access');
 }
 

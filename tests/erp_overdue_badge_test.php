@@ -19,6 +19,8 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/clock_turn.php');
+
 function test_erp_overdue_badge_counts_what_is_still_owed()
 {
 	$sql = pg_erp_overdue_badge_sql('2026-11-29');
@@ -35,17 +37,19 @@ function test_erp_overdue_badge_counts_invoice_paid_by_a_later_settlement()
 {
 	$sql = pg_erp_overdue_badge_sql('2026-12-15');
 
-	pg_assert_contains("(i.status IN ('issued', 'partially_paid') OR EXISTS (SELECT 1 FROM erp_settlements s WHERE s.invoice_id = i.id AND s.doc_date > '2026-12-15')", $sql, 'paid only by a settlement dated later is still a candidate');
-	pg_assert_contains("i.grand_total - (SELECT COALESCE(SUM(s.amount), 0) FROM erp_settlements s WHERE s.invoice_id = i.id AND s.doc_date <= '2026-12-15') - ", $sql, 'less only what was paid by today');
+	pg_assert_contains("(i.status IN ('issued', 'partially_paid') OR EXISTS (SELECT 1 FROM erp_settlements e WHERE e.invoice_id = i.id AND e.doc_date > '2026-12-15')", $sql, 'paid only by a settlement dated later is still a candidate');
+	pg_assert_contains("i.grand_total - (SELECT COALESCE(SUM(e.amount), 0) FROM erp_settlements e WHERE e.invoice_id = i.id AND e.doc_date <= '2026-12-15') - ", $sql, 'less only what was paid by today');
 	pg_assert_same(false, strpos($sql, 'i.paid_total'), 'the stored total counts every settlement whatever its date');
 }
 
 function test_erp_overdue_badge_takes_only_a_date()
 {
-	$today = date('Y-m-d');
+	list($today, $sql) = pg_test_in_one(PG_TEST_ONE_DAY, function () {
+		return array(date('Y-m-d'), pg_erp_overdue_badge_sql("2026-11-29' OR '1'='1"));
+	});
 
-	pg_assert_contains("< '" . $today . "'", pg_erp_overdue_badge_sql("2026-11-29' OR '1'='1"), 'anything else reads as today');
-	pg_assert_same(false, strpos(pg_erp_overdue_badge_sql("2026-11-29' OR '1'='1"), "OR '1'"), 'nothing of it reaches the query');
+	pg_assert_contains("< '" . $today . "'", $sql, 'anything else reads as today');
+	pg_assert_same(false, strpos($sql, "OR '1'"), 'nothing of it reaches the query');
 }
 
 // The overdue amount reads the same rows as the count, in the base currency:
@@ -56,7 +60,7 @@ function test_erp_overdue_amount_sums_what_is_still_owed_in_base()
 	$sql = pg_erp_overdue_amount_sql('2026-12-15');
 
 	pg_assert_contains('SUM(ROUND(i.grand_total_base * (i.grand_total', $sql, 'a share of the booked base total');
-	pg_assert_contains("SUM(s.amount), 0) FROM erp_settlements s WHERE s.invoice_id = i.id AND s.doc_date <= '2026-12-15'", $sql, 'less what was paid by today');
+	pg_assert_contains("SUM(e.amount), 0) FROM erp_settlements e WHERE e.invoice_id = i.id AND e.doc_date <= '2026-12-15'", $sql, 'less what was paid by today');
 	pg_assert_contains("- COALESCE(ret.returned, 0)) / i.grand_total", $sql, 'less live returns');
 	pg_assert_contains(substr(pg_erp_overdue_badge_sql('2026-12-15'), strpos(pg_erp_overdue_badge_sql('2026-12-15'), 'WHERE')), $sql, 'over the rows the count counts');
 	pg_assert_same(false, strpos($sql, 'paid_total'), 'the stored total counts every settlement whatever its date');

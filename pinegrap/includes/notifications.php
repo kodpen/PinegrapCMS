@@ -75,11 +75,11 @@ function pg_notification_flow_kinds()
 }
 
 // The kinds of Workspace inbox line Data writes: a table was shared with one
-// (wtable_shared). Data answers with the Workspace off (pg_data_enabled()),
+// (wtable_shared) or got one as its new owner (wtable_taken). Data answers with the Workspace off (pg_data_enabled()),
 // so the bell shows them then too. Pure.
 function pg_notification_data_kinds()
 {
-	return array('wtable_shared');
+	return array('wtable_shared', 'wtable_taken');
 }
 
 // The kinds of Workspace inbox line incoming e-mail writes: a conversation

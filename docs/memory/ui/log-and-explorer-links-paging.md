@@ -13,16 +13,16 @@ module: list_table, not_found_log
 - The page holds one unbroken part of the listing, `state.drawnFrom` to `state.drawnTo`. Scrolling near an end adds 200 there. A jump (End, a typed letter, the name of a link just made) replaces the part with the one around its target, so End does not draw the listing.
 - A redraw of the same listing keeps the part and the scroll; another listing, search, order or view opens at its top.
 - The rubber band measures rows added while it is out (`marqueeGrown()`).
-- What all links have alike is sent once (`pg_explorer_rows_common()`, only when the request says `rows_common`): the answer is less than half as long.
+- The rows of a long listing are sent by column and put together by the screen (`explorer-long-list-answer.md`).
 
 ## What must new code in the File Manager keep?
 - An item's element is asked with `drawnElement(item)` (its name with `drawnNameElement()`), never with `querySelector()`: the item may not be in the page. What is selected or counted is read from `state`, never from `.explorer-item` elements.
 - The browser's own find (Ctrl+F) sees only the drawn part; the search box sees all.
 
 ## What are the figures?
-- Sandbox, 1440 px, before and after: 404 Log with 20,000 addresses 3.2 s and 0.5 s, 2.1 MB and 0.35 MB; Short Links with 3,200 2.1 s and 0.6 s, with 20,000 7.4 s and 1.2 s (18 MB and 7.7 MB); a folder with 5,000 files 1.5 s and 0.7 s; the Recycle Bin with 4,000 links as a list 4.4 s and 0.5 s.
+- Sandbox, 1440 px, before and after: 404 Log with 20,000 addresses 3.2 s and 0.5 s, 2.1 MB and 0.35 MB; Short Links with 3,200 2.1 s and 0.6 s, with 20,000 7.4 s and 1.2 s (18 MB and 7.7 MB, before the rows were sent by column); a folder with 5,000 files 1.5 s and 0.7 s; the Recycle Bin with 4,000 links as a list 4.4 s and 0.5 s.
 - Left: of the 1.2 s with 20,000 links most is the answer itself; reading it by the page would need the selection and every bulk action to work by condition.
 
 Tests: `tests/explorer_long_listing_test.php`, `tests/not_found_log_list_test.php`.
 
-Related: docs/memory/ui/list-table-driver.md, docs/memory/platform/not-found-log-screen.md
+Related: docs/memory/ui/explorer-long-list-answer.md, docs/memory/ui/list-table-driver.md, docs/memory/platform/not-found-log-screen.md

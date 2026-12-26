@@ -39,12 +39,14 @@ function ws_assist_record_tile($kind, $values)
         'memory_read' => array('bi-bookmark', ''),
         'record_read' => array('bi-journal-text', ''),
         'looked'      => array('bi-search', ''),
+        'made'        => array('bi-image', 'teal'),
         'skipped'     => array('bi-skip-forward', ''),
         'proposed'    => array('bi-pencil', 'amber'),
         'rule'        => array('bi-bookmark-check', ''),
         'edited'      => array('bi-pencil-square', 'amber'),
         'refused'     => array('bi-shield-x', 'rose'),
         'question'    => array('bi-question-lg', 'violet'),
+        'answered'    => array('bi-reply', ''),
         'waiting'     => array('bi-hourglass-split', ''),
         'queued'      => array('bi-hourglass', ''),
         'decided'     => array('bi-x-lg', ''),
@@ -170,6 +172,14 @@ function ws_assist_record_sentence($line, $context)
 
             return array('text' => lang('Looked up'), 'detail' => ws_assist_reading_detail($values, (string) (($context['names'] ?? array())[(int) ($values['by'] ?? 0)] ?? '')));
 
+        // A picture or a design (assist_making.php): its name stays with the
+        // card, which asks the reader's right on the file.
+        case 'made':
+            $detail[] = ((string) ($values['thing'] ?? '') === 'design') ? lang('Design') : lang('Picture');
+            $detail[] = (string) ($values['id'] ?? '');
+
+            return array('text' => $place . (empty($values['changed']) ? lang('Made') : lang('Made thing changed')), 'detail' => $detail);
+
         case 'skipped':
             return array('text' => $place . lang('Skipped'), 'detail' => array(lang('not changed since the last look')));
 
@@ -196,6 +206,17 @@ function ws_assist_record_sentence($line, $context)
 
         case 'refused':
             $action = (string) ($values['action'] ?? '');
+
+            // A making tool names no record (assist_making.php).
+            if (in_array((string) ($values['tool'] ?? ''), array('made_folder', 'find_photos', 'draw_picture', 'draw_canvas', 'read_canvas', 'edit_canvas'), true)) {
+                return array('text' => lang('Outside its permission'), 'detail' => array(
+                    ((string) $values['tool'] === 'made_folder')
+                        ? (((string) ($values['why'] ?? '') === 'public') ? lang('wanted to save a file in a folder any visitor may open') : lang('wanted to save a file where the person the flow runs for may not'))
+                        : lang('wanted to make a picture or a design'),
+                    lang('not done'),
+                ));
+            }
+
             // A reading that is no record is named by what it reads.
             if (isset($values['reading'])) {
                 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_reading.php');
@@ -218,6 +239,19 @@ function ws_assist_record_sentence($line, $context)
 
         case 'question':
             return array('text' => lang('Question asked'), 'detail' => array($title($values['record_type'] ?? '', $values['record_id'] ?? 0)));
+
+        case 'answered':
+            $name = (string) (($context['names'] ?? array())[(int) ($values['by'] ?? 0)] ?? '');
+            $detail[] = $title($values['record_type'] ?? '', $values['record_id'] ?? 0);
+
+            if ($name !== '') {
+                $detail[] = $name;
+            }
+
+            // An erasure of personal data takes the question away with the
+            // record's words (_pg_privacy_erase_apply_ws_assist_items()).
+            return array('text' => !empty($values['erased']) ? lang('Question closed by a personal data erasure')
+                : (!empty($values['leave']) ? lang('Question left') : lang('Question answered')), 'detail' => $detail);
 
         case 'queued':
             return array('text' => lang('Queued behind the job before it'), 'detail' => array());
@@ -625,7 +659,7 @@ function ws_assist_record_data($job, $items, $changes, $reader, $now)
         'job_id'   => (int) $job['id'],
         'state'    => $state,
         'outcome'  => (string) ($job['outcome'] ?? ''),
-        'pill'     => ws_assist_card_pill($state, (string) ($job['outcome'] ?? ''), $counts),
+        'pill'     => ws_assist_card_pill($state, (string) ($job['outcome'] ?? ''), $counts, (int) ($job['proposed'] ?? 1) === 0),
         'title'    => (string) ($reader['assistant'] ?? ''),
         'figures'  => array(
             array('key' => 'looked', 'label' => lang('looked at'), 'value' => $number((int) $counts['looked'] + (int) $counts['skipped'])),
@@ -861,7 +895,7 @@ function ws_assist_record_reader($viewer, $job, $edit)
             }
         }
 
-        if (in_array((string) $line['kind'], array('stopped', 'undone', 'approved', 'declined', 'edited', 'rule_added', 'looked'), true) && ((int) ($line['values']['by'] ?? 0) > 0)) {
+        if (in_array((string) $line['kind'], array('stopped', 'undone', 'approved', 'declined', 'edited', 'answered', 'rule_added', 'looked'), true) && ((int) ($line['values']['by'] ?? 0) > 0)) {
             $names[(int) $line['values']['by']] = ws_person_name((int) $line['values']['by']);
         }
     }

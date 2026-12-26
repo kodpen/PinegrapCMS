@@ -52,8 +52,8 @@ function test_erp_importer_overdue_total_reads_the_same_rule()
 	$sql = pg_erp_overdue_amount_sql('2026-12-15');
 
 	pg_assert_contains('i.grand_total_base * ', $sql);
-	pg_assert_contains("SUM(s.amount), 0) FROM erp_settlements s WHERE s.invoice_id = i.id AND s.doc_date <= '2026-12-15'", $sql, 'what is open in its own currency');
-	pg_assert_same(false, strpos($sql, 's.amount_base'), 'not the home figures of the payments');
+	pg_assert_contains("SUM(e.amount), 0) FROM erp_settlements e WHERE e.invoice_id = i.id AND e.doc_date <= '2026-12-15'", $sql, 'what is open in its own currency');
+	pg_assert_same(false, strpos($sql, '.amount_base'), 'not the home figures of the payments');
 }
 
 // The balance of an account is the ledger's: an invoice of a paid order leaves

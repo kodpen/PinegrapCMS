@@ -379,7 +379,9 @@ function ws_conversation_timeline_tools($viewer, $rows, $bodies = array(), $refs
 
         $canvases = function_exists('ws_canvas_message_states') ? ws_canvas_message_states($file_ids) : array();
 
-        if (!empty($html_ids) && function_exists('pg_file_versions_ready') && pg_file_versions_ready()) {
+        pg_picture_load();
+
+        if (!empty($html_ids) && pg_file_versions_ready()) {
             foreach ((array) db_values("SELECT DISTINCT file_id FROM file_versions WHERE format = 'html' AND file_id IN (" . implode(',', $html_ids) . ")") as $file_id) {
                 $pages[(int) $file_id] = true;
             }
@@ -600,11 +602,13 @@ function ws_conversation_timeline_file($row, $file, $canvas = null, $page = fals
         return ws_conversation_timeline_tool('voice', $recording ? lang('Voice message') : $name, ($duration_ms > 0) ? ws_conversation_timeline_duration($duration_ms) : '');
     }
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/office.php');
+
     return ws_conversation_timeline_tool('file', $name, function_exists('ws_note_media_size_label') ? ws_note_media_size_label((int) $file['size']) : '', '', array(
         'go'     => 'file',
         'url'    => $url,
         'fk'     => $kind,
-        'office' => function_exists('pg_office_preview_kind') && (pg_office_preview_kind($name) !== ''),
+        'office' => (pg_office_preview_kind($name) !== ''),
     ));
 }
 

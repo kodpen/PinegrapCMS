@@ -7,7 +7,7 @@ description: How a built-in flow template is added and tested (flow_templates.ph
 - The owner asked (2026-11-05) for ready flows people pick instead of building them box by box: a counter flow built from boxes alone was too hard to follow. Steps T1-T14 added fourteen of them (#7113, #7116, #7435, #7454, #7461, #7486, #7505).
 
 ## How is a template added?
-- An entry in `ws_flow_templates()` (`includes/workspace/flow_templates.php`) in the form `workspace-flows-template-format.md` gives, with the settings asked when it is used (`workspace-flows-template-setup.md`); every text through `php tools/tr_add.php`.
+- An entry in `ws_flow_templates()` (`includes/workspace/flow_templates.php`; a group in a file of its own, `flow_templates_ways.php`) in the form `workspace-flows-template-format.md` gives, with the settings asked when it is used (`workspace-flows-template-setup.md`); every text through `php tools/tr_add.php`.
 - An event template is built always; it is left out when the person may not wait for its event and listed dimmed when the site lacks it (`workspace-flows-template-unusable.md`). A template waits until every box and event it uses is on development.
 - A general mechanism only: a template is built from boxes and events that serve every scenario, never a box made for the one template.
 - A built-in template names no table or column of its own: it asks them in its setup (`form_rows`; `content_calendar` by roles, `workspace-flows-template-roles.md`), or does without (`goods_received` tells).
@@ -29,4 +29,5 @@ description: How a built-in flow template is added and tested (flow_templates.ph
 - content_review_due (a task for the person the event names): `workspace-flows-task-event-person.md`.
 - post_digest (Digest of new posts, a list's new records to a contact group): `workspace-flows-template-post-digest.md`.
 - The eight with the box "Complete with an assistant" (`assist_*`, group "Ready flows with an assistant"): `workspace-flows-assist-ready.md`.
+- win_back, product_launch, first_week, assistant_daily, return_two_ways, application_scored, shipment_problem, shift_open, before_event, credit_ending, after_course: `workspace-flows-template-two-ways.md`.
 - Saved on the site by people: `workspace-flows-template-saved.md`, `workspace-flows-template-table.md`; over the API: `workspace-flows-api-templates.md`.

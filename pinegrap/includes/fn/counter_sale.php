@@ -113,14 +113,15 @@ function pg_counter_sale_payment_recorded()
  */
 function pg_counter_sale_received_sql($tied = false)
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/erp_settled.php');
+
     if ($tied) {
         return '(CASE WHEN orders.erp_invoice_id > 0 THEN ' . pg_counter_sale_received_sql() . ' ELSE COALESCE(' . pg_order_cancel_received_sql() . ', 0) END)';
     }
 
-    return "(SELECT COALESCE(SUM(settled.amount), 0) FROM erp_settlements AS settled"
-        . " INNER JOIN erp_account_transactions AS entry ON entry.id = settled.account_txn_id AND entry.doc_type IN ('collection', 'cash_rounding')"
-        . " WHERE settled.invoice_id = orders.erp_invoice_id AND orders.erp_invoice_id > 0"
-        . " AND NOT EXISTS (SELECT 1 FROM erp_cash_transactions AS undone WHERE undone.doc_type = 'cancel' AND undone.doc_id = entry.doc_id))";
+    return pg_erp_settled_sql("e.invoice_id = orders.erp_invoice_id AND orders.erp_invoice_id > 0"
+        . " AND EXISTS (SELECT 1 FROM erp_account_transactions AS entry WHERE entry.id = e.account_txn_id AND entry.doc_type IN ('collection', 'cash_rounding')"
+        . " AND NOT EXISTS (SELECT 1 FROM erp_cash_transactions AS undone WHERE undone.doc_type = 'cancel' AND undone.doc_id = entry.doc_id))");
 }
 
 /**

@@ -26,6 +26,7 @@ if (!defined('PG_ERP_ENTRY')) {
     exit;
 }
 
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/erp_settled.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/erp/home_figures.php');
 
 /**
@@ -171,6 +172,7 @@ function erp_fx_same_figure_invoices()
                 WHERE c.doc_type = 'cancel' AND c.doc_id = t.doc_id LIMIT 1) AS reversal_id
         FROM erp_invoices i
         INNER JOIN erp_settlements s ON s.invoice_id = i.id AND s.amount = s.amount_base
+            AND " . pg_erp_settled_sql('e.invoice_id = s.invoice_id AND e.account_txn_id = s.account_txn_id') . " <> 0
         INNER JOIN erp_account_transactions t ON t.id = s.account_txn_id
         WHERE i.currency NOT IN ('" . $base . "', '')
           AND i.exchange_rate <> 1
@@ -647,8 +649,8 @@ function erp_fx_invoice_difference($invoice_id)
 {
     $invoice_id = (int) $invoice_id;
 
-    $collected = db_item("SELECT COALESCE(SUM(amount), 0) AS amount, COALESCE(SUM(amount_base), 0) AS base FROM erp_settlements
-        WHERE invoice_id = '" . $invoice_id . "'");
+    $collected = db_item("SELECT " . pg_erp_settled_sql("e.invoice_id = '" . $invoice_id . "'") . " AS amount, "
+        . pg_erp_settled_sql("e.invoice_id = '" . $invoice_id . "'", '', 'amount_base') . " AS base");
 
     $returned = db_item("SELECT COALESCE(SUM(grand_total), 0) AS amount, COALESCE(SUM(grand_total_base), 0) AS base FROM erp_invoices
         WHERE parent_invoice_id = '" . $invoice_id . "'
@@ -661,10 +663,9 @@ function erp_fx_invoice_difference($invoice_id)
         return false;
     }
 
-    if ((erp_home_unit() > 1) && ((int) db_value("SELECT COUNT(*) FROM erp_settlements s
+    if ((erp_home_unit() > 1) && ((int) db_value("SELECT COUNT(*) FROM " . pg_erp_settlements_sql("e.invoice_id = '" . $invoice_id . "'") . " s
         JOIN erp_account_transactions t ON t.id = s.account_txn_id
-        WHERE s.invoice_id = '" . $invoice_id . "'
-          AND ABS(t.exchange_rate - " . erp_rate_text($document['exchange_rate']) . ") >= 0.00000001") === 0)) {
+        WHERE ABS(t.exchange_rate - " . erp_rate_text($document['exchange_rate']) . ") >= 0.00000001") === 0)) {
         return 0;
     }
 
@@ -754,9 +755,8 @@ function erp_fx_invoice_settled_day($invoice_id)
     $invoice_id = (int) $invoice_id;
 
     $invoice = db_item("SELECT issue_date, grand_total FROM erp_invoices WHERE id = '" . $invoice_id . "' LIMIT 1");
-    $moves = db_items("SELECT COALESCE(t.doc_date, s.doc_date) AS doc_date, s.amount AS amount FROM erp_settlements s
+    $moves = db_items("SELECT COALESCE(t.doc_date, s.doc_date) AS doc_date, s.amount AS amount FROM " . pg_erp_settlements_sql("e.invoice_id = '" . $invoice_id . "'") . " s
         LEFT JOIN erp_account_transactions t ON t.id = s.account_txn_id
-        WHERE s.invoice_id = '" . $invoice_id . "'
         UNION ALL
         SELECT r.issue_date, r.grand_total FROM erp_invoices r
         WHERE r.parent_invoice_id = '" . $invoice_id . "' AND r.doc_type = 'return' AND r.status <> 'cancelled'");
@@ -875,10 +875,9 @@ function erp_fx_post_difference($invoice, $created_by = 0, $not_before = '')
     // An invoice once closed with the same number of another currency is short
     // of real money, not of a rate difference: posting the gap as one would
     // write that money off.
-    if ((int) db_value("SELECT COUNT(*) FROM erp_settlements s
+    if ((int) db_value("SELECT COUNT(*) FROM " . pg_erp_settlements_sql("e.invoice_id = '" . $invoice_id . "'") . " s
         JOIN erp_account_transactions t ON t.id = s.account_txn_id
-        WHERE s.invoice_id = '" . $invoice_id . "'
-          AND t.currency <> '" . escape(strtoupper(trim((string) $booked['currency']))) . "'") > 0) {
+        WHERE t.currency <> '" . escape(strtoupper(trim((string) $booked['currency']))) . "'") > 0) {
         return true;
     }
 
@@ -1206,7 +1205,7 @@ function erp_fx_square_covers($invoice_id, $account_id)
     $last = max(
         (int) db_value("SELECT MAX(id) FROM erp_account_transactions
             WHERE doc_type = 'invoice' AND doc_id = '" . $invoice_id . "' AND account_id = '" . $account_id . "'"),
-        (int) db_value("SELECT MAX(account_txn_id) FROM erp_settlements WHERE invoice_id = '" . $invoice_id . "'"),
+        (int) db_value("SELECT MAX(s.account_txn_id) FROM " . pg_erp_settlements_sql("e.invoice_id = '" . $invoice_id . "'") . " s"),
         (int) db_value("SELECT MAX(t.id) FROM erp_invoices r
             JOIN erp_account_transactions t ON t.doc_type = 'return' AND t.doc_id = r.id
             WHERE r.parent_invoice_id = '" . $invoice_id . "' AND r.doc_type = 'return' AND r.status <> 'cancelled'")

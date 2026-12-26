@@ -20,6 +20,7 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/clock_turn.php');
 require_once(__DIR__ . '/helpers/source_reader.php');
 
 // Draws rows in a fresh PHP, for the gateway, the payment method and the date
@@ -175,7 +176,11 @@ function test_order_form_schedule_open_prints_the_same()
 		'a shop in Turkey'               => array('language' => 'tr'),
 		'a right-to-left site'           => array('language' => 'ar'),
 	);
-	foreach ((array) of_schedule_test_run($shops, of_schedule_test_rows()) as $shop => $rows) {
+	// The start date a row opens with is counted from the moment it is drawn.
+	$answers = pg_test_in_one(PG_TEST_ONE_DAY, function () use ($shops) {
+		return of_schedule_test_run($shops, of_schedule_test_rows());
+	});
+	foreach ((array) $answers as $shop => $rows) {
 		foreach ($rows as $name => $html) {
 			pg_assert_same(of_schedule_test_shape($html[0]), of_schedule_test_shape($html[1]), $shop . ': ' . $name);
 		}
@@ -198,10 +203,12 @@ function test_order_form_schedule_open_prints_the_same()
 
 function test_order_form_schedule_open_writes_the_date_in_the_sites_order()
 {
-	$day = time() + 86400 * 3;
 	$formats = array('month_day' => 'n/j/Y', 'day_month' => 'j/n/Y');
 	$shops = array('month_day' => array('dates' => 'month_day'), 'day_month' => array('dates' => 'day_month'));
-	foreach ((array) of_schedule_test_run($shops, 'return array($draw(of_schedule_test_product(2)));') as $order => $html) {
+	list($day, $answers) = pg_test_in_one(PG_TEST_ONE_DAY, function () use ($shops) {
+		return array(time() + 86400 * 3, of_schedule_test_run($shops, 'return array($draw(of_schedule_test_product(2)));'));
+	});
+	foreach ((array) $answers as $order => $html) {
 		$format = $formats[$order];
 		pg_assert_contains('value="' . gmdate($format, $day) . '"', $html[0], $order);
 		pg_assert_true(preg_match('/<input[^>]*id="recurring_start_date_2[^>]*data-pg-date/', $html[0]) === 1, 'on the date control');

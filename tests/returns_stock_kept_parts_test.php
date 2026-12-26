@@ -103,7 +103,7 @@ function test_returns_stock_kept_in_words()
 
 function test_returns_stock_kept_in_words_of_a_shop_that_keeps_no_move_per_part()
 {
-	$line = array('state' => 'final', 'fit_quantity' => 1) + returns_stock_kept_test_lines()[51];
+	$line = array('state' => 'final', 'fit_quantity' => 1, 'said' => true) + returns_stock_kept_test_lines()[51];
 	$sets = lang(array('string' => '{var:1} of {var:2} sets complete and for sale', 'vars' => array(1, 2)));
 
 	pg_assert_same($sets, pg_return_stock_line_text($line), 'read back: nothing names the part');

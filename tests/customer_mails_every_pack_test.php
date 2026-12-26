@@ -31,6 +31,7 @@ function customer_mails_every_pack_builders()
 		'includes/fn/form_account_mails.php'       => array('pg_form_account_known_mail', 'pg_form_account_paid_mail'),
 		'includes/fn/order_paid_mail.php'          => array('pg_order_paid_mail_body', 'pg_order_paid_mail_send'),
 		'includes/fn/membership_activation.php'    => array('pg_membership_activation_mail', 'pg_membership_activation_confirmed_mail'),
+		'includes/fn/email_confirmation.php'       => array('pg_email_confirmation_tried_text', 'pg_sign_up_sent_message', 'pg_sign_up_text'),
 		'includes/fn/calendar_event_notice.php'    => array('pg_calendar_event_notice_mail', 'pg_calendar_event_notice_mail_end', 'pg_calendar_event_notice_mail_day'),
 		'includes/fn/calendar_event_text.php'      => array('pg_calendar_event_text_day'),
 		'includes/fn/calendar_event_back.php'      => array('pg_calendar_event_back_mail'),
@@ -39,6 +40,8 @@ function customer_mails_every_pack_builders()
 		'includes/fn/legal_documents.php'          => array('pg_legal_document_preorder_text'),
 		'includes/fn/privacy_requests.php'         => array('pg_privacy_request_answer_text'),
 		'includes/fn/returns.php'                  => array('pg_return_address_text', 'pg_return_refund_mail_body', 'pg_return_send_refund_mail'),
+		'includes/workspace/flow_templates_ways.php' => array('ws_flow_ways_winback_words', 'ws_flow_ways_return_words', 'ws_flow_ways_application_words',
+			'ws_flow_ways_event_words', 'ws_flow_ways_credit_words', 'ws_flow_ways_course_words'),
 		'includes/erp/quotes.php'                  => array('erp_quote_mail_text'),
 		'includes/erp/notify.php'                  => array('erp_overdue_customer_mail_html'),
 	);

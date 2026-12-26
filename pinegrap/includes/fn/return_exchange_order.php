@@ -257,6 +257,10 @@ function pg_return_exchange_order_read($return, $now)
         }
     }
 
+    // A refund nobody knows the end of may have sent this money already.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_refund_attempts.php');
+    $held = pg_refund_attempt_open($order_id);
+
     return array(
         'first'   => $first,
         'plan'    => $plan,
@@ -271,7 +275,7 @@ function pg_return_exchange_order_read($return, $now)
         'earlier' => pg_return_refunded_quantities($order_id, (int) $return['id']),
         'worth'   => max(0, min((int) $plan['rest'], (int) $plan['credit_remaining'])),
         'charged' => pg_return_exchange_delivery_charged(),
-        'refusal' => pg_return_exchange_order_refusal($return, $plan, $lines, pg_base_move_waits()),
+        'refusal' => ($held !== null) ? pg_refund_attempt_held_text($plan['order'], $held) : pg_return_exchange_order_refusal($return, $plan, $lines, pg_base_move_waits()),
     );
 }
 

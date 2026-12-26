@@ -31,7 +31,7 @@ require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_receipt_notes.php');
  * @param bool  $just_completed this session has just placed the order
  * @param bool  $is_mail        the order's own receipt e-mail is drawn
  * @return array account_email, account_url, account_mine (bool),
- *               account_link_mailed (bool), waiting,
+ *               account_link_mailed (bool), account_told, waiting,
  *               no_renewal, members (order item id => HTML), contents
  *               (pg_bundle_order_contents()), bookings and events (order
  *               item id => plain text), return_url, messages (the products'
@@ -52,6 +52,9 @@ function pg_order_view_told(array $order, $just_completed, $is_mail)
         $told['account_url'] = pg_order_new_account_link();
         $told['account_link_mailed'] = pg_order_new_account_link_mailed();
     }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/account_opening.php');
+    $told['account_told'] = ($just_completed || $is_mail) ? pg_account_opening_order_told() : '';
 
     // That an order is cancelled its status already says.
     if ((string) $order['status'] !== 'cancelled') {
@@ -270,6 +273,8 @@ function pg_order_view_told_html(array $told, $tree_json)
         $lines[] = pg_order_view_told_account_html($told);
     } elseif (!empty($told['account_link_mailed'])) {
         $lines[] = h(pg_form_account_no_link_text(true));
+    } elseif (($told['account_told'] ?? '') !== '') {
+        $lines[] = h($told['account_told']);
     }
 
     if (!empty($told['contents']) && !$placed(array('__item_contents'))) {

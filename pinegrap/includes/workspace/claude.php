@@ -2301,10 +2301,15 @@ Work through the queue:
           1%), gives_tickets, access_when_paid (the membership days and folder
           access it sells open when the order is paid, on for a new product),
           proof_required (an order of it waits for an approved proof),
+          withdrawal_exempt (why the buyer has no right of withdrawal, a code
+          such as made_to_order; "" is that they have it),
           primary_weight_points, secondary_weight_points,
           container_required, preparation_time (days), selection_type
           (checkbox, quantity, donation or autoselect), default_quantity and
-          tax_class (standard, reduced or zero). Its sale settings too, a new
+          tax_class (standard, reduced or zero), on_behalf (a fee or duty the
+          store pays for its customer and passes on without earning on it;
+          the product is then set to no tax).
+          Its sale settings too, a new
           product's as well, by the names PATCH /products/{id}/sale-settings
           takes (an id 0 is none): recurring, start_days (days before the first
           payment, a free trial), number_of_payments, payment_period,
@@ -2337,7 +2342,8 @@ Work through the queue:
           name and is not on sale unless enabled is true. A deleted one goes to the
           Recycle Bin.
         stock (update): quantity (the new count)
-        order (update, ship): status (incomplete|complete|exported|cancelled), notes,
+        order (update, ship): status (incomplete|complete|exported|cancelled), notes
+          (the buyer's), staff_note (the staff's own, never the buyer's),
           cancellation_reason (with cancelled only), cancel_booking (with
           cancelled only: whether the booking whose deposit the order is goes
           with it; true when left out), po_number, custom_field_1,
@@ -2363,17 +2369,23 @@ Work through the queue:
           state, postcode, country_code (two letters), currency (three letters),
           tax_number, tax_office, payment_days, credit_limit (minor units),
           invoice_email, invoice_mail, overdue_notify_days, overdue_notify_customer,
-          status (active|passive), notes. A new one also takes kind
-          (customer|supplier|both) and is_person, and needs title.
+          status (active|passive), notes, contact_id (a list of the one contact
+          it stands for), discount_rate (0-100, such as 12.5),
+          price_account_id (a list of the one account whose prices it uses);
+          an empty list clears either. A new one also takes kind
+          (customer|supplier|both) and is_person, and needs title or
+          contact_id, whose card fills what is left out. A contact has one
+          account.
         erp_quote (create, invoice): a sales quote, never a cart quote. account_id (a list
           of one active current account, not a supplier alone), issue_date and
           valid_until (YYYY-MM-DD; today and 30 days later when left out),
           currency (three letters; the store's when left out), notes, lines (a
           list of objects as POST /erp/quotes takes them: product_id,
           description, quantity, unit, unit_price in minor units, discount_rate,
-          tax_rate, tax2_rate, withholding_code, withholding_rate; a line with a
-          product_id takes the product's name and VAT rate where they are left
-          out, any other line needs description and tax_rate). Needs account_id
+          tax_rate, tax2_rate, withholding_code, withholding_rate, on_behalf
+          (true: paid on the customer's behalf and passed on, without tax); a
+          line with a product_id takes the product's name, VAT rate and
+          on_behalf where they are left out, any other line needs description and tax_rate). Needs account_id
           and lines; numbered when applied. invoice takes the id of an open,
           expired or accepted quote and no fields: applied, it becomes an
           invoice draft dated today at the prices quoted; an invoiced, rejected

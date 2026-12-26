@@ -414,7 +414,7 @@ function test_image_draw_plan_items()
 		array('type' => 'ellipse', 'x' => 1, 'y' => 1, 'w' => 10, 'h' => 10, 'opacity' => 0),
 		array('type' => 'text', 'text' => 'Şekil', 'font' => 'g:Roboto', 'weight' => 700, 'size' => 20, 'color' => '#000000', 'x' => 1, 'y' => 1, 'w' => 1, 'h' => 1),
 		array('type' => 'glyph', 'set' => 'bi', 'code' => 62087, 'color' => '#00ff00', 'x' => 30, 'y' => 10, 'w' => 40, 'h' => 40),
-		array('type' => 'image', 'src' => '/f/a.png', 'fileId' => 4, 'fileName' => 'a.png', 'x' => 0, 'y' => 0, 'w' => 10, 'h' => 10)));
+		array('type' => 'image', 'src' => '/f/a.png', 'fileId' => 4, 'fileName' => 'a.png', 'credit' => array('source' => 'openverse', 'creator' => 'Ann'), 'x' => 0, 'y' => 0, 'w' => 10, 'h' => 10)));
 	$asked = array();
 	$plan = pg_image_draw_plan(json_decode(json_encode($doc)), image_draw_test_can(), function ($src) use (&$asked) {
 		$asked[] = $src;
@@ -422,7 +422,7 @@ function test_image_draw_plan_items()
 		return PG_FUNCTIONS_DIR . '/assets/images/icon_notice.png';
 	});
 
-	pg_assert_same('', $plan['error'], 'drawn, objects read as arrays');
+	pg_assert_same('', $plan['error'], 'drawn, objects read as arrays, a photo with its credit too');
 	pg_assert_same('#ffffff', $plan['background'], 'the background');
 	pg_assert_same(array('rect', 'text', 'glyph', 'image'), array_column($plan['items'], 'kind'), 'hidden and clear layers are left out');
 	pg_assert_same(array('/f/a.png'), $asked, 'the picture is asked for by its address only');

@@ -882,24 +882,25 @@ function pg_shipment_prune_ids($rows, $numbers, $shown)
 }
 
 /**
- * An address's goods arrived: its parcels are marked delivered, and the first
- * time that happens order.delivered is announced and the order_delivered
- * automatic e-mail starts.
+ * An address's goods arrived: its parcels are marked delivered, and once
+ * nothing of the address is waited for any more order.delivered is announced
+ * and the order_delivered automatic e-mail starts.
  *
- * Once per address. The rows are the record: the call that stamps parcels
- * none of which had arrived before is the one that announces, so the order
- * screen saved again, a marketplace that re-sends a delivered package on
- * every poll and two of those at the same moment all end in one event. A
- * parcel added after the address was delivered is stamped without a second
- * announcement, and a parcel's first arrival time is never moved.
+ * Once per address: ship_tos.delivered_told_at keeps the time its last goods
+ * arrived, and the write that sets it announces (pg_delivery_told_settle()).
+ * So the order screen saved again, a marketplace that re-sends a delivered
+ * package on every poll and two of those at the same moment all end in one
+ * event. A first part announces nothing, a parcel sent after the address was
+ * announced is stamped in silence, and a parcel's first arrival time is never
+ * moved.
  *
- * A parcel sent long after the goods (pg_shipment_later_ids(): a repaired
- * piece going back) arrives alone: the goods' own parcels keep that nobody
- * recorded their arrival, and nothing is announced, since the order was
- * delivered in its day.
+ * On an address not announced, a parcel sent long after the goods
+ * (pg_shipment_later_ids(): a repaired piece going back) arrives alone: the
+ * goods' own parcels keep that nobody recorded their arrival, and nothing is
+ * announced, since the order was delivered in its day.
  *
- * An address with no parcel number (sent without tracking) has no row to keep
- * the record on; there the caller's own guard decides ($opts['first']: the
+ * An address with no parcel number (sent without tracking) has no row to say
+ * that something arrived; there the caller does ($opts['first']: the
  * delivery date it has just written was not there before).
  *
  * @param int   $ship_to_id
@@ -927,6 +928,73 @@ function pg_shipment_delivered($ship_to_id, $time, $opts = array())
         return false;
     }
 
+    $order_id = (int) db_value(
+        "SELECT ship_tos.order_id
+        FROM ship_tos
+        INNER JOIN orders ON orders.id = ship_tos.order_id
+        WHERE ship_tos.id = '" . $ship_to_id . "'");
+
+    if ($order_id <= 0) {
+        return false;
+    }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/delivery_told.php');
+
+    $kept = pg_delivery_told_ready();
+    $announce = !empty($opts['first']);
+    $parcels = pg_delivery_told_parcels($ship_to_id);
+
+    if ($parcels) {
+        $later = (pg_delivery_told($ship_to_id) > 0) ? array() : pg_shipment_later_ids($parcels);
+
+        db("UPDATE shipping_tracking_numbers
+            SET
+                status = 'delivered',
+                status_at = '" . $now . "',
+                delivered_at = '" . $time . "'
+            WHERE
+                (ship_to_id = '" . $ship_to_id . "')
+                AND (TRIM(number) != '')
+                AND (delivered_at = 0)"
+                . (((int) $opts['parcel'] > 0)
+                    ? " AND (id = '" . (int) $opts['parcel'] . "')"
+                    : ($later ? " AND (id IN (" . implode(',', $later) . "))" : '')));
+
+        $changed = (mysqli_affected_rows(db::$con) > 0);
+
+        // Before the upgrade adds the column the rows are the record: the
+        // call that stamps the first arrival announces.
+        $announce = !$later && ($kept ? ($announce || $changed) : ($changed && (pg_delivery_told_time($parcels) === 0)));
+    }
+
+    if (!$announce) {
+        return false;
+    }
+
+    // A carrier speaks for its parcel, whose row holds the time; a date typed
+    // for the address speaks for goods without a number too.
+    if ($kept) {
+        return pg_delivery_told_settle($order_id, $ship_to_id, (((int) $opts['parcel'] > 0) && empty($opts['first'])) ? 0 : $time, !empty($opts['notify']));
+    }
+
+    pg_shipment_delivered_announce($ship_to_id, $time, !empty($opts['notify']));
+
+    return true;
+}
+
+/**
+ * Tells of an address's delivery: the order.delivered event, and with
+ * $notify the customer's e-mail, text message, WhatsApp message and
+ * notification. Called once per address, by the write that recorded it.
+ *
+ * @param int  $ship_to_id
+ * @param int  $time   unix time the last goods arrived
+ * @param bool $notify
+ * @return void
+ */
+function pg_shipment_delivered_announce($ship_to_id, $time, $notify)
+{
+    $ship_to_id = (int) $ship_to_id;
     $recipient = db_item(
         "SELECT
             ship_tos.id,
@@ -939,48 +1007,7 @@ function pg_shipment_delivered($ship_to_id, $time, $opts = array())
         WHERE ship_tos.id = '" . $ship_to_id . "'");
 
     if (!$recipient) {
-        return false;
-    }
-
-    $announce = !empty($opts['first']);
-
-    if (pg_shipment_rows_ready()) {
-
-        $parcels = db_item(
-            "SELECT
-                COUNT(*) AS parcels,
-                COALESCE(SUM(delivered_at > 0), 0) AS delivered
-            FROM shipping_tracking_numbers
-            WHERE (ship_to_id = '" . $ship_to_id . "') AND (TRIM(number) != '')");
-
-        if ((int) $parcels['parcels'] > 0) {
-
-            require_once(PG_FUNCTIONS_DIR . '/includes/fn/shipment_later.php');
-            $later = pg_shipment_later_ids(pg_shipment_later_parcels($ship_to_id));
-
-            db("UPDATE shipping_tracking_numbers
-                SET
-                    status = 'delivered',
-                    status_at = '" . $now . "',
-                    delivered_at = '" . $time . "'
-                WHERE
-                    (ship_to_id = '" . $ship_to_id . "')
-                    AND (TRIM(number) != '')
-                    AND (delivered_at = 0)"
-                    . (((int) $opts['parcel'] > 0)
-                        ? " AND (id = '" . (int) $opts['parcel'] . "')"
-                        : ($later ? " AND (id IN (" . implode(',', $later) . "))" : '')));
-
-            // Of two calls that both read "nothing arrived yet", only the one
-            // whose update changed the rows gets here with a count.
-            $announce = (mysqli_affected_rows(db::$con) > 0) && ((int) $parcels['delivered'] === 0) && !$later;
-
-        }
-
-    }
-
-    if (!$announce) {
-        return false;
+        return;
     }
 
     // The day the goods arrived. The address's delivery_date is not read:
@@ -994,9 +1021,9 @@ function pg_shipment_delivered($ship_to_id, $time, $opts = array())
         'ship_to_id'    => $ship_to_id,
         'delivery_date' => $day,
         'parcels'       => pg_shipment_api_parcels($ship_to_id),
-    ) + pg_shipment_event_values(pg_shipment_mail_fields(array($ship_to_id))), array('kept' => empty($opts['notify']) ? array('untold' => 1) : array()));
+    ) + pg_shipment_event_values(pg_shipment_mail_fields(array($ship_to_id))), array('kept' => !$notify ? array('untold' => 1) : array()));
 
-    if (!empty($opts['notify'])) {
+    if ($notify) {
 
         create_auto_email_campaigns(array(
             'action'        => 'order_delivered',
@@ -1025,8 +1052,6 @@ function pg_shipment_delivered($ship_to_id, $time, $opts = array())
         pg_site_push_order_moment((int) $recipient['order_id'], $ship_to_id, 'delivered');
 
     }
-
-    return true;
 }
 
 /**
@@ -2821,7 +2846,8 @@ function pg_shipping_postcode_province_text($province)
  *                          unix ints, 0 when unknown, status, and left,
  *                          pg_shipment_left_shop(); absent: true), lines
  *                          (rows with quantity, shipped_quantity,
- *                          show_shipped_quantity), name (the recipient's)
+ *                          show_shipped_quantity), name (the recipient's),
+ *                          told (pg_delivery_told(), absent: 0)
  * @return array shipped => {ts, estimate}, delivered => {ts, estimate,
  *               arrived, parcels} (how many of the order's parcels arrived);
  *               ts 0 is no step; returned => a list of {ts, name}, one for
@@ -2904,7 +2930,7 @@ function pg_shipment_timeline_steps($addresses)
         }
     }
 
-    $delivered = ($arrived > 0) && !$held_back;
+    $delivered = (($arrived > 0) || ($delivered_last > 0)) && !$held_back;
 
     if (!empty($returned) && !$others) {
         $delivered_estimate = 0;
@@ -2975,6 +3001,17 @@ function pg_shipment_address_progress($address)
 
     if (pg_shipment_parcels_returned($parcels)) {
         $held_back = false;
+    }
+
+    // Announced as delivered: a parcel sent since is not waited for.
+    if ((int) ($address['told'] ?? 0) > 0) {
+        return array(
+            'shipped'   => true,
+            'arrived'   => $arrived,
+            'last'      => (int) $address['told'],
+            'held_back' => false,
+            'waits'     => false,
+        );
     }
 
     return array(

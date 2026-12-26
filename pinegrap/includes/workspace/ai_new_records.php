@@ -442,7 +442,7 @@ function ws_ai_new_once($proposals)
 /**
  * Whether an answer's proposals are settled here: not a flow's job, which
  * keeps its own limits and card, nor a request that proposes nothing here (the
- * daily digest, an MCP server's alias).
+ * daily digest, an MCP server's alias), nor a test's, whose records are made up.
  *
  * @param array $row the request
  * @return bool
@@ -450,7 +450,7 @@ function ws_ai_new_once($proposals)
 function ws_ai_new_settles($row)
 {
     return ((int) ($row['assist_job_id'] ?? 0) === 0) && ((int) ($row['mcp_server_id'] ?? 0) === 0)
-        && !ws_digest_ai_is_request($row);
+        && !ws_digest_ai_is_request($row) && !ws_ai_test_site($row);
 }
 
 /**

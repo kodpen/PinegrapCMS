@@ -318,14 +318,14 @@ function pg_install_ui_upgrade($args, $hidden)
 }
 
 // The upgrade's success block, with {from}, {to} and {count} filled in by
-// the page's script.
-function pg_install_ui_upgrade_done()
+// the page's script; with steps left undone ($undone) what they lack instead.
+function pg_install_ui_upgrade_done($undone = array())
 {
     return '<div class="pg-install-result">'
-        . '<div class="pg-result" role="status">'
+        . ($undone ? pg_install_ui_undone($undone) : '<div class="pg-result" role="status">'
         . '<span class="pg-icon-tile pg-icon-tile-lg pg-tone-teal" aria-hidden="true"><i class="bi bi-check-lg"></i></span>'
         . '<div><span class="pg-result-title">' . h(lang('The upgrade is complete')) . '</span><span class="pg-result-line">{from} → {to} · {count}</span></div>'
-        . '</div>'
+        . '</div>')
         . pg_install_ui_result_actions(
             '<a class="pg-button pg-button-fill" href="' . h(OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/') . '"><i class="bi bi-arrow-right" aria-hidden="true"></i>' . h(lang('Control Panel')) . '</a>',
             '<a class="pg-button pg-button-quiet" href="' . h(OUTPUT_PATH) . '" target="_blank"><i class="bi bi-eye" aria-hidden="true"></i>' . h(lang('View Site')) . '</a>'
@@ -354,11 +354,15 @@ function pg_install_ui_page($version, $content)
 
 // The upgrade's end on a page of its own (a form posted without the
 // page's script): what was upgraded and the way to the control panel.
-function pg_install_ui_upgraded($from, $to)
+function pg_install_ui_upgraded($from, $to, $undone = array())
 {
     $foot = '<div class="pg-install-foot"><span></span>'
         . '<a class="pg-button pg-button-fill" href="../">' . h(lang('Continue')) . '<i class="bi bi-arrow-right" aria-hidden="true"></i></a>'
         . '</div>';
+
+    if ($undone) {
+        return pg_install_ui_state('pg_upgrade_done', pg_install_end_title('', $undone), $from . ' → ' . $to, pg_install_ui_undone($undone), $foot);
+    }
 
     return pg_install_ui_state('pg_upgrade_done', lang('The upgrade is complete'), lang(array('string' => 'Congratulations, the software has been upgraded successfully from version {var:1} to {var:2}.', 'vars' => array($from, $to))), '', $foot);
 }

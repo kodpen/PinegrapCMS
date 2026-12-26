@@ -162,7 +162,7 @@ function ws_quick_edit_short_list($type)
     $lists = array(
         'product'        => array('short_description', 'price', 'enabled', WS_QUICK_EDIT_STOCK_FIELD, 'minimum_quantity', 'maximum_quantity', 'brand', 'keywords'),
         'product_group'  => array('name', 'enabled', 'title'),
-        'order'          => array('status', 'cancellation_reason', 'cancel_booking', 'notes', 'tracking_numbers'),
+        'order'          => array('status', 'cancellation_reason', 'cancel_booking', 'notes', 'staff_note', 'tracking_numbers'),
         'contact'        => array('first_name', 'last_name', 'company', 'email', 'phone'),
         'erp_account'    => array('title', 'email', 'phone', 'payment_days', 'credit_limit', 'status'),
         'offer'          => array('status', 'start_date', 'end_date', 'description'),
@@ -293,7 +293,7 @@ function ws_quick_edit_fields($viewer, $type, $id)
     $record = $check['record'];
     $fields = array();
 
-    foreach (ws_change_fields_for($types[$type], 'update') as $name => $field) {
+    foreach (ws_change_fields_off_card($types[$type], 'update') as $name => $field) {
         // A product's pictures, options, prices by market and zones are lists
         // the drawer has no input for: the product screen and a change set
         // them, as they set the fields of product_reach_fields.php.
@@ -764,7 +764,7 @@ function ws_quick_create_form($type, $kind)
 {
     $out = array();
 
-    foreach (ws_change_fields_for($kind, 'create') as $name => $field) {
+    foreach (ws_change_fields_off_card($kind, 'create') as $name => $field) {
         if (in_array($name, ws_quick_create_left_out($type), true)) {
             continue;
         }

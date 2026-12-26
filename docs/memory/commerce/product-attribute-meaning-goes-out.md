@@ -21,9 +21,11 @@ module: product_attribute_meanings
 
 ## What is left out?
 - A value Google refuses, and the whole meaning when one of its values is refused or there are more than it holds: which of five colours come first is not known.
-- "Women", "Erkek", "3-6 years": gender and age group go out only when the option's label is Google's own word in any letter case. A translation of the label is not asked.
-- Every label with a comma, "42,5" too.
-- The OpenAI feed: `variant_dict` names the options as before.
+- A gender or an age group whose option has no value and no label that is Google's own word (`attribute-option-meaning-value.md`).
+- A label with a comma, but for one comma with exactly one digit after it: "42,5" goes as "42.5", "32,34" may be two sizes. An option of the kind number sends its amount.
+
+## And the OpenAI feed? (developers.openai.com/commerce/specs/feed, read 2026-12-26)
+- `color`, `size`, `material` are free text; `gender` and `age_group` take Google's words: all five from the same reader. No field for a pattern.
 
 ## How does a marketplace's variant attribute find its option?
 - `mp_listing_variant_value()`: the attribute's name; then the one option whose meaning is what the marketplace's name says ("Beden" is a size) and whose value is on the list; then the first value on the list, as before. After it the value a person chose for the article, and last the meant option as free text where the category allows that. So no answer of a person is replaced.

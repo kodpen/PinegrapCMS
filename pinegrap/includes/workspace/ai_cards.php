@@ -13,6 +13,8 @@
  *   file (assistant_talk_results.php, assistant_talk_picture.php,
  *   assistant_talk_pieces.php, assistant_talk_design.php): a document's
  *   whole text, a picture's, video's or design's file.
+ * - s<id>: a change to a page the Studio proposed (a design_proposals row),
+ *   in the person's own windows alone (ai_draft_reads.php).
  *
  * Pinegrap AI reads it with its tool read_card, Claude with
  * GET /workspace/claude/requests/{id}/talk/cards/{handle}; both only for
@@ -59,9 +61,9 @@ function ws_ai_card_work_kinds()
 /**
  * A card's handle. Pure.
  *
- * @param string $letter c for a change, t for a proposed task, else a letter
- *                       of ws_ai_card_work_kinds()
- * @param int    $id     the change's or the task proposal's id, or the request's
+ * @param string $letter c for a change, t for a proposed task, s for a
+ *                       Studio proposal, else a letter of ws_ai_card_work_kinds()
+ * @param int    $id     the change's or the proposal's id, or the request's
  * @param int    $n      the place in the request's list, from 1; 0 for a change
  * @return string '' when it cannot be one
  */
@@ -73,7 +75,7 @@ function ws_ai_card_handle($letter, $id, $n = 0)
         return '';
     }
 
-    if (($letter === 'c') || ($letter === 't')) {
+    if (in_array($letter, array('c', 't', 's'), true)) {
         return $letter . $id;
     }
 
@@ -90,12 +92,8 @@ function ws_ai_card_handle_parse($handle)
 {
     $handle = is_scalar($handle) ? strtolower(trim((string) $handle)) : '';
 
-    if (preg_match('/^t([1-9][0-9]{0,9})$/', $handle, $m)) {
-        return array('letter' => 't', 'id' => (int) $m[1], 'n' => 0);
-    }
-
-    if (preg_match('/^c([1-9][0-9]{0,9})$/', $handle, $m)) {
-        return array('letter' => 'c', 'id' => (int) $m[1], 'n' => 0);
+    if (preg_match('/^([cts])([1-9][0-9]{0,9})$/', $handle, $m)) {
+        return array('letter' => $m[1], 'id' => (int) $m[2], 'n' => 0);
     }
 
     if (preg_match('/^([dpvg])([1-9][0-9]{0,9})\.([1-9][0-9]?)$/', $handle, $m)) {
@@ -379,7 +377,12 @@ function ws_ai_card_read($asker, $channel, $handle)
     if ($parsed['letter'] === 'c') {
         $change = db_item("SELECT id, channel_id, message_id, requested_by, record_type, action, record_id, fields, reason, snapshot, status FROM ws_ai_changes WHERE id = '" . (int) $parsed['id'] . "'");
 
-        return (is_array($change) && ws_ai_card_in_talk($change, $channel, $floor)) ? ws_ai_card_change_whole($change, $asker) : null;
+        if (!is_array($change) || !ws_ai_card_in_talk($change, $channel, $floor)) {
+            return null;
+        }
+
+        // Of a record the asker no longer opens, its kind, number and state.
+        return ws_ai_card_change_whole((is_array($asker) && ws_change_values_read($asker, $change)) ? $change : array('fields' => '', 'reason' => '') + $change, $asker);
     }
 
     // A task proposed under an answer (ws_ai_drafts).
@@ -393,6 +396,12 @@ function ws_ai_card_read($asker, $channel, $handle)
         $card = ws_ai_card_task_told($draft);
 
         return ws_ai_card_view($card['handle'], 'task', (string) $draft['title'], $card['state'], (string) $draft['description'], $card['rows']);
+    }
+
+    if ($parsed['letter'] === 's') {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_draft_reads.php');
+
+        return ws_ai_draft_reads_proposal_read($asker, $channel, $floor, (int) $parsed['id']);
     }
 
     $request = db_item("SELECT id, channel_id, message_id, requested_by FROM ws_ai_requests WHERE id = '" . (int) $parsed['id'] . "'");
@@ -470,8 +479,16 @@ function ws_ai_card_tool_run($row, $asker, $args)
         return array('error' => ($refused === 'closed') ? 'The request is no longer open.' : 'Only the cards of the talk of the person who asked, from a request asked in it, are read.');
     }
 
-    if (!ws_ai_card_handle_parse($args['handle'] ?? null)) {
+    $parsed = ws_ai_card_handle_parse($args['handle'] ?? null);
+    $none = array('error' => 'There is no card by that handle in this talk since its last New conversation.');
+
+    if (!$parsed) {
         return array('error' => 'A handle is a card\'s name as the talk shows it, like c12 or d34.1.');
+    }
+
+    // A Studio proposal is not read in a channel, as if there were none.
+    if (($parsed['letter'] === 's') && ((int) $channel['id'] !== (int) ($row['channel_id'] ?? 0))) {
+        return $none;
     }
 
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_own_plans.php');
@@ -484,7 +501,7 @@ function ws_ai_card_tool_run($row, $asker, $args)
 
     $card = ws_ai_card_read($asker, $channel, (string) $args['handle']);
 
-    return $card ? ws_ai_card_answer($card, is_numeric($args['from'] ?? null) ? (int) $args['from'] : 0) : array('error' => 'There is no card by that handle in this talk since its last New conversation.');
+    return $card ? ws_ai_card_answer($card, is_numeric($args['from'] ?? null) ? (int) $args['from'] : 0) : $none;
 }
 
 /**

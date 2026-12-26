@@ -442,6 +442,11 @@ function pg_sw_list_active_filter_rows($active, $available, $url_without)
     $out = array();
     foreach (is_array($active) ? $active : array() as $aid => $oid) {
         $attr  = isset($available[$aid]) ? $available[$aid] : null;
+        // A range or a tick has its words whole (pg_catalog_range_chip()).
+        if (isset($attr['chip'])) {
+            $out[] = pg_sw_list_active_filter_row($attr['chip'], call_user_func($url_without, $aid));
+            continue;
+        }
         $label = $attr ? $attr['attr_label'] : lang('Attribute');
         $opt   = '';
         foreach ($attr ? $attr['options'] : array() as $o) {

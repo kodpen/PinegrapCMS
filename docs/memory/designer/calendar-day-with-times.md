@@ -16,12 +16,12 @@ module: widgets_calendar_day
 ## How is the day read?
 - Not with `get_calendar()`, which walks whole months: `pg_sw_calendar_day_number()` finds the occurrence from the date itself. Same rows, removed dates and order; the test compares both over 110 days in three time zones.
 - One difference on purpose: no look-back limit, so an exhibition of half a year stands on every day (the month view drops one after 62 days).
-- 60 entries in a month of 1,800 dates: 13 queries, 14 ms, 34 KB; the monthly view 1,755 queries, 0.7 s, and it cuts at 500 rows (confirmed 1, 2026-12-25). One entry: 13 queries.
+- 60 entries in a month of 1,800 dates: 13 queries, 14 ms, 34 KB (at most 5 more with ticket kinds, for 1 entry or 60); the monthly view 1,755 queries, 0.7 s, and it cuts at 500 rows (confirmed 1, 2026-12-25). One entry: 13 queries.
 - `__day_event_count` is empty on the days not read.
 
 ## What does an entry say of its places?
-- `pg_sw_calendar_occurrence_details()` reads many dates in three queries, `pg_sw_calendar_place_values()` answers by the event page's gates: "12 left", "Full" (no places, or its product out of stock), nothing for one that takes no reservations, has no limit or is over. Never `get_calendar_event()` a row.
-- Whatever else closes a date (ticket kinds, a closed sale) joins in `pg_sw_calendar_place_values()`, its columns in the details' first query: nowhere else.
+- `pg_sw_calendar_occurrence_details()` reads many dates in a few queries, `pg_sw_calendar_place_values()` answers by the event page's gates: "12 left", "Full" (no places, or its product out of stock), "Closed" once its sale has closed (neither full nor bookable), nothing for one that takes no reservations, has no limit or is over. Never `get_calendar_event()` a row.
+- The ticket kind the event page offers decides (`commerce/event-ticket-kinds.md`). Whatever else closes a date joins in `pg_sw_calendar_place_values()`, its columns in the details' first query: nowhere else.
 - Tokens, in every view: `__event_places_text`, `__event_is_full`, `__event_is_bookable`, `__event_began_earlier` (one that began before the day: the layout writes its range in place of an hour). The bare number is `__event_spots_left`.
 - "Full" has a key of its own, `Full (no places left)`: `Full` alone is "Tam" in Turkish.
 

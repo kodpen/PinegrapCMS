@@ -17,7 +17,7 @@ module: custom_form
 - `form.submitted` carries `address_held: true` (also to webhooks); a flow's e-mail, SMS and WhatsApp boxes ask `ws_flow_address_held_line()` and end done with the reason.
 
 ## What about a form with a fee?
-- Paid online, and no group, account or membership on the form: `paid`. The form's e-mails and the receipt go only once the money came, so nothing of them is held; campaigns, surveys and flows on the submission are.
+- Paid online, and no group, account or membership on the form: `paid`. The form's e-mails and the receipt go only once the money came, so nothing of them is held, and the form's campaigns start with them; surveys and flows on the submission are held.
 - Offline payment, or a form that subscribes, registers or gives a membership: `refuse` with the limit's sentence, before anything is stored or charged. An offline order mails its receipt at once, and a payer must not be left without the account the fee is for.
 
 ## What does the visitor read?

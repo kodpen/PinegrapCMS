@@ -35,6 +35,7 @@ if (!defined('PG_ERP_ENTRY')) {
 }
 
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/repeat_date.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/erp/on_behalf.php');
 
 /**
  * Whether the recurrence table is there (2026.4.4, 4.96).
@@ -907,6 +908,7 @@ function erp_expense_recurring_write($id, $date, $skipped = array())
         'tax_rate' => (float) $recurrence['tax_rate'],
         'tax_amount' => null,
         'tax_deductible' => ((int) $recurrence['tax_deductible'] === 1),
+        'on_behalf' => erp_on_behalf_recurrence($recurrence),
         'due_date' => (!$pay && ((int) $recurrence['due_days'] > 0)) ? date('Y-m-d', strtotime($date . ' +' . (int) $recurrence['due_days'] . ' day')) : '',
         'pay' => $pay,
         'cash_account_id' => (int) $recurrence['cash_account_id'],

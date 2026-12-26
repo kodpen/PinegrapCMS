@@ -20,22 +20,6 @@ if (!defined('PG_FUNCTIONS_DIR')) {
 }
 
 /**
- * The query of the older orders not shipped: the orders the Orders list's
- * quick filter "To ship" keeps, placed before the lane's window. An unpaid
- * bank transfer waits for its money and is not among them. Pure.
- *
- * @param int    $since   the window's first moment
- * @param string $to_ship pg_order_list_quick_sql('to_ship', ...)
- * @return string SQL answering n and oldest
- */
-function pg_older_orders_sql($since, $to_ship)
-{
-    return "SELECT COUNT(*) AS n, MIN(orders.order_date) AS oldest
-        FROM orders
-        WHERE (orders.order_date < " . (int) $since . ") AND " . $to_ship;
-}
-
-/**
  * The Orders list on the older orders: "To ship" from the oldest one to the
  * day before the window. Pure.
  *
@@ -49,42 +33,23 @@ function pg_older_orders_url($oldest, $since)
 }
 
 /**
- * The older orders not shipped, as a line. Read once a page and kept in the
- * session for a minute, as the main menu's Orders count is: it goes through
- * the shop's whole history. That count, of the same orders over every
- * period, has the date of the oldest: when none is from before the window,
- * nothing more is read.
+ * The older orders not shipped, as a line: the orders the Orders list's quick
+ * filter "To ship" keeps, placed before the lane's window. An unpaid bank
+ * transfer waits for its money and is not among them.
+ *
+ * The number comes with the main menu's To ship count, which goes through the
+ * same orders and is kept for the whole site (pg_order_to_ship_menu_count());
+ * nothing is read here. It holds no name and no right: the caller asks inside
+ * the shop's gate, the one of that count.
  *
  * @param int $since the lane's window (pg_dashboard_ops_shipping_scope())
  * @return array|null count, text, url; null when there is none
  */
 function pg_older_orders_line($since)
 {
-    static $read = array();
-
-    $since = (int) $since;
     $menu = pg_order_to_ship_menu_count();
 
-    if (($menu['count'] < 1) || ($menu['oldest'] >= $since)) {
-        return null;
-    }
-
-    if (!isset($read[$since])) {
-        $kept = $_SESSION['software']['menu_counts']['older_to_ship'] ?? null;
-
-        if (is_array($kept) && (($kept['since'] ?? 0) === $since) && (($kept['at'] ?? 0) > (time() - 60)) && (($kept['at'] ?? 0) <= time())) {
-            $read[$since] = array('count' => (int) ($kept['count'] ?? 0), 'oldest' => (int) ($kept['oldest'] ?? 0));
-        } else {
-            $row = db_item(pg_older_orders_sql($since, pg_order_quick_to_ship_sql()));
-            $read[$since] = array('count' => (int) ($row['n'] ?? 0), 'oldest' => (int) ($row['oldest'] ?? 0));
-
-            if (isset($_SESSION)) {
-                $_SESSION['software']['menu_counts']['older_to_ship'] = $read[$since] + array('since' => $since, 'at' => time());
-            }
-        }
-    }
-
-    return pg_older_waiting_line('orders', $read[$since]['count'], pg_older_orders_url($read[$since]['oldest'], $since));
+    return pg_older_waiting_line('orders', $menu['older'], pg_older_orders_url($menu['oldest'], $since));
 }
 
 /**

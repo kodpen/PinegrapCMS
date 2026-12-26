@@ -24,7 +24,7 @@ module: image_editor
 - Escape forgets `asPresentation`, or the next plain save would write slides.
 
 ## What do the API and the assistants say?
-- `includes/workspace/canvas_empty_frames.php`. Reading, creating or editing a message's canvas answers `empty_frames` (layer, name, scene) and `warnings`; saving it into Files and the rehearsals answer `warnings`.
+- `includes/workspace/canvas_empty_frames.php`. Reading, creating or editing a message's canvas answers `empty_frames` (layer, name, scene) and `warnings`; saving it into Files and the rehearsals answer `warnings` (with the check of the drawing, `workspace/assistant-looks-at-canvas.md`).
 - An assistant's edit of a channel's canvas and its steps on the open canvas answer `warning`, with the count, so it tells the person.
 
 Tests: `tests/image_editor_frames_test.php`, `tests/workspace_canvas_empty_frames_test.php` (holds the two counts together).

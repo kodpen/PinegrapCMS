@@ -21,7 +21,8 @@ if (!defined('PG_FUNCTIONS_DIR')) {
 }
 
 // The characters of JSON one tool answer may hold: ws_ai_tool_message() cuts
-// an answer at 12,000, wherever that falls, and what stood after it is lost.
+// an answer at 12,000 wherever that falls, where no shape cut it before
+// (ai_answer_shapes.php).
 define('WS_AI_ANSWER_MAX', 11500);
 
 // The largest PDF carried as a file part, and how many one request carries.
@@ -56,7 +57,9 @@ function ws_ai_file_read_as($name)
         return 'text';
     }
 
-    if (function_exists('pg_office_preview_kind') && (pg_office_preview_kind($name) !== '')) {
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/office.php');
+
+    if (pg_office_preview_kind($name) !== '') {
         return 'office';
     }
 
@@ -256,6 +259,8 @@ function ws_ai_file_office_text($read)
  */
 function ws_ai_file_office_read($path, $name)
 {
+    pg_office_load();
+
     if ((string) $path === '') {
         return array('ok' => false, 'error' => 'The file could not be read.');
     }
@@ -276,6 +281,8 @@ function ws_ai_file_office_read($path, $name)
  */
 function ws_ai_file_sheet_facts($path, $name, $read)
 {
+    pg_office_load();
+
     if (!ws_file_is_text($name) || !isset($read['csv']['delimiter'])) {
         return array();
     }
@@ -551,6 +558,20 @@ function ws_ai_file_channel_reached($asker, $channel)
 }
 
 /**
+ * Whether the service behind the running request is given a PDF at all:
+ * Pinegrap AI's own is, a model assistant's by its provider's `files` mark
+ * (ws_model_marks()).
+ *
+ * @return bool
+ */
+function ws_ai_file_pdf_taken()
+{
+    $running = function_exists('ws_model_running') ? ws_model_running() : null;
+
+    return !$running || (ws_model_marks((string) $running['provider'])['files'] !== '');
+}
+
+/**
  * read_file: the file a message carries, read for the person who asked.
  *
  * @param array $row   ws_ai_requests row
@@ -602,6 +623,10 @@ function ws_ai_file_tool_run($row, &$state, $asker, $args)
             return $answer + array('error' => 'The file could not be read.');
         }
 
+        if (!ws_ai_file_pdf_taken()) {
+            return $answer + array('error' => 'Your service takes no PDF, so it cannot be shown to you. Say so in your answer and name the file.');
+        }
+
         if ($size > WS_AI_FILE_PDF_MAX) {
             return $answer + array('error' => 'The PDF is larger than ' . round(WS_AI_FILE_PDF_MAX / 1048576) . ' MB and cannot be read here. Say so in your answer.');
         }
@@ -636,7 +661,8 @@ function ws_ai_file_tool_run($row, &$state, $asker, $args)
         // Handed back by a message_file change saved over the file.
         $path = ws_ai_file_path((int) $message['file_id']);
 
-        if (($path !== '') && function_exists('pg_office_version')) {
+        if ($path !== '') {
+            pg_office_load();
             $answer['version'] = pg_office_version($path);
         }
     } else {

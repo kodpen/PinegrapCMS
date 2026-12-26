@@ -69,9 +69,13 @@ function api_storefront_routes() {
 			'idempotency_restore' => 'api_storefront_session_restore',
 			'returns' => 'StorefrontSession',
 			'status'  => 201,
+			'also_succeeds' => array('202' => array(
+				'description' => 'The site does not say whether an address has an account: the same answer for every address, without a session. The person goes on from their mailbox.',
+				'returns'     => array('accepted' => 'boolean')
+			)),
 			'summary' => 'Open a customer account',
-			'description' => 'Opens a member account by the rules of the website\'s registration form, sends the same welcome e-mail and signs the customer in: the answer is the session POST /storefront/customer/sign-in gives. An address an account already has is 409 email_taken, a user name 409 username_taken; a blocked address or a password under the site\'s rule is 422 naming the field. At most five sign-ups an hour from one address, then 429 with Retry-After.',
-			'details' => 'The site\'s CAPTCHA is not asked here: the application answers for telling people from bots. email_opt_in and kvkk_consent are the person\'s own answers: send them only when the person was asked, true for a ticked box. An answer that was not asked is left out, and nothing is recorded for it. kvkk_consent is recorded only where the site has an explicit consent text.',
+			'description' => 'Opens a member account by the rules of the website\'s registration form, sends the same welcome e-mail and signs the customer in: the answer is the session POST /storefront/customer/sign-in gives. An address an account already has is 409 email_taken, a user name 409 username_taken; a blocked address or a password under the site\'s rule is 422 naming the field. A user name that is an e-mail address is 422. At most five sign-ups an hour from one address, then 429 with Retry-After. On a site that does not say whether an address has an account the answer is 202 with accepted: true for every address, without a session.',
+			'details' => 'On such a site the person goes on from the link of an e-mail: it opens a page of the website, where they choose the password and the account opens. password is accepted and not used, email_taken is never answered, every try counts towards the limit, and an address is mailed at most once an hour. Read the status: 201 is a session, 202 is not. The site\'s CAPTCHA is not asked here: the application answers for telling people from bots. email_opt_in and kvkk_consent are the person\'s own answers: send them only when the person was asked, true for a ticked box. An answer that was not asked is left out, and nothing is recorded for it. kvkk_consent is recorded only where the site has an explicit consent text.',
 			'params'  => array(
 				array('name' => 'first_name',   'in' => 'body', 'type' => 'string', 'max_length' => 50, 'required' => true),
 				array('name' => 'last_name',    'in' => 'body', 'type' => 'string', 'max_length' => 50, 'required' => true),

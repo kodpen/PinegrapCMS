@@ -299,11 +299,8 @@ function ws_assist_value_as_read($value, $read)
 }
 
 /**
- * The steps of a run for a reader who is shown their values: the titles its
- * assistant boxes kept are read again with the reader's access, there and in
- * the boxes that hold those values whole (a For each box's list, an End box's,
- * a variable). The run itself fills its boxes from the stored values
- * (ws_step_run_values()), never from these.
+ * The steps of a run for a reader who is shown their values, as
+ * ws_assist_runs_as_read() gives those of a page of runs.
  *
  * @param array   $viewer
  * @param array[] $steps  ws_flow_run_steps rows of one run
@@ -312,19 +309,41 @@ function ws_assist_value_as_read($value, $read)
  */
 function ws_assist_steps_as_read($viewer, $steps, $graph)
 {
+    return ws_assist_runs_as_read($viewer, array(array('steps' => $steps, 'graph' => $graph)))[0];
+}
+
+/**
+ * The steps of runs for a reader who is shown their values: the titles a
+ * run's assistant boxes kept are read again with the reader's access, there
+ * and in the boxes that hold those values whole (a For each box's list, an
+ * End box's, a variable). The run itself fills its boxes from the stored
+ * values (ws_step_run_values()), never from these. The jobs of all the runs
+ * are read together.
+ *
+ * @param array   $viewer
+ * @param array[] $runs   steps (ws_flow_run_steps rows of one run), graph (the version it follows)
+ * @return array[] the steps of each run, by the runs' keys
+ */
+function ws_assist_runs_as_read($viewer, $runs)
+{
     $kept = array();
+    $out = array();
 
-    foreach ($steps as $index => $step) {
-        $node = ws_flow_graph_node($graph, (string) $step['node_id']);
-        $result = ($node && ((string) $node['kind'] === 'assist')) ? json_decode((string) $step['result'], true) : null;
+    foreach ($runs as $key => $run) {
+        $out[$key] = $run['steps'];
 
-        if (is_array($result['data'] ?? null) && $result['data']) {
-            $kept[(int) $step['id']] = $result['data'];
+        foreach ($run['steps'] as $step) {
+            $node = ws_flow_graph_node($run['graph'], (string) $step['node_id']);
+            $result = ($node && ((string) $node['kind'] === 'assist')) ? json_decode((string) $step['result'], true) : null;
+
+            if (is_array($result['data'] ?? null) && $result['data']) {
+                $kept[(int) $step['id']] = array('run' => $key, 'data' => $result['data']);
+            }
         }
     }
 
     if (!$kept || !ws_assist_ready()) {
-        return $steps;
+        return $out;
     }
 
     $jobs = array();
@@ -336,7 +355,7 @@ function ws_assist_steps_as_read($viewer, $steps, $graph)
     }
 
     if (!$jobs) {
-        return $steps;
+        return $out;
     }
 
     $ids = implode(',', array_keys($jobs));
@@ -349,25 +368,46 @@ function ws_assist_steps_as_read($viewer, $steps, $graph)
         $changes[(int) $change['assist_job_id']][] = $change;
     }
 
-    $read = array('words' => array(), 'lost' => array());
+    $read = array();
     $own = array();
 
     foreach ($jobs as $id => $job) {
-        $data = $kept[(int) $job['step_id']];
+        $key = $kept[(int) $job['step_id']]['run'];
+        $data = $kept[(int) $job['step_id']]['data'];
         $worked = $items[$id] ?? array();
+        $read += array($key => array('words' => array(), 'lost' => array()));
 
         $given = ws_assist_result_as_read($viewer, $job, $worked, array_merge($worked, $changes[$id] ?? array()), $data);
         $own[(int) $job['step_id']] = $given['words'];
-        $read['lost'] += $given['lost'];
+        $read[$key]['lost'] += $given['lost'];
 
-        foreach ($given['words'] as $key => $value) {
-            if ((string) $data[$key] !== '') {
-                $read['words'][(string) $data[$key]] = (string) $value;
+        foreach ($given['words'] as $name => $value) {
+            if ((string) $data[$name] !== '') {
+                $read[$key]['words'][(string) $data[$name]] = (string) $value;
             }
         }
     }
 
-    foreach ($read['words'] ? $steps : array() as $index => $step) {
+    foreach ($read as $key => $words) {
+        $out[$key] = $words['words'] ? ws_assist_steps_told($out[$key], $runs[$key]['graph'], $words, $own) : $out[$key];
+    }
+
+    return $out;
+}
+
+/**
+ * The steps of one run with what its reader is told in place of what its
+ * assistant boxes kept. Pure but for lang().
+ *
+ * @param array[] $steps ws_flow_run_steps rows
+ * @param array   $graph
+ * @param array   $read  words, lost (ws_assist_value_as_read())
+ * @param array   $own   step id => the words of its own job as read
+ * @return array[]
+ */
+function ws_assist_steps_told($steps, $graph, $read, $own)
+{
+    foreach ($steps as $index => $step) {
         $node = ws_flow_graph_node($graph, (string) $step['node_id']);
         $kind = $node ? (string) $node['kind'] : '';
         $result = in_array($kind, array('assist', 'for_each', 'for_each_end', 'set_variable'), true) ? json_decode((string) $step['result'], true) : null;

@@ -1,6 +1,6 @@
 ---
 name: assistant-chains
-description: Plan (owner 2026-12-26): an assistant prepares several jobs on a record as one card, one approval applies them in order and the talk gets the links and files; steps CHN1-CHN12
+description: Plan (owner 2026-12-26): an assistant prepares several jobs on a record as one card, one approval applies them in order and the talk gets the links and files; steps CHN1-CHN23
 priority: 7
 ---
 
@@ -25,22 +25,23 @@ priority: 7
 - A new action is named in every place the `ship` action is named, has a test of its refusals, and is tier 3 when it issues a document, moves money or mails a customer (`workspace/agent-risk-tiers.md`).
 - A reader without the kind's right sees a step's name on the card, no figure and no name.
 - The same chain over `workspace.changes.propose`, for Claude and a model assistant.
-- Card: `plans/assistant-chains-screen.md`; steps: `plans/assistant-chains-steps.md`; chains by area: `plans/assistant-chains-list.md`.
+- Card: `plans/assistant-chains-screen.md`; steps: `plans/assistant-chains-steps.md`, CHN2a and CHN13 on: `-steps-2.md`; chains by area: `plans/assistant-chains-list.md`.
 
 ## Which steps? (claim as `[plan:assistant-chains] CHN1 — …`)
 The plan's holder marks lines `free`; a line without the word waits.
 
 - CHN1 (S) `free`: the schema step, the readers of a chain.
 - CHN2 (M) after CHN1: proposing, checking and applying a chain, stop and continue, the result lines. No card yet.
-- CHN3 (M) after CHN2: the card in every assistant window and under a channel answer.
+- CHN2a (M) after CHN2: a choice at the press.
+- CHN3 (M) after CHN2a: the card in every assistant window and under a channel answer.
 - CHN4 (M) after CHN2: the order's documents (invoice, e-document, delivery note, cancelling an invoice, return invoice).
 - CHN5 (S) after CHN4: the shipping label and its tag, Cancel's stock switch, Paraşüt's older road.
 - CHN6 (M) after CHN5: refund, store credit, Mark as paid. Deleting an order stays off.
 - CHN7 (S) after CHN3 and CHN4: the documents' PDFs in the result.
-- CHN8 (M) after CHN4: the census of other areas; the chains of a return and of a quote.
+- CHN8a (S): the census of other areas.
+- CHN8b (S) after CHN4: the chains of a return and of a quote.
 - CHN9 (M) after CHN5: one job for many orders, as a card of rows.
 - CHN10 (S) after CHN4: the routes an application lacks.
-- CHN11 after CHN8: the steps the census names, added here by the plan's holder.
 - CHN12 (S) the close-out, the architect's.
 
 CHN4 to CHN6 and CHN9 change the order kind's files: one at a time lands.

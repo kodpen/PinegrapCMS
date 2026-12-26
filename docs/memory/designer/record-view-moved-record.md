@@ -29,7 +29,7 @@ module: record_moved_address
 - A one-time or counted link is spent only when the page that shows the record lets the visitor in (`platform/short-link-closed-destination.md`).
 
 ## What stays open?
-- Comments, watchers and views stay with the page (#19424). `/<list>/<name>` of a list whose detail page keeps the record out still answers as an unknown name.
+- Comments, watchers and views follow the record: [[comment-record-threads]]. `/<list>/<name>` of a list whose detail page keeps the record out still answers as an unknown name.
 
 Tests: `tests/record_moved_address_test.php`. Sandbox 2026-12-24: guest, reader, member, staff; page cache on; a second language.
 

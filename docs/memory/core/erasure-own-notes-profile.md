@@ -13,7 +13,7 @@ module: privacy_own_notes
 - An account's deletion takes the same notes (`account-own-workspace-rows.md`).
 
 ## What goes with a note?
-- Its versions, places, blocks and inbox lines (`ws_note_delete_rows()`), the text of what was asked of an assistant in it (`ws_ai_requests`), and the files in its folder that nothing uses by id or by name. A file in use stays, open to an administrator alone (`platform/deleted-place-keeps-file-rule.md`).
+- Its versions, places, blocks and inbox lines (`ws_note_delete_rows()`), the text of what was asked of an assistant in it (`ws_ai_requests`), and the files in its folder that nothing uses by id or by name. A file in use stays, open to an administrator alone (`platform/deleted-place-keeps-file-rule.md`); its folder, which had the note's title as its name, is then called "Files of a deleted note" with the folder's number.
 - They go before the note's own row, so an erasure finished later finds them again (core/privacy-erasure-can-be-finished.md).
 - The account's note lock, import marks, shares given to it and groups nobody else sees go too; a group it shared stays.
 

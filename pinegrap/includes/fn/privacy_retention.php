@@ -283,7 +283,7 @@ function pg_privacy_rules_catalogue()
         'forms'    => array('unit' => 'years', 'default' => 2, 'min' => 1, 'max' => 20, 'table' => 'forms', 'entries' => array('ws_wtable_added', 'ws_wtable_bin_added', 'record_revisions', 'record_imports', 'files', 'form_data', 'form_signatures', 'form_old_address', 'form_old_file', 'seo_record', 'application_reviews', 'application_entries', 'kept_forms', 'forms')),
         // The cart row stays: cart recovery counts open carts from orders.
         'carts'    => array('unit' => 'days', 'default' => 90, 'min' => 31, 'max' => 3650, 'table' => 'orders', 'entries' => array('ship_tos', 'orders')),
-        'orders'   => array('unit' => 'years', 'default' => null, 'min' => 1, 'max' => 30, 'table' => 'orders', 'entries' => array('ship_tos', 'order_returns', 'shipment_labels', 'orders')),
+        'orders'   => array('unit' => 'years', 'default' => null, 'min' => 1, 'max' => 30, 'table' => 'orders', 'entries' => array('ship_tos', 'order_returns', 'order_withdrawals', 'shipment_labels', 'orders')),
         // Site chats quiet for the period, with their messages and attachments.
         'chats'    => array('unit' => 'days', 'default' => 60, 'min' => 7, 'max' => 3650, 'table' => 'chat_conversations', 'entries' => array('files', 'chat_messages', 'chat_conversations')),
         // Answered and refused requests of the request box, from their closing.
@@ -299,10 +299,11 @@ function pg_privacy_rules_catalogue()
         'tiktok_shop_orders' => array('unit' => 'days', 'default' => 30, 'min' => 1, 'max' => 30, 'table' => 'orders', 'entries' => array('ship_tos', 'order_returns', 'shipment_labels', 'orders'), 'needs' => array('marketplace' => 'tiktok_shop')),
     );
 
-    // The proofs of an order's lines go where its shipping labels go.
+    // The proofs of an order's lines and what its refunds were asked with go
+    // where its shipping labels go.
     foreach ($rules as $key => $rule) {
         if (in_array('shipment_labels', (array) $rule['entries'], true)) {
-            array_splice($rules[$key]['entries'], -1, 0, array('order_item_proofs'));
+            array_splice($rules[$key]['entries'], -1, 0, array('order_item_proofs', 'order_refund_attempts'));
         }
     }
 
@@ -395,7 +396,7 @@ function pg_privacy_rules_interval_limits()
 function pg_privacy_rules_never_entries()
 {
     return array('erp_audit_log', 'erp_accounts', 'erp_invoices', 'erp_quotes', 'erp_waybills', 'erp_cash_transactions', 'erp_cheques', 'erp_document_mails', 'order_documents',
-        'site_log', 'product_audit', 'import_reports', 'import_items', 'import_files', 'key_code_notes', 'erp_reconciliation_log', 'order_vat_ids', 'subscription_vat_checks', 'invoice_vat_notes', 'order_line_watchers', 'webhook_queue', 'public_addresses', 'erp_bank_ledger', 'erp_bank_cash');
+        'site_log', 'product_audit', 'import_reports', 'import_items', 'import_files', 'key_code_notes', 'erp_reconciliation_log', 'order_vat_ids', 'subscription_vat_checks', 'invoice_vat_notes', 'order_line_watchers', 'webhook_queue', 'ws_assist_items', 'ws_assist_jobs', 'ws_ai_changes', 'public_addresses', 'erp_bank_ledger', 'erp_bank_cash');
 }
 
 /**
@@ -1888,80 +1889,4 @@ function pg_privacy_rules_run($seconds = 5, $now = null)
     }
 
     return $done;
-}
-
-/* ---------------------------------------------------------------------------
-   The overview: every period set outside Visitors and privacy
-   --------------------------------------------------------------------------- */
-
-/**
- * The periods Site Settings › Visitors and privacy › How long we keep data
- * shows under its own fields, in the screen's order: each its name, its
- * value today and the card that changes it (category and card of the
- * settings, or the Privacy centre's address); a fixed period has none. Pure
- * but for lang().
- *
- * @param array $facts audit_years (int, null: no column yet), consent_years,
- *                     waf_days, waf_rows, api_days, booking_days (int, null:
- *                     no bookings), rules (pg_privacy_rules_normalise())
- * @return array list of key, name, line, icon, tone, category, card, url
- */
-function pg_privacy_retention_overview(array $facts)
-{
-    $kept = function ($number, $unit) {
-        $number = (int) $number;
-
-        return lang(array('string' => ($unit === 'years') ? 'Kept {var:1} year{suffix:1}' : 'Kept {var:1} day{suffix:1}', 'vars' => $number, 'suffix' => array(($number === 1) ? '' : 's')));
-    };
-    $row = function ($key, $name, $line, $icon, $tone, $category = '', $card = '', $url = '') {
-        return array('key' => $key, 'name' => $name, 'line' => $line, 'icon' => $icon, 'tone' => $tone, 'category' => $category, 'card' => $card, 'url' => $url);
-    };
-    $rows = array();
-
-    if (isset($facts['audit_years'])) {
-        $years = (int) $facts['audit_years'];
-        $rows[] = $row('audit', lang('Audit trail lines'), ($years > 0) ? $kept($years, 'years') : lang('Kept until deleted'), 'bi-journal-text', 'pg-tone-blue', 'security', 'pgset-audit');
-    }
-
-    // A fixed period has no Change: its line says why.
-    $consent = (int) ($facts['consent_years'] ?? 0);
-    $rows[] = $row('consent', lang('Consent history'), lang(array('string' => 'Kept {var:1} year{suffix:1}, the answer in force always: a fixed period, as proof of consent', 'vars' => $consent, 'suffix' => array(($consent === 1) ? '' : 's'))), 'bi-check2-square', 'pg-tone-teal');
-
-    $waf = (int) ($facts['waf_days'] ?? 0);
-    $rows[] = $row('waf', lang('Firewall log'), lang(array('string' => 'Kept {var:1} day{suffix:1}, at most {var:2} rows', 'vars' => array($waf, pg_format_number((int) ($facts['waf_rows'] ?? 0), 0)), 'suffix' => array(($waf === 1) ? '' : 's'))), 'bi-shield-check', 'pg-tone-rose', 'firewall', 'pgset-waf-logs');
-    $rows[] = $row('api', lang('API log'), $kept($facts['api_days'] ?? 0, 'days'), 'bi-plug', 'pg-tone-violet', 'api', 'pgset-api-storage');
-
-    if (isset($facts['booking_days'])) {
-        $days = (int) $facts['booking_days'];
-        $rows[] = $row('bookings', lang('Cancelled bookings'), lang(array('string' => 'Kept {var:1} day{suffix:1} after their last change: a fixed period, the agenda keeps the rest', 'vars' => $days, 'suffix' => array(($days === 1) ? '' : 's'))), 'bi-calendar-x', 'pg-tone-amber');
-    }
-
-    // The Privacy centre's rules: a rule runs only while on, with a period
-    // and the yes after its dry run.
-    $catalogue = pg_privacy_rules_catalogue();
-    $rules = (isset($facts['rules']) && is_array($facts['rules'])) ? $facts['rules'] : pg_privacy_rules_normalise(array());
-    $names = array(
-        'chats'    => array(lang('Site chats'), 'bi-chat-dots'),
-        'contacts' => array(lang('Passive contacts'), 'bi-person-dash'),
-        'forms'    => array(lang('Form submissions'), 'bi-ui-checks'),
-        'carts'    => array(lang('Incomplete carts'), 'bi-cart-x'),
-        'orders'   => array(lang('Orders'), 'bi-bag'),
-        'requests' => array(lang('Closed requests'), 'bi-envelope-check'),
-    );
-
-    foreach ($names as $key => $face) {
-        $rule = isset($rules[$key]) ? $rules[$key] : array();
-
-        if (empty($rule['on']) || !isset($rule['period'])) {
-            $line = lang('Off: kept until deleted');
-        } elseif (empty($rule['approved_at'])) {
-            $line = lang('On, waiting for a dry run and your yes: kept until deleted');
-        } else {
-            $line = $kept($rule['period'], $catalogue[$key]['unit']);
-        }
-
-        $rows[] = $row($key, $face[0], $line, $face[1], 'pg-tone-gray', '', '', 'privacy_centre.php?view=rules#privacy-rules');
-    }
-
-    return $rows;
 }

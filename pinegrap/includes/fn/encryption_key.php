@@ -790,20 +790,34 @@ function pg_encryption_key_links_remake($old_key, $new_key)
  * Pure but for the callables.
  *
  * @param bool  $own whether the key it takes the place of is the site's own
- * @param array $io  'begin', 'commit', 'rollback' the transaction, 'remake'
- *                   the hashes, 'write' config.php: () => bool
+ * @param array $io  'keep' the old key for the marks made with it
+ *                   (pg_person_keys_keep()), 'begin', 'commit', 'rollback' the
+ *                   transaction, 'remake' the hashes, 'write' config.php:
+ *                   () => bool; 'kept' what is left to tidy once it is written
  * @return string 'written', 'unwritable' config.php does not take the key,
- *                'failed' the hashes could not be made; the key is then not
- *                written
+ *                'unkept' the old key could not be kept, 'failed' the hashes
+ *                could not be made; the key is then not written
  */
 function pg_encryption_key_reset_write($own, array $io)
 {
+    // Before the transaction, which a cut would undo: from here on either key
+    // finds the marks of every key before it.
+    if (!call_user_func($io['keep'])) {
+        return 'unkept';
+    }
+
     if (!$own) {
         if (!call_user_func($io['remake'])) {
             return 'failed';
         }
 
-        return call_user_func($io['write']) ? 'written' : 'unwritable';
+        if (!call_user_func($io['write'])) {
+            return 'unwritable';
+        }
+
+        call_user_func($io['kept']);
+
+        return 'written';
     }
 
     if (!call_user_func($io['begin'])) {
@@ -827,6 +841,8 @@ function pg_encryption_key_reset_write($own, array $io)
     if (!call_user_func($io['commit'])) {
         call_user_func($io['remake']);
     }
+
+    call_user_func($io['kept']);
 
     return 'written';
 }

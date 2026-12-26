@@ -19,7 +19,7 @@ module: comment_list, comment_list_edit
 - Delete Selected reads it with `pg_comment_list_selected_ids()`; more than 10,000 is refused. Comments picked one by one are read without the filters, so a question answered meanwhile is still deleted.
 
 ## Why does At a Scheduled Time sort by a CAST?
-- MariaDB answers `IS NULL` with true for `0000-00-00 00:00:00` in a NOT NULL date column, and the next batch asks `< ? OR … IS NULL` (`pg_list_table_keyset_where()`): sorted descending, the comments without a schedule came again in every batch, without end (seen on 10.11, not on MySQL 8.4). A paged list that sorts by such a column with zero dates needs `CAST(… AS CHAR)`.
+- From before #21198: on MariaDB the comments without a schedule (a zero date) came again in every batch when sorted descending. Since then `pg_list_table_keyset_where()` asks `<=> NULL`, so the CAST is harmless but no longer needed, and a new paged list sorts by a NOT NULL date column as it is (`list-table-zero-date-cursor.md`).
 
 ## What did it cost before and after?
 - Sandbox, opened at 1440 px, MariaDB 10.11: 20 comments 0.26 s, now 0.23 s; 3,200: 8.5 s, 7.0 MB, 65,600 elements, now 0.34 s, 0.39 MB, 3,300; 20,000: 80 s, 42.7 MB, 403,000 elements, now 0.34 s. Queries 42, now 44. MySQL 8.4 opens 20,000 in 0.44 s.

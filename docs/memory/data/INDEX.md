@@ -38,7 +38,7 @@
 - db-q-converted-front.md: Front-end files converted to db_q() (shopping cart, form item view, view order, email preferences, watchers, affiliate sign-up): PR, clauses with values, what stayed raw, guard test.
 - db-q-converted-logs-short-links-system.md: Short link screens and module, comment toggle, search index, audit trail, privacy retention, dashboard and sessions converted to db_q(): special cases, what stayed raw and why, guard test.
 - db-q-converted-order-front.md: Order preview, receipts, shipping address step, reorder, retrieve order and remove item converted to db_q(): special cases, what stayed raw, guard test.
-- db-q-converted-page-type-records.md: forms.php page type record write and duplicate_products.php disallowed zones on db_q(); why the rest of forms, price_history, view_orders and duplicate_products stays raw.
+- db-q-converted-page-type-records.md: forms.php page type record write on db_q(); why the rest of forms, price_history, view_orders and duplicate_products stays raw.
 - db-q-converted-pages-regions-themes.md: Page, region, menu, ad, theme and code editor screens, page revisions and the panel's content actions converted to db_q(): PR, optional SQL pieces, what stayed raw, guard test.
 - db-q-converted-panel-content.md: Folder, page copy, calendar event, image editor and theme designer screens converted to db_q(): PR, optional SQL pieces with their values, what stayed raw, guard test.
 - db-q-converted-panel-menus-calendars.md: Region, menu, form list view and calendar panel screens converted to db_q(): PR, optional SQL pieces with their values, what stayed raw, guard test.
@@ -68,7 +68,7 @@
 - orders-table-write-traps.md: Traps when INSERTing into orders, the next_order_number lock and where it is taken, when the Commerce settings save writes the next number, and the orders.type values.
 - personal-data-hunt.md: Bug hunt of the personal data export and erasure (2026-12-17): store subscriptions were neither erased nor exported; what read clean, what was left
 - product-code-spelling-search.md: The one product search every box asks (pg_product_search_columns()): ID / SKU, name, MPN, GTIN, barcode, however the code's dashes and blanks are typed; what a visitor finds, UPC, cost [decision: here]
-- products-images-xref-columns.md: products_images_xref has only product and file_name; the order of a product's pictures (product screen, Pictures card) is the order of its rows: one reader, no ORDER BY, no join; when that order holds
+- products-images-xref-columns.md: products_images_xref: id, product, file_name, sort_order, alt; a product's pictures are read by sort_order, then id; one reader, one writer, no join; the order before the update
 - screen-read-indexes.md: Indexes added for screen reads: step 11.0.342 (ws_mail_items, aclfolder) and 11.0.344 (idx_parent_invoice on erp_invoices): what each serves, figures before and after, write cost [decision: decisions-made-schema-79.md, decisions-made-schema-81.md]
 - site-other-time-zone-hunt.md: Bug hunt of a site in another time zone than the server, read by a person in a third (2026-12-22, PR #17906): the eight faults, the rules they broke, what read clean, what was left
 - slug-generation.md: Which function builds address names and file names, the letters of other alphabets (Cyrillic, Greek, Armenian, Georgian), which name a record keeps, the lowercase-order rule, files.name [decision: here]

@@ -1,6 +1,6 @@
 ---
 name: workspace-flows-assist-site-card
-description: Site Settings card "Assistant jobs in flows" (AB11): its rows and posted names, the save, the "Do not touch" drawer and its search, "Stop all", the outside filter of a job's reads, ai_share
+description: Site Settings card "Assistant jobs in flows" (AB11): its rows and posted names, the save, "Stop all", the outside filter of a job's reads, ai_share
 ---
 
 ## Where is it?
@@ -9,15 +9,12 @@ description: Site Settings card "Assistant jobs in flows" (AB11): its rows and p
 
 ## What does it hold?
 - First row: the switch "Flows may hand jobs to an assistant" (`on`): a folded row hides the card's header, so the drawing's head switch is the body's first line. The row's pill: Off, or "N open" jobs.
-- Value rows (`pg-value-row`: name, help line, control at the end, wrapping under the name on a phone): Highest level, Jobs that cannot be undone, Who may build the box, Changes a day, Pinegrap AI token share (%), Content sent to outside assistants, Do not touch, Today (`ws_assist_site_today()`, "3 jobs ran · 11 changes · 41.300 tokens").
+- Value rows (`pg-value-row`: name, help line, control at the end, wrapping under the name on a phone): Highest level, Jobs that cannot be undone, Who may build the box, Changes a day, Pinegrap AI token share (%), Content sent to outside assistants, Do not touch (`workspace-flows-assist-do-not-touch.md`), Today (`ws_assist_site_today()`, "3 jobs ran · 11 changes · 41.300 tokens").
 - Posted names: `ws_assist_on`, `_ceiling`, `_tier3`, `_builders`, `_changes_day`, `_ai_share`, `_outside`, `ws_assist_outside_areas[]`, with hidden `ws_assist_card` and `ws_assist_outside_card` (a switch or check that is off is not posted). The two lists are in the category's `lists` of `registry.php`, or `pg_settings_refuse_lists()` refuses the save.
 - "Chosen areas" shows a check for each ready area (`ws_assist_areas()`); the select's inline `onchange` shows or hides them.
 
 ## How is it saved?
 - `ws_assist_site_input($post, $stored)` (pure) lays the posted values over the stored ones: a number that is not digits, a choice not offered or a list not posted keeps what is stored; then `ws_assist_site_normalize()`. `ws_assist_site_card_save()` writes only when it differs and logs it.
-
-## How is "Do not touch" edited?
-- "Edit" opens the drawer `pgset-ws-assist-never`: each entry a ticked `ws_assist_never[]` ("type:id"; untick to take it off) and the server-search combobox `ws_assist_never_add` over `workspace_assist_find.php` (role 0; `ws_ref_search()` of page, form, product, file; answers `{results:[{id:"type:id", text}]}`). The hidden `ws_assist_never_list` says the drawer came; Save in its foot saves the pane. The drawer prints `pg_fields_script()`, or the combobox stays a plain select.
 
 ## What does "Stop all" do?
 - `ws_assist_stop_all` (value 1, inline `confirm()`, disabled while no job is open), run after the pane's save: `ws_assist_site_stop_all($by)`. Queued jobs first, then waiting, then running, so an ending job starts no queued one.

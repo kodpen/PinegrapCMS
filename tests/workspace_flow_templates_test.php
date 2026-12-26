@@ -57,7 +57,9 @@ function ws_flow_templates_test_fill($overrides = array())
 		))),
 		'events'   => array('order.created', 'form.submitted', 'stock.low', 'workspace.task.overdue', 'workspace.approval.decided',
 			'order.delivered', 'order.return.requested', 'booking.cancelled', 'order.cancelled', 'booking.confirmed', 'workspace.flow.run.failed',
-			'erp.invoice.overdue', 'product.review.created', 'subscription.failed', 'cart_quote.created', 'content.review_due'),
+			'erp.invoice.overdue', 'product.review.created', 'subscription.failed', 'cart_quote.created', 'content.review_due', 'application.scored', 'shipment.problem',
+			'shift.unfilled', 'calendar_event.reserved', 'credit.issued', 'course.completed'),
+		'ways'     => array('no_order' => true, 'hand_groups' => true, 'sms' => true, 'products' => true, 'assist' => null),
 	);
 }
 

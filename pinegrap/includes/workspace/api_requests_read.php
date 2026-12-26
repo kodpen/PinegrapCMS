@@ -37,16 +37,19 @@ function ws_api_requests_present($viewer, $rows, $places, $waited = false)
     // alone: what the caller had read ahead is put back after it.
     $store = &ws_rows_ahead_store();
     $before = $store;
+    $channels = &ws_channel_rows_held();
+    $held = $channels;
     $read = ws_api_requests_read($viewer, $rows, $places, $waited);
     $out = array();
 
     foreach ($rows as $row) {
         $place = $places[(int) $row['id']];
         $present = ws_api_claude_request_present($viewer, $row, $place, $read);
-        $out[] = $waited ? ws_agent_waited_present($viewer, $row, $present, $place['ok']) : $present;
+        $out[] = $waited ? ws_agent_waited_present($viewer, $row, $present, $place['ok'], $read['refs'], $read['apps']) : $present;
     }
 
     $store = $before;
+    $channels = $held;
 
     return $out;
 }
@@ -64,13 +67,15 @@ function ws_api_requests_present($viewer, $rows, $places, $waited = false)
  *               ones left out), groups (head id => its file rows), voice
  *               (file id => transcript), apps (id => name), askers (user id
  *               => viewer of a task's asker, null for a disabled or missing
- *               one), refs and asked (ws_api_requests_refs())
+ *               one), task_refs (ws_api_requests_tasks_ahead()), refs and asked
+ *               (ws_api_requests_refs())
  */
 function ws_api_requests_read($viewer, $rows, $places, $waited = false)
 {
     $messages = array();
     $parent_ids = array();
     $more_ids = array();
+    $open_ids = array();
     $task_ids = array();
     $asker_ids = array();
     $people = array_column($rows, 'requested_by');
@@ -84,7 +89,9 @@ function ws_api_requests_read($viewer, $rows, $places, $waited = false)
         }
 
         if ($waited) {
-            $more_ids = array_merge($more_ids, array_column(ws_agent_waited_of($row), 'message_id'));
+            $waited_ids = array_column(ws_agent_waited_of($row), 'message_id');
+            $more_ids = array_merge($more_ids, $waited_ids);
+            $open_ids = array_merge($open_ids, $places[(int) $row['id']]['ok'] ? $waited_ids : array());
         }
 
         if (((int) ($row['task_id'] ?? 0) > 0) && $places[(int) $row['id']]['ok']) {
@@ -116,6 +123,13 @@ function ws_api_requests_read($viewer, $rows, $places, $waited = false)
         return (int) $message['deleted_at'] === 0;
     }), 'body'));
 
+    // The words of a request made of several messages, in an open place.
+    foreach (ws_rows_ahead_ids($open_ids) as $id) {
+        if (isset($named[$id]) && ((int) $named[$id]['deleted_at'] === 0)) {
+            $texts[] = (string) $named[$id]['body'];
+        }
+    }
+
     // The asking line of a note, a task or a page; elsewhere the column
     // holds no words of a person.
     foreach ($rows as $row) {
@@ -128,13 +142,92 @@ function ws_api_requests_read($viewer, $rows, $places, $waited = false)
         'parents' => $parents,
         'groups'  => ws_api_requests_file_groups($messages),
         'voice'   => function_exists('ws_voice_transcripts') ? ws_voice_transcripts(array_merge($messages, $parents)) : array(),
-        'apps'    => ws_api_requests_app_names($messages),
+        'apps'    => ws_api_requests_app_names(array_merge($messages, array_intersect_key($named, array_flip($more_ids)))),
         'askers'  => ws_api_requests_askers($asker_ids),
         'refs'    => array(),
         'asked'   => array(),
     );
 
+    $read['task_refs'] = ws_api_requests_tasks_ahead(array_filter($rows, function ($row) use ($places) {
+        return $places[(int) $row['id']]['ok'];
+    }), $tasks, $read['askers']);
+
     return ws_api_requests_refs($viewer, $texts, $read, array_merge($people, ...array_values($assignees)));
+}
+
+/**
+ * Reads what the open requests on a task tell of it: its latest notes, the
+ * runs before each request, the agents of its channel and the people named.
+ * An ended request tells nothing of its task (ws_task_run_given()).
+ *
+ * @param array[] $rows   ws_ai_requests whose place is open
+ * @param array   $tasks  task id => row, the live ones
+ * @param array   $askers ws_api_requests_askers()
+ * @return array user id => the records tagged in those texts, as the person
+ *               who asked sees them
+ */
+function ws_api_requests_tasks_ahead($rows, $tasks, $askers)
+{
+    $of = array();
+
+    foreach ($rows as $row) {
+        if (isset($tasks[(int) ($row['task_id'] ?? 0)], $askers[(int) $row['requested_by']]) && ws_delegation_status_open($row['status'])) {
+            $of[(int) $row['id']] = $row;
+        }
+    }
+
+    if (empty($of)) {
+        return array();
+    }
+
+    $tasks = array_intersect_key($tasks, array_flip(array_map('intval', array_column($of, 'task_id'))));
+    $channel_ids = ws_rows_ahead_ids(array_column($tasks, 'channel_id'));
+    $notes = array_fill_keys(array_keys($tasks), array());
+    $earlier = array_fill_keys(array_keys($of), array());
+
+    if (function_exists('ws_task_work_ready') && ws_task_work_ready()) {
+        $notes = ws_rows_ahead_last(array_map(function ($task) {
+            return ws_ai_task_notes_sql($task['id']);
+        }, $tasks), array('created_at', 'id'));
+        ws_rows_ahead_keep('task_notes', array_keys($tasks), $notes, array());
+    }
+
+    if (ws_delegation_ready()) {
+        $earlier = ws_rows_ahead_last(array_map(function ($row) {
+            return ws_task_delegation_earlier_sql($row['task_id'], $row['id']);
+        }, $of), array('id'));
+        ws_rows_ahead_keep('earlier_runs', array_keys($of), $earlier, array());
+    }
+
+    if ($channel_ids && ws_agents_ready()) {
+        $agents = array();
+
+        foreach ((array) db_items("SELECT * FROM ws_channel_agents WHERE channel_id IN (" . implode(',', $channel_ids) . ")") as $agent) {
+            $agents[(int) $agent['channel_id']][(int) $agent['agent_id']] = $agent;
+        }
+
+        ws_rows_ahead_keep('channel_agents', $channel_ids, $agents, array());
+    }
+
+    $texts = array();
+    $people = array();
+
+    foreach ($of as $id => $row) {
+        $told = $notes[(int) $row['task_id']];
+        $by = (int) $row['requested_by'];
+        $texts[$by] = array_merge($texts[$by] ?? array(), array((string) $tasks[(int) $row['task_id']]['description']),
+            array_column($told, 'body'), array_column($earlier[$id], 'note_text'), array_column($earlier[$id], 'note_reply'));
+        $people = array_merge($people, array_column($earlier[$id], 'requested_by'), array_column(array_filter($told, function ($note) {
+            return (string) $note['sender_kind'] === 'user';
+        }), 'sender_id'));
+    }
+
+    ws_people($people);
+    ws_api_requests_tags_ahead($texts);
+
+    return array_map(function ($by) use ($texts, $askers) {
+        return ws_api_requests_refs($askers[$by], $texts[$by], array('refs' => array(), 'asked' => array()))['refs'];
+    }, array_combine(array_keys($texts), array_keys($texts)));
 }
 
 /**
@@ -288,4 +381,32 @@ function ws_api_requests_waited_rows($rows)
     return array_map(function ($row) use ($alive) {
         return in_array((int) $row['message_id'], $alive, true) ? $row : ws_agent_waited_row($row);
     }, $rows);
+}
+
+/**
+ * Reads the channels and tasks tagged in the texts of several people, so
+ * that asking what each of them sees reads neither again.
+ *
+ * @param array $texts user id => string[]
+ */
+function ws_api_requests_tags_ahead($texts)
+{
+    $ids = array('channel' => array(), 'task' => array());
+
+    foreach ($texts as $said) {
+        foreach ($said as $text) {
+            foreach (ws_tokens(ws_calc_plain((string) $text)) as $token) {
+                if (isset($ids[$token['type']])) {
+                    $ids[$token['type']][] = (int) $token['id'];
+                }
+            }
+        }
+    }
+
+    $ids['task'] = array_filter(ws_rows_ahead_ids($ids['task']), function ($id) {
+        return (ws_row_ahead('task', $id) === false) || (ws_row_ahead('task_people', $id) === false);
+    });
+    $tasks = ws_rows_ahead_read('task', "SELECT * FROM ws_tasks", 'id', $ids['task'], " AND " . ws_task_live_sql());
+    ws_rows_ahead_keep('task_people', $ids['task'], $tasks ? ws_task_assignees_map(array_keys($tasks)) : array(), array());
+    ws_channels_hold(array_merge($ids['channel'], array_column($tasks, 'channel_id')), array_keys($texts));
 }

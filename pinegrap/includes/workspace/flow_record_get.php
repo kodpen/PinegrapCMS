@@ -204,10 +204,12 @@ function ws_flow_record_get_invoice_words($field)
  */
 function ws_flow_record_get_invoice_open_sql($today)
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/erp_settled.php');
+
     $today = pg_erp_overdue_day($today);
 
     return "(CASE WHEN i.doc_type <> 'invoice' OR i.status IN ('draft', 'cancelled') THEN 0 ELSE GREATEST(0, i.grand_total"
-        . " - (SELECT COALESCE(SUM(paid.amount), 0) FROM erp_settlements AS paid WHERE paid.invoice_id = i.id AND paid.doc_date <= '" . $today . "')"
+        . " - " . pg_erp_settled_sql('e.invoice_id = i.id', $today)
         . " - (SELECT COALESCE(SUM(back.grand_total), 0) FROM erp_invoices AS back WHERE back.parent_invoice_id = i.id"
         . " AND back.doc_type = 'return' AND back.status <> 'cancelled' AND back.issue_date <= '" . $today . "')) END)";
 }

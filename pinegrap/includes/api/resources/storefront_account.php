@@ -391,7 +391,7 @@ function api_storefront_order_titles($order_id) {
 
 // The days the order page shows for each recipient, by shipment id: the
 // checkout's estimate while something is on its way or left to ship, the day
-// the last parcel arrived after it (pg_sw_order_recipient_days()). A
+// the last goods arrived after it (pg_sw_order_recipient_days()). A
 // cancelled order ships nothing, so it has no estimate.
 function api_storefront_order_days($order) {
 
@@ -423,7 +423,8 @@ function api_storefront_order_days($order) {
 
 		$shown = pg_sw_order_recipient_days(
 			array('arrival_date' => (string)$shipment['requested_arrival'], 'delivery_date' => (string)$shipment['delivery_date']),
-			array('parcels' => $parcels, 'lines' => $own, 'shipped_quantity' => array_sum(array_column($own, 'shipped_quantity'))));
+			array('parcels' => $parcels, 'lines' => $own, 'shipped_quantity' => array_sum(array_column($own, 'shipped_quantity')),
+				'told' => (($shipment['delivered_at'] ?? null) === null) ? 0 : (int)strtotime($shipment['delivered_at'])));
 
 		$days[$shipment['id']] = array(
 			'estimated_arrival' => (($shown['arrival_date'] !== '') && ($order['status'] !== 'cancelled')) ? $shown['arrival_date'] : null,

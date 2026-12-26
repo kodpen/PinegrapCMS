@@ -228,14 +228,15 @@ function test_returns_events_announce_points()
 	pg_assert_true($announce !== false, 'pg_return_move() keeps the announce for a caller that does not announce itself');
 	pg_assert_true(($announce !== false) && ($guard !== false) && ($announce > $guard), 'after the conditional UPDATE took the row: the losing side of two moves announces nothing');
 
-	$refund = returns_events_test_body($source, 'pg_return_refund');
+	$sent = returns_events_test_body($source, 'pg_return_refund');
+	$refund = returns_events_test_body($source, 'pg_return_refund_book');
 	$announce = strpos($refund, "pg_return_announce('order.return.refunded'");
 
-	pg_assert_true($announce !== false, 'pg_return_refund() announces the refund');
+	pg_assert_true($announce !== false, 'the booking of a refund announces it');
+	pg_assert_same(false, strpos($sent, 'pg_return_announce('), 'a refusal and an answer that is not clear announce nothing');
 	pg_assert_same(1, substr_count($refund, 'pg_return_announce('), 'once');
 	pg_assert_true(($announce !== false) && ($announce > strrpos($refund, '$release();')), 'after the lock is let go');
-	pg_assert_true(($announce !== false) && ($announce > strpos($refund, "status = 'received', refunded_at = 0")), 'after the refusal has gone back');
-	pg_assert_contains("'unclear'       => (\$unclear !== null)", $refund, 'an unclear answer is announced as such');
+	pg_assert_contains("'unclear'       => (\$unclear !== null)", $refund, 'a site without refund attempts books an unclear answer and says so');
 }
 
 // The check reads the repeat and the held lines one after the other, outside

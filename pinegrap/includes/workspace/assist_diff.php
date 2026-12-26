@@ -739,6 +739,8 @@ function ws_assist_diff_data($viewer, $change_id)
         'rule'      => $hidden ? '' : ws_assist_diff_rule($lines, $type, $tag, (int) $change['record_id']),
         'status'    => (string) $change['status'],
         'warning'   => (string) ($entry['warning'] ?? ''),
+        'choices_html' => (string) ($entry['choices_html'] ?? ''),
+        'chosen'    => implode(' ', (array) ($entry['chosen'] ?? array())),
         'approvals' => (string) ($entry['approvals'] ?? ''),
         'may_apply' => !empty($entry['can_apply']) && ((string) $change['status'] === 'pending'),
         'may_dismiss' => !empty($entry['can_dismiss']) && ((string) $change['status'] === 'pending'),
@@ -851,6 +853,13 @@ function ws_assist_diff_html($data)
     if ($data['warning'] !== '') {
         $notes .= '<p class="pg-text-meta ws-diff-note">' . h($data['warning']) . '</p>';
     }
+
+    if (($data['chosen'] ?? '') !== '') {
+        $notes .= '<p class="pg-text-meta ws-diff-note">' . h($data['chosen']) . '</p>';
+    }
+
+    // Server-drawn and escaped in ws_change_choices_html().
+    $notes .= $data['choices_html'] ?? '';
 
     if ($data['approvals'] !== '') {
         $notes .= '<p class="pg-text-meta ws-diff-note">' . h($data['approvals']) . '</p>';

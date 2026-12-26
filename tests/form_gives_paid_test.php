@@ -40,9 +40,8 @@ function _form_gives_load()
 		function pg_form_payment_ended_sql($table) { return ""; }
 		function pg_folder_binned($folder_id) { return false; }
 		function pg_folder_private_access($folder_id, $user_id, $role) { return array("access" => $GLOBALS["_gives"]["access"]); }
-		function pg_consent_log_ready() { return true; }
+		function pg_email_refused_since($contact_id, $email, $since) { return $GLOBALS["_gives"]["refused"]; }
 		function pg_fs_contact_email($contact_id) { return "marie@example.fr"; }
-		function pg_privacy_person_token($email) { return "person"; }
 		function pg_log_lang($text) { return $text; }
 		function pg_volunteer_open_programme_ids($page_id) { return $GLOBALS["_gives"]["programmes"]; }
 		function log_activity($text) { $GLOBALS["_gives"]["log"][] = $text; }
@@ -69,7 +68,7 @@ function _form_gives_load()
 				preg_match("/id = \'(-?\\\\d+)\'/", $sql, $found);
 				return in_array((int) $found[1], $state["contacts"], true) ? $found[1] : "";
 			}
-			return (strpos($sql, "consent_log") !== false) ? $state["refused"] : $state["other_codes"];
+			return $state["other_codes"];
 		}
 		function pg_form_give_key_code(array $form) {
 			if (!$form["offer"]) { return ""; }
@@ -91,7 +90,7 @@ function _form_gives_load()
 function _form_gives_state(array $state = array())
 {
 	_form_gives_load();
-	$GLOBALS['_gives'] = $state + array('writes' => true, 'offer_off' => false, 'folder_left' => false, 'known' => false, 'address_account' => 5, 'kept' => array(), 'folder' => 137, 'record' => null, 'access' => false, 'refused' => 0, 'other_codes' => 0, 'programmes' => array(),
+	$GLOBALS['_gives'] = $state + array('writes' => true, 'offer_off' => false, 'folder_left' => false, 'known' => false, 'address_account' => 5, 'kept' => array(), 'folder' => 137, 'record' => null, 'access' => false, 'refused' => false, 'other_codes' => 0, 'programmes' => array(),
 		'users' => array(5 => 80, 9 => 90), 'contacts' => array(80, 90), 'codes' => array(), 'folders' => array(), 'parts' => array(), 'log' => array());
 }
 
@@ -335,7 +334,7 @@ function test_form_gives_an_offer_to_whom_it_was_for_at_the_send()
 
 function test_form_gives_no_marketing_yes_over_a_later_refusal()
 {
-	_form_gives_state(array('refused' => 1));
+	_form_gives_state(array('refused' => true));
 	_form_gives_send(true, array(), array('own_contact' => true));
 	_form_gives_pay();
 	pg_assert_same(array(false, false), array($GLOBALS['_gives']['parts'][0]['sender']['own_contact'], $GLOBALS['_gives']['parts'][0]['sender']['new_contact']));

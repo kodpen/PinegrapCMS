@@ -8,17 +8,17 @@ description: ERP invoice closing by settlement (erp_settlements): why it posts n
 - A second ledger row for closing would count the same money twice: the balance would diverge from cash by exactly the collected amount.
 
 ## What are the settlement rules?
-- `UNIQUE KEY (invoice_id, account_txn_id)`: rewriting the same pair corrects the amount, never adds (`ON DUPLICATE KEY UPDATE`).
+- Allocating the same receipt to the same invoice again replaces the amount, never adds. One of a closed period keeps its row and gets another for the change; one function writes, one file reads (`erp-settlement-change-day.md`).
 - `erp_invoices.paid_total` and `status` are derived from these rows (`erp_invoice_refresh_paid()`), never incremented (same reason as balances). `cancelled` and `draft` are left alone.
 - A settlement exceeds neither the invoice's open amount nor the collected amount; the excess stays on the account, and an open invoice names it (`erp-open-deposit-note.md`). Returns: `erp-free-over-allocated.md`.
 - No automatic matching. Closing the oldest open invoice would silently break reconciliation; settlement is always somebody's decision (FIFO is only a suggestion, `erp_settlement_suggest()`). A caller that names the invoice (counter sale, bank statement line, cheque) settles it explicitly.
 - `erp_post_receipt()`'s `invoice_id` writes the settlement inside the caller's transaction. A rejected settlement rolls back the whole receipt; no half-written receipt remains.
-- A screen removes an allocation only through `erp_settlement_remove($id, $by, $owner)`, naming its record (`invoice_id` on the invoice screen, `account_txn_id` on the receipt screen). An allocation of another record is refused before anything is written. Before PR #5607 it was removed and then reported as not found, with no log line. Test: `tests/erp_settlement_remove_owner_test.php`.
+- A screen removes an allocation only through `erp_settlement_remove($id, $by, $owner)`, naming its record (`invoice_id` on the invoice screen, `account_txn_id` on the receipt screen). An allocation of another record is refused before anything is written. Test: `tests/erp_settlement_remove_owner_test.php`.
 - An allocation of `doc_type` `remainder` is a small remainder given up; its entry goes with it (`erp-close-remainder.md`).
 - `erp_tx_begin/commit/rollback` keep nesting depth in one counter (`$GLOBALS['_erp_tx_depth']`, `erp_tx_depth()`); a second posting in the same request really opens a new transaction.
 
 ## How is a stored status shown?
-- Through `erp_invoice_status_labels()` / `erp_invoice_status_label($status)` (`includes/erp/settlement.php`): the invoice list, the invoice screen, the File Manager's ERP section, the receipt screen's allocations (`erp_receipt.php`) and the invoice PDF (`includes/erp/document.php`, its own copy until #8544) print the same translated word. The allocations printed the raw code ("partially_paid") until #4109. Test: `tests/erp_invoice_status_labels_test.php`.
+- Through `erp_invoice_status_labels()` / `erp_invoice_status_label($status)` (`includes/erp/settlement.php`): the invoice list, the invoice screen, the File Manager's ERP section, the receipt screen's allocations (`erp_receipt.php`) and the invoice PDF (`includes/erp/document.php`, its own copy until #8544) print the same translated word. Test: `tests/erp_invoice_status_labels_test.php`.
 
 ## Can a balance cache feed a report?
 - No. `erp_accounts.balance` (`erp_account_refresh_balance()`, `includes/erp/ledger.php`) and the tills' `erp_cash_accounts.balance` (`erp_cash_refresh_balance()`, `includes/erp/cash.php`) are caches recomputed after each posting. Reconciliation and cash flow sum the ledgers (`erp_account_transactions`, `erp_cash_transactions`) as of their date; aging works from the documents and their settlements (erp-aging-and-due-date.md).

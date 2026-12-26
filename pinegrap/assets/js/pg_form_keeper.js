@@ -46,13 +46,32 @@
     var SEND_MS = 10000;
 
     // Whether a press on a form that was sent just before is held back.
-    //   it: {until, pressed}, pressed the button a form nobody had changed was
-    //       sent by, null for one with typed work
+    //   it: {until, pressed}, pressed the button it was sent by, null for
+    //       one with typed work (pressedBy())
     // Typed work goes once, whichever button sends it: "Save" and "Save &
     // Continue" would make two records. Without any, each button asks for
     // something of its own (the download of one backup, then of another).
     function holds(it, button, now) {
         return (now < it.until) && !(it.pressed && button && (it.pressed !== button));
+    }
+
+    // The button a send is remembered by, null when it takes typed work along.
+    // One marked data-pg-file only fetches a file, so ticked rows or a chosen
+    // date sent with it are not work a second send could store twice.
+    function pressedBy(button, typed) {
+        return (button && (!typed || button.hasAttribute('data-pg-file'))) ? button : null;
+    }
+
+    // The answer of a send turned out to be a file, so the page stays: the same
+    // button may ask for it again. Typed work stays held: the sign of a file is
+    // a cookie, and a download of another tab leaves the same one.
+    function fileCame(it) {
+        if (it && it.pressed) {
+            it.until = 0;
+            return true;
+        }
+
+        return false;
     }
 
     // Whether a control's value counts as the person's work.
@@ -274,7 +293,7 @@
     }
 
     var rules = {
-        HOLD_MS: HOLD_MS, holds: holds, tellsError: tellsError, markOf: markOf, sentMark: sentMark, refusedForms: refusedForms, answersSend: answersSend,
+        HOLD_MS: HOLD_MS, holds: holds, pressedBy: pressedBy, fileCame: fileCame, tellsError: tellsError, markOf: markOf, sentMark: sentMark, refusedForms: refusedForms, answersSend: answersSend,
         counts: counts, read: read, snapshot: snapshot, decide: decide, heard: heard
     };
 
@@ -301,6 +320,7 @@
 
     // The changed form that was sent last from this page.
     var last = null;
+    var held = null;            // the form sent last, changed or not
 
     function record(form) {
         var it = kept.get(form);
@@ -689,9 +709,10 @@
         }
 
         if (!stateUrl || !changed(form)) {
-            it.pressed = changed(form) ? null : (e.submitter || null);
+            it.pressed = pressedBy(e.submitter, changed(form));
             leaves(form);
             it.until = Date.now() + HOLD_MS;
+            held = form;
             return;
         }
 
@@ -703,7 +724,8 @@
 
             if (what === 'send') {
                 it.until = Date.now() + HOLD_MS;
-                it.pressed = null;
+                held = form;
+                it.pressed = pressedBy(e.submitter, true);
                 deliver(form, e.submitter);
                 return;
             }
@@ -716,6 +738,14 @@
                 root.pgSubmitConfirmed(form, e.submitter);
             });
         });
+    });
+
+    // Sent by the leaving bar (pg_preloader_markup()) once a download begins.
+    // The guard of a double press (backend.src.js) lets the button go too.
+    root.addEventListener('pg:file-came', function () {
+        if (held && fileCame(record(held)) && root.pgSubmitGuardForget) {
+            root.pgSubmitGuardForget(held);
+        }
     });
 
     root.addEventListener('pageshow', function (e) {

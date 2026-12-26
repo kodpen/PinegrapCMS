@@ -402,7 +402,7 @@ function test_ws_api_change_proposals_never_write_records()
 
 	// A proposal is no earlier answer an assistant gave on the task: nobody
 	// asked for it, so the next run is not told somebody did.
-	pg_assert_contains("ws_proposal_where('', false)", ws_api_test_handler_source('ws_task_delegation_earlier'), 'proposals are left out of a run\'s earlier work');
+	pg_assert_contains("ws_proposal_where('', false)", ws_api_test_handler_source('ws_task_delegation_earlier_sql'), 'proposals are left out of a run\'s earlier work');
 	pg_assert_contains('ws_task_delegation_open_row(', ws_api_test_handler_source('ws_task_delegation_detail'), 'the drawer carries on the open run, not the newest row');
 }
 

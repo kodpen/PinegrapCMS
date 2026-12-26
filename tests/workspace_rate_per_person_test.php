@@ -64,7 +64,9 @@ function test_rate_per_person_what_is_typed()
 
 	pg_assert_true(ws_task_time_rates_read('', array('7' => '100'), 'USD')['ok'], 'the rate for all may stay empty beside a person\'s own');
 	pg_assert_same('rate', ws_task_time_rates_read('', array(), 'USD')['field']);
-	pg_assert_same('rate', ws_task_time_rates_read('0', array('7' => '100'), 'USD')['field'], 'a zero is not an empty box');
+	pg_assert_same(array('default' => 0, 'people' => array(7 => 10000)), ws_task_time_rates_read('0', array('7' => '100'), 'USD')['rates'], 'a zero is a rate, not an empty box');
+	pg_assert_same(array(7 => 0), ws_task_time_rates_read('240', array('7' => '0,00'), 'USD')['rates']['people'], 'a person whose work is not charged');
+	pg_assert_same(null, ws_task_time_rates_read('', array('7' => '100'), 'USD')['rates']['default'], 'empty is none');
 	pg_assert_same('rates[8]', ws_task_time_rates_read('240', array('8' => 'free'), 'USD')['field']);
 	pg_assert_same('rates[8]', ws_task_time_rates_read('240', array('8' => '-5'), 'USD')['field']);
 	pg_assert_same('rates[8]', ws_task_time_rates_read('240', array('8' => '0.085'), 'USD')['field'], 'finer than the currency');
@@ -76,7 +78,8 @@ function test_rate_per_person_what_is_typed()
 // for all to fall back on.
 function test_rate_per_person_somebody_without_a_rate_is_named()
 {
-	pg_assert_same(8, ws_task_time_rates_missing(pg_test_rate_person_rows(), array('default' => 0, 'people' => array(7 => 20000))));
+	pg_assert_same(8, ws_task_time_rates_missing(pg_test_rate_person_rows(), array('default' => null, 'people' => array(7 => 20000))));
+	pg_assert_same(0, ws_task_time_rates_missing(pg_test_rate_person_rows(), array('default' => 0, 'people' => array())), 'not charged is a rate');
 	pg_assert_same(0, ws_task_time_rates_missing(pg_test_rate_person_rows(), array('default' => 100, 'people' => array())));
 }
 

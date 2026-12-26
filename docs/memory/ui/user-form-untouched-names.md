@@ -16,7 +16,4 @@ Its e-mail address was stored before today's rules (`ada at example`, empty, `Ad
 ## How is the e-mail box drawn?
 `pg_user_form_email_attributes($email)`: a stored value that is not an address gets `type="text"` without the input mask (the mask would rewrite it, the browser would hold every save back); a stored empty one is not `required`, nor is a stored empty username. Every other account keeps the e-mail box and its browser check.
 
-## How many queries does Edit User open with?
-156 with 41 contact groups, 656 with 541: one `users_contact_groups_xref` query a group. 2,000 more users or 500 more folders add none (measured 2026-12-26).
-
-Tests: `tests/user_form_left_open_test.php`, `tests/user_write_test.php`. Related: docs/memory/core/user-write.md, docs/memory/ui/user-screens-refused-save.md, docs/memory/core/email-preferences-kept-address.md
+Tests: `tests/user_form_left_open_test.php`, `tests/user_write_test.php`. Related: docs/memory/core/user-write.md, docs/memory/ui/user-screens-refused-save.md, docs/memory/core/email-preferences-kept-address.md, docs/memory/ui/edit-user-query-count.md

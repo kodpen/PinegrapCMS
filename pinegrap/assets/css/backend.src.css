@@ -6740,7 +6740,10 @@ body.toolbar {
 .pg-assistant-think-wrap {
   display: inline-flex;
 }
-/* An answer's foot "Thought deeply". */
+/* An answer's foot "Thought deeply", and the one naming its model. */
+.pg-assistant-model {
+  overflow-wrap: anywhere;
+}
 .pg-assistant-thought {
   display: flex;
   align-items: center;
@@ -6833,6 +6836,10 @@ body.toolbar {
   height: 0.75rem;
   border-width: 0.15em;
 }
+.pg-assistant-steps .bi-exclamation-triangle,
+.pg-text-meta.pg-assistant-card-warning {
+  color: var(--pg-warning-fg-emphasis);
+}
 .pg-assistant-steps .bi-hourglass-split {
   color: var(--pg-fg-3);
 }
@@ -6889,6 +6896,21 @@ body.toolbar {
 }
 .pg-assistant-card-label {
   color: var(--pg-fg-2);
+}
+/* The card of an assistant that is not set up: its two facts under one
+   another, their values on one line down; it stands above a writing box. */
+[data-ask="setup"] > .pg-assistant-card-row {
+  display: flex;
+  gap: 12px;
+}
+[data-ask="setup"] > .pg-assistant-card-row > .pg-assistant-card-label {
+  flex: 0 0 5.5rem;
+}
+.pg-assistant-setup {
+  margin-bottom: 8px;
+}
+.pg-assistant-setup > .pg-assistant-card {
+  margin-top: 0;
 }
 /* A card of pictures for many products: a row with the button that takes
    it out, and the line that opens the folded rows. */
@@ -6950,6 +6972,20 @@ body.toolbar {
   flex-wrap: wrap;
   gap: 6px;
   margin-top: 8px;
+}
+/* A label longer than the card (the Studio's column on a phone) wraps
+   inside its button. */
+.pg-assistant-card-foot .pg-menu-wrap {
+  max-width: 100%;
+}
+.pg-assistant-card-foot .pg-button {
+  max-width: 100%;
+  height: auto;
+  min-height: 28px;
+  padding-block: 5px;
+  line-height: 1.25;
+  text-align: left;
+  white-space: normal;
 }
 .pg-assistant-card-dismiss {
   margin-left: auto;
@@ -12197,6 +12233,9 @@ button.no-popover:focus-visible {
 .pg-pick-rows { margin: 10px -12px 0; padding: 0; list-style: none; }
 .pg-pick-row { align-items: center; }
 .pg-pick-row > .pg-checkbox { flex: none; }
+/* A line with nothing in the shop has no box; its shelf stays in line. */
+.pg-pick-no-box { flex: none; width: 17px; }
+.pg-pick-label.is-static { cursor: default; }
 .pg-pick-label { display: flex; flex: 1; align-items: center; gap: 14px; min-width: 0; min-height: 48px; margin: 0; cursor: pointer; }
 .pg-pick-bin { flex: none; min-width: 6.5rem; margin: 0; }
 .pg-pick-image { flex: none; width: 48px; height: 48px; border-radius: 8px; object-fit: cover; }
@@ -16487,6 +16526,58 @@ body.workspace_channels .software-content:not(:has(.ws-home)) > #footer {
 .ws-agset-section > .alert {
   margin-top: 12px;
 }
+/* The link beside a new agent's Kind stands level with its field. */
+.ws-agset-start {
+  align-self: end;
+}
+/* The ability test's card (model_test_card.php). */
+.ws-agset-test {
+  display: grid;
+  gap: 12px;
+  padding: 13px 16px;
+}
+.ws-agset-test-head,
+.ws-agset-test-jobs > li {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+}
+.ws-agset-test-jobs {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.ws-agset-test-jobs > li {
+  align-items: flex-start;
+}
+.ws-agset-test-text {
+  flex: 1;
+  min-width: 0;
+}
+.ws-agset-test-jobs .pg-text-meta {
+  display: block;
+}
+.ws-agset-test-mark {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 16px;
+  height: 20px;
+  color: var(--pg-fg-3);
+}
+.ws-agset-test-mark .is-passed {
+  color: var(--pg-tone-teal);
+}
+.ws-agset-test-mark .is-failed {
+  color: var(--pg-tone-rose-text);
+}
+.ws-agset-test-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
 .ws-agset-advanced > summary {
   cursor: pointer;
 }
@@ -19688,7 +19779,9 @@ html[data-bs-theme="dark"] .ws-group-icon {
   min-width: 0;
 }
 /* A mark longer than the column (the client a message came through, an
-   MCP agent's mark) is cut with an ellipsis; its whole text is its title. */
+   MCP agent's mark, an answer's model) is cut with an ellipsis; its whole
+   text is its title. */
+.ws-msg-meta > .ws-msg-model,
 .ws-msg-meta > .badge {
   max-width: 100%;
   overflow: hidden;
@@ -20967,6 +21060,20 @@ textarea.pg-input.ws-words {
 }
 .ws-qs-host:empty {
   display: none;
+}
+/* In a talk with an assistant, and in the sheet at the end of the page, the
+   Workspace's own names are not set (body.workspace, .ws-app). */
+.pg-assistant-foot .ws-qs-host,
+.pg-assistant-log .ws-answered,
+.ws-qs-sheet {
+  --ws-accent: var(--workspace-color);
+  --ws-accent-rgb: 94, 53, 177;
+  --ws-radius-xs: .45rem;
+  --ws-radius-sm: .65rem;
+}
+html[data-bs-theme="dark"] :is(.pg-assistant-foot .ws-qs-host, .pg-assistant-log .ws-answered, .ws-qs-sheet) {
+  --ws-accent: var(--workspace-color-highlight);
+  --ws-accent-rgb: 179, 157, 219;
 }
 .ws-qs {
   --ws-card-tone: var(--pg-tone-amber);
@@ -26676,11 +26783,11 @@ a.ws-tr-file-face:focus-visible {
     position: fixed;
     top: auto;
     right: 0;
-    bottom: 0;
+    bottom: var(--ws-tr-kb, 0px);
     left: 0;
     width: auto;
     max-width: none;
-    max-height: 80vh;
+    max-height: min(80vh, calc(100dvh - var(--ws-tr-kb, 0px) - 48px));
     padding: 16px;
     border-radius: 16px 16px 0 0;
   }
@@ -32769,6 +32876,9 @@ html[data-bs-theme="dark"] .ws-fd-tone-text-2 { --ws-fd-tone: #f0c060; }
   color: var(--pg-warning-fg-emphasis);
   overflow-wrap: anywhere;
 }
+.ws-change-choice {
+  margin-top: .35rem;
+}
 .ws-change-action {
   flex: none;
   padding: .05rem .45rem;
@@ -37331,6 +37441,10 @@ a.ws-tag-card-head:focus-visible span {
     flex: 0 0 6rem;
     width: 6rem;
 }
+.ws-agent-card-value .ws-person-card-rate {
+    display: inline-block;
+    width: 6rem;
+}
 .ws-task-time-total {
     text-align: end;
     font-size: .8rem;
@@ -37458,6 +37572,9 @@ a.ws-tag-card-head:focus-visible span {
     margin-top: .45rem;
 }
 /* A line under the cards: a piece still being drawn, or why one is not there. */
+.pg-assistant-made > .pg-assistant-steps {
+    margin-top: .5rem;
+}
 .pg-assistant-made > .pg-text-meta:not(:empty) {
     margin: .5rem 0 0;
 }
@@ -45764,6 +45881,23 @@ body.erp_aging .pg-report-table th[scope="row"] {
 .pg-report-table > tfoot > tr:last-child > * {
   border-bottom: 0;
 }
+/* The orders of the Order Report that are not listed yet: the button under a
+   group's last listed order, or in the row of a group none of whose are. */
+.pg-report-table tr.pg-report-detail:focus {
+  outline: 0;
+}
+.pg-report-table tr.pg-report-detail:focus > * {
+  background: var(--pg-hover);
+}
+@media print {
+  .pg-report-table [data-pg-report-orders] {
+    display: none;
+  }
+  .pg-report-part {
+    margin: 0;
+    padding: 6px 18px;
+  }
+}
 /* The shipping report's day columns: fourteen of them fit at 1440 px;
    a longer period scrolls inside the frame. */
 .pg-report-table .pg-report-day {
@@ -52320,6 +52454,29 @@ main#content.pg-install {
 .pg-order-move { cursor: grab; touch-action: none; }
 .pg-order-place:empty { display: none; }
 .pg-order-ghost { opacity: .4; }
+/* Create and Edit Event, "Ticket kinds" (pg_ticket_kinds.js): with one plain
+   row only its product is seen, under its label; with more the head names the
+   columns, and on a phone each box has its own label again. */
+.pg-tk.is-single .pg-tk-more { display: none; }
+.pg-tk .pg-tk-table > * > tr > * { background-color: transparent; }
+.pg-tk-help > :last-child, .pg-tk:not(.is-single) ~ .pg-tk-help > :first-child { display: none; }
+.pg-tk:not(.is-single) ~ .pg-tk-help > :last-child { display: inline; }
+.pg-tk.is-single .pg-tk-table { max-width: 32rem; }
+.pg-tk.is-single .pg-tk-table, .pg-tk.is-single :is(tbody, tr, .pg-tk-product) { display: block; }
+.pg-tk.is-single .pg-tk-table td { padding: 0; border: 0; }
+.pg-tk:not(.is-single) .pg-tk-table .pg-field-label { display: none; }
+.pg-tk-number { width: 9rem; }
+.pg-tk-close { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.pg-tk-close > input { width: 6rem; }
+.pg-tk-close > select { width: 9rem; }
+@media (max-width: 575.98px) {
+  .pg-tk:not(.is-single) .pg-tk-table thead { display: none; }
+  .pg-tk:not(.is-single) .pg-tk-table tr { display: grid; grid-template-columns: auto 1fr 1fr auto; gap: 8px; padding-block: 12px; border-bottom: 1px solid var(--pg-border-color-translucent); }
+  .pg-tk:not(.is-single) .pg-tk-table td { padding: 0; border: 0; width: auto; align-self: end; }
+  .pg-tk:not(.is-single) .pg-tk-table .pg-tk-product { grid-column: 2 / -1; }
+  .pg-tk:not(.is-single) .pg-tk-table .pg-tk-number .pg-field-label { display: block; }
+  .pg-tk:not(.is-single) .pg-tk-table td:nth-child(3) { grid-column: 1 / 3; }
+}
 /* On a phone a row stacks: the name over its two boxes, each box under its
    own label, the head hidden; a narrow name column broke names letter by letter. */
 @media (max-width: 575.98px) {

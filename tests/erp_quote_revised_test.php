@@ -112,5 +112,5 @@ function test_erp_quote_lines_let_a_deleted_product_go()
 	pg_assert_contains('$known = erp_quote_lines_known(erp_quote_lines($source));', $copy);
 
 	$quotes = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/erp/quotes.php');
-	pg_assert_contains("\$data['lines'] = erp_quote_lines_known(erp_quote_lines(\$quote))['lines'];", $quotes);
+	pg_assert_contains("\$data['lines'] = erp_on_behalf_as_stored(erp_quote_lines_known(erp_quote_lines(\$quote))['lines']);", $quotes);
 }

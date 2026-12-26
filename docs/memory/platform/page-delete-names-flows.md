@@ -1,6 +1,6 @@
 ---
 name: page-delete-names-flows
-description: The question before a page is binned or deleted names the live flows that send it as an e-mail (#21133): Edit Page, the Pages list, the File Manager; which flows, which doors say nothing
+description: The question before a page is binned or deleted names the live flows that mail it (#21133): Edit Page, Pages list, File Manager, Empty Recycle Bin, the Site API's dry_run; which flows
 module: page_bulk
 ---
 
@@ -14,6 +14,9 @@ module: page_bulk
 - The File Manager's delete windows, to the Recycle Bin and for good: `explorer_delete_check` answers `mail_flows`, for one folder with the rest of its answer (`openDeleteFolderModal()`), for a selection (`items`) alone (`askMailFlows()`). A folder counts with every page below it.
 - One page alone still goes to the bin there without a question when no live flow sends it; when one does, the selection's window opens, with the typed word as for any page (`ui/explorer-bin-confirm-word.md`). When the server cannot answer, nothing is deleted.
 
+- "Empty Recycle Bin": the browser's question names, under the number of items, the flows that send a page the emptying would delete: "Live flows send pages in the Recycle Bin as an e-mail: … Once the bin is emptied, those e-mails are no longer sent." `explorer_delete_check` with `all` answers it (`pg_explorer_bin_mail_flows()`): the binned pages and those in binned folders; a page whose bin record is stale is left out, as the emptying leaves it alone.
+- `DELETE /pages/{id}` and `POST /pages/{id}/delete` of the Site API say it in the `dry_run` answer alone, to the bin and `permanent`: `detail.mail_flows` with `count` and `names` (the first five, `PG_PAGE_MAIL_FLOWS_NAMED`). The names come only to a key that holds `workspace:read`, the scope that lists flows; the count comes to every key. Flows the key's owner may not open are not counted. The delete itself is not held back.
+
 ## How many queries?
 - One for the pages of the selection and one for the live flows, however many pages (`pg_explorer_delete_mail_flows()`); the folder rights of a basic user are read once a request. Only pages whose folder the person may edit are asked about. A selection of files alone asks nothing.
 
@@ -23,9 +26,7 @@ module: page_bulk
 
 ## What is not asked?
 - The page's other uses: "Where used" lists them.
-- Emptying the Recycle Bin: the browser's short question gives the number of items only (`emptyRecycleBin()`).
-- `DELETE /pages/{id}` of the Site API, with `dry_run` too: the answer names no flow.
 - Bundles: removing a page or deleting the bundle deletes no page, the draft stays in Drafts.
 - "Redo" of a move to the bin in the File Manager repeats it without a question.
 
-Tests: `tests/explorer_page_usage_places_test.php`, `tests/explorer_delete_mail_flows_test.php`.
+Tests: `tests/explorer_page_usage_places_test.php`, `tests/explorer_delete_mail_flows_test.php`, `tests/api_page_delete_mail_flows_test.php`.

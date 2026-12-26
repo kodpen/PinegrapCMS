@@ -1280,6 +1280,12 @@ function ws_screen_config($viewer, $mode, $extra = array())
     // assets/js/pg_graph_canvas.js).
     $strings = array_merge($strings, pg_graph_canvas_js_strings());
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/office.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/office_format.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/office_formula.php');
+
+    pg_picture_load();
+
     return array_merge(array(
         'mode'         => (string) $mode,
         'api_url'      => $base . 'api.php',
@@ -1391,10 +1397,10 @@ function ws_screen_config($viewer, $mode, $extra = array())
         'library'      => function_exists('ws_library_refusal') && function_exists('pg_picker_script'),
         // Word and Excel files of a conversation, drawn by a script fetched
         // on first use (includes/fn/office.php).
-        'office'       => function_exists('pg_office_view_includes') ? array(
+        'office'       => array(
             'script'  => OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/assets/js/pg_office_view.js?v=' . (int) @filemtime(PG_FUNCTIONS_DIR . '/assets/js/pg_office_view.js'),
             'strings' => pg_office_view_strings() + pg_office_format_view_strings(),
-        ) : null,
+        ),
         // Insert's "Add a table" window (wtable_card.php).
         'table_window' => function_exists('ws_wtable_window_js_config') ? ws_wtable_window_js_config($viewer) : null,
         'strings'      => $strings,
@@ -1477,6 +1483,8 @@ function ws_screen_assets($viewer, $mode, $extra = array())
 
     // The panel's picture viewer, for the pictures in a conversation.
     $lightbox = function_exists('_pg_lightbox_assets_once') ? _pg_lightbox_assets_once() : '';
+
+    pg_picture_load();
 
     // The image editor's loader: its files are fetched the first time a
     // picture is edited or a canvas drawn (assets/js/workspace.js).

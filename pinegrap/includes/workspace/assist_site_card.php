@@ -116,6 +116,9 @@ function ws_assist_site_card_html($v)
         $chips .= '<span class="pg-pill pg-tone-gray">' . h($entry['label']) . '</span>';
     }
 
+    $listed = count((array) $v['never']);
+    $never_line = lang('An assistant job in a flow reads these records at most and never changes them') . ' · '
+        . (($listed > 0) ? lang(array('string' => 'On the list: {var:1}', 'vars' => $listed)) : lang('None yet'));
     $open = ($v['in_dialog'] ?? false) ? 'data-pgdrawer="open"' : 'data-bs-toggle="drawer"';
     $today = (array) $v['today'];
     $stop = '<button type="submit" name="ws_assist_stop_all" value="1" form="' . $form . '" class="pg-button pg-button-danger pg-button-sm"'
@@ -146,7 +149,7 @@ function ws_assist_site_card_html($v)
                     <div class="pg-value-row flex-wrap gap-3 ws-assist-site-areas"' . (($s['outside'] === 'areas') ? '' : ' hidden') . ' role="group" aria-label="' . h(lang('Chosen areas')) . '">' . $checks . '
                     </div>
                     <div class="pg-value-row">
-                        <span class="pg-value-row-text"><span class="pg-value-row-name">' . h(lang('Do not touch')) . '</span><span class="pg-value-row-line d-flex flex-wrap gap-2 mt-1">' . (($chips !== '') ? $chips : h(lang('No record yet'))) . '</span></span>
+                        <span class="pg-value-row-text"><span class="pg-value-row-name">' . h(lang('Do not touch')) . '</span><span class="pg-value-row-line">' . h($never_line) . '</span>' . (($chips !== '') ? '<span class="pg-value-row-line d-flex flex-wrap gap-2 mt-1">' . $chips . '</span>' : '') . '</span>
                         ' . ($admin ? '<button type="button" class="pg-button pg-button-quiet pg-button-sm" ' . $open . ' data-bs-target="#' . WS_ASSIST_SITE_NEVER_DRAWER . '" aria-controls="' . WS_ASSIST_SITE_NEVER_DRAWER . '">' . h(lang('Edit')) . '</button>' : '') . '
                     </div>
                     <div class="pg-value-row">

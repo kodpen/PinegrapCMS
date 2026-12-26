@@ -72,6 +72,26 @@ function test_privacy_import_same_file_again()
 	}
 }
 
+// An import that waits, or was stopped between two parts, leaves the
+// person out, says so once and names nobody, not in a line written before.
+function test_privacy_import_waiting_and_paused()
+{
+	foreach (array_intersect_key(privacy_imports_test_run(), array('shopify' => 1, 'squarespace' => 1, 'wix' => 1)) as $shop => $seen) {
+		pg_assert_same($seen['names'], $seen['marked'], $shop . ': the two that go on are marked, the finished one is not');
+		pg_assert_same('Ayşe Demir', $seen['named'], $shop . ': the line named the person before');
+		pg_assert_same(array('john@example.com'), $seen['paused']['people'], $shop . ': the stopped one makes the other alone');
+		pg_assert_same('Deleted customer', $seen['paused']['report']['lines'][0]['title'], $shop . ': the line written before names nobody');
+		pg_assert_same(array('john@example.com'), $seen['waiting']['people'], $shop . ': the waiting one makes the other alone');
+		pg_assert_same(1, intval($seen['waiting']['report']['counted']['erased']), $shop . ': one row');
+		pg_assert_same(0, intval($seen['waiting']['consents']), $shop . ': no answer of theirs is written');
+		pg_assert_same(1, preg_match('/^[0-9a-f]{64}\n$/D', $seen['waiting']['mark']), $shop . ': the mark is one digest');
+		pg_assert_false($seen['mark_after_discard'], $shop . ': it goes with the upload');
+
+		$text = mb_strtolower(json_encode(array($seen['paused'], $seen['waiting'], $seen['waiting_check']), JSON_UNESCAPED_UNICODE), 'UTF-8');
+		pg_assert_false((strpos($text, 'ayse@') !== false) || (strpos($text, 'ayşe') !== false), $shop . ': neither the check nor a report has the name or the address');
+	}
+}
+
 function test_privacy_import_files()
 {
 	foreach (array_intersect_key(privacy_imports_test_run(), array('shopify' => 1, 'squarespace' => 1, 'wix' => 1)) as $shop => $seen) {

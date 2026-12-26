@@ -98,3 +98,11 @@ function test_privacy_own_notes_line()
 	pg_assert_contains(h($document['own_notes']), pg_privacy_export_summary_html($document), 'the PDF summary too');
 	pg_assert_true(!isset(pg_privacy_export_document(array(), array(), array('time' => 1))['own_notes']), 'and not without a note');
 }
+
+// A folder that stays for a file in use no longer carries the note's title.
+function test_privacy_own_notes_folder_that_stays_is_renamed()
+{
+	pg_assert_contains('(12)', pg_privacy_own_note_folder_name('12'), 'told from another by its number');
+	pg_assert_true(pg_privacy_own_note_folder_name(12) !== pg_privacy_own_note_folder_name(13));
+	pg_assert_contains('UPDATE folder SET folder_name', pg_test_function_source('_pg_privacy_own_note_files_delete'));
+}

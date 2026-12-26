@@ -270,10 +270,13 @@ function pg_order_view_contents($order_item_id, $quantity, $stock = true)
  * @param mixed    $taken   order_items.places_taken, null for not recorded
  * @param int      $asked   the line's quantity
  * @param int|null $tickets the line's tickets, null with tickets off
+ * @param int      $places  the places a piece of its kind takes
  * @return string
  */
-function pg_order_view_places_taken_fact($taken, $asked, $tickets = null)
+function pg_order_view_places_taken_fact($taken, $asked, $tickets = null, $places = 1)
 {
+    $asked = (int) $asked * pg_reservation_piece_places($taken, $asked, $places);
+
     if (($taken === null) || ($taken === '') || ((int) $taken >= (int) $asked)) {
         return '';
     }
@@ -305,12 +308,14 @@ function pg_order_view_line_places($order_id, $order_item_id)
         $orders[$order_id] = array();
 
         if (pg_schema_has('order_items', 'places_taken')) {
+            require_once(PG_FUNCTIONS_DIR . '/includes/fn/event_ticket_kinds.php');
             $tickets = pg_event_tickets_on() ? "(SELECT COUNT(*) FROM event_tickets WHERE event_tickets.order_item_id = order_items.id)" : "NULL";
 
-            foreach ((array) db_items("SELECT order_items.id, order_items.quantity, order_items.places_taken, " . $tickets . " AS tickets
+            foreach ((array) db_items("SELECT order_items.id, order_items.calendar_event_id, order_items.product_id, order_items.quantity, order_items.places_taken, " . $tickets . " AS tickets
                 FROM order_items
-                WHERE (order_items.order_id = '" . $order_id . "') AND (order_items.places_taken < order_items.quantity)") as $line) {
-                $orders[$order_id][(int) $line['id']] = pg_order_view_places_taken_fact($line['places_taken'], $line['quantity'], $line['tickets']);
+                WHERE (order_items.order_id = '" . $order_id . "') AND (order_items.calendar_event_id > 0) AND (order_items.places_taken IS NOT NULL)") as $line) {
+                $orders[$order_id][(int) $line['id']] = pg_order_view_places_taken_fact($line['places_taken'], $line['quantity'], $line['tickets'],
+                    pg_event_ticket_piece_places($line['calendar_event_id'], $line['product_id']));
             }
         }
     }
@@ -1214,10 +1219,11 @@ function pg_order_print_lines(array $items, $order_date, $clearcommerce = false)
 /**
  * How far one address of an order has gone, by its parcels and shipped
  * quantities: 'returned' when the carrier is bringing back, or brought back,
- * every parcel of it; 'delivered' when every parcel is delivered and no
- * quantity is left to ship; 'shipped' when it has a parcel that left the shop
- * or every line's shipped quantity is full; 'partial' when some shipped quantity is above
- * zero; else 'none'.
+ * every parcel of it; 'partial' when a quantity is left to ship and a parcel
+ * left the shop or some shipped quantity is above zero, 'none' when nothing
+ * did; with nothing left to ship 'delivered' when every parcel is delivered,
+ * 'shipped' when a parcel left or every line's shipped quantity is full. So a
+ * shipped quantity below the line's own says more than a parcel does.
  *
  * The ship and delivery date are not read: checkout writes its estimates
  * into the columns staff type real days into, so a date alone proves nothing.
@@ -1255,15 +1261,15 @@ function pg_order_view_address_shipping(array $address)
 
     list($begun, $left_to_ship) = pg_order_view_address_units($address, $gone);
 
-    if ($all_delivered && !$left_to_ship) {
-        return 'delivered';
+    if (!$gone && !$begun) {
+        return 'none';
     }
 
-    if ($gone || ($begun && !$left_to_ship)) {
-        return 'shipped';
+    if ($left_to_ship) {
+        return 'partial';
     }
 
-    return $begun ? 'partial' : 'none';
+    return $all_delivered ? 'delivered' : 'shipped';
 }
 
 /**
@@ -1334,7 +1340,9 @@ function pg_order_status_pill($status)
  *                          its payment is not recorded)
  * @param array  $addresses ship_to_id => see pg_order_view_address_shipping()
  * @param string $today     Y-m-d; no pill reads it, a date proves nothing
- * @return array order, payment, shipping, addresses (ship_to_id => pill)
+ * @return array order, payment, shipping, addresses (ship_to_id => pill),
+ *               states: the words of pg_order_view_address_shipping() behind
+ *               the last two, shipping (null without a pill) and addresses
  */
 function pg_order_view_states(array $order, array $addresses, $today)
 {
@@ -1400,12 +1408,15 @@ function pg_order_view_states(array $order, array $addresses, $today)
     );
 
     $address_pills = array();
+    $address_states = array();
     $count = array('delivered' => 0, 'shipped' => 0, 'returned' => 0, 'partial' => 0, 'none' => 0);
     $settled = 0;
+    $owed = false;
     foreach ($addresses as $ship_to_id => $address) {
         $address = is_array($address) ? $address : array();
         $state = pg_order_view_address_shipping($address);
         $address_pills[$ship_to_id] = $words[$state];
+        $address_states[$ship_to_id] = $state;
 
         // Nothing went to it and nothing is left to send: every unit was
         // refunded first. The other addresses speak for the order.
@@ -1415,6 +1426,9 @@ function pg_order_view_states(array $order, array $addresses, $today)
         }
 
         $count[$state]++;
+        // A parcel that came back is the address's word; the units still to
+        // send keep the order from reading as shipped.
+        $owed = $owed || (($state === 'returned') && pg_order_view_address_units($address, true)[1]);
     }
 
     $shipping = null;
@@ -1425,15 +1439,15 @@ function pg_order_view_states(array $order, array $addresses, $today)
     }
     if ($all > 0) {
         if ($count['delivered'] === $all) {
-            $shipping = $words['delivered'];
+            $shipping = 'delivered';
         } elseif ($count['returned'] === $all) {
-            $shipping = $words['returned'];
-        } elseif ($count['delivered'] + $count['shipped'] + $count['returned'] === $all) {
-            $shipping = $words['shipped'];
+            $shipping = 'returned';
+        } elseif (!$owed && ($count['delivered'] + $count['shipped'] + $count['returned'] === $all)) {
+            $shipping = 'shipped';
         } elseif ($count['none'] < $all) {
-            $shipping = $words['partial'];
+            $shipping = 'partial';
         } else {
-            $shipping = $words['none'];
+            $shipping = 'none';
         }
 
         // A cancelled order names its shipping only when some of it left.
@@ -1445,8 +1459,9 @@ function pg_order_view_states(array $order, array $addresses, $today)
     return array(
         'order' => $order_pill,
         'payment' => $payment,
-        'shipping' => $shipping,
+        'shipping' => ($shipping === null) ? null : $words[$shipping],
         'addresses' => $address_pills,
+        'states' => array('shipping' => $shipping, 'addresses' => $address_states),
     );
 }
 
@@ -2125,14 +2140,14 @@ function pg_order_view_counter_receipts($invoice_id, $order_id)
     }
 
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/cash_rounding.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/erp_settled.php');
 
     $receipts = (array) db_items("SELECT c.id, c.payment_method AS method, s.amount, ca.name AS till
-        FROM erp_settlements s
+        FROM " . pg_erp_settlements_sql("e.invoice_id = '" . (int) $invoice_id . "'") . " s
         INNER JOIN erp_account_transactions t ON (t.id = s.account_txn_id) AND (t.doc_type = 'collection')
         INNER JOIN erp_cash_transactions c ON c.id = t.doc_id
         LEFT JOIN erp_cash_accounts ca ON ca.id = c.cash_account_id
-        WHERE (s.invoice_id = '" . (int) $invoice_id . "')
-            AND NOT EXISTS (SELECT 1 FROM erp_cash_transactions r WHERE (r.doc_type = 'cancel') AND (r.doc_id = c.id))
+        WHERE NOT EXISTS (SELECT 1 FROM erp_cash_transactions r WHERE (r.doc_type = 'cancel') AND (r.doc_id = c.id))
         ORDER BY c.id");
     $rounded = pg_cash_rounding_of(array_column($receipts, 'id'));
 
@@ -2153,13 +2168,13 @@ function pg_order_view_counter_receipts($invoice_id, $order_id)
  */
 function pg_order_view_counter_tied_sql($order_id)
 {
-    $spent = "SELECT COALESCE(SUM(s.%s), 0) FROM erp_settlements s
-                INNER JOIN erp_account_transactions t ON (t.id = s.account_txn_id) AND (t.doc_type = 'collection')
-                WHERE t.doc_id = c.id";
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/erp_settled.php');
+
+    $spent = pg_erp_settled_receipt_sql('c.id');
 
     return "SELECT * FROM (SELECT c.id, c.payment_method AS method, ca.name AS till,
-            CASE WHEN c.currency = bill.currency THEN c.amount - (" . sprintf($spent, 'amount') . ")
-                ELSE ROUND((c.amount_base - (" . sprintf($spent, 'amount_base') . ")) / NULLIF(bill.exchange_rate, 0)) END AS amount
+            CASE WHEN c.currency = bill.currency THEN c.amount - " . pg_erp_settled_sql($spent) . "
+                ELSE ROUND((c.amount_base - " . pg_erp_settled_sql($spent, '', 'amount_base') . ") / NULLIF(bill.exchange_rate, 0)) END AS amount
         FROM erp_cash_transactions c
         INNER JOIN erp_invoices bill ON bill.id = (SELECT MAX(last_bill.id) FROM erp_invoices last_bill
             WHERE (last_bill.order_id = '" . (int) $order_id . "') AND (last_bill.direction = 'sales') AND (last_bill.doc_type = 'invoice'))

@@ -3,7 +3,8 @@
  * Pinegrap - Enterprise Website Platform
  *
  * A wave's pick list on paper: the wave's name, then one row per product and
- * location in shelf order with a box to tick, its shelf address, code, name,
+ * location in shelf order with a box to tick (none for a line with nothing
+ * in the shop), its shelf address, code, name,
  * variant options, units and how many addresses want it; then the wave's
  * orders, each with its order code (Code 128 of the order number), the code
  * the Pack screen scans, and a mark where the buyer wrote a note; the notes
@@ -34,23 +35,20 @@ if (!$wave) {
 }
 
 $rows = '';
-$lines = pg_pick_wave_lines($wave['id'], $refunded);
+// With what is not in the shop, or not paid.
+$lines = pg_pick_wave_now($wave, $refunded);
 $addresses = pg_pick_wave_addresses($wave['id']);
-// What is not in the shop, or not paid. A closed wave picks nothing any more.
-$lines = pg_pack_lines_with_states($lines, ($wave['status'] === PG_WAVE_CLOSED) ? array() : pg_pack_line_states(array_column(array_filter($addresses, function ($row) {
-    return (int) $row['removed_at'] === 0;
-}), 'ship_to_id')));
 
 foreach ($lines as $line) {
     $states = '';
 
-    foreach (pg_pack_state_texts($line['state']) as $text) {
+    foreach (pg_pick_line_texts($line) as $text) {
         $states .= '<div class="state">' . h($text) . '</div>';
     }
 
     $rows .= '
         <tr>
-            <td class="tick"><span class="box"></span></td>
+            <td class="tick">' . ($line['asks'] ? '<span class="box"></span>' : '') . '</td>
             <td class="bin">' . pg_rtl_isolate(h($line['bin'])) . (($line['location'] !== '') ? '<div class="options">' . pg_rtl_isolate(h($line['location'])) . '</div>' : '') . '</td>
             <td>' . pg_rtl_isolate(h($line['code'])) . '</td>
             <td>' . pg_rtl_isolate(h($line['name'])) . (($line['options']) ? '<div class="options">' . implode(' · ', array_map('pg_rtl_isolate', array_map('h', $line['options']))) . '</div>' : '') . (($line['refunded'] > 0) ? '<div class="options">' . h(pg_pack_refunded_text($line['refunded'])) . '</div>' : '') . $states . '</td>

@@ -109,6 +109,7 @@ function pg_list_run_answer($kind, $user)
         return $fail($lost);
     }
 
+    $erased = pg_list_run_erased_mark();
     $lock = pg_list_run_lock($token);
 
     if (!$lock) {
@@ -156,7 +157,7 @@ function pg_list_run_answer($kind, $user)
     $_REQUEST = $_POST + $_REQUEST;
     unset($head['token'], $head['done'], $head['time']);
 
-    return array('answer' => $answer, 'refusal' => '', 'token' => $token, 'lock' => $lock, 'head' => $head);
+    return array('answer' => $answer, 'refusal' => '', 'token' => $token, 'lock' => $lock, 'erased' => $erased, 'head' => $head);
 }
 
 /**
@@ -218,6 +219,7 @@ function pg_list_run_file($kind, $user, $upload, array $columns, $escape, $title
         pg_list_run_go($kind, lang('This file was imported just before; this is its result. Send it once more to import it again.'));
     }
 
+    $run['erased'] = pg_list_run_erased_mark();
     $run['lock'] = pg_list_run_lock($run['token']);
 
     if (!$run['lock']) {

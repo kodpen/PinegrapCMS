@@ -54,6 +54,8 @@ define('WS_API_OFFICE_PARAGRAPH_KEYS', 'p,after,text,delete,kind,align');
  */
 function ws_api_file_set_param($in, $more = '')
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/office.php');
+
     return array('name' => 'encoding', 'in' => $in, 'type' => 'enum', 'values' => array_merge(array('utf-8'), array_column(pg_office_csv_sets(true), 'encoding')),
         'description' => 'The character set a CSV file is read in (sjis-win is Shift_JIS, uhc EUC-KR, cp950 Big5, cp874 Thai). Left out, it is found from the file: a byte order mark, UTF-8, else the page of the site\'s language. A byte order mark wins over it; a workbook ignores it. A file that cannot be in it is refused with 422 on encoding, naming the line.' . $more);
 }
@@ -67,6 +69,8 @@ function ws_api_file_set_param($in, $more = '')
  */
 function ws_api_file_set_picked($params)
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/office.php');
+
     $picked = (string) ($params['encoding'] ?? '');
 
     if (pg_csv_picked_set($picked) === null) {
@@ -248,6 +252,8 @@ function ws_api_office_kind($format)
  */
 function ws_api_office_range($text)
 {
+    pg_office_load();
+
     $text = strtoupper(str_replace(array('$', ' '), '', (string) $text));
 
     if ($text === '') {
@@ -638,6 +644,8 @@ function ws_api_office_slides($slides)
  */
 function ws_api_office_file_read($params)
 {
+    pg_office_load();
+
     ws_api_direct_reads_open();
     $viewer = ws_api_viewer();
     $found = ws_api_message_file_or_404($viewer, (int) $params['id']);
@@ -741,6 +749,8 @@ function ws_api_office_file_read($params)
  */
 function ws_api_office_cell_changes($cells, $sheets)
 {
+    pg_office_load();
+
     $changes = array();
 
     foreach (array_values((array) $cells) as $at => $cell) {
@@ -790,6 +800,8 @@ function ws_api_office_cell_changes($cells, $sheets)
  */
 function ws_api_office_paragraph_changes($paragraphs)
 {
+    pg_office_load();
+
     $keys = array_flip(explode(',', WS_API_OFFICE_PARAGRAPH_KEYS));
     $changes = array();
 
@@ -835,6 +847,8 @@ function ws_api_office_paragraph_changes($paragraphs)
  */
 function ws_api_office_edited_bytes($message, $params)
 {
+    pg_office_load();
+
     $stored = basename((string) db_value("SELECT name FROM files WHERE id = '" . (int) $message['file_id'] . "'"));
     $path = ($stored === '') ? '' : pg_file_reader_path($stored);
 
@@ -987,6 +1001,8 @@ function ws_api_office_edit_target($viewer, $id)
  */
 function ws_api_office_file_edit($params)
 {
+    pg_office_load();
+
     $viewer = ws_api_viewer();
     list($message, $channel) = ws_api_office_edit_target($viewer, $params['id']);
     $bytes = ws_api_office_edited_bytes($message, $params);
@@ -1001,6 +1017,8 @@ function ws_api_office_file_edit($params)
  */
 function ws_api_office_file_replace($params)
 {
+    pg_office_load();
+
     $viewer = ws_api_viewer();
     $message = ws_api_message_or_404($viewer, $params['id']);
 
@@ -1054,6 +1072,8 @@ function ws_api_office_file_replace($params)
  */
 function ws_api_office_file_copy($params)
 {
+    pg_office_load();
+
     $viewer = ws_api_viewer();
     $found = ws_api_message_file_or_404($viewer, (int) $params['id']);
     $message = $found['message'];
@@ -1095,6 +1115,8 @@ function ws_api_office_file_copy($params)
  */
 function ws_api_office_file_create($params)
 {
+    pg_office_load();
+
     $viewer = ws_api_viewer();
     $channel = ws_api_channel_or_404($viewer, $params['id']);
 

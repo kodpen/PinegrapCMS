@@ -148,6 +148,11 @@ if (ws_enabled()) {
     ws_task_bin_purge();
 }
 
+// Guests' sessions 30 days after they ended (includes/workspace/guests.php).
+if (function_exists('ws_guest_sessions_sweep')) {
+    ws_guest_sessions_sweep();
+}
+
 // Applications' answers to a command's writer older than a day
 // (includes/workspace/app_answers.php).
 if (ws_enabled() && function_exists('ws_app_answers_sweep')) {

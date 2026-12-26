@@ -104,6 +104,7 @@ $wanted = array(
 	'privacy_export.php' => array('pg_privacy_export_seed', 'pg_privacy_export_merge', 'pg_privacy_export_is_empty', 'pg_privacy_export_find', '_pg_privacy_export_users', 'pg_privacy_export_phones',
 		'_pg_privacy_export_in', '_pg_privacy_export_any', '_pg_privacy_export_ids', '_pg_privacy_export_column'),
 	'privacy_people.php' => null,
+	'person_marks.php' => null,
 	'privacy_numbers.php' => null,
 	'privacy_left_behind.php' => null,
 	'contacts.php' => array('pg_contact_left_behind', 'pg_contact_left_behind_batch'),

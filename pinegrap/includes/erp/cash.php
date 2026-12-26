@@ -24,6 +24,7 @@ if (!defined('PG_ERP_ENTRY')) {
 }
 
 require_once(PG_FUNCTIONS_DIR . '/includes/erp/account_copy.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/erp/receipt_numbers.php');
 
 /**
  * The members of erp_cash_transactions.payment_method, in the order the
@@ -640,11 +641,16 @@ function erp_receipt_account_row_refusal($account)
  *                     invoice_id to close that invoice with this money (never
  *                     more than it is short of); rounded_from is the amount
  *                     rounded cash stands for (erp_cash_rounding_exact(), found
- *                     by itself for the invoice named); allow_below_zero lets a
+ *                     by itself for the invoice named); undoes_receipt marks
+ *                     the row that sends a bounced cheque back, which pays
+ *                     nobody and takes no number; allow_below_zero lets a
  *                     payment take a cash till below zero, and
  *                     allow_inactive_till lets it use a till taken off, and
  *                     allow_future_date lets it carry a date after today, for
- *                     the cheque module's own postings only
+ *                     the cheque module's own postings only; held_deposit
+ *                     marks the money as a deposit to be given back, and
+ *                     closes_deposit as the movement that gives one back or
+ *                     the bounce of its cheque (held_deposit.php)
  * @return array ['success' => bool, 'cash_id' => int, 'account_id' => int,
  *                'settled' => int, 'error' => string]
  */
@@ -671,6 +677,9 @@ function erp_post_receipt_check($data)
     }
     if ($cash_account_id <= 0) {
         return lang('Choose a till or bank account.');
+    }
+    if (($refusal = erp_held_deposit_post_refusal($data)) !== '') {
+        return $refusal;
     }
     // The screen and a bank statement line send the posted id as it came:
     // a missing account got a ledger row nobody owned while the till moved.
@@ -959,18 +968,24 @@ function erp_post_receipt($data)
     $money = erp_receipt_money($data, erp_receipt_money_invoice($data, ($invoice_id > 0) ? erp_receipt_invoice_row($invoice_id) : null));
     $currency = $money['currency'];
     $exchange_rate = $money['exchange_rate'];
+    $doc_kind = $is_collection ? 'collection' : 'payment';
+    $doc_date = (string) ($data['doc_date'] ?? date('Y-m-d'));
+
+    erp_receipt_number_prepare($doc_date);
 
     if (!erp_tx_begin()) {
         return $fail(erp_tx_error());
     }
 
-    // The till, then the invoice, before the account (erp_lock_rows()): a
-    // return or a cancel holds the invoice while it waits for the account.
-    // The account comes before the first plain read, which fixes what the
-    // later ones see: a refund given as store credit at the same moment
-    // counts this order's money under the account's lock.
+    // The till, then the invoice, then the number's series, before the
+    // account (erp_lock_rows()): a return or a cancel holds the invoice while
+    // it waits for the account. The account comes before the first plain
+    // read, which fixes what the later ones see: a refund given as store
+    // credit at the same moment counts this order's money under the
+    // account's lock.
     if (!erp_lock_rows('erp_cash_accounts', array($cash_account_id))
         || !erp_lock_rows('erp_invoices', array($invoice_id))
+        || (($numbered = empty($data['undoes_receipt']) ? erp_receipt_number_take($doc_kind, $doc_date) : array()) === false)
         || !erp_lock_rows('erp_accounts', array($account_id))) {
         $error = erp_db_error();
         erp_tx_rollback();
@@ -1021,6 +1036,10 @@ function erp_post_receipt($data)
     $order_sql = (($order_id > 0) && erp_overdue_column_exists('erp_cash_transactions', 'order_id'))
         ? ", order_id = '" . $order_id . "'" : '';
 
+    foreach ($numbered as $column => $value) {
+        $order_sql .= ", " . $column . " = '" . escape($value) . "'";
+    }
+
     if (erp_query("UPDATE erp_cash_transactions SET doc_id = '" . $cash_id . "'" . $order_sql . " WHERE id = '" . $cash_id . "'") === false) {
         $error = erp_db_error();
         erp_tx_rollback();
@@ -1033,6 +1052,7 @@ function erp_post_receipt($data)
         'direction' => $is_collection ? 'credit' : 'debit',
         'doc_type' => $is_collection ? 'collection' : 'payment',
         'doc_id' => $cash_id,
+        'held_deposit' => !empty($data['closes_deposit']) ? 2 : (empty($data['held_deposit']) ? 0 : 1),
     ));
 
     if ($ledger_id === false) {
@@ -1545,6 +1565,10 @@ function erp_receipt_cancel_check($cash_id, $reason)
         return $refuse($refusal);
     }
 
+    if (($refusal = erp_held_deposit_cancel_refusal((int) $receipt['id'])) !== '') {
+        return $refuse($refusal);
+    }
+
     $reason = trim((string) $reason);
 
     if ($reason === '') {
@@ -1627,11 +1651,7 @@ function erp_txn_unsettle_all($ledger_id, $created_by = 0, $left = '')
     foreach ($settlements as $settlement) {
         $invoice_id = (int) $settlement['invoice_id'];
 
-        if (erp_query("DELETE FROM erp_settlements WHERE id = '" . (int) $settlement['id'] . "'") === false) {
-            return false;
-        }
-
-        if (!erp_invoice_refresh_paid($invoice_id)
+        if (!erp_unsettle((int) $settlement['id'], (int) $created_by)
             || !erp_settlement_after_reopen($invoice_id, (string) $settlement['invoice_currency'], (int) $created_by, $left)) {
             return false;
         }
@@ -1679,10 +1699,10 @@ function erp_receipt_cancel($cash_id, $reason, $created_by = 0)
     $created_by = (int) $created_by;
 
     // Stored with the row, so a payment has to say payment from the start.
-    $vars = array($cash_id, prepare_form_data_for_output((string) $receipt['doc_date'], 'date'), $reason);
+    $vars = array(erp_receipt_name($receipt), prepare_form_data_for_output((string) $receipt['doc_date'], 'date'), $reason);
     $description = mb_substr(((string) $receipt['direction'] === 'out')
-        ? lang(array('string' => 'Cancellation of payment #{var:1} dated {var:2}: {var:3}', 'vars' => $vars))
-        : lang(array('string' => 'Cancellation of receipt #{var:1} dated {var:2}: {var:3}', 'vars' => $vars)), 0, 255);
+        ? lang(array('string' => 'Cancellation of payment {var:1} dated {var:2}: {var:3}', 'vars' => $vars))
+        : lang(array('string' => 'Cancellation of receipt {var:1} dated {var:2}: {var:3}', 'vars' => $vars)), 0, 255);
 
     // Read before the transaction, so that what it reads under the locks
     // below is what the requests it waited for have committed.
@@ -1715,6 +1735,12 @@ function erp_receipt_cancel($cash_id, $reason, $created_by = 0)
         return $fail(((string) $receipt['direction'] === 'out')
             ? lang('That payment has already been cancelled.')
             : lang('That receipt has already been cancelled.'));
+    }
+
+    // And so is what was given back of a deposit meanwhile.
+    if (($refusal = erp_held_deposit_cancel_refusal($cash_id)) !== '') {
+        erp_tx_rollback();
+        return $fail($refusal);
     }
 
     if (!erp_lock_rows('erp_invoices', $invoice_ids)) {
@@ -1770,6 +1796,7 @@ function erp_receipt_cancel($cash_id, $reason, $created_by = 0)
         'direction' => ((string) $ledger['direction'] === 'debit') ? 'credit' : 'debit',
         'amount_base' => (int) $ledger['amount_base'],
         'reverses' => $ledger_id,
+        'held_deposit' => ((int) ($ledger['held_deposit'] ?? 0) > 0) ? 2 : 0,
     ));
 
     if ($posted === false) {

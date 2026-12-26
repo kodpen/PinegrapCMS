@@ -21,7 +21,7 @@ module: courses_admin
 - `pg_course_draft_homes()` asks for the drafts folder once, not for each page: `pg_page_draft_folder_id()` keeps only a folder it found.
 - Shipping methods: `pg_shipping_method_list_zones_of($ids)`; `pg_shipping_method_list_zones($id)` asks it for one, so quick edit answers the same.
 - Supplier feeds: `pg_supplier_feed_last_runs()`; each feed's newest run is looked up on the key (`feed_id`, `started_at`), the pull history is not read through. Edit Supplier Feed keeps `pg_supplier_feed_last_run()`.
-- Verified addresses: one `GROUP BY state_id` for the counts of the State filter.
+- Verified addresses: one `GROUP BY state_id` for the counts of the State filter. The list is paged since (`ui/waybills-addresses-duplicate-paged-lists.md`), so its rows no longer weigh on the screen.
 
 ## Why does the learner count group by the key's order?
 - 60 courses, 300,000 progress rows, 20,000 members on a parent folder: Courses took 1.05 s with a query a course, 2.4 s with one `SELECT DISTINCT CONCAT(course_id, ':', user_id)` (the texts are sorted in a temporary table), 0.23 s with `GROUP BY user_id, course_id`, the order of the primary key. Peak memory 36 MB before, 49 MB now.
@@ -30,6 +30,6 @@ module: courses_admin
 ## How was "the same page" checked?
 - The HTML of each list, every sort of the main columns both ways and the State filter, for an administrator, a manager, a user with only the store right and one with none, with 1 and 60 rows, with and without a drafts folder: the same but for clocks, form tokens and rows that tie in the sort, whose order the database never promised.
 - Quick edits of zones, name, base rate, company and state: the same answers, refusals and stored rows. Edit Course and its learners: the same.
-- `tests/four_lists_query_count_test.php` runs each screen's file on a fake database with 1 and 40 rows and compares the queries.
+- `tests/four_lists_query_count_test.php` runs the file of each of the first three screens on a fake database with 1 and 40 rows and compares the queries.
 
 Related: docs/memory/commerce/course-screen.md, docs/memory/platform/database-answers-slowly.md

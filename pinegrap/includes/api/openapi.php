@@ -1165,6 +1165,7 @@ function api_openapi_objects()
         'KeyCode'      => 'api_key_code_schema',
         'ProductAttribute' => 'api_product_attribute_schema',
         'ProductAttributeOption' => 'api_product_attribute_option_schema',
+        'ProductAttributeOptionNotChosen' => 'api_product_attribute_option_not_chosen_schema',
         'File'         => 'api_file_schema',
         'Offer'        => 'api_offer_schema',
         'Webhook'      => 'api_webhook_schema',
@@ -1190,6 +1191,7 @@ function api_openapi_objects()
         'UserUpdated'       => 'api_user_updated_schema',
         'UserPermissions'   => 'api_user_permissions_schema',
         'UserTwoStep'       => 'api_user_two_step_schema',
+        'UserTable'         => 'api_user_table_schema',
         'ProductMarketplace' => 'api_product_marketplace_schema',
         'MarketplaceRepricing' => 'api_marketplace_repricing_schema',
         'MarketplaceRepricingChange' => 'api_marketplace_repricing_change_schema',
@@ -1673,6 +1675,17 @@ function api_openapi_responses($route) {
 	foreach (isset($route['also_answers']) ? $route['also_answers'] : array() as $code => $text) {
 
 		$responses[(string)$code] = array('description' => $text, 'content' => $error_content);
+
+	}
+
+	// A success of another shape, with what it means:
+	// 'also_succeeds' => array('202' => array('description' => text, 'returns' => shape)).
+	foreach (isset($route['also_succeeds']) ? $route['also_succeeds'] : array() as $code => $answer) {
+
+		$responses[(string)$code] = array(
+			'description' => $answer['description'],
+			'content'     => array('application/json' => array('schema' => api_openapi_type_spec($answer['returns'])))
+		);
 
 	}
 

@@ -267,6 +267,8 @@ function ws_talk_piece_doc_put($id, $json)
 {
     $path = ws_talk_piece_doc_path($id);
 
+    pg_picture_load();
+
     return (is_dir(dirname($path)) || @mkdir(dirname($path), 0755, true) || is_dir(dirname($path))) && pg_image_editor_put($path, $json);
 }
 
@@ -474,7 +476,9 @@ function ws_talk_pieces_sweep($user_id, $now)
  */
 function ws_talk_piece_picture($user_id, $row, $file_id)
 {
-    $newest = function_exists('pg_file_versions_newest') ? pg_file_versions_newest((int) $file_id) : null;
+    pg_picture_load();
+
+    $newest = pg_file_versions_newest((int) $file_id);
 
     if (!$newest) {
         return;
@@ -955,6 +959,8 @@ function ws_talk_piece_open($user_id, $id)
     if (!$piece || ($piece['way'] !== 'tab') || ((int) $piece['tab_at'] !== $now)) {
         return null;
     }
+
+    pg_picture_load();
 
     // A task's picture is no file until it is drawn: its document waits.
     if (($piece['kind'] === 'picture') && ((int) $piece['file_id'] === 0)) {

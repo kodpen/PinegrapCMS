@@ -275,11 +275,10 @@ function pg_order_page_list_advanced(array $state, $order_date_type)
         $joins['order_items'] = ' LEFT JOIN order_items ON orders.id = order_items.order_id';
     }
 
-    // The methods the filter offers: none, the built-in ones it has always
-    // listed and each redirect driver's (pg_payment_driver_methods()).
+    // The methods the filter offers: none, and every one a checkout stores.
     $payment_method = (string) ($state['payment_method'] ?? 'any');
 
-    if (in_array($payment_method, array_merge(array('', 'Credit/Debit Card', 'PayPal Express Checkout', 'Offline Payment'), array_keys(pg_payment_driver_methods())), true)) {
+    if (in_array($payment_method, array_merge(array(''), pg_payment_method_values()), true)) {
         $where .= " AND (orders.payment_method = '" . escape($payment_method) . "')";
     }
 

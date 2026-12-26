@@ -312,6 +312,8 @@ function ws_ai_wf_office_api()
  */
 function ws_ai_wf_office_bytes($message, $what, $values)
 {
+    pg_office_load();
+
     $fail = function ($error) {
         return array('ok' => false, 'error' => $error, 'bytes' => '');
     };
@@ -373,6 +375,8 @@ function ws_ai_wf_office_bytes($message, $what, $values)
  */
 function ws_ai_wf_xls_bytes($message)
 {
+    pg_office_load();
+
     if (pg_office_preview_kind((string) $message['file_name']) !== 'xls') {
         return array('ok' => false, 'error' => lang('Only an .xls file is saved as a copy here.'), 'bytes' => '');
     }
@@ -451,6 +455,8 @@ function ws_ai_wf_text_version_refusal($replace, $read, $now)
  */
 function ws_ai_wf_message_plan($viewer, $record, $values)
 {
+    pg_office_load();
+
     $fail = function ($error) {
         return array('ok' => false, 'error' => $error);
     };
@@ -529,6 +535,8 @@ function ws_ai_wf_message_plan($viewer, $record, $values)
  */
 function ws_ai_wf_channel_plan($viewer, $values)
 {
+    pg_office_load();
+
     $fail = function ($error) {
         return array('ok' => false, 'error' => $error);
     };
@@ -647,9 +655,11 @@ function ws_ai_wf_check($viewer, $type, $action, $record, $values)
  */
 function ws_ai_wf_read_extra($path, $name, $read)
 {
-    $kind = function_exists('pg_office_kind') ? pg_office_kind((string) $name) : '';
+    pg_office_load();
 
-    if (($kind === '') || !function_exists('pg_office_version')) {
+    $kind = pg_office_kind((string) $name);
+
+    if ($kind === '') {
         return array();
     }
 

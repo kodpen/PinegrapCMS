@@ -304,6 +304,8 @@ function api_file_drawing_read($params) {
 
 	require_once(PG_FUNCTIONS_DIR . '/includes/workspace/canvas_split_parts.php');
 
+	pg_picture_load();
+
 	if ($svg !== '') {
 
 		$made = ws_canvas_from_svg(pg_picture_drawing_svg($svg, $width, $height), $background, 'words', ws_canvas_split_resolver(0, true));
@@ -398,6 +400,8 @@ function api_file_drawings_create($params) {
 
 	$app = api_current_app();
 
+	pg_picture_load();
+
 	// The layers live in the file's versions: without the table only flat
 	// pixels would be saved.
 	if (!pg_file_versions_ready()) {
@@ -441,7 +445,7 @@ function api_file_drawings_create($params) {
 
 	if ($read['ground']) {
 
-		$laid = pg_picture_drawing_3d_ground($doc, $read['ground'], $folder, (int)$app['owner']['id']);
+		$laid = pg_picture_drawing_3d_ground($doc, $read['ground'], $folder, (int)$app['owner']['id'], api_file_drawing_3d_context());
 
 		if (!$laid) {
 

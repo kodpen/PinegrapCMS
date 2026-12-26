@@ -145,6 +145,12 @@ function test_api_order_returns_present_a_refunded_return()
 {
 	$return = api_order_return_present(api_order_returns_test_row());
 
+	pg_assert_same(array(array(), array()), array_column($return['items'], 'parts'), 'no parts while nobody has said');
+
+	foreach (array_keys($return['items']) as $index) {
+		unset($return['items'][$index]['parts']);
+	}
+
 	pg_assert_same(12, $return['id']);
 	pg_assert_same(9007, $return['order_id']);
 	pg_assert_same(9008, $return['ship_to_id']);
@@ -162,6 +168,12 @@ function test_api_order_returns_present_a_refunded_return()
 		array('order_item_id' => 9009, 'quantity' => 2, 'fit_quantity' => 1, 'fit_location_id' => 4, 'pieces' => null, 'exchange_product_id' => null),
 		array('order_item_id' => 9010, 'quantity' => 1, 'fit_quantity' => null, 'fit_location_id' => null, 'pieces' => null, 'exchange_product_id' => null),
 	), $return['items'], 'ids and quantities, and where nobody said what is fit for sale, null');
+
+	$cup = array('product_id' => 72, 'quantity' => 4, 'kept_quantity' => 1, 'fit_quantity' => 2);
+	$card = array('product_id' => 74, 'quantity' => 2, 'kept_quantity' => 0, 'fit_quantity' => null);
+	$set = api_order_return_present(api_order_returns_test_row(array('part_rows' => array(9010 => array(72 => $cup, 74 => $card)))));
+	pg_assert_same(array(), $set['items'][0]['parts'], 'a line that is no set');
+	pg_assert_same(array($cup, $card), $set['items'][1]['parts'], 'a set by its parts');
 	pg_assert_same(array(), $return['stock_moves'], 'a read moves nothing');
 	pg_assert_same('2026-10-23T05:00:00Z', $return['requested_at']);
 	pg_assert_same('2026-10-25T07:00:00Z', $return['refunded_at']);

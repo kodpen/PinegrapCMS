@@ -162,6 +162,7 @@ if (!$_POST) {
         $liveform->assign_field_value('reserve_button_label', $row['reserve_button_label']);
         $liveform->assign_field_value('product_id', $row['product_id']);
         $liveform->assign_field_value('next_page_id', $row['next_page_id']);
+        pg_calendar_event_form_kinds_fill($liveform, (int) $_GET['id']);
         
         // get all calendars that this event is in
         $query =
@@ -356,6 +357,8 @@ if (!$_POST) {
         $query = "DELETE FROM remaining_reservation_spots WHERE calendar_event_id = ?";
         $result = db_q($query, array((string) $liveform->get_field_value('id'))) or output_error('Query failed.');
 
+        pg_event_ticket_kinds_forget_event($liveform->get_field_value('id'));
+
         // The event's waiting list goes with it.
         pg_stock_notify_forget_event($liveform->get_field_value('id'));
 
@@ -495,6 +498,8 @@ if (!$_POST) {
         $notify_reserved = ($liveform->get_field_value('notify_reserved') == 1);
         $reserved_before = pg_calendar_event_notice_before($liveform->get_field_value('id'), $notify_reserved);
 
+        $kinds_before = pg_calendar_event_form_kinds_stored($liveform->get_field_value('id'));
+
         // update calendar event
         $query =
             "UPDATE calendar_events
@@ -568,6 +573,7 @@ if (!$_POST) {
                 (string) $liveform->get_field_value('id'))
         )) or output_error('Query failed.');
 
+        pg_calendar_event_form_kinds_save($liveform, $liveform->get_field_value('id'), $kinds_before) or output_error('Query failed.');
         pg_calendar_event_messages_follow($liveform->get_field_value('id'), $waiting_messages);
         
         foreach ($calendars as $calendar) {
@@ -671,6 +677,11 @@ if (!$_POST) {
             pg_stock_notify_event_freed(array_map(function ($date) use ($liveform) {
                 return array((int) $liveform->get_field_value('id'), $date);
             }, $spots_gained));
+        }
+
+        // A changed kind or closing time can open a date others wait for.
+        if (pg_calendar_event_form_kinds_stored($liveform->get_field_value('id')) !== $kinds_before) {
+            pg_event_ticket_kinds_told($liveform->get_field_value('id'));
         }
 
         // Those who may publish read in the bell that it waits, or no longer.

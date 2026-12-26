@@ -337,3 +337,42 @@ function test_form_keeper_holds_the_same_button()
 
 	pg_assert_same(array(true, false, true, false, true, true, false), $got);
 }
+
+// A download leaves the page where it is: its button is free once the file has
+// begun. Typed work is not, a file of another tab leaves the same cookie.
+function test_form_keeper_frees_the_button_of_a_download()
+{
+	$js = pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/pg_form_keeper.js');
+	pg_assert_contains("addEventListener('pg:file-came'", $js);
+	// "last" is null after a form nobody changed, the very one to be freed.
+	pg_assert_contains('fileCame(record(held)) && root.pgSubmitGuardForget', $js);
+	pg_assert_contains('root.pgSubmitGuardForget(held);', $js, 'the guard of a double press lets go too');
+	pg_assert_same(2, preg_match_all('/it\.until = Date\.now\(\) \+ HOLD_MS;\s+held = form;/', $js), 'both sends name the form');
+
+	$got = form_keeper_node('
+		var one = {}, list = { until: 1000, pressed: one }, typed = { until: 1000, pressed: null };
+		var freed = [K.fileCame(list), K.fileCame(typed), K.fileCame(null)];
+		console.log(JSON.stringify([K.holds(list, one, 500), K.holds(typed, one, 500)].concat(freed)));');
+
+	if (!form_keeper_has_node()) {
+		return;
+	}
+
+	pg_assert_same(array(false, true, true, false, false), $got);
+}
+
+// Ticked rows make a list's form changed; a button that only fetches a file
+// for them is remembered all the same, so its file frees it.
+function test_form_keeper_remembers_a_file_button_of_a_ticked_list()
+{
+	$got = form_keeper_node('
+		var button = function (file) { return { hasAttribute: function (name) { return file && (name === "data-pg-file"); } }; };
+		var file = button(true), save = button(false);
+		console.log(JSON.stringify([K.pressedBy(file, true) === file, K.pressedBy(save, true), K.pressedBy(save, false) === save, K.pressedBy(null, false)]));');
+
+	pg_assert_contains('value="bulk_zpl" data-pg-file ', pg_test_read_source(PG_FUNCTIONS_DIR . '/view_orders.php'));
+
+	if (form_keeper_has_node()) {
+		pg_assert_same(array(true, null, true, null), $got);
+	}
+}

@@ -627,7 +627,7 @@ function send_comment_email_to_administrators($comment_id)
             } else {
                 $subject = lang(array('string' => 'A {var:1} has been added and published.', 'vars' => $comment_label_lowercase));
             }
-            $body = lang(array('string' => 'The following {var:1} has been added and published', 'vars' => $comment_label_lowercase)) . ':' . "\n" . "\n" . lang('Display Name') . ': ' . $comment['name'] . "\n" . "\n" . pg_comment_parent_mail_line($parent) . pg_comment_label_line_start($comment_label, lang(array('info' => ''))) . ': ' . $comment['message'] . "\n";
+            $body = lang(array('string' => 'The following {var:1} has been added and published', 'vars' => $comment_label_lowercase)) . ':' . "\n" . "\n" . lang('Display Name') . ': ' . $comment['name'] . "\n" . "\n" . pg_comment_parent_mail_line(pg_comment_parent_told($parent, $comment['page_id'])) . pg_comment_label_line_start($comment_label, lang(array('info' => ''))) . ': ' . $comment['message'] . "\n";
             // A record's comment on a designed page links with the record's ?r=,
             // as add_comment.php's own mail does; every comment shows and a
             // comments widget opens the page of the thread that holds this one.
@@ -866,42 +866,56 @@ function send_comment_email_to_watchers($comment_id)
     // A form record its page would answer with 404 (a draft under the record
     // view's filters) is mailed to no watcher: the e-mail page draws it by
     // id, past those filters.
-    if (($email_page_id != '') && !pg_comment_watcher_record_live($item_type, ($item_type == 'submitted_form') ? pg_comment_record_view_state($page_id, $item_id) : null)) {
+    // A record that moved between pages of its form is followed on all of
+    // them, and a comment left behind goes out while another page shows it.
+    $record_state = (($email_page_id != '') && ($item_type == 'submitted_form')) ? pg_comment_record_view_state($page_id, $item_id) : null;
+    $record_thread = null;
+    if ($record_state !== null) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/comment_record_threads.php');
+        $record_thread = pg_comment_record_mail($page_id, $item_id, $record_state);
+        $record_state = $record_thread['state'];
+    }
+    if (!pg_comment_watcher_record_live($item_type, $record_state)) {
         return;
     }
     // if the page to be e-mailed still exists, then continue to e-mail watchers
     if ($email_page_id != '') {
-        // get all watchers for this page and etc.
-        $query = "SELECT
+        if ($record_thread !== null) {
+            $watchers = pg_comment_record_watchers($page_id, $record_thread['form'], $record_thread['pages']);
+        } else {
+            // get all watchers for this page and etc.
+            $query = "SELECT
 
-                watchers.user_id,
+                    watchers.user_id,
 
-                watchers.email_address AS watcher_email_address,
+                    watchers.email_address AS watcher_email_address,
 
-                user.user_email AS user_email_address
+                    user.user_email AS user_email_address
 
-            FROM watchers
+                FROM watchers
 
-            LEFT JOIN user ON watchers.user_id = user.user_id
+                LEFT JOIN user ON watchers.user_id = user.user_id
 
-            WHERE
+                WHERE
 
-                (watchers.page_id = ?)
+                    (watchers.page_id = ?)
 
-                AND (watchers.item_id = ?)
+                    AND (watchers.item_id = ?)
 
-                AND (watchers.item_type = ?)";
-        $result = db_q($query, array((string) $page_id, (string) $item_id, (string) $item_type)) or output_error(lang('Query failed.'));
-        $watchers = array();
-        // loop through all watchers in order to add them to array
-        while ($row = mysqli_fetch_assoc($result)) {
-            $watchers[] = $row;
+                    AND (watchers.item_type = ?)";
+            $result = db_q($query, array((string) $page_id, (string) $item_id, (string) $item_type)) or output_error(lang('Query failed.'));
+            $watchers = array();
+            // loop through all watchers in order to add them to array
+            while ($row = mysqli_fetch_assoc($result)) {
+                $watchers[] = $row;
+            }
         }
+        $home_pages = ($record_thread !== null) ? $record_thread['home'] : array();
         // Only a watcher who may open the page right now is written to, by
         // the page's own view rule: the e-mail carries the comment's text. A
         // record view for signed-in visitors needs a login like a folder.
-        $watchers = pg_comment_watchers_with_access($watchers, pg_comment_watcher_page_public(get_access_control_type($page_folder), ($item_type == 'submitted_form') ? pg_comment_record_view_access($page_id) : null), function ($user_id) use ($page_folder) {
-            return pg_comment_watcher_can_view($page_folder, $user_id);
+        $watchers = pg_comment_watchers_with_access($watchers, pg_comment_watcher_page_public(get_access_control_type($page_folder), ($item_type == 'submitted_form') ? pg_comment_record_view_access($page_id) : null) && ((count($home_pages) === 0) || pg_comment_record_mail_opens($home_pages)), function ($user_id) use ($page_folder, $home_pages) {
+            return pg_comment_watcher_can_view($page_folder, $user_id) && ((count($home_pages) === 0) || pg_comment_record_mail_opens($home_pages, $user_id));
         });
         // Somebody the submitter e-mail tells of this comment is not told twice.
         $watchers = pg_comment_watchers_without($watchers, pg_comment_submitter_mail_address($page_id, $item_type, $item_id, $writer_user_id));
@@ -3149,9 +3163,15 @@ function email($properties)
         // VERP: a queued or campaign message to one recipient carries a
         // signed token in its return path, so the bounce mailbox can tell
         // whose delivery failed (includes/fn/mail_bounces.php). Not through
-        // a connected account, whose provider sets its own return path.
+        // a connected account, whose provider sets its own return path. With
+        // PHP's mail() the token stands in a header (pg_mail_bounce_way()).
         if (!$connection && !empty($properties['bounce_ref']) && function_exists('pg_mail_bounce_return_path_for')) {
-            $mail->Sender = pg_mail_bounce_envelope($mail->Sender, pg_mail_bounce_return_path_for((string) $properties['bounce_ref'], $to));
+            $bounce_way = pg_mail_bounce_way($mail->Sender, pg_mail_bounce_return_path_for((string) $properties['bounce_ref'], $to), $mail->Mailer === 'mail');
+            $mail->Sender = $bounce_way['sender'];
+
+            if ($bounce_way['header'] !== '') {
+                $mail->addCustomHeader(pg_mail_bounce_header_name(), $bounce_way['header']);
+            }
         }
         if (!empty($header_reply_to)) {
             $mail->addReplyTo($header_reply_to);
@@ -3745,11 +3765,14 @@ function pg_send_custom_form_notifications($custom_form_page_id, $form_id, $cont
     }
 
     // Check if there are auto e-mail campaigns that should be
-    // created based on this custom form being submitted.
-    create_auto_email_campaigns(array(
-        'action' => 'custom_form_submitted',
-        'action_item_id' => $custom_form['page_id'],
-        'contact_id' => $contact_id));
+    // created based on this custom form being submitted. Those of a record
+    // with a fee order start at its payment (pg_form_payment_campaigns()).
+    if (!pg_form_payment_ready() || ((int) db_value("SELECT order_id FROM forms WHERE id = '" . (int) $form_id . "'") <= 0)) {
+        create_auto_email_campaigns(array(
+            'action' => 'custom_form_submitted',
+            'action_item_id' => $custom_form['page_id'],
+            'contact_id' => $contact_id));
+    }
 
     return true;
 }

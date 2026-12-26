@@ -164,6 +164,15 @@ function test_returns_goods_report_fold()
 
 	$parts[0]['fit_quantity'] = $parts[1]['fit_quantity'] = null;
 	pg_assert_same(6, pg_return_goods_fold(array(), $parts, array())['unsaid'], 'nobody has said');
+
+	// A set with rows: of four cups the buyer kept one, two are fit and one is
+	// broken; of two pots one is kept, which is no loss. No move is needed.
+	$row = array('return_id' => 6, 'item_id' => 8);
+	$set = pg_return_goods_fold(array(), array(
+		$row + array('product_id' => 72, 'quantity' => '4', 'kept_quantity' => '1', 'row_fit' => '2', 'cost' => '100'),
+		$row + array('product_id' => 73, 'quantity' => '2', 'kept_quantity' => '1', 'row_fit' => '1', 'cost' => '900'),
+	), array(array('return_id' => 6, 'item_id' => 8, 'fit' => true, 'product_id' => 72, 'units' => 1)));
+	pg_assert_same(array(4, 3, 1, 0, 100), array($set['came'], $set['fit'], $set['unfit'], $set['unsaid'], $set['lost']), 'the parts from their rows');
 }
 
 function test_returns_goods_report_cells()

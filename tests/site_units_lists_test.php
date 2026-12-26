@@ -71,9 +71,9 @@ function test_site_units_quick_edit_saves_from_site_units()
 function test_site_units_lists_use_the_helpers()
 {
 	$list = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/product_list.php');
-	$copy = (string) file_get_contents(PG_FUNCTIONS_DIR . '/duplicate_products.php');
+	$copy = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/duplicate_product_list.php');
 
-	foreach (array('product_list.php' => $list, 'duplicate_products.php' => $copy) as $name => $source) {
+	foreach (array('product_list.php' => $list, 'duplicate_product_list.php' => $copy) as $name => $source) {
 		pg_assert_true(strpos($source, 'pg_measure_weight_text(') !== false, $name . ' draws the weight through the helper');
 		pg_assert_true(strpos($source, 'pg_measure_dimensions_text(') !== false, $name . ' draws the sizes through the helper');
 		pg_assert_false(strpos($source, "&Prime; x '") !== false, $name . ' draws no inches of its own');

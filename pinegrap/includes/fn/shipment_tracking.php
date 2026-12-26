@@ -406,7 +406,7 @@ function pg_shipment_tracking_apply($row, $decision)
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/shipment_correction.php');
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/units_left.php');
     $invoice_ship_date = pg_shipment_correction_invoice_date((int) $row['order_id']);
-    $left_before = pg_units_address_left((int) $row['ship_to_id']);
+    $left_before = pg_units_parcels_left((int) $row['ship_to_id']);
 
     $recorded = pg_shipment_record((int) $row['order_id'], (int) $row['ship_to_id'], (string) $row['number'], array(
         'source'        => 'carrier',
@@ -420,9 +420,13 @@ function pg_shipment_tracking_apply($row, $decision)
     }
 
     // Before the arrival below, whose message asks what is still to send.
-    if (!$left_before && ($decision['delivered'] || pg_units_address_left((int) $row['ship_to_id']))) {
-        pg_units_left_record((int) $row['order_id'], (int) $row['ship_to_id']);
+    $left = pg_units_parcels_left((int) $row['ship_to_id']);
+
+    if ($decision['delivered']) {
+        $left += array_intersect_key(pg_units_parcels_left((int) $row['ship_to_id'], true), array((int) $recorded['id'] => true));
     }
+
+    pg_units_left_new((int) $row['order_id'], (int) $row['ship_to_id'], $left_before, $left);
 
     if (!$decision['delivered']) {
         if ($decision['status'] === 'returned') {

@@ -74,32 +74,22 @@ if (!erp_archive_keeps_rendering((string) $invoice['direction'])) {
 }
 
 // The list of hours that goes with the invoice (includes/erp/hours_list.php):
-// the one kept, or with ?preview=1 one drawn with the names and rates asked
-// for. It is read by the people of the hours' channel alone.
+// the copy kept is the invoice's paper and opens as the invoice does; with
+// ?preview=1 one drawn with the names and rates asked for.
 if (!empty($_GET['hours']) && ($preview_template === null)) {
     require_once(PG_FUNCTIONS_DIR . '/includes/erp/hours_list.php');
 
-    if (!erp_hours_list_may_read($user, erp_hours_list_tasks($invoice_id, erp_hours_list_entries($invoice_id)))) {
-        $notice_page(lang('The hours are seen by the people of their channel alone.'));
+    $hours = erp_hours_list_open($user, $invoice, empty($_GET['preview']) ? null : array('names' => !empty($_GET['names']), 'rates' => !empty($_GET['rates'])));
+
+    if ($hours['error'] !== '') {
+        $notice_page($hours['error']);
     }
 
-    if (empty($_GET['preview'])) {
-        $hours = erp_hours_list_file($invoice_id);
-
-        if ($hours['file'] === null) {
-            $notice_page(($hours['error'] !== '') ? $hours['error'] : lang('No list of hours goes with this invoice.'));
-        }
-
+    if ($hours['file'] !== null) {
         erp_archive_send($hours['file'], erp_hours_list_name((string) $invoice['full_number'], $invoice_id), !empty($_GET['download']));
     }
 
-    $drawn = erp_hours_list_html($invoice_id, array('names' => !empty($_GET['names']), 'rates' => !empty($_GET['rates'])));
-
-    if ($drawn['error'] !== '') {
-        $notice_page(erp_hours_list_refusal($drawn['error']));
-    }
-
-    erp_template_preview_send($drawn['html']);
+    erp_template_preview_send($hours['html']);
 }
 
 // The copy kept at issue is the document; a live rendering is only for a

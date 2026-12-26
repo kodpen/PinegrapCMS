@@ -18,6 +18,8 @@ if (!defined('PG_ERP_ENTRY')) {
     exit;
 }
 
+require_once(PG_FUNCTIONS_DIR . '/includes/erp/price_box.php');
+
 // The unit list and the line editor's conventions are the invoice form's.
 require_once(PG_FUNCTIONS_DIR . '/includes/erp/invoice_form.php');
 // The country select's options are the account card's.
@@ -449,6 +451,7 @@ function erp_waybill_form_cards($liveform, $options = array())
 
     ' . ($with_aside ? erp_waybill_form_notes_card($liveform) : '') . '
     ' . ($wrap ? '</div>' : '') . '
+    ' . trim(erp_price_box_scripts()) . '
     <script src="' . OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/assets/js/erp_invoice_editor.js?v=' . @filemtime(PG_FUNCTIONS_DIR . '/assets/js/erp_invoice_editor.js') . '"></script>';
 }
 

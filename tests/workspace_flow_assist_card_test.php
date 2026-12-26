@@ -98,6 +98,7 @@ function test_workspace_flow_assist_card_states()
 	pg_assert_same(array('label' => '3 proposals · 1 question', 'tone' => 'amber'), ws_assist_card_pill('waiting', '', array('pending' => 3, 'questions' => 1)));
 	pg_assert_same(array('label' => '1 proposal', 'tone' => 'amber'), ws_assist_card_pill('waiting', '', array('pending' => 1, 'questions' => 0)));
 	pg_assert_same(array('label' => '5 changes applied', 'tone' => 'teal'), ws_assist_card_pill('done', 'changed', array('applied' => 5)));
+	pg_assert_same(array('label' => 'Made', 'tone' => 'teal'), ws_assist_card_pill('done', 'changed', array('applied' => 0), true), 'a job that only made things');
 	pg_assert_same(array('label' => 'Rejected', 'tone' => 'rose'), ws_assist_card_pill('done', 'rejected', array()));
 	pg_assert_same(array('label' => 'Nothing to do', 'tone' => 'gray'), ws_assist_card_pill('done', 'nothing', array()));
 	pg_assert_same(array('label' => 'Has a question', 'tone' => 'violet'), ws_assist_card_pill('done', 'question', array()));
@@ -199,7 +200,7 @@ function test_workspace_flow_assist_card_waiting()
 	pg_assert_same(array('diff', 'apply', 'dismiss'), $card['rows'][0]['buttons']);
 	pg_assert_same(array('diff', 'dismiss'), $card['rows'][2]['buttons'], 'only what the reader may do');
 	pg_assert_same('Page · Shorter meta description', $card['rows'][0]['line']);
-	pg_assert_same(array(array('item_id' => 4, 'may_answer' => false, 'title' => 'Page 4', 'text' => 'Take it out of search?', 'choices' => array('Take out', 'Add a note'))), $card['questions']);
+	pg_assert_same(array(array('item_id' => 4, 'may_answer' => false, 'closed' => false, 'title' => 'Page 4', 'text' => 'Take it out of search?', 'choices' => array('Take out', 'Add a note'))), $card['questions']);
 	pg_assert_same(2, $card['foot']['approve']);
 	pg_assert_same(3, $card['foot']['dismiss']);
 	pg_assert_same('1 of them wait for another person.', $card['foot']['others']);
@@ -401,6 +402,27 @@ function test_workspace_flow_assist_card_stop_keeps_what_is_done()
 	pg_assert_same('done', $card['state']);
 	pg_assert_same('Applied · approved by Erdal', $card['rows'][0]['line']);
 	pg_assert_contains('2 left for the next run', $card['foot']['stats']);
+}
+
+// A made file that was not saved: the card says why in every state it can end
+// in, and says nothing of another refusal.
+function test_workspace_flow_assist_card_says_why_a_file_was_not_saved()
+{
+	$log = function ($values) {
+		return ws_assist_log_line(array('t' => 1, 'kind' => 'refused', 'values' => $values, 'tokens' => 0, 'item' => 0));
+	};
+	$line = function ($job, $items = array()) {
+		return ws_assist_card_data(workspace_flow_assist_card_test_job($job + array('finished_at' => 1010)), workspace_flow_assist_card_test_items($items), array(), array(), workspace_flow_assist_card_test_reader(), 2000)['line'];
+	};
+	$public = $log(array('tool' => 'made_folder', 'action' => 'create', 'why' => 'public'));
+	$right = $log(array('tool' => 'made_folder', 'action' => 'create', 'why' => 'right'));
+
+	foreach (array(array('done', 'nothing', array()), array('done', 'nothing', array(array('nothing'))), array('done', 'partial', array(array('left'))), array('failed', 'failed', array()), array('waiting', '', array(array('nothing')))) as $end) {
+		$job = array('status' => $end[0], 'outcome' => $end[1]);
+		pg_assert_contains('any visitor may open the folder now.', $line($job + array('log' => $public), $end[2]), json_encode($end));
+		pg_assert_contains('may not add files to the folder.', $line($job + array('log' => $right), $end[2]), json_encode($end));
+		pg_assert_false(strpos($line($job + array('log' => $log(array('tool' => 'draw_picture', 'action' => 'create'))), $end[2]), 'was not saved'));
+	}
 }
 
 // The box's values: every declared one, the items a For each box walks, the

@@ -57,6 +57,8 @@ function test_workspace_affiliate_outputs_are_carried()
 // A run that waits goes on about the contact that stays after a merge.
 function test_workspace_affiliate_event_follows_a_merge()
 {
+	require_once(PG_FUNCTIONS_DIR . '/includes/fn/contact_merge_move.php');
+
 	foreach (array('affiliate.applied', 'affiliate.approved') as $event) {
 		pg_assert_same(array('id' => 3, 'affiliate_code' => 'ADA01'), pg_contact_flow_payload_moved($event, array('id' => 7, 'affiliate_code' => 'ADA01'), array(7), 3), $event);
 	}

@@ -21,6 +21,8 @@ if (!defined('PG_ERP_ENTRY')) {
     exit;
 }
 
+require_once(PG_FUNCTIONS_DIR . '/includes/erp/on_behalf.php');
+
 /**
  * Whether the 11.0.63 table is there.
  *
@@ -51,7 +53,8 @@ function erp_quote_template_scopes()
 /**
  * The fields a template keeps of a line, with the type each is read back
  * as. An offer and the source line belong to the moment a document was
- * made, so a template leaves them out.
+ * made, so a template leaves them out. A price finer than a hundredth has
+ * unit_price_fine beside them (erp_price_fine_of()).
  *
  * @return array  key => 'int' | 'float' | 'string'
  */
@@ -72,7 +75,9 @@ function erp_quote_template_line_keys()
 }
 
 /**
- * One line with the template's fields only, typed.
+ * One line with the template's fields only, typed. The on-behalf mark is
+ * kept only where the line says it, so a line without one takes its product's
+ * when a quote is made from the template (includes/erp/on_behalf.php).
  *
  * @param array $line  A stored line (erp_invoice_form_read())
  * @return array|null  null for a row with neither product nor description
@@ -101,12 +106,19 @@ function erp_quote_template_line($line)
         }
     }
 
+    $out += erp_price_fine_of($line, 'unit_price');
+
     if ($out['unit_code'] === '') {
         $out['unit_code'] = 'C62';
     }
 
     if (($out['product_id'] <= 0) && (trim($out['description']) === '')) {
         return null;
+    }
+
+    if (array_key_exists('on_behalf', $line)) {
+        $out['on_behalf'] = erp_on_behalf_marked($line) ? 1 : 0;
+        $out = erp_on_behalf_line($out);
     }
 
     return $out;
@@ -129,7 +141,7 @@ function erp_quote_template_line_refusal(array $line, $row_no)
         return array('name' => 'quantity', 'error' => lang(array('string' => 'Line {var:1} needs a quantity greater than zero.', 'vars' => (int) $row_no)));
     }
 
-    if ((float) ($line['unit_price'] ?? 0) < 0) {
+    if (erp_price_exact($line, 'unit_price')[0] === '-') {
         return array('name' => 'unit_price', 'error' => lang(array('string' => 'Line {var:1}: the unit price cannot be negative.', 'vars' => (int) $row_no)));
     }
 
@@ -260,10 +272,11 @@ function erp_quote_template_fill_prices(array $lines, $template_currency, $quote
     $result['empty_prices'] = true;
 
     foreach ($lines as $index => $line) {
-        if ((int) ($line['unit_price'] ?? 0) !== 0) {
+        if (erp_price_exact($line, 'unit_price') !== '0') {
             $result['emptied']++;
         }
         $result['lines'][$index]['unit_price'] = 0;
+        unset($result['lines'][$index]['unit_price_fine']);
     }
 
     return $result;
@@ -561,6 +574,10 @@ function erp_quote_template_save($name, $scope, $lines, $user_id, $readonly, $cu
     $template_id = (int) $check['replaces'];
 
     if ($template_id > 0) {
+        // A caller that does not know the on-behalf mark leaves the stored one.
+        $stored = db_value("SELECT form_data FROM erp_quote_templates WHERE id = '" . $template_id . "'");
+        $check['form_data'] = erp_quote_template_encode(erp_on_behalf_keep($lines, erp_quote_template_lines($stored)), $currency);
+
         $ok = db("UPDATE erp_quote_templates SET form_data = '" . escape($check['form_data']) . "', updated_at = UNIX_TIMESTAMP()
             WHERE id = '" . $template_id . "'");
 
@@ -645,13 +662,14 @@ function erp_quote_template_delete($template_id, $user_id, $readonly)
  */
 function erp_quote_template_lines_from_api($raw)
 {
-    $known = array('product_id', 'description', 'quantity', 'unit', 'unit_price', 'discount_rate', 'tax_rate', 'tax2_rate', 'withholding_code', 'withholding_rate');
+    $known = array('product_id', 'description', 'quantity', 'unit', 'unit_price', 'discount_rate', 'tax_rate', 'tax2_rate', 'withholding_code', 'withholding_rate', 'on_behalf');
     $numbers = array('quantity', 'discount_rate', 'tax_rate', 'tax2_rate', 'withholding_rate');
     $fail = function ($message, $field) {
-        return array('lines' => array(), 'error' => $message, 'field' => $field);
+        return array('lines' => array(), 'typed' => array(), 'error' => $message, 'field' => $field);
     };
 
     $lines = array();
+    $typed = array();
 
     foreach (array_values((array) $raw) as $index => $line) {
         $field = 'lines[' . $index . ']';
@@ -689,6 +707,13 @@ function erp_quote_template_lines_from_api($raw)
             }
         }
 
+        // null is what a line that does not say reads back as.
+        if (!isset($line['on_behalf'])) {
+            unset($line['on_behalf']);
+        } elseif (!is_bool($line['on_behalf'])) {
+            return $fail(lang(array('string' => '{var:1} must be true or false.', 'vars' => $field . '.on_behalf')), $field . '.on_behalf');
+        }
+
         $stored = erp_quote_template_line(array(
             'product_id' => (int) ($line['product_id'] ?? 0),
             'description' => mb_substr(trim((string) ($line['description'] ?? '')), 0, 255),
@@ -700,7 +725,7 @@ function erp_quote_template_lines_from_api($raw)
             'tax2_rate' => $line['tax2_rate'] ?? 0,
             'withholding_code' => mb_substr(trim((string) ($line['withholding_code'] ?? '')), 0, 10),
             'withholding_rate' => $line['withholding_rate'] ?? 0,
-        ));
+        ) + (array_key_exists('on_behalf', $line) ? array('on_behalf' => $line['on_behalf']) : array()));
 
         $refusal = ($stored === null) ? null : erp_quote_template_line_refusal($stored, $index + 1);
         if ($refusal !== null) {
@@ -709,6 +734,7 @@ function erp_quote_template_lines_from_api($raw)
 
         if ($stored !== null) {
             $lines[] = $stored;
+            $typed[$index] = $line;
         }
     }
 
@@ -716,7 +742,7 @@ function erp_quote_template_lines_from_api($raw)
         return $fail(lang('Enter at least one line.'), 'lines');
     }
 
-    return array('lines' => $lines, 'error' => '', 'field' => '');
+    return array('lines' => $lines, 'typed' => $typed, 'error' => '', 'field' => '');
 }
 
 /**

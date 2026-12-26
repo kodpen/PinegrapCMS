@@ -320,7 +320,9 @@ $search_labels = array(
 );
 
 if (!empty($edoc_filters)) {
-    $search_labels[] = array('expr' => 'i.edoc_status', 'labels' => array_map('reset', erp_edoc_status_labels()));
+    $search_labels[] = array('expr' => 'i.edoc_status', 'labels' => array_map(function ($label) {
+        return $label[0];
+    }, erp_edoc_status_labels()));
 }
 
 $search_where = erp_invoice_search_where($search, $search_labels);

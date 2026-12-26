@@ -9,13 +9,15 @@ description: waf_honest_mentions(): which messages about code, a path, a map or 
 - Symptom: a contact form, ticket, review or forum post answered 403 and five of them in ten minutes banned the address.
 
 ## What did the mentions cost and win?
-- Finding (2026-12-26): of 177 honest sentences the old rules refused 60, the new ones 19. Of 278 attack samples, each put into sentences (words before, after and both, 1 to 30 in a field, 83,400 scans), 13 pass that were refused before: xss-tag 2 (a bare tag), lfi-traverse 1, lfi-windows 3, lfi-unix 3, rce-shell 4 (one bare command name in backticks, four ways); every other rule 0. Measure the next change against these.
+- Finding (2026-12-26): of 177 honest sentences the old rules refused 60, the new ones 19. Of 278 attack samples, each put into sentences (words before, after and both, 1 to 30 in a field, 83,400 scans), 13 pass that were refused before: xss-tag 2 (a bare tag), lfi-traverse 1, lfi-windows 3, lfi-unix 3, rce-shell 4 (one bare command name in backticks, four ways); every other rule 0. The 13 are known and accepted (architect, 2026-12-26).
+- `test_waf_rules_corpus_attacks_inside_a_sentence_are_counted()` pins the 13 by rule, so a fourteenth turns it red. It sees only the samples it holds: a wider mention brings its own.
 
 ## What limits a mention?
 - It stands free: a quote, a comment mark, a semicolon or an operator touching it on either side makes it no mention.
 - Only a form field's value (`BODY`), never its name, the address, a cookie or a header: there the same text is still refused.
 - Most need a sentence around them (`waf_line_is_sentence()`): enough words, no `;|&<>=` or other sign SQL, a shell or markup needs, no command as the line's first word.
 - A path straight after a command's name is no mention, also inside a sentence (`waf_command_before_mention()`).
+- Between backticks one bare name from a fixed list, with digits after it: no slash, dot, dash, dollar sign, space or argument, nothing glued outside; `whoami`, `uname` and `nc` are not on the list.
 - One request has 30 mentions over all its fields (`WAF_MAX_MENTIONS`); past that the rules read the text as it stands, so a body full of them neither slows the scan nor hides a hit.
 - Beside any other hit in the same value every mention counts in full, so Low sensitivity loses no pair it refused.
 - A percent-encoded value has no honest mention, except the map and video embeds. A pattern that fails keeps the refusal.

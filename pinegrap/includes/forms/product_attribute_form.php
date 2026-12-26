@@ -24,8 +24,8 @@ require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_attribute_kinds_write.php'
 /**
  * The options the options card starts with: the posted or stored JSON
  * list, or two empty options when there is none. The list is decoded and
- * encoded again with only id, label, no value and, where given, the colors
- * and the picture, and with <, >, &, ' and
+ * encoded again with only id, label, no value and, where given, the colors,
+ * the picture and the value of its meaning, and with <, >, &, ' and
  * " written as \u escapes, so a posted label that holds </script> cannot
  * close the script it is printed in.
  *
@@ -47,7 +47,7 @@ function pg_product_attribute_form_output_options($options)
                 'id' => isset($option['id']) && is_scalar($option['id']) ? (string) $option['id'] : '',
                 'label' => isset($option['label']) && is_scalar($option['label']) ? (string) $option['label'] : '',
                 'no_value' => !empty($option['no_value']) ? '1' : '',
-            ) + array_map('strval', array_filter(array_intersect_key($option, array('color' => true, 'color2' => true, 'image_name' => true)), 'is_scalar'));
+            ) + array_map('strval', array_filter(array_intersect_key($option, array('color' => true, 'color2' => true, 'image_name' => true, 'meaning_value' => true)), 'is_scalar'));
         }
     }
 
@@ -62,11 +62,11 @@ function pg_product_attribute_form_output_options($options)
  * The posted options ready to save: labels trimmed, rows without a label
  * dropped (the form starts with two empty rows and filling only one is
  * normal), the id an integer (0 for a new option), no value '1' or ''. Of
- * the colors and the picture only those the named columns ask for are kept,
+ * the colors, the picture and the value of its meaning only those the named columns ask for are kept,
  * as they were typed: a row whose kind shows no such field changes none.
  *
  * @param mixed    $options  Decoded options list
- * @param string[] $columns  color, color2, image_name
+ * @param string[] $columns  color, color2, image_name, meaning_value
  * @return array
  */
 function pg_product_attribute_form_clean_options($options, $columns = array())
@@ -353,6 +353,7 @@ function pg_product_attribute_form_cards($liveform, $usage = null, $option_produ
     $output_parts = '';
     $output_script = '';
     $output_no_thanks = '';
+    $output_meaning = '';
 
     // A site without the columns has the mark's switch alone.
     if (pg_product_attribute_kinds_ready()) {
@@ -365,6 +366,7 @@ function pg_product_attribute_form_cards($liveform, $usage = null, $option_produ
         $output_site = pg_product_attribute_form_site($liveform, $now);
         $output_no_thanks = pg_product_attribute_form_only(array_values(array_diff(pg_product_attribute_roles(), array(PG_ATTRIBUTE_ROLE_VIEW))), null, $now);
         $output_parts = pg_product_attribute_form_row_parts();
+        $output_meaning = pg_product_attribute_form_meaning_lines();
         $output_script = '
                                             kinds: ' . json_encode(pg_product_attribute_form_script((array) json_decode((string) $liveform->get_field_value('options'), true), pg_product_attribute_form_pictured(($stored['role'] === PG_ATTRIBUTE_ROLE_VIEW) ? $id : 0)), JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_UNESCAPED_UNICODE) . ',';
     } else {
@@ -432,7 +434,7 @@ function pg_product_attribute_form_cards($liveform, $usage = null, $option_produ
                                     <div class="options">
                                         <div class="option_list d-flex flex-column gap-3" role="list" aria-label="' . h(lang('Attribute Options')) . '"></div>
                                         <div class="pg-field-help"' . $output_no_thanks . '>' . h(lang('Turn on \'No Thanks\' Option for the choice that means none of the others, such as "No gift wrap". The shop offers it when a product of the group has no option of this attribute.')) . '</div>' . pg_product_attribute_form_error($liveform, 'options') . '
-                                        <button type="button" class="add_option pg-button pg-button-quiet mt-5"><i class="bi bi-plus-lg" aria-hidden="true"></i>' . h(lang('Add Option')) . '</button>
+                                        <button type="button" class="add_option pg-button pg-button-quiet mt-5"><i class="bi bi-plus-lg" aria-hidden="true"></i>' . h(lang('Add Option')) . '</button>' . $output_meaning . '
                                     </div>' . $output_parts . '
                                     <script>
                                         init_product_attribute_options({
@@ -558,11 +560,18 @@ function pg_product_attribute_form_check($liveform, $id)
     $sent = pg_product_attribute_form_settings_posted($liveform);
     $before = pg_product_attribute_setting((int) $id);
     $columns = pg_product_attribute_kinds_ready() ? (pg_product_attribute_form_kind_fields()[$sent['kind'] ?? $before['kind']] ?? array()) : array();
-    $options = pg_product_attribute_form_clean_options(json_decode((string) $liveform->get_field_value('options'), true), $columns);
+    $meaning = $sent['meaning'] ?? $before['meaning'];
+    $allowed = pg_product_attribute_meaning_value_ready() ? pg_product_attribute_meaning_allowed($meaning) : array();
+    $options = pg_product_attribute_form_clean_options(json_decode((string) $liveform->get_field_value('options'), true), $allowed ? array_merge($columns, array('meaning_value')) : $columns);
     $stored = ($id === null) ? array() : db_items("SELECT id, label" . ($columns ? ", image_name" : "") . " FROM product_attribute_options WHERE product_attribute_id = '" . (int) $id . "'");
     $refusal = '';
 
     foreach ($options as $index => $option) {
+        // One of the meaning the attribute had is none of the new one's.
+        if (isset($option['meaning_value']) && !in_array($option['meaning_value'], $allowed, true)) {
+            $options[$index]['meaning_value'] = '';
+        }
+
         foreach (array_intersect_key($option, array('color' => true, 'color2' => true)) as $column => $typed) {
             $options[$index][$column] = pg_product_attribute_color($typed);
 

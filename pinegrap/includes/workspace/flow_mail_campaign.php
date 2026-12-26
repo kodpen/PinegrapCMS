@@ -310,6 +310,7 @@ function ws_flow_mail_campaign_action($action, $config, $owner, $run, $values, $
     $action['sender'] = ws_flow_mail_sender_normalize($config);
     $action['fields'] = ws_flow_mail_fields(is_array($values[WS_STEP_TRIGGER] ?? null) ? $values[WS_STEP_TRIGGER] : array(), $contact);
     $action['data'] = ((int) ($action['page_id'] ?? 0) > 0) ? ws_flow_mail_record($owner, $run) : array();
+    $action += array_intersect_key((array) $person, array('language' => true));
 
     return $action;
 }

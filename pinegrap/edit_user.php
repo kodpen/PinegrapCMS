@@ -24,6 +24,7 @@ require_once(PG_FUNCTIONS_DIR . '/includes/fn/user_write.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/form_opened_values.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/person_records.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/user_ways_in.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/time_rates_cards.php');
 $liveform_view_users = new liveform('view_users');
 $liveform = new liveform('edit_user');
 $liveform_credit = new liveform('edit_user_store_credit');
@@ -210,6 +211,24 @@ if (isset($_POST['pg_credit_action'])) {
 
     header('Location: ' . URL_SCHEME . HOSTNAME . PATH . SOFTWARE_DIRECTORY
         . '/edit_user.php?id=' . $id . $credit_send_to . '#store_credit');
+
+    exit();
+}
+
+// The person's own hourly rate, a form of its own (time_rates_cards.php).
+if (($_POST['step'] ?? '') === 'time_rates') {
+
+    validate_token_field();
+
+    if (!ws_time_rates_card_may($user, (int) $id)) {
+        output_error(lang('Access denied.') . ' <a href="javascript:history.go(-1)">' . lang('Go back') . '</a>.');
+    }
+
+    ws_time_rates_card_post('user_id', $id, $_POST, (int) $user['id']);
+
+    $rate_send_to = (is_string($_POST['send_to'] ?? null) && ($_POST['send_to'] !== '')) ? '&send_to=' . urlencode($_POST['send_to']) : '';
+
+    header('Location: ' . URL_SCHEME . HOSTNAME . PATH . SOFTWARE_DIRECTORY . '/edit_user.php?id=' . $id . $rate_send_to . '#time_rates');
 
     exit();
 }
@@ -650,18 +669,19 @@ if (!$_POST) {
 
         $output_calendars = '';
 
+        $calendars_user_can_edit = array_flip(get_items_user_can_edit('calendars', $_GET['id']));
+
         $result = mysqli_query(db::$con, "SELECT id, name FROM calendars ORDER BY name") or output_error('Query failed.');
 
         while ($calendar = mysqli_fetch_assoc($result)) {
 
-            $calendar_checked = db_value("SELECT user_id FROM users_calendars_xref
-                WHERE (user_id = '" . escape($_GET['id']) . "') AND (calendar_id = '" . escape($calendar['id']) . "')");
+            $calendar_checked = isset($calendars_user_can_edit[$calendar['id']]);
 
-            if ($calendar_checked != '') {
+            if ($calendar_checked) {
                 $calendar_count++;
             }
 
-            $output_calendars .= '<div class="form-field"><input type="checkbox" name="calendar_' . $calendar['id'] . '" id="calendar_' . $calendar['id'] . '" value="1" class="check multiselect-checkbox"' . (($calendar_checked != '') ? ' checked="checked"' : '') . ' /><label class="" for="calendar_' . $calendar['id'] . '"> ' . h($calendar['name']) . '</label></div>';
+            $output_calendars .= '<div class="form-field"><input type="checkbox" name="calendar_' . $calendar['id'] . '" id="calendar_' . $calendar['id'] . '" value="1" class="check multiselect-checkbox"' . ($calendar_checked ? ' checked="checked"' : '') . ' /><label class="" for="calendar_' . $calendar['id'] . '"> ' . h($calendar['name']) . '</label></div>';
         }
 
         $permission_panels['calendars'] = $output_calendars;
@@ -705,18 +725,19 @@ if (!$_POST) {
     $output_contact_groups = '';
     $contact_group_count   = 0;
 
+    $contact_groups_user_can_edit = array_flip(get_items_user_can_edit('contact_groups', $_GET['id']));
+
     $result = mysqli_query(db::$con, "SELECT id, name FROM contact_groups ORDER BY name") or output_error('Query failed.');
 
     while ($contact_group = mysqli_fetch_assoc($result)) {
 
-        $contact_group_checked = db_value("SELECT user_id FROM users_contact_groups_xref
-            WHERE (user_id = '" . escape($_GET['id']) . "') AND (contact_group_id = '" . escape($contact_group['id']) . "')");
+        $contact_group_checked = isset($contact_groups_user_can_edit[$contact_group['id']]);
 
-        if ($contact_group_checked != '') {
+        if ($contact_group_checked) {
             $contact_group_count++;
         }
 
-        $output_contact_groups .= '<div class="form-field"><input type="checkbox" name="contact_group_' . $contact_group['id'] . '" id="contact_group_' . $contact_group['id'] . '" value="1" class="check multiselect-checkbox"' . (($contact_group_checked != '') ? ' checked="checked"' : '') . ' /><label class="" for="contact_group_' . $contact_group['id'] . '">' . h($contact_group['name']) . '</label></div>';
+        $output_contact_groups .= '<div class="form-field"><input type="checkbox" name="contact_group_' . $contact_group['id'] . '" id="contact_group_' . $contact_group['id'] . '" value="1" class="check multiselect-checkbox"' . ($contact_group_checked ? ' checked="checked"' : '') . ' /><label class="" for="contact_group_' . $contact_group['id'] . '">' . h($contact_group['name']) . '</label></div>';
     }
 
     $permission_panels['contact_groups'] = $output_contact_groups;
@@ -1364,6 +1385,7 @@ if (!$_POST) {
                 </form>
                 ' . $output_disable_question_script . '
                 ' . $output_sessions_panel . '
+                ' . (ws_time_rates_card_may($user, (int) $id) ? ws_time_rates_card_html('user_id', $id, 'edit_user.php', is_string($_REQUEST['send_to'] ?? null) ? $_REQUEST['send_to'] : '') : '') . '
                 ' . (pg_credit_staff_allowed($user) ? pg_credit_staff_panel_html($id, isset($_REQUEST['send_to']) && is_string($_REQUEST['send_to']) ? $_REQUEST['send_to'] : '', time(), ($liveform_credit->get_field_value('id') === (string) $id) ? $liveform_credit : null) : '') . '
             </div>
         </div>
@@ -1415,6 +1437,16 @@ if (!$_POST) {
 
         // if the user is allowed to be deleted
         if ($allow_delete == true) {
+            // Each of its tables is handed over or deleted; until all have
+            // their answer the question is shown and nothing below runs.
+            require_once(PG_FUNCTIONS_DIR . '/includes/fn/user_tables_left.php');
+            $tables_left = pg_user_tables_answered(array($audit_user_id), array(
+                'action' => 'edit_user.php',
+                'fields' => array('id' => $audit_user_id, 'submit_delete' => 'Delete', 'cancel_subscriptions' => $_POST['cancel_subscriptions'] ?? '', 'send_to' => $_REQUEST['send_to'] ?? ''),
+                'button' => lang('Delete the user'),
+                'back'   => 'edit_user.php?id=' . $audit_user_id,
+            ));
+
             // The switch in the question: the subscriptions are cancelled
             // first, and the account stays when one of them goes on.
             $cancelled = array('cancelled' => 0, 'reason' => '', 'notes' => array());
@@ -1434,11 +1466,19 @@ if (!$_POST) {
                 }
             }
 
+            $tables_handed = pg_user_tables_hand_over($tables_left['answer'], $tables_left['tables'], (int) $user['id'], (string) $_SESSION['sessionusername']);
             $closed = pg_user_delete($audit_user_id, (int) $user['id']);
+            $tables_deleted = pg_user_tables_delete($tables_left['answer'], $tables_left['tables'], (string) $_SESSION['sessionusername']);
 
             log_activity(lang(array('string'=>'user ({var:1}) was deleted','vars'=>$deleted_username)), $_SESSION['sessionusername']);
             
             $liveform_view_users->add_notice(lang('The user has been deleted.'));
+
+            $tables_text = pg_user_tables_done_text(count($tables_handed), $tables_deleted, $tables_left['to_name']);
+
+            if ($tables_text !== '') {
+                $liveform_view_users->add_notice(h($tables_text));
+            }
 
             if ($cancelled['cancelled'] > 0) {
                 $liveform_view_users->add_notice(h(pg_user_cancelled_text($cancelled['cancelled'])));

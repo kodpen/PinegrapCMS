@@ -320,6 +320,8 @@ function pg_panel_designer($request, $action)
             $co_key   = isset($request['session_key']) ? (string)$request['session_key'] : '';
             $co_style = isset($request['style_id'])    ? (int)$request['style_id']       : 0;
             $co_page  = isset($request['page_id'])     ? (int)$request['page_id']        : 0;
+            // A page the editor does not open for this person is no page here.
+            if (!pg_designer_page_opens($co_page, $user)) $co_page = 0;
             if (!pg_collab_ready()) {
                 // No schema yet: the editor behaves exactly as it did
                 // before this feature existed.
@@ -365,12 +367,13 @@ function pg_panel_designer($request, $action)
                 'since'    => $co_since,
                 'changed'  => $co_changed,
                 'holder'   => $co_holder,
-                'peers'    => pg_collab_peers($co_key, $co_style),
+                'peers'    => pg_collab_peers($co_key, $co_style, pg_designer_is_full($user) ? null : pg_designer_pages_open($user)),
                 'beat'     => PG_COLLAB_BEAT,
                 // page_id => when a note was last written there. The
                 // editor compares this with what it already has and only
                 // asks for the notes of a page whose number moved.
-                'notes'    => pg_collab_note_stamps($co_style),
+                'notes'    => pg_designer_is_full($user) ? pg_collab_note_stamps($co_style)
+                                  : array_intersect_key(pg_collab_note_stamps($co_style), pg_designer_pages_open($user)),
             ) + ($co_proto ? array('proto_comments' => pg_proto_comments_style_stamp($co_style)) : array()));
             break;
 
@@ -637,7 +640,7 @@ function pg_panel_designer($request, $action)
             // has no access to is left out of the editor's tab list
             // (pg_designer_page_access() 'hidden'); asked for by its id it
             // answers as a page that does not exist.
-            if ($page_id <= 0 || pg_designer_page_access($page_id, $user) === 'hidden') {
+            if ($page_id <= 0 || !pg_designer_page_opens($page_id, $user)) {
                 respond(array('status' => 'error', 'message' => lang('Page not found.')));
             }
             $owner = (int)db_value(
@@ -1022,11 +1025,14 @@ function pg_panel_designer($request, $action)
         // up to ten records, drawn after the card being designed
         // (pg_designer_widget_ghosts()).
         case 'widget_ghosts':
+            $gh_page = isset($request['page_id']) ? (int)$request['page_id'] : 0;
+            $gh_read = pg_designer_widgets_read(array(array(
+                pg_designer_preview_request_widget(isset($request['widget']) ? $request['widget'] : null, pg_designer_is_full($user)))), $user);
             respond(array(
                 'status' => 'success',
                 'rows'   => pg_designer_widget_ghosts(
-                    isset($request['page_id']) ? (int)$request['page_id'] : 0,
-                    pg_designer_preview_request_widget(isset($request['widget']) ? $request['widget'] : null, pg_designer_is_full($user)),
+                    pg_designer_page_opens($gh_page, $user) ? $gh_page : 0,
+                    isset($gh_read[0][0]) ? $gh_read[0][0] : array(),
                     isset($request['limit']) ? (int)$request['limit'] : 10
                 ),
             ));
@@ -1079,19 +1085,24 @@ function pg_panel_designer($request, $action)
         // preview_widgets draws a page, without "Preview as" or node
         // marks; one widget map an entry, in the order asked.
         case 'preview_widgets_batch':
-            $pvb_full = pg_designer_is_full($user);
-            $pvb_out  = array();
-            foreach (pg_designer_preview_batch(isset($request['batch']) ? $request['batch'] : null) as $pvb_one) {
+            $pvb_full  = pg_designer_is_full($user);
+            $pvb_out   = array();
+            $pvb_batch = pg_designer_preview_batch(isset($request['batch']) ? $request['batch'] : null);
+            $pvb_lists = array();
+            foreach ($pvb_batch as $pvb_key => $pvb_one) {
+                $pvb_lists[$pvb_key] = array();
+                foreach ($pvb_one['widgets'] as $pvb_w) {
+                    $pvb_lists[$pvb_key][] = pg_designer_preview_request_widget($pvb_w, $pvb_full);
+                }
+            }
+            $pvb_lists = pg_designer_widgets_read($pvb_lists, $user);
+            foreach ($pvb_batch as $pvb_key => $pvb_one) {
                 $pvb = pg_designer_preview_input(
                     $pvb_one['page_id'],
                     $pvb_one['comment_settings'],
-                    ($pvb_one['page_id'] > 0) ? pg_designer_page_access($pvb_one['page_id'], $user) : 'edit'
+                    pg_designer_preview_page_access($pvb_one['page_id'], $user)
                 );
-                $pvb_widgets = array();
-                foreach ($pvb_one['widgets'] as $pvb_w) {
-                    $pvb_widgets[] = pg_designer_preview_request_widget($pvb_w, $pvb_full);
-                }
-                $pvb_out[] = (object)pg_designer_preview_widgets($pvb['page_id'], $pvb_widgets, $pvb['comment_settings'], null, $user);
+                $pvb_out[] = (object)pg_designer_preview_widgets($pvb['page_id'], $pvb_lists[$pvb_key], $pvb['comment_settings'], null, $user);
             }
             respond(array('status' => 'success', 'batch' => $pvb_out));
             break;
@@ -1106,7 +1117,7 @@ function pg_panel_designer($request, $action)
             $pv = pg_designer_preview_input(
                 $pv_page,
                 isset($request['comment_settings']) ? $request['comment_settings'] : null,
-                ($pv_page > 0) ? pg_designer_page_access($pv_page, $user) : 'edit'
+                pg_designer_preview_page_access($pv_page, $user)
             );
             // "Preview as": the page's record, visitor and case, read back
             // against the page's widgets; a record only the user may open.
@@ -1120,6 +1131,8 @@ function pg_panel_designer($request, $action)
             foreach ((isset($request['widgets']) && is_array($request['widgets'])) ? $request['widgets'] : array() as $pv_w) {
                 $pv_widgets[] = pg_designer_preview_request_widget($pv_w, $pv_full);
             }
+            $pv_read    = pg_designer_widgets_read(array($pv_widgets), $user);
+            $pv_widgets = $pv_read[0];
             $pv_marks = !empty($request['marks']);
             $pv_setups = array();
             // The canvas (never the Preview) draws a Data view for the
@@ -1153,8 +1166,10 @@ function pg_panel_designer($request, $action)
         // the user may not know filters as an unsaved one.
         case 'preview_records':
             $pr_page = isset($request['page_id']) ? (int)$request['page_id'] : 0;
-            if ($pr_page > 0 && pg_designer_page_access($pr_page, $user) === 'hidden') $pr_page = 0;
+            if (!pg_designer_page_opens($pr_page, $user)) $pr_page = 0;
             $pr_widget = pg_designer_preview_request_widget(isset($request['widget']) ? $request['widget'] : null, pg_designer_is_full($user));
+            $pr_read   = pg_designer_widgets_read(array(array($pr_widget)), $user);
+            $pr_widget = isset($pr_read[0][0]) ? $pr_read[0][0] : array();
             $pr_rows   = pg_designer_preview_override_rows(array($pr_widget));
             $pr_sid    = isset($pr_widget['id']) ? (int)$pr_widget['id'] : 0;
             $pr_cfg    = isset($pr_rows[$pr_sid]) ? $pr_rows[$pr_sid]['cfg'] : null;
@@ -1173,8 +1188,10 @@ function pg_panel_designer($request, $action)
         // (pg_rec_edit_open()).
         case 'preview_record_open':
             $po_page = isset($request['page_id']) ? (int)$request['page_id'] : 0;
-            if ($po_page > 0 && pg_designer_page_access($po_page, $user) === 'hidden') $po_page = 0;
+            if (!pg_designer_page_opens($po_page, $user)) $po_page = 0;
             $po_widget = pg_designer_preview_request_widget(isset($request['widget']) ? $request['widget'] : null, pg_designer_is_full($user));
+            $po_read   = pg_designer_widgets_read(array(array($po_widget)), $user);
+            $po_widget = isset($po_read[0][0]) ? $po_read[0][0] : array();
             $po_rows   = pg_designer_preview_override_rows(array($po_widget));
             $po_sid    = isset($po_widget['id']) ? (int)$po_widget['id'] : 0;
             $po_cfg    = isset($po_rows[$po_sid]) ? $po_rows[$po_sid]['cfg'] : null;
@@ -1990,6 +2007,7 @@ function pg_panel_designer($request, $action)
                 respond(array('status' => 'error', 'message' => lang('The database has not been upgraded yet. Run the software update first.')));
             }
             $pc_page = isset($request['page_id']) ? (int)$request['page_id'] : 0;
+            if (!pg_designer_page_opens($pc_page, $user)) $pc_page = 0;
             $pc_name = ($pc_page > 0) ? db_value("SELECT page_name FROM page WHERE page_id = '" . $pc_page . "'") : null;
             if (($pc_name === null) || ($pc_name === false)) {
                 respond(array('status' => 'error', 'message' => lang('Invalid ID.')));

@@ -108,6 +108,6 @@ function test_erp_till_period_on_the_screens()
 	pg_assert_true(strpos($till, 'id="erp_till_period"') > strpos($till, "'</form>') . '"), 'nor inside the till\'s own form');
 
 	$receipt = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/erp_receipt.php');
-	pg_assert_same(4, substr_count($receipt, '$send_to_field . \''), 'cancel, take off, free and allocate keep the way back');
+	pg_assert_same(6, substr_count($receipt, '$send_to_field . \''), 'cancel, take off, free, allocate and the two forms of a deposit keep the way back');
 	pg_assert_contains("'/erp_receipt.php?id=' . \$cash_id . \$send_to_query", $receipt);
 }

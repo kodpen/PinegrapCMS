@@ -123,6 +123,6 @@ function test_erp_invoice_screen_receipt_icon_needs_the_cash_right()
 	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/edit_erp_invoice.php');
 	$at = strpos($source, 'href="erp_receipt.php?id=');
 	pg_assert_true($at !== false, 'the icon is still there');
-	pg_assert_contains('erp_can_open_receipt()', substr($source, max(0, $at - 400), min(400, $at)), 'and drawn behind erp_can_open_receipt()');
+	pg_assert_contains('erp_can_open_receipt()', substr($source, max(0, $at - 520), min(520, $at)), 'and drawn behind erp_can_open_receipt()');
 	pg_assert_same(1, substr_count($source, 'href="erp_receipt.php'), 'no other receipt link on the screen');
 }

@@ -26,6 +26,7 @@ if (!defined('PG_FUNCTIONS_DIR')) {
 
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_attribute_several.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_several_options.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_attribute_meaning_values.php');
 
 /* ------------------------------------------------------------------ *
  * What a product's options mean
@@ -45,12 +46,14 @@ function pg_product_attribute_meaning_ids()
 }
 
 /**
- * One product's option labels by what they mean: in the order of the
- * product's attributes, those of one attribute in its own order. A "nothing
- * selected" option is none.
+ * What one product's options say by what they mean: in the order of the
+ * product's attributes, those of one attribute in its own order. An option
+ * says its label; of a gender or an age group the value it was given, where
+ * it has one, and of the kind number its amount. A "nothing selected" option
+ * is none.
  *
  * @param array $rows the product's of pg_product_several_rows()
- * @return array meaning => labels as the shop wrote them, each once
+ * @return array meaning => labels as the shop wrote them, or values, each once
  */
 function pg_product_meanings_of($rows)
 {
@@ -66,7 +69,13 @@ function pg_product_meanings_of($rows)
         }
 
         $places[$attribute_id] = $places[$attribute_id] ?? count($places);
-        $found[] = array($places[$attribute_id], (int) $row['option_sort'], (int) $row['option_id'], $ids[$attribute_id], trim((string) $row['option_label']));
+        $said = pg_product_attribute_meaning_said($ids[$attribute_id], trim((string) $row['option_label']), $row['meaning_value'] ?? '');
+
+        if (pg_product_attribute_setting($attribute_id)['kind'] === PG_ATTRIBUTE_KIND_NUMBER) {
+            $said = pg_product_meaning_amount($said, $row['amount'] ?? null);
+        }
+
+        $found[] = array($places[$attribute_id], (int) $row['option_sort'], (int) $row['option_id'], $ids[$attribute_id], $said);
     }
 
     sort($found);
@@ -79,6 +88,37 @@ function pg_product_meanings_of($rows)
     }
 
     return $meanings;
+}
+
+/**
+ * The number an option of the kind number goes out as: its amount with a full
+ * stop, whatever decimal mark the label has. An import keeps a label that is
+ * no number, and its amount is 0 then: the label stays. Pure.
+ *
+ * @param string      $label
+ * @param string|null $amount as stored, null on a site without the column
+ * @return string
+ */
+function pg_product_meaning_amount($label, $amount)
+{
+    if (!preg_match('/^-?\d+(\.\d+)?$/D', (string) $amount) || (((float) $amount === 0.0) && !preg_match('/^[+-]?[0٠۰]+([.,٫][0٠۰]+)?$/uD', $label))) {
+        return $label;
+    }
+
+    return (strpos($amount, '.') === false) ? (string) $amount : rtrim(rtrim($amount, '0'), '.');
+}
+
+/**
+ * A label as it goes out: its one comma, between a digit and exactly one digit
+ * after it, is a decimal mark and goes out as a full stop ("42,5"). Any other
+ * comma stays: "32,34" and "8,10" are as well two sizes. Pure.
+ *
+ * @param string $label
+ * @return string
+ */
+function pg_product_meaning_decimal($label)
+{
+    return (substr_count($label, ',') === 1) ? preg_replace('/(?<=[0-9]),(?=[0-9](?![0-9]))/', '.', $label) : $label;
 }
 
 /**
@@ -107,7 +147,8 @@ function pg_products_meanings_google($product_ids)
  * them; pattern, gender and age_group hold one. A meaning with more, or with
  * a value the specification refuses, is left out whole, as a part of it
  * would say something else of the product. Gender and age group are Google's
- * own English words. Color, size, material and pattern are in the page's
+ * own English words, and an option a person said is not sent is none of them.
+ * Color, size, material and pattern are in the page's
  * language, as the page around them.
  *
  * @param array $meanings pg_product_meanings_of()
@@ -117,13 +158,14 @@ function pg_product_meanings_google($meanings)
 {
     // Characters in all, values at most, characters of one value.
     $limits = array('color' => array(100, 3, 40), 'size' => array(100, 100, 100), 'material' => array(200, 3, 200), 'pattern' => array(100, 1, 100));
-    $words = array('gender' => array('male', 'female', 'unisex'), 'age_group' => array('newborn', 'infant', 'toddler', 'kids', 'adult'));
+    $words = pg_product_attribute_meaning_values();
     $out = array();
 
     foreach (array_intersect_key((array) $meanings, $limits) as $meaning => $labels) {
         $text = implode('/', array_map(function ($label) {
-            return trim(preg_replace('/\s+/u', ' ', (string) pg_tr_data_text($label, 'text', 'option')));
+            return pg_product_meaning_decimal(trim(preg_replace('/\s+/u', ' ', (string) pg_tr_data_text($label, 'text', 'option'))));
         }, $labels));
+        $labels = array_map('pg_product_meaning_decimal', $labels);
         // A label may name several itself ("Red/Green"). A size's "/" is part of it too ("48 1/2").
         $parts = ($meaning === 'pattern') ? $labels : explode('/', $text);
 

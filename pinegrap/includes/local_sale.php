@@ -327,16 +327,11 @@ function local_sale_percent($rate)
 }
 
 /**
- * The VAT rate of one cart line, the way the checkout works it out for a
- * buyer standing in the store's own tax zone (pg_order_line_tax_rate()): the
- * product's rate when it has one, the zone's otherwise. 0 while the site
- * charges no tax (the price is then what the buyer pays, as on the site), for
- * a product that is not taxable, or when the store is in no tax zone.
+ * The rate of the store's own tax zone, where every counter sale is taxed.
  *
- * @param array $item  keys: taxable, tax_rate
- * @return float
+ * @return mixed the zone's rate, false when the store is in no tax zone
  */
-function local_sale_line_rate($item)
+function local_sale_zone_rate()
 {
     static $zone_rate = null;
 
@@ -350,6 +345,23 @@ function local_sale_line_rate($item)
             $zone_rate = function_exists('get_default_tax_rate') ? get_default_tax_rate() : false;
         }
     }
+
+    return $zone_rate;
+}
+
+/**
+ * The VAT rate of one cart line, the way the checkout works it out for a
+ * buyer standing in the store's own tax zone (pg_order_line_tax_rate()): the
+ * product's rate when it has one, the zone's otherwise. 0 while the site
+ * charges no tax (the price is then what the buyer pays, as on the site), for
+ * a product that is not taxable, or when the store is in no tax zone.
+ *
+ * @param array $item  keys: taxable, tax_rate
+ * @return float
+ */
+function local_sale_line_rate($item)
+{
+    $zone_rate = local_sale_zone_rate();
 
     return pg_order_line_tax_rate(pg_tax_switched_on(), $item['taxable'] ?? 0, $item['tax_rate'] ?? null, $zone_rate);
 }

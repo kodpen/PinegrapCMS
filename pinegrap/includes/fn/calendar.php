@@ -58,6 +58,8 @@ function pg_calendar_event_copy_failed($new_calendar_event_id)
         db_q("DELETE FROM calendar_events_calendars_xref WHERE calendar_event_id = ?", array($id));
         db_q("DELETE FROM calendar_event_exceptions WHERE calendar_event_id = ?", array($id));
         db_q("DELETE FROM calendar_events_calendar_event_locations_xref WHERE calendar_event_id = ?", array($id));
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/event_ticket_kinds.php');
+        pg_event_ticket_kinds_forget_event($id);
     }
 
     output_error(lang('Query failed.'));
@@ -577,7 +579,8 @@ function pg_calendar_event_panel_rights($event, $user)
 /**
  * The reservation dot before an occurrence's name: a published date that
  * takes reservations through an enabled product, open while it is not over,
- * has places left and its product can be bought; '' for any other date.
+ * its sale has not closed, it has places left and its product can be bought;
+ * '' for any other date.
  *
  * @param array       $event  get_calendar()'s row
  * @param array       $detail get_calendar_event()'s answer for the date
@@ -586,12 +589,14 @@ function pg_calendar_event_panel_rights($event, $user)
  */
 function pg_calendar_occurrence_availability($event, $detail, $user)
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/event_ticket_kinds.php');
+
     if (($event['published'] != 1) || ($event['hidden_exception'] != 0) || ($event['reservations'] != 1) || ($detail['product_id'] == '') || ($detail['product_enabled'] != 1)) {
         return '';
     }
 
     $open = (strtotime($detail['end_date_and_time']) >= time())
-        && (($detail['limit_reservations'] == 0) || ($detail['number_of_remaining_spots'] > 0))
+        && empty($detail['sale_closed']) && !pg_event_date_full($detail)
         && (($detail['inventory'] == 0) || ($detail['inventory_quantity'] > 0) || ($detail['backorder'] == 1));
 
     return pg_calendar_availability_icon($open && !pg_shop_off(), $user);
@@ -617,6 +622,33 @@ function pg_calendar_upcoming_day($date, $date_format, $year)
     }
 
     return date('j', $day) . ' ' . $month . (($other_year !== '') ? ' ' . $other_year : '');
+}
+
+/**
+ * The calendars each of some events is in, read for all of them together. The
+ * rows come unsorted, so an event's calendars stand in the order they were
+ * ticked, the order of the classes the site prints.
+ *
+ * @param array    $event_ids the events' ids, one may come several times
+ * @param callable $fetch     runs a SELECT and returns its rows (db_items)
+ * @return array event id => calendar ids, as texts; an event in no calendar is
+ *               left out
+ */
+function pg_calendar_ids_of_events(array $event_ids, $fetch = 'db_items')
+{
+    $calendar_ids = array();
+
+    foreach (array_chunk(array_values(array_unique(array_map('intval', $event_ids))), 1000) as $ids) {
+        $rows = call_user_func($fetch, "SELECT calendar_event_id, calendar_id
+            FROM calendar_events_calendars_xref
+            WHERE calendar_event_id IN (" . implode(',', $ids) . ")");
+
+        foreach ((array) $rows as $row) {
+            $calendar_ids[(int) $row['calendar_event_id']][] = (string) $row['calendar_id'];
+        }
+    }
+
+    return $calendar_ids;
 }
 
 function get_calendar($calendar_id, $calendars, $view, $status, $user, $date, $link, $number_of_upcoming_events = '', $return = 'html', $output_minimal_calendar = false)
@@ -1039,10 +1071,10 @@ function get_calendar($calendar_id, $calendars, $view, $status, $user, $date, $l
 
             FROM calendar_event_exceptions";
         $result = mysqli_query(db::$con, $query);
+        // The removed occurrences of each event, by its id.
         $calendar_event_exceptions = array();
-        // Place all of the exceptions into an array
         while ($row = mysqli_fetch_assoc($result)) {
-            $calendar_event_exceptions[] = $row;
+            $calendar_event_exceptions[$row['calendar_event_id']][] = $row['recurrence_number'];
         }
         // get calendar events
         $query = "SELECT
@@ -1113,10 +1145,10 @@ function get_calendar($calendar_id, $calendars, $view, $status, $user, $date, $l
             // and again.
             $recurrence_number = pg_calendar_repeat_count($calendar_event['recurrence_number'], $calendar_event['recurrence_type']);
             $reservations = $calendar_event['reservations'];
-            // If the event id has not already been processed, process it and log that it has been processed.
-            if (!in_array($id, $processed_events)) {
-                // Keep track that we have already processed this event.
-                $processed_events[] = $id;
+            // An event in several calendars has a row for each. The ids seen are
+            // the keys, so a long calendar is not searched again for each event.
+            if (!isset($processed_events[$id])) {
+                $processed_events[$id] = true;
                 // if a user was not supplied or user has access to calendar event, then continue
                 if (!$user || (validate_calendar_event_access($id) == true)) {
                     // split event start date and time into parts
@@ -1125,12 +1157,7 @@ function get_calendar($calendar_id, $calendars, $view, $status, $user, $date, $l
                     $event_start_time = $event_start_date_and_time_parts[1];
                     $calendar_exceptions = array();
                     if ($recurrence_number > 0) {
-                        // Loop through all calendar exceptions and separate the ones we need for the event we are working with into $calendar_exceptions
-                        foreach ($calendar_event_exceptions as $calendar_event_exception) {
-                            if ($calendar_event_exception['calendar_event_id'] == $id) {
-                                $calendar_exceptions[] = $calendar_event_exception['recurrence_number'];
-                            }
-                        }
+                        $calendar_exceptions = $calendar_event_exceptions[$id] ?? array();
                     }
                     // Create a new event for each recurrence up to the last day of the view.
                     foreach (pg_calendar_event_dates($calendar_event, $event_start_date, $stop_date_for_comparison) as $i => $event_start_date) {
@@ -1184,37 +1211,21 @@ function get_calendar($calendar_id, $calendars, $view, $status, $user, $date, $l
                 }
             }
         }
-        // create array for storing event start dates and times, so that we can sort events later
-        $event_start_dates_and_times = array();
-        // If this is for the front-end, then create array to store the calendars that calendar events are assigned to.
-        // We store this data in an array, so that we don't have to do duplicate
-        // database queries for multiple recurrences of the same event.
-        if (!$user) {
-            $calendar_events_calendars = array();
+        // sort events by date and time
+        array_multisort(array_column($events, 'event_start_date_and_time'), SORT_ASC, $events);
+        // The upcoming list ends at the number asked for: nothing is read for
+        // the events after it.
+        if (($view == 'upcoming') && ($number_of_upcoming_events > 0)) {
+            $events = array_slice($events, 0, (int) $number_of_upcoming_events);
         }
-        // Loop through events in order to populate start date and times array
-        // and to get calendars that each event is assigned to.
-        foreach ($events as $key => $event) {
-            $event_start_dates_and_times[$key] = $event['event_start_date_and_time'];
-            // If this is for the front-end, then prepare to get calendars for this event
-            // so we can output a class for each calendar (e.g. in order to add a different
-            // background color behind each event based on the calendar that the event is in).
-            if (!$user) {
-                // If this event has not already been processed, then get calendars that this event is assigned to.
-                if (isset($calendar_events_calendars[$event['id']]) == false) {
-                    $query = "SELECT calendar_id FROM calendar_events_calendars_xref WHERE calendar_event_id = ?";
-                    $result = db_q($query, array((string) $event['id']));
-                    $calendar_events_calendars[$event['id']] = array();
-                    while ($row = mysqli_fetch_assoc($result)) {
-                        $calendar_events_calendars[$event['id']][] = $row['calendar_id'];
-                    }
-                }
-                // Store list of calendars for this event.
-                $events[$key]['calendars'] = $calendar_events_calendars[$event['id']];
+        // The site prints a class for each calendar an event is in (e.g. for a
+        // background color of its own), so its events carry their calendars.
+        if (!$user) {
+            $calendars_of_events = pg_calendar_ids_of_events(array_column($events, 'id'));
+            foreach ($events as $key => $event) {
+                $events[$key]['calendars'] = $calendars_of_events[$event['id']] ?? array();
             }
         }
-        // sort events by date and time
-        array_multisort($event_start_dates_and_times, SORT_ASC, $events);
         // The calendar system widget lays the occurrences out itself: the
         // monthly and weekly views hand back the expanded, sorted events
         // instead of markup, as the upcoming view already could. For a panel
@@ -1222,6 +1233,11 @@ function get_calendar($calendar_id, $calendars, $view, $status, $user, $date, $l
         // day it stands on as event_end_date.
         if (($return == 'array') && ($view != 'upcoming')) {
             return $events;
+        }
+        // The ticket kinds of the events drawn are read at once.
+        if ($events && ($return != 'array')) {
+            require_once(PG_FUNCTIONS_DIR . '/includes/fn/event_ticket_kinds.php');
+            pg_event_ticket_kinds_prime(array_column($events, 'id'));
         }
         // Output Calendar based on View
         if ($view == 'upcoming') {
@@ -1885,7 +1901,8 @@ function pg_calendar_event_ics($event, $host, $page_name, $rrule, $removed_dates
  *
  * @param string $occurrence_date     the occurrence's date, YYYY-MM-DD
  * @param string $start_date_and_time the event's start, YYYY-MM-DD HH:MM:SS
- * @param string $end_date_and_time   the event's end, YYYY-MM-DD HH:MM:SS
+ * @param string $end_date_and_time   the event's end, YYYY-MM-DD HH:MM:SS; ''
+ *                                    or a zero date: it ends as it starts
  * @return int[] array(start timestamp, end timestamp)
  */
 function pg_calendar_occurrence_window($occurrence_date, $start_date_and_time, $end_date_and_time)
@@ -1893,6 +1910,13 @@ function pg_calendar_occurrence_window($occurrence_date, $start_date_and_time, $
     $start_parts = explode(' ', (string) $start_date_and_time);
     $end_parts = explode(' ', (string) $end_date_and_time);
     $start = strtotime($occurrence_date . ' ' . ($start_parts[1] ?? '00:00:00'));
+
+    // No end: it ends as it starts. A clock time without a date would be read
+    // as today's, and the end would move with the day it is asked on.
+    if ($end_parts[0] === '') {
+        return array((int) $start, (int) $start);
+    }
+
     // Noon to noon, rounded: a day across a clock change is 23 or 25 hours.
     $days = (int) round((strtotime($end_parts[0] . ' 12:00:00') - strtotime($start_parts[0] . ' 12:00:00')) / 86400);
     $end_day = date('Y-m-d', strtotime($occurrence_date . ' 12:00:00 ' . (($days < 0) ? '-' : '+') . abs($days) . ' days'));
@@ -2396,6 +2420,8 @@ function pg_calendar_event_place(array $rooms, $custom)
 
 function get_calendar_event($event_id, $recurrence_number)
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/event_ticket_kinds.php');
+
     // get calendar event data
     $query = "SELECT
 
@@ -2461,6 +2487,8 @@ function get_calendar_event($event_id, $recurrence_number)
 
             calendar_events.next_page_id,
 
+            " . (pg_schema_has('calendar_events', 'reservations_close_minutes') ? 'calendar_events.reservations_close_minutes' : '0') . " AS reservations_close_minutes,
+
             products.id as product_id,
 
             products.enabled AS product_enabled,
@@ -2486,7 +2514,10 @@ function get_calendar_event($event_id, $recurrence_number)
     if (mysqli_num_rows($result) == 0) {
         return false;
     }
-    $row = mysqli_fetch_assoc($result);
+    // The product fields are those of the ticket kind the event's page offers.
+    $row = pg_event_ticket_offer_row(mysqli_fetch_assoc($result));
+    $kind = $row['kind'];
+    $close_minutes = (int) $row['reservations_close_minutes'];
     $id = $row['id'];
     $name = $row['name'];
     $published = $row['published'];
@@ -2570,6 +2601,8 @@ function get_calendar_event($event_id, $recurrence_number)
             $number_of_remaining_spots = $number_of_initial_spots;
         }
     }
+    // The kind's own limit on the date the places are counted on.
+    $kind_left = $kind ? pg_event_kind_left($kind, $event_id, (($recurrence == 1) && ($separate_reservations == 1)) ? (int) $recurrence_number : 0) : null;
     // Get the locations that this event will use in alphabetical order.
     $query = "SELECT
 
@@ -2636,6 +2669,10 @@ function get_calendar_event($event_id, $recurrence_number)
         'limit_reservations' => $limit_reservations,
         'number_of_initial_spots' => $number_of_initial_spots,
         'number_of_remaining_spots' => $number_of_remaining_spots,
+        'piece_places' => $kind ? $kind['places'] : 1,
+        'kind_left' => $kind_left,
+        'reservations_close_minutes' => $close_minutes,
+        'sale_closed' => pg_event_sale_closed($start_date_and_time, $close_minutes, time()),
         'no_remaining_spots_message' => $no_remaining_spots_message,
         'reserve_button_label' => $reserve_button_label,
         'next_page_id' => $next_page_id,

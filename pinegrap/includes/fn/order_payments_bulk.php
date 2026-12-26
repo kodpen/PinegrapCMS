@@ -447,6 +447,7 @@ function pg_order_payments_mark_and_receipt($order_id, $user_id, array $read, ar
 
     if (!erp_lock_rows('erp_cash_accounts', array($options['till']['id']))
         || !erp_lock_rows('erp_invoices', array((int) $read['invoice']['id']))
+        || !erp_receipt_series_lock('collection', (string) $options['date'])
         || !erp_lock_rows('erp_accounts', array((int) $read['invoice']['account_id']))) {
         $error = erp_db_error();
         erp_tx_rollback();

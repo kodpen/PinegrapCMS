@@ -9,7 +9,7 @@ description: How ws_ai_step() makes one model turn's tool calls: answer, fail an
 - The assistant message saved in the conversation lists the calls in that new order, so every tool result follows its own call: the bridge writes results as `[tool result for <name>]` in order, without ids.
 
 ## What holds a turn's answer back?
-- `ws_ai_holds_answer($name, $result)`: a `page_*` tool, a canvas tool (`draw_canvas`, `read_canvas`, `edit_canvas`) or a live page tool (`make_live_page`, `read_live_page`, `edit_live_page`) that answered with an error, or whose arguments were not valid JSON. A `page_*` tool's warning holds it back too; a canvas tool's does not.
+- `ws_ai_holds_answer($name, $result)`: a `page_*` tool, a canvas tool (`draw_canvas`, `read_canvas`, `edit_canvas`) or a live page tool (`make_live_page`, `read_live_page`, `edit_live_page`) that answered with an error, or whose arguments were not valid JSON. A `page_*` tool's warning holds it back too; a canvas tool's holds it only when the canvas is to be looked at or mended first (`mend`, `shown`, `assistant-looks-at-canvas.md`).
 - A held answer is not posted: its tool result tells the model a tool above failed, and the model fixes it and answers in a later step.
 - Only while `$steps < WS_AI_MAX_STEPS - 2`: on the last steps the answer goes out as written, so a request still ends.
 

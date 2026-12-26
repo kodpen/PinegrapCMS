@@ -4,7 +4,8 @@ description: The Wait box ("Bekle", kind delay) of a flow (F5b #2135, until mode
 ---
 
 ## What does it do?
-- Kind `delay` in `ws_flow_kinds()` (not a step): outcome `done` only, output `waited_until` (text, ISO UTC from `ws_flow_time()`; conditions compare that). Filled into a message, chat post, notice or e-mail it is the site's date and time in the site's zone (`ws_step_values_local_times()` in `ws_step_fill_action()`, `30.10.2026 03:50`); a generic webhook body, MCP arguments and table cells keep ISO (#3515, bug #3373). Helpers in `includes/workspace/flow_runs.php`; tests `tests/workspace_flow_delay_test.php`.
+- Kind `delay` in `ws_flow_kinds()` (not a step): outcome `done` only, output `waited_until` (text, ISO UTC from `ws_flow_time()`; conditions compare that).
+- Filled into a message, chat post, notice or e-mail it, like a start value named `…_at`, is the site's date and time in the site's zone (`ws_step_values_local_times()` in `ws_step_fill_action()`, `30.10.2026 03:50`); a generic webhook body, MCP arguments and table cells keep ISO (#3515, bug #3373). Helpers in `includes/workspace/flow_runs.php`; tests `tests/workspace_flow_delay_test.php`.
 - Settings `{mode, side, at, amount, unit, time, passed}` (`ws_flow_delay_normalize()`): mode `for` (default, a time to wait) or `until`; `at` one line of 200; unit minutes, hours or days; amount '' when unset (in until mode the time before or after the date, may be empty or 0); `time` '' or HH:MM; `passed` `go` (default) or `end`.
 
 - Time of day and "If the moment has passed": [[workspace-flows-delay-time]]. `side` (until mode: before the date or after it): [[workspace-flows-delay-after]].

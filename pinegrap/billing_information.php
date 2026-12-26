@@ -256,8 +256,7 @@ if ($liveform->check_form_errors() == false) {
     if (!$contact_id) {
 
         // description is NOT NULL with no default, so it is named. The contact
-        // starts opted out: an answer of the e-mail box is written below, and
-        // only when the buyer lets the contact be updated.
+        // starts opted out: an answer of the e-mail box is written below.
         $query =
             "INSERT INTO contacts
             SET
@@ -299,6 +298,10 @@ if ($liveform->check_form_errors() == false) {
         unset($_SESSION['software']['update_contact']);
     }
     
+    // The order keeps the number typed for it, whatever the card below keeps.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_tax_number.php');
+    pg_order_tax_save_typed((int) ($_SESSION['ecommerce']['order_id'] ?? 0), $liveform);
+
     // If the user is not logged in or is ghosting or if the user is logged in and wants
     // his/her contact info updated with billing info, then update contact.
     if (!USER_LOGGED_IN or $ghost or ((isset($_SESSION['software']['update_contact']) ? $_SESSION['software']['update_contact'] : null) !== false)) {
@@ -375,18 +378,24 @@ if ($liveform->check_form_errors() == false) {
         // it, here where the contact takes it: the order may still be
         // refused or left unpaid, and the contact keeps the answer then too.
         pg_consent_log_checkout($liveform->get_field_value('billing_email_address'), $user_id, $contact_id, ($opt_in_written['answered'] ? 'true' : ''), $ghost, $opt_in,
-            pg_consent_checkout_sms_answers($liveform->get_field_value('opt_in_sms_shown'), $ghost, $liveform->get_field_value('billing_phone_number'), $liveform->get_field_value('opt_in_sms'), $liveform->get_field_value('billing_country')));
+            pg_checkout_sms_answers($opt_in_written, pg_consent_checkout_sms_answers($liveform->get_field_value('opt_in_sms_shown'), $ghost, $liveform->get_field_value('billing_phone_number'), $liveform->get_field_value('opt_in_sms'), $liveform->get_field_value('billing_country')),
+                (int) $contact_id, $liveform->get_field_value('billing_email_address'), (int) $user_id));
     } else {
         if ($liveform->field_in_session('tax_number')) {
             // The card is not updated from the billing block, but a card with no
-            // tax number still takes the one typed here: the order keeps none of
-            // its own, and the account its invoice goes to is opened from the card.
+            // tax number still takes the one typed here, for the customer's next
+            // order; this one keeps its own (pg_order_tax_save_typed()).
             pg_checkout_fill_contact_tax((int) $contact_id, (string) $liveform->get_field_value('tax_number'), (string) $liveform->get_field_value('tax_office'), (string) $liveform->get_field_value('billing_country'), (int) $user_id, empty($new_contact_id));
         }
 
         // So does a card without a phone, when the form had no "Update my
         // contact info" box for the buyer to answer.
         pg_checkout_fill_contact_phone((int) $contact_id, (string) $liveform->get_field_value('billing_phone_number'), $liveform->get_field_value('update_contact_displayed'), (int) $user_id, empty($new_contact_id));
+
+        // The marketing boxes are questions of their own: their answers are
+        // written whether or not the contact takes the billing block.
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/checkout_opt_in.php');
+        pg_checkout_opt_in_alone($liveform, (int) $contact_id, !empty($new_contact_id), (int) $user_id, empty($new_contact_id));
     }
 
     // Announced only now: the row above was created empty and has just been

@@ -24,6 +24,12 @@ if (!defined('DA_PACKAGE_MAX_BYTES')) {
     define('DA_PACKAGE_MAX_BYTES', 300 * 1024 * 1024);
 }
 
+// The seconds one call of the download in parts fetches, short enough for a
+// web server that gives a request 30 seconds, and the calls in a row that may
+// stand still, or begin the package again, before the download is given up.
+define('DA_PART_SECONDS', 10);
+define('DA_PART_TRIES', 3);
+
 /**
  * User agent for the requests this assistant makes to the software server.
  *
@@ -196,6 +202,33 @@ function da_download($url, $destination, $max_bytes)
 }
 
 /**
+ * A cURL handle for the package: https only, a few redirects, the site's
+ * proxy, and no body of an error page.
+ *
+ * @return resource|CurlHandle
+ */
+function da_download_handle($url)
+{
+    $ch = curl_init($url);
+    curl_setopt($ch, CURLOPT_USERAGENT, da_user_agent());
+    da_curl_tls($ch);
+    curl_setopt($ch, CURLOPT_PROTOCOLS, CURLPROTO_HTTPS);
+    curl_setopt($ch, CURLOPT_REDIR_PROTOCOLS, CURLPROTO_HTTPS);
+    curl_setopt($ch, CURLOPT_FOLLOWLOCATION, 1);
+    curl_setopt($ch, CURLOPT_MAXREDIRS, 3);
+    curl_setopt($ch, CURLOPT_CONNECTTIMEOUT, 15);
+    curl_setopt($ch, CURLOPT_FAILONERROR, true);
+
+    if (defined('PROXY_ADDRESS') && PROXY_ADDRESS != '') {
+        curl_setopt($ch, CURLOPT_HTTPPROXYTUNNEL, true);
+        curl_setopt($ch, CURLOPT_PROXYTYPE, CURLPROXY_HTTP);
+        curl_setopt($ch, CURLOPT_PROXY, PROXY_ADDRESS);
+    }
+
+    return $ch;
+}
+
+/**
  * The cURL half of da_download(): writes the body to $file chunk by chunk.
  *
  * @param resource $file
@@ -208,20 +241,12 @@ function da_download_curl($url, $file, $max_bytes)
     // set by the writer when it stops the transfer itself
     $stopped = '';
 
-    $ch = curl_init($url);
-    curl_setopt($ch, CURLOPT_USERAGENT, da_user_agent());
-    da_curl_tls($ch);
-    curl_setopt($ch, CURLOPT_PROTOCOLS, CURLPROTO_HTTPS);
-    curl_setopt($ch, CURLOPT_REDIR_PROTOCOLS, CURLPROTO_HTTPS);
-    curl_setopt($ch, CURLOPT_FOLLOWLOCATION, 1);
-    curl_setopt($ch, CURLOPT_MAXREDIRS, 3);
-    curl_setopt($ch, CURLOPT_CONNECTTIMEOUT, 15);
+    $ch = da_download_handle($url);
     // A slow line may take long as long as bytes keep coming: the transfer
     // ends when it stands still for 30 seconds, or after an hour.
     curl_setopt($ch, CURLOPT_TIMEOUT, 3600);
     curl_setopt($ch, CURLOPT_LOW_SPEED_LIMIT, 1024);
     curl_setopt($ch, CURLOPT_LOW_SPEED_TIME, 30);
-    curl_setopt($ch, CURLOPT_FAILONERROR, true);
 
     // refused at once when the server announces a larger body
     curl_setopt($ch, CURLOPT_MAXFILESIZE, $max_bytes);
@@ -242,12 +267,6 @@ function da_download_curl($url, $file, $max_bytes)
 
         return $length;
     });
-
-    if (defined('PROXY_ADDRESS') && PROXY_ADDRESS != '') {
-        curl_setopt($ch, CURLOPT_HTTPPROXYTUNNEL, true);
-        curl_setopt($ch, CURLOPT_PROXYTYPE, CURLPROXY_HTTP);
-        curl_setopt($ch, CURLOPT_PROXY, PROXY_ADDRESS);
-    }
 
     $done = curl_exec($ch);
     $errno = curl_errno($ch);
@@ -350,6 +369,211 @@ function da_download_stream($url, $file, $max_bytes)
     fclose($source);
 
     return $error;
+}
+
+/**
+ * What an answer's header block says of a part: where it begins, how long the
+ * whole package is, and what tells it from another at the same address, its
+ * strong ETag or else its Last-Modified (If-Range takes no weak ETag).
+ *
+ * @param string $headers
+ * @return array from and total (-1 when not told), validator ('' for none)
+ */
+function da_part_read($headers)
+{
+    $part = array('from' => -1, 'total' => -1, 'validator' => '');
+
+    if (preg_match('/^Content-Range:[ \t]*bytes[ \t]+(\d{1,15})-\d{1,15}\/(\d{1,15})[ \t]*\r?$/mi', $headers, $match)) {
+        $part['from'] = (int) $match[1];
+        $part['total'] = (int) $match[2];
+    }
+
+    if (preg_match('/^ETag:[ \t]*("[\x21\x23-\x7e]{1,300}")[ \t]*\r?$/mi', $headers, $match)
+        || preg_match('/^Last-Modified:[ \t]*([A-Za-z0-9:, ]{1,60}?)[ \t]*\r?$/mi', $headers, $match)) {
+        $part['validator'] = $match[1];
+    }
+
+    return $part;
+}
+
+/**
+ * Asks the software server for a range of the package and writes the answer
+ * behind what $file holds, for DA_PART_SECONDS at most. A body is written
+ * only when $fits says so of the status and the headers.
+ *
+ * @param string $range     as in the Range header: 0-0, 1200-
+ * @param string $validator for If-Range, '' for none
+ * @param int    $limit     the bytes that are missing; a longer body is refused
+ * @return array status (0 without an answer), headers, received, refused, write_failed
+ */
+function da_part_fetch($url, $range, $validator, $file, $limit, $fits)
+{
+    $answer = array('status' => 0, 'headers' => '', 'received' => 0, 'refused' => false, 'write_failed' => false);
+
+    $ch = da_download_handle($url);
+    curl_setopt($ch, CURLOPT_TIMEOUT, DA_PART_SECONDS);
+    curl_setopt($ch, CURLOPT_HTTPHEADER, array_merge(array('Range: bytes=' . $range), ($validator !== '') ? array('If-Range: ' . $validator) : array()));
+
+    curl_setopt($ch, CURLOPT_HEADERFUNCTION, function ($handle, $line) use (&$answer) {
+        // a redirect's or a proxy's headers are not the package's
+        $answer['headers'] = ((strpos($line, 'HTTP/') === 0) ? '' : $answer['headers']) . $line;
+
+        return strlen($line);
+    });
+
+    curl_setopt($ch, CURLOPT_WRITEFUNCTION, function ($handle, $chunk) use ($file, $limit, $fits, &$answer) {
+        $length = strlen($chunk);
+
+        if ((($answer['received'] === 0) && !$fits((int) curl_getinfo($handle, CURLINFO_HTTP_CODE), $answer['headers']))
+            || (($answer['received'] + $length) > $limit)) {
+            $answer['refused'] = true;
+            return 0;
+        }
+
+        if (fwrite($file, $chunk) !== $length) {
+            $answer['write_failed'] = true;
+            return 0;
+        }
+
+        $answer['received'] += $length;
+
+        return $length;
+    });
+
+    curl_exec($ch);
+    $answer['status'] = (int) curl_getinfo($ch, CURLINFO_HTTP_CODE);
+
+    return $answer;
+}
+
+/**
+ * One call of the download in parts. The first asks for one byte, which tells
+ * whether the server gives parts and how long the package is; each later one
+ * asks for the rest and is ended by its time, so what is on disk is where the
+ * next goes on. A part of another package empties the file: two packages are
+ * never joined.
+ *
+ * @param array    $run       da_run_read()'s
+ * @param string   $path
+ * @param int      $max_bytes
+ * @param callable $fetch     da_part_fetch() without its address
+ * @return array the run and what came of it: 'next', 'complete', 'busy'
+ *               (another page writes the file), 'whole' (the server gives no
+ *               parts), 'write', 'too_large' or 'unreachable'
+ */
+function da_part_step(array $run, $path, $max_bytes, $fetch)
+{
+    $file = @fopen($path, 'c+b');
+
+    if (!$file) {
+        return array($run, 'write');
+    }
+
+    if (function_exists('chmod')) {
+        @chmod($path, 0600);
+    }
+
+    // A call whose browser is gone may still write; a server that cannot lock
+    // files goes on.
+    $held = 0;
+    $run['wait'] = 5;
+
+    if (!flock($file, LOCK_EX | LOCK_NB, $held) && $held) {
+        $run['size'] = (int) @filesize($path);
+        fclose($file);
+        return array($run, 'busy');
+    }
+
+    fseek($file, 0, SEEK_END);
+    $size = (int) ftell($file);
+
+    if (($run['total'] === 0) || ($size > $run['total'])) {
+        ftruncate($file, 0);
+        rewind($file);
+        $size = 0;
+    }
+
+    $fits = function ($status, $headers) use ($run, $size) {
+        $part = da_part_read($headers);
+
+        if (($status !== 206) || ($part['from'] !== $size) || ($part['total'] < 1)) {
+            return false;
+        }
+
+        if ($run['total'] === 0) {
+            return ($part['validator'] !== '');
+        }
+
+        // An answer to If-Range may leave Last-Modified out, never the ETag.
+        return ($part['total'] === $run['total'])
+            && (($part['validator'] === $run['validator']) || (($part['validator'] === '') && ($run['validator'][0] !== '"')));
+    };
+
+    $answer = $fetch(($size === 0) ? '0-0' : $size . '-', $run['validator'], $file, ($size === 0) ? 1 : $run['total'] - $size, $fits);
+
+    // Not the part asked for, and not a server in trouble for a moment.
+    $other = $answer['refused'] || !in_array($answer['status'], array(0, 206, 429, 500, 502, 503, 504), true);
+
+    if ($other) {
+        ftruncate($file, 0);
+    }
+
+    if (!fclose($file) || $answer['write_failed']) {
+        return array($run, 'write');
+    }
+
+    if ($other) {
+        $first = ($run['total'] === 0);
+        $run = array('total' => 0, 'validator' => '', 'size' => 0, 'again' => $run['again'] + 1, 'wait' => 0) + $run;
+
+        return array($run, ($first || ($run['again'] > DA_PART_TRIES)) ? 'whole' : 'next');
+    }
+
+    if (($run['total'] === 0) && ($answer['received'] > 0)) {
+        $part = da_part_read($answer['headers']);
+        $run['total'] = $part['total'];
+        $run['validator'] = $part['validator'];
+
+        if ($run['total'] > $max_bytes) {
+            return array($run, 'too_large');
+        }
+    }
+
+    $run['size'] = $size + $answer['received'];
+
+    if ($answer['received'] > 0) {
+        $run['wait'] = 0;
+    }
+
+    if (($run['total'] > 0) && ($run['size'] === $run['total'])) {
+        return array($run, 'complete');
+    }
+
+    // Standing still is less than 1 KB a second, as in the one request.
+    if ((($size === 0) && ($answer['received'] > 0)) || ($answer['received'] >= (1024 * DA_PART_SECONDS))) {
+        $run['idle'] = 0;
+    } elseif (($size === 0) || (++$run['idle'] >= DA_PART_TRIES)) {
+        $run['idle'] = 0;
+        return array($run, 'unreachable');
+    }
+
+    return array($run, 'next');
+}
+
+/**
+ * Removes the packages earlier runs left in the folder.
+ *
+ * @param string $root
+ * @param int    $age  only those nobody wrote to for so many seconds
+ */
+function da_remove_packages($root, $age = 0)
+{
+    foreach ((array) @scandir($root) as $name) {
+        if (preg_match('/^pinegrap_software_[0-9a-f]{32}\.part$/D', (string) $name)
+            && (($age === 0) || ((time() - (int) @filemtime($root . '/' . $name)) > $age))) {
+            da_remove_package($root . '/' . $name);
+        }
+    }
 }
 
 /**
@@ -1486,7 +1710,18 @@ if (!headers_sent()) {
 // -----------------------------
 // Main Logic
 // -----------------------------
-if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
+$root = dirname(__FILE__);
+
+// Left by a run nobody went on with.
+da_remove_packages($root, 3600);
+
+// A download in parts this session's checked post began: opening the page
+// goes on with it. Any other GET shows the page and downloads nothing.
+$run = da_run_read($root);
+$goes_on = ($_SERVER['REQUEST_METHOD'] === 'GET') && $run && !$run['paused']
+    && (($run['action'] === 'install') ? !$is_existing : $is_installed);
+
+if (($_SERVER['REQUEST_METHOD'] !== 'POST') && !$goes_on) {
 
     if (!$is_existing) {
         $state = 'fresh';
@@ -1522,7 +1757,7 @@ if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
     exit;
 }
 
-$action = isset($_POST['action']) ? (string) $_POST['action'] : '';
+$action = $goes_on ? $run['action'] : (isset($_POST['action']) ? (string) $_POST['action'] : '');
 
 // Update and the update check work on an existing installation, so they are
 // only accepted from the signed-in administrator validated above, and only
@@ -1531,7 +1766,9 @@ $action = isset($_POST['action']) ? (string) $_POST['action'] : '';
 // token, so those actions are refused there; all it can do is finish the
 // install wizard. A fresh install is only accepted while there is no
 // software directory at all.
-if (in_array($action, array('update', 'check'), true)) {
+if ($goes_on) {
+    // Its post was checked below, and the visitor above.
+} elseif (in_array($action, array('update', 'check'), true)) {
     if (!$is_installed) {
         da_message(da_t('Complete the installation before you run an update or an update check.'));
     }
@@ -1547,11 +1784,9 @@ if (in_array($action, array('update', 'check'), true)) {
 
 if (($action === 'install') || ($action === 'update')) {
 
-    if (empty($_POST['confirm'])) {
+    if (!$goes_on && empty($_POST['confirm'])) {
         da_message(da_t('Tick the box to confirm, then run it again.'));
     }
-
-    $root = dirname(__FILE__);
 
     // Asked before anything is downloaded: a web root that takes no file
     // would only fail after the whole package had arrived.
@@ -1561,24 +1796,86 @@ if (($action === 'install') || ($action === 'update')) {
 
     $software_file = ($action === 'install') ? 'pinegrap_software.zip' : 'pinegrap_software_update.zip';
 
+    // Pressed again after a pause: it goes on where it stopped.
+    $run = ($run && ($run['action'] === $action)) ? $run : null;
+    $is_complete = $run && $run['done'];
+
     // The published manifest and its signature, asked before the package: a
     // failed check downloads nothing. With none published the package is
-    // trusted by the server's certificate alone, as before.
-    $signature = da_signature_state(($action === 'install') ? 'full' : 'update', $version);
+    // trusted by the server's certificate alone, as before. In parts they are
+    // asked again once the package is whole, and that answer decides.
+    if (!$run || $is_complete) {
+        $signature = da_signature_state(($action === 'install') ? 'full' : 'update', $version);
 
-    if ($signature['verdict'] === 'failed') {
-        da_message(da_signature_message($signature['reason'], $signature['version'], $version));
+        if ($signature['verdict'] === 'failed') {
+            // No answer says nothing about a package that is here already.
+            if ($run && ($signature['reason'] === 'answer')) {
+                $_SESSION['software']['download_assistant']['run'] = array('paused' => true) + $run;
+            } elseif ($run) {
+                da_remove_package($root . '/' . $run['file']);
+            }
+
+            da_message(da_signature_message($signature['reason'], $signature['version'], $version));
+        }
     }
-    $package = $root . '/' . $software_file;
 
-    register_shutdown_function('da_remove_package', $package);
-    da_remove_package($package);
+    if (!$run) {
+        da_remove_packages($root);
+        // A name nobody can guess: the web root is served.
+        $run = array('file' => 'pinegrap_software_' . bin2hex(random_bytes(16)) . '.part', 'action' => $action, 'total' => 0, 'validator' => '', 'size' => 0, 'again' => 0, 'idle' => 0);
+    }
+
+    $run = array('paused' => false, 'done' => $is_complete, 'wait' => 0) + $run;
+    $package = $root . '/' . $run['file'];
+    $download_error = '';
+
+    if (!$is_complete) {
+        $download_error = 'whole';
+
+        if (function_exists('curl_init')) {
+            // Released once the run is kept, so that another page of this
+            // browser opens meanwhile.
+            if ($run['size'] > 0) {
+                session_write_close();
+            }
+
+            list($run, $download_error) = da_part_step($run, $package, DA_PACKAGE_MAX_BYTES, function ($range, $validator, $file, $limit, $fits) use ($software_file) {
+                return da_part_fetch('https://kodpen.com/' . $software_file, $range, $validator, $file, $limit, $fits);
+            });
+
+            da_session_start();
+        }
+
+        if (in_array($download_error, array('next', 'busy', 'complete'), true)) {
+            // While another page downloads, that one keeps the run.
+            if ($download_error !== 'busy') {
+                $_SESSION['software']['download_assistant']['run'] = array('done' => ($download_error === 'complete')) + $run;
+            }
+
+            header('Refresh: ' . $run['wait'] . ';url=' . da_self_path());
+            echo da_page('running', $version, '', '', '', $run);
+            exit;
+        }
+
+        if ($download_error === 'unreachable') {
+            $_SESSION['software']['download_assistant']['run'] = array('paused' => true) + $run;
+        }
+    }
+
+    // The package goes on every exit, except a download that can go on.
+    if (($download_error !== 'unreachable') || ($run['size'] === 0)) {
+        register_shutdown_function('da_remove_package', $package);
+        unset($_SESSION['software']['download_assistant']['run']);
+    }
 
     if (function_exists('set_time_limit')) {
         @set_time_limit(0);
     }
 
-    $download_error = da_download('https://kodpen.com/' . $software_file, $package, DA_PACKAGE_MAX_BYTES);
+    // The server gives no parts, or this one lacks cURL: all in one request.
+    if ($download_error === 'whole') {
+        $download_error = da_download('https://kodpen.com/' . $software_file, $package, DA_PACKAGE_MAX_BYTES);
+    }
 
     if ($download_error === 'write') {
         da_message(da_t('The package could not be written to this folder. Check that the disk is not full and that the web server can write to {var:1}.', array($root)));
@@ -1587,7 +1884,8 @@ if (($action === 'install') || ($action === 'update')) {
     } elseif ($download_error === 'not_archive') {
         da_message(da_t('The answer to the download was not a software package. A firewall or proxy in front of this server may have answered instead.'));
     } elseif ($download_error !== '') {
-        da_message(da_t('Could not download {var:1} from the software server. Check that this server can reach kodpen.com, that a firewall in front of it is not rejecting the request, and that the certificate verifies: a server without an up-to-date certificate store needs one before the software can be downloaded.', array($software_file)));
+        da_message(da_t('Could not download {var:1} from the software server. Check that this server can reach kodpen.com, that a firewall in front of it is not rejecting the request, and that the certificate verifies: a server without an up-to-date certificate store needs one before the software can be downloaded.', array($software_file))
+            . (($run['size'] > 0) ? ' ' . da_t('What was downloaded is kept: press the button again and it goes on where it stopped.') : ''));
     }
 
     if ($signature['verdict'] === 'verified') {
@@ -1803,6 +2101,22 @@ function da_message($text)
     da_redirect();
 }
 
+/**
+ * The session's download in parts, while its file is there: a run begun later
+ * in this folder removes it.
+ *
+ * @param string $root
+ * @return array|null file, action, total, validator, size, again, idle, wait,
+ *                    paused (waits for the button) and done (the whole package
+ *                    is on disk)
+ */
+function da_run_read($root)
+{
+    $run = isset($_SESSION['software']['download_assistant']['run']) ? $_SESSION['software']['download_assistant']['run'] : null;
+
+    return (is_array($run) && is_file($root . '/' . $run['file'])) ? $run : null;
+}
+
 function clear_update_session()
 {
     unset($_SESSION['software']['download_assistant']['update']['avaliable']);
@@ -1813,15 +2127,16 @@ function clear_update_session()
  * The assistant's page: one card in the panel's look, with every style
  * inline, so it asks no other host for anything and needs no script.
  *
- * @param string $state       'fresh', 'partial', 'installed' or 'update'
+ * @param string $state       'fresh', 'partial', 'installed', 'update' or 'running'
  * @param string $version     the installed version, '' before an install
  * @param string $new_version the version an update brings
  * @param string $notice      the message of the last action, or ''
  * @param string $signature   da_signature_verdict()'s verdict for the
  *                            package the button fetches, or '' when not asked
+ * @param array  $run         the download in parts of 'running'
  * @return string
  */
-function da_page($state, $version, $new_version, $notice, $signature = '')
+function da_page($state, $version, $new_version, $notice, $signature = '', array $run = array())
 {
     $e = function ($text) {
         return htmlspecialchars((string) $text, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
@@ -1837,7 +2152,16 @@ function da_page($state, $version, $new_version, $notice, $signature = '')
         ? '<p class="da-quiet">' . $e(da_t('This package carries no signature: it is trusted by the certificate of kodpen.com alone.')) . '</p>'
         : '';
 
-    if ($state === 'fresh') {
+    if ($state === 'running') {
+        $percent = $run['total'] ? (int) (100 * $run['size'] / $run['total']) : 0;
+
+        $body .= '<p role="status">' . $e(($run['total'] === 0) ? da_t('Downloading...') : (($run['size'] === $run['total'])
+                ? da_t('Unpacking the software...')
+                : da_t('Downloaded {var:1} of {var:2} MB ({var:3}%).', array((int) ($run['size'] / 1048576), (int) ceil($run['total'] / 1048576), $percent)))) . '</p>'
+            . '<progress max="100" value="' . $percent . '" aria-label="' . $e(da_t('Downloading...')) . '"></progress>'
+            . '<p class="da-quiet">' . $e(da_t('This page goes on by itself. If it stands still, press Continue: nothing is downloaded twice.')) . '</p>'
+            . '<a href="' . $e(da_self_path()) . '" class="da-button">' . $e(da_t('Continue')) . '</a>';
+    } elseif ($state === 'fresh') {
         $body .= '<p>' . $e(da_t('Pinegrap is not installed in this folder yet. The assistant downloads the software from kodpen.com, unpacks it here and opens the install wizard.')) . '</p>'
             . $unsigned
             . '<form method="post">'
@@ -1922,6 +2246,7 @@ p { margin: 0 0 16px; }
 .da-button { display: block; width: 100%; padding: 10px 16px; border: 0; border-radius: 8px; background: var(--da-primary); color: var(--da-on-primary); font: inherit; font-weight: 600; text-align: center; text-decoration: none; cursor: pointer; }
 .da-button:hover { background: var(--da-primary-hover); }
 .da-button:focus-visible, .da-check input:focus-visible { outline: 2px solid var(--da-primary); outline-offset: 2px; }
+progress { display: block; width: 100%; height: 8px; margin-bottom: 16px; accent-color: var(--da-primary); }
 .da-foot { display: flex; justify-content: space-between; gap: 12px; margin-top: 20px; padding-top: 12px; border-top: 1px solid var(--da-line); color: var(--da-muted); font-size: 12px; }
 </style>
 </head>
@@ -1939,7 +2264,7 @@ p { margin: 0 0 16px; }
     </div>
   </header>
   ' . $body . '
-  <footer class="da-foot"><span>' . $e(da_t('Assistant {var:1}', array('2.2'))) . '</span><span>© ' . date('Y') . ' Kodpen</span></footer>
+  <footer class="da-foot"><span>' . $e(da_t('Assistant {var:1}', array('2.3'))) . '</span><span>© ' . date('Y') . ' Kodpen</span></footer>
 </main>
 </body>
 </html>';

@@ -1448,6 +1448,7 @@ function _pg_lc_express_order_map($none)
         '$special_offer_code_message' => $keep,
         '$applied_offers' => array('becomes' => 'section', 'section' => 'eo_applied_offers'),
         '$paypal_express_checkout' => $widget,
+        '$pay_with_iyzico' => $widget,
         '$purchase_now_button' => $keep,
         '$purchase_now_button and !$recurring_items' => $flag('has_no_recurring_products'),
         '$billing_same_as_shipping' => $flag('has_single_recipient'),

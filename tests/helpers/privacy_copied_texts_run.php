@@ -62,6 +62,7 @@ foreach (array(
 	'includes/fn/list_import_run_erase.php' => array('pg_list_run_row_of'),
 	'includes/fn/privacy_copied_texts.php'  => null,
 	'includes/fn/privacy_names_left.php'    => null,
+	'includes/fn/privacy_workspace_names.php' => null,
 	'includes/fn/privacy_flows.php'         => array('pg_privacy_flow_names_person'),
 	'includes/fn/privacy_webhook_queue.php' => null,
 ) as $file => $names) {

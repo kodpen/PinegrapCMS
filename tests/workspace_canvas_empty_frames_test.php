@@ -117,7 +117,8 @@ function test_workspace_canvas_empty_frames_in_the_answers()
 	$read = ws_canvas_read(workspace_canvas_empty_frames_doc(), array());
 
 	pg_assert_same(5, count($read['empty_frames']), 'the read lists them');
-	pg_assert_same(1, count($read['warnings']), 'and warns in one sentence');
+	pg_assert_same(array(1, 3), array(count(preg_grep('/5/', $read['warnings'])), count(preg_grep('/\[(outside|turnedout|pic)\]/', $read['warnings']))),
+		'and warns in one sentence, then names the frames outside the board and the picture without one');
 	pg_assert_contains('5', $read['warnings'][0]);
 	pg_assert_same($read['warnings'], ws_canvas_ai_present($read, 4)['warnings'], 'the assistant\'s read too');
 

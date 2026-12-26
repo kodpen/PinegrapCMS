@@ -525,6 +525,8 @@ function pg_cf_form_mails_send($page_id, $form_id, array $settings, array $mail)
                 // then name the account and give the link to set its password.
                 if ($to_email_address == $submitter_email_address) {
                     $body .= pg_cf_new_account_plain_text(pg_cf_new_account_email($form_id), pg_cf_new_account_link($form_id), true, pg_cf_new_account_link_mailed($form_id));
+                    require_once(PG_FUNCTIONS_DIR . '/includes/fn/account_opening.php');
+                    $body .= pg_account_opening_block(pg_account_opening_form_told($form_id), false);
                 }
 
             // else the format of the e-mail should be HTML, so prepare that

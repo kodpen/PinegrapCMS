@@ -4,9 +4,9 @@ description: The stack of open agent questions above the message box (AQS2): who
 ---
 
 ## What is the stack of question cards?
-- The agent questions that wait for the reader (`question_stack`, `agent-question-stack-server.md`) stand as cards above the message box of the channel, oldest first, from 576 px (AQS2, #19991); under it as a line and a sheet (`agent-question-stack-sheet.md`). The question's own box in the conversation stays; both give the same answer by the same call (`ws_poll_vote`).
+- The agent questions that wait for the reader (`question_stack`, `agent-question-stack-server.md`) stand as cards above the channel's message box, oldest first, from 576 px (AQS2, #19991); under it as a line and a sheet (`agent-question-stack-sheet.md`). The question's own box in the conversation stays; both give the same answer by the same call (`ws_poll_vote`).
 - None in a discussion's panel, a direct message, an earlier version, on the other tabs, for a guest or a reader who is not asked.
-- `questionHolder()`, `drawQuestions()`, `questionCardNode()`, `fitQuestions()`, `answerLineNode()` in `workspace.js`; `.ws-qs-*`, `.ws-answered-*`. Pure: `questionStackRoom()`, `questionStackNext()`, `questionStackKey()`, `openItemsBesideStack()`.
+- `questionHolder()`, `drawQuestions()`, `questionCardNode()`, `fitQuestions()`, `answerLineNode()` in `pg_question_stack.js`; `.ws-qs-*`, `.ws-answered-*`. Pure: `questionStackRoom()`, `questionStackNext()`, `questionStackKey()`, `openItemsBesideStack()`.
 
 ## How is it answered?
 - By the box's rules: one answer and no "Other" is the press itself; several answers or "Other" tick, then Send (architect, 2026-12-24). The foot says the box's sentence. After the answer the next question takes the front, the last one gives the focus to the message box.

@@ -80,18 +80,6 @@ function test_payment_builtin_keys_are_those_the_payment_uses()
 	pg_assert_same(array_values(array_unique($used[0])), pg_payment_builtin_key_constants('Pay With Iyzico'));
 }
 
-function test_payment_preview_opens_for_iyzico_only_beside_a_paypal_switched_on()
-{
-	$paypal_keys = pg_payment_builtin_key_constants('PayPal Express Checkout');
-	$iyzico_keys = pg_payment_builtin_key_constants('Pay With Iyzico');
-
-	pg_assert_true(pg_payment_preview_redirect_open(false, payment_builtin_keys_test_config()));
-	pg_assert_false(pg_payment_preview_redirect_open(true, payment_builtin_keys_test_config()), 'a recurring order');
-	pg_assert_true(pg_payment_preview_redirect_open(false, payment_builtin_keys_test_config($paypal_keys)), 'iyzico can pay, PayPal cannot');
-	pg_assert_false(pg_payment_preview_redirect_open(false, payment_builtin_keys_test_config(array_merge($paypal_keys, $iyzico_keys))), 'neither can pay');
-	pg_assert_false(pg_payment_preview_redirect_open(false, payment_builtin_keys_test_config(array('ECOMMERCE_PAYPAL_EXPRESS_CHECKOUT'))), 'iyzico alone');
-}
-
 function test_payment_doors_ask_for_the_keys_too()
 {
 	foreach (array('get_order_preview.php', 'get_express_order.php') as $file) {

@@ -315,7 +315,7 @@ function pg_sw_calendar_day_read(array $calendar_ids, $asked, $now)
 }
 
 /**
- * What get_calendar_event() answers about many occurrences, in three queries
+ * What get_calendar_event() answers about many occurrences, in a few queries
  * for all of them: the end, the place, and what the places left are told
  * from. Keys as there; the words of an event are not among them.
  *
@@ -331,6 +331,7 @@ function pg_sw_calendar_occurrence_details(array $occurrences)
         return $details;
     }
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/event_ticket_kinds.php');
     $list = implode(',', $ids);
     $events = array();
     $left = array();
@@ -339,13 +340,17 @@ function pg_sw_calendar_occurrence_details(array $occurrences)
     foreach ((array) db_items(
         "SELECT calendar_events.id, calendar_events.all_day, calendar_events.start_time, calendar_events.end_time, calendar_events.recurrence,
             calendar_events.recurrence_type, calendar_events.location, calendar_events.reservations, calendar_events.separate_reservations,
-            calendar_events.limit_reservations, calendar_events.number_of_initial_spots, products.id AS product_id,
+            calendar_events.limit_reservations, calendar_events.number_of_initial_spots, " . (pg_schema_has('calendar_events', 'reservations_close_minutes') ? 'calendar_events.reservations_close_minutes' : '0') . " AS reservations_close_minutes, products.id AS product_id,
             products.enabled AS product_enabled, products.inventory, " . pg_stock_web_sql('products') . " AS inventory_quantity, products.backorder
         FROM calendar_events
         LEFT JOIN products ON calendar_events.product_id = products.id
         WHERE calendar_events.id IN (" . $list . ")") as $row) {
         $events[(int) $row['id']] = $row;
     }
+
+    // The product fields are those of the ticket kind the event's page offers.
+    pg_event_ticket_kinds_prime($ids);
+    $events = array_map('pg_event_ticket_offer_row', $events);
 
     $numbers = array_unique(array_merge(array(0), array_map('intval', array_column($occurrences, 'recurrence_number'))));
 
@@ -383,6 +388,8 @@ function pg_sw_calendar_occurrence_details(array $occurrences)
         $counted = (((int) $row['recurrence'] === 1) && ((int) $row['separate_reservations'] === 1)) ? $number : 0;
         $row['number_of_remaining_spots'] = (((int) $row['reservations'] === 1) && ((int) $row['limit_reservations'] === 1))
             ? ($left[$id][$counted] ?? $row['number_of_initial_spots']) : 0;
+        $row['piece_places'] = $row['kind'] ? $row['kind']['places'] : 1;
+        $row['kind_left'] = $row['kind'] ? pg_event_kind_left($row['kind'], $id, $counted) : null;
         $row['location'] = pg_calendar_event_place($rooms[$id] ?? array(), $row['location']);
         $row['start_date_and_time'] = $row['start_time'];
         $row['end_date_and_time'] = $row['end_time'];
@@ -402,8 +409,9 @@ function pg_sw_calendar_occurrence_details(array $occurrences)
 /**
  * What an entry says of its places, by the event page's own gates
  * (_render_system_widget_calendar_event_view()): nothing for one that takes
- * no reservations or is over, "Full" where the page has no Reserve button
- * for want of places or stock, "12 left" where places are limited. What else
+ * no reservations or is over, "Closed" once its sale has closed, "Full" where
+ * the page has no Reserve button for want of places or stock, "12 left" where
+ * places are limited. What else
  * decides whether a date sells is asked here and nowhere else in the view.
  *
  * @param array     $detail  pg_sw_calendar_occurrence_details() or
@@ -422,11 +430,20 @@ function pg_sw_calendar_place_values(array $detail, $now, $shop_on = null)
         return $values;
     }
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/event_ticket_kinds.php');
+
+    // Closed before its start: neither full nor bookable.
+    if (pg_event_sale_closed($detail['start_date_and_time'] ?? '', $detail['reservations_close_minutes'] ?? 0, $now)) {
+        $values['__event_places_text'] = lang('Closed');
+
+        return $values;
+    }
+
     $limited = ((int) $detail['limit_reservations'] === 1);
     $left = (int) $detail['number_of_remaining_spots'];
     $in_stock = (((int) $detail['inventory'] === 0) || ((int) $detail['inventory_quantity'] > 0) || ((int) $detail['backorder'] === 1));
 
-    if (($limited && ($left < 1)) || !$in_stock) {
+    if (pg_event_date_full($detail) || !$in_stock) {
         $values['__event_is_full'] = '1';
         // "Full" alone is a width or a file in other languages.
         $values['__event_places_text'] = lang(array('string' => 'Full (no places left)', 'if_known' => true)) ?? lang('Full');

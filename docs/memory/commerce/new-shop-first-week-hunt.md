@@ -27,7 +27,7 @@ module: organization_address, launch_journey, transfer_buyer_account, country_wo
 - An invoice of a paid transfer order stays open until a receipt is recorded: "Automatic receipts" is off by default.
 
 ## What is left?
-- Issues: "Only on specific orders" is not kept by the designed checkout; a bank account without an IBAN; the recipe "Thank, then ask for a review" counts from the order, not the delivery; the dashboard counts the template's sample posts as forms waiting for an answer.
+- Issues: "Only on specific orders" is not kept by the designed checkout; a bank account without an IBAN (#20607, [[bank-account-without-iban]]); the recipe "Thank, then ask for a review" counts from the order, not the delivery; the dashboard counts the template's sample posts as forms waiting for an answer.
 - View Order prints "Dubai, Dubai": the panel's writing keeps the state on purpose (`pg_address_own_writing()`).
 
 ## What was not tried?

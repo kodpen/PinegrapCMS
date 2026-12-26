@@ -129,3 +129,16 @@ function test_return_exchange_card_says_why_no_order_can_be_made()
 	pg_assert_same('', $say(array(), array('estimate' => 0, 'credit_remaining' => 0)));
 	pg_assert_contains('another size or colour', $say(array(), array(), false, array(12 => $lines[12])));
 }
+
+// The press keeps why the goods came back in the new order's staff note.
+function test_return_exchange_press_says_why_the_goods_came_back()
+{
+	require_once(PG_FUNCTIONS_DIR . '/includes/fn/returns.php');
+	require_once(PG_FUNCTIONS_DIR . '/includes/fn/return_exchange_press.php');
+	$size = pg_return_reasons()['size'];
+
+	pg_assert_same($size . ': Too small', pg_return_exchange_reason_words(array('reason' => 'size', 'customer_note' => ' Too small ')));
+	pg_assert_same($size, pg_return_exchange_reason_words(array('reason' => 'size', 'customer_note' => null)));
+	pg_assert_same('Too small', pg_return_exchange_reason_words(array('reason' => '', 'customer_note' => 'Too small')));
+	pg_assert_same('', pg_return_exchange_reason_words(array('reason' => 'gone')));
+}

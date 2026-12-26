@@ -28,7 +28,7 @@ function pg_agent_guide_3d_sections() {
 			'id'      => 'what',
 			'heading' => 'What a 3D drawing is for',
 			'lines'   => array(
-				'Things, scenes and covers. A chart, a diagram or an icon of one colour stays an svg of POST /files/drawings.',
+				'Things, scenes and covers. A chart, a diagram or an icon of one colour stays an svg of {tool:files.drawings.create}.',
 				'It is made from a recipe, a small JSON text that names things, places and colours. No word, price or number is asked of a drawing: they are texts laid over it, which the site translates.'
 			)
 		),
@@ -37,11 +37,20 @@ function pg_agent_guide_3d_sections() {
 			'id'      => 'steps',
 			'heading' => 'How one is made',
 			'lines'   => array(
-				'1. GET /files/drawings/3d-guide, once: how a recipe is written, the ready things, and with for (what the picture is for) the two nearest examples.',
-				'2. POST /files/drawings/3d-drafts with scene, the recipe as a JSON text. size in it is the picture\'s size in pixels.',
-				'3. Look at it: GET /files/drawings/3d-drafts/{id}/picture. Read its notes. While state is running, ask GET /files/drawings/3d-drafts/{id} again.',
-				'4. Mend it at most twice: POST /files/drawings/3d-drafts with from (its id) and change, only what is new.',
-				'5. POST /files/drawings with drawing (its id) and layers or svg: a file whose words stay texts. The full size is drawn by itself.'
+				'1. {tool:files.drawings.3d_guide}, once: how a recipe is written, the ready things, and with for (what the picture is for) the two nearest examples.',
+				'2. {tool:files.drawings.3d_drafts.create} with scene, the recipe as a JSON text. size in it is the picture\'s size in pixels.',
+				'3. Look at it: over MCP the picture comes with the answer, else {tool:files.drawings.3d_drafts.picture}. Read its notes. While state is running, ask {tool:files.drawings.3d_drafts.get} again.',
+				'4. Mend it at most twice: {tool:files.drawings.3d_drafts.create} with from (its id) and change, only what is new.',
+				'5. {tool:files.drawings.create} with drawing (its id) and layers or svg: a file whose words stay texts. The full size is drawn by itself.'
+			)
+		),
+
+		array(
+			'id'      => 'channel',
+			'heading' => 'On a channel\'s canvas',
+			'lines'   => array(
+				array('text' => 'New: {tool:workspace.channels.canvases.create} with drawing, an svg over it if you like, and operations for what stands on a thing: {"op":"add","type":"text","text":"-20 %","on":{"drawing":"<id>","item":"tag"}}. Such a thing has "blank": true in the recipe.', 'module' => 'workspace'),
+				array('text' => 'Changed ("make the box green"): {tool:files.drawings.3d_drafts.create} with message_id, from (the layer) and a small change, then {tool:workspace.messages.canvas.edit} with {"op":"redraw","layer":"<layer>","drawing":"<id>"}: its place and the words on it stay.', 'module' => 'workspace')
 			)
 		),
 

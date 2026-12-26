@@ -1002,6 +1002,8 @@ function ws_canvas_design3d_pixels($doc, array $context = array())
  */
 function ws_canvas_design3d_files($doc, $pixels, $folder, $user, $keep = null)
 {
+    pg_picture_load();
+
     if ($keep === null) {
         ws_canvas_ai_photo_load();
         $keep = function ($pixel) use ($folder, $user) {

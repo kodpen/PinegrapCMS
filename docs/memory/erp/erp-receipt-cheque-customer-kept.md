@@ -1,6 +1,6 @@
 ---
 name: erp-receipt-cheque-customer-kept
-description: Whose name and tax number a receipt, payment, cheque or note shows after the ERP account is renamed: its own copy; when it is taken, older rows, cancellations, screens that keep the present name
+description: Whose name and tax number a receipt, payment, cheque or note shows after the account is renamed: its own copy; when it is taken, how older rows were filled, screens keeping the present name
 ---
 
 ## Which name does a receipt, a payment, a cheque or a note show after the account is renamed?
@@ -14,7 +14,11 @@ description: Whose name and tax number a receipt, payment, cheque or note shows 
 - A cheque passed on is a payment to the second account and copies that one. The cheque's columns are of the account that gave or received it; `endorsed_title` is the second account's name today.
 
 ## What does a row from before the update show?
-- Its copy is empty, so it follows the account as it is today, name and tax number together, until a data step has filled the older rows. An empty copy is a normal state.
+- The name and tax number its account had when the update ran: a data step of 2026.11.0 fills every row whose copy is empty and whose account still has a name, both columns at once and no other. From then on a rename leaves it alone.
+- The step fills the cheques first, then the bounces from their cheque, the till movements from their account and the cancellations from the movement they take back, so a pair always carries one name, also after a cut-off run.
+- It works in pieces by id and pauses between them; a rerun goes on with the rows still empty.
+- The account and not the invoice's own copy is the source: most receipts belong to no invoice or to several, and two receipts of one day would carry two names.
+- A row without an account, or whose account is gone or has no name, keeps both empty and is read from the account; an empty copy is a normal state.
 - A copy with a name and no tax number is whole (a person, a US firm): it never takes today's number.
 
 ## How does a reader show it?

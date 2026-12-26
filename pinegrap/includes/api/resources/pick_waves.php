@@ -114,7 +114,13 @@ function api_pick_waves_get($params) {
 
 	$addresses = pg_pick_wave_addresses($wave['id']);
 
-	$ticked = pg_pick_list_ticked(pg_pick_wave_lines($wave['id']), $wave['picked']);
+	// Judged as the screen draws it: a line with nothing in the shop asks for
+	// no tick and does not hold the wave.
+	require_once(PG_FUNCTIONS_DIR . '/includes/fn/pack_line_state.php');
+
+	$lines = pg_pick_wave_now($wave);
+
+	$ticked = pg_pick_list_ticked($lines, $wave['picked'], $wave['status']);
 
 	$row = $wave;
 

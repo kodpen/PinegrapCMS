@@ -18,6 +18,7 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/clock_turn.php');
 require_once(__DIR__ . '/helpers/source_reader.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/forms/shipping_method_form.php');
 
@@ -46,9 +47,10 @@ function shipping_method_form_test_date($day, $month, $year)
 
 function test_shipping_method_form_new_values()
 {
-	$today = (shipping_method_form_test_date_format() == 'month_day') ? date('n/j/Y') : date('j/n/Y');
-
-	$values = pg_shipping_method_form_new_values();
+	list($today, $values, $twelve_hours, $twenty_four_hours) = pg_test_in_one(PG_TEST_ONE_DAY, function () {
+		return array((shipping_method_form_test_date_format() == 'month_day') ? date('n/j/Y') : date('j/n/Y'), pg_shipping_method_form_new_values(),
+			pg_shipping_method_form_new_values('twelve_hours'), pg_shipping_method_form_new_values('twenty_four_hours'));
+	});
 
 	pg_assert_true($values['status'] && $values['street_address'] && $values['po_box'], 'enabled, street address and PO box on');
 	pg_assert_false($values['protected'] || $values['realtime_rate'] || $values['variable_base_rate'] || $values['adjust_transit'], 'the other switches off');
@@ -67,15 +69,15 @@ function test_shipping_method_form_new_values()
 
 	// Month-first text read day-first was day 10 of month 27, or a swapped
 	// date on days 1-12.
-	$values = pg_shipping_method_form_new_values('twelve_hours');
+	$values = $twelve_hours;
 	pg_assert_same($today . ' 12:00 AM', $values['start_time'], 'opens today, in the site\'s date order');
 	pg_assert_contains('2099 11:59 PM', $values['end_time'], 'closes at the end of 2099');
 
 	// The 24-hour clock read the fixed '12:00 AM' / '11:59 PM' as well.
-	$values = pg_shipping_method_form_new_values('twenty_four_hours');
+	$values = $twenty_four_hours;
 	pg_assert_same($today . ' 00:00', $values['start_time'], 'opens at midnight on the 24-hour clock');
 	pg_assert_contains('2099 23:59', $values['end_time'], 'closes at 23:59 on the 24-hour clock');
-	pg_assert_same(pg_shipping_method_form_date_time_column($values['start_time']), pg_shipping_method_form_date_time_column(pg_shipping_method_form_new_values('twelve_hours')['start_time']), 'both clocks save the same start');
+	pg_assert_same(pg_shipping_method_form_date_time_column($values['start_time']), pg_shipping_method_form_date_time_column($twelve_hours['start_time']), 'both clocks save the same start');
 	pg_assert_same('2026-01-01 00:00', pg_shipping_method_form_date_time_column(shipping_method_form_test_date(1, 1, 2026) . ' 12:00 AM'), 'the default is read back in the same order');
 	pg_assert_same('2099-12-31 23:59', pg_shipping_method_form_date_time_column($values['end_time']), 'the end default is read back');
 }

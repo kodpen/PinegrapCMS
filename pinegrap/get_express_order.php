@@ -3122,8 +3122,11 @@ function get_express_order_content($properties) {
             // assume that the paypal express checkout payment method will not be shown until we find out otherwise
             $show_paypal_express_checkout_payment_method = FALSE;
 
+            // assume that the pay with iyzico payment method will not be shown until we find out otherwise
+            $show_pay_with_iyzico_payment_method = FALSE;
+
             // The redirect drivers' methods this order is offered (pg_payment_checkout_methods()),
-            // each drawn as a radio after PayPal Express Checkout.
+            // each drawn as a radio after Pay With Iyzico.
             $payment_driver_methods = pg_payment_checkout_driver_methods($recurring_transaction == TRUE);
 
             $output_surcharge_rows = '';
@@ -3135,6 +3138,7 @@ function get_express_order_content($properties) {
             // credit limit; submit_order.php weighs the order against it and refuses it
             // for a recurring line.
             require_once(PG_FUNCTIONS_DIR . '/includes/fn/checkout_on_account.php');
+            require_once(PG_FUNCTIONS_DIR . '/includes/fn/checkout_page_methods.php');
             $on_account_option = pg_checkout_on_account_choice(pg_erp_open_account_option(), $recurring_transaction == TRUE, null);
 
             // if a non-recurring or recurring transaction is required and at least one payment method will be outputted,
@@ -3147,7 +3151,7 @@ function get_express_order_content($properties) {
                 &&
                 (
                     ((ECOMMERCE_CREDIT_DEBIT_CARD == true) && ((ECOMMERCE_AMERICAN_EXPRESS == true) || (ECOMMERCE_DINERS_CLUB == true) || (ECOMMERCE_DISCOVER_CARD == true) || (ECOMMERCE_MASTERCARD == true) || (ECOMMERCE_VISA == true)))
-                    || (pg_payment_builtin_offered('PayPal Express Checkout') && ($recurring_transaction == FALSE))
+                    || pg_checkout_preview_redirect_open($recurring_transaction == TRUE, true)
                     || ($payment_driver_methods !== array())
                     ||
                     $offline_payment_offered
@@ -3165,6 +3169,11 @@ function get_express_order_content($properties) {
                     $show_paypal_express_checkout_payment_method = TRUE;
                 }
 
+                // if Pay with Iyzico is on and a recurring transaction is not required, then remember that the payment method should be shown
+                if (pg_payment_builtin_offered('Pay With Iyzico') && ($recurring_transaction == FALSE) && pg_payment_method_takes_order('Pay With Iyzico')) {
+                    $show_pay_with_iyzico_payment_method = TRUE;
+                }
+
                 $output_payment_methods = '';
 
                 // If gift cards are enabled and if a non-recurring transaction is required,
@@ -3179,6 +3188,7 @@ function get_express_order_content($properties) {
                     // if the Credit/Debit Card payment method is the only payment method, then select radio button by default
                     if (
                         ($show_paypal_express_checkout_payment_method == FALSE)
+                        && ($show_pay_with_iyzico_payment_method == FALSE)
                         && ($payment_driver_methods === array())
                         &&
                         !$offline_payment_offered
@@ -3280,6 +3290,7 @@ function get_express_order_content($properties) {
                         // above until the customer selected the credit card payment method.
                         if (
                             ($show_paypal_express_checkout_payment_method)
+                            || ($show_pay_with_iyzico_payment_method)
                             || ($payment_driver_methods !== array())
                             ||
                             $offline_payment_offered
@@ -3382,6 +3393,7 @@ function get_express_order_content($properties) {
                     // if the PayPal Express Checkout payment method is the only payment method, then select radio button by default
                     if (
                         ($show_credit_debit_card_payment_method == FALSE)
+                        && ($show_pay_with_iyzico_payment_method == FALSE)
                         && ($payment_driver_methods === array())
                         &&
                         !$offline_payment_offered
@@ -3395,6 +3407,25 @@ function get_express_order_content($properties) {
                     $output_payment_methods .= '<div class="payment data" style="margin-bottom: 1em">' . $form->output_field(array('type'=>'radio', 'name'=>'payment_method', 'id'=>'payment_method_paypal_express_checkout', 'value'=>'PayPal Express Checkout', 'checked'=>$paypal_express_checkout_checked, 'class'=>'software_input_radio', 'required' => 'true')) . '<label for="payment_method_paypal_express_checkout"> <img src="' . OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/assets/images/paypal.png" width="40" height="26" border="0" alt="PayPal" onclick="document.getElementById(\'payment_method_paypal_express_checkout\').checked = true;"></label></div>';
                 }
                 
+                // if the pay with iyzico payment method should be shown, then prepare to output it
+                if ($show_pay_with_iyzico_payment_method == TRUE) {
+                    // if the Pay with Iyzico payment method is the only payment method, then select radio button by default
+                    if (
+                        ($show_credit_debit_card_payment_method == FALSE)
+                        && ($show_paypal_express_checkout_payment_method == FALSE)
+                        && ($payment_driver_methods === array())
+                        &&
+                        !$offline_payment_offered
+                    ) {
+                        $pay_with_iyzico_checked = 'checked';
+
+                    } else {
+                        $pay_with_iyzico_checked = '';
+                    }
+
+                    $output_payment_methods .= '<div class="payment data" style="margin-bottom: 1em">' . $form->output_field(array('type'=>'radio', 'name'=>'payment_method', 'id'=>'payment_method_pay_with_iyzico', 'value'=>'Pay With Iyzico', 'checked'=>$pay_with_iyzico_checked, 'class'=>'software_input_radio', 'required' => 'true')) . '<label for="payment_method_pay_with_iyzico"> <img src="' . OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/assets/images/iyzico.png" width="176" height="26" border="0" alt="' . h(lang('Pay with iyzico')) . '" onclick="document.getElementById(\'payment_method_pay_with_iyzico\').checked = true;"></label></div>';
+                }
+
                 // A redirect driver's method: its own radio, selected when it is the only method.
                 foreach ($payment_driver_methods as $payment_driver_method => $payment_driver_label) {
                     $payment_driver_method_id = 'payment_method_' . preg_replace('/[^a-z0-9]+/', '_', strtolower($payment_driver_method));
@@ -3402,6 +3433,7 @@ function get_express_order_content($properties) {
                     $payment_driver_method_checked = (
                         ($show_credit_debit_card_payment_method == FALSE)
                         && ($show_paypal_express_checkout_payment_method == FALSE)
+                        && ($show_pay_with_iyzico_payment_method == FALSE)
                         && (count($payment_driver_methods) == 1)
                         &&
                         !$offline_payment_offered
@@ -3414,14 +3446,14 @@ function get_express_order_content($properties) {
                 if ($offline_payment_offered) {
                     // if the offline payment label is blank, then set it to the default label
                     if ($offline_payment_label == '') {
-                        $offline_payment_label = lang('Offline Payment');
+                        $offline_payment_label = pg_transfer_checkout_label('Offline Payment');
                     }
                     
                     // set the offline payment label in the session so that it can be used on the order receipt screen
                     $_SESSION['ecommerce']['offline_payment_label'] = $offline_payment_label;
                     
                     // if the offline payment method is the only payment method, then select radio button by default
-                    if (($show_credit_debit_card_payment_method == FALSE) && ($show_paypal_express_checkout_payment_method == FALSE) && ($payment_driver_methods === array())) {
+                    if (($show_credit_debit_card_payment_method == FALSE) && ($show_paypal_express_checkout_payment_method == FALSE) && ($show_pay_with_iyzico_payment_method == FALSE) && ($payment_driver_methods === array())) {
                         $offline_payment_checked = 'checked';
                         
                     } else {
@@ -3430,6 +3462,9 @@ function get_express_order_content($properties) {
                     
                     // output the radio button for the payment method
                     $output_payment_methods .= '<div class="payment data" style="margin-bottom: 1em">' . $form->output_field(array('type'=>'radio', 'name'=>'payment_method', 'id'=>'payment_method_offline_payment', 'value'=>'Offline Payment', 'checked'=>$offline_payment_checked, 'class'=>'software_input_radio', 'required' => 'true')) . '<label for="payment_method_offline_payment"> ' . h($offline_payment_label) . '</label></div>';
+
+                    // The shop's bank account, shown while the method is chosen.
+                    $output_payment_methods .= pg_transfer_checkout_html();
                 }
                 
                 if ($on_account_option !== null) {
@@ -3492,26 +3527,16 @@ function get_express_order_content($properties) {
                 $output_terms = '<div class="order_terms" style="margin-bottom: 15px">' . $form->output_field(array('type'=>'checkbox', 'id'=>'terms', 'name'=>'terms', 'class'=>'software_input_checkbox', 'required' => 'true')) . '<label for="terms"> ' . lang(array('string' => 'I agree to the {var:1}.', 'vars' => '<a href="' . OUTPUT_PATH . h($terms_page_name) . '" target="_blank">' . h(lang('terms and conditions')) . '</a>')) . '</label></div>';
             }
             
-            // if the total is greater than 0 and there is not an active payment method, then prepare error and do not show purchase now button
-            if (
-                ($grand_total > 0)
-                &&
-                (
-                    (ECOMMERCE_GIFT_CARD == FALSE)
-                    && (ECOMMERCE_CREDIT_DEBIT_CARD == FALSE)
-                    && ($payment_driver_methods === array())
-                    && ($on_account_option === null)
-                    &&
-                    !(pg_payment_builtin_offered('PayPal Express Checkout') && ($recurring_transaction == FALSE))
-                    &&
-                    !$offline_payment_offered
-                )
-            ) {
+            // if the order asks for a payment method and none is left, then prepare error and do not show purchase now button
+            if (pg_checkout_no_method_left(($nonrecurring_transaction == TRUE) || ($recurring_transaction == TRUE), array(
+                $show_credit_debit_card_payment_method, $show_paypal_express_checkout_payment_method, $show_pay_with_iyzico_payment_method,
+                $payment_driver_methods, $offline_payment_offered, $on_account_option,
+            ))) {
                 $form->mark_error('payment_method', lang('Sorry, this order may not be submitted, because there is not an available payment method. Please contact the administrator of this website.'));
                 
                 $output_purchase_now_button = '';
                 
-            // else the total is 0 or there is an active payment method, so prepare to output purchase now button
+            // else no method is asked or there is one, so prepare to output purchase now button
             } else {
 
                 $paypal_label = '';
@@ -3522,7 +3547,14 @@ function get_express_order_content($properties) {
                     $paypal_label = ' data-paypal-label="' . h(lang('Continue to PayPal')) . '"';
                 }
 
-                $output_purchase_now_button = '<input type="submit" name="submit_purchase_now" id="submit_purchase_now" value="' .  h($standard_purchase_now_button_label) . '" class="software_input_submit_primary purchase_button" style="margin: 0 0 .5em .5em"' . $paypal_label . '>';
+                $iyzico_label = '';
+
+                // If Pay with Iyzico method is shown, then store label in purchase now button.
+                if ($show_pay_with_iyzico_payment_method) {
+                    $iyzico_label = ' data-iyzico-label="' . h(lang('Continue to iyzico')) . '"';
+                }
+
+                $output_purchase_now_button = '<input type="submit" name="submit_purchase_now" id="submit_purchase_now" value="' .  h($standard_purchase_now_button_label) . '" class="software_input_submit_primary purchase_button" style="margin: 0 0 .5em .5em"' . $paypal_label . $iyzico_label . '>';
             }
 
             // If there is at least one rich-text editor field, then output JS for them.
@@ -4200,6 +4232,8 @@ function get_express_order_content($properties) {
         $card_verification_number_url = '';
         $paypal_express_checkout = false;
         $paypal_express_checkout_image_url = '';
+        $pay_with_iyzico = false;
+        $pay_with_iyzico_image_url = '';
         $offline_payment = false;
         $on_account = null;
         $payment_driver_methods = array();
@@ -5634,7 +5668,12 @@ function get_express_order_content($properties) {
 
             // "Put it on my account" (ERP), when the layout that draws the page prints it.
             require_once(PG_FUNCTIONS_DIR . '/includes/fn/checkout_on_account.php');
+            require_once(PG_FUNCTIONS_DIR . '/includes/fn/checkout_page_methods.php');
             $on_account = pg_checkout_on_account_for_layout($page_id, $recurring_transaction == TRUE);
+
+            // Pay with iyzico, when it is on, a recurring transaction is not required
+            // and the layout that draws the page has a place for it.
+            $iyzico_offered = !$recurring_transaction && pg_checkout_page_draws_iyzico($page_id);
 
             // if a non-recurring or recurring transaction is required and at least one payment method will be outputted,
             // then the payment information should be outputted, so prepare to output it
@@ -5647,6 +5686,7 @@ function get_express_order_content($properties) {
                 (
                     ((ECOMMERCE_CREDIT_DEBIT_CARD == true) && ((ECOMMERCE_AMERICAN_EXPRESS == true) || (ECOMMERCE_DINERS_CLUB == true) || (ECOMMERCE_DISCOVER_CARD == true) || (ECOMMERCE_MASTERCARD == true) || (ECOMMERCE_VISA == true)))
                     || (pg_payment_builtin_offered('PayPal Express Checkout') && ($recurring_transaction == FALSE))
+                    || $iyzico_offered
                     || (pg_payment_checkout_driver_methods($recurring_transaction == TRUE) !== array())
                     ||
                     $offline_payment_offered
@@ -5671,6 +5711,11 @@ function get_express_order_content($properties) {
                 // then remember that the payment method should be shown
                 if (pg_payment_builtin_offered('PayPal Express Checkout') and !$recurring_transaction and pg_payment_method_takes_order('PayPal Express Checkout')) {
                     $paypal_express_checkout = true;
+                    $number_of_payment_methods++;
+                }
+
+                if ($iyzico_offered and pg_payment_method_takes_order('Pay With Iyzico')) {
+                    $pay_with_iyzico = true;
                     $number_of_payment_methods++;
                 }
 
@@ -5701,7 +5746,7 @@ function get_express_order_content($properties) {
 
                     // If credit/debit card is the only payment method, then select that method by
                     // default.
-                    if (!$paypal_express_checkout and !$payment_driver_methods and !$offline_payment) {
+                    if (!$paypal_express_checkout and !$pay_with_iyzico and !$payment_driver_methods and !$offline_payment) {
                         $form->set('payment_method', 'Credit/Debit Card');
                     }
 
@@ -5816,7 +5861,7 @@ function get_express_order_content($properties) {
                         // If there are multiple payment methods, then output surcharge warning,
                         // because the surcharge might not have been included in the totals
                         // above until the customer selected the credit card payment method.
-                        if ($paypal_express_checkout or $payment_driver_methods or $offline_payment or ($on_account !== null)) {
+                        if ($paypal_express_checkout or $pay_with_iyzico or $payment_driver_methods or $offline_payment or ($on_account !== null)) {
                             $surcharge_message = true;
                         }
 
@@ -5882,6 +5927,7 @@ function get_express_order_content($properties) {
                     // then select it by default.
                     if (
                         !$credit_debit_card
+                        and !$pay_with_iyzico
                         and !$payment_driver_methods
                         and !$offline_payment
                     ) {
@@ -5891,10 +5937,28 @@ function get_express_order_content($properties) {
                     $paypal_express_checkout_image_url = PATH . SOFTWARE_DIRECTORY . '/assets/images/paypal.png';
                 }
 
+                // If Pay with Iyzico payment method should be shown, then prepare.
+                if ($pay_with_iyzico) {
+
+                    // If Pay with Iyzico is the only payment method,
+                    // then select it by default.
+                    if (
+                        !$credit_debit_card
+                        and !$paypal_express_checkout
+                        and !$payment_driver_methods
+                        and !$offline_payment
+                    ) {
+                        $form->set('payment_method', 'Pay With Iyzico');
+                    }
+
+                    $pay_with_iyzico_image_url = PATH . SOFTWARE_DIRECTORY . '/assets/images/iyzico.png';
+                }
+
                 // A redirect driver's method that is the only payment method is selected by default.
                 if (
                     !$credit_debit_card
                     and !$paypal_express_checkout
+                    and !$pay_with_iyzico
                     and !$offline_payment
                     and (count($payment_driver_methods) == 1)
                 ) {
@@ -5909,6 +5973,7 @@ function get_express_order_content($properties) {
                     if (
                         !$credit_debit_card
                         and !$paypal_express_checkout
+                        and !$pay_with_iyzico
                         and !$payment_driver_methods
                     ) {
                         $form->set('payment_method', 'Offline Payment');
@@ -5916,7 +5981,7 @@ function get_express_order_content($properties) {
 
                     // if the offline payment label is blank, then set it to the default label
                     if ($offline_payment_label == '') {
-                        $offline_payment_label = lang('Offline Payment');
+                        $offline_payment_label = pg_transfer_checkout_label('Offline Payment');
                     }
 
                     // set the offline payment label in the session so that it can be used on the order receipt screen
@@ -5947,6 +6012,9 @@ function get_express_order_content($properties) {
                 // cash-on-delivery code's field: it comes with the system
                 // part every layout prints.
                 $system .= pg_sms_cod_field_html();
+
+                // So does the shop's bank account.
+                $system .= $offline_payment ? pg_transfer_checkout_html(true) : '';
             }
 
             if (
@@ -5973,24 +6041,13 @@ function get_express_order_content($properties) {
                 $form->set('terms', 'required', true);
             }
 
-            // if the total is greater than 0 and there is not an active payment method, then prepare error and do not show purchase now button
-            if (
-                ($total > 0)
-                &&
-                (
-                    (ECOMMERCE_GIFT_CARD == FALSE)
-                    && (ECOMMERCE_CREDIT_DEBIT_CARD == FALSE)
-                    && ($payment_driver_methods === array())
-                    && ($on_account === null)
-                    &&
-                    !(pg_payment_builtin_offered('PayPal Express Checkout') && ($recurring_transaction == FALSE))
-                    &&
-                    !$offline_payment_offered
-                )
-            ) {
+            // if the order asks for a payment method and none is left, then prepare error and do not show purchase now button
+            if (pg_checkout_no_method_left(($nonrecurring_transaction == TRUE) || ($recurring_transaction == TRUE), array(
+                $credit_debit_card, $paypal_express_checkout, $pay_with_iyzico, $payment_driver_methods, $offline_payment, $on_account,
+            ))) {
                 $form->mark_error('payment_method', lang('Sorry, this order may not be submitted, because there is not an available payment method. Please contact the administrator of this website.'));
                 
-            // else the total is 0 or there is an active payment method, so prepare to output purchase now button
+            // else no method is asked or there is one, so prepare to output purchase now button
             } else {
                 $purchase_now_button = true;
             }
@@ -6195,6 +6252,8 @@ function get_express_order_content($properties) {
             'card_verification_number_url' => $card_verification_number_url,
             'paypal_express_checkout' => $paypal_express_checkout,
             'paypal_express_checkout_image_url' => $paypal_express_checkout_image_url,
+            'pay_with_iyzico' => $pay_with_iyzico,
+            'pay_with_iyzico_image_url' => $pay_with_iyzico_image_url,
             'offline_payment' => $offline_payment,
             'on_account' => $on_account,
             'payment_driver_methods' => $payment_driver_methods,

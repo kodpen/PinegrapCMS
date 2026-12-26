@@ -105,6 +105,8 @@ function workspace_ai_step_size_load()
 		workspace_ai_step_size_call('ws_report_ai_offered') => 'array_keys(ws_report_ai_catalogue())',
 		"/ws_talk_channel_read\(\\\$row\)\[1\] === ''/" => 'false',
 		'/ws_ai_change_tool_guide\(/' => 'workspace_ai_step_size_change_tool(',
+		// The word "drafts" is there in the asker's own talk, the larger first step.
+		'/ws_ai_draft_reads_told\(\$tools, \$row\)/' => 'ws_ai_draft_reads_added($tools)',
 		'/ws_bulk_guide\(\$asker\)/' => "str_repeat('Bulk guide. ', 170)",
 		// 3D drawings for a canvas ask the site's licence and its kept state.
 		workspace_ai_step_size_call('pg_drawing_3d_offered') => 'false',

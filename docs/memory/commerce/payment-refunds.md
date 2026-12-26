@@ -12,7 +12,7 @@ description: Money back through payment drivers (PRs #873, #903): the order's dr
 - `pg_payment_refund_driver($order)` (the orders row): the order's driver when it defines `refund` and its keys are stored; `pg_payment_provider_refund_offer()` adds the window for a provider without keys.
 - view_order.php shows the Refund button and `#payment-refund-modal` (post `submit_payment_refund`) when that driver exists, the order has a `transaction_id`, is not `cancelled`/`incomplete` and has money left (`total - refunded_amount`). Title and note name the driver's `label`.
 - The post (`includes/fn/order_refund.php`, shared with the Site API, `api/api-refund-through-service.md`): same checks and ERP line amounts, then `pg_payment_call($key, 'refund', [orders row, hundredths, order_items rows])`.
-- The answer's `log` lines are written first; a failure shows `error` (the driver's sentence); success writes `refunded_amount`, `order_refunds.transaction_id` = `refund_reference`, the `Refunded … for order #N.` line and, on a full refund, the cancellation with no void (`order-status-moves.md`).
+- The attempt is committed first (`order-refund-attempts.md`). The answer's `log` lines are written, a failure shows `error` (the driver's sentence); success writes `refunded_amount`, `order_refunds.transaction_id` = `refund_reference`, the `Refunded … for order #N.` line and, on a full refund, the cancellation with no void (`order-status-moves.md`).
 - The ERP line dialog (includes/erp/order_refund.php, `payment_refund_*` ids) only works out the amount.
 
 ## Which driver voids a cancelled order's payment?

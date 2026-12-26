@@ -230,8 +230,11 @@ if (($_GET['summary'] ?? '') === 'cards') {
 
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/form_summary.php');
 
-    echo pg_form_summary_cards_html(
-        pg_form_summary($user, $summary_page_ids, array('filter' => $list_filter)),
+    $summary_filter = pg_submitted_form_list_attendees($list_filter, $summary_state);
+
+    echo ($summary_filter['left_out'] ? '<p class="pg-text-meta mb-2">' . h(lang('Records of cancelled orders and given back tickets are not counted.')) . '</p>' : '')
+        . pg_form_summary_cards_html(
+        pg_form_summary($user, $summary_page_ids, array('filter' => $summary_filter)),
         pg_list_period_heading($summary_state),
         'view_submitted_forms.php',
         pg_form_summary_incomplete_only($summary_state)
@@ -336,6 +339,7 @@ if ((($_GET['submit_data'] ?? '') == 'Export Forms') || pg_list_excel_asked()) {
         ? array(pg_submitted_form_list_page_pick($export_state))
         : (array) pg_submitted_form_list_narrowed_forms($export_state);
     $custom_form_page_id = (string) ($export_page_ids[0] ?? '');
+    $export_filter = pg_submitted_form_list_attendees($list_filter, $export_state);
 
     // check if custom form is a quiz
     $query =
@@ -397,10 +401,10 @@ if ((($_GET['submit_data'] ?? '') == 'Export Forms') || pg_list_excel_asked()) {
             forms.last_modified_timestamp,
             contacts.member_id,
             form_editor_user.user_username as form_editor
-        " . $list_filter['from'] . "
-        " . $list_filter['where'] . "
-        ORDER BY " . $list_filter['order_by'];
-    $result = db_q($query, $list_filter['params']) or output_error('Query failed.');
+        " . $export_filter['from'] . "
+        " . $export_filter['where'] . "
+        ORDER BY " . $export_filter['order_by'];
+    $result = db_q($query, $export_filter['params']) or output_error('Query failed.');
 
     $forms = array();
 
@@ -648,6 +652,10 @@ if ((($_GET['submit_data'] ?? '') == 'Export Forms') || pg_list_excel_asked()) {
         $unpaid_on = (pg_submitted_form_list_value($_SESSION['software']['forms']['view_submitted_forms'] ?? array(), 'payment') === 'unpaid');
         $output_unpaid_filter = '<a class="pg-button pg-button-quiet pg-button-sm' . ($unpaid_on ? ' active' : '') . '" role="button" aria-pressed="' . ($unpaid_on ? 'true' : 'false') . '" title="' . h(lang('Show only the forms whose fee is not paid yet')) . '" href="view_submitted_forms.php?payment=' . ($unpaid_on ? 'any' : 'unpaid') . h($summary_query) . '"><i class="bi bi-cash-coin" aria-hidden="true"></i>' . h(lang('Unpaid')) . '</a>';
     }
+
+    // The ticket filter and "With cancelled tickets", kept in the session as
+    // 'ticket_state' and 'cancelled_tickets'.
+    $ticket_tools = pg_submitted_form_list_ticket_tools($_SESSION['software']['forms']['view_submitted_forms'] ?? array(), $summary_query);
 
     // The Unread filter: a toggle kept in the session as 'unread', the
     // submissions whose bell row the viewer has not read (the main menu's
@@ -1086,10 +1094,12 @@ if ((($_GET['submit_data'] ?? '') == 'Export Forms') || pg_list_excel_asked()) {
                                 ' . $output_custom_form_selection . '
                             </div>
                             ' . (($output_page_selection !== '') ? '<div class="input-group input-group-sm w-auto">' . $output_page_selection . '</div>' : '') . '
+                            ' . $ticket_tools['select'] . '
                         </form>',
                         $output_unread_filter,
                         $output_answered_filter,
                         $output_unpaid_filter,
+                        $ticket_tools['switch'],
                         '<a class="pg-icon-button' . $output_advanced_filters_class . '" title="' . $output_advanced_filters_label . '" aria-label="' . $output_advanced_filters_label . '" href="view_submitted_forms.php?advanced_filters=' . $output_advanced_filters_value . h($summary_query) . '"><i class="bi ' . $advanced_filters_icon . '" aria-hidden="true"></i></a>',
                     ),
                     'view'      => pg_period_nav('view_submitted_forms.php', ($_SESSION['software']['forms']['view_submitted_forms'] ?? array()), array(

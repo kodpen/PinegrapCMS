@@ -286,6 +286,7 @@ function waf_rules_corpus_test_honest_messages()
 		'`python` komutu çalışmıyor, ne yapmalıyım?',
 		'Is `rm` safe to use here?',
 		'Which `id` should I put into the form?',
+		'Is `python3` the right name on my server?',
 		'Why does function () { init(); }; not run?',
 		'var a = function () { return total(); }; is my code',
 		'الملف /etc/hosts على جهازي لا يعمل',
@@ -373,6 +374,10 @@ function waf_rules_corpus_test_near_attacks()
 		'a b c`id`',
 		'a b c `id`; ls',
 		'please echo a b c `id` d',
+		'Should I use `id.` or something else here',
+		'Should I use `python3.11` or something else here',
+		'Should I use `id x` or something else here',
+		'Should I use `whoami` or something else here',
 		'My dear old friend 127.0.0.1 `id`',
 		'The old win.ini file is still there',
 		'a b c `id -u` d',
@@ -523,6 +528,55 @@ function test_waf_rules_corpus_a_mention_stands_free()
 		list($score) = waf_rules_corpus_test_scan('BODY:message', $value);
 		pg_assert_true($score >= waf_rules_corpus_test_threshold(), $value . ' scored ' . $score);
 	}
+}
+
+// The attack samples that pass inside a sentence and would be refused without
+// waf_honest_mentions(): array(rule => array(sample => a sentence that passes)).
+// A field's name is scored without the mentions, so it gives the other figure.
+function waf_rules_corpus_test_passing_in_a_sentence()
+{
+	$samples = array_merge(waf_rules_corpus_test_attacks(), waf_rules_corpus_test_near_attacks(), array(
+		'/var/log/apache2/error.log',
+		'C:\\Windows\\System32\\drivers\\etc\\hosts',
+		'John Smith `id`',
+	));
+	$frames = array(
+		array('Hello there my good friend ', ''),
+		array('', ' is what I wrote to you'),
+		array('Please look at this one: ', ' and thank you very much'),
+	);
+	$passing = array();
+
+	foreach (array_unique($samples) as $sample) {
+		$alone = array('score' => 0, 'hits' => array());
+		waf_scan_value('BODY:message (key)', $sample, $alone);
+
+		foreach ($frames as $frame) {
+			foreach (array(1, 3) as $times) {
+				$value = $frame[0] . implode(' ', array_fill(0, $times, $sample)) . $frame[1];
+				list($without) = waf_rules_corpus_test_scan('BODY:message (key)', $value);
+				list($with) = waf_rules_corpus_test_scan('BODY:message', $value);
+
+				foreach (array(WAF_THRESHOLD_HIGH, WAF_THRESHOLD_MEDIUM, WAF_THRESHOLD_LOW) as $threshold) {
+					if (($without >= $threshold) && ($with < $threshold) && !isset($passing[$alone['hits'][0]['id']][$sample])) {
+						$passing[$alone['hits'][0]['id']][$sample] = $value;
+					}
+				}
+			}
+		}
+	}
+
+	return $passing;
+}
+
+// The figure by rule. A wider list of mentions that lets another sample
+// through turns this red; every other rule lets none through.
+function test_waf_rules_corpus_attacks_inside_a_sentence_are_counted()
+{
+	$figure = array_map('count', waf_rules_corpus_test_passing_in_a_sentence());
+	ksort($figure);
+
+	pg_assert_same(array('lfi-traverse' => 1, 'lfi-unix' => 3, 'lfi-windows' => 3, 'rce-shell' => 4, 'xss-tag' => 2), $figure);
 }
 
 // One request has a bounded number of mentions, over all its fields; past it

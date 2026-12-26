@@ -59,6 +59,9 @@ define('WS_GUEST_COOKIE', 'pg_ws_guest');
 /** How long a session from a one-time link lasts without being used, in seconds. */
 define('WS_GUEST_IDLE', 30 * 86400);
 
+/** How long an ended guest session is kept, then the job deletes it. */
+define('WS_GUEST_SESSION_KEEP', 30 * 86400);
+
 /** The longest a timed link can be made for, in seconds. */
 define('WS_GUEST_LONGEST', 90 * 86400);
 
@@ -149,7 +152,11 @@ function ws_guest($guest_id)
         return null;
     }
 
-    $row = db_item("SELECT * FROM ws_guests WHERE id = '" . (int) $guest_id . "'");
+    $row = ws_row_ahead('guest', $guest_id);
+
+    if ($row === false) {
+        $row = db_item("SELECT * FROM ws_guests WHERE id = '" . (int) $guest_id . "'");
+    }
 
     return is_array($row) ? $row : null;
 }
@@ -1125,6 +1132,36 @@ function ws_guest_cookie_renewed($session, $now)
 }
 
 /**
+ * Which guest sessions are deleted now: ended WS_GUEST_SESSION_KEEP ago, by
+ * hand, by their link's end or, without one, by not being used for
+ * WS_GUEST_IDLE. Pure.
+ *
+ * @param int $now
+ * @return string  SQL condition on ws_guest_sessions
+ */
+function ws_guest_sessions_past_sql($now)
+{
+    $before = (int) $now - WS_GUEST_SESSION_KEEP;
+
+    return "((ended_at > 0 AND ended_at < '" . $before . "') OR (expires_at > 0 AND expires_at < '" . $before . "')
+        OR (expires_at = 0 AND last_seen_at < '" . ($before - WS_GUEST_IDLE) . "'))";
+}
+
+/**
+ * Deletes the guest sessions past their time (the Workspace recurring job).
+ * The Workspace switched off keeps none of them longer.
+ *
+ * @param int $limit
+ * @return void
+ */
+function ws_guest_sessions_sweep($limit = 2000)
+{
+    if (ws_guests_ready()) {
+        db("DELETE FROM ws_guest_sessions WHERE " . ws_guest_sessions_past_sql(time()) . " LIMIT " . (int) $limit);
+    }
+}
+
+/**
  * The first three parts of the guest's address (IPv4), or the first four
  * groups (IPv6): enough to tell two places apart, not a person.
  *
@@ -1432,7 +1469,7 @@ function ws_guest_agent_apps()
                 $claude_facts = $facts;
             } elseif (((int) $row['app_id'] > 0) && !isset($apps[(int) $row['app_id']])) {
                 $name = trim((string) $row['name']);
-                $apps[(int) $row['app_id']] = array('name' => ($name !== '') ? $name : '@' . $row['handle'], 'tag' => '@' . $row['handle'], 'badge' => lang('AI agent')) + $facts;
+                $apps[(int) $row['app_id']] = array('name' => ($name !== '') ? $name : '@' . $row['handle'], 'tag' => '@' . $row['handle'], 'badge' => lang('AI agent'), 'by_answer' => ($row['kind'] === 'model')) + $facts;
             }
         }
     }
@@ -1935,6 +1972,10 @@ function ws_guest_messages($context, $after = 0, $limit = 80, $span = array(), &
 
     // MCP agents' answers are kept in their askers' names (mcp_agent.php).
     $mcp = function_exists('ws_mcp_agent_answers_map') ? ws_mcp_agent_answers_map($all_ids) : array();
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assistant_answer_model.php');
+    $models = ws_answer_models_map(array_column(array_filter($rows, function ($row) {
+        return ($row['sender_kind'] === 'app');
+    }), 'id'));
     $staff_rows = array_filter($kept, function ($row) { return $row['sender_kind'] !== 'guest'; });
     $refs = ws_guest_refs(array_map(function ($row) { return (string) $row['body']; }, $staff_rows));
     $checks = function_exists('ws_checks_map') ? ws_checks_map($ids) : array();
@@ -1966,7 +2007,9 @@ function ws_guest_messages($context, $after = 0, $limit = 80, $span = array(), &
     $canvases = (!empty($file_ids) && function_exists('ws_canvas_message_states')) ? ws_canvas_message_states($file_ids) : array();
     $pages = array();
 
-    if (!empty($file_ids) && function_exists('pg_file_versions_ready') && pg_file_versions_ready()) {
+    pg_picture_load();
+
+    if (!empty($file_ids) && pg_file_versions_ready()) {
         $pages = array_flip(array_map('intval', (array) db_values("SELECT DISTINCT file_id FROM file_versions
             WHERE file_id IN (" . implode(',', array_map('intval', $file_ids)) . ") AND format = 'html'")));
     }
@@ -2009,7 +2052,10 @@ function ws_guest_messages($context, $after = 0, $limit = 80, $span = array(), &
         } elseif ($agent) {
             $sender = array('name' => $agent_apps[(int) $row['sender_id']]['name']) + ws_app_sender((int) $row['sender_id']);
             $badge = $agent_apps[(int) $row['sender_id']]['badge'];
-            $facts = array('role' => (string) $agent_apps[(int) $row['sender_id']]['role'], 'model' => (string) $agent_apps[(int) $row['sender_id']]['model']);
+            // A model assistant's answer names the model that wrote it, not
+            // the one set today.
+            $facts = array('role' => (string) $agent_apps[(int) $row['sender_id']]['role'], 'model' => !empty($agent_apps[(int) $row['sender_id']]['by_answer'])
+                ? (string) ($models[$id] ?? '') : (string) $agent_apps[(int) $row['sender_id']]['model']);
         } else {
             $sender = $staff ? ($people[(int) $row['sender_id']] ?? null) : ws_guest_sender((int) $row['sender_id']);
         }

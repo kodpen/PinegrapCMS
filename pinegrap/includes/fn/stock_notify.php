@@ -1449,17 +1449,20 @@ function pg_stock_notify_event_read_occurrence(array $event, $date)
 
 /**
  * What an event's date is for the waiting list: none (it takes no
- * reservations, its product is gone or off, it has ended), full (its places
- * are limited and none is left, while its product could be sold) or open
+ * reservations, its product is gone or off, it has ended), closed (its sale
+ * ended before its start), full (no place is left for a ticket of the kind
+ * offered, pg_event_date_full(), while its product could be sold) or open
  * (a reservation can be made). A product out of stock is the product's own
  * notice, not a place: such a date is none. Pure.
  *
  * @param array|null $event get_calendar_event()'s row
  * @param int        $now
- * @return string none, full or open
+ * @return string none, closed, full or open
  */
 function pg_stock_notify_event_state($event, $now)
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/event_ticket_kinds.php');
+
     if (!is_array($event) || ((int) ($event['reservations'] ?? 0) !== 1)
         || ((string) ($event['product_id'] ?? '') === '') || ((int) ($event['product_enabled'] ?? 0) !== 1)
         || ((int) ($event['published'] ?? 1) !== 1)) {
@@ -1476,7 +1479,11 @@ function pg_stock_notify_event_state($event, $now)
         return 'none';
     }
 
-    if (((int) ($event['limit_reservations'] ?? 0) === 1) && ((int) ($event['number_of_remaining_spots'] ?? 0) <= 0)) {
+    if (pg_event_sale_closed($event['start_date_and_time'] ?? '', $event['reservations_close_minutes'] ?? 0, $now)) {
+        return 'closed';
+    }
+
+    if (pg_event_date_full($event)) {
         return 'full';
     }
 
@@ -1491,7 +1498,7 @@ function pg_stock_notify_event_state($event, $now)
  * @param string $state   pg_stock_notify_event_state()
  * @param bool   $already the address, or the account, waits for this date
  * @param int    $waiting the requests the address waits on
- * @return string added, already, limit, open, event, email, unavailable
+ * @return string added, already, limit, open, closed, event, email, unavailable
  */
 function pg_stock_notify_event_request_status($ready, $email, $state, $already, $waiting)
 {
@@ -1503,8 +1510,8 @@ function pg_stock_notify_event_request_status($ready, $email, $state, $already, 
         return 'email';
     }
 
-    if ($state === 'open') {
-        return 'open';
+    if (($state === 'open') || ($state === 'closed')) {
+        return $state;
     }
 
     if ($state !== 'full') {
@@ -1537,6 +1544,10 @@ function pg_stock_notify_event_status_message($status)
             return lang('You are already on the waiting list for this date.');
         case 'open':
             return lang('There are places left on this date, so you can reserve now.');
+        case 'closed':
+            require_once(PG_FUNCTIONS_DIR . '/includes/fn/event_ticket_kinds.php');
+
+            return pg_event_sale_closed_text();
         case 'event':
             return lang('Sorry, this date cannot be reserved.');
         case 'email':

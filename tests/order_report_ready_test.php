@@ -16,6 +16,7 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/clock_turn.php');
 require_once(__DIR__ . '/helpers/source_reader.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/sales_map.php');
 
@@ -215,11 +216,12 @@ function test_ready_report_sales_by_region_period()
 
 	// The date changer counts from the range's first day at midnight in the
 	// site's time; the card from that same midnight.
-	$card_from = pg_sales_map_periods()['d30']['from'];
-	$range = pg_ready_report_range($report);
+	list($today, $card_from, $range) = pg_test_in_one(PG_TEST_ONE_DAY, function () use ($report) {
+		return array(date('Y-m-d'), pg_sales_map_periods()['d30']['from'], pg_ready_report_range($report));
+	});
 
 	pg_assert_same($card_from, mktime(0, 0, 0, (int) $range['start_month'], (int) $range['start_day'], (int) $range['start_year']), 'the first moment counted');
-	pg_assert_same(date('Y-m-d'), $range['stop_year'] . '-' . $range['stop_month'] . '-' . $range['stop_day'], 'through today');
+	pg_assert_same($today, $range['stop_year'] . '-' . $range['stop_month'] . '-' . $range['stop_day'], 'through today');
 
 	// Late in the evening and early in the morning, and over a clock change.
 	$zone = date_default_timezone_get();

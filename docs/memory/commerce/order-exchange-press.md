@@ -7,6 +7,8 @@ module: return_exchange_press, return_exchange_card, order_return_paid
 ## Where is an exchange order made?
 - The card "Exchange" on `view_return.php` (`return_exchange_card.php`), for a return that is approved or further, by staff who may use the return's screen and Create Order. No card: a marketplace's order, a return with no wish and no variant to offer, an order in another currency without a market.
 - `pg_return_exchange_order_make()` holds the return's lock, so a double press or two staff make one order. It reads everything again (state, stock, refunds, prices); sums other than those shown stop it and show the new ones.
+- A refund attempt of the first order that is asked or unclear (`order-refund-attempts.md`) refuses the press: that money may have gone out already.
+- Why the goods came back (the reason and the buyer's words) goes into the new order's staff note, and each new line keeps its own `tax_reason`.
 - Delivery is free unless Site Settings, E-Commerce says otherwise (`config_text` `return_exchange_delivery`): then as the checkout charges.
 
 ## What does the return pay?
@@ -17,6 +19,7 @@ module: return_exchange_press, return_exchange_card, order_return_paid
 
 ## What does cancelling the exchange order do?
 - The return is free: it can be refunded or exchanged again. The cancelled order keeps `return_paid` as its record, says so on View Order and in the site log. It can be restored until the return is spent another way (`pg_order_return_paid_spent()`).
+- A refund of the freed return adds to what went back of it before; rights, points and tickets are not taken again. When it did not go out after all, `pg_return_refund_undone()` puts the return back as the first refund left it (`details` key `freed`).
 
 ## What does the affiliate earn?
 - The first order's affiliate and nobody else's. The first commission taken back: the full one on the new goods (100.00 for 110.00 at 10%: 11.00). The first one stands or was paid out: only the difference, never below 0 (two lines, one exchanged: 20.00 + 1.00; for something cheaper 20.00 + 0, as a refund in part takes nothing back).

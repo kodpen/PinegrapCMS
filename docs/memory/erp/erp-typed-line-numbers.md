@@ -12,12 +12,13 @@ description: How the document editors refuse a signed or lettered quantity or ra
   Spaces and a trailing `%` pass; anything else reads as `-1.0`, which the
   range checks of `erp_manual_lines_build()` refuse on that box.
 - The editor's preview (`typedOk()` in `assets/js/erp_invoice_editor.js`)
-  leaves such a line unpriced. The unit price keeps `erp_kurus()`, which
-  keeps the sign and is refused as negative.
+  leaves such a line unpriced. The unit price has a reader of its own
+  (`erp_price_typed()`, `erp-fine-unit-price-lines.md`), which keeps the
+  sign and is refused as negative.
 
 ## What caps a line amount?
 - `ERP_MAX_LINE_AMOUNT` (10^15 kurus) and `ERP_MAX_QUANTITY` (10^11, so a quantity stays within its DECIMAL(15,4) column),
-  checked by `erp_line_amount_fits()` in `erp_manual_lines_build()` before
+  checked by `erp_price_fits()` in `erp_manual_lines_build()` before
   anything is multiplied: "Line N: the amount is too large." on the unit
   price box (quantity box when the quantity alone is past its cap).
 - 200 lines at the cap with both taxes at 100% stay under PHP_INT_MAX, so

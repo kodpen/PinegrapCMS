@@ -1180,6 +1180,10 @@ function erp_account_data_for_contact($contact_id, $order = null)
  * card that names someone keeps its name. The language the order was placed
  * in becomes the account's document language.
  *
+ * The tax number and office are the ones the order was placed with. Where
+ * the card names another number, the order was billed to another firm or
+ * person, and the name and the address come from its billing block with it.
+ *
  * @param array $data        erp_account_data_from_contact() output
  * @param array $order       The orders row
  * @param int   $contact_id
@@ -1190,7 +1194,14 @@ function erp_account_data_with_order($data, $order, $contact_id)
     $company = trim((string) ($order['billing_company'] ?? ''));
     $person = trim(trim((string) ($order['billing_first_name'] ?? '')) . ' ' . trim((string) ($order['billing_last_name'] ?? '')));
 
-    if (((string) $data['title'] === ('#' . (int) $contact_id)) && (($company !== '') || ($person !== ''))) {
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_tax_number.php');
+
+    $tax = pg_order_tax_own($order);
+    $other_buyer = ($tax['tax_number'] !== '') && (trim((string) $data['tax_number']) !== '')
+        && !pg_order_tax_same($tax['tax_number'], $data['tax_number']);
+    $data = array_merge($data, pg_order_tax_pair($tax, $data));
+
+    if (($other_buyer || ((string) $data['title'] === ('#' . (int) $contact_id))) && (($company !== '') || ($person !== ''))) {
         $data['title'] = ($company !== '') ? $company : $person;
         $data['is_person'] = ($company === '');
     }
@@ -1199,7 +1210,7 @@ function erp_account_data_with_order($data, $order, $contact_id)
 
     // The address moves as a whole: a street from the order under the card's
     // city would be an address nobody lives at.
-    if ((trim((string) $data['address']) === '') && ($street !== '')) {
+    if (($other_buyer || (trim((string) $data['address']) === '')) && ($street !== '')) {
         $country_code = (trim((string) ($order['billing_country'] ?? '')) !== '')
             ? strtoupper(trim((string) $order['billing_country']))
             : (string) $data['country_code'];

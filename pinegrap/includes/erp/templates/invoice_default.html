@@ -56,7 +56,10 @@
            .gift_card_total .tax_total .tax2_total .grand_total
            .grand_total_base .withholding_total .tax_inclusive
            .has_discount .has_shipping .has_surcharge .has_gift_card
-           .has_withholding .has_tax2
+           .has_withholding .has_tax2 .has_one_tax
+  totals.taxes (list) .tax_label .tax_amount is a row for each named tax the
+  document keeps (GST 5%, QST 9.975%), empty on one without names. They add up
+  to .tax_total; has_one_tax is set when a single name carries it all.
   label    .invoice_no .invoice_date .due_date .returned_invoice .order_no
            .waybill_no
            .order .currency .exchange_rate .exchange_rate_date .tax_id .account_tax_id
@@ -75,7 +78,16 @@
            empty on an invoice, so a block opened with # on it prints
            nothing there)
   language, paper (A4 or letter, by the store's country), generated_at
--->
+-->{{#on_behalf}}
+<!--
+  Lines paid on the customer's behalf come last, under their own numbers.
+  They have .is_on_behalf set, the first .on_behalf_first and the last
+  .on_behalf_last (where label.on_behalf and the subtotal go), and .keep_next
+  where the page must not end after the line. A template without these prints
+  every line, only without the label and the subtotal.
+  on_behalf .count .base .tax .total is the subtotal of these lines, already
+  inside the totals; empty on a document without one, as this note is.
+-->{{/on_behalf}}
 <html lang="{{language}}">
 <head>
 <meta charset="utf-8">
@@ -199,8 +211,9 @@
         </tr>
     </thead>
     <tbody>
-        {{#lines}}
-        <tr>
+        {{#lines}}{{#on_behalf_first}}
+        <tr style="page-break-after: avoid"><td colspan="9" style="padding-top: 12px"><b>{{label.on_behalf}}</b></td></tr>{{/on_behalf_first}}
+        <tr{{#keep_next}} style="page-break-after: avoid"{{/keep_next}}>
             <td class="c no">{{no}}</td>
             <td>{{description}}{{#product_code}}<div class="muted"><span dir="ltr">{{product_code}}</span></div>{{/product_code}}{{#hs_code}}<div class="muted">{{label.hs_code}}: <span dir="ltr">{{hs_code}}</span></div>{{/hs_code}}{{#withholding}}<div class="muted">{{withholding}}</div>{{/withholding}}</td>
             <td class="n">{{quantity}}{{#unit_name}} <span class="unit">{{unit_name}}</span>{{/unit_name}}</td>
@@ -210,7 +223,14 @@
             <td class="n">{{tax_rate}}</td>
             <td class="n">{{tax}}</td>
             <td class="n">{{total}}</td>
-        </tr>
+        </tr>{{#on_behalf_last}}
+        <tr>
+            <td colspan="5" class="n" style="white-space: normal"><b>{{label.on_behalf}} &ndash; {{label.subtotal}}</b></td>
+            <td class="n"><b>{{on_behalf.base}}</b></td>
+            <td class="n"></td>
+            <td class="n"><b>{{on_behalf.tax}}</b></td>
+            <td class="n"><b>{{on_behalf.total}}</b></td>
+        </tr>{{/on_behalf_last}}
         {{/lines}}
         {{^lines}}
         <tr><td colspan="9" class="c">{{label.no_lines}}</td></tr>
@@ -221,7 +241,8 @@
 <table class="totals">
     <tr><td>{{label.subtotal}}</td><td class="v">{{totals.subtotal}}</td></tr>
     {{#totals.has_discount}}<tr><td>{{label.discount}}</td><td class="v">&minus;{{totals.discount_total}}</td></tr>{{/totals.has_discount}}
-    <tr><td>{{label.vat_total}}</td><td class="v">{{totals.tax_total}}</td></tr>
+    {{#totals.taxes}}<tr><td>{{tax_label}}</td><td class="v">{{tax_amount}}</td></tr>{{/totals.taxes}}
+    {{^totals.has_one_tax}}<tr><td>{{label.vat_total}}</td><td class="v">{{totals.tax_total}}</td></tr>{{/totals.has_one_tax}}
     {{#totals.has_tax2}}<tr><td>{{label.tax2}}</td><td class="v">{{totals.tax2_total}}</td></tr>{{/totals.has_tax2}}
     {{#totals.has_withholding}}<tr><td>{{label.tax_inclusive}}</td><td class="v">{{totals.tax_inclusive}}</td></tr>
     <tr><td>{{label.withholding}}</td><td class="v">&minus;{{totals.withholding_total}}</td></tr>

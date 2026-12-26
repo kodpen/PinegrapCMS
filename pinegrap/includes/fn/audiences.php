@@ -771,13 +771,13 @@ function pg_audience_sql_condition(array $c, $now, array &$params)
 
         case 'submitted_form':
             return pg_audience_sql_did("SELECT forms.contact_id FROM forms"
-                . " WHERE forms.contact_id <> 0 AND forms.complete = 1 AND forms.page_id = ?", $op === 'yes', array($value), $params);
+                . " WHERE forms.contact_id <> 0 AND forms.complete = 1 AND forms.page_id = ?" . pg_audience_attendees_sql(array($value)), $op === 'yes', array($value), $params);
 
         case 'form_field':
             $params[] = $c['field'];
             $sub = "SELECT forms.contact_id FROM form_data"
                 . " INNER JOIN forms ON forms.id = form_data.form_id"
-                . " WHERE forms.contact_id <> 0 AND forms.complete = 1 AND form_data.form_field_id = ? AND ";
+                . " WHERE forms.contact_id <> 0 AND forms.complete = 1 AND form_data.form_field_id = ?" . pg_audience_attendees_sql() . " AND ";
 
             if ($op === 'eq') {
                 $params[] = $value;
@@ -897,6 +897,21 @@ function pg_audience_sql_visits($extra)
 function pg_audience_sql_in($sub, $in)
 {
     return '(contacts.id ' . ($in ? 'IN' : 'NOT IN') . ' (' . $sub . '))';
+}
+
+/**
+ * The condition that leaves the records of cancelled orders and of tickets
+ * given back (includes/fn/order_made_state.php) out of the form rules: who
+ * gave the ticket back is no attendee to write to.
+ *
+ * @param array $page_ids the forms' pages, empty for every form
+ * @return string starting with AND, or ''
+ */
+function pg_audience_attendees_sql(array $page_ids = array())
+{
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_made_state.php');
+
+    return pg_order_made_attendees_sql($page_ids);
 }
 
 /**

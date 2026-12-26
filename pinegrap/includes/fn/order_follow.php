@@ -339,6 +339,13 @@ function pg_order_follow_write(array $first, $kind, array $lines, $now, array $a
             $row['tax_country'] = pg_subscription_renewal_tax_country($order, $ship_to_id, $place[0], (string) pg_erp_store_country(), pg_tax_switched_on(), $date);
         }
 
+        // And why it is charged none, as today's product and address have it.
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_tax_reason.php');
+
+        if (pg_order_tax_reason_ready()) {
+            $row['tax_reason'] = pg_order_tax_reason_renewal($order, (int) $line['product_id'], $ship_to_id, $place, $line['rate'], $date);
+        }
+
         if ((($old_ship_to_id > 0) && ($ship_to_id === 0)) || !pg_order_follow_insert('order_items', $row)) {
             pg_order_follow_remove($order_id);
 

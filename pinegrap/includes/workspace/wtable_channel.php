@@ -365,7 +365,8 @@ function ws_wtable_home_drawer($viewer, $table, $self_url, $channels = null)
     $line = ($home !== null)
         ? '<p class="mb-2"><i class="bi ' . (((string) $home['kind'] === 'private') ? 'bi-lock' : 'bi-hash') . ' me-1 opacity-75" aria-hidden="true"></i>' . h($home['name']) . '</p>'
             . '<p class="small fg-secondary mb-0">' . h(lang('Whoever reads the channel reads this table, whoever may write there changes it, and the channel\'s managers delete, share and move it.')) . '</p>'
-        : '<p class="small fg-secondary mb-0">' . h(lang('Your own table: others reach it only through a share.')) . '</p>';
+        : '<p class="small fg-secondary mb-0">' . h(lang('Your own table: others reach it only through a share.')) . '</p>'
+            . '<p class="small fg-secondary mt-2 mb-0">' . h(lang('If your account is deleted, a manager can take this table over.')) . '</p>';
 
     return ws_wtable_screen_drawer('ws-wt-home', 'bi-house', 'amber', lang('Belongs to'), $line . $form);
 }

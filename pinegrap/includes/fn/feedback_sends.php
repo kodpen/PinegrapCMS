@@ -224,6 +224,12 @@ function pg_feedback_record_verdict($type, array $facts, array $filter, $created
             // A number whose personal fields the keep period cleared asks nobody.
             return (($state === 'served') && empty($facts['cleared_at'])) ? 'send' : 'cancel';
         case 'form':
+            // The order behind the record was cancelled or its ticket given
+            // back: nobody was there to ask.
+            if (in_array($state, array('order_cancelled', 'given_back'), true)) {
+                return 'cancel';
+            }
+
             if ((int) ($filter['field'] ?? 0) <= 0) {
                 return 'send';
             }
@@ -575,6 +581,8 @@ function pg_feedback_record_facts($type, $id, array $data = array(), $field_id =
                 WHERE forms.id = '" . $id . "'");
 
             if (is_array($row)) {
+                require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_made_state.php');
+                $row['state'] = (string) (pg_order_made_states(array($id))[(int) $id]['state'] ?? '');
                 $row['email'] = ((string) $row['email'] !== '') ? $row['email'] : $row['user_email'];
                 $row['value'] = ($field_id > 0) ? (string) db_value("SELECT data FROM form_data WHERE form_id = '" . $id . "' AND form_field_id = '" . (int) $field_id . "' LIMIT 1") : '';
             }

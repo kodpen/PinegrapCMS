@@ -1447,7 +1447,8 @@ function pg_file_open_comment_shown($ask, $viewer, $comment)
     }
 
     return pg_file_open_memo($ask, 'record ' . (int) $comment['page_id'] . ' ' . (int) $comment['item_id'], function () use ($ask, $viewer, $comment) {
-        return pg_file_open_comment_record_shown($ask, $viewer, $comment);
+        return pg_file_open_comment_record_shown($ask, $viewer, $comment)
+            || pg_file_open_comment_record_moved($ask, $viewer, $comment);
     });
 }
 
@@ -1530,6 +1531,84 @@ function pg_file_open_comment_record_shown($ask, $viewer, $comment)
     return pg_record_file_page_view_passes($view, $comment['page_id'], $submitted_form['id'], array(
         'username' => $viewer['signed_in'] ? (string) $viewer['row']['username'] : '',
         'email_address' => $viewer['signed_in'] ? (string) pg_proven_email_address($viewer['id'], $viewer['row']['email_address']) : ''));
+}
+
+/**
+ * Whether the comment is read on another page: the page it was written on no
+ * longer shows its record, and one the person may open does, which shows the
+ * comment beside its own (includes/fn/comment_record_threads.php; asked here
+ * without functions.php). The caller has asked that the person may open the
+ * page it was written on. A page of the reader's own records, or with a
+ * filter on the person reading, stays closed.
+ *
+ * @param stdClass $ask
+ * @param array    $viewer
+ * @param array    $comment page_id, page_type, item_id
+ * @return bool
+ */
+function pg_file_open_comment_record_moved($ask, $viewer, $comment)
+{
+    if (!$viewer['session'] || ($comment['page_type'] == 'form item view')) {
+        return false;
+    }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/record_files.php');
+
+    $view_of = function ($page_id) use ($ask) {
+        return pg_file_open_memo($ask, 'record view ' . (int) $page_id, function () use ($page_id) {
+            return pg_record_file_page_view($page_id);
+        });
+    };
+    $left = $view_of($comment['page_id']);
+
+    if (($left === null) || !pg_record_file_page_view_refuses($left, $comment['page_id'], $comment['item_id'])
+        || ((pg_record_file_page_view_access($left) === 'logged_in') && !$viewer['signed_in'])
+        || !db_value("SELECT id FROM forms WHERE id = '" . (int) $comment['item_id'] . "'")) {
+        return false;
+    }
+
+    $person = array(
+        'username' => $viewer['signed_in'] ? (string) $viewer['row']['username'] : '',
+        'email_address' => $viewer['signed_in'] ? (string) pg_proven_email_address($viewer['id'], $viewer['row']['email_address']) : '');
+
+    $form_page_id = pg_record_file_page_view_form($left);
+    $pages = pg_file_open_memo($ask, 'record pages ' . $form_page_id, function () use ($form_page_id) {
+        return pg_record_file_view_pages($form_page_id);
+    });
+
+    $views = array();
+
+    foreach (array_diff_key($pages, array((int) $comment['page_id'] => true)) as $page_id => $viewable) {
+        $view = $view_of($page_id);
+
+        if (($view !== null) && (pg_record_file_page_view_form($view) === $form_page_id)) {
+            $access = pg_record_file_page_view_access($view);
+            $views[$page_id] = array($view, $viewable && !pg_record_file_view_compares_reader($view)
+                && (($access === 'public') || (($access === 'logged_in') && $viewer['signed_in'])));
+        }
+    }
+
+    foreach ($views as $page_id => list($view, $opens)) {
+        if ($opens && pg_record_file_view_filters_records($view) && pg_record_file_page_view_passes($view, $page_id, $comment['item_id'], $person)) {
+            return true;
+        }
+    }
+
+    // A page without filters of its own takes the comment only as the one page
+    // that shows the record (pg_comment_record_takes()).
+    $shown = array();
+
+    foreach ($views as $page_id => list($view, $opens)) {
+        if (pg_record_file_page_view_passes($view, $page_id, $comment['item_id'], $person)) {
+            $shown[] = $opens;
+        }
+
+        if (count($shown) > 1) {
+            return false;
+        }
+    }
+
+    return $shown === array(true);
 }
 
 // Whether a record is the person's: sent in this browser session, or by their

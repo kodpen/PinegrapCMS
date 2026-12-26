@@ -532,12 +532,16 @@ function pg_order_access_line_messages($order_id)
         ORDER BY order_items.id ASC");
 
     $lines = is_array($lines) ? $lines : array();
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/account_opening.php');
+    $same = pg_account_opening_same_receipt($order_id);
 
+    // Where the receipt reads the same for every address, an e-mail of its
+    // own says what waits (pg_account_opening_order_mail()).
     return pg_order_access_receipt_texts(
         $lines,
-        pg_order_access_waiting($order_id),
+        $same ? array() : pg_order_access_waiting($order_id),
         (string) db_value("SELECT status FROM orders WHERE id = '$order_id'") === 'cancelled',
-        pg_order_access_ended_folders($order_id, $lines));
+        $same ? array() : pg_order_access_ended_folders($order_id, $lines));
 }
 
 /**

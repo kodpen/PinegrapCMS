@@ -113,7 +113,8 @@ function test_claude_canvas_runner()
 	pg_assert_contains('ws_claude_app()', $handler);
 	pg_assert_contains('ws_talk_answering(', $handler);
 	pg_assert_contains('api_dry_run_stop(', $handler);
-	pg_assert_contains('ws_talk_work_tool(', $handler);
+	pg_assert_contains('ws_api_claude_made_listed(', $handler);
+	pg_assert_contains('ws_talk_work_tool(', claude_canvas_test_source('ws_api_claude_made_listed'));
 
 	$gate = claude_canvas_test_source('ws_api_claude_talk_request');
 	pg_assert_contains("api_fail(409, 'closed'", $gate);
@@ -198,4 +199,12 @@ function test_claude_canvas_routine()
 
 	pg_assert_contains('POST /workspace/claude/requests/{id}/canvas ', $text);
 	pg_assert_contains('POST /workspace/claude/requests/{id}/canvas-steps', $text);
+}
+
+function test_claude_canvas_look_names_the_routes_own_words()
+{
+	$text = ws_api_claude_canvas_look_text('The check found what "faults" lists. Mend it now with edit_canvas on this version.');
+
+	pg_assert_same('The check found what "warnings" lists. Mend it now with the action edit on this version.', $text);
+	pg_assert_same('', ws_api_claude_canvas_look_text(''));
 }
