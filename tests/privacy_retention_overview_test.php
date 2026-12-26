@@ -163,7 +163,7 @@ function test_privacy_retention_overview_periods_of_other_parts()
 	);
 	$rows = privacy_retention_overview_test_rows($facts);
 
-	pg_assert_same(array('audit', 'consent', 'waf', 'api', 'journey', 'bookings', 'queue', 'chats', 'contacts', 'forms', 'carts', 'orders', 'requests', 'volunteers', 'amazon_orders', 'tiktok_shop_orders'), array_keys($rows), 'every period, in the screen\'s order');
+	pg_assert_same(array('audit', 'consent', 'waf', 'api', 'journey', 'bookings', 'queue', 'whatsapp', 'chats', 'conversations', 'contacts', 'forms', 'carts', 'orders', 'requests', 'volunteers', 'amazon_orders', 'tiktok_shop_orders'), array_keys($rows), 'every period, in the screen\'s order');
 	pg_assert_same(lang(array('string' => 'Kept {var:1} month{suffix:1}', 'vars' => 12, 'suffix' => array('s'))), $rows['journey']['line'], 'the journey\'s months');
 	pg_assert_same('lead_score_keep', $rows['journey']['goto'], 'to its field in the same pane');
 	pg_assert_contains('id="' . $rows['journey']['goto'] . '"', (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/settings/privacy.php'), 'which is there');
