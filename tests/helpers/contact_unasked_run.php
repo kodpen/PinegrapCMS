@@ -114,7 +114,8 @@ require(PG_FUNCTIONS_DIR . '/includes/fn/email_address_moved.php');
 require(PG_FUNCTIONS_DIR . '/includes/fn/marketing_refusal.php');
 
 // The other writers, out of the modules they are in.
-foreach (array(
+require_once(__DIR__ . '/function_text.php');
+pg_test_functions_define(array(
 	'includes/fn/privacy.php' => array('pg_consent_contact_opt_in'),
 	'includes/fn/core.php' => array('pg_csv_formula_starts', 'pg_csv_formula_unguard'),
 	'includes/fn/list_paging.php' => array('pg_list_search_fold', 'pg_list_search_bare'),
@@ -129,14 +130,9 @@ foreach (array(
 	'includes/fn/email_campaign_create.php' => array('pg_email_campaign_find_recipients', 'pg_email_campaign_pick_recipients'),
 	'includes/workspace/changes.php' => array('ws_change_contact_address_kept'),
 	'includes/workspace/contact_opt_in_undo.php' => array('ws_contact_opt_in_set_sql', 'ws_contact_opt_in_others_back'),
-) as $pg_unasked_file => $pg_unasked_names) {
-	$pg_unasked_source = str_replace("\r", '', (string) file_get_contents(PG_FUNCTIONS_DIR . '/' . $pg_unasked_file));
-
-	foreach ($pg_unasked_names as $pg_unasked_name) {
-		preg_match('/^function ' . $pg_unasked_name . '\(.*?^}/ms', $pg_unasked_source, $pg_unasked_found);
-		eval(str_replace(array('mysqli_fetch_assoc(', 'mysqli_insert_id(db::$con)'), array('fetch(', 'insert_id()'), $pg_unasked_found[0]));
-	}
-}
+), '', function ($code) {
+	return str_replace(array('mysqli_fetch_assoc(', 'mysqli_insert_id(db::$con)'), array('fetch(', 'insert_id()'), $code);
+});
 
 require(PG_FUNCTIONS_DIR . '/includes/import/shopify.php');
 require(PG_FUNCTIONS_DIR . '/includes/import/squarespace.php');

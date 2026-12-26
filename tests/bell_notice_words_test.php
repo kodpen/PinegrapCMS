@@ -19,7 +19,7 @@ if (!defined('PG_TEST_RUNNER')) {
 }
 
 require_once(__DIR__ . '/helpers/php_run.php');
-require_once(__DIR__ . '/helpers/source_reader.php');
+require_once(__DIR__ . '/helpers/function_text.php');
 
 /**
  * Runs $scenario over the product's own tags and lines, in a process of its
@@ -36,28 +36,6 @@ function bell_notice_words_run($scenario)
 {
 	if (!class_exists('PDO') || !in_array('sqlite', PDO::getAvailableDrivers(), true)) {
 		return null;
-	}
-
-	$sources = '';
-
-	foreach (array(
-		'scheduled'     => array('ws_scheduled_notice', 'ws_scheduled_notify', 'ws_scheduled_people'),
-		'notify'        => array('ws_inbox_place', 'ws_inbox_describe', 'ws_inbox_row', 'ws_bell_reader', 'ws_bell_viewer', 'ws_bell_lines_ahead', 'ws_bell_describe'),
-		'messages'      => array('ws_message'),
-		'tasks'         => array('ws_task', 'ws_task_assignees_map'),
-		'voice'         => array('ws_voice_excerpt', 'ws_voice_excerpt_text', 'ws_voice_transcript_clean'),
-		'approvals'     => array('ws_approval_scheduled', 'ws_approval_inbox_describe'),
-		'mcp_agent'     => array('ws_mcp_agent_inbox_describe'),
-		'steps'         => array('ws_step_change_asked_whole', 'ws_step_change_asked_box', 'ws_step_change_asked_read'),
-		'personal_plans' => array('ws_personal_plan_inbox_describe', 'ws_personal_plan_app_words'),
-		'api_inbox'     => array('ws_api_inbox_present', 'ws_api_inbox_place', 'ws_api_inbox_url'),
-	) as $file => $names) {
-		$source = pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/workspace/' . $file . '.php');
-
-		foreach ($names as $name) {
-			pg_assert_same(1, preg_match('/^function &?' . $name . '\(.*?^\}/ms', $source, $match), $name . ' is in ' . $file . '.php');
-			$sources .= ($match[0] ?? '') . "\n";
-		}
 	}
 
 	$world = <<<'PHP'
@@ -111,7 +89,6 @@ function ws_people($ids) { $out = array(); foreach ((array) $ids as $id) { $out[
 function api_current_app() { return isset($GLOBALS['app']) ? array('id' => 9) : null; }
 function api_current_scopes() { return $GLOBALS['app']; }
 foreach (array('access', 'frame', 'refs', 'render', 'rows_ahead', 'customer', 'channel_icons', 'change_names', 'change_scopes') as $file) { require_once($pg_dir . '/includes/workspace/' . $file . '.php'); }
-eval(preg_match('/^function ws_ai_type_scope\(.*?^\}/ms', file_get_contents($pg_dir . '/includes/workspace/ai.php'), $code) ? $code[0] : '');
 $pdo->exec("CREATE TABLE orders (id INTEGER PRIMARY KEY, order_number INT, status TEXT DEFAULT 'complete', total INT DEFAULT 100, billing_first_name TEXT DEFAULT 'Secret', billing_last_name TEXT DEFAULT '', billing_company TEXT DEFAULT '', billing_country TEXT DEFAULT '');
 CREATE TABLE contacts (id INTEGER PRIMARY KEY, first_name TEXT DEFAULT 'Secret', last_name TEXT DEFAULT 'Ada', company TEXT DEFAULT '', email_address TEXT DEFAULT '', mobile_phone TEXT DEFAULT '', business_phone TEXT DEFAULT '', home_phone TEXT DEFAULT '');
 CREATE TABLE forms (id INTEGER PRIMARY KEY, page_id INT DEFAULT 1, user_id INT DEFAULT 0, reference_code TEXT DEFAULT 'SecretRef', submitted_timestamp INT DEFAULT 5, complete INT DEFAULT 1);
@@ -217,7 +194,21 @@ function bell_says($user, $lines)
 function told($text) { $out = array(); foreach ($GLOBALS['readers'] as $me => $viewer) { $id = line($me, $text); $alone = said($viewer, $id); ws_inbox_rows_ahead($viewer, array($GLOBALS['inbox'][$id]), true); $ahead = said($viewer, $id); ws_rows_ahead_forget(); $out[$me] = ($alone === $ahead) ? $alone : array('alone' => $alone, 'ahead' => $ahead); } return $out; }
 PHP;
 
-	$result = pg_test_php_run($world . "\neval(" . var_export($sources, true) . ");\n" . $scenario);
+	$sources = pg_test_functions_followed(array(
+		'includes/workspace/scheduled.php'     => array('ws_scheduled_notice', 'ws_scheduled_notify', 'ws_scheduled_people'),
+		'includes/workspace/notify.php'        => array('ws_inbox_place', 'ws_inbox_describe', 'ws_inbox_row', 'ws_bell_reader', 'ws_bell_viewer', 'ws_bell_lines_ahead', 'ws_bell_describe'),
+		'includes/workspace/messages.php'      => array('ws_message'),
+		'includes/workspace/tasks.php'         => array('ws_task', 'ws_task_assignees_map'),
+		'includes/workspace/voice.php'         => array('ws_voice_excerpt', 'ws_voice_excerpt_text', 'ws_voice_transcript_clean'),
+		'includes/workspace/approvals.php'     => array('ws_approval_scheduled', 'ws_approval_inbox_describe'),
+		'includes/workspace/mcp_agent.php'     => array('ws_mcp_agent_inbox_describe'),
+		'includes/workspace/steps.php'         => array('ws_step_change_asked_whole', 'ws_step_change_asked_box', 'ws_step_change_asked_read'),
+		'includes/workspace/personal_plans.php' => array('ws_personal_plan_inbox_describe', 'ws_personal_plan_app_words'),
+		'includes/workspace/ai.php'            => array('ws_ai_type_scope'),
+		'includes/workspace/api_inbox.php'     => array('ws_api_inbox_present', 'ws_api_inbox_place', 'ws_api_inbox_url'),
+	), $world . $scenario);
+
+	$result = pg_test_php_run($world . "\neval(" . var_export(implode("\n", $sources), true) . ");\n" . $scenario);
 
 	if (is_array($result) && isset($result['error'])) {
 		pg_assert_same('', $result['error'], 'the scenario ran');

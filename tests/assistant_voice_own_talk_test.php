@@ -24,6 +24,7 @@ require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_tool_files.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/voice_talk.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/designer_ai.php');
 require_once(__DIR__ . '/helpers/source_reader.php');
+require_once(__DIR__ . '/helpers/function_text.php');
 
 /**
  * The rule and its two readers, copied under the prefix avt_ with the site,
@@ -36,7 +37,6 @@ function assistant_voice_load()
 		return;
 	}
 
-	$copied = array('ws_voice_message_place', 'ws_voice_message_offered', 'ws_voice_message_place_text', 'ws_voice_message_told', 'ws_voice_message_check', 'ws_voice_message_send', 'ws_voice_talk_send');
 	$answers = array(
 		'ws_voice_speech_ready'    => 'return $GLOBALS["avt"]["ready"];',
 		'ws_voice_speech_missing'  => 'return $GLOBALS["avt"]["ready"] ? array() : array("off");',
@@ -52,17 +52,16 @@ function assistant_voice_load()
 		'ws_talk_work_file'        => 'return $GLOBALS["avt"]["work"];',
 		'ws_talk_work_file_change' => '$change = func_get_arg(1); $GLOBALS["avt"]["work"] = $change($GLOBALS["avt"]["work"]); return true;',
 	);
+	$copied = pg_test_functions_followed(array('ws_voice_message_place', 'ws_voice_message_offered', 'ws_voice_message_place_text', 'ws_voice_message_told', 'ws_voice_message_check', 'ws_voice_message_send', 'ws_voice_talk_send'), array_keys($answers));
 	$code = '';
 
 	foreach ($answers as $name => $body) {
 		$code .= 'function avt_' . $name . '() { ' . $body . " }\n";
 	}
 
-	foreach ($copied as $name) {
-		$code .= pg_test_function_source($name) . "\n";
-	}
+	$code .= implode("\n", $copied);
 
-	eval(preg_replace('/(?<![A-Za-z0-9_\'"$>])(' . implode('|', array_merge($copied, array_keys($answers))) . ')\(/', 'avt_$1(', $code));
+	eval(preg_replace('/(?<![A-Za-z0-9_\'"$>])(' . implode('|', array_merge(array_keys($copied), array_keys($answers))) . ')\(/', 'avt_$1(', $code));
 }
 
 /**

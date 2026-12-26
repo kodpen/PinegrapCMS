@@ -25,6 +25,7 @@ require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_reading.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_making.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assistant_windows.php');
 require_once(__DIR__ . '/helpers/source_reader.php');
+require_once(__DIR__ . '/helpers/function_text.php');
 
 /**
  * The gate and the reading's run, copied under the prefix wart_ with the
@@ -37,7 +38,6 @@ function workspace_assist_reading_load()
 		return;
 	}
 
-	$copied = array('ws_assist_gate', 'ws_assist_reading_run', 'ws_assist_reading_kinds', 'ws_assist_reading_log', 'ws_assist_reading_tools');
 	$reader = 'return $GLOBALS["wart"]["open"] ? array("text" => "read") : array("error" => "There is no such thing.");';
 	$answers = array(
 		'ws_ai_viewer'            => '$GLOBALS["wart"]["asked"][] = (int) func_get_arg(0); return $GLOBALS["wart"]["person"];',
@@ -67,17 +67,16 @@ function workspace_assist_reading_load()
 		$answers[$name] = '$GLOBALS["wart"]["readers"][] = "' . $name . '"; ' . $reader;
 	}
 
+	$copied = pg_test_functions_followed(array('ws_assist_gate', 'ws_assist_reading_run', 'ws_assist_reading_kinds', 'ws_assist_reading_log', 'ws_assist_reading_tools'), array_keys($answers));
 	$code = '';
 
 	foreach ($answers as $name => $body) {
 		$code .= 'function wart_' . $name . '() { ' . $body . " }\n";
 	}
 
-	foreach ($copied as $name) {
-		$code .= pg_test_function_source($name) . "\n";
-	}
+	$code .= implode("\n", $copied);
 
-	$names = array_merge($copied, array_keys($answers));
+	$names = array_merge(array_keys($copied), array_keys($answers));
 	eval(preg_replace('/(?<![A-Za-z0-9_\'"$>])(' . implode('|', $names) . ')\(/', 'wart_$1(', $code));
 }
 

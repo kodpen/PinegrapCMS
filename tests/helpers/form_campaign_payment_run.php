@@ -93,18 +93,13 @@ function create_auto_email_campaigns($properties)
 }
 
 // The product's own functions; its count of changed rows reads this database.
-function cp_load($file, $names)
-{
-	$source = str_replace("\r", '', (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/' . $file));
-
-	foreach ($names as $name) {
-		preg_match('/^function ' . $name . '\(.*?^}/ms', $source, $found);
-		eval(preg_replace(array('/require_once\([^;]+;/', '/mysqli_affected_rows\(db::\$con\)/'), array('', 'cp_affected()'), $found[0]));
-	}
-}
-
-cp_load('ecommerce.php', array('pg_order_payment_settled_sql'));
-cp_load('form_payments.php', array('pg_form_payment_ready', 'pg_form_payment_mark_paid_query', 'pg_form_payment_mark_paid', 'pg_form_paid_event_payload', 'pg_form_payment_campaigns'));
+require_once(__DIR__ . '/function_text.php');
+pg_test_functions_define(array(
+	'includes/fn/ecommerce.php' => array('pg_order_payment_settled_sql'),
+	'includes/fn/form_payments.php' => array('pg_form_payment_ready', 'pg_form_payment_mark_paid_query', 'pg_form_payment_mark_paid', 'pg_form_paid_event_payload', 'pg_form_payment_campaigns'),
+), '', function ($code) {
+	return preg_replace(array('/require_once\([^;]+;/', '/mysqli_affected_rows\(db::\$con\)/'), array('', 'cp_affected()'), $code);
+});
 
 foreach ($pg_cp['steps'] as $pg_cp_step) {
 	if ($pg_cp_step !== '') {

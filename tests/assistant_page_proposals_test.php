@@ -26,7 +26,7 @@ require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/designer_ai.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/designer_ai_reach.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/designer_ai_calls.php');
-require_once(__DIR__ . '/helpers/source_reader.php');
+require_once(__DIR__ . '/helpers/function_text.php');
 
 ws_ai_cards_load();
 
@@ -74,19 +74,17 @@ function assistant_page_proposals_load()
 		'db_items'                  => '$GLOBALS["app"]["sql"][] = func_get_arg(0); return $GLOBALS["app"]["rows"];',
 		'mysqli_affected_rows'      => 'return 1;',
 	);
-	$copied = array('ws_ai_page_place_refusal', 'ws_ai_page_propose_refusal', 'ws_ai_pages_unplaced', 'ws_ai_pages_place', 'ws_ai_pages_drop', 'ws_ai_task_answer',
-		'ws_ai_task_talk_post', 'ws_ai_task_page_line', 'ws_ai_note_line_words', 'ws_ai_note_answer', 'ws_claude_page_place_told', 'pg_design_ai_tools_allowed', 'pg_design_ai_linked_request', 'pg_design_ai_left_in_channel', 'pg_design_ai_words_open', 'pg_design_ai_talk_decide', 'pg_design_ai_talk_cards', 'pg_design_ai_answer_cards');
+	$copied = pg_test_functions_followed(array('ws_ai_page_place_refusal', 'ws_ai_page_propose_refusal', 'ws_ai_pages_unplaced', 'ws_ai_pages_place', 'ws_ai_pages_drop', 'ws_ai_task_answer',
+		'ws_ai_task_talk_post', 'ws_ai_task_page_line', 'ws_ai_note_line_words', 'ws_ai_note_answer', 'ws_claude_page_place_told', 'pg_design_ai_tools_allowed', 'pg_design_ai_linked_request', 'pg_design_ai_left_in_channel', 'pg_design_ai_words_open', 'pg_design_ai_talk_decide', 'pg_design_ai_talk_cards', 'pg_design_ai_answer_cards'), array_keys($answers));
 	$code = '';
 
 	foreach ($answers as $name => $body) {
 		$code .= 'function app_' . $name . '() { ' . $body . " }\n";
 	}
 
-	foreach ($copied as $name) {
-		$code .= pg_test_function_source($name) . "\n";
-	}
+	$code .= implode("\n", $copied);
 
-	$code = preg_replace('/(?<![A-Za-z0-9_\'"$>])(' . implode('|', array_merge($copied, array_keys($answers))) . ')\(/', 'app_$1(', $code);
+	$code = preg_replace('/(?<![A-Za-z0-9_\'"$>])(' . implode('|', array_merge(array_keys($copied), array_keys($answers))) . ')\(/', 'app_$1(', $code);
 	eval(str_replace('db::$con', 'null', $code));
 }
 

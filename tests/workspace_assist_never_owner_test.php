@@ -19,6 +19,7 @@ if (!defined('PG_TEST_RUNNER')) {
 
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bootstrap.php');
 require_once(__DIR__ . '/helpers/source_reader.php');
+require_once(__DIR__ . '/helpers/function_text.php');
 
 // Every kind a site can have (tests/helpers/change_kinds_all.php), read in a
 // process of its own: its probes answer for the whole run.
@@ -70,13 +71,7 @@ function workspace_assist_never_owner_test_job()
 		return;
 	}
 
-	$code = '';
-
-	foreach (array('ws_assist_gate', 'ws_assist_never_type', 'ws_assist_never_has', 'ws_assist_tool_run', 'ws_assist_api_changes_propose', 'ws_assist_mcp_store', 'ws_assist_apply_at_once') as $function) {
-		$code .= pg_test_function_source($function) . "\n";
-	}
-
-	eval('namespace PgTestNeverJob;
+	$own = '
 		class S { public static $kinds = array(), $never = array(), $job = array(), $kept = array(), $applied = array(); }
 		class Refused extends \\Exception {}
 
@@ -114,7 +109,10 @@ function workspace_assist_never_owner_test_job()
 		function db_value($sql) { return (strpos($sql, "GET_LOCK") !== false) ? 1 : 0; }
 		function db_item($sql) { return null; }
 		function db_items($sql) { return array(S::$job["change"]); }
-		' . $code);
+	';
+	$code = implode("\n", pg_test_functions_followed(array('ws_assist_gate', 'ws_assist_never_type', 'ws_assist_never_has', 'ws_assist_tool_run', 'ws_assist_api_changes_propose', 'ws_assist_mcp_store', 'ws_assist_apply_at_once'), $own));
+
+	eval('namespace PgTestNeverJob;' . $own . $code);
 }
 
 // One change sent through a job by each of its doors.
@@ -186,7 +184,7 @@ function test_workspace_assist_never_owner_every_kind_through_a_job()
 function test_workspace_assist_never_owner_gate()
 {
 	if (!function_exists('PgTestNeverOwner\\ws_assist_gate')) {
-		eval('namespace PgTestNeverOwner;
+		$own = '
 			class S { public static $never = array(); }
 			function ws_ai_viewer($id) { return array("id" => 1, "role" => 0); }
 			function ws_ai_readable_types($actor) { return array("page" => "Pages"); }
@@ -195,7 +193,9 @@ function test_workspace_assist_never_owner_gate()
 			function ws_assist_scope_reaches() { return true; }
 			function ws_assist_job_settings($job) { return \\ws_step_assist_normalize(json_decode($job["config"], true)); }
 			function ws_assist_site_settings() { return \\ws_assist_site_normalize(array("tier3" => true, "never" => S::$never)); }
-			' . pg_test_function_source('ws_assist_gate'));
+		';
+
+		eval('namespace PgTestNeverOwner;' . $own . implode("\n", pg_test_functions_followed(array('ws_assist_gate'), $own)));
 	}
 
 	$gate = 'PgTestNeverOwner\\ws_assist_gate';

@@ -56,48 +56,19 @@ function db_value($sql)
 	return (strpos($sql, 'CHARACTER_MAXIMUM_LENGTH') !== false) ? '32' : '';
 }
 
-// Loads named functions of a source file, so that the rest of it, with its
-// own needs, stays out.
-function store_country_tax_boxes_load($file, $names)
-{
-	$tokens = token_get_all((string) file_get_contents(PG_FUNCTIONS_DIR . '/' . $file));
-	$code = '';
-	$depth = 0;
-	$taking = false;
-
-	foreach ($tokens as $index => $token) {
-		$text = is_array($token) ? $token[1] : $token;
-
-		if (!$taking && is_array($token) && ($token[0] === T_FUNCTION) && is_array($tokens[$index + 2] ?? null) && in_array($tokens[$index + 2][1], $names, true)) {
-			$taking = true;
-			$depth = 0;
-		}
-
-		if (!$taking) {
-			continue;
-		}
-
-		$code .= $text;
-
-		if (($text === '{') || ($text === '${')) {
-			$depth++;
-		} elseif (($text === '}') && (--$depth === 0)) {
-			$taking = false;
-			$code .= "\n";
-		}
-	}
-
-	eval($code);
-}
-
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/vat_check.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/vat_checkout.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/country_words.php');
-store_country_tax_boxes_load('includes/fn/shipping.php', array('pg_address_default_country'));
-store_country_tax_boxes_load('includes/fn/ecommerce.php', array('pg_erp_store_country', 'pg_carrier_number_width', 'pg_carrier_number_max', 'pg_carrier_number_clean', 'pg_carrier_number_refusal', 'pg_carrier_number_field'));
-store_country_tax_boxes_load('includes/fn/sms_messages.php', array('pg_sms_marketing_settings_fields'));
-store_country_tax_boxes_load('includes/fn/sms.php', array('pg_sms_marketing_identity_missing'));
-store_country_tax_boxes_load('includes/fn/shipping_methods.php', array('pg_shipping_method_services', 'pg_shipping_method_has_realtime_rate'));
+// The named functions, so that the rest of the files, with their own needs,
+// stays out.
+require_once(__DIR__ . '/function_text.php');
+pg_test_functions_define(array(
+	'includes/fn/shipping.php' => array('pg_address_default_country'),
+	'includes/fn/ecommerce.php' => array('pg_erp_store_country', 'pg_carrier_number_width', 'pg_carrier_number_max', 'pg_carrier_number_clean', 'pg_carrier_number_refusal', 'pg_carrier_number_field'),
+	'includes/fn/sms_messages.php' => array('pg_sms_marketing_settings_fields'),
+	'includes/fn/sms.php' => array('pg_sms_marketing_identity_missing'),
+	'includes/fn/shipping_methods.php' => array('pg_shipping_method_services', 'pg_shipping_method_has_realtime_rate'),
+));
 require_once(PG_FUNCTIONS_DIR . '/includes/api/resources/store.php');
 
 $out = array('carrier' => array(), 'box' => pg_country_words_editor_config()['tax_number'], 'field' => pg_carrier_number_field(''), 'missing' => pg_sms_marketing_identity_missing());

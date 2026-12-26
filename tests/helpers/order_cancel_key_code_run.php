@@ -67,22 +67,14 @@ function db_items($sql) { return db_q(plain($sql))->fetchAll(\PDO::FETCH_ASSOC);
 function db_item($sql) { return db_q(plain($sql))->fetch(\PDO::FETCH_ASSOC) ?: null; }
 function db_value($sql) { $value = db_q(plain($sql))->fetchColumn(); return ($value === false) ? '' : $value; }
 
-$take = function ($file, array $names = array()) {
-	$source = str_replace("\r\n", "\n", (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/' . $file));
-	$code = $names ? '' : preg_replace('/^<\?php/', '', $source);
-
-	foreach ($names as $name) {
-		$start = strpos($source, "\nfunction " . $name . '(');
-		$code .= substr($source, $start, strpos($source, "\n}\n", $start) + 3 - $start);
-	}
-
-	eval('namespace PgOrderCancelKeyCode; ' . preg_replace('/^\s*require_once.*$/m', '', $code));
-};
-
-$take('order_offer_code.php');
-$take('order_key_code.php');
-$take('ecommerce.php', array('pg_offer_code_key', 'pg_offer_codes_same', 'pg_order_used_offers'));
-$take('order_completion.php', array('pg_order_key_code', 'pg_order_complete_key_code'));
+// The named functions of a file, or all of them, without its includes.
+require_once(__DIR__ . '/function_text.php');
+\pg_test_functions_define(array(
+	'includes/fn/order_offer_code.php' => array_keys(\pg_test_functions_of_file('includes/fn/order_offer_code.php')),
+	'includes/fn/order_key_code.php' => array_keys(\pg_test_functions_of_file('includes/fn/order_key_code.php')),
+	'includes/fn/ecommerce.php' => array('pg_offer_code_key', 'pg_offer_codes_same', 'pg_order_used_offers'),
+	'includes/fn/order_completion.php' => array('pg_order_key_code', 'pg_order_complete_key_code'),
+), 'PgOrderCancelKeyCode', function ($code) { return preg_replace('/^\s*require_once.*$/m', '', $code); });
 
 db::$con = new \PDO('sqlite::memory:');
 db::$con->setAttribute(\PDO::ATTR_ERRMODE, \PDO::ERRMODE_EXCEPTION);

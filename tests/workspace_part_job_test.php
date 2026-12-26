@@ -21,6 +21,7 @@ if (!defined('PG_TEST_RUNNER')) {
 
 require_once(__DIR__ . '/helpers/php_run.php');
 require_once(__DIR__ . '/helpers/source_reader.php');
+require_once(__DIR__ . '/helpers/function_text.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/parts.php');
 
 // The source of one part of job.php, from its pg_job_part() to the next.
@@ -112,13 +113,6 @@ function test_workspace_part_job_looks_with_a_row_due_and_with_none()
 		return;
 	}
 
-	$source = '';
-
-	foreach (array('ws_agent_wakes_due_where', 'ws_agent_waiting_where', 'ws_mail_send_orphans_from', 'ws_mail_later_due_where', 'ws_scheduled_due_where', 'ws_scheduled_queue_due_where',
-		'ws_agent_wakes_due', 'ws_agent_waiting_due', 'ws_mail_send_orphans_due', 'ws_mail_later_due', 'ws_scheduled_due', 'ws_ref_backfill_cursor', 'ws_ref_sources_backfill_due') as $function) {
-		$source .= pg_test_function_source($function) . "\n";
-	}
-
 	$agent = "INSERT INTO ws_agents (kind, status, wake_next_at) VALUES ";
 	$item = "INSERT INTO ws_mail_items (created_at, direction, send_state, outbox_id, send_at) VALUES ";
 	$action = "INSERT INTO ws_scheduled_actions (status, next_run_at, running_at) VALUES ";
@@ -147,7 +141,7 @@ function test_workspace_part_job_looks_with_a_row_due_and_with_none()
 		'ws_scheduled_due, a queued start' => array(array($start . "('taken', NOW - 60)"), $start . "('waiting', NOW - 60)"),
 	);
 
-	$result = pg_test_php_run('
+	$own = '
 		define("WS_MAIL_LATER_STATE", "later"); define("WS_MAIL_SEND_ORPHAN_DAYS", 6); define("WS_SCHEDULED_LOCK", 900);
 		function db_value($sql) { $row = $GLOBALS["pdo"]->query($sql)->fetch(PDO::FETCH_NUM); return $row ? $row[0] : null; }
 		function pg_schema_has($table, $column = null) { return true; }
@@ -155,10 +149,19 @@ function test_workspace_part_job_looks_with_a_row_due_and_with_none()
 		function ws_scheduled_running_only() { return ""; }
 		function ws_scheduled_creator_enabled_only() { return ""; }
 		function ws_scheduled_queue_running_only() { return ""; }
-		foreach (array("ws_enabled", "ws_agents_ready", "ws_mail_send_ready", "pg_mail_queue_ready", "ws_mail_later_ready", "ws_scheduled_ready", "ws_scheduled_chains_ready", "ws_ref_sources_ready") as $ready) {
-			eval("function " . $ready . "() { return true; }");
-		}
-		' . $source . '
+		function ws_enabled() { return true; }
+		function ws_agents_ready() { return true; }
+		function ws_mail_send_ready() { return true; }
+		function pg_mail_queue_ready() { return true; }
+		function ws_mail_later_ready() { return true; }
+		function ws_scheduled_ready() { return true; }
+		function ws_scheduled_chains_ready() { return true; }
+		function ws_ref_sources_ready() { return true; }
+	';
+	$source = implode("\n", pg_test_functions_followed(array('ws_agent_wakes_due_where', 'ws_agent_waiting_where', 'ws_mail_send_orphans_from', 'ws_mail_later_due_where', 'ws_scheduled_due_where', 'ws_scheduled_queue_due_where',
+		'ws_agent_wakes_due', 'ws_agent_waiting_due', 'ws_mail_send_orphans_due', 'ws_mail_later_due', 'ws_scheduled_due', 'ws_ref_backfill_cursor', 'ws_ref_sources_backfill_due'), $own));
+
+	$result = pg_test_php_run($own . $source . '
 		$answers = array();
 		$now = time();
 		foreach (' . var_export($cases, true) . ' as $name => $case) {

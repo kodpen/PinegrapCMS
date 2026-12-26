@@ -148,14 +148,11 @@ function ws_scheduled_execute($id, $by_hand = false, $context = array())
 	return ($status === 'done') ? 'ran' : $status;
 }
 
-foreach (array('scheduled' => array('ws_scheduled_do_or_ask', 'ws_scheduled_completes_form', 'ws_scheduled_completes_any', 'ws_scheduled_waits'), 'steps' => array('ws_step_change_asked_words')) as $ask_file => $ask_functions) {
-	$ask_source = str_replace("\r\n", "\n", (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/' . $ask_file . '.php'));
-
-	foreach ($ask_functions as $ask_function) {
-		preg_match('/^function ' . $ask_function . '\(.*?^}$/ms', $ask_source, $ask_code);
-		eval($ask_code[0]);
-	}
-}
+require_once(__DIR__ . '/function_text.php');
+pg_test_functions_define(array(
+	'includes/workspace/scheduled.php' => array('ws_scheduled_do_or_ask', 'ws_scheduled_completes_form', 'ws_scheduled_completes_any', 'ws_scheduled_waits'),
+	'includes/workspace/steps.php' => array('ws_step_change_asked_words'),
+));
 
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/scheduled_ask.php');
 $ask_waits = array();

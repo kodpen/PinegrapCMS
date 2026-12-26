@@ -155,6 +155,28 @@ function test_check_pr_growth_warnings()
 	pg_assert_same(array(), check_pr_growth_warnings(array(), $listed, 50));
 }
 
+// A new test that cuts functions out by names it goes through warns; one that
+// follows the calls, one that runs no copy and another kind of file do not.
+function test_check_pr_copied_function_warnings()
+{
+	$by_expression = 'foreach ($names as $name) { preg_match(\'/^function \' . $name . \'\(.*?^}/ms\', $source, $found); eval($found[0]); }';
+	$warnings = check_pr_copied_function_warnings(array(
+		'tests/a_test.php' => $by_expression,
+		'tests/b_test.php' => 'foreach ($names as $name) { $code .= pg_test_function_source($name); } eval($code);',
+		'tests/helpers/c_run.php' => '$start = strpos($source, "\nfunction " . $name . "("); eval(substr($source, $start));',
+		'tests/d_test.php' => 'eval(implode("\n", pg_test_functions_followed(array("a.php" => $names), $own)));',
+		'tests/e_test.php' => 'pg_assert_contains("x", pg_test_function_source($name));',
+		'tests/f_test.php' => 'eval("class Stand_in {}"); $text = pg_test_function_source(\'one\');',
+		'tests/g.txt' => $by_expression,
+	));
+
+	pg_assert_same(3, count($warnings));
+
+	foreach (array('tests/a_test.php ', 'tests/b_test.php ', 'tests/helpers/c_run.php ') as $at => $path) {
+		pg_assert_same(0, strpos($warnings[$at], $path));
+	}
+}
+
 // Every listed file exists, so a rename does not silently drop it from the
 // check.
 function test_check_pr_no_growth_files_exist()

@@ -19,7 +19,7 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
-require_once(__DIR__ . '/helpers/source_reader.php');
+require_once(__DIR__ . '/helpers/function_text.php');
 
 // Runs $script over the sources of $functions, with the accounts $disabled
 // disabled. The script echoes JSON; null when PHP cannot be started again.
@@ -43,11 +43,7 @@ function ws_change_viewer_for_id($id) { return ((int) $id > 0) ? ws_viewer(array
 function pg_user_id_is_disabled($id) { return in_array((int) $id, $GLOBALS['disabled'], true); }
 PHP;
 
-	$sources = '';
-
-	foreach ($functions as $function) {
-		$sources .= pg_test_function_source($function) . "\n";
-	}
+	$sources = implode("\n", pg_test_functions_followed($functions, $setup . $script));
 
 	file_put_contents($file, '<?php' . "\n" . $setup . "\n"
 		. '$GLOBALS[\'disabled\'] = ' . var_export($disabled, true) . ";\n"
