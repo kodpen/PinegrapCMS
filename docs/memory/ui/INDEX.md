@@ -1157,6 +1157,7 @@
 - product-group-ease-round.md: Ease round ER6 of Create and Edit Product Group: "Products to Include" searched by name, All / Chosen, the chosen products as tags; what stopped the job, what was left
 - product-group-screen-hunt.md: Bug hunt of the Product group screen (#17257): a long ID widening the products table, Edit's refused name not marked, Create's notice running markup; what read clean, what was left
 - product-group-shared-form.md: The product group create and edit screens share includes/forms/product_group_form.php: what it holds, what stays in the screens
+- product-list-large-shop.md: The Products list on a shop with a million orders or 50,000 products: visits behind Impact read for the batch, one read for the filter counts, figures, indexes that would help
 - product-list-no-zone.md: Products list: the No zone pill on a shippable product whose allowed zones match no address, the view "Shippable Without a Zone", the one sentence of a store with no shipping zone that has a country [decision: here]
 - product-list-paging.md: The products list (view_products.php): views and their columns, the list table driver source, quick edit columns, bulk actions, search, barcode button, export
 - product-list-stock-views.md: Products list stock views: Inventory Quantity on out of stock, the "Running low" view and its threshold, "Add stock" opening them with quick edit on (?quick=1) [decision: decisions-made-product-384.md]
@@ -1322,6 +1323,7 @@
 - settings-modal-overview.md: Start file for the settings-modal-* files: Site Settings dialog (gear button, list, Search settings, pane, card drawer, Unsaved Changes), decisions, which file holds what, adding a card
 - settings-modal-save-place.md: After a save the Site Settings dialog keeps the form's scroll and each tab's open row, opens the drawer the save came from again and says "saved" in one toast; when the drawer stays shut (#9751) [decision: decisions-made-panel-9.md]
 - settings-modal-search.md: The Site Settings dialog's search box (index, system tools, ranking, Turkish keywords keeping English terms) and how a text names a card's place [decision: decisions-made-product-14.md]
+- settings-number-typed-fast.md: Settings page and dialog guard: what is typed into a masked box and left at once (Tab, a press elsewhere, Enter) is kept whole; whose a change is gets settled before the hand moves on (#20973)
 - settings-organization-card.md: Site Settings General › Organization card: which fields it gathered from where, who saves them, the two support e-mail fields, the ERP Settings pointer. [decision: decisions-made-product-11.md]
 - settings-pane-cost.md: What a settings_pane.php request costs (PR #17298): the Maintenance scan Tools row after the pane on a stale status cache, api.php maintenance_tools_row, the figures left
 - settings-pane-later-parts.md: Assistants and agents pane made light: an agent drawer's Requests read when it opens (settings_pane.php?part=), provider keys read once; figures before and after, what is left [decision: here]
