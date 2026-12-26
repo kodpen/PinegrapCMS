@@ -7456,17 +7456,18 @@ function upgrade_2026_11_0_ws_mail_draft_files() {
 
 // E-mail campaign profiles turned into flows (includes/fn/campaign_profile_switch.php).
 // No schema: the step only marks the conversion due, with the highest profile
-// id of this moment, in a file of data/ named after the database. The general
-// job converts chain by chain within its time budget (publishing a flow needs
-// the Workspace's flow code, which the upgrade request does not load) and
-// keeps the report there for the E-mail Campaign Profiles screen. The mark is
-// written once: with the file there, or a flow already carrying a profile, a
-// second run of the steps opens no second conversion.
+// id of this moment, in config_text. The general job converts chain by chain
+// within its time budget (publishing a flow needs the Workspace's flow code,
+// which the upgrade request does not load) and keeps the report there for the
+// E-mail Campaign Profiles screen. The mark is written once, and goes into the
+// dump with the profiles: a second run of the steps opens no second
+// conversion, a database restored from before the update is marked again. The
+// file earlier betas kept the mark in counts only where the flows are there.
 function upgrade_2026_11_0_campaign_profile_flows() {
 
-	if (!install_table_exists('email_campaign_profiles') || !install_table_exists('ws_flows')) {
+	if (!install_table_exists('email_campaign_profiles') || !install_table_exists('ws_flows') || !install_table_exists('config_text')) {
 
-		install_skipped('email_campaign_profiles or ws_flows does not exist, skipped');
+		install_skipped('email_campaign_profiles, ws_flows or config_text does not exist, skipped');
 
 		return;
 
@@ -7474,13 +7475,12 @@ function upgrade_2026_11_0_campaign_profile_flows() {
 
 	require_once(PG_FUNCTIONS_DIR . '/includes/fn/campaign_profile_switch.php');
 
+	// config_text may have been made by this very run.
+	pg_schema_forget('config_text');
+
 	$mark = pg_profile_flow_switch_mark(time());
 
-	if ($mark['error'] !== '') {
-
-		install_note(lang('E-mail campaign profiles: they keep sending as profiles, because the data folder cannot be written; make it writable and run the upgrade steps again to turn them into flows.'));
-
-	} elseif ($mark['marked']) {
+	if ($mark['marked']) {
 
 		install_note(lang(array('string' => 'E-mail campaign profiles: the general job turns the {var:1} profiles into flows over its next runs; the report is on the E-mail Campaign Profiles screen.', 'vars' => (int) $mark['profiles'])));
 
