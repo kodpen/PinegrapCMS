@@ -1014,7 +1014,8 @@ function pg_privacy_erase_run(array $scope, $apply, $only = null)
  *                requests (the open ones that hold the erasure), links (see
  *                pg_privacy_erase_live_links()), erp_audit_left (the ERP
  *                audit trail lines that keep a shared address), names_left
- *                (pg_privacy_names_left()), scope (what it was read with),
+ *                (pg_privacy_names_left()), ws_places (the Workspace places
+ *                that tag the contact, pg_privacy_ws_places()), scope (what it was read with),
  *                gifts (pg_privacy_gifts(); with refused in it nothing was
  *                erased)
  */
@@ -1122,6 +1123,8 @@ function pg_privacy_erase(array $input, array $operator, $apply = false, $let_th
     $scope = pg_privacy_flow_scope($scope);
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/privacy_webhook_queue.php');
     $scope = pg_privacy_webhook_scope($scope);
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/privacy_ws_records.php');
+    $scope = pg_privacy_ws_scope($scope, (int) ($operator['id'] ?? 0));
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/privacy_public_addresses.php');
     // These lists too: a flow run that was emptied names nobody any more.
     $scope = pg_privacy_erase_scope_kept($scope, $work);
@@ -1130,6 +1133,8 @@ function pg_privacy_erase(array $input, array $operator, $apply = false, $let_th
     $result['erp_audit_left'] = $trail['left'];
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/privacy_names_left.php');
     $result['names_left'] = pg_privacy_erase_names_left($work->names_left, pg_privacy_names_left($scope));
+    // Asked while the contact is there: the tags name it by its number.
+    $result['ws_places'] = pg_privacy_ws_places($scope, (int) ($operator['id'] ?? 0));
     // Other people's orders that went to them; a tick that is none of these
     // stops the erasure before anything is written.
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/privacy_gift_recipients.php');
@@ -1181,7 +1186,7 @@ function pg_privacy_erase(array $input, array $operator, $apply = false, $let_th
         db_q("START TRANSACTION");
 
         if ($result['tables'] || !($work->whole ? $closing : $told)) {
-            pg_audit('erase', 'person', 0, array(), pg_privacy_erase_audit_entry($scope, $result['tables'], $left, $marks, pg_privacy_names_left_entry($result['names_left']) + pg_privacy_gift_entry($work->gifts)), '');
+            pg_audit('erase', 'person', 0, array(), pg_privacy_erase_audit_entry($scope, $result['tables'], $left, $marks, pg_privacy_names_left_entry($result['names_left']) + pg_privacy_ws_places_entry($result['ws_places']) + pg_privacy_gift_entry($work->gifts)), '');
             $work->gifts = pg_privacy_gift_kept_mark($work->gifts, 'replaced', 'told');
         }
 

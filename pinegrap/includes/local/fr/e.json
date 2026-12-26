@@ -166,6 +166,7 @@
     "E-mails sent: {var:1}": "E-mails envoyés : {var:1}",
     "E-mails sent: {var:1}, failed: {var:2}": "E-mails envoyés : {var:1}, en échec : {var:2}",
     "E-mails that still wait, because their decision was recorded after you opened this page: {var:1}. Look at them and send again.": "E-mails encore en attente, car leur décision a été enregistrée après l’ouverture de cette page : {var:1}. Examinez-les et envoyez de nouveau.",
+    "E-mails that were already sent stay with their recipients.": "Les e-mails déjà envoyés restent chez leurs destinataires.",
     "E-mails the site sent that could not be delivered come back here and are recorded.": "Les e-mails envoyés par le site qui n’ont pas pu être livrés reviennent ici et sont enregistrés.",
     "E-mails to people who reserved that wait to be sent: {var:1}. No scheduled job sends them on this site: run the queue on Communication › Sends.": "E-mails aux personnes ayant réservé en attente d’envoi : {var:1}. Aucune tâche planifiée ne les envoie sur ce site : exécutez la file dans Communication › Envois.",
     "EAN-13 barcode must be exactly 13 digits.": "Le code-barres EAN-13 doit comporter exactement 13 chiffres.",

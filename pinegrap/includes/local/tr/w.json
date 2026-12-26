@@ -1701,6 +1701,7 @@
     "What starts it: a time, another scheduled action, or somebody joining a channel.": "Onu neyin başlattığı: bir zaman, başka bir programlanmış işlem ya da birinin kanala katılması.",
     "What stays as it is": "Neler olduğu gibi kalır",
     "What stays classic": "Klasik kalanlar",
+    "What stays in the Workspace": "Çalışma Alanında kalanlar",
     "What stays with other people's answers, without the person's name, texts and files": "Başkalarının yanıtlarıyla birlikte, kişinin adı, metinleri ve dosyaları olmadan kalanlar",
     "What stops while it is disabled: {var:1}. They go on when it is enabled again.": "Devre dışıyken duracak olanlar: {var:1}. Hesap yeniden etkinleştirildiğinde devam ederler.",
     "What students of the web course build in their first month, and how they put it online.": "Web kursunun öğrencilerinin ilk ayda ne yaptığı ve bunu nasıl yayına aldıkları.",

@@ -18,7 +18,7 @@ description: Can a flow or scheduled action start when an affiliate applies or i
 - None of its own: "Open a task, let me know" fits every start about a record, these two included.
 
 ## What must a new event about a contact not forget?
-- `pg_contact_event_names_contact()` (`includes/fn/contacts.php`): the event's own `id` is a contact's, so a waiting run follows a merge and an erasure finds it (`core/contact-holders-flow-runs.md`).
+- `pg_contact_event_names_contact()` (`includes/fn/contact_merge_move.php`): the event's own `id` is a contact's, so a waiting run follows a merge and an erasure finds it (`core/contact-holders-flow-runs.md`).
 
 Tests: `tests/workspace_affiliate_start_events_test.php`.
 Related: docs/memory/api/api-affiliate-events.md, docs/memory/workspace/workspace-flows-people-content-start-events.md

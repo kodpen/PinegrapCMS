@@ -1,7 +1,7 @@
 ---
 name: contact-holders-flow-runs
 description: A contact merged, erased or deleted while a Workspace flow run waits: the run follows to the contact that stays; an erased person's runs are cancelled and emptied (#19189)
-module: contacts, privacy_flows
+module: contact_merge_move, privacy_flows
 ---
 
 ## What happens to a waiting run when its contact is merged? (#17814)

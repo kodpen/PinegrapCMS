@@ -831,6 +831,7 @@
     "Records and tables": "Kayıtlar ve tablolar",
     "Records are kept in one partition per month. Once all of a month is older than the period, the general job drops it in a moment and its file goes back to the disk; the records of the month the period ends in are removed a chunk at a time.": "Kayıtlar her ay için ayrı bir bölümde tutulur. Bir ayın tamamı saklama süresinden eski olduğunda genel görev o bölümü bir anda kaldırır ve dosyası diske geri döner; sürenin bittiği ayın kayıtları parça parça silinir.",
     "Records are kept in one partition per month. Once all of a month is older than the period, the general job drops it in a moment and its file goes back to the disk; the records of the month the period ends in are removed a chunk at a time. Shrink now rebuilds the table at once.": "Kayıtlar her ay için ayrı bir bölümde tutulur. Bir ayın tamamı saklama süresinden eski olduğunda genel görev o bölümü bir anda kaldırır ve dosyası diske geri döner; sürenin bittiği ayın kayıtları parça parça silinir. «Şimdi küçült» tabloyu hemen yeniden kurar.",
+    "Records assistants worked on in the Workspace": "Çalışma Alanında asistanların üzerinde çalıştığı kayıtlar",
     "Records drawn after the text": "Metnin ardından gösterilen kayıtlar",
     "Records each day's sales and stock for stock planning.": "Stok planlaması için her günün satışlarını ve stoğunu kaydeder.",
     "Records found": "Kayıtlar bulundu",
