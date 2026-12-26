@@ -6529,11 +6529,18 @@ body.toolbar {
 }
 /* The line's menu (a right click, a long press, the menu key, the bar's
    picker): the look's menu, placed where it was asked, the emoji row on
-   top; above the Assistant column, as the Workspace's own menu. */
+   top. It stands in the window the talk sits in (floatHost() in
+   pg_assistant_talk.js); the z-index only lifts it over that window's own
+   parts, as the Workspace's own menu. */
 .pg-assistant-ctx.menu {
   position: fixed;
   z-index: 1095;
   max-width: 19rem;
+}
+/* A longer language's words go on in a second line, inside the box. */
+.pg-assistant-ctx .menu-item {
+  white-space: normal;
+  text-align: start;
 }
 .pg-assistant-ctx-emoji {
   display: flex;
