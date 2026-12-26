@@ -10,5 +10,14 @@ module: form_gives
 
 ## What is the order now?
 - The sign-up's yes first, then the group loop with its announcements. With double opt-in the press does the same (`pg_fs_confirm()`).
+- One join is one mail: a payment recorded twice (`forms.paid_at` guard, `gives_waiting` emptied) or a form sent again announces no second join.
+
+## Whose refusal stands?
+- A form that asked the opt-in question and got no yes writes neither `contacts.opt_in` nor the list's `opt_in` row; the contact joins the group and gets only transactional mails.
+- With a fee, a refusal in `consent_log` newer than the send, on the form's contact or on another contact of the same address (`person_token`), keeps the payment from writing a yes (`pg_form_gives_paid()`).
+- What staff, the Site API or an assistant types in for a customer, and the payer's signed link, write no yes.
+
+## Tests?
+- `tests/double_opt_in_doors_test.php` (the "single opt-in" cases: "joined 6 at 1" is the join with the opt-in the mail reads), `tests/form_gives_paid_test.php`.
 
 Related: docs/memory/core/form-single-opt-in-resubscribe.md, docs/memory/core/double-opt-in-yes-at-confirmation.md, docs/memory/designer/custom-form-fee-gives.md
