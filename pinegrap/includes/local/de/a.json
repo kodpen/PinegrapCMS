@@ -581,6 +581,7 @@
     "A client sent the frames to edit. Set the status on the selection's page and attach the finished files in a message there; it reaches the client by e-mail.": "Ein Kunde hat die Bilder zur Bearbeitung gesendet. Setzen Sie den Status auf der Seite der Auswahl und hängen Sie die fertigen Dateien dort an eine Nachricht an; sie erreicht den Kunden per E-Mail.",
     "A close portrait taken with the main camera": "Ein enges Porträt, aufgenommen mit der Hauptkamera",
     "A close-up of a circuit board with glowing lights": "Eine Nahaufnahme einer Leiterplatte mit leuchtenden Lichtern",
+    "A closed period is locked against changes under {var:1}, on the Accountant screen.": "Ein abgeschlossener Zeitraum wird unter „{var:1}“ auf der Seite „Steuerberater“ gegen Änderungen gesperrt.",
     "A cloud platform that digitizes how teams work.": "Eine Cloud-Plattform, die die Arbeitsweise von Teams digitalisiert.",
     "A cloud session's own webhook cannot be knocked by the site: use a routine's fire address or a webhook receiver that checks the site's signature.": "Der eigene Webhook einer Cloud-Sitzung kann von der Website nicht angestoßen werden: Verwenden Sie die Auslöseadresse einer Routine oder einen Webhook-Empfänger, der die Signatur der Website prüft.",
     "A cloud where new stars are forming, with four young stars at its heart.": "Eine Wolke, in der neue Sterne entstehen, mit vier jungen Sternen in ihrem Herzen.",

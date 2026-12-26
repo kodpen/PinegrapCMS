@@ -587,6 +587,7 @@
     "A client sent the frames to edit. Set the status on the selection's page and attach the finished files in a message there; it reaches the client by e-mail.": "Bir müşteri düzenlenecek kareleri gönderdi. Seçimin sayfasında durumu ayarlayın ve bitmiş dosyaları orada bir mesaja ekleyin; müşteriye e-postayla ulaşır.",
     "A close portrait taken with the main camera": "Ana kamerayla çekilmiş yakın bir portre",
     "A close-up of a circuit board with glowing lights": "Işıkları yanan bir devre kartının yakın çekimi",
+    "A closed period is locked against changes under {var:1}, on the Accountant screen.": "Kapanan bir dönem, Muhasebeci ekranındaki {var:1} satırından değişikliğe kapatılır.",
     "A cloud environment with limited network cannot be knocked, so the agent asks the site at intervals.": "Ağı sınırlı bir bulut ortamı dürtülemez; ajan belli aralıklarla siteye sorar.",
     "A cloud platform that digitizes how teams work.": "Ekiplerin iş akışını dijitalleştiren bulut tabanlı bir platform.",
     "A cloud session's own webhook cannot be knocked by the site: use a routine's fire address or a webhook receiver that checks the site's signature.": "Bir bulut oturumunun kendi webhook'unu site çalamaz: bir rutinin tetikleme adresini ya da sitenin imzasını denetleyen bir webhook alıcısını kullanın.",
