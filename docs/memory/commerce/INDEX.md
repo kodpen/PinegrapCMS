@@ -814,10 +814,11 @@
 - order-returns-refund-amount-box.md: View Return's "Amount to refund" box is a text box (5,00 was sent as 500) and what the server makes of 5,00, 5.00, 1.234,56 and 1.500
 - order-returns-refund-cancelled-order.md: A received return of a cancelled (or incomplete) order is never refunded: pg_return_refund_order_open(), code order_cancelled, API 409 refund_order_cancelled (#7559, PR #7579)
 - order-returns-refund-columns.md: The refund kept on a return (order_returns.refund_*, step 11.0.34, owner 2026-10-24): columns, the one writer, the backfill from audit trail and order_refunds, OrderReturn.refund, panel [decision: here]
-- order-returns-refund.md: Refund of a received return (PR #936): driver or recorded, suggested amount, the lock, revert on refusal, what is written, the ERP return invoice hand-off, the refund mail
+- order-returns-refund.md: Refund of a received return (PR #936): driver or recorded, suggested amount, the lock, revert on refusal, what is written, the hand-off, the mail
 - order-returns-reminders.md: Daily refund reminder of customer returns (return_reminder_job.php): the two stages, the once-only stamps on order_returns (step 11.0.25), how the job is scheduled
 - order-returns-scope.md: What customer returns cover and leave out (an exchange is only a wish; any quantity per line), the Turkish rules they follow, who decided what, and the PRs of the finished returns plan [decision: here]
 - order-returns-send-address.md: Send it to: the address a buyer of an approved return without a return code reads, the approval form sentence, the note asked for when the site has no address [decision: here]
+- order-returns-set-kept-amount.md: What a set's part the buyer kept takes off the suggested refund and the return invoice (order_return_item_parts.kept_amount): the share, who writes and reads it, the last return, points, profit
 - order-returns-set-parts.md: What came back of a returned set, part by part: units, "Kept by the buyer" and fit for sale (order_return_item_parts), who writes and reads the rows, a part's price at the sale
 - order-returns-staff-request.md: Staff record a return request on the panel (add_return.php, source panel, PR #1616): entry points, form, timing warnings, what follows (audit, log, opt-in mail, no bell), repeat, refusals
 - order-returns-stale-moves.md: A staff move posts the status its page showed (status_was) and is refused under the return lock if it moved (PR #1612): the refused-refund close, why the lock alone failed, who passes it
@@ -837,6 +838,7 @@
 - order-screen-shipping-input.md: Order screen shipping card input: cancelled order read only and refused by update_order(), ship and delivery dates checked, shipped quantity 0 to ordered, paid on row
 - order-screen-side-panel.md: View Order's side panel (Customer, Billing, Order Information) and Payment card with the totals (OS2, #11139): address block, "Same as the shipping address", the contact's order count, no sticking
 - order-screen-toolbar.md: The order screen's toolbar (view_order.php): which buttons stay on the bar, which are rows of the three-dots menu, why menu rows lost their colours
+- order-sent-again.md: Send again on View Order: which lines of a delivered order may be sent again at no price, what goes along, its papers, the mail, who may make it and what the button costs
 - order-sent-in-parts.md: When an address is announced as delivered (ship_tos.delivered_told_at): goods in two parts, the rest refunded, Mark as delivered, a spare part sent later, the return period, cash on delivery
 - order-several-addresses-hunt.md: Bug hunt of one order sent to several recipients (2026-12-23, PR #18493), from the cart to the invoice, delivery note, labels, reports and Site API; the faults fixed, what read clean, what was left
 - order-ship-date-shipping-day.md: On which day an order with a Requested Arrival Date ships: the last day the shipping method ships on (its Shipping Days, no excluded date) that still arrives in time; one rule with arrival at once
