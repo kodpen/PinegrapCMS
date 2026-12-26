@@ -766,7 +766,7 @@ description: Generated from the module field of the memory files: each includes/
 - `page_copy_parts`: [[copied-pages-links]], [[designed-form-answers-kept]], [[live-home-page-redesigned-hunt]], [[record-copy-hunt]], [[school-term-hunt]]
 - `page_facts`: [[display-conditions-hunt]], [[page-conditions]], [[visit-conditions-panel]]
 - `page_home`: [[page-home-claim-hunt]], [[single-home-page]]
-- `page_list`: [[page-list-hunt]], [[page-list-paging]]
+- `page_list`: [[page-list-hunt]], [[page-list-large-site]], [[page-list-paging]]
 - `page_revisions`: [[page-history-editor-revision]], [[page-revisions-retention]], [[page-revisions-reused-id]], [[page-versions-hunt]]
 - `page_schedule`: [[content-planned-ahead-hunt]], [[page-draft-to-live-hunt]], [[page-revisions-schedule-hunt]]
 - `page_type_pane`: [[page-type-pane-shown]], [[page-type-pane-type-changed]], [[site-features-off-hunt]]
