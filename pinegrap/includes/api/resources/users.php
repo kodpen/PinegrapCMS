@@ -723,7 +723,17 @@ function api_user_fields_apply($fields, $params, $owner_role, $offered, $page_ty
 
 		if (isset($params[$name])) {
 
-			$fields[$name] = trim((string)$params[$name]);
+			$value = trim((string)$params[$name]);
+
+			// The router turns the domain of an address into its xn-- spelling;
+			// the stored address sent back is still no change.
+			if (($name === 'email') && ($value === pg_email_one_spelling((string)($fields['email'] ?? '')))) {
+
+				continue;
+
+			}
+
+			$fields[$name] = $value;
 
 		}
 
