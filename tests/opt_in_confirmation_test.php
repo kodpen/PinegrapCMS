@@ -97,6 +97,6 @@ function test_opt_in_confirmation_line_goes_nowhere()
 {
 	pg_assert_same(null, pg_consent_changed_event(1, array('channel' => 'email', 'purpose' => 'marketing', 'status' => 'refused', 'source' => 'upgrade'), 5));
 	pg_assert_contains("('iys', 'erasure', 'upgrade')", pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/iys/client.php'));
-	pg_assert_contains("'erasure', 'upgrade'), true)", pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/iys/client.php'));
+	pg_assert_contains("array('panel', 'api', 'erasure', 'upgrade', 'account_unproven'), true)", pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/iys/client.php'));
 	pg_assert_contains("source NOT IN ('erasure', 'upgrade')", pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/privacy_retention.php'));
 }

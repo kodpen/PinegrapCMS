@@ -212,7 +212,7 @@ function test_email_unproven_every_door_asks_the_rule()
 // the answer before it an old one.
 function test_email_unproven_rows_stay_out_of_the_other_readers()
 {
-	pg_assert_contains("array('panel', 'api', 'erasure', 'account_unproven')", _email_unproven_source('includes/iys/client.php'), 'IYS');
+	pg_assert_contains("array('panel', 'api', 'erasure', 'upgrade', 'account_unproven')", _email_unproven_source('includes/iys/client.php'), 'IYS');
 	pg_assert_contains("(source <> 'account_unproven')", _email_unproven_source('includes/fn/form_subscription.php'), 'the double opt-in form');
 	pg_assert_contains("((n.status <> 'pending') OR (c.status = 'pending'))", _email_unproven_source('includes/fn/privacy_retention.php'), 'the clean-up');
 	pg_assert_contains("(\$row['status'] ?? '') === 'pending'", _email_unproven_source('includes/workspace/contact_opt_in_undo.php'), 'the undo');
