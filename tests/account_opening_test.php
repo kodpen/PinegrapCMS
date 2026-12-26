@@ -165,6 +165,6 @@ function test_account_opening_is_told_on_every_receipt()
 	pg_assert_contains("pg_account_opening_order_entry(\$registration['account'], \$asked)", $completion);
 
 	$receipt = pg_test_function_source('pg_order_complete_receipt');
-	pg_assert_contains('$has_account || $one_answer) as', $receipt, 'the store\'s copies apart for every address');
+	pg_assert_contains('$apart = $has_account || $one_answer ||', $receipt, 'the store\'s copies apart for every address');
 	pg_assert_contains("\$one_answer && (\$receipt_copy['audience'] === 'customer'))", $receipt, 'no button to the order');
 }
