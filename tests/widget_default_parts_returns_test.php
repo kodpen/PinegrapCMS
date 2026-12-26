@@ -194,8 +194,9 @@ function test_widget_parts_returns_placed_beats_pushed()
 	pg_assert_false(isset($host['props']['_bindings']['text']), 'the text binding goes');
 	pg_assert_same('show_returns', $host['props']['_bindings']['eo_visible_if'], 'other bindings stay');
 	pg_assert_same('pg-ov-returns', $host['children'][0]['props']['cssClass']);
-	pg_assert_same(4, count($tree['children']), 'placed by the form token: no returns card added');
-	pg_assert_contains('pg-ov-legal-documents', $tree['children'][3]['props']['cssClass'], 'only the legal documents card');
+	pg_assert_same(5, count($tree['children']), 'placed by the form token: no returns card added');
+	pg_assert_contains('pg-ov-withdrawal', $tree['children'][3]['props']['cssClass'], 'only the link to withdraw');
+	pg_assert_contains('pg-ov-legal-documents', $tree['children'][4]['props']['cssClass'], 'and the legal documents card');
 	$json = json_encode($tree);
 	pg_assert_same($json, pg_sw_default_parts_apply($json, 'order_view'), 'a tree with its part is left as it is');
 
@@ -217,8 +218,9 @@ function test_widget_parts_returns_placed_beats_pushed()
 		_pret_node('semantic', array('tag' => 'div', '_bindings' => array('text' => '__return_form'))),
 	)));
 	$own = json_decode(pg_sw_default_parts_apply($own, 'order_view'), true);
-	pg_assert_same(3, count($own['children']), 'its own list places it: only the legal documents card');
-	pg_assert_contains('pg-ov-legal-documents', $own['children'][2]['props']['cssClass']);
+	pg_assert_same(4, count($own['children']), 'its own list places it: only the link to withdraw and the legal documents card');
+	pg_assert_contains('pg-ov-withdrawal', $own['children'][2]['props']['cssClass']);
+	pg_assert_contains('pg-ov-legal-documents', $own['children'][3]['props']['cssClass']);
 
 	// The raw values take no condition or attribute.
 	$raw = pg_sw_raw_token_keys();
@@ -251,7 +253,7 @@ function test_widget_parts_returns_editor_twin()
 		. $cut("\n    var SW_DEFAULT_LOOP_TAILS = {", "\n    };\n")
 		. $cut("\n    var SD_RETURN_BADGE_CLASSES = {", "\n    };\n");
 	foreach (array('_sdDefaultParts', '_sdPartTokenOf', '_sdPartHost', '_sdPartEl', '_sdPartWhen', '_sdPartPlaced', '_sdPartValue',
-		'_sdDefaultTails', '_sdPartOrderCard', '_sdPartOrderReturns', '_sdPartOrderReturnMoves', '_sdPartOrderReturnMoveSubmit', '_sdPartOrderReturnForm', '_sdPartSentence', '_sdPartOrderReturnQtyCell', '_sdPartOrderReturnReason', '_sdPartOrderReturnSubmit', '_sdPartOrderCancelForm', '_sdPartOrderCancelSubmit', '_sdPartOrderReturnsList', '_sdPartOrderLegalLink', '_sdPartOrderLegal', '_sdPartOrderLegalKvkk') as $fn) {
+		'_sdDefaultTails', '_sdPartOrderCard', '_sdPartOrderReturns', '_sdPartOrderReturnMoves', '_sdPartOrderReturnMoveSubmit', '_sdPartOrderReturnForm', '_sdPartSentence', '_sdPartOrderReturnQtyCell', '_sdPartOrderReturnReason', '_sdPartOrderReturnSubmit', '_sdPartOrderCancelForm', '_sdPartOrderCancelSubmit', '_sdPartOrderReturnsList', '_sdPartOrderLegalLink', '_sdPartOrderLegal', '_sdPartOrderWithdrawal', '_sdPartOrderLegalKvkk') as $fn) {
 		$src .= $cut("\n    function " . $fn . '(', "\n    }\n");
 	}
 	$bare = _pret_node('root', array(), array(_pret_node('semantic', array('tag' => 'h6', 'text' => 'Order'))));

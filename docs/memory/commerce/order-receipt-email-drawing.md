@@ -13,6 +13,7 @@ module: order_completion
 - Shipping and billing form fields the customer left empty: both receipts call `get_submitted_form_content_with_form_fields()` with `'skip_empty' => true`, and a form with no answer draws nothing. The order preview and the order view still list every field.
 
 ## What does the e-mail add at the end?
+- The link to withdraw from the order online, in the customer's copy alone ([[withdrawal-links]]).
 - Who pays for sending goods back, once the shop saved its return settings: HTML, plain text, custom layouts and the Order View widget ([[shop-return-shipping-payer]]).
 
 ## How do amounts, method and country read?

@@ -108,6 +108,7 @@ function pg_order_refunded_in_full($order) { return ((int) $order['refunded_amou
 function pg_order_cancellation_mails_customer($order) { return $order['type'] !== 'marketplace'; }
 function pg_person_name($first, $last) { return trim($first . ' ' . $last); }
 
+function pg_withdrawal_shipping_mail_ending($order_id) { return function () { return ''; }; }
 function pg_shipping_default_carrier() { return ''; }
 function pg_transliterate_to_ascii($text) { return (string) $text; }
 function get_shipping_tracking_url() { return ''; }

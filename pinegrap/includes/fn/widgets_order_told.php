@@ -23,6 +23,7 @@ if (!defined('PG_FUNCTIONS_DIR')) {
 
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_access_sale.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_receipt_notes.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/withdrawal_links.php');
 
 /**
  * What an order's page or e-mail has to tell.
@@ -34,8 +35,8 @@ require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_receipt_notes.php');
  *               account_link_mailed (bool), account_told, waiting,
  *               no_renewal, members (order item id => HTML), contents
  *               (pg_bundle_order_contents()), bookings and events (order
- *               item id => plain text), return_url, messages (the products'
- *               own HTML)
+ *               item id => plain text), return_url, withdrawal_url, messages
+ *               (the products' own HTML)
  */
 function pg_order_view_told(array $order, $just_completed, $is_mail)
 {
@@ -69,6 +70,8 @@ function pg_order_view_told(array $order, $just_completed, $is_mail)
     $told['card_saved'] = $notes['card_saved'];
     $told['contents'] = $notes['contents'];
     $told['return_shipping'] = $notes['return_shipping'];
+    // The e-mail's address proves the order; the page's asks who is there.
+    $told['withdrawal_url'] = $is_mail ? $notes['withdrawal_url'] : pg_withdrawal_order_url($order_id);
 
     foreach (array_keys($notes['members']) as $order_item_id) {
         $told['members'][(int) $order_item_id] = pg_order_receipt_member_words($notes['members'][$order_item_id]);
@@ -225,6 +228,7 @@ function pg_order_view_told_flags(array $told)
         'has_access_waiting' => $told['waiting'] !== '',
         'has_no_renewal' => $told['no_renewal'] !== '',
         'has_access_return' => $told['return_url'] !== '',
+        'can_withdraw_online' => ($told['withdrawal_url'] ?? '') !== '',
     );
 }
 
@@ -242,6 +246,8 @@ function pg_order_view_told_values(array $told)
         '__access_waiting_text' => pg_order_view_told_waiting_html($told['waiting']),
         '__no_renewal_text' => h($told['no_renewal']),
         '__access_return_url' => h($told['return_url']),
+        '__withdrawal_online_url' => h($told['withdrawal_url'] ?? ''),
+        '__withdrawal_online_label' => h(pg_withdrawal_online_label()),
     );
 }
 
