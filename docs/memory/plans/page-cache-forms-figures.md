@@ -15,6 +15,7 @@ description: Plan page-cache-forms, what it saves (trial of 2026-12-26): pages k
 | Calendars (FC7), guest comment form (FC8) | 2,197 | 18, 4 |
 
 - The six sites with none, after each of the three parts: Store 0, 36, 36 of 36; Boutique 0, 39, 39 of 39; Bookshop 0, 41, 41 of 41; Market 18, 61, 61 of 61; Charity 8, 38, 42 of 43; Events 3, 26, 30 of 31.
+- For a visitor who answered the cookie notice: 0 today, 2,175 with FC11 (`page-cache-forms-consent.md`).
 - The site form alone, without the cart form, gave 503 the day before; the 109 pages with both need both.
 
 ## What does a kept page save?

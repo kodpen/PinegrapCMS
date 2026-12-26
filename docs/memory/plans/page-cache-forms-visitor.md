@@ -8,6 +8,7 @@ description: Plan page-cache-forms: what in a page with a form belongs to one vi
 
 ## Each thing, and what becomes of it
 - Kept: prices for a signed-out visitor, stock left, reviews and stars, comments, the empty cart link, "Tell me" and "Notify me" forms, a form's steps (their draft is in the browser), hearts (`pg_wishlist.js` fills them).
+- Kept, from FC11 on: the page of a visitor who answered the cookie notice.
 - Kept once a value: country and market prices, device, language path, experiment variant (today's rules).
 - Fetched: the token, `pg_form_issued`, `pg_form_drawing`, the CAPTCHA question.
 - Drawn each time, by the session rule: a cart (its count, "in your cart", cross-sells without the cart's products), a chosen currency, an offer code, a refused form with its errors, a notice such as "Stop waiting", a form sent in this visit.

@@ -6,7 +6,8 @@ description: Plan page-cache-forms, the rules every step keeps: the address that
 ## Which address hands the values out?
 - `form_values.php` in the software folder. POST only, `Cache-Control: private, no-store`, `X-Robots-Tag: noindex`, JSON. Asked with the page's forms, all in one call, at most ten: `cart` or `form:<page id>`, digits checked.
 - It answers the session's token and, for each site form, a fresh `pg_form_issued`, a `pg_form_drawing` and the CAPTCHA (none, or the question's text and key, in the page's language).
-- The page's own request: `Sec-Fetch-Site: same-origin`, else an `Origin` naming this host (the rule of `pg_consent_answer_same_origin()`, made one shared function). Else 403 and no session value. No CORS header.
+- The page's own request: `Sec-Fetch-Site`, where the browser sends it, is `same-origin`; else the `Origin` names the host and port this request came to (the rule of `pg_consent_answer_same_origin()`, made one shared function). Else 403, no value, no CORS header.
+- That one host counts and no other: not the site's second name, not a subdomain, not another site of the same installation. A request without either header is refused.
 - Limit: a bucket of its own like the beacons' (`waf-beacon-bucket.md`), 240 a minute an address, as a school shares one. Over it 429, and the form goes the way without scripts. It never spends the sensitive allowance.
 - A bot that calls it costs 5 ms, 15 queries and one session; a drawn page costs 19 to 34 ms, 65 to 101 queries and a session. Crawlers do not POST.
 
