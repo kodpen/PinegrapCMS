@@ -88,7 +88,7 @@ if (!$_POST) {
 
     $readonly = defined('USER_ERP_READONLY') && USER_ERP_READONLY;
 
-    $account_currency = strtoupper(trim((string) $account['currency']));
+    $account_currency = erp_account_own_currency($account['currency']);
     $has_movements = ((int) db_value("SELECT COUNT(*) FROM erp_account_transactions WHERE account_id = '" . $account_id . "'") > 0);
 
     // The own-currency position beside the base one, for an account kept in
@@ -604,7 +604,7 @@ if (!$_POST) {
     // The stored currency unless foreign currency is on and an allowed code
     // was posted; an account with movements posts its own code back.
     $stored = erp_account($account_id);
-    $currency = is_array($stored) ? strtoupper(trim((string) $stored['currency'])) : erp_base_currency();
+    $currency = erp_account_own_currency($stored['currency'] ?? '');
     if (erp_fx_enabled()) {
         $chosen = strtoupper(trim((string) $liveform->get_field_value('currency')));
         $locked = ((int) db_value("SELECT COUNT(*) FROM erp_account_transactions WHERE account_id = '" . $account_id . "'") > 0);

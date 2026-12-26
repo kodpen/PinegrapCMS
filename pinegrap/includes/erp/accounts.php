@@ -90,6 +90,40 @@ function erp_account_list_labels($accounts)
 }
 
 /**
+ * erp_account_list_labels() of some accounts, each compared with every
+ * account of the books: for a screen that names one or a few of them.
+ *
+ * @param int[] $ids
+ * @return array account id => label, plain text; the accounts that share a
+ *               name with one of $ids are in it too
+ */
+function erp_account_labels($ids)
+{
+    $ids = array_filter(array_unique(array_map('intval', $ids)));
+
+    if (!$ids) {
+        return array();
+    }
+
+    // The database says which names are one, by its collation: every account
+    // comes with the lowest asked id that carries its name.
+    $names = array();
+
+    foreach ((array) db_items("SELECT a.id, a.title, a.tax_number, a.city, s.first_id FROM erp_accounts a
+        JOIN (SELECT MIN(n.id) AS first_id, n.title FROM erp_accounts n WHERE n.id IN (" . implode(', ', $ids) . ") GROUP BY n.title) s ON s.title = a.title") as $account) {
+        $names[(int) $account['first_id']][] = $account;
+    }
+
+    $labels = array();
+
+    foreach ($names as $accounts) {
+        $labels += erp_account_list_labels($accounts);
+    }
+
+    return $labels;
+}
+
+/**
  * The country an account is in when nothing says otherwise.
  *
  * The store names its home country in the countries table (default_selected),
@@ -835,7 +869,7 @@ function erp_account_save($data)
         'district' => trim((string) ($data['district'] ?? '')),
         'city' => trim((string) ($data['city'] ?? '')),
         'postcode' => trim((string) ($data['postcode'] ?? '')),
-        'currency' => strtoupper(trim((string) ($data['currency'] ?? erp_base_currency()))),
+        'currency' => erp_account_own_currency($data['currency'] ?? ''),
         'status' => (($data['status'] ?? 'active') === 'passive') ? 'passive' : 'active',
         'notes' => trim((string) ($data['notes'] ?? '')),
         // Days from the invoice date to its due date; 0 leaves it to the

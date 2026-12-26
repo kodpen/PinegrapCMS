@@ -269,8 +269,8 @@ if ($filter !== '') {
         $parts[] = ($filter_direction === 'purchase') ? lang('Purchase') : lang('Sales');
     }
     if ($filter_account_id > 0) {
-        $account_title = (string) db_value("SELECT title FROM erp_accounts WHERE id = '" . $filter_account_id . "' LIMIT 1");
-        $parts[] = ($account_title !== '') ? $account_title : ('#' . $filter_account_id);
+        $account_label = trim((string) (erp_account_labels(array($filter_account_id))[$filter_account_id] ?? ''));
+        $parts[] = ($account_label !== '') ? $account_label : ('#' . $filter_account_id);
     }
     if ($filter_as_of !== date('Y-m-d')) {
         $parts[] = lang(array('string' => 'as of {var:1}', 'vars' => prepare_form_data_for_output($filter_as_of, 'date', false)));

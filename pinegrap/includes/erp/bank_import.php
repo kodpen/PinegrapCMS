@@ -1925,35 +1925,14 @@ function erp_bank_statement_suggestions($lines, $suggest = 'erp_bank_line_sugges
 /**
  * How the accounts of a statement's suggestions are written on its buttons,
  * read together. The accounts of one name are listed together
- * (erp_account_list_labels()), so a name that several carry says which one.
+ * (erp_account_labels()), so a name that several carry says which one.
  *
  * @param array $suggestions  erp_bank_statement_suggestions()
  * @return array account id => label, plain text
  */
 function erp_bank_suggestion_labels($suggestions)
 {
-    $ids = array_filter(array_unique(array_map('intval', array_column($suggestions, 'account_id'))));
-
-    if (!$ids) {
-        return array();
-    }
-
-    // The database says which names are one, by its collation: every account
-    // comes with the lowest suggested id that carries its name.
-    $names = array();
-
-    foreach ((array) db_items("SELECT a.id, a.title, a.tax_number, a.city, s.first_id FROM erp_accounts a
-        JOIN (SELECT MIN(n.id) AS first_id, n.title FROM erp_accounts n WHERE n.id IN (" . implode(', ', $ids) . ") GROUP BY n.title) s ON s.title = a.title") as $account) {
-        $names[(int) $account['first_id']][] = $account;
-    }
-
-    $labels = array();
-
-    foreach ($names as $accounts) {
-        $labels += erp_account_list_labels($accounts);
-    }
-
-    return $labels;
+    return erp_account_labels(array_column($suggestions, 'account_id'));
 }
 
 /**
