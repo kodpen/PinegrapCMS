@@ -5960,6 +5960,9 @@ else {
 
 			add_install_step($install_damage_line[0], pg_backup_file_list_names($install_damage_line[1], 200), 'warning');
 
+			// For the result, which a later request may write.
+			$install_restore['damage_told'][] = array($install_damage_line[0], pg_backup_file_list_names($install_damage_line[1], 20));
+
 			log_activity($install_damage_line[0] . (($install_damage_line[1]) ? ': ' . pg_backup_file_list_names($install_damage_line[1], 200) : ''), get_install_log_username());
 
 		}
@@ -6966,6 +6969,12 @@ http://' . $_SERVER['HTTP_HOST'] . PATH . SOFTWARE_DIRECTORY . '/';
 			require_once(PG_FUNCTIONS_DIR . '/includes/fn/site_key_check.php');
 
 			$install_result_moved = array_merge($install_result_moved, array_map('h', pg_site_key_missing_lines()));
+
+		}
+
+		if (!empty($install_restore['damage_told'])) {
+
+			$install_result_copy = pg_install_ui_restore_damage($install_restore['damage_told']) . $install_result_copy;
 
 		}
 

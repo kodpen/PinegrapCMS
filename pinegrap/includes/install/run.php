@@ -102,6 +102,23 @@ function pg_install_ui_copy($from, $list, $base)
         . pg_site_copy_rows_html($list, $base);
 }
 
+// What a restore did with the files that did not come whole with the backup,
+// under the result; the run's list and the Site Log name them too.
+// $lines: label, file names.
+function pg_install_ui_restore_damage($lines)
+{
+    $rows = '';
+
+    foreach ($lines as $line) {
+        $rows .= '<div><b>' . h($line[0]) . '</b>' . (((string) $line[1] !== '') ? '<br>' . h($line[1]) : '') . '</div>';
+    }
+
+    return '<div class="alert theme-warning d-flex gap-3 align-items-start mb-0 small" id="pg_install_damage">'
+        . '<i class="bi bi-exclamation-triangle-fill" aria-hidden="true"></i>'
+        . '<div class="flex-grow-1 text-break d-flex flex-column gap-2">' . $rows . '</div>'
+        . '</div>';
+}
+
 // The result of a run the server finished after the web server had cut the
 // request off for the browser: the screen read the end from the progress
 // file, without the answer's own result, so it has the way on here.

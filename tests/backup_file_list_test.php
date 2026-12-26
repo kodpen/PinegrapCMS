@@ -235,6 +235,10 @@ function test_backup_file_list_question()
 	pg_assert_contains('files/&lt;b&gt;.jpg', $html, 'named, and escaped');
 	pg_assert_contains('Stop and keep the site', $html);
 	pg_assert_same(false, strpos(pg_install_ui_restore_question(array('site' => false) + $report, '0123456789abcdef'), 'keep the site'), 'no site to keep');
+
+	$html = pg_install_ui_restore_damage(array(array('Kept', 'files/<b>.jpg'), array('The list is cut', '')));
+	pg_assert_contains('Kept</b><br>files/&lt;b&gt;.jpg', $html, 'the result names them');
+	pg_assert_contains('The list is cut</b></div>', $html, 'a line without names');
 }
 
 function test_backup_file_list_in_an_archive_of_the_folder()
