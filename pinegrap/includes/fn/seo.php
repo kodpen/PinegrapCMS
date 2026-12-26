@@ -3855,9 +3855,11 @@ function pg_product_jsonld_description($product)
  * @param array      $file_names   the picture first, then the gallery
  * @param array|null $public_names
  * @param string     $base_url     scheme, host and site path, ending in "/"
+ * @param array      $texts        pg_product_picture_key() => alt text: a picture with
+ *                                 one is an ImageObject with the text as its caption
  * @return string|array
  */
-function pg_product_jsonld_image_value($file_names, $public_names, $base_url)
+function pg_product_jsonld_image_value($file_names, $public_names, $base_url, $texts = array())
 {
     $open = ($public_names === null) ? null : array_flip(array_map('strval', (array) $public_names));
     $urls = array();
@@ -3874,8 +3876,9 @@ function pg_product_jsonld_image_value($file_names, $public_names, $base_url)
             $url = pg_normalize_url_slashes(pg_product_picture_url($file_name, $base_url));
         }
 
-        if (($url !== '') && !in_array($url, $urls, true)) {
-            $urls[] = $url;
+        if (($url !== '') && !isset($urls[$url])) {
+            $text = $texts ? (string) ($texts[pg_product_picture_key($file_name)] ?? '') : '';
+            $urls[$url] = ($text === '') ? $url : array('@type' => 'ImageObject', 'url' => $url, 'caption' => $text);
         }
     }
 
@@ -3883,7 +3886,9 @@ function pg_product_jsonld_image_value($file_names, $public_names, $base_url)
         return '';
     }
 
-    return (count($urls) === 1) ? $urls[0] : $urls;
+    $urls = array_values($urls);
+
+    return ((count($urls) === 1) && is_string($urls[0])) ? $urls[0] : $urls;
 }
 
 /**
@@ -3921,7 +3926,8 @@ function pg_product_jsonld_images($product_id, $image_name)
         }
     }
 
-    return pg_product_jsonld_image_value($names, $public, URL_SCHEME . HOSTNAME_SETTING . (defined('PATH') ? PATH : '/'));
+    return pg_product_jsonld_image_value($names, $public, URL_SCHEME . HOSTNAME_SETTING . (defined('PATH') ? PATH : '/'),
+        pg_shop_picture_texts(array($product_id))[(int) $product_id] ?? array());
 }
 
 /**
