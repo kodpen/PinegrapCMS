@@ -10,6 +10,7 @@ description: Flow template "The shop's weekly round" (weekly_round): what it gat
 
 ## Who reads the invoice figures?
 - Everybody in the channel, whatever their rights, so the template's help line says so. The e-mail holds the same report and no more. Its address starts as that of the person setting the flow up; it is never a customer's.
+- Nobody gets the figures by switching it on: a role-3 member cannot own it (For each and e-mail boxes), and an owner who loses the right later has the run fail at the first list, before the post and the e-mail. Tried on a sandbox with a manager made role 3 (#21652).
 - It asks an address, not a person: the box keeps plain addresses, and a colleague's address is shown nowhere in the Workspace.
 
 ## Why two to eight days?

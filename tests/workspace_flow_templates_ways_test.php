@@ -292,6 +292,20 @@ function test_flow_ways_weekly_round_lacks()
 	pg_assert_false(isset(flow_ways_test_marked(array('round' => false))['weekly_round']), 'a person who may not read all of it');
 }
 
+// The invoices are read with the owner's rights as they stand at each run:
+// without them the first list is refused, and nothing leads on from there to
+// the post or the e-mail.
+function test_flow_ways_weekly_round_without_the_invoice_right()
+{
+	$round = flow_ways_test_marked()['weekly_round'];
+	$record = flow_ways_test_boxes($round)['due']['config']['record'];
+	$viewer = array('id' => 5, 'role' => 3, 'member' => true, 'ecommerce' => true, 'forms' => true, 'erp' => false);
+
+	pg_assert_same(array('due'), flow_ways_test_next($round, 'start', 'next'));
+	pg_assert_same(array(), flow_ways_test_next($round, 'due', 'failed'));
+	pg_assert_false(ws_step_record_get_kind_allowed($viewer, $record));
+}
+
 // The gathered list as a sentence reads it.
 function test_flow_ways_named_list()
 {
