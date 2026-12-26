@@ -796,11 +796,7 @@ function ws_thread($channel_id)
         return $ahead;
     }
 
-    // The generation moves whenever the request writes ws_threads
-    // (ws_thread_forget()), so a discussion concluded, followed or purged a
-    // moment ago is never answered as it was before.
-    // The same after ws_person_ask_again().
-    $key = (int) ($GLOBALS['ws_thread_generation'] ?? 0) . '.' . (int) ($GLOBALS['ws_person_asks'] ?? 0) . ':' . $channel_id;
+    $key = ws_thread_row_key($channel_id);
 
     if (!array_key_exists($key, $cache)) {
         $row = db_item("SELECT * FROM ws_threads WHERE channel_id = '" . $channel_id . "'");
@@ -811,9 +807,23 @@ function ws_thread($channel_id)
 }
 
 /**
+ * The key a ws_threads row is kept under in this request. The generation
+ * moves whenever the request writes ws_threads (ws_thread_forget()), so a
+ * discussion concluded, followed or purged a moment ago is never answered as
+ * it was before; the same after ws_person_ask_again().
+ *
+ * @param int $channel_id
+ * @return string
+ */
+function ws_thread_row_key($channel_id)
+{
+    return (int) ($GLOBALS['ws_thread_generation'] ?? 0) . '.' . (int) ($GLOBALS['ws_person_asks'] ?? 0) . ':' . (int) $channel_id;
+}
+
+/**
  * The ws_threads rows read in this request.
  *
- * @return array "generation:channel" => row or null, by reference
+ * @return array ws_thread_row_key() => row or null, by reference
  */
 function &ws_thread_rows()
 {
@@ -833,7 +843,7 @@ function ws_threads_hold($threads)
     $rows = &ws_thread_rows();
 
     foreach ((array) $threads as $thread) {
-        $rows[(int) ($GLOBALS['ws_thread_generation'] ?? 0) . ':' . (int) $thread['channel_id']] = $thread;
+        $rows[ws_thread_row_key($thread['channel_id'])] = $thread;
     }
 }
 

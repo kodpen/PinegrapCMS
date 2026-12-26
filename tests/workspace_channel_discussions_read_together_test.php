@@ -45,8 +45,8 @@ function ws_discussions_together_run($size, $reader, $kind = 'private', $archive
 	$sources = '';
 
 	foreach (array(
-		'includes/workspace/access.php'      => array('ws_channel', 'ws_channel_rows_held', 'ws_channels_by_ids', 'ws_channels_hold', 'ws_channel_membership_rows', 'ws_channel_membership', 'ws_channel_membership_forget', 'ws_audit_open', 'ws_channel_has_staff', 'ws_can_read_channel', 'ws_can_post_channel', 'ws_unread_hidden_sql', 'ws_unread_hidden_condition'),
-		'includes/workspace/frame.php'       => array('ws_channel_is_thread', 'ws_thread', 'ws_thread_rows', 'ws_threads_hold', 'ws_thread_parent_channel'),
+		'includes/workspace/access.php'      => array('ws_channel', 'ws_person_key', 'ws_rows_ahead_store', 'ws_row_ahead', 'ws_channel_rows_held', 'ws_channels_by_ids', 'ws_channels_hold', 'ws_channel_membership_rows', 'ws_channel_membership', 'ws_channel_membership_forget', 'ws_audit_open', 'ws_channel_has_staff', 'ws_can_read_channel', 'ws_can_post_channel', 'ws_unread_hidden_sql', 'ws_unread_hidden_condition'),
+		'includes/workspace/frame.php'       => array('ws_channel_is_thread', 'ws_thread', 'ws_thread_rows', 'ws_thread_row_key', 'ws_threads_hold', 'ws_thread_parent_channel'),
 		'includes/workspace/people.php'      => array('ws_people', 'ws_person_name'),
 		'includes/workspace/messages.php'    => array('ws_message'),
 		'includes/workspace/claude.php'      => array('ws_claude_answers_claude'),

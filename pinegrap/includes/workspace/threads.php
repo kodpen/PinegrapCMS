@@ -1683,7 +1683,7 @@ function ws_threads_read($viewer, $threads, $channels)
     $people = array();
     $members = &ws_channel_membership_rows();
     $generation = (int) ($GLOBALS['ws_membership_generation'] ?? 0) . ':';
-    $me = ':' . (int) $viewer['id'];
+    $me = ':' . ws_person_key($viewer['id']);
 
     foreach ((array) db_items("SELECT * FROM ws_channel_members WHERE channel_id IN (" . $ids . ")
         ORDER BY channel_id, role = 'owner' DESC, joined_at, user_id") as $row) {

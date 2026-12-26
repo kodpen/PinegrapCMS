@@ -12,6 +12,7 @@ description: Opening a channel with discussions, and the API's lists of messages
 - The one-row rules, answered from the rows read ahead: `ws_can_read_channel()`, `ws_can_post_channel()` (Join), `ws_agent_reach_merge()`. No list has a rule of its own. The test lays each discussion against its rules asked one at a time, for six kinds of reader.
 - `ws_threads_map()` does not ask who may read: its caller has read the channel. The API's list asks `ws_can_read_channel()` for each.
 - `ws_channels_hold()` and `ws_threads_hold()` keep rows for the request: only where it changes no channel (the API's GET). The panel's open writes, so it does not use them.
+- A row read ahead is kept under the key its reader builds: `ws_person_key()` in the membership rows, `ws_thread_row_key()` in the discussion rows. A key written out by hand is never found and brings the queries of each discussion back.
 
 ## What does `words` do in `ws_message_payloads()`?
 - Only the text, its writer and its highlights; no card, file, reaction or discussion under the message is read. For callers that draw no more: `ws_thread_about()` (the message at the head of a discussion's panel) and the highlights of the API's messages, which built the discussions a second time.
