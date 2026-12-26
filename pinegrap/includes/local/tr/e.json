@@ -1084,6 +1084,7 @@
     "Encryption Key": "Şifreleme Anahtarı",
     "Encryption key": "Şifreleme anahtarı",
     "Encryption key is too large.": "Şifreleme anahtarı çok büyük.",
+    "Encryption key of the site the backup was taken from": "Yedeğin alındığı sitenin şifreleme anahtarı",
     "Enctype": "Kodlama Türü",
     "End": "Bitiş",
     "End Date": "Bitiş Tarihi",

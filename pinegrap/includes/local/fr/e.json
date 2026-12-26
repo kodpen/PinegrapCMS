@@ -1061,6 +1061,7 @@
     "Encryption Key": "Clé de chiffrement",
     "Encryption key": "Clé de chiffrement",
     "Encryption key is too large.": "La clé de chiffrement est trop longue.",
+    "Encryption key of the site the backup was taken from": "Clé de chiffrement du site dont provient la sauvegarde",
     "Enctype": "Enctype",
     "End": "Fin",
     "End Date": "Date de fin",

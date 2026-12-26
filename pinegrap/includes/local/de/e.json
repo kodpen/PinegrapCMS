@@ -1061,6 +1061,7 @@
     "Encryption Key": "Verschlüsselungsschlüssel",
     "Encryption key": "Verschlüsselungsschlüssel",
     "Encryption key is too large.": "Der Verschlüsselungsschlüssel ist zu groß.",
+    "Encryption key of the site the backup was taken from": "Verschlüsselungsschlüssel der Website, von der das Backup stammt",
     "Enctype": "Enctype",
     "End": "Ende",
     "End Date": "Enddatum",
