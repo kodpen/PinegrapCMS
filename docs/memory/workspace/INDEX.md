@@ -181,6 +181,7 @@
 - assistant-job-leave-kept.md: Where the leave of an assistant's job is kept (the request's work file, its keys), who writes it, how a change applied under it is marked and undone
 - assistant-job-leave.md: A talk's leave for one job: what a job is ("Go on"), the card that asks, each choice, what always asks, where it is kept, applied_by_kind assist with no job [decision: decisions-made-product-390.md]
 - assistant-job-questions.md: Pinegrap AI asks its person one to four questions before a job, in a talk: the tool, where a round is kept, the one call that takes all answers and wakes it once, what is refused
+- assistant-looks-at-canvas.md: After draw_canvas and edit_canvas an assistant gets the picture and a check of the drawing as text, and mends it within two rounds a request; the count's file; the API's warnings
 - assistant-new-records.md: Several new records in one answer (AA1): the name each has (new), a change that names one before it exists (new:a), what a refused, dismissed or later record does to it, replaces
 - assistant-note-made-cards.md: What an assistant draws when asked in a note (picture, canvas, video, document, live page): kept in the asker's own talk, whose right it needs, what ends it, the note's link line
 - assistant-note-writes.md: Pinegrap AI proposes a note kept in a group, moved, shared to change, deleted or copied; a channel note; a Word file in a channel; note groups (PP5g notes part); the lock; permissions; Claude's routes
@@ -1347,10 +1348,12 @@
 - workspace-flows-template-format.md: Flow templates (G1 #2161, flow_templates.php): format, the scheduled templates that came over or wait, the gallery
 - workspace-flows-template-last-day.md: The forms, orders and chain flow templates (R1b, #2787): counts since the last run once a day, the orders webhook, chain a manual start a "Start a flow" box starts
 - workspace-flows-template-post-digest.md: Flow template post_digest, "Digest of new posts" (post-digest DG4): its five boxes, when it is offered, what its setup asks, the setting types page, group, subject and day
+- workspace-flows-template-post-place.md: Setting type "place" of the flow templates' setup panel, "Where the post goes": when it is asked, which places it offers, how the server and the API check it
 - workspace-flows-template-roles.md: The flow template setting "Which column is which" (type roles): a role to a column of the chosen table or to a choice of its status column; how a template uses it, its checks, the panel
 - workspace-flows-template-saved.md: Flow templates saved on the site (G3a #3146, G3b #3242): ws_flow_templates, what a save keeps, settings, rights, panel actions, the editor's Save as template, the gallery's saved cards
 - workspace-flows-template-setup.md: Placing a flow template (G2): motion schedule from ws_flow_template_motion(), drawn threads, reduced motion, the setup panel, ws_flow_template_setup action, answers checked on the server
 - workspace-flows-template-table.md: Saved flow templates ask the table of a row box (PR #3597): the table setting, the setup panel's picker, the reach refused at Use, the fields a changed table clears
+- workspace-flows-template-two-ways.md: Eleven flow templates with two ways out or a later second look: win-back, product launch, first week, checked daily job, returns, scores, shifts, events, credit, courses
 - workspace-flows-template-unusable.md: A flow template this site cannot run stays in the gallery and the API list, dimmed, with one sentence on what to turn on; Use and POST /workspace/flows refuse it with that sentence (#16782 option B) [decision: here]
 - workspace-flows-thread-binding.md: Drawing a data thread into a field on the Flows canvas (T2, PR #2540): live dots, drag, two taps or Fork, the lit fields, bindValue(), the keyboard's Pass to a field
 - workspace-flows-thread-drawing.md: Data threads on the Flows canvas (T1, V6, FE4): read from the fields, the row within the box's width, upright ends, tones, outline lines; which are drawn: thread-focus
