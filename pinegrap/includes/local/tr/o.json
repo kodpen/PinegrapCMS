@@ -3027,6 +3027,7 @@
     "Orders read up to {var:1}": "Siparişler {var:1} tarihine kadar okundu",
     "Orders retrieved successfully.": "Siparişler başarıyla getirildi.",
     "Orders stopped coming in": "Siparişler gelmez oldu",
+    "Orders stored without a tax name are shown under \"{var:1}\", the tax name in today's settings, in rows of their own after the named taxes. The papers of their day may call the tax something else.": "Vergi adı olmadan saklanan siparişler, bugünkü ayarlardaki vergi adı olan \"{var:1}\" altında, adlı vergilerden sonra kendi satırlarında gösterilir. O günün belgelerinde verginin adı başka olabilir.",
     "Orders that already used this method, and their papers, show the new name too. For a new carrier, create a shipping method of its own.": "Bu yöntemi daha önce kullanan siparişler ve belgeleri de yeni adı gösterir. Yeni bir kargo firması için ayrı bir nakliye yöntemi oluşturun.",
     "Orders that held places on the deleted event: {var:1}. The Site Log keeps this list.": "Silinen etkinlikte yeri olan siparişler: {var:1}. Bu liste Site Günlüğünde de durur.",
     "Orders that spent the card": "Kartı harcayan siparişler",
