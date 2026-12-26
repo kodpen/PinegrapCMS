@@ -20,7 +20,7 @@ description: Which words name a field of a proposed change: the edit screen's la
 - It is refused with the nearest fields by name and label and the instruction to ask the person (`ws_change_field_unknown()`). Nothing maps it to another field.
 
 ## What does a proposal answer?
-- `card`: per field its name, label, old and new value as the card shows them (`ws_change_card_told()`); a bulk change its labels and first three records (`ws_change_bulk_told()`). Over the API the same list is `cards` in a dry run, and `label`, `from_shown`, `to_shown` in the answer.
+- `card`: per field its name, label, old and new value as the card shows them (`ws_change_card_told()`); a bulk change its labels and first three records (`ws_change_bulk_told()`). A chain answers with one entry a step, `on` naming the step whose new record it is made on. Over the API the same list is `cards` in a dry run, and `label`, `from_shown`, `to_shown` in the answer.
 
 ## And the open form?
 - `fill_screen` follows the same rule by the screen's own labels: `ws_ai_fill_called()` names the box, a name the screen has not is refused with the nearest, and `written` gives label, old and new value (`assistant-screen-fill.md`).

@@ -1829,6 +1829,7 @@
     "It is offered at checkout, but not on these pages, whose own layout does not draw it: {var:1}. Draw {var:2} in their layout under Edit Layout, or press Regenerate layout there, which drops the page's own changes.": "Proposé à la validation de commande, sauf sur ces pages dont la disposition propre ne l’affiche pas : {var:1}. Affichez {var:2} dans leur disposition sous Modifier la disposition, ou cliquez-y sur Régénérer la disposition, ce qui supprime les modifications propres à la page.",
     "It is offered at checkout.": "Proposé à la validation de commande.",
     "It is on but the key cannot be read (recovery codes only)": "Activé, mais la clé est illisible (codes de récupération uniquement)",
+    "It is on sale and has no price.": "Il est en vente et n’a pas de prix.",
     "It is our anniversary. One of us does not eat shellfish; a quiet table by the window would be lovely.": "C’est notre anniversaire. L’un de nous ne mange pas de crustacés ; une table calme près de la fenêtre serait parfaite.",
     "It is our anniversary: a quiet room high up, if one is free, and a table on the terrace for the first evening.": "C’est notre anniversaire : une chambre calme en hauteur, si possible, et une table en terrasse le premier soir.",
     "It is our honeymoon: a quiet room if one is free, and we would love the balloon flight on the first morning.": "C’est notre lune de miel : une chambre calme si possible, et nous aimerions beaucoup le vol en montgolfière le premier matin.",

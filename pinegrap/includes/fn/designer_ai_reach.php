@@ -180,7 +180,11 @@ function pg_design_ai_talk_card($proposal, $revertible, $decided, $open_url, $ma
         $texts[] = lang('Rewrites the whole page');
     }
 
-    foreach (array('check', 'browser') as $key) {
+    // Looked at again once applied: what stands now is told, not the check
+    // of the proposal.
+    $found = ($status === 'applied') ? ($proposal['found'] ?? null) : null;
+
+    foreach ($found ? array('browser') : array('check', 'browser') as $key) {
         if (is_array($proposal[$key] ?? null) && ((string) ($proposal[$key]['line'] ?? '') !== '')) {
             $texts[] = (string) $proposal[$key]['line'];
         }
@@ -250,6 +254,7 @@ function pg_design_ai_talk_card($proposal, $revertible, $decided, $open_url, $ma
         'warning'     => '',
         'status'      => $shown,
         'line'        => $line,
+        'found'       => $found,
         'can_apply'   => ($status === 'pending') && !$studio && !$gone && $may,
         'can_dismiss' => $open && $may,
         'can_undo'    => $may && ($status === 'applied') && ((string) ($proposal['applied_to'] ?? '') === 'page') && $revertible,
@@ -331,6 +336,9 @@ function pg_design_ai_talk_row_card($row, $viewer, $page, $people)
     // operations, not only the details the card can show.
     $present['design_details'] = pg_design_ai_details_kinds(json_decode((string) $row['ops'], true))['design'];
     $present['gone'] = ((int) $row['page_id'] > 0) && in_array((string) $row['status'], array('pending', 'applied', 'stale'), true) && (!$page || !empty($page['gone']));
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_after_look.php');
+    $card = 'design:' . (int) $row['id'];
+    $present['found'] = ((string) $row['status'] === 'applied') ? (ws_after_look_found((int) $viewer['id'], array($card => (int) $row['request_id']))[$card] ?? null) : null;
     $decided = ((int) $row['decided_at'] > 0) ? ws_time_label((int) $row['decided_at']) : '';
     $url = ((string) $present['edit_url'] !== '') ? OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/' . (string) $present['edit_url'] : '';
 

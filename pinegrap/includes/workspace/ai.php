@@ -2041,6 +2041,7 @@ function ws_ai_step($row)
     // model has not seen what went wrong, and its words would describe a
     // change or a drawing that is not there.
     $held = false;
+    $unseen = false;
 
     foreach ($kept as $index => $call) {
         $name = $call['function']['name'];
@@ -2141,6 +2142,18 @@ function ws_ai_step($row)
                 continue;
             }
 
+            // A card proposed in this very turn: read before the answer
+            // (change_after_look.php).
+            if ($unseen && ($steps < $most - 2)) {
+                require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_after_look.php');
+                $cards = ws_own_cards_note($state, $unseen);
+
+                if ($cards !== '') {
+                    $state['messages'][] = ws_ai_tool_message($call['id'], null, $cards);
+                    continue;
+                }
+            }
+
             // Shown once its changes are applied where a leave stands.
             ws_talk_job_settle($row);
             $done = ws_ai_finish_answer($row, $state, $said, $steps, '', $call['id'], isset($call['args']['proposals']) ? (int) $call['args']['proposals'] : null);
@@ -2215,6 +2228,7 @@ function ws_ai_step($row)
         // under the answer (assistant_permission_needs.php).
         $result = ws_ai_permission_tool_run($row, $state, $name, $call['args']);
         $held = $held || ws_ai_holds_answer($name, $result);
+        $unseen = $unseen || !empty($result['card']);
 
         if (isset($result['error']) && in_array($name, array('propose_task', 'propose_change', 'propose_bulk_change'), true)) {
             $state['propose_refused'] = 1;
@@ -5809,6 +5823,10 @@ function ws_ai_briefing($row, $asker, $agent = 'ai')
 
         $parts = ws_ai_briefing_order(array('standing' => $standing, 'told' => $told, 'changing' => $changing, 'request' => $asked));
     }
+
+    // What was found on the cards it mends (change_after_look.php).
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_after_look.php');
+    $parts = array_merge($parts, ws_after_look_brief_parts($row));
 
     // A talk's parts say it themselves, the Studio's too (assistant_talk_told.php).
     $where = (((int) ($row['note_id'] ?? 0) <= 0) && ((int) ($row['task_id'] ?? 0) <= 0)) ? ws_channel((int) ($row['channel_id'] ?? 0)) : null;

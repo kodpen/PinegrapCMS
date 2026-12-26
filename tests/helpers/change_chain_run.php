@@ -41,6 +41,8 @@ $rights = array();   // kind => false: a right taken away
 $fails = array();    // kind.action => the writer's refusal
 $die_in = '';        // kind.action whose write ends the request half way
 $affected = 0;
+$cards = null;       // what ws_changes_map() answers, a function of its ids
+$work = array();     // request => its work file
 
 $pdo = pg_test_sqlite(array(
 	'GET_LOCK'     => function ($name) { if (isset($GLOBALS['locks'][$name])) { return 0; } $GLOBALS['locks'][$name] = 1; return 1; },
@@ -49,6 +51,8 @@ $pdo = pg_test_sqlite(array(
 $pdo->exec("CREATE TABLE ws_ai_changes (id INTEGER PRIMARY KEY AUTOINCREMENT, request_id INT DEFAULT 0, channel_id INT DEFAULT 0, message_id INT DEFAULT 0, task_id INT DEFAULT 0, requested_by INT DEFAULT 0,
 	record_type TEXT DEFAULT '', action TEXT DEFAULT 'update', record_id INT DEFAULT 0, fields TEXT, reason TEXT DEFAULT '', snapshot TEXT, status TEXT DEFAULT 'pending', error TEXT DEFAULT '', decided_by INT DEFAULT 0,
 	decided_at INT DEFAULT 0, decision_message_id INT DEFAULT 0, created_at INT DEFAULT 0, assist_job_id INT DEFAULT 0, applied_by_kind TEXT DEFAULT '', chain_id INT DEFAULT 0, chain_position INT DEFAULT 0)");
+$pdo->exec("CREATE TABLE ws_ai_requests (id INTEGER PRIMARY KEY, requested_by INT DEFAULT 0, status TEXT DEFAULT 'answered', reply_message_id INT DEFAULT 0)");
+$pdo->exec("INSERT INTO ws_ai_requests (id, requested_by, reply_message_id) VALUES (1, 1, 9)");
 $pdo->exec("CREATE TABLE ws_messages (id INTEGER PRIMARY KEY, locked INT DEFAULT 0)");
 $pdo->exec("CREATE TABLE records (id INTEGER PRIMARY KEY AUTOINCREMENT, kind TEXT, title TEXT DEFAULT '', status TEXT DEFAULT 'complete', place TEXT DEFAULT '', order_id INT DEFAULT 0)");
 $pdo->exec("INSERT INTO records (id, kind, title, status) VALUES (7, 'order', 'A', 'complete'), (8, 'order', 'Other', 'complete'), (9, 'order', 'Gone', 'cancelled')");
@@ -250,7 +254,7 @@ function ws_answer_tags_said($text) { return $text; }
 function ws_channel($id) { return ((int) $id > 0) ? array('id' => (int) $id) : null; }
 function ws_can_post_channel($viewer, $channel) { return true; }
 function ws_can_read_channel($viewer, $channel) { return true; }
-function ws_changes_map($viewer, $ids, $by = 'message_id') { return array(); }
+function ws_changes_map($viewer, $ids, $by = 'message_id') { return $GLOBALS['cards'] ? $GLOBALS['cards']($ids) : array(); }
 function ws_refs_resolve($viewer, $tokens) { return array(); }
 function ws_render_inline($text, $refs) { return h($text); }
 function ws_plain_text($viewer, $text, $refs) { return $text; }
@@ -259,6 +263,19 @@ function ws_message_touch($id) { }
 function ws_thread_copy_sync($id) { }
 function ws_message_send($viewer, $channel, $body, $more) { $GLOBALS['told'][] = $body; return array('ok' => true, 'message_id' => 50 + count($GLOBALS['told'])); }
 function log_activity($text) { $GLOBALS['log'][] = $text; }
+
+// The look at what an applied change left: a visit without a place has one
+// thing to look at.
+function ws_talk_work_file($id) { return $GLOBALS['work'][$id] ?? array(); }
+function ws_talk_work_file_change($id, $change) { $GLOBALS['work'][$id] = $change(ws_talk_work_file($id)); return true; }
+function ws_talk_job_taken($file) { return !empty($file['continued_by']); }
+function ws_ai_cards_load() { }
+function ws_ai_made_window($row) { return 'talk'; }
+function ws_after_look_kind($type, $action, $values) { return ($type === 'visit') ? 'visit' : ''; }
+function ws_after_look_visit($id, $values, $change) { return array('faults' => (db_value("SELECT place FROM records WHERE id = " . (int) $id) === '') ? array(array('kind' => 'place', 'words' => '')) : array(), 'more' => 0); }
+function ws_after_look_lines($entry) { return array_column($entry['found'], 'kind'); }
+define('WS_AFTER_LOOK_KEPT', 12);
+define('WS_AFTER_LOOK_ROUNDS', 2);
 
 function ws_tokens($text)
 {
@@ -301,6 +318,7 @@ take('change_new', array('ws_change_new_name', 'ws_change_new_ref', 'ws_change_n
 take('changes', array('ws_change_standing_leave', 'ws_change_stood_on', 'ws_changes_input', 'ws_changes_store', 'ws_change_store_row', 'ws_change_row_of_chain', 'ws_change_apply_check', 'ws_change_apply_record_check', 'ws_change_apply', 'ws_change_dismiss_check'));
 take('agent_tiers', array('ws_change_asks_fields', 'ws_change_asks_always', 'ws_change_row_names', 'ws_change_row_asks_always', 'ws_change_standing_kinds', 'ws_change_standing_permission', 'ws_agent_undo_asked'));
 take('assist_card', array('ws_assist_decide_all_takes'));
+take('change_after_look', array('ws_after_look_change', 'ws_after_look_keep', 'ws_after_look_found', 'ws_after_look_told', 'ws_after_look_open', 'ws_after_look_chain_waits', 'ws_after_look_more', 'ws_after_look_within', 'ws_after_look_may_fix'));
 take('change_fields');
 take('change_chain');
 take('change_chain_steps');

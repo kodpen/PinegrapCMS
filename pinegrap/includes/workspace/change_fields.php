@@ -452,7 +452,8 @@ function ws_change_bulk_told($bulk, $spec, $sample)
  * change.
  *
  * @param array[] $rows ws_changes_input() rows
- * @return array[] type, action, id, fields
+ * @return array[] type, action, id, fields; on, a chain's step on a record
+ *                 an earlier step makes
  */
 function ws_change_cards_fields_told($rows)
 {
@@ -464,7 +465,7 @@ function ws_change_cards_fields_told($rows)
             'action' => (string) $row['action'],
             'id'     => (int) $row['record_id'],
             'fields' => ws_change_card_told((string) $row['type'], (string) $row['action'], $row['fields'], (int) $row['record_id']),
-        );
+        ) + ((((int) $row['record_id'] === 0) && !empty($row['chain']['on'])) ? array('on' => 'step:' . (int) $row['chain']['on']) : array());
     }
 
     return $out;

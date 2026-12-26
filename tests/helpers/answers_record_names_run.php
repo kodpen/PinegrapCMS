@@ -298,6 +298,12 @@ function ws_channel_agent_row()
 	return null;
 }
 
+// No request here mends another's cards.
+function ws_talk_work_file($request_id)
+{
+	return array();
+}
+
 function ws_agent_request_asker_app()
 {
 	return null;

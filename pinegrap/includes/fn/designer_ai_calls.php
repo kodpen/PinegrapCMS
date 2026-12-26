@@ -46,7 +46,7 @@ function pg_design_ai_call_ids()
         'ai_tab_open'         => array(),
         'ai_state'            => array('proposal_id' => 'left_out'),
         'ai_give'             => array(),
-        'ai_ask'              => array('continues' => 'own_or_none'),
+        'ai_ask'              => array('continues' => 'own_or_none', 'mends' => 'own_or_none'),
         'ai_attach_folder'    => array(),
         'ai_attach_check'     => array(),
         'ai_picture_take'     => array('file_id' => 'picture'),
