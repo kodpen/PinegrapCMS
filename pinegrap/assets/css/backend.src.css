@@ -44464,6 +44464,31 @@ select.pg-input:is([multiple], [size]:not([size="1"])) {
   align-items: center;
   min-width: var(--pg-seg-count-width, 4ch);
 }
+/* A figure of the strip still to come: the waiting mark on the figure's own
+   line, and a line under the strip that keeps its height until its sentence
+   comes, so the list below does not move. */
+.pg-figure-late {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  min-height: 1.2em;
+  vertical-align: bottom;
+}
+.pg-figure-late > .spinner-border {
+  --bs-spinner-width: 1rem;
+  --bs-spinner-height: 1rem;
+  --bs-spinner-border-width: .15em;
+}
+.pg-orders-late-line {
+  min-height: 3rem;
+}
+/* Two cells a row: an amount leaves the sparkline no room beside it, so its
+   place is that wide from the start and the second line stands already. */
+@media (max-width: 991.98px) {
+  .pg-figure-late[data-late="total"] {
+    min-width: 7em;
+  }
+}
 /* A control of icon segments (.pg-seg-icons): each segment has its icon
    and a .pg-seg-label; below 576 px only the chosen one shows its label,
    the others their icon, the label kept for screen readers. */
