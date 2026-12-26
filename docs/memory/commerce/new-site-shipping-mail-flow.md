@@ -30,7 +30,7 @@ module: campaign_profile_switch, install_first_day, order_ship_mark
 - Nothing while the flow is live; "No shipping e-mail is set up" and "Set it up" once it is paused or deleted, as nobody is mailed then (`order-mark-shipped.md`). The Workspace's booking move line reads flows the same way (`pg_event_flow_mails('booking.rescheduled')`).
 
 ## What about a shop installed from a 2026.11.0 beta?
-- `pg_profile_flow_switch_mark_beta_site()` marks it once: every profile was made within an hour of the installation (`new_installation`) and one stands above the ceiling, not yet a flow. No update step calls it yet. The report and the bell line show there.
+- An update step marks it once, if nobody touched a profile since: `new-site-shipping-mail-beta-step.md`.
 
 ## What to know when trying it?
 - A site installed without a template starts in maintenance mode: campaigns wait for its end (`platform/maintenance-mode-jobs-wait.md`), so the e-mail of an order shipped before the tick leaves only then.

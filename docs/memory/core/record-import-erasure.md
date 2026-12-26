@@ -19,6 +19,8 @@ module: record_import_erase
 - `data/record_imports/erased` holds the time of the last erasure. A preview made before it cannot be confirmed: the screen says records were erased and asks for the file again.
 - A run cut in between goes on with its changes; its new lines are named as not added.
 
+- A workbook whose sheet is not chosen yet: the preview leaves the person's lines out with the reason (`erasure-waiting-imports.md`).
+
 ## Who else reads or removes the files?
 - The export of personal data does not read them. The inventory line `record_imports` has `files`, the function that counts them in place of a table's rows, and names them with 7 days for a confirmed run and 1 day for a preview; `pg_record_import_sweep()` in `job.php` removes them.
 

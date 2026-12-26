@@ -140,8 +140,10 @@ function erp_affected() { return $GLOBALS['affected']; }
 function db_item($sql)
 {
 	if (strpos($sql, 'erp_expense_categories') !== false) { return $GLOBALS['category']; }
+	if (strpos($sql, 'SELECT on_behalf FROM erp_expenses') !== false) { return array('on_behalf' => 0); }
 	return repeats_where($sql) ? $GLOBALS['row'] : null;
 }
+function db_value($sql) { return 0; }
 function db_items($sql)
 {
 	$rows = (($GLOBALS['row']['status'] === 'active') && ($GLOBALS['row']['next_date'] <= $today = $GLOBALS['today'])) ? array($GLOBALS['row']) : array();

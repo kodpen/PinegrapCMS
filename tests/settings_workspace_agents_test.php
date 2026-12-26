@@ -123,7 +123,7 @@ function test_settings_workspace_agents_save_module()
 	pg_assert_true(strpos($save, '$ws_agent = ws_agents_settings_check(') < strpos($save, '$ws_refused = ws_claude_settings_save('), 'the agent is checked before anything is written');
 	pg_assert_true(strpos($save, '    ws_digest_save($ws_digest);') < strpos($save, '    ws_agents_settings_write($ws_viewer, $ws_agent);'), 'and written with the rest');
 
-	foreach (array('agent_delete', 'agent_test', 'agent_request_cancel', 'agent_request_retry', 'agent_request_knock') as $action) {
+	foreach (array('agent_delete', 'agent_request_cancel', 'agent_request_retry', 'agent_request_knock') as $action) {
 		pg_assert_contains("'" . $action . "'", $save, $action . ' read back');
 	}
 

@@ -112,6 +112,7 @@ function pg_privacy_inventory_retentions()
         'ad_conversions'   => 'Ad conversion events: 30 days',
         'import_keys'      => 'Keys of imported contacts and authors: 30 days after the import',
         'import_files'     => 'Uploaded import files: 30 days after the import, 7 days for one not started',
+        'waiting_imports'  => 'Files between two steps of an import: 1 day; marks of erased addresses go with their import',
         'record_imports'   => 'Import files: 7 days after the import, 1 day for a preview',
         'list_imports'     => 'Cut-off imports: 7 days after the last row',
         'lead_journey'     => 'The journey\'s keep period (13 months)',
@@ -209,6 +210,10 @@ function pg_privacy_inventory()
             'purpose' => 'Proof that an order\'s legal documents were accepted', 'ground' => 'legal_obligation', 'retention' => 'until_erased'),
         'order_returns' => array('categories' => array('identity', 'order_payment', 'messages'), 'subjects' => array('customer'),
             'purpose' => 'Returns and their notes', 'ground' => 'contract', 'retention' => array('orders', 'amazon_orders', 'tiktok_shop_orders')),
+        // The buyer's order, and until the refund is settled the shop's
+        // sentence to them.
+        'order_refund_attempts' => array('categories' => array('order_payment', 'messages'), 'subjects' => array('customer'),
+            'purpose' => 'Refunds asked of the payment services', 'ground' => 'contract', 'retention' => array('orders', 'amazon_orders', 'tiktok_shop_orders')),
         'shipment_labels' => array('categories' => array('identity', 'address'), 'subjects' => array('customer'),
             'purpose' => 'Shipping labels', 'ground' => 'contract', 'retention' => array('orders', 'amazon_orders', 'tiktok_shop_orders')),
         'order_item_proofs' => array('categories' => array('identity', 'messages', 'uploads'), 'subjects' => array('customer'),
@@ -362,6 +367,12 @@ function pg_privacy_inventory()
             'purpose' => 'Customer visits on the Work Calendar', 'ground' => 'legitimate_interest', 'retention' => 'until_erased', 'person' => $contact),
         'ws_personal_plans' => array('categories' => array('identity'), 'subjects' => array('customer'),
             'purpose' => 'Personal plans made for a customer', 'ground' => 'legitimate_interest', 'retention' => 'until_erased', 'person' => $contact),
+        'ws_assist_items' => array('categories' => array('identity', 'messages'), 'subjects' => array('customer'),
+            'purpose' => 'Records assistants worked on in the Workspace', 'ground' => 'legitimate_interest', 'retention' => 'until_erased'),
+        'ws_assist_jobs' => array('categories' => array('identity'), 'subjects' => array('customer'),
+            'purpose' => 'Records assistants worked on in the Workspace', 'ground' => 'legitimate_interest', 'retention' => 'until_erased'),
+        'ws_ai_changes' => array('categories' => array('identity', 'contact'), 'subjects' => array('customer'),
+            'purpose' => 'Changes proposed to a contact in the Workspace', 'ground' => 'legitimate_interest', 'retention' => 'until_erased'),
         // A run goes 30 days after it ended; one that waits stays as long.
         'ws_flow_runs' => array('categories' => array('identity', 'contact', 'messages'), 'subjects' => array('customer'),
             'purpose' => 'Runs of automation flows about a person', 'ground' => 'legitimate_interest', 'retention' => 'until_erased'),
@@ -410,6 +421,10 @@ function pg_privacy_inventory()
         'import_files' => array('categories' => array('identity', 'contact', 'address'), 'subjects' => array('customer', 'staff'),
             'purpose' => 'Uploaded files of imports from another platform', 'ground' => 'legitimate_interest', 'retention' => array('import_files', 'until_erased'),
             'files' => 'pg_privacy_import_files_kept'),
+        // Files in data/temp and the system's temporary folder, not a table.
+        'waiting_imports' => array('categories' => array('identity', 'contact', 'address'), 'subjects' => array('customer', 'staff'),
+            'purpose' => 'Files that wait between two steps of an import of accounts, of a workbook or into a Data table; after an erasure the import leaves out the rows of the person', 'ground' => 'legitimate_interest', 'retention' => array('waiting_imports', 'until_erased'),
+            'files' => 'pg_import_waiting_files_kept'),
         'key_codes' => array('categories' => array('contact'), 'subjects' => array('customer'),
             'purpose' => 'Notes of key codes, with the number a code was sent to', 'ground' => 'legitimate_interest', 'retention' => 'until_erased',
             'where' => "`notes` <> ''"),

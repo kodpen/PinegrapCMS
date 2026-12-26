@@ -49,6 +49,8 @@ function pg_document_kind($name)
         return 'text';
     }
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/office.php');
+
     return (pg_office_kind($name) === 'docx') ? 'docx' : '';
 }
 
@@ -65,6 +67,8 @@ function pg_document_kind($name)
  */
 function pg_document_paragraphs($path, $name)
 {
+    pg_office_load();
+
     $out = array('ok' => false, 'error' => '', 'paragraphs' => array(), 'text' => '', 'pictures' => array(), 'pictures_lost' => 0, 'cut' => '', 'read' => array('paragraphs' => 0, 'percent' => 0));
     $kind = pg_document_kind($name);
 
@@ -131,6 +135,8 @@ function pg_document_paragraphs($path, $name)
  */
 function pg_document_text($path, $out)
 {
+    pg_office_load();
+
     $handle = @fopen($path, 'rb');
     $stat = ($handle === false) ? false : fstat($handle);
     $size = ($stat === false) ? 0 : (int) $stat['size'];
@@ -423,6 +429,8 @@ function pg_document_push(&$state, $entry, $chars)
  */
 function pg_document_picture($path, $part)
 {
+    pg_office_load();
+
     $part = (string) $part;
     $mime = pg_document_picture_mime($part);
 

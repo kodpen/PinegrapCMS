@@ -147,7 +147,7 @@ $result = array();
 // The key code after the completion of orders 1 to 4.
 foreach (array(1, 2, 3, 4) as $order_id) {
 	db("UPDATE key_codes SET enabled = 1 WHERE id = 2");
-	pg_order_complete_key_code($order_id, pg_order_key_code('MINE2'), 0);
+	pg_order_complete_key_code($order_id, pg_order_key_code('MINE2'), 0, 1000);
 	$result['key after order'][$order_id] = (int) db_value("SELECT enabled FROM key_codes WHERE id = 2");
 }
 

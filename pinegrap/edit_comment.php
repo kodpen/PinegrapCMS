@@ -573,7 +573,9 @@ if (!$_POST) {
         $liveform->remove_form();
         $liveform_view_comments = new liveform('view_comments');
 
-        if ($blocked['ok']) {
+        if ($blocked['ok'] && !$blocked['written']) {
+            $liveform_view_comments->add_notice(lang(array('string' => '{var:1} was already blocked; what the site kept of it has been deleted.', 'vars' => array(h($blocked['value'])))));
+        } elseif ($blocked['ok']) {
             log_activity(lang(array('string' => 'Fediverse {var:1} was blocked', 'vars' => array($blocked['value']))), $_SESSION['sessionusername']);
             $liveform_view_comments->add_notice(lang(array('string' => '{var:1} is blocked; what the site kept of it has been deleted.', 'vars' => array(h($blocked['value'])))));
         } else {

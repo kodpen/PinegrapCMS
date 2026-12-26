@@ -51,6 +51,8 @@ define('PG_SHEET_IMPORT_ACCEPT', '.xlsx,.ods,.xls');
  */
 function pg_sheet_names($path, $kind, &$error)
 {
+    pg_office_load();
+
     $error = '';
     $path = (string) $path;
     $names = array();
@@ -618,6 +620,7 @@ function pg_sheet_import_sweep($directory, $now)
         $time = @filemtime($file);
 
         if (($time !== false) && (($now - $time) > PG_SHEET_IMPORT_MAX_AGE) && @unlink($file)) {
+            @unlink($file . '.erased');
             $removed++;
         }
     }
@@ -655,8 +658,10 @@ function pg_sheet_import_answer(&$error)
     }
 
     unset($_SESSION['software']['sheet_import'][$token]);
-    // The file goes when the request ends, whatever the import makes of it.
+    // The file goes when the request ends, whatever the import makes of it,
+    // and so does the mark of an erasure beside it.
     pg_sheet_import_made($path);
+    pg_sheet_import_made($path . '.erased');
 
     return array(
         'path'  => $path,

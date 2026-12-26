@@ -3414,7 +3414,7 @@ function get_express_order_content($properties) {
                 if ($offline_payment_offered) {
                     // if the offline payment label is blank, then set it to the default label
                     if ($offline_payment_label == '') {
-                        $offline_payment_label = lang('Offline Payment');
+                        $offline_payment_label = pg_transfer_checkout_label('Offline Payment');
                     }
                     
                     // set the offline payment label in the session so that it can be used on the order receipt screen
@@ -3430,6 +3430,9 @@ function get_express_order_content($properties) {
                     
                     // output the radio button for the payment method
                     $output_payment_methods .= '<div class="payment data" style="margin-bottom: 1em">' . $form->output_field(array('type'=>'radio', 'name'=>'payment_method', 'id'=>'payment_method_offline_payment', 'value'=>'Offline Payment', 'checked'=>$offline_payment_checked, 'class'=>'software_input_radio', 'required' => 'true')) . '<label for="payment_method_offline_payment"> ' . h($offline_payment_label) . '</label></div>';
+
+                    // The shop's bank account, shown while the method is chosen.
+                    $output_payment_methods .= pg_transfer_checkout_html();
                 }
                 
                 if ($on_account_option !== null) {
@@ -5916,7 +5919,7 @@ function get_express_order_content($properties) {
 
                     // if the offline payment label is blank, then set it to the default label
                     if ($offline_payment_label == '') {
-                        $offline_payment_label = lang('Offline Payment');
+                        $offline_payment_label = pg_transfer_checkout_label('Offline Payment');
                     }
 
                     // set the offline payment label in the session so that it can be used on the order receipt screen
@@ -5947,6 +5950,9 @@ function get_express_order_content($properties) {
                 // cash-on-delivery code's field: it comes with the system
                 // part every layout prints.
                 $system .= pg_sms_cod_field_html();
+
+                // So does the shop's bank account.
+                $system .= $offline_payment ? pg_transfer_checkout_html(true) : '';
             }
 
             if (

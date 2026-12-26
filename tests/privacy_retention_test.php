@@ -372,12 +372,12 @@ function test_privacy_rule_site_chats()
 function test_privacy_rule_amazon_orders()
 {
 	$catalogue = pg_privacy_rules_catalogue();
-	pg_assert_same(array('unit' => 'days', 'default' => 30, 'min' => 1, 'max' => 30, 'table' => 'orders', 'entries' => array('ship_tos', 'order_returns', 'shipment_labels', 'order_item_proofs', 'orders'), 'needs' => array('marketplace' => 'amazon')), $catalogue['amazon_orders'], 'the rule');
+	pg_assert_same(array('unit' => 'days', 'default' => 30, 'min' => 1, 'max' => 30, 'table' => 'orders', 'entries' => array('ship_tos', 'order_returns', 'shipment_labels', 'order_item_proofs', 'order_refund_attempts', 'orders'), 'needs' => array('marketplace' => 'amazon')), $catalogue['amazon_orders'], 'the rule');
 
 	$rules = pg_privacy_rules_normalise(array());
 	pg_assert_same(false, $rules['amazon_orders']['on'], 'off by default');
 	pg_assert_same(30, $rules['amazon_orders']['period'], '30 days suggested');
-	pg_assert_same(array('ship_tos', 'order_returns', 'shipment_labels', 'order_item_proofs', 'orders'), pg_privacy_rule_entries('amazon_orders'), 'the order entries');
+	pg_assert_same(array('ship_tos', 'order_returns', 'order_refund_attempts', 'shipment_labels', 'order_item_proofs', 'orders'), pg_privacy_rule_entries('amazon_orders'), 'the order entries');
 	pg_assert_true(isset(pg_privacy_rules_labels()['rules']['amazon_orders']), 'a name in the Privacy centre');
 	pg_assert_same(array('delivery', 'shipping', 'cancellation', 'none'), array_keys(pg_privacy_rules_labels()['bases']), 'what an order is counted from');
 

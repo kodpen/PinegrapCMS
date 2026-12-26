@@ -571,6 +571,12 @@ function ws_task_links_last_done($task_id)
         return 0;
     }
 
+    $done_id = ws_row_ahead('task_freed_by', $task_id);
+
+    if ($done_id !== false) {
+        return (int) $done_id;
+    }
+
     return (int) db_value("SELECT b.id FROM ws_task_links l
         INNER JOIN ws_tasks b ON b.id = l.blocked_by_task_id AND b.status = 'done' AND " . ws_task_live_sql('b') . "
         WHERE l.task_id = '" . (int) $task_id . "' ORDER BY b.completed_at DESC, b.id DESC LIMIT 1");

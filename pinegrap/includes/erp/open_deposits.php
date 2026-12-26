@@ -20,6 +20,8 @@ if (!defined('PG_ERP_ENTRY')) {
     exit;
 }
 
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/erp_settled.php');
+
 // How many receipts an invoice names at most; the rest is counted.
 if (!defined('ERP_OPEN_DEPOSITS_SHOWN')) {
     define('ERP_OPEN_DEPOSITS_SHOWN', 5);
@@ -260,7 +262,7 @@ function erp_account_open_deposits($account_id, $currency, $is_sales)
     // receipts, and the few that are shown are read whole below.
     $rows = array('collection' => array(), 'payment' => array());
     foreach ((array) db_items("SELECT t.id, t.doc_type, t.doc_date,
-            t.amount - COALESCE((SELECT SUM(s.amount) FROM erp_settlements s WHERE s.account_txn_id = t.id), 0)
+            t.amount - " . pg_erp_settled_sql('e.account_txn_id = t.id') . "
                 - GREATEST(0, COALESCE((SELECT SUM(IF(r.direction = t.direction, -r.amount, r.amount)) FROM erp_account_transactions r
                     WHERE r.doc_type = 'cash_rounding' AND r.doc_id = t.doc_id), 0)) AS left_amount
         FROM erp_account_transactions t

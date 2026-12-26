@@ -319,8 +319,9 @@ function pg_ap_reply_settings_open($settings)
  */
 function pg_ap_reply_receive($note, $actor, $site)
 {
-    $note_id = pg_ap_id($note);
-    $actor = (string) $actor;
+    $note_id = pg_ap_address(pg_ap_id($note));
+    $sender_id = (string) $actor;
+    $actor = pg_ap_address($actor);
 
     if (($note_id === '') || (strlen($note_id) > 255) || (strlen($actor) > 255)) {
         return 'reply not stored: no usable note address';
@@ -354,7 +355,7 @@ function pg_ap_reply_receive($note, $actor, $site)
     $sender = pg_ap_comments_row("SELECT name FROM ap_followers WHERE actor_id = ?", array($actor));
 
     if (!$sender) {
-        $sender = pg_ap_remote_actor($actor);
+        $sender = pg_ap_remote_actor($sender_id);
     }
 
     $name = pg_ap_reply_name($sender ? $sender['name'] : '', pg_ap_actor_handle($actor));
@@ -495,8 +496,8 @@ function pg_ap_reply_edit($row, $text, $settings)
  */
 function pg_ap_reply_updated($note, $actor, $site)
 {
-    $note_id = pg_ap_id($note);
-    $actor = (string) $actor;
+    $note_id = pg_ap_address(pg_ap_id($note));
+    $actor = pg_ap_address($actor);
 
     if (($note_id === '') || ($actor === '')) {
         return 'reply not updated: no usable note address';
@@ -551,7 +552,7 @@ function pg_ap_reply_deleted($note_id, $actor)
         return 0;
     }
 
-    return pg_ap_remove_comments("remote_id = ? AND remote_actor = ?", array((string) $note_id, (string) $actor));
+    return pg_ap_remove_comments("remote_id = ? AND remote_actor = ?", array(pg_ap_address($note_id), pg_ap_address($actor)));
 }
 
 /**
@@ -580,7 +581,7 @@ function pg_ap_reply_send($comment_id)
         return false;
     }
 
-    $follower = pg_ap_comments_row("SELECT inbox FROM ap_followers WHERE actor_id = ?", array($parent['remote_actor']));
+    $follower = pg_ap_comments_row("SELECT inbox FROM ap_followers WHERE actor_id = ?", array(pg_ap_address($parent['remote_actor'])));
     $inbox = $follower ? (string) $follower['inbox'] : '';
 
     if ($inbox === '') {
