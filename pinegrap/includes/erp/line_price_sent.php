@@ -25,55 +25,58 @@ require_once(PG_FUNCTIONS_DIR . '/includes/erp/source_line.php');
 
 /**
  * The price a sent line names, or why it is refused. A line names it with
- * unit_price, with unit_price_exact, or with both for the same price. Pure.
+ * unit_price, with unit_price_exact, or with both for the same price. An
+ * account's price is sent the same way, as price and price_exact. Pure.
  *
  * @param array  $line  The line as sent
  * @param string $where What stands before the field in a refusal ("lines[0]")
+ * @param string $name  The rounded price's field; the exact one adds _exact
  * @return array  error ('' when taken), field (the field refused), price (the
- *                exact price), alone (unit_price came without unit_price_exact)
+ *                exact price), alone (the rounded price came without the exact one)
  */
-function erp_line_price_sent($line, $where)
+function erp_line_price_sent($line, $where, $name = 'unit_price')
 {
-    $given = function ($name) use ($line) {
-        return isset($line[$name]) && ($line[$name] !== '');
+    $name_exact = $name . '_exact';
+    $given = function ($key) use ($line) {
+        return isset($line[$key]) && ($line[$key] !== '');
     };
-    $fail = function ($name, $message, $vars = array()) use ($where) {
+    $fail = function ($key, $message, $vars = array()) use ($where) {
         return array(
-            'error' => lang(array('string' => $message, 'vars' => array_merge(array($where . '.' . $name), $vars))),
-            'field' => $where . '.' . $name,
+            'error' => lang(array('string' => $message, 'vars' => array_merge(array($where . '.' . $key), $vars))),
+            'field' => $where . '.' . $key,
             'price' => '0',
             'alone' => false,
         );
     };
 
-    if (!$given('unit_price') && !$given('unit_price_exact')) {
-        return $fail('unit_price', '{var:1} is required.');
+    if (!$given($name) && !$given($name_exact)) {
+        return $fail($name, '{var:1} is required.');
     }
 
     // Whole hundredths, never a decimal: 19.99 sent where 1999 was meant is a
     // price a hundred times too small.
-    $price = $line['unit_price'] ?? '';
+    $price = $line[$name] ?? '';
 
-    if ($given('unit_price') && (is_bool($price) || !is_numeric($price) || (strpbrk((string) $price, '.,eE') !== false))) {
-        return $fail('unit_price', '{var:1} must be a whole number of minor units, with no decimal separator.');
+    if ($given($name) && (is_bool($price) || !is_numeric($price) || (strpbrk((string) $price, '.,eE') !== false))) {
+        return $fail($name, '{var:1} must be a whole number of minor units, with no decimal separator.');
     }
 
-    if (!$given('unit_price_exact')) {
+    if (!$given($name_exact)) {
         return array('error' => '', 'field' => '', 'price' => erp_price_from_units((int) $price, 2), 'alone' => true);
     }
 
-    $exact = erp_price_decimal($line['unit_price_exact']);
+    $exact = erp_price_decimal($line[$name_exact]);
 
     if ($exact === null) {
-        $text = is_scalar($line['unit_price_exact']) ? trim((string) $line['unit_price_exact']) : '';
+        $text = is_scalar($line[$name_exact]) ? trim((string) $line[$name_exact]) : '';
 
-        if (is_bool($line['unit_price_exact']) || (preg_match('/^-?[0-9]+\.[0-9]+$/D', $text) !== 1)) {
-            return $fail('unit_price_exact', '{var:1} must be a price written with a point, such as 0.085.');
+        if (is_bool($line[$name_exact]) || (preg_match('/^-?[0-9]+\.[0-9]+$/D', $text) !== 1)) {
+            return $fail($name_exact, '{var:1} must be a price written with a point, such as 0.085.');
         }
 
         return array(
-            'error' => erp_price_decimals_refusal($where . '.unit_price_exact', $text, '', true, ERP_PRICE_DECIMALS),
-            'field' => $where . '.unit_price_exact',
+            'error' => erp_price_decimals_refusal($where . '.' . $name_exact, $text, '', $name === 'unit_price', ERP_PRICE_DECIMALS),
+            'field' => $where . '.' . $name_exact,
             'price' => '0',
             'alone' => false,
         );
@@ -81,8 +84,8 @@ function erp_line_price_sent($line, $where)
 
     $rounded = (string) erp_price_pair($exact)['price'];
 
-    if ($given('unit_price') && ($rounded !== (string) (int) $price)) {
-        return $fail('unit_price_exact', '{var:1} does not agree with unit_price: {var:2} is {var:3} there, not {var:4}. Send one of the two, or both for the same price.', array($exact, $rounded, (string) (int) $price));
+    if ($given($name) && ($rounded !== (string) (int) $price)) {
+        return $fail($name_exact, '{var:1} does not agree with {var:5}: {var:2} is {var:3} there, not {var:4}. Send one of the two, or both for the same price.', array($exact, $rounded, (string) (int) $price, $name));
     }
 
     return array('error' => '', 'field' => '', 'price' => $exact, 'alone' => false);

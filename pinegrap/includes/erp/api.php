@@ -378,7 +378,7 @@ function erp_api_routes()
             'handler' => 'erp_api_account_prices_list',
             'returns' => array('list' => 'ErpAccountPrice'),
             'summary' => 'An account\'s own prices',
-            'description' => 'The products an account buys at a price or a discount of its own, by product id. price (null for none) wins over discount_rate; net_price is what the account pays. All are in minor units of the store currency, never the account\'s, and on the same tax basis as the catalogue price. Every other product is sold to it at the account\'s discount_rate off (GET /erp/accounts/{id}). While that account has a price_account_id, these rows are kept but not used: read the other account\'s.',
+            'description' => 'The products an account buys at a price or a discount of its own, by product id. price (rounded) and price_exact ("0.085"), null for none, win over discount_rate; net_price is what the shop charges. All are in minor units of the store currency, never the account\'s, and on the same tax basis as the catalogue price. Other products are sold at the account\'s discount_rate off (GET /erp/accounts/{id}). While that account has a price_account_id, these rows are kept but not used: read the other account\'s.',
             'params' => array_merge(array(
                 array('name' => 'id', 'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true),
                 array('name' => 'product_id', 'in' => 'query', 'type' => 'int', 'min' => 1, 'description' => 'Only this product\'s row, if it has one.'),
@@ -400,8 +400,9 @@ function erp_api_routes()
                 array('name' => 'prices', 'in' => 'body', 'type' => 'list', 'max_items' => 500, 'required' => true, 'of' => array(
                     'product_id' => 'integer',
                     'price' => 'integer',
+                    'price_exact' => 'string',
                     'discount_rate' => 'number',
-                ), 'description' => 'One or more of {product_id, price, discount_rate}; each product once, with a price, a discount or both (the price wins). price is in minor units of the store currency, 1 to 2147483647; discount_rate is a percentage off the list price, up to 100, kept to three decimal places.'),
+                ), 'description' => 'One or more of {product_id, price, price_exact, discount_rate}; each product once, with a price, a discount or both (the price wins). price is in minor units of the store currency, 1 to 2147483647, price_exact the price itself as text, at most four decimals ("0.085"), or both for the same price. price alone, equal to the one the account already has, keeps its exact price; any other value is a new price. discount_rate is a percentage off the list price, up to 100, kept to three decimal places.'),
             ),
         ),
 

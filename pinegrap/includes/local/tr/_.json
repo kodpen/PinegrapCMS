@@ -1477,7 +1477,7 @@
     "{var:1} document(s) read from the provider, {var:2} of them new.": "Sağlayıcıdan {var:1} belge okundu, {var:2} tanesi yeni.",
     "{var:1} document(s) {var:2}; {var:3} skipped because the action does not apply to them.": "{var:1} belge {var:2}; {var:3} belge işlem uygulanmadığı için atlandı.",
     "{var:1} documents": "{var:1} belge",
-    "{var:1} does not agree with unit_price: {var:2} is {var:3} there, not {var:4}. Send one of the two, or both for the same price.": "{var:1}, unit_price ile uyuşmuyor: {var:2} orada {var:4} değil, {var:3} olur. İkisinden birini ya da ikisini aynı fiyat için gönderin.",
+    "{var:1} does not agree with {var:5}: {var:2} is {var:3} there, not {var:4}. Send one of the two, or both for the same price.": "{var:1}, {var:5} ile uyuşmuyor: {var:2} orada {var:4} değil, {var:3} olur. İkisinden birini ya da ikisini aynı fiyat için gönderin.",
     "{var:1} does not carry the option this category uses to tell the variants apart.": "{var:1}, bu kategorinin varyantları ayırt etmek için kullandığı seçeneği taşımıyor.",
     "{var:1} does not collect cash on delivery. This package will be delivered without collecting {var:2}.": "{var:1} kapıda ödeme tahsil etmez. Bu paket {var:2} tahsil edilmeden teslim edilecek.",
     "{var:1} does not exist, skipped": "{var:1} yok, atlandı",

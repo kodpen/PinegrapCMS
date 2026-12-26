@@ -45,7 +45,7 @@ define('PG_ERP_ENTRY', true);
 define('PG_API_ENTRY', true);
 define('BASE_CURRENCY_CODE', 'EUR');
 define('ERP_MANUAL_MAX_LINES', 200);
-function lang($text) { return is_array($text) ? str_replace(array('{var:1}', '{var:2}', '{var:3}', '{var:4}'), array_pad(array_map('strval', (array) $text['vars']), 4, ''), $text['string']) : $text; }
+function lang($text) { return is_array($text) ? str_replace(array('{var:1}', '{var:2}', '{var:3}', '{var:4}', '{var:5}'), array_pad(array_map('strval', (array) $text['vars']), 5, ''), $text['string']) : $text; }
 function pg_schema_has($table, $column = '') { return $GLOBALS['ask'][3]; }
 function api_fail($status, $code, $message, $field = null) { echo json_encode(array($status, $field, $message)); exit; }
 function api_fail_validation($message, $field = null) { api_fail(422, 'validation_failed', $message, $field); }

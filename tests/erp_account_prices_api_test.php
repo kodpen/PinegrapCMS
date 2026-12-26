@@ -125,6 +125,47 @@ function test_erp_account_prices_api_routes()
 	pg_assert_same('erp_api_account_price_schema', erp_openapi_objects()['ErpAccountPrice'] ?? null);
 }
 
+// A price finer than a hundredth: both fields given, and one read and set
+// back with price alone stays what it was.
+function test_erp_account_prices_api_fine_price()
+{
+	$row = array('product_id' => '31', 'product_sku' => 'WORD', 'product_name' => 'Word', 'enabled' => '1', 'list_price' => '20', 'price' => '9', 'price_fine' => '85000', 'discount_rate' => '0.000', 'updated_at' => 0);
+	$shown = erp_api_account_price_present($row, 0, 'GBP');
+	pg_assert_same(array(9, '0.085'), array($shown['price'], $shown['price_exact']));
+
+	$tiny = erp_api_account_price_present(array('price' => 0, 'price_fine' => 4000) + $row, 0, 'GBP');
+	pg_assert_same(array(0, '0.004'), array($tiny['price'], $tiny['price_exact']), 'a price, not none');
+	$none = erp_api_account_price_present(array('price' => 0, 'price_fine' => 0) + $row, 0, 'GBP');
+	pg_assert_same(array(null, null), array($none['price'], $none['price_exact']));
+
+	$set = function ($item) use ($row) {
+		$read = erp_api_account_prices_read(array($item + array('product_id' => 31)));
+
+		if ($read['error'] !== '') {
+			return $read['field'];
+		}
+
+		$terms = erp_account_price_terms_read(erp_api_account_prices_keep($read, array($row))[31]);
+
+		return erp_price_exact($terms + array('price_fine' => 0), 'price');
+	};
+
+	pg_assert_same('0.085', $set(array('price' => $shown['price'])), 'read and set back');
+	pg_assert_same('0.085', $set(array('price' => $shown['price'], 'price_exact' => $shown['price_exact'])));
+	pg_assert_same('0.1', $set(array('price' => 10)));
+	pg_assert_same('0.09', $set(array('price_exact' => '0.09')));
+	pg_assert_same('0.004', $set(array('price' => 0, 'price_exact' => '0.004')));
+	pg_assert_same('prices[0].price_exact', $set(array('price' => 10, 'price_exact' => '0.085')));
+	pg_assert_same('prices[0].price_exact', $set(array('price_exact' => '0.08512')));
+	pg_assert_same('prices[0].price_exact', $set(array('price_exact' => '-0.001')));
+	pg_assert_same('prices[0].price_exact', $set(array('price_exact' => '21474836.48')));
+	pg_assert_same('prices[0]', $set(array('price' => 0)), 'neither a price nor a discount');
+
+	$param = _erp_account_prices_api_param('erp.accounts.prices.set', 'prices');
+	pg_assert_same('string', $param['of']['price_exact'] ?? null);
+	pg_assert_contains('price alone, equal to the one the account already has, keeps its exact price', $param['description']);
+}
+
 // The row carries the net price the screen shows, in the store's currency
 // whatever the account is kept in; none is null, never a price of 0.
 function test_erp_account_prices_api_row()

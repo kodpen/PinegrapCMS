@@ -18,11 +18,14 @@ description: unit_price and unit_price_exact of a line over the Site API, MCP an
 - Alike lines at different exact prices that round alike: the quantity decides, then the order when as many are sent as there are; else 422 on `unit_price`, asking for `unit_price_exact`. Nothing is guessed.
 - Not `erp_on_behalf_match()`: it gives each stored line once and does not look at the price.
 
+## And an account's own prices?
+- `/erp/accounts/{id}/prices`: `price` and `price_exact` by the same rule, matched by the product (`erp_api_account_prices_keep()`). A price of 0.004 is `price` 0 with `price_exact` "0.004"; no price is null in both. `net_price` stays the shop's whole hundredths.
+
 ## What does an assistant's proposal do?
 - `ws_change_erp_lines()` reads the price with the same `erp_line_price_sent()` and keeps both fields; the card shows 0,085 as the editor does and the quote is written at it. A change only adds a quote, so `unit_price` alone is a new price there.
 
 ## What gives no line price?
-- The ERP's webhooks: no event carries a document's lines (`webhook_payloads.php`); a receiver reads the document. The API's account prices belong to FP3 of the plan, a stock move's `unit_cost` to FP4.
+- The ERP's webhooks: no event carries a document's lines (`webhook_payloads.php`); a receiver reads the document. A stock move's `unit_cost` is a cost, in whole hundredths.
 
 ## Where does the rule stand for a client?
 - One sentence in the description of `lines`, which the MCP tool carries; how lines are matched in the route's `details`, the OpenAPI document alone, since a tool holds at most 4,096 bytes.

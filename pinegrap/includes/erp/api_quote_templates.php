@@ -225,6 +225,7 @@ function erp_api_quote_templates_save($params)
             api_fail(503, 'service_unavailable', lang('The database has to be updated first.'), 'lines');
         }
     }
+
     $marked = erp_on_behalf_keep($read['lines'], erp_quote_template_lines($replaced['form_data'] ?? ''));
     $dropped = erp_on_behalf_dropped($read['typed'], $marked);
 
