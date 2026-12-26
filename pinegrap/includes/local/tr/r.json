@@ -208,6 +208,8 @@
     "Read and write": "Okuma ve yazma",
     "Read as inches. Name the unit in the heading, as in {var:1}, to change it.": "İnç olarak okunacak. Değiştirmek için birimi başlığa yazın, örneğin {var:1}.",
     "Read as pounds. Name the unit in the heading, as in {var:1}, to change it.": "Libre (pound) olarak okunacak. Değiştirmek için birimi başlığa yazın, örneğin {var:1}.",
+    "Read as the heading of the columns and left out.": "Sütun başlığı olarak okundu ve alınmadı.",
+    "Read as the heading of the columns and left out: {var:1}": "Sütun başlığı olarak okundu ve alınmadı: {var:1}",
     "Read as {var:1}": "{var:1} olarak okundu",
     "Read as {var:1}. For the smaller price write {var:2}.": "{var:1} olarak okundu. Daha küçük fiyat için {var:2} yazın.",
     "Read assistant answers to me aloud": "Asistan yanıtlarını bana sesli oku",

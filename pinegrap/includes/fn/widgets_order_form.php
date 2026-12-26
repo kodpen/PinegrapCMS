@@ -699,7 +699,8 @@ function pg_of_row_html($row_tree, $product, $posted, $prefill, $schedule, $widg
 // (pg_sw_currency_picker()), shown by has_currency_choice.
 // Flags: pg_of_flags(). Errors: liveform 'order_form'.
 // cfg: product_group_id, product_layout, add_button_label,
-// add_button_next_page_id, skip_button_label, skip_button_next_page_id.
+// add_button_next_page_id, skip_button_label, skip_button_next_page_id,
+// order_list (the box of pg_pasted_site_box() under the widget).
 function _render_system_widget_order_form($tree_json, $widget_id, $cfg = array(), $mode = 'preview')
 {
     $widget_id = (int)$widget_id;
@@ -835,6 +836,11 @@ function _render_system_widget_order_form($tree_json, $widget_id, $cfg = array()
     $rendered = _pg_member_apply_tokens($rendered, $tokens);
     // The picker's own form follows the widget's: forms cannot nest.
     $currency_form = pg_sw_currency_form_html($widget_id, $currencies, get_request_uri());
+    // The box that takes the order as a pasted list, a form of its own too.
+    if (!empty($cfg['order_list'])) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/pasted_order_site.php');
+        $currency_form = pg_pasted_site_box($page_id, $widget_id) . $currency_form;
+    }
     if (!$of_flags['has_products'] && !$of_flags['has_skip_button']) return $rendered . $currency_form;
 
     return _pg_member_form_wrap($rendered, _pg_acct_software_path() . '/order_form.php', array(

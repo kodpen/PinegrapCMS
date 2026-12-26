@@ -10,6 +10,7 @@ module: widgets_order_form
 ## Where are the page's settings?
 - In the page's `order_form_pages` row: the handler finds the page by it (no page type check). A designed page gets one at a visit (`INSERT IGNORE`; `pg_preview_as_page_row_write()`: not in a background render or the designer's Preview, which draw the widget's settings over the stored row).
 - Settings `product_group_id`, `product_layout`, `add_button_label`, `add_button_next_page_id`, `skip_button_label`, `skip_button_next_page_id` are written only when the widget has the key; a group or next page of 0 means "the page's own" (`pg_of_page_row_changes()`). A converted classic page keeps its row as stored.
+- `order_list` (on or off) draws the box that takes a pasted list of codes under the widget; it is no column of the page's row (`commerce/pasted-order-list.md`).
 
 ## How are the controls named?
 - The tree names a row's control `product` (a check box or a quantity box, one block each, kept by the row flag) or `donation`; `pg_of_row_html()` renames them per product and fills them (default quantity on a new form, the posted value after a refused one). An unavailable product keeps no control.

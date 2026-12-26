@@ -808,6 +808,7 @@ function bs6_site_functions()
 		'includes/fn/membership.php' => array('pg_membership_account_note', 'pg_membership_account_note_html'),
 		'includes/fn/order_access_account.php' => array('pg_order_access_checkout_line_html'),
 		'includes/fn/order_page_facts.php' => array('pg_order_page_state_html'),
+		'includes/fn/pasted_order_site.php' => array('pg_pasted_site_box_html'),
 		'includes/fn/passkeys.php' => array('pg_passkey_account_section', 'pg_passkey_add_form_script'),
 		'includes/fn/payments.php' => array('pg_payment_box'),
 		'includes/fn/privacy.php' => array('pg_consent_sms_checkout_row'),

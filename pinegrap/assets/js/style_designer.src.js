@@ -48562,6 +48562,12 @@ const StyleDesigner = (function () {
                         _sdT('Without a label the skip button is not drawn.'))) +
                     row(_sdT('After skipping'), _ofPage('skip_button_next_page_id',
                         _sdT('Where the skip button takes the visitor, nothing added.'))) +
+                    row(_sdT('Order by a list of codes'),
+                        '<label class="sd-prop-switch">' +
+                            '<input type="checkbox" class="sd-sw-inp" data-sw-id="' + sid + '" data-sw-cfg="order_list" data-sw-cfg-kind="bool"' + (_cfg.order_list ? ' checked' : '') + '>' +
+                            '<span class="sd-sw-track"><span class="sd-sw-thumb"></span></span>' +
+                        '</label>' +
+                        _ofHint(esc(_sdT('A box under the form on the site takes a pasted list, one code and quantity a line, and reads it back before it goes into the cart. It finds every product the visitor may buy in the shop, not only those of this form\'s group.')))) +
                     row(_sdT('Controls'),
                         _ofHint(_sdT('The form reads its controls by name: {var}.', '<code>product, donation, product_id, quantity, ship_to, add_name, submit_add, submit_skip</code>')))
                 );

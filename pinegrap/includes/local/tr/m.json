@@ -1926,6 +1926,7 @@
     "More than one product group is called {var:1} (ids {var:2}): name it by parent_id.": "{var:1} adında birden çok ürün grubu var (kimlikler {var:2}): parent_id ile belirtin.",
     "More than one product has the Product ID / SKU {var:1}; name it by id.": "Birden çok ürünün Ürün ID / SKU değeri {var:1}; ürünü id ile belirtin.",
     "More than one product has the code {var:1}. Correct the GTIN or MPN of one of them, then scan again.": "{var:1} kodu birden fazla üründe var. Birinin GTIN ya da MPN bilgisini düzeltip yeniden okutunuz.",
+    "More than one product has this code: {var:1}. Add the one you mean by itself.": "Bu kod birden fazla üründe var: {var:1}. İstediğiniz ürünü ayrıca ekleyin.",
     "More than one product matches “{var:1}”. Pick one from the list.": "“{var:1}” ile birden çok ürün eşleşiyor. Listeden birini seçin.",
     "More than one record has this value.": "Bu değer birden çok kayıtta var.",
     "More than one record: receivers ignore them all. Keep one.": "Birden fazla kayıt var: alıcı sunucular hepsini yok sayar. Yalnızca birini bırakın.",

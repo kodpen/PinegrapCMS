@@ -1656,6 +1656,7 @@
     "Check the goods returned from {{record_title}}": "{{record_title}} için iade gelen ürünleri kontrol et",
     "Check the lift status: a lift on hold may open later in the day": "Tesis durumuna bakın: beklemedeki bir tesis günün ilerleyen saatlerinde açılabilir",
     "Check the links on {var:1}.": "Şu yerlerdeki bağlantıları denetleyin: {var:1}.",
+    "Check the list": "Listeyi kontrol et",
     "Check the lists after a refused consent": "Reddedilen izinden sonra listeleri denetle",
     "Check the name. Under Sign-in method, keep OAuth. Then press Add.": "Adı kontrol edin. Sign-in method altında OAuth seçili kalsın. Sonra Add'e basın.",
     "Check the notices": "Duyurulara bakın",
