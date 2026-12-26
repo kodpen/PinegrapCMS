@@ -272,11 +272,21 @@ define('WS_CHANGE_NEW_NAME_MAX', 40);
 define('WS_CHANGES_PER_ANSWER', 10);
 define('WS_MESSAGE_MAX', 5000);
 
-// Defines functions of the Workspace as they are written, on this database,
-// with what they call in the files given; what the scene, or the script it is
-// told of, declares stays.
-function take_all($named, $script = '')
+// Defines functions of a file of the Workspace as they are written, on this
+// database, with what they call there and in any file of changes: one added
+// later is found by itself. What the scene, or the script it is told of,
+// declares stays; a call to a table or a file the scene does not have is
+// answered above.
+function take($file, $names, $script = '')
 {
+	$named = array('includes/workspace/agent_tiers.php' => array());
+
+	foreach (glob(PG_FUNCTIONS_DIR . '/includes/workspace/change*.php') as $path) {
+		$named['includes/workspace/' . basename($path)] = array();
+	}
+
+	$named['includes/workspace/' . $file . '.php'] = $names;
+
 	pg_test_functions_define($named, '', function ($code) {
 		$code = str_replace(array('mysqli_affected_rows(db::$con)', 'mysqli_insert_id(db::$con)'), array('$GLOBALS[\'affected\']', 'insert_id()'), $code);
 
@@ -284,22 +294,13 @@ function take_all($named, $script = '')
 	}, $script);
 }
 
-function take($file, $names) { take_all(array('includes/workspace/' . $file . '.php' => $names)); }
+take('changes', array('ws_changes_input', 'ws_changes_store', 'ws_change_dismiss_check'), $argv[1]);
+take('assist_card', array('ws_assist_decide_all_takes'), $argv[1]);
 
-// The chain files whole, the functions the scripts call, and what they call in
-// any file of changes: one added later is there by itself. A call to a table
-// or a file the scene does not have is answered above.
-$named = array();
-
-foreach (glob(PG_FUNCTIONS_DIR . '/includes/workspace/change*.php') as $path) {
-	$file = 'includes/workspace/' . basename($path);
-	$named[$file] = (strpos(basename($path), 'change_chain') === 0) ? array_keys(pg_test_functions_of_file($file)) : array();
+// The chain files whole.
+foreach (glob(PG_FUNCTIONS_DIR . '/includes/workspace/change_chain*.php') as $path) {
+	take(basename($path, '.php'), array_keys(pg_test_functions_of_file('includes/workspace/' . basename($path))), $argv[1]);
 }
-
-$named['includes/workspace/changes.php'] = array('ws_changes_input', 'ws_changes_store', 'ws_change_dismiss_check');
-$named['includes/workspace/agent_tiers.php'] = array();
-$named['includes/workspace/assist_card.php'] = array('ws_assist_decide_all_takes');
-take_all($named, $argv[1]);
 
 // Proposes the steps and stores them; the ids, or the refusal.
 function propose($steps, $asker = 1)
