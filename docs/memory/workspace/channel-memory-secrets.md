@@ -1,6 +1,6 @@
 ---
 name: channel-memory-secrets
-description: What no Workspace memory keeps (memory_secrets.php): passwords, keys, card numbers, in shared memory e-mail addresses and phones; the doors, where each line is drawn, the API code memory_not_kept, the System Status tile
+description: What no Workspace memory keeps (passwords, keys, card numbers; where others read, e-mails and phones): the doors, where each line is drawn, the code memory_not_kept, the System Status tile
 module: memory_secret_status
 ---
 
