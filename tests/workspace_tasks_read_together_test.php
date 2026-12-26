@@ -56,9 +56,10 @@ function workspace_tasks_read_together_run($scenario)
 
 	$world = <<<'PHP'
 define('PG_FUNCTIONS_DIR', $pg_dir);
-$pdo = new PDO('sqlite::memory:');
+$sqlite = class_exists('Pdo\Sqlite') ? 'Pdo\Sqlite' : 'PDO';
+$pdo = new $sqlite('sqlite::memory:');
 $pdo->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
-$pdo->sqliteCreateFunction('FIELD', function ($value) { return (int) array_search($value, array_slice(func_get_args(), 1), true) + 1; });
+$pdo->{($sqlite === 'PDO') ? 'sqliteCreateFunction' : 'createFunction'}('FIELD', function ($value) { return (int) array_search($value, array_slice(func_get_args(), 1), true) + 1; });
 $queries = 0;
 function db_items($sql) { $GLOBALS['queries']++; return $GLOBALS['pdo']->query($sql)->fetchAll(PDO::FETCH_ASSOC); }
 function db_item($sql) { $rows = db_items($sql); return $rows ? $rows[0] : null; }
