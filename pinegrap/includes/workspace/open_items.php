@@ -103,24 +103,6 @@ function ws_open_items_checkin_waiting($members, $answered, $people, $on_leave =
 }
 
 /**
- * Does something open wait for this person? Only what is asked of them by
- * name and what they may answer: an agent's question to them, an approval
- * request with their answer pending. A poll and a check-in are asked of the
- * whole channel and wait for nobody. The one rule of the channel's "waits
- * for you" (ws_channel_open_items()) and of Today
- * (ws_agent_questions_for(), ws_approvals_waiting()). Pure.
- *
- * @param string $kind       question, approval, poll, checkin
- * @param bool   $asked      it asks this person and still lacks their answer
- * @param bool   $can_answer they may write in the channel
- * @return bool
- */
-function ws_waits_for_person($kind, $asked, $can_answer)
-{
-    return $asked && $can_answer && in_array($kind, array('question', 'approval'), true);
-}
-
-/**
  * Is a poll or an agent question on the reader's line at all? A poll asks
  * everyone and is listed for every reader; an agent question is listed only
  * for the people it asks (ws_agent_question_waits_for(): the people it

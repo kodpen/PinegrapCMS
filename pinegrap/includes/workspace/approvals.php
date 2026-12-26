@@ -1481,6 +1481,24 @@ function ws_approvals_waiting_sql($user_id, $now)
 }
 
 /**
+ * Does something open wait for this person? Only what is asked of them by
+ * name and what they may answer: an agent's question to them, an approval
+ * request with their answer pending. A poll and a check-in are asked of the
+ * whole channel and wait for nobody. The one rule of the channel's "waits
+ * for you" (ws_channel_open_items()) and of Today
+ * (ws_agent_questions_for(), ws_approvals_waiting()). Pure.
+ *
+ * @param string $kind       question, approval, poll, checkin
+ * @param bool   $asked      it asks this person and still lacks their answer
+ * @param bool   $can_answer they may write in the channel
+ * @return bool
+ */
+function ws_waits_for_person($kind, $asked, $can_answer)
+{
+    return $asked && $can_answer && in_array($kind, array('question', 'approval'), true);
+}
+
+/**
  * The requests waiting for this person's answer, newest first, from the
  * channels they may still write in: for the overview.
  *

@@ -14,7 +14,7 @@ description: A channel's open items on the "Waiting for you" chip (OI1 #9783) an
 - Each: `kind` (poll, question, checkin, approval), `message_id`, `text` (one line, 120 characters), `mine`. Order and bound (10, `WS_OPEN_ITEMS_MAX`): `ws_open_items_order()`; `tests/workspace_open_items_test.php`.
 
 ## When is an item the reader's own?
-- `ws_waits_for_person($kind, $asked, $can_answer)`, the one rule of the channel's list and of Today's reads (`ws_agent_questions_for()`, `ws_approvals_waiting()`): an agent question that asks them, an approval with their `ws_approval_people` row pending, where they may write.
+- `ws_waits_for_person($kind, $asked, $can_answer)` (`approvals.php`, which the dashboard loads too), the one rule of the channel's list and of Today's reads (`ws_agent_questions_for()`, `ws_approvals_waiting()`): an agent question that asks them, an approval with their `ws_approval_people` row pending, where they may write.
 - A poll and a check-in are asked of the whole channel: listed, never `mine`. Until #21301 the chip counted both, and said 3 where Today said 2.
 
 ## What does the API give?
