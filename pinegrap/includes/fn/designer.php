@@ -1392,7 +1392,7 @@ function _expand_system_widgets($html, $mode = 'preview', $email = false)
             $out = $email ? pg_sw_finish_widget_html($out, $scope)
                 : pg_img_responsive_html(pg_img_empty_src_fallback(pg_img_fluid_alias(pg_sw_finish_widget_html($out, $scope))));
             if (isset($away[$sid])) $away_spans += pg_sw_away_take($out, array_keys($away[$sid]));
-            return $out;
+            return pg_sw_drawn_mark($out, pg_sw_drawn_name(isset($configs[$sid]['_name']) ? $configs[$sid]['_name'] : '', $kind));
         },
         $html
     );
