@@ -420,6 +420,7 @@ function upgrade_to_2026_11_0() {
 	upgrade_2026_11_0_content_date_index();     // 11.0.431
 	upgrade_2026_11_0_order_item_preorder_index(); // 11.0.432
 	upgrade_2026_11_0_order_document_source();  // 11.0.433
+	upgrade_2026_11_0_form_number_boxes();      // 11.0.438
 
 }
 
@@ -15549,5 +15550,109 @@ function upgrade_2026_11_0_order_item_preorder_index() {
 function upgrade_2026_11_0_order_document_source() {
 
 	install_add_column('order_documents', 'source', "VARCHAR(16) NOT NULL DEFAULT '' AFTER user_agent");
+
+}
+
+// 11.0.438 - A field drawn as a number box keeps the kind `number` in
+// form_fields.rules, as the design save writes it: the Summary of submitted
+// forms adds up such a field alone. The fields of designs saved before take it
+// from their stored design, form by form in id order (pg_form_number_box_page()).
+// The place, with the forms whose design cannot be read, is kept in config_text,
+// so a pass goes on where the one before it stopped. No column is added and
+// nothing else of a field is changed.
+function upgrade_2026_11_0_form_number_boxes() {
+
+	$nothing = 'form_fields.rules: every field drawn as a number box says so';
+
+	if (!install_table_exists('shared_components') || !install_column_exists('form_fields', 'rules')
+		|| (install_place('form_number_boxes') === 'done')) {
+
+		install_skipped($nothing);
+
+		return;
+
+	}
+
+	require_once(PG_FUNCTIONS_DIR . '/includes/fn/form_number_box.php');
+
+	$place = json_decode(install_place('form_number_boxes'), true);
+	$last = (int) ($place['page'] ?? 0);
+	$marked = (int) ($place['marked'] ?? 0);
+	$unread = (array) ($place['unread'] ?? array());
+	$since = install_pass_seconds();
+	$variants = array();
+
+	if (install_table_exists('experiments') && install_table_exists('experiment_variants')) {
+
+		foreach ((array) db_items("SELECT experiments.page_id, experiment_variants.draft_page_id
+			FROM experiment_variants
+			INNER JOIN experiments ON experiments.id = experiment_variants.experiment_id
+			WHERE (experiments.status IN ('running', 'paused')) AND (experiment_variants.draft_page_id > 0)
+			ORDER BY experiment_variants.id") as $row) {
+
+			$variants[(int) $row['page_id']][] = (int) $row['draft_page_id'];
+
+		}
+
+	}
+
+	do {
+
+		$pages = array_map('intval', (array) db_values("SELECT DISTINCT page_id
+			FROM form_fields
+			WHERE (form_type = 'custom') AND (type = 'text box') AND (page_id > '" . $last . "')
+			ORDER BY page_id
+			LIMIT 100"));
+
+		foreach ($pages as $page) {
+
+			$found = pg_form_number_box_page($page, $variants[$page] ?? array());
+
+			foreach ($found['lost'] as $field => $rules) {
+
+				db("UPDATE form_fields SET rules = '" . e($rules) . "' WHERE id = '" . (int) $field . "'");
+
+				$marked++;
+
+			}
+
+			if ($found['unread']) {
+
+				$unread[] = $page;
+
+			}
+
+			$last = $page;
+
+			if (install_slice_spent($since)) {
+
+				install_place_keep('form_number_boxes', json_encode(array('page' => $last, 'marked' => $marked, 'unread' => $unread)));
+				install_pause('form_fields.rules: the number boxes of the designed forms are being marked, up to page ' . $last . '.');
+
+			}
+
+		}
+
+	} while (count($pages) === 100);
+
+	install_place_keep('form_number_boxes', 'done');
+
+	if ($marked > 0) {
+
+		install_ran('form_fields.rules: ' . $marked . ' field(s) drawn as a number box marked as one');
+
+	}
+
+	if ($unread) {
+
+		$names = (array) db_values("SELECT page_name FROM page WHERE page_id IN (" . implode(', ', array_map('intval', $unread)) . ") ORDER BY page_id LIMIT 20");
+
+		install_skipped('form_fields.rules: the design of ' . count($unread) . ' form(s) could not be read (' . implode(', ', $names) . '); their number boxes are marked when the design is saved');
+
+	} elseif ($marked === 0) {
+
+		install_skipped($nothing);
+
+	}
 
 }

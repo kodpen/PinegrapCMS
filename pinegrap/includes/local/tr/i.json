@@ -469,6 +469,7 @@
     "If they came damaged or faulty, or are not what you ordered, we pay.": "Ürünler hasarlı veya kusurlu geldiyse ya da sipariş ettiğiniz ürün değilse ücreti biz öderiz.",
     "If they enjoy it, we offer a place and send the season's training and match days.": "Hoşuna giderse bir yer öneriyor, sezonun antrenman ve maç günlerini gönderiyoruz.",
     "If this email address is registered, then we have sent password reset instructions to it. Please also check your spam folder.": "Bu e-posta adresi kayıtlıysa, parola sıfırlama talimatları oraya gönderildi. Lütfen istenmeyen (spam) klasörünüzü de kontrol edin.",
+    "If this form has number boxes, their totals come once its design is saved again.": "Bu formda sayı kutusu varsa toplamları, tasarımı yeniden kaydedildiğinde gelir.",
     "If this is a copy and the other site goes on, leave it as it is. Press the button only when the site itself moved here.": "Bu bir kopyaysa ve öteki site yayında kalıyorsa olduğu gibi bırakın. Düğmeye yalnızca sitenin kendisi buraya taşındıysa basın.",
     "If this is not what you agreed with us, tell us right away.": "Bizimle anlaştığınız bu değilse hemen bize bildirin.",
     "If this is your own address, the control panel is closed to you until the ban ends. To lift it now, run {var:1} in the software directory on the server.": "Bu sizin adresinizse, yasak bitene kadar yönetim paneline giremezsiniz. Yasağı hemen kaldırmak için sunucuda yazılım klasöründe {var:1} komutunu çalıştırın.",
