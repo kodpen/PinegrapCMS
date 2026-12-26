@@ -64,9 +64,11 @@ function test_workspace_product_all_fields_tiers()
 		pg_assert_same(2, ws_change_tier('product', 'update', array($name), $types), $name . ' is reversible');
 	}
 
-	foreach (array('barcode', 'preorder_date', 'access_when_paid', 'proof_required', 'withdrawal_exempt', 'stock_by_location', 'bundle', 'bundle_pricing', 'bundle_discount_bp', 'bundle_items') as $name) {
+	foreach (array('barcode', 'preorder_date', 'access_when_paid', 'proof_required', 'stock_by_location', 'bundle', 'bundle_pricing', 'bundle_discount_bp', 'bundle_items') as $name) {
 		pg_assert_same(3, ws_change_tier('product', 'update', array($name), $types), $name . ' waits for a person');
 	}
+
+	pg_assert_same(3, ws_change_tier('product', 'update', array('withdrawal_exempt'), $types), 'a right taken from the buyer waits for a person');
 }
 
 function test_workspace_product_all_fields_places_value()
