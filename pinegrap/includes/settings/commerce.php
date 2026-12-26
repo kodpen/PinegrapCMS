@@ -790,6 +790,31 @@ if (pg_schema_has('config_text')) {
     </div>') + pg_commerce_fold_state($commerce_on, pg_order_proof_reminder_line($order_proof_reminder), pg_commerce_fold_pill(true, $order_proof_reminder['on']));
 }
 
+// ── Withdrawal online ──
+// The online right of withdrawal (includes/fn/withdrawal_online.php): a
+// config_text row, drawn once its tables exist and saved only when drawn
+// (withdrawal_online_card).
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/withdrawal_online.php');
+
+if (pg_schema_has('config_text') && pg_withdrawals_ready()) {
+    $withdrawal_online = (pg_config_text('withdrawal_online') === '1');
+    $withdrawal_days = pg_return_period()['legal'];
+
+    $commerce_parts['withdrawal'] = array('html' => '
+    <div id="pgset-withdrawal" class="pg-set-card">
+        <div class="card">
+            <div class="card-header bg-reset border-0 pg-title-section">
+                ' . lang('Withdrawal online') . '
+            </div>
+            <div class="card-body">
+                <div class="row gy-5">' . pg_withdrawal_online_fields_html($withdrawal_online, $withdrawal_days) . '
+                </div>
+            </div>
+        </div>
+    </div>') + pg_commerce_fold_state($commerce_on, pg_withdrawal_online_line($withdrawal_online, $withdrawal_days),
+        pg_commerce_fold_pill(true, $withdrawal_online && ($withdrawal_days > 0)), $withdrawal_online && ($withdrawal_days <= 0));
+}
+
 // ── Affiliate Program ──
 // Its fields are drawn under the switch whatever the switch says.
 $commerce_parts['affiliate'] = array('html' => '

@@ -982,6 +982,7 @@
     "{var:1} already here": "{var:1} zaten burada",
     "{var:1} already matches the sketch: no section had to change.": "{var:1} zaten çizimle aynı: hiçbir bölümün değişmesi gerekmedi.",
     "{var:1} already waits for {var:2}, so {var:2} cannot wait for it.": "{var:1} zaten {var:2} görevini bekliyor; bu yüzden {var:2} onu bekleyemez.",
+    "{var:1} already withdrawn from, returned or refunded": "{var:1} adet için zaten cayıldı, iade edildi veya para iadesi yapıldı",
     "{var:1} always allowed": "{var:1} her zaman izinli",
     "{var:1} amount": "{var:1} tutarı",
     "{var:1} an hour for one e-mail domain": "bir e-posta alan adı için saatte {var:1}",

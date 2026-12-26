@@ -1477,6 +1477,7 @@
     "Only signed-in members see this Data table.": "Solo los miembros con sesión iniciada ven esta tabla de datos.",
     "Only signed-in members with a membership open it.": "Solo la abren los miembros con sesión iniciada que tienen una membresía.",
     "Only simple and variable products are imported; this one is {var:1}.": "Solo se importan productos simples y variables; este es {var:1}.",
+    "Only some items": "Solo algunos artículos",
     "Only somebody who manages the workspace settings can plan for the whole company.": "Solo quien gestiona la configuración del espacio de trabajo puede planificar para toda la empresa.",
     "Only somebody who may choose contacts can bring customers into channels.": "Solo quien puede elegir contactos puede traer clientes a los canales.",
     "Only someone who may answer in this channel can cancel this e-mail.": "Solo quien puede responder en este canal puede cancelar este correo.",
