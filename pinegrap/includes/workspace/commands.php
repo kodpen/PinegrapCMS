@@ -2317,7 +2317,8 @@ function ws_command_answered_message($viewer, $channel, $options)
         return null;
     }
 
-    return $message;
+    // What is made of it carries the words as this person reads them.
+    return ws_rows_as_read($viewer, array($message))[0];
 }
 
 /**

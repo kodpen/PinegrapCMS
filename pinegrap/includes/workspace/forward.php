@@ -513,8 +513,8 @@ function ws_forward_to_channel($viewer, $message_ids, $target, $comment = '', $o
 }
 
 /**
- * A copy's words as the one who forwards them reads them: a person as they
- * are, an application as it is given the message they come from.
+ * A copy's words as the one who forwards them reads them: as they are given
+ * the message they come from.
  *
  * @param array $viewer
  * @param array $copy ws_forward_copies()
@@ -525,7 +525,7 @@ function ws_forward_body_as_read($viewer, $copy)
     $body = (string) $copy['body'];
 
     if (!isset($viewer['record_scopes'])) {
-        return $body;
+        return ws_titles_as_read($viewer, array(array('body' => $body)), 'body')[0]['body'];
     }
 
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_scopes.php');
@@ -533,7 +533,7 @@ function ws_forward_body_as_read($viewer, $copy)
     $source = ws_message((int) $copy['source_message_id']);
     $read = is_array($source) ? (string) ws_rows_as_read($viewer, array($source))[0]['body'] : '';
 
-    return (is_array($source) && ($read !== (string) $source['body'])) ? $read : ws_app_text_as_read($body, $viewer['record_scopes']);
+    return (is_array($source) && ($read !== (string) $source['body'])) ? $read : ws_app_text_as_read($body, $viewer['record_scopes'], $viewer);
 }
 
 /**

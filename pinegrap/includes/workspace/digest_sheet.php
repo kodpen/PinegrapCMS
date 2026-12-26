@@ -897,9 +897,9 @@ function ws_digest_sheet_approvals($asker, $now, $agent)
 
     $digest_channel_id = (int) (ws_digest_config()['channel_id'] ?? 0);
 
-    foreach (db_items("SELECT a.message_id, a.channel_id, a.title, a.created_at " . $from . "
+    foreach (ws_titles_as_read($asker, db_items("SELECT a.message_id, a.channel_id, a.title, a.created_at " . $from . "
             AND a.channel_id IN (" . implode(',', array_keys($channels)) . ")
-        ORDER BY a.created_at ASC, a.id ASC LIMIT " . WS_DIGEST_SHEET_NAMED) as $row) {
+        ORDER BY a.created_at ASC, a.id ASC LIMIT " . WS_DIGEST_SHEET_NAMED)) as $row) {
         $out['rows'][] = array(
             'title'      => ws_digest_sheet_title_shown($channels[(int) $row['channel_id']], $digest_channel_id) ? (string) $row['title'] : '',
             'message_id' => (int) $row['message_id'],

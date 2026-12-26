@@ -4057,7 +4057,10 @@ function ws_message_readable_rows($viewer, $where, $limit, $query = '')
             ORDER BY id DESC
             LIMIT 200");
 
-        foreach ($rows as $row) {
+        // A message is found by the words its reader is given of it.
+        $read = ws_rows_as_read($viewer, $rows);
+
+        foreach ($rows as $index => $row) {
             $id = (int) $row['channel_id'];
             $before = (int) $row['id'];
 
@@ -4070,8 +4073,7 @@ function ws_message_readable_rows($viewer, $where, $limit, $query = '')
                 }
             }
 
-            // An application finds a message by the words it is given of it.
-            if (($channels[$id] !== null) && (!isset($viewer['record_scopes']) || ws_change_scoped_found($viewer, $row, $query))) {
+            if (($channels[$id] !== null) && (($read[$index]['body'] === $row['body']) || ws_change_scoped_found($viewer, $row, $read[$index], $query))) {
                 $row['_channel'] = $channels[$id];
                 $visible[] = $row;
             }

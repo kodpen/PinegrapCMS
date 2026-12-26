@@ -1026,7 +1026,7 @@ function ws_inbox_describe($viewer, $row)
             // An answer from outside names no account; a line that names one
             // is about somebody asked who is gone (gone_work.php).
             if (((string) $row['kind'] === 'approval_answered') && ((int) $row['actor_id'] > 0)) {
-                return ws_gone_approval_describe($row, $base);
+                return ws_gone_approval_describe($viewer, $row, $base);
             }
 
             if (function_exists('ws_approval_inbox_describe')) {

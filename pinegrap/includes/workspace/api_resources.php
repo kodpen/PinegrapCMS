@@ -5580,6 +5580,7 @@ function ws_api_approval_present($viewer, $row, $asked = null)
         $agents[] = ws_api_approval_agent_present($asked_agent, ws_approval_agent_row($asked_agent['agent']));
     }
 
+    $record = ws_approval_record($row);
     $asks = ws_api_approval_answer($row, ($asked !== null) ? $asked : ws_approval_answers_asked(ws_api_approval_open_ids(array($row))));
 
     return array(
@@ -5593,7 +5594,7 @@ function ws_api_approval_present($viewer, $row, $asked = null)
         // What an approval has to carry in its note (decide), while open.
         'answer'            => $asks['answer'],
         'answer_label'      => ($asks['label'] !== '') ? $asks['label'] : null,
-        'record'            => (((string) $row['record_type'] !== '') && !ws_approval_scheduled($row)) ? array('type' => (string) $row['record_type'], 'id' => (int) $row['record_id']) : null,
+        'record'            => ($record['record_type'] !== '') ? array('type' => $record['record_type'], 'id' => $record['record_id']) : null,
         // The task it is about, as record names it, for a filter by task.
         'task_id'           => ws_api_approval_task_id($row),
         'people'            => $people,

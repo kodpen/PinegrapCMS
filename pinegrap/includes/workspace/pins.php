@@ -232,7 +232,7 @@ function ws_channel_pin_present($viewer, $channel, $membership)
     list($people, $mail) = ws_message_rows_senders(array($message));
     $sender = ws_message_row_sender($message, $people, $mail);
 
-    $text = ws_plain_excerpt($viewer, (string) $message['body'], 280);
+    $text = ws_plain_excerpt($viewer, (string) ws_rows_as_read($viewer, array($message))[0]['body'], 280);
     $words = $text;
 
     if (($text === '') && ((string) $message['file_name'] !== '')) {

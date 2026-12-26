@@ -4361,7 +4361,7 @@ function ws_ai_text($viewer, $body, $refs = null, $limit = 0)
  */
 function ws_ai_heard_text($viewer, $row, $limit = 0, $refs = null)
 {
-    $text = ws_ai_text($viewer, (string) $row['body'], $refs, $limit);
+    $text = ws_ai_text($viewer, (string) ws_rows_as_read($viewer, array($row))[0]['body'], $refs, $limit);
 
     if (!function_exists('ws_voice_state_of') || !ws_voice_is_recording((string) ($row['file_name'] ?? ''))) {
         return $text;

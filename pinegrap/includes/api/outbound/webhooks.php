@@ -702,10 +702,17 @@ function api_webhook_enqueue($event, $payload, $recorded = false) {
 
 		}
 
-		// A stored title that names a record is told by the application's scopes.
+		// A stored title that names a record is told by the application's scopes
+		// and by what its owner may see.
 		$read = ws_app_answer_as_read($payload, function () use ($hook) {
 
 			return api_webhook_app_scopes(api_webhook_hook_app($hook));
+
+		}, function () use ($hook) {
+
+			$owner = pg_load_user_row(api_webhook_hook_app($hook)['owner_user_id']);
+
+			return is_array($owner) ? ws_viewer($owner) : null;
 
 		});
 

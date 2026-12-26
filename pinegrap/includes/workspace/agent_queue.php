@@ -1584,7 +1584,7 @@ function ws_agent_brief($agent, $row, $scopes)
         $message = ws_message($row['message_id']);
 
         if ($message && ((int) $message['deleted_at'] === 0)) {
-            $request = ws_plain_text($asker, (string) $message['body']);
+            $request = ws_plain_text($asker, (string) ws_rows_as_read($asker, array($message))[0]['body']);
             $lines[] = 'Read more of it with GET /workspace/channels/' . (int) $row['channel_id'] . '/context?limit=<n>: ask for only as many messages as the request needs.';
         }
 

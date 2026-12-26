@@ -170,6 +170,7 @@ function workspace_request_place_run($scenario)
 		'messages.php'       => array('ws_message', 'ws_item_of'),
 		'agent_wait.php'     => array('ws_agent_waited_of'),
 		'refs.php'           => array('ws_rows_as_read'),
+		'approvals.php'      => array('ws_titles_as_read'),
 		'change_scopes.php'  => array('ws_change_kind_read', 'ws_change_named_kinds'),
 		'agent_shown.php'    => array('ws_agent_request_parse'),
 		'assistant_talk_told.php' => array('ws_talk_asker_reads'),
