@@ -2626,6 +2626,15 @@ function _render_system_widget_catalog_listing($product_group_id, $tree_json, $w
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/catalog_list_choice.php');
     $_pg_choice = pg_catalog_choice_open($detail_url_prefix, $base_path, $active_attr_filters);
 
+    // The views of the shop's products (a lamp lit and unlit); null in a shop
+    // without one, and in an e-mail, where nothing could switch them.
+    $_pg_view = null;
+    $_pg_scope = pg_sw_finish_scope();
+    if (empty($_pg_scope['email']) && pg_product_attribute_role_ids(PG_ATTRIBUTE_ROLE_VIEW)) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_view_shop.php');
+        $_pg_view = pg_product_view_list_open($base_path);
+    }
+
     // Resolve the active group's name once (used for __category_name when
     // a group filter is in effect — including drill-down's URL-driven group).
     // When no group context, we look it up per-product in the batch step below.
@@ -3140,6 +3149,7 @@ function _render_system_widget_catalog_listing($product_group_id, $tree_json, $w
         // across multiple instances of the same widget on the same page.
         $rendered = pg_sw_uniquify_row_ids($rendered, $widget_id, $pid);
         if ($_pg_choice) $rendered = pg_catalog_choice_card($_pg_choice, $rendered, 'product', $pid, $image_url);
+        if ($_pg_view) $rendered = pg_product_view_card($_pg_view, $rendered, 'product', $pid, $image_url);
 
         // Strip Sepete Ekle button + form wrap when the row should NOT
         // accept add-to-cart actions. Two cases:
@@ -3733,6 +3743,7 @@ function _render_system_widget_catalog_listing($product_group_id, $tree_json, $w
                 // the id it matches on.
                 $g_rendered = pg_sw_uniquify_row_ids($g_rendered, $widget_id, (int)$cg['id']);
                 if ($_pg_choice && $cg['display_type'] === 'select') $g_rendered = pg_catalog_choice_card($_pg_choice, $g_rendered, 'group', $cg['id'], $cg_image_url);
+                if ($_pg_view && $cg['display_type'] === 'select') $g_rendered = pg_product_view_card($_pg_view, $g_rendered, 'group', $cg['id'], $cg_image_url);
 
                 if (pg_sw_can_edit_products()) {
                     $g_rendered = pg_sw_add_edit_chip($g_rendered, pg_sw_backend_edit_url('edit_product_group.php', (int)$cg['id']), lang('Edit the product group'), 'ecommerce');
@@ -4081,6 +4092,15 @@ function _render_system_widget_catalog_listing($product_group_id, $tree_json, $w
     if ($_pg_choice) {
         $body = pg_catalog_choice_draw($_pg_choice, $body);
         $_pg_assets .= pg_catalog_choice_assets($body . $static_html);
+    }
+    if ($_pg_view) {
+        $_pg_drawn = pg_product_view_list_draw($_pg_view, $body, ($toolbar_html === '') ? '' : '<div class="pg-sw-toolbar d-flex flex-wrap align-items-center gap-2 mb-3">', $_pg_choice ? ($_pg_choice['picks'] ?? array()) : array());
+        $body = $_pg_drawn['body'];
+        if ($_pg_drawn['used']) $_pg_assets .= pg_product_view_assets();
+        if ($_pg_drawn['attributes'] !== '') {
+            $body = pg_product_view_root(($static_html === '') ? $body : str_replace('<!--pg-loop-slot-->', $body, $static_html), $_pg_drawn['attributes']);
+            $static_html = '';
+        }
     }
     // A currency picker's form, after the widget (pg_sw_currency_picker()).
     $_pg_currency_form = $_pg_currencies ? pg_sw_currency_form_html($widget_id, $_pg_currencies, get_request_uri()) : '';
@@ -8433,6 +8453,15 @@ function _render_system_widget_catalog_item_view($product_group_id, $tree_json, 
         $_civ_v_v   = '23';  // bump on pg_civ_variants.js source changes
         $_civ_variant_script = pg_civ_variants_script($variant_data)
             . '<script src="' . h($_civ_v_base) . 'pg_civ_variants.js?v=' . $_civ_v_v . '" defer></script>';
+    }
+
+    // The controls a shopper sees the product by another view with, over its
+    // pictures. In an e-mail nothing could switch them.
+    $_civ_scope = pg_sw_finish_scope();
+    if (empty($_civ_scope['email']) && pg_product_attribute_role_ids(PG_ATTRIBUTE_ROLE_VIEW)) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_view_shop.php');
+        $_civ_html = pg_product_view_page($_civ_html, $_civ_variants_scripted ? array_keys($vproducts) : array($p ? (int)$p['id'] : 0),
+            $p ? (int)$p['id'] : 0, $base_path, PG_PRODUCT_VIEW_BOUND);
     }
 
     // Both states of a switched flag kept: the one that is off carries

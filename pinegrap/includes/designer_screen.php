@@ -301,6 +301,7 @@ function pg_designer_screen_render($ctx)
 
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/prototype_links.php');
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_attribute_choice.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_view_shop.php');
     $sd_proto_share = pg_page_draft_ready() && pg_proto_links_ready();
     // "Preview on a phone" (the part 'phone') goes to those who make share
     // links: administrators and designers.
@@ -490,6 +491,9 @@ function pg_designer_screen_render($ctx)
             // The kinds of the shop's choices and the styles of their
             // options (pg_product_attribute_canvas_sample()).
             'attribute_choice' => (object)pg_product_attribute_canvas_sample(),
+            // The controls that switch how the products are seen, as the
+            // shop's pages print them (pg_product_view_canvas_sample()).
+            'product_view' => (object)pg_product_view_canvas_sample(),
             // The booking widget's words, closing words and sample times,
             // drawn on the canvas in the parts its script fills
             // (pg_booking_canvas_sample()).

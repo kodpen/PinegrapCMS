@@ -20,6 +20,7 @@ module: catalog_list_choice
 ## Where is the code?
 - `includes/fn/catalog_list_choice.php`, required by the listing, never by `functions.php`: the general load has no room. A card is drawn with a mark that `pg_catalog_choice_draw()` fills at the end, so a page's dots are read together.
 - `assets/js/pg_catalog_choice.js` (not bundled; raise its `?v=` with a change): the picture under a dot, one tab stop a group, arrows, Home, End, Space. Without it every option is a plain link.
+- While a dot shows its picture the image is held (`img.pgHeld`); a view of the shop then leaves it ([[product-view-on-shop]]).
 - The filter's canvas twin is `_sdCatalogChoiceFilterHtml()` in `style_designer.src.js`, byte for byte. The canvas draws no dots on its sample cards.
 
 ## What does it cost?
