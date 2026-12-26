@@ -38,6 +38,7 @@ require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_tool_files.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_reading.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_making.php');
 require_once(__DIR__ . '/helpers/source_reader.php');
+require_once(__DIR__ . '/helpers/function_text.php');
 
 /**
  * ws_ai_tools() and the gates it asks, copied under the prefix awt_: what a
@@ -53,12 +54,6 @@ function assistant_windows_load()
 	require_once(PG_FUNCTIONS_DIR . '/includes/fn/picture_drawing_3d.php');
 	require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_draft_reads.php');
 
-	$copied = array('ws_ai_tools', 'ws_mail_ai_offered', 'ws_search_ai_offered', 'ws_runs_ai_base_offered', 'ws_runs_ai_flows_offered', 'ws_runs_ai_waiting_offered',
-		'ws_report_ai_offered', 'ws_canvas_ai_offered', 'ws_page_ai_offered', 'pg_design_ai_tools_allowed', 'ws_flow_ai_offered', 'ws_scheduled_draft_ai_offered',
-		'ws_ai_channel_of_request', 'ws_ai_channel_tools', 'ws_ai_allowance_offered', 'ws_ai_allowance_tools', 'ws_ai_feedback_tools',
-		'ws_ai_own_plans_offered', 'ws_ai_own_plans_tools', 'ws_ai_screen_offered', 'ws_ai_screen_tools', 'ws_ai_request_channel',
-		'ws_assist_job_tools', 'ws_assist_reading_tools', 'ws_assist_reading_kinds', 'ws_assist_making_tools', 'ws_ai_module_reads_offered', 'ws_ai_reads_offered',
-		'ws_assistant_window_of', 'ws_voice_message_place', 'ws_ai_draft_reads_told', 'ws_ai_draft_reads_window', 'ws_ai_tool_run', 'ws_canvas_ai_drawing_tools', 'ws_canvas_design3d_tools', 'pg_picture_drawing_3d_tools');
 
 	$answers = array(
 		'ws_channel'                   => 'return $GLOBALS["awt_channels"][(int) func_get_arg(0)] ?? null;',
@@ -97,17 +92,21 @@ function assistant_windows_load()
 		$answers[$no] = 'return false;';
 	}
 
+	$copied = pg_test_functions_followed(array('ws_ai_tools', 'ws_mail_ai_offered', 'ws_search_ai_offered', 'ws_runs_ai_base_offered', 'ws_runs_ai_flows_offered', 'ws_runs_ai_waiting_offered',
+		'ws_report_ai_offered', 'ws_canvas_ai_offered', 'ws_page_ai_offered', 'pg_design_ai_tools_allowed', 'ws_flow_ai_offered', 'ws_scheduled_draft_ai_offered',
+		'ws_ai_channel_of_request', 'ws_ai_channel_tools', 'ws_ai_allowance_offered', 'ws_ai_allowance_tools', 'ws_ai_feedback_tools',
+		'ws_ai_own_plans_offered', 'ws_ai_own_plans_tools', 'ws_ai_screen_offered', 'ws_ai_screen_tools', 'ws_ai_request_channel',
+		'ws_assist_job_tools', 'ws_assist_reading_tools', 'ws_assist_reading_kinds', 'ws_assist_making_tools', 'ws_ai_module_reads_offered', 'ws_ai_reads_offered',
+		'ws_assistant_window_of', 'ws_voice_message_place', 'ws_ai_draft_reads_told', 'ws_ai_draft_reads_window', 'ws_ai_tool_run', 'ws_canvas_ai_drawing_tools', 'ws_canvas_design3d_tools', 'pg_picture_drawing_3d_tools'), array_keys($answers));
 	$code = '';
 
 	foreach ($answers as $name => $body) {
 		$code .= 'function awt_' . $name . '() { ' . $body . " }\n";
 	}
 
-	foreach ($copied as $name) {
-		$code .= pg_test_function_source($name) . "\n";
-	}
+	$code .= implode("\n", $copied);
 
-	$names = array_merge($copied, array_keys($answers));
+	$names = array_merge(array_keys($copied), array_keys($answers));
 
 	// Calls and definitions alone: a name in a string stays, and so does the
 	// function_exists() that asks for it.

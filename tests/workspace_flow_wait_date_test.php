@@ -22,6 +22,7 @@ if (!defined('PG_TEST_RUNNER')) {
 
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bootstrap.php');
 require_once(__DIR__ . '/helpers/source_reader.php');
+require_once(__DIR__ . '/helpers/function_text.php');
 
 // The clock of the functions below and what they wrote.
 class PgTestFlowWait
@@ -41,15 +42,7 @@ function ws_flow_wait_date_test_load()
 	}
 
 	$loaded = true;
-	$source = '';
-
-	// The two labels are read in too, so they see the same clock.
-	foreach (array('ws_scheduled_moment', 'ws_time_label', 'pg_short_time_text', 'ws_flow_delay_run', 'ws_flow_delay_recheck', 'ws_flow_retry_wait', 'ws_flow_step_task') as $name) {
-		$source .= pg_test_function_source($name) . "\n";
-	}
-
-	eval('namespace PgTestFlowWaitRun;'
-		. 'class db { public static $con = null; }'
+	$own = 'class db { public static $con = null; }'
 		. 'function time() { return \PgTestFlowWait::$now; }'
 		. 'function date($format, $time = null) { return \date($format, ($time === null) ? \PgTestFlowWait::$now : $time); }'
 		. 'function strtotime($text, $base = null) { return \strtotime($text, ($base === null) ? \PgTestFlowWait::$now : $base); }'
@@ -71,8 +64,10 @@ function ws_flow_wait_date_test_load()
 		. 'function ws_step_trigger_context($context) { return array(); }'
 		. 'function ws_flow_task_texts($config, $values, $fill) { return array("title" => "Call", "description" => ""); }'
 		. 'function ws_flow_box_unique_name($graph, $node) { return "Call"; }'
-		. 'function ws_flow_step_task_find() { return 7; }'
-		. $source);
+		. 'function ws_flow_step_task_find() { return 7; }';
+
+	// The two labels are read in too, so they see the same clock.
+	eval('namespace PgTestFlowWaitRun;' . $own . implode("\n", pg_test_functions_followed(array('ws_scheduled_moment', 'ws_time_label', 'pg_short_time_text', 'ws_flow_delay_run', 'ws_flow_delay_recheck', 'ws_flow_retry_wait', 'ws_flow_step_task'), $own)));
 }
 
 // The sentence of the last write that kept one.

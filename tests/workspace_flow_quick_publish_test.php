@@ -19,6 +19,7 @@ if (!defined('PG_TEST_RUNNER')) {
 }
 
 require_once(__DIR__ . '/helpers/source_reader.php');
+require_once(__DIR__ . '/helpers/function_text.php');
 require_once(__DIR__ . '/workspace_flow_quick_test.php');
 
 // Copies of the checks in a namespace of their own, where the stand-ins take
@@ -33,21 +34,17 @@ function workspace_flow_quick_publish_test_load()
 
 	$loaded = true;
 	$steps = pg_test_function_source('ws_step_check');
-	$code = '';
+	$own = '';
 
 	// The boxes that check themselves with a query of their own pass here
 	// once their settings are there: the draft's problems speak for those.
-	preg_match_all('/return (ws_step_\w+_check)\(/', $steps, $own);
+	preg_match_all('/return (ws_step_\w+_check)\(/', $steps, $checks);
 
-	foreach (array_unique($own[1]) as $function) {
-		$code .= 'function ' . $function . '() { return array("ok" => true, "error" => "", "action" => null); }' . "\n";
+	foreach (array_unique($checks[1]) as $function) {
+		$own .= 'function ' . $function . '() { return array("ok" => true, "error" => "", "action" => null); }' . "\n";
 	}
 
-	foreach (array('ws_flow_publish_check', 'ws_flow_quick_problems', 'ws_flow_anchor_check', 'ws_scheduled_rule_input', 'ws_scheduled_action_input') as $function) {
-		$code .= pg_test_function_source($function) . "\n";
-	}
-
-	eval('namespace PgQuickPublish;
+	$own .= '
 		function ws_flows_ready() { return true; }
 		function ws_enabled() { return true; }
 		function ws_flow_converted($id) { return false; }
@@ -65,7 +62,9 @@ function workspace_flow_quick_publish_test_load()
 		function ws_change_allowed($viewer, $type, $id = 0) { return true; }
 		function ws_scheduled_change_gone($viewer, $type, $id, $allowed) { return false; }
 		function ws_task_create_check($viewer, $data) { return array("ok" => true, "error" => ""); }
-		' . $steps . $code);
+	';
+
+	eval('namespace PgQuickPublish;' . $own . implode("\n", pg_test_functions_followed(array('ws_step_check', 'ws_flow_publish_check', 'ws_flow_quick_problems', 'ws_flow_anchor_check', 'ws_scheduled_rule_input', 'ws_scheduled_action_input'), $own)));
 }
 
 function workspace_flow_quick_publish_test_viewer()

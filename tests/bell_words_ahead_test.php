@@ -20,6 +20,7 @@ if (!defined('PG_TEST_RUNNER')) {
 
 require_once(__DIR__ . '/helpers/php_run.php');
 require_once(__DIR__ . '/helpers/source_reader.php');
+require_once(__DIR__ . '/helpers/function_text.php');
 
 /**
  * Runs $scenario over the readers, in a process of its own.
@@ -31,39 +32,6 @@ function bell_words_ahead_run($scenario)
 {
 	if (!class_exists('PDO') || !in_array('sqlite', PDO::getAvailableDrivers(), true)) {
 		return null;
-	}
-
-	$sources = '';
-
-	foreach (array(
-		'access'      => array('ws_rows_ahead_store', 'ws_row_ahead'),
-		'approvals'   => array('ws_approval_answer_rows', 'ws_approval_answers_keyed', 'ws_approval_answers', 'ws_approval_answer_problem', 'ws_approval_answers_asked', 'ws_approval_decide_check', 'ws_approval_decisions', 'ws_approval_due', 'ws_approval_ended_said', 'ws_approval_inbox_describe', 'ws_approval_of_message', 'ws_approval_scheduled', 'ws_approval_outcome', 'ws_approval_people', 'ws_approval_waits'),
-		'eras'        => array('ws_channel_floor', 'ws_message_in_past'),
-		'flow_runs'   => array('ws_flow_run_access', 'ws_flow_run_access_from', 'ws_flow_run_before_owner', 'ws_flow_run_channel_id', 'ws_flow_run_channel_readable', 'ws_flow_run_context', 'ws_flow_run_mend_refusal', 'ws_flow_run_own_reach', 'ws_flow_step_mend_check', 'ws_flow_step_mend_refusal'),
-		'flow_shares' => array('ws_flow_share_manager', 'ws_flow_share_manages'),
-		'flows'       => array('ws_flow_refusal'),
-		'notify'      => array('ws_inbox_guest_waiting', 'ws_inbox_flow_run', 'ws_bell_act', 'ws_bell_act_kind'),
-		'guests'      => array('ws_guest'),
-		'call_notice' => array('ws_call_notice_call', 'ws_call_notice_now'),
-		'mail'        => array('ws_mail_box'),
-		'mail_away'   => array('ws_mail_away'),
-		'mail_later'  => array('ws_mail_held_describe'),
-		'mail_notice' => array('ws_mail_notice_phone_body'),
-		'mail_remind' => array('ws_mail_remind_describe'),
-		'mail_room'   => array('ws_mail_room_conversation_id', 'ws_mail_message_rooms'),
-		'mail_send'   => array('ws_mail_unsent_describe', 'ws_mail_unsent_subjects'),
-		'mail_status' => array('ws_mail_message_conversations'),
-		'note_lock'   => array('ws_note_behind_lock'),
-		'task_links'  => array('ws_task_links_last_done'),
-		'task_time'   => array('ws_task_time_inbox_describe'),
-		'voice'       => array('ws_voice_transcripts', 'ws_voice_transcript_of'),
-	) as $file => $names) {
-		$source = pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/workspace/' . $file . '.php');
-
-		foreach ($names as $name) {
-			pg_assert_same(1, preg_match('/^function &?' . $name . '\(.*?^\}/ms', $source, $match), $name . ' is in ' . $file . '.php');
-			$sources .= ($match[0] ?? '') . "\n";
-		}
 	}
 
 	$world = <<<'PHP'
@@ -79,7 +47,11 @@ function db_items($sql) { return db($sql)->fetchAll(PDO::FETCH_ASSOC); }
 function db_item($sql) { $rows = db_items($sql); return $rows ? $rows[0] : null; }
 function db_value($sql) { $value = db($sql)->fetchColumn(); return ($value === false) ? null : $value; }
 function lang($text) { return is_array($text) ? $text['string'] . ' ' . implode('|', (array) $text['vars']) : $text; }
-foreach (array('ws_mail_ready', 'ws_mail_phone_ready', 'ws_mail_away_ready', 'ws_guests_ready', 'ws_eras_ready', 'ws_calls_on', 'ws_calls_ready', 'ws_note_lock_ready', 'ws_note_lock_has', 'ws_task_links_ready', 'ws_task_time_ready', 'ws_task_work_ready', 'ws_voice_schema_ready', 'ws_enabled', 'ws_approvals_ready', 'ws_approval_guests_ready', 'ws_approval_agents_ready', 'ws_scheduled_chains_ready', 'ws_flows_ready') as $name) { eval("function $name() { return true; }"); }
+function ws_mail_ready() { return true; } function ws_mail_phone_ready() { return true; } function ws_mail_away_ready() { return true; } function ws_guests_ready() { return true; }
+function ws_eras_ready() { return true; } function ws_calls_on() { return true; } function ws_calls_ready() { return true; } function ws_note_lock_ready() { return true; }
+function ws_note_lock_has() { return true; } function ws_task_links_ready() { return true; } function ws_task_time_ready() { return true; } function ws_task_work_ready() { return true; }
+function ws_voice_schema_ready() { return true; } function ws_enabled() { return true; } function ws_approvals_ready() { return true; } function ws_approval_guests_ready() { return true; }
+function ws_approval_agents_ready() { return true; } function ws_scheduled_chains_ready() { return true; } function ws_flows_ready() { return true; }
 function ws_people($ids) { $people = array(); foreach ($ids as $id) { $people[(int) $id] = array('name' => 'Person ' . (int) $id); } return $people; }
 function e($text) { return str_replace("'", "''", (string) $text); }
 function ws_person_name($id) { return 'Person ' . (int) $id; }
@@ -263,7 +235,31 @@ function ahead($lines)
 }
 PHP;
 
-	$result = pg_test_php_run($world . "\neval(" . var_export($sources, true) . ");\n"
+	$sources = pg_test_functions_followed(array(
+		'includes/workspace/access.php'      => array('ws_rows_ahead_store', 'ws_row_ahead'),
+		'includes/workspace/approvals.php'   => array('ws_approval_answer_rows', 'ws_approval_answers_keyed', 'ws_approval_answers', 'ws_approval_answer_problem', 'ws_approval_answers_asked', 'ws_approval_decide_check', 'ws_approval_decisions', 'ws_approval_due', 'ws_approval_ended_said', 'ws_approval_inbox_describe', 'ws_approval_of_message', 'ws_approval_scheduled', 'ws_approval_outcome', 'ws_approval_people', 'ws_approval_waits'),
+		'includes/workspace/eras.php'        => array('ws_channel_floor', 'ws_message_in_past'),
+		'includes/workspace/flow_runs.php'   => array('ws_flow_run_access', 'ws_flow_run_access_from', 'ws_flow_run_before_owner', 'ws_flow_run_channel_id', 'ws_flow_run_channel_readable', 'ws_flow_run_context', 'ws_flow_run_mend_refusal', 'ws_flow_run_own_reach', 'ws_flow_step_mend_check', 'ws_flow_step_mend_refusal'),
+		'includes/workspace/flow_shares.php' => array('ws_flow_share_manager', 'ws_flow_share_manages'),
+		'includes/workspace/flows.php'       => array('ws_flow_refusal'),
+		'includes/workspace/notify.php'      => array('ws_inbox_guest_waiting', 'ws_inbox_flow_run', 'ws_bell_act', 'ws_bell_act_kind'),
+		'includes/workspace/guests.php'      => array('ws_guest'),
+		'includes/workspace/call_notice.php' => array('ws_call_notice_call', 'ws_call_notice_now'),
+		'includes/workspace/mail.php'        => array('ws_mail_box'),
+		'includes/workspace/mail_away.php'   => array('ws_mail_away'),
+		'includes/workspace/mail_later.php'  => array('ws_mail_held_describe'),
+		'includes/workspace/mail_notice.php' => array('ws_mail_notice_phone_body'),
+		'includes/workspace/mail_remind.php' => array('ws_mail_remind_describe'),
+		'includes/workspace/mail_room.php'   => array('ws_mail_room_conversation_id', 'ws_mail_message_rooms'),
+		'includes/workspace/mail_send.php'   => array('ws_mail_unsent_describe', 'ws_mail_unsent_subjects'),
+		'includes/workspace/mail_status.php' => array('ws_mail_message_conversations'),
+		'includes/workspace/note_lock.php'   => array('ws_note_behind_lock'),
+		'includes/workspace/task_links.php'  => array('ws_task_links_last_done'),
+		'includes/workspace/task_time.php'   => array('ws_task_time_inbox_describe'),
+		'includes/workspace/voice.php'       => array('ws_voice_transcripts', 'ws_voice_transcript_of'),
+	), $world . $scenario);
+
+	$result = pg_test_php_run($world . "\neval(" . var_export(implode("\n", $sources), true) . ");\n"
 		. "require_once(PG_FUNCTIONS_DIR . '/includes/workspace/rows_ahead.php');\n"
 		. "require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bell_words_ahead.php');\n" . $scenario);
 

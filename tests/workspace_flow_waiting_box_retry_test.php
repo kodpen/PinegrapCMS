@@ -32,6 +32,7 @@ require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_list.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/flow_agent_box.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/flow_ai_box.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/flow_retry.php');
+require_once(__DIR__ . '/helpers/function_text.php');
 
 // The one row, the requests and what was written.
 class PgTestWaitingBox
@@ -107,15 +108,7 @@ function workspace_flow_waiting_box_retry_load()
 	}
 
 	$loaded = true;
-	$source = '';
-
-	foreach (array('ws_flow_step_settle', 'ws_flow_retry_wait', 'ws_flow_step_fail', 'ws_flow_again_job', 'ws_flow_again_request', 'ws_assist_step_settle',
-		'ws_step_agent_settle', 'ws_step_agent_timeout', 'ws_step_agent_failed', 'ws_step_agent_recheck', 'ws_step_ai_recheck') as $name) {
-		$source .= pg_test_function_source($name) . "\n";
-	}
-
-	eval('namespace PgTestWaitingBoxRun; use \Closure;'
-		. 'class db { public static $con = null; }'
+	$own = 'class db { public static $con = null; }'
 		. 'function mysqli_affected_rows($con) { return \PgTestWaitingBox::$rows; }'
 		. 'function e($text) { return addslashes((string) $text); }'
 		. 'function db($sql) { return \PgTestWaitingBox::write(trim($sql)); }'
@@ -128,8 +121,10 @@ function workspace_flow_waiting_box_retry_load()
 		. ' "edges" => \PgTestWaitingBox::$routed ? array(array("from" => "box", "to" => "end", "on" => "failed")) : array()); }'
 		. 'function ws_flow_run_touch($id) {} function ws_flow_run_refresh($id) {} function ws_flow_run_announce_waiting($id, $key) {}'
 		. 'function ws_ai_viewer($id) { return null; } function ws_message_touch($id) {} function ws_step_agent_handle($id) { return "ada"; } function ws_message($id) { return null; }'
-		. 'function ws_step_ai_queue($id = 0) { return array(); }'
-		. $source);
+		. 'function ws_step_ai_queue($id = 0) { return array(); }';
+
+	eval('namespace PgTestWaitingBoxRun; use \Closure;' . $own . implode("\n", pg_test_functions_followed(array('ws_flow_step_settle', 'ws_flow_retry_wait', 'ws_flow_step_fail', 'ws_flow_again_job', 'ws_flow_again_request', 'ws_assist_step_settle',
+		'ws_step_agent_settle', 'ws_step_agent_timeout', 'ws_step_agent_failed', 'ws_step_agent_recheck', 'ws_step_ai_recheck'), $own)));
 }
 
 // A failed job of the box, as ws_assist_step_settle() takes it.

@@ -81,30 +81,18 @@ function pg_schema_has($table, $column = null) { return true; }
 function pg_product_pair_name($name, $description) { return $name; }
 function _pg_cart_item_form_blocks() { return func_get_args(); }
 
-// The functions $names of a file, from its own text.
-function kept_load($file, array $names)
-{
-	$source = str_replace("\r\n", "\n", (string) file_get_contents(PG_FUNCTIONS_DIR . '/' . $file));
-	$code = '';
-
-	foreach ($names as $name) {
-		if (!preg_match('/^function &?' . $name . '\(.*?^\}/ms', $source, $found)) {
-			throw new RuntimeException($name . '() is not in ' . $file);
-		}
-
-		$code .= $found[0] . "\n";
-	}
-
-	eval(str_replace(array('mysqli_query(', 'mysqli_fetch_assoc(', 'mysqli_fetch_row('), array('kept_query(', 'kept_assoc(', 'kept_row('), $code));
-}
-
-kept_load('includes/fn/core.php', array('pg_db_counters', 'pg_db_run', 'pg_db_bind', 'db_q', 'pg_db_kept', 'pg_db_is_keeping', 'pg_db_keeping', 'pg_db_not_keeping',
-	'pg_db_keepable', 'pg_db_written_words', 'pg_db_kept_drop', 'pg_db_keep', 'pg_db_kept_answer', 'db_q_rows', 'db_value', 'db_values', 'db_item', 'db_items'));
-kept_load('includes/fn/forms.php', array('pg_zone_address_zones', 'pg_zone_address_zone_ids', 'get_tax_rate_for_address'));
-kept_load('includes/fn/ecommerce.php', array('pg_product_shipping_zones_sql', 'pg_product_shipping_zone_ids', 'pg_product_shipping_zones_keep', 'get_valid_zones',
-	'get_valid_zones_for_destination', 'validate_product_for_destination', 'pg_order_item_active_sql', 'pg_shipping_zones_shared'));
-kept_load('includes/fn/widgets_catalog.php', array('_pg_cart_item_form_sql', '_pg_cart_item_form_choice_ids', '_pg_cart_item_forms_keep', '_pg_cart_item_form'));
-kept_load('includes/fn/shipping_forced_methods.php', array('pg_shipping_refused_names'));
+require_once(__DIR__ . '/function_text.php');
+pg_test_functions_define(array(
+	'includes/fn/core.php' => array('pg_db_counters', 'pg_db_run', 'pg_db_bind', 'db_q', 'pg_db_kept', 'pg_db_is_keeping', 'pg_db_keeping', 'pg_db_not_keeping',
+		'pg_db_keepable', 'pg_db_written_words', 'pg_db_kept_drop', 'pg_db_keep', 'pg_db_kept_answer', 'db_q_rows', 'db_value', 'db_values', 'db_item', 'db_items'),
+	'includes/fn/forms.php' => array('pg_zone_address_zones', 'pg_zone_address_zone_ids', 'get_tax_rate_for_address'),
+	'includes/fn/ecommerce.php' => array('pg_product_shipping_zones_sql', 'pg_product_shipping_zone_ids', 'pg_product_shipping_zones_keep', 'get_valid_zones',
+		'get_valid_zones_for_destination', 'validate_product_for_destination', 'pg_order_item_active_sql', 'pg_shipping_zones_shared'),
+	'includes/fn/widgets_catalog.php' => array('_pg_cart_item_form_sql', '_pg_cart_item_form_choice_ids', '_pg_cart_item_forms_keep', '_pg_cart_item_form'),
+	'includes/fn/shipping_forced_methods.php' => array('pg_shipping_refused_names'),
+), '', function ($code) {
+	return str_replace(array('mysqli_query(', 'mysqli_fetch_assoc(', 'mysqli_fetch_row('), array('kept_query(', 'kept_assoc(', 'kept_row('), $code);
+});
 
 foreach (array(
 	'CREATE TABLE countries (id INTEGER, code)',

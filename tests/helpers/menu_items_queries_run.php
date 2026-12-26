@@ -94,29 +94,15 @@ function menu_run_source($file)
 	return str_replace("\r\n", "\n", (string) file_get_contents(PG_FUNCTIONS_DIR . '/' . $file));
 }
 
-// The functions $names of a file, from its own text.
-function menu_run_load($file, array $names)
-{
-	$source = menu_run_source($file);
-	$code = '';
-
-	foreach ($names as $name) {
-		if (!preg_match('/^function &?' . $name . '\(.*?^\}/ms', $source, $found)) {
-			throw new RuntimeException($name . '() is not in ' . $file);
-		}
-
-		$code .= $found[0] . "\n";
-	}
-
-	eval(menu_run_code($code));
-}
-
-menu_run_load('includes/fn/core.php', array('pg_db_counters', 'pg_db_run', 'pg_db_bind', 'db_q', 'pg_db_kept', 'pg_db_keepable', 'pg_db_written_words',
-	'pg_db_kept_drop', 'pg_db_keep', 'pg_db_kept_answer', 'db_value', 'db_items'));
-menu_run_load('includes/authentication.php', array('pg_folder_in_bin_chain', 'pg_folder_binned'));
-menu_run_load('includes/fn/designer.php', array('pg_page_draft_ready', 'pg_page_draft_folder_id', 'pg_page_is_draft'));
-menu_run_load('includes/fn/content.php', array('pg_menu_tree', 'pg_menu_tree_from_rows', 'pg_menu_tree_flatten', 'pg_menu_item_link_note',
-	'pg_menu_page_offline', 'get_menu_item_options', 'pg_menu_item_options_from_tree'));
+require_once(__DIR__ . '/function_text.php');
+pg_test_functions_define(array(
+	'includes/fn/core.php' => array('pg_db_counters', 'pg_db_run', 'pg_db_bind', 'db_q', 'pg_db_kept', 'pg_db_keepable', 'pg_db_written_words',
+		'pg_db_kept_drop', 'pg_db_keep', 'pg_db_kept_answer', 'db_value', 'db_items'),
+	'includes/authentication.php' => array('pg_folder_in_bin_chain', 'pg_folder_binned'),
+	'includes/fn/designer.php' => array('pg_page_draft_ready', 'pg_page_draft_folder_id', 'pg_page_is_draft'),
+	'includes/fn/content.php' => array('pg_menu_tree', 'pg_menu_tree_from_rows', 'pg_menu_tree_flatten', 'pg_menu_item_link_note',
+		'pg_menu_page_offline', 'get_menu_item_options', 'pg_menu_item_options_from_tree'),
+), '', 'menu_run_code');
 
 foreach (array(
 	'CREATE TABLE config (draft_folder_id INTEGER)',
@@ -153,7 +139,7 @@ if (($from === false) || ($to === false)) {
 }
 
 if (strpos(substr($screen, $from, $to - $from), 'get_page_name(') !== false) {
-	menu_run_load('includes/fn/ecommerce.php', array('get_page_name'));
+	pg_test_functions_define(array('includes/fn/ecommerce.php' => array('get_page_name')), '', 'menu_run_code');
 	function db($sql) { return db_value($sql); }
 }
 
