@@ -4361,6 +4361,11 @@ function ws_changes_input($changes, $asker_id, $channel_id = 0, $task_id = 0, $f
             }
         }
 
+        // Asked for once more, so it is no twin of an equal one that waits
+        // (change_twins.php): kept with the proposal.
+        $again = !$for_proposal && ($action === 'create') && !empty($change['again']);
+        $snapshot = $again ? array('again' => true) + (array) $snapshot : $snapshot;
+
         $out['rows'][] = array(
             'type'      => $type,
             'action'    => $action,
@@ -4371,9 +4376,7 @@ function ws_changes_input($changes, $asker_id, $channel_id = 0, $task_id = 0, $f
         ) + (($new !== '') ? array('new' => $new) : array())
             // An application never sets a card aside (proposals.php).
             + ((!$for_proposal && ws_change_new_replaces($change['replaces'] ?? '')) ? array('replaces' => (string) $change['replaces']) : array())
-            // Asked for once more, so it is no twin of an equal one that
-            // waits (change_twins.php).
-            + ((!$for_proposal && ($action === 'create') && !empty($change['again'])) ? array('again' => true) : array());
+            + ($again ? array('again' => true) : array());
 
         if ($new !== '') {
             $named[$new] = $type;
@@ -4492,7 +4495,6 @@ function ws_changes_store($request, $message_id, $rows, $made = array())
     $job_id = (int) ($request['assist_job_id'] ?? 0);
 
     foreach ($rows as $row) {
-        $row['snapshot'] = empty($row['again']) ? $row['snapshot'] : array('again' => true) + (array) $row['snapshot'];
         $snapshot = ($row['snapshot'] !== null) ? json_encode($row['snapshot'], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_PARTIAL_OUTPUT_ON_ERROR) : null;
 
         db("INSERT INTO ws_ai_changes (request_id, channel_id, message_id, " . ($on_task ? 'task_id, ' : '') . "requested_by, record_type, action, record_id, fields, reason, snapshot, created_at" . (($job_id > 0) ? ', assist_job_id' : '') . ")
