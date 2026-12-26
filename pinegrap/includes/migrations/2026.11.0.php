@@ -403,7 +403,7 @@ function upgrade_to_2026_11_0() {
 	upgrade_2026_11_0_return_item_parts();      // 11.0.414
 	upgrade_2026_11_0_ws_time_rates();          // 11.0.415
 	upgrade_2026_11_0_list_reader_indexes();    // 11.0.416
-	upgrade_2026_11_0_contact_binding_text();   // 11.0.417
+	upgrade_2026_11_0_contact_binding_text();   // 11.0.418
 
 }
 
@@ -14466,7 +14466,7 @@ function upgrade_2026_11_0_list_reader_indexes() {
 
 }
 
-// 11.0.417 - The contact binding of a form field is plain text:
+// 11.0.418 - The contact binding of a form field is plain text:
 // form_fields.contact_field, VARCHAR(32) DEFAULT NULL. As a list of values it
 // did not hold opt_in_sms and stored it as ''. The bindings are the list of
 // pg_cf_contact_fields(), which every save checks. Stored values and the
