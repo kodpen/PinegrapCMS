@@ -45206,6 +45206,21 @@ body.pg-measure-edit main .card .form-control:is(:focus, .form-adorn:focus-withi
   font-size: var(--pg-text-2);
   color: var(--pg-fg-2);
 }
+/* A switch at the start of its label stands in every settings pane as Design
+   examples' Fields draws it, whatever gap and help class the markup carries:
+   8 px between them, and each help line under them is the look's field help.
+   A warning keeps its colour. !important, for @layer utilities (gap-5,
+   fg-secondary) beats @layer custom. */
+.gap-5:has(> .pg-switch + label) {
+  gap: 8px !important;
+}
+:is(.pg-sm-body, .pg-settings-body) :is(.gap-3, .gap-5):has(> .pg-switch + label) ~ :is(.form-text, .pg-field-help) {
+  margin-top: 6px;
+  font-size: var(--pg-text-meta);
+}
+:is(.pg-sm-body, .pg-settings-body) :is(.gap-3, .gap-5):has(> .pg-switch + label) ~ :is(.form-text, .pg-field-help):is(.fg-secondary, :not([class*="fg-"], .pg-field-error)) {
+  color: var(--pg-fg-3) !important;
+}
 /* The page: each card on the look card, 22 px inside it. */
 #pg_settings_sections > .pg-set-card > .card {
   padding: 22px;
