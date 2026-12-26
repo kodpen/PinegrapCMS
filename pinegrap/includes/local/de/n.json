@@ -3794,6 +3794,7 @@
     "Not served": "Nicht ausgeliefert",
     "Not served yet; its address is {var:1}": "Noch nicht ausgeliefert; die Adresse ist {var:1}",
     "Not set": "Nicht festgelegt",
+    "Not set against any document": "Keinem Beleg zugeordnet",
     "Not set up": "Nicht eingerichtet",
     "Not set up: no message is sent": "Nicht eingerichtet: Es wird keine Nachricht gesendet",
     "Not set yet": "Noch nicht festgelegt",
