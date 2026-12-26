@@ -22,55 +22,6 @@ require_once(__DIR__ . '/helpers/starter_dump.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/install_first_day.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/form_visitor.php');
 
-// The rows a dump holds for a table, by column name, values as written in the
-// dump (escapes kept).
-function _starter_samples_rows($sql, $table)
-{
-	$create = strpos($sql, 'CREATE TABLE `' . $table . '` (');
-	pg_assert_true($create !== false, 'the dump makes ' . $table);
-	preg_match_all('/^  `(\w+)`/m', substr($sql, $create, strpos($sql, "\n)", $create) - $create), $columns);
-
-	$start = 'INSERT INTO `' . $table . '` VALUES ';
-	$rows = array();
-	$at = 0;
-
-	while (($at = strpos($sql, $start, $at)) !== false) {
-		$at += strlen($start);
-
-		do {
-			$at++;
-			$values = array();
-
-			do {
-				if ($sql[$at] === "'") {
-					$from = $at + 1;
-					$at = $from;
-					while ($sql[$at] !== "'") {
-						$at += strcspn($sql, "'\\", $at);
-						if ($sql[$at] === '\\') {
-							$at += 2;
-						}
-					}
-					$values[] = substr($sql, $from, $at - $from);
-					$at++;
-				} else {
-					$length = strcspn($sql, ',)', $at);
-					$values[] = substr($sql, $at, $length);
-					$at += $length;
-				}
-				$end = $sql[$at];
-				$at++;
-			} while ($end === ',');
-
-			$rows[] = array_combine($columns[1], $values);
-			$next = $sql[$at];
-			$at++;
-		} while ($next === ',');
-	}
-
-	return $rows;
-}
-
 // Who may open a folder: its own access, else the nearest parent's.
 function _starter_samples_access($folders, $folder_id)
 {
@@ -90,13 +41,13 @@ function test_starter_samples_no_sign_in_name_on_a_page_visitors_read()
 {
 	foreach (array('english_default', 'turkish_default') as $dump) {
 		$sql = (string) pg_test_read_source(pg_test_starter_path($dump, 'sql.sql'));
-		$folders = array_column(_starter_samples_rows($sql, 'folder'), null, 'folder_id');
-		$pages = array_column(_starter_samples_rows($sql, 'page'), null, 'page_id');
+		$folders = array_column(pg_test_starter_rows($sql, 'folder'), null, 'folder_id');
+		$pages = array_column(pg_test_starter_rows($sql, 'page'), null, 'page_id');
 		$read = array();
 		$staff = 0;
 
 		foreach (array('form_list_view_pages', 'form_item_view_pages') as $table) {
-			foreach (_starter_samples_rows($sql, $table) as $row) {
+			foreach (pg_test_starter_rows($sql, $table) as $row) {
 				$page = isset($pages[$row['page_id']]) ? $pages[$row['page_id']] : null;
 				$names = preg_match('/\^\^(submitter|last_modifier)\^\^|name:\s*(\\\\\'|&#39;|\\\\"|&quot;)(submitter|last_modifier)\b/', implode("\n", $row)) === 1;
 
@@ -132,7 +83,7 @@ function _starter_samples_db($dump)
 	$db->exec('CREATE TABLE forms (id INTEGER PRIMARY KEY, user_id INT, contact_id INT, last_modified_user_id INT, complete INT)');
 
 	$insert = $db->prepare('INSERT INTO forms VALUES (?, ?, ?, ?, ?)');
-	foreach (_starter_samples_rows($sql, 'forms') as $row) {
+	foreach (pg_test_starter_rows($sql, 'forms') as $row) {
 		$insert->execute(array((int) $row['id'], (int) $row['user_id'], (int) $row['contact_id'], (int) $row['last_modified_user_id'], (int) $row['complete']));
 	}
 
