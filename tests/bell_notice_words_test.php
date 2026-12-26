@@ -99,7 +99,8 @@ function ws_scheduled_chains_ready() { return true; }
 function ws_mail_on() { return false; }
 function ws_task_live_sql() { return 'deleted_at = 0'; }
 function ws_leave_kinds() { return array('leave_asked'); }
-function ws_inbox_flow_missed($id) { return false; }
+function ws_inbox_flow_missed($id) { $ahead = ws_row_ahead('notice', $id); return ($ahead !== false) ? (is_array($ahead) && ((int) $ahead['action_id'] === 0)) : (bool) db_value("SELECT inbox_id FROM ws_scheduled_notices WHERE inbox_id = '" . (int) $id . "' AND action_id = 0"); }
+function ws_inbox_flow_missed_line($base) { return array('title' => 'Did not start', 'url' => ''); }
 function ws_inbox_flow_run($id) { return null; }
 function ws_inbox_flow_run_line($run, $base) { return array('title' => 'Ended', 'url' => ''); }
 function ws_team_ids() { return array(1, 2); }

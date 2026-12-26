@@ -861,7 +861,7 @@ function ws_inbox_describe($viewer, $row)
 
             require_once(PG_FUNCTIONS_DIR . '/includes/workspace/notice_words.php');
 
-            return array('body' => $notice ? ws_notice_run_words($viewer, $notice['text']) : '')
+            return array('body' => $notice ? ws_notice_run_words($viewer, $notice['text'], (int) $row['id']) : '')
                 + (ws_inbox_flow_missed((int) ($row['id'] ?? 0)) ? ws_inbox_flow_missed_line($base) : ws_inbox_flow_run_line(ws_inbox_flow_run((int) ($row['id'] ?? 0)), $base));
 
         // A flow was shared with the person (flow_shares.php): the sentence

@@ -224,6 +224,7 @@ function ws_inbox_rows_ahead($viewer, $rows, $describe = false)
     if ($worded) {
         require_once(PG_FUNCTIONS_DIR . '/includes/workspace/notice_words.php');
         ws_notice_refs_ahead($viewer, $worded);
+        ws_notice_runs_ahead($viewer, array_column($of(array('flow_finished')), 'id'));
     }
 
     return true;
