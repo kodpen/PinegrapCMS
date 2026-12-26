@@ -161,6 +161,10 @@ function ws_ai_images_lines($picked)
             return 'your 3D draft ' . $image['name'];
         }
 
+        if (!empty($image['after'])) {
+            return 'the open canvas as it is after your changes';
+        }
+
         if (!empty($image['drawn'])) {
             return 'the canvas you drew, version ' . (int) $image['drawn'] . ' (message ' . (int) $image['message_id'] . ')';
         }
@@ -574,7 +578,8 @@ function ws_ai_images_start($asker, &$state, $message, $text)
 
 /**
  * The candidates as the state keeps them: no data: URL; a look's frame
- * keeps its key, a 3D draft its id, a canvas it drew the version. Pure.
+ * keeps its key, a 3D draft its id, a canvas it drew the version, the open
+ * canvas the change it was taken after (canvas_live.php). Pure.
  *
  * @param array[] $shown
  * @return array[]
@@ -596,13 +601,17 @@ function ws_ai_images_kept($shown)
             $kept['drawn'] = (int) $image['drawn'];
         }
 
+        if (!empty($image['after'])) {
+            $kept['after'] = (int) $image['after'];
+        }
+
         return $kept;
     }, (array) $shown);
 }
 
 /**
  * How many pictures a conversation carries already, its own 3D drafts and
- * the canvases it drew aside: those have a limit of their own. Pure.
+ * the canvases it drew or changed aside: those have a limit of their own. Pure.
  *
  * @param array $state
  * @return int
@@ -616,7 +625,7 @@ function ws_ai_images_count($state)
     }
 
     return count(array_filter($files, function ($file) {
-        return empty($file['drawing3d']) && empty($file['drawn']);
+        return empty($file['drawing3d']) && empty($file['drawn']) && empty($file['after']);
     }));
 }
 
@@ -679,7 +688,7 @@ function ws_ai_view_image_run($asker, &$state, $args)
  * been mended since.
  *
  * @param array $row
- * @param array $state by reference: images, images_asked; drawn_now
+ * @param array $state by reference: images, images_asked; drawn_now, canvas_now
  * @return array[] the messages
  */
 function ws_ai_images_messages($row, &$state)
@@ -717,7 +726,9 @@ function ws_ai_images_messages($row, &$state)
         $urls = array();
 
         foreach ((array) ($turn['files'] ?? array()) as $file) {
-            if (!empty($file['canvas'])) {
+            if ((!empty($file['canvas']) || !empty($file['after'])) && ((int) ($file['after'] ?? 0) < (int) ($state['canvas_now'] ?? 0))) {
+                $messages[$at]['content'] .= ' (The picture of the open canvas is no longer shown here: the canvas has changed since.)';
+            } elseif (!empty($file['canvas']) || !empty($file['after'])) {
                 $urls[] = function_exists('ws_talk_canvas_picture_url') ? ws_talk_canvas_picture_url($asker, (int) $file['message_id']) : '';
             } elseif (!empty($file['screen'])) {
                 $urls[] = function_exists('ws_talk_screen_picture_line_url') ? ws_talk_screen_picture_line_url($asker, (int) $file['message_id']) : '';
