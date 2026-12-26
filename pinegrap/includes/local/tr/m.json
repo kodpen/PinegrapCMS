@@ -1410,6 +1410,7 @@
     "Microsoft 365 or Outlook": "Microsoft 365 ya da Outlook",
     "Microsoft 365 or Outlook.": "Microsoft 365 ya da Outlook.",
     "Microsoft 365 or Outlook.com": "Microsoft 365 ya da Outlook.com",
+    "Microsoft Copilot has no model API of its own: its models are reached through Azure OpenAI.": "Microsoft Copilot'un kendi model API'si yoktur: modellerine Azure OpenAI üzerinden ulaşılır.",
     "Microsoft Entra admin center": "Microsoft Entra yönetim merkezi",
     "Microsoft Form": "Microsoft Formu",
     "Microsoft account for mailboxes": "Posta kutuları için Microsoft hesabı",
