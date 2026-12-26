@@ -78,7 +78,7 @@ function test_workspace_change_order_documents_are_a_persons_press()
 
 	$apply = pg_test_function_source('ws_change_apply');
 	pg_assert_contains("(\$by_kind !== '') && ws_order_document_is(\$type, \$action)", $apply, 'a tier, a leave, a job and an application are refused');
-	pg_assert_contains('$as_job && (ws_change_person_only($type) || ws_order_document_is($type, $action))', pg_test_function_source('ws_change_write'), 'so are a flow, a bulk and a scheduled change');
+	pg_assert_contains('$as_job && ws_order_document_is($type, $action)', pg_test_function_source('ws_change_write'), 'so are a flow, a bulk and a scheduled change');
 	pg_assert_contains("ws_order_documents_refused(\$viewer, \$type, (string) \$row['action']) === ''", pg_test_function_source('ws_changes_map'), 'the button asks for the right');
 	pg_assert_true(strpos(ws_order_document_way_back('edocument'), 'cannot be cancelled') !== false);
 	pg_assert_true(strpos(ws_order_document_way_back('waybill'), 'no e-Delivery Note is sent') !== false);

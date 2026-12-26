@@ -6556,7 +6556,7 @@ function ws_change_write($viewer, $type, $action, $record, $values, $as_job = fa
 
     // A flow, a scheduled change and a bulk change write as a job: no person
     // pressed for this record.
-    if ($as_job && (ws_change_person_only($type) || ws_order_document_is($type, $action))) {
+    if (($as_job && ws_change_person_only($type)) || ($as_job && ws_order_document_is($type, $action))) {
         return array('ok' => false, 'error' => lang('Only a person applies this change, with the button on its card.'), 'id' => 0);
     }
 
