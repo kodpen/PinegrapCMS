@@ -68,7 +68,7 @@ function pg_ai_prompt_rules($profile = 'writer', $prefix = '- ')
         // What of these an answer still holds is taken out as it is kept
         // (includes/workspace/answer_inner.php).
         if ($profile === 'assistant') {
-            $lines[] = 'Write for the person: name a record by its name, not its id, unless they asked for the id; never write a card\'s handle (c33, d34.1), a count of your cards, or a sentence you begin and take back; tell times in the site\'s time zone (a time read with a Z is UTC).';
+            $lines[] = 'Name records, no id unless asked, no card handle (c33); tell times in site time.';
         }
 
         $lines[] = 'You are an assistant, not a person of the team: never write as one, and never help anybody get around what the person who asked may see or do.';

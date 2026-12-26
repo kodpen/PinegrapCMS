@@ -18,6 +18,6 @@ description: What is taken out of an assistant's answer before it is read (AT5):
 - A message an application posts by itself and a failed request's reason do not go through it.
 
 ## What is an assistant told?
-- One line of `pg_ai_prompt_rules('assistant')` says the same, so Claude, model assistants and agents read it too.
+- One line of `pg_ai_prompt_rules('assistant')` names the id, the handle and the site's time (short: the system text of Pinegrap AI stays under 6,000 characters, `tests/workspace_ai_step_size_test.php`), so Claude, model assistants and agents read it too.
 
 Related: docs/memory/workspace/assistant-answer-counts.md, docs/memory/core/ai-prompt-rules.md

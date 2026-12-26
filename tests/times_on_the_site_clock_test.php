@@ -250,6 +250,8 @@ function test_times_on_the_site_clock_no_new_fixed_pattern()
 		'includes/workspace/schedule.php' => 2,
 		'includes/workspace/scheduled_messages.php' => 1,
 		'includes/workspace/timeline.php' => 1,
+		// Times read in an answer and given back as they were written.
+		'includes/workspace/answer_inner.php' => 3,
 		// An API answer.
 		'includes/workspace/api_day.php' => 4,
 		'includes/workspace/api_personal_plans.php' => 2,
