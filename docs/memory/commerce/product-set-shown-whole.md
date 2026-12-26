@@ -9,7 +9,7 @@ module: bundles, returns_stock, returns_stock_form
 - A plain product's page is as before. A site that installed a template earlier keeps its page; the list is in the palette.
 - Before, the list existed in the widgets and no template drew it: a visitor saw a set's name and price alone.
 - Cost: one query more on a set's page, none per part (3 parts and 40 parts both 130).
-- A part switched off is not listed, though it is still sold inside the set.
+- A part switched off is listed by name and number alone: [[product-set-part-off-listed]].
 
 ## What does a return's screen say of a set?
 - The contents as sold (`order_item_components`), under the line's name at every status, never today's contents of the set (`pg_return_stock_contents_text()`).
