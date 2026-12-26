@@ -6679,7 +6679,7 @@ function pg_return_refund($return_id, $options, $user_id = 0)
         } elseif (!$answer['success']) {
             db($freed ? "UPDATE order_returns SET refund_amount = '" . $given . "', refund_method = '" . e($before['refund_method']) . "',
                     refund_reference = '" . e($before['refund_reference']) . "', refund_unclear = 0" . pg_return_touch_sql() . "
-                WHERE id = '" . (int) $return['id'] . "'"
+                WHERE (id = '" . (int) $return['id'] . "') AND (refunded_at > 0)"
                 : "UPDATE order_returns SET status = '" . e($status_before) . "', refunded_at = 0"
                 . ($kept ? ", refund_amount = 0, refund_method = '', refund_reference = '', refund_unclear = 0" : "") . pg_return_touch_sql() . "
                 WHERE (id = '" . (int) $return['id'] . "') AND (status = 'refunded')");
