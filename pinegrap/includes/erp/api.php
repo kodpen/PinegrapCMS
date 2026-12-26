@@ -321,7 +321,7 @@ function erp_api_routes()
             'returns' => array('list' => 'ErpAccount'),
             'summary' => 'List ERP accounts',
             'description' => 'Customer and supplier cards with their live balance. balance is in the store currency, positive when the account owes the store (a receivable) and negative when the store owes it. Pass tax_number or contact_id to find one card before creating another; pass updated_since to fetch only what changed.',
-            'details' => 'email is the address the account is written to. contact_email is the one its linked customer has now, null without a customer and for a key that may not read that customer (customers:read). The two are not kept equal: to take the customer\'s over, send it as email in the account\'s update. A change of the customer\'s address does not move updated_at.',
+            'details' => 'email is the address the account is written to. contact_email is the one its linked customer has now, null without a customer and for a key that may not read that customer (customers:read). The two are not kept equal: to take the customer\'s over, send it as email in the account\'s update. A change of the customer\'s address does not move updated_at. statement_url is the account\'s statement as a PDF, in the account\'s language: a panel address that opens for a signed-in person who may read accounts, not with an API key. Add &from= and &to= (YYYY-MM-DD) to it for a period.',
             'params' => array_merge(array(
                 array('name' => 'search', 'in' => 'query', 'type' => 'string', 'max_length' => 190, 'description' => 'Matches the title, the tax number or the e-mail address.'),
                 array('name' => 'kind', 'in' => 'query', 'type' => 'enum', 'values' => array('customer', 'supplier', 'both'), 'description' => 'customer and supplier each include cards marked both.'),
@@ -341,7 +341,7 @@ function erp_api_routes()
             'handler' => 'erp_api_accounts_get',
             'returns' => 'ErpAccount',
             'summary' => 'One ERP account',
-            'details' => 'contact_email is the address of the linked customer, null without one and for a key that may not read that customer (customers:read).',
+            'details' => 'contact_email is the address of the linked customer, null without one and for a key that may not read that customer (customers:read). statement_url is the account\'s statement as a PDF, in the account\'s language: a panel address that opens for a signed-in person who may read accounts, not with an API key. Add &from= and &to= (YYYY-MM-DD) to it for a period.',
             'params' => array(
                 array('name' => 'id', 'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true),
             ),

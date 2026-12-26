@@ -220,6 +220,18 @@ function erp_api_accounts_with_balance_sql($base)
     return "(a.balance <> 0 OR (a.balance_fc <> 0 AND a.currency NOT IN ('', '" . escape($base) . "')))";
 }
 
+/**
+ * Where a signed-in person opens the account's statement as a PDF.
+ *
+ * @param int $account_id
+ * @return string
+ */
+function erp_api_account_statement_url($account_id)
+{
+    return (defined('URL_SCHEME') ? URL_SCHEME . HOSTNAME_SETTING . PATH . SOFTWARE_DIRECTORY . '/' : '')
+        . 'get_erp_statement_pdf.php?id=' . (int) $account_id;
+}
+
 function erp_api_account_present($row)
 {
     return array(
@@ -255,6 +267,7 @@ function erp_api_account_present($row)
         'notes' => (string) $row['notes'],
         'created_at' => api_time($row['created_at']),
         'updated_at' => api_time($row['updated_at']),
+        'statement_url' => erp_api_account_statement_url($row['id']),
     );
 }
 
@@ -313,6 +326,7 @@ function erp_api_account_schema()
         'notes' => 'string',
         'created_at' => 'datetime?',
         'updated_at' => 'datetime?',
+        'statement_url' => 'string',
     );
 }
 
