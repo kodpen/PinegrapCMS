@@ -246,7 +246,7 @@ function erp_manual_lines_build($lines_in, $step = 1)
             'tax2_rate' => $tax2_rate,
         );
 
-        $built_line = array(
+        $built_line = erp_price_fine_of($line, 'unit_price') + array(
             'product_id' => max(0, $product_id),
             'description' => $description,
             'quantity' => $quantity,
@@ -265,7 +265,7 @@ function erp_manual_lines_build($lines_in, $step = 1)
             'withholding_rate' => $withholding_rate,
             'withholding_amount' => 0,
             'line_total' => $line_total,
-        ) + erp_price_fine_of($line, 'unit_price');
+        );
 
         // The purchase order line this line stands for, or an order line's
         // own key (includes/erp/purchase_orders.php): carried as it came,
@@ -666,13 +666,13 @@ function erp_invoice_draft_digest($invoice, $lines)
     foreach ($lines as $line) {
         $parts[] = $pick($line, array('product_id', 'description', 'quantity', 'unit_code', 'unit_price', 'offer_id',
             'offer_discount_rate', 'discount_rate', 'tax_rate', 'tax2_rate', 'withholding_code', 'withholding_rate', 'source_line'));
+    }
 
-        // Beside the others only where the line has one, so the digest of any
-        // other draft is what a form already open was given.
-        $fine = erp_price_fine_of($line, 'unit_price');
-
-        if ($fine) {
-            $parts[] = array_map('strval', $fine);
+    // Only the lines that have a fine price, so the digest of any other draft
+    // is what a form already open was given.
+    foreach (array_values($lines) as $index => $line) {
+        foreach (erp_price_fine_of($line, 'unit_price') as $fine) {
+            $parts[] = array((string) $index, (string) $fine);
         }
     }
 

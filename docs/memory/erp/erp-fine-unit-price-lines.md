@@ -12,7 +12,7 @@ description: A document line priced finer than a hundredth (0.085) in the ERP: t
 
 ## Which code carries the price of a line?
 - A line holds `unit_price` (hundredths) and, only where the price is finer, `unit_price_fine` (millionths), in a row of `erp_invoice_items` and in JSON alike (`line_data` and `form_data` of quotes and purchase orders, templates, repeats). `erp_price_exact($line, 'unit_price')` reads it.
-- A copy written field by field adds `+ erp_price_fine_of($row, 'unit_price')`; a write of a row adds `erp_invoice_line_fine_price_sql($line)` beside `unit_price`.
+- A copy written field by field starts with `erp_price_fine_of($row, 'unit_price') +`; a write of a row adds `erp_invoice_line_fine_price_sql($line)` beside `unit_price`.
 - A line without a fine price gets no new key: a quote's signature and the digest of an open draft are over what is stored, and saving an unchanged quote must not change it.
 - `erp_manual_lines_build()` is the one place a typed line is totalled, `erp_return_build()` a returned one. A template in another currency empties both keys.
 

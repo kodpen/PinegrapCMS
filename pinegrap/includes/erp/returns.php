@@ -363,7 +363,7 @@ function erp_return_build($parent_lines, $quantities, $step = null)
             unset($taxed[count($lines)]);
         }
 
-        $lines[] = array(
+        $lines[] = erp_price_fine_of($parent, 'unit_price') + array(
             'parent_line_id' => $line_id,
             'product_id' => (int) $parent['product_id'],
             'description' => $parent['description'],
@@ -381,7 +381,7 @@ function erp_return_build($parent_lines, $quantities, $step = null)
             'withholding_rate' => $withholding_rate,
             'withholding_amount' => 0,
             'line_total' => $line_total,
-        ) + erp_price_fine_of($parent, 'unit_price');
+        );
     }
 
     if (empty($lines)) {

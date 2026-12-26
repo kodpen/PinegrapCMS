@@ -102,6 +102,8 @@ function erp_quote_template_line($line)
         }
     }
 
+    $out += erp_price_fine_of($line, 'unit_price');
+
     if ($out['unit_code'] === '') {
         $out['unit_code'] = 'C62';
     }
@@ -110,7 +112,7 @@ function erp_quote_template_line($line)
         return null;
     }
 
-    return $out + erp_price_fine_of($line, 'unit_price');
+    return $out;
 }
 
 /**
