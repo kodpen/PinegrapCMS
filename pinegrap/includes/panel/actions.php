@@ -218,6 +218,9 @@ function pg_panel_actions()
         'delete_product_barcode' => array('file' => 'commerce.php', 'handler' => 'pg_panel_delete_product_barcode', 'exempt' => true, 'token' => true, 'write' => true),
         'bulk_assign_barcodes' => array('file' => 'commerce.php', 'handler' => 'pg_panel_bulk_assign_barcodes', 'exempt' => true, 'token' => true, 'write' => true),
         'save_barcode_template' => array('file' => 'commerce.php', 'handler' => 'pg_panel_save_barcode_template', 'exempt' => true, 'token' => true, 'write' => true),
+        // The main menu's To ship number, asked for after a page that was
+        // drawn with the last one; the handler checks the shop right.
+        'menu_to_ship_count' => array('file' => 'commerce.php', 'handler' => 'pg_panel_menu_to_ship_count', 'exempt' => false, 'any_role' => true, 'token' => true, 'write' => false),
         'product_name_check' => array('file' => 'commerce.php', 'handler' => 'pg_panel_product_name_check', 'exempt' => true, 'token' => true, 'write' => false),
         // The order screen's Create Label chooser: whoever may open the order
         // screen (roles 0-2, or a basic user with manage_ecommerce); the

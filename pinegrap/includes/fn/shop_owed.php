@@ -132,8 +132,11 @@ function pg_shop_owed_menu_row($target, $link_class)
     }
 
     if ($open['orders']) {
-        $row['badge'] = pg_order_to_ship_menu_count()['count'];
-        $row['badge_title'] = lang(array('string' => '{var:1} order(s) to ship', 'vars' => $row['badge']));
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/menu_to_ship.php');
+        $to_ship = pg_order_to_ship_menu_count();
+        $row['badge'] = $to_ship['count'];
+        $row['badge_title'] = pg_menu_to_ship_title($to_ship['count']);
+        $row['row_attributes'] = pg_menu_to_ship_mark($to_ship, false);
     }
 
     return $row;
