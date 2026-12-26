@@ -726,6 +726,7 @@ function pg_pb_number_fields_problem($post, $thousands = ',', $metric = null)
         'default_quantity'   => 'Default Quantity',
         'minimum_quantity'   => 'Min. Quantity',
         'maximum_quantity'   => 'Max. Quantity',
+        'maximum_quantity_days' => 'Days counted',
         'inventory_quantity' => 'Inventory Quantity',
         'primary_weight_points'   => 'Primary Weight Points',
         'secondary_weight_points' => 'Secondary Weight Points',
@@ -745,9 +746,10 @@ function pg_pb_number_fields_problem($post, $thousands = ',', $metric = null)
             return lang(array('string' => '{var:1} must be a whole number of 0 or more.', 'vars' => array(lang($label))));
         }
 
-        // Every one of these is an int(10) unsigned column; a larger figure
-        // was cut to the column's top without a word.
-        if (($number !== '') && ((float) $number > 4294967295)) {
+        // Every one of these is an int(10) unsigned column, the days of the
+        // maximum quantity a smallint one; a larger figure was cut to the
+        // column's top without a word.
+        if (($number !== '') && ((float) $number > (($field === 'maximum_quantity_days') ? 65535 : 4294967295))) {
             return lang(array('string' => '{var:1} is too large.', 'vars' => array(lang($label))));
         }
 
@@ -1289,6 +1291,13 @@ function pg_pb_common_from_post($metric = null)
     // marked product sets its tax to none (pg_products_on_behalf_untax).
     if (pg_schema_has('products', 'on_behalf')) {
         $common['on_behalf'] = $switch('on_behalf');
+    }
+
+    // What the maximum quantity counts, only where its switch was drawn.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/customer_quantity_limit.php');
+    if (pg_customer_quantity_ready()) {
+        $common['maximum_quantity_scope'] = ($switch('maximum_quantity_scope') === '1') ? 1 : 0;
+        $common['maximum_quantity_days'] = (int) $whole('maximum_quantity_days', 0);
     }
 
     // Pre-order (products.preorder, preorder_date): turning it on turns the
@@ -4292,6 +4301,38 @@ function pg_pb_render_preorder_row($v)
 }
 
 /**
+ * What Max. Quantity counts: the switch that adds the customer's earlier
+ * orders, and over how many days. '' until the upgrade has added the columns.
+ *
+ * @param callable $v the screen's value reader
+ * @return string
+ */
+function pg_pb_render_customer_quantity($v)
+{
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/customer_quantity_limit.php');
+    if (!pg_customer_quantity_ready()) {
+        return '';
+    }
+
+    return pg_pb_render_switch_row(pg_pb_render_switch(array(
+        'id'      => 'maximum_quantity_scope',
+        'name'    => 'maximum_quantity_scope',
+        'label'   => lang('Count the customer\'s earlier orders too'),
+        'help'    => lang('Max. Quantity is then the most one customer can buy over all of their orders, not in one order.'),
+        'checked' => ((string) $v('maximum_quantity_scope', '0') === '1'),
+        'panel'   =>
+            '<div class="col-12 md:col-6 lg:col-4">
+                <label for="maximum_quantity_days" class="form-label">' . lang('Days counted') . '</label>
+                <label class="form-control form-adorn form-adorn-end">
+                    <span class="form-adorn-text" aria-hidden="true">' . lang('day(s)') . '</span>
+                    <input type="text" name="maximum_quantity_days" id="maximum_quantity_days" class="form-ghost" maxlength="6" inputmode="numeric" style="text-align:right;" value="' . h($v('maximum_quantity_days', '')) . '" aria-describedby="maximum_quantity_days_help" />
+                </label>
+                <div class="form-text" id="maximum_quantity_days_help">' . lang('Leave empty to count every earlier order.') . '</div>
+            </div>',
+    )));
+}
+
+/**
  * The part "Right of withdrawal" of "After the sale": the buyer has it, or
  * the reason the product has none (includes/fn/withdrawals.php). A reason
  * that rests on the buyer's consent says so under the box, and a changed mark
@@ -7014,9 +7055,10 @@ function pg_pb_render_product_screen($values = array(), $context = array())
                                         <label for="maximum_quantity" class="form-label">' . lang('Max. Quantity') . '</label>
                                         <input class="form-control" value="' . h($v('maximum_quantity', '')) . '" type="number" min="0" name="maximum_quantity" id="maximum_quantity" aria-describedby="maximum_quantity_help" />
                                         <div class="form-text" id="maximum_quantity_help">' . h((ECOMMERCE_SHIPPING && (ECOMMERCE_RECIPIENT_MODE === 'multi-recipient'))
-                                            ? lang('Counted for each recipient of one order, not for a customer over several orders.')
-                                            : lang('Counted for one order, not for a customer over several orders.')) . '</div>
+                                            ? lang('Counted for each recipient of one order, unless the switch below is on.')
+                                            : lang('Counted for one order, unless the switch below is on.')) . '</div>
                                     </div>
+                                    ' . pg_pb_render_customer_quantity($v) . '
 
                                 </div>
                             </div>
@@ -7844,7 +7886,7 @@ function pg_pb_render_product_screen($values = array(), $context = array())
  */
 function pg_pb_blank_unlimited_zeros($row)
 {
-    $columns = array('number_of_payments', 'private_days', 'minimum_quantity', 'maximum_quantity', 'commission_rate_limit');
+    $columns = array('number_of_payments', 'private_days', 'minimum_quantity', 'maximum_quantity', 'maximum_quantity_days', 'commission_rate_limit');
 
     foreach ($columns as $column) {
         if (array_key_exists($column, $row) and ((float) $row[$column] == 0)) {

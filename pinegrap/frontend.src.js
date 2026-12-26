@@ -5201,6 +5201,10 @@ var software = {
             software_$('.software_catalog_detail .preorder_label:first').text(
                 (matched_products.length == 1) ? (matched_products[0].preorder_label || '') : ''
             );
+            // The most one customer can buy of it, by the same rule.
+            software_$('.software_catalog_detail .customer_quantity_label:first').text(
+                (matched_products.length == 1) ? (matched_products[0].customer_quantity_label || '') : ''
+            );
 
             // What only the chosen product is (its options of an attribute a product can have several of).
             software_$('.software_catalog_detail [data-pg-quality-of]').each(function() {

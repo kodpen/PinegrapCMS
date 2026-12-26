@@ -320,6 +320,12 @@ function get_catalog_detail($properties) {
     $products = pg_preorder_label_rows($products);
     $preorder_label = ($item['type'] == 'product') ? $products[0]['preorder_label'] : '';
 
+    // customer_quantity_label: the most one customer can buy over all of
+    // their orders, or ''. A group's is its products', as above.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/customer_quantity_screens.php');
+    $products = pg_customer_quantity_label_rows($products, pg_customer_quantity_labels(array_column($products, 'id')));
+    $customer_quantity_label = ($item['type'] == 'product') ? $products[0]['customer_quantity_label'] : '';
+
     // Get the price or price range for output.
     $price_info = get_price_info(array(
         'item' => $item,
@@ -432,6 +438,7 @@ function get_catalog_detail($properties) {
         }
 
         $output_price .= pg_preorder_note_html($preorder_label, !empty($item['attributes']));
+        $output_price .= pg_customer_quantity_note_html($customer_quantity_label, !empty($item['attributes']));
         
         $output_form = '';
         $output_init_product_attributes = '';
@@ -524,6 +531,7 @@ function get_catalog_detail($properties) {
                             $product_for_js['name'] = $product['name'];
                             $product_for_js['short_description'] = $product['short_description'];
                             $product_for_js['preorder_label'] = $product['preorder_label'];
+                            $product_for_js['customer_quantity_label'] = $product['customer_quantity_label'];
                             $product_for_js['image_name'] = pg_file_script_name($product['image_name']);
                             $product_for_js['price'] = $product['price'];
                             $product_for_js['selection_type'] = $product['selection_type'];
@@ -1099,6 +1107,7 @@ function get_catalog_detail($properties) {
                             $product_for_js['name'] = $product['name'];
                             $product_for_js['short_description'] = $product['short_description'];
                             $product_for_js['preorder_label'] = $product['preorder_label'];
+                            $product_for_js['customer_quantity_label'] = $product['customer_quantity_label'];
                             $product_for_js['image_name'] = pg_file_script_name($product['image_name']);
                             $product_for_js['price'] = $product['price'];
                             $product_for_js['selection_type'] = $product['selection_type'];
@@ -1576,6 +1585,7 @@ function get_catalog_detail($properties) {
             'reference_price' => $reference_price,
             'reference_price_info' => $reference_price_info,
             'preorder_label' => $preorder_label,
+            'customer_quantity_label' => $customer_quantity_label,
             'price' => $price,
             'price_range' => $price_range,
             'products' => $products,

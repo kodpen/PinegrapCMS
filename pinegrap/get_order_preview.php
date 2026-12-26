@@ -320,6 +320,8 @@ function get_order_preview_content($properties) {
 
                 // preorder_label: "Pre-order, ships from <date>", '' when none runs.
                 $order_items = pg_preorder_label_rows($order_items, 'product_id');
+                require_once(PG_FUNCTIONS_DIR . '/includes/fn/customer_quantity_screens.php');
+                $customer_quantity_labels = $customer_quantity_labels ?? pg_customer_quantity_line_labels($order_id);
 
                 // loop through order items
                 foreach ($order_items as $order_item) {
@@ -384,6 +386,7 @@ function get_order_preview_content($properties) {
                     }
                     
                     $output_description .= pg_preorder_note_html($order_item['preorder_label']);
+                    $output_description .= pg_customer_quantity_note_html($customer_quantity_labels[(int) $order_item['id']] ?? '');
 
                     // if calendars is enabled and this order item is for a calendar event reservation, then add calendar event name and date and time range to description
                     if ((CALENDARS == TRUE) && ($calendar_event_id != 0)) {
@@ -2193,8 +2196,12 @@ function get_order_preview_content($properties) {
 
                 // preorder_label: "Pre-order, ships from <date>", '' when none runs.
                 $recipient['items'] = pg_preorder_label_rows($recipient['items'], 'product_id');
+                require_once(PG_FUNCTIONS_DIR . '/includes/fn/customer_quantity_screens.php');
+                $customer_quantity_labels = $customer_quantity_labels ?? pg_customer_quantity_line_labels($order_id);
 
                 foreach ($recipient['items'] as $item_key => $item) {
+
+                    $item['customer_quantity_label'] = $customer_quantity_labels[(int) $item['id']] ?? '';
 
                     $item['amount'] = $item['price'] * $item['quantity'];
 

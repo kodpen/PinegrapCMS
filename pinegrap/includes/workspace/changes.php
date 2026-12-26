@@ -204,6 +204,8 @@ function ws_change_types()
                 'out_of_stock_message'    => array('long', 2000, lang('Out of stock message'), 'out_of_stock_message'),
                 'minimum_quantity'        => array('int', array(0, 1000000), lang('Minimum quantity'), 'minimum_quantity'),
                 'maximum_quantity'        => array('int', array(0, 1000000), lang('Maximum quantity'), 'maximum_quantity'),
+                'maximum_quantity_scope'  => array('int', array(0, 1), lang("Count the customer's earlier orders too"), 'maximum_quantity_scope'),
+                'maximum_quantity_days'   => array('int', array(0, 65535), lang('Days counted'), 'maximum_quantity_days'),
                 'reward_points'           => array('int', array(0, 1000000), lang('Reward points'), 'reward_points'),
                 'order_receipt_message'   => array('long', 5000, lang('Order Receipt Message'), 'order_receipt_message'),
                 'custom_field_1'          => array('text', 255, lang('Custom field 1'), 'custom_field_1'),

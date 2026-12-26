@@ -7765,6 +7765,7 @@
     "The order is paid on delivery and is not delivered yet, so this invoice is not overdue and no reminder goes out.": "Siparişin tutarı kapıda ödenecek ve sipariş henüz teslim edilmedi. Bu yüzden faturanın vadesi geçmiş sayılmaz ve hatırlatma gönderilmez.",
     "The order is paid. Its gift cards wait to be sent.": "Sipariş ödendi. Hediye kartları gönderilmeyi bekliyor.",
     "The order is shipped": "Sipariş kargoyla gönderiliyor",
+    "The order is taken. Its history says which product.": "Sipariş alındı. Hangi ürün olduğu siparişin geçmişinde yazar.",
     "The order is tax-exempt": "Sipariş vergiden muaf",
     "The order is the deposit of a booking: {var:1}.": "Sipariş bir randevunun kaporasıdır: {var:1}.",
     "The order just opened an account for the buyer": "Sipariş alıcı için az önce bir hesap açtı",

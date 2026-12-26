@@ -830,7 +830,8 @@ function _eo_compute_item_tokens($item, $widget_id, $form_id, $fmt, $lf, $gc_dat
  *                     'recurring_schedule_editable_by_customer',
  *                     'product_number_of_payments',
  *                     'inventory', 'backorder', 'inventory_quantity',
- *                     'out_of_stock_message', 'preorder_label'
+ *                     'out_of_stock_message', 'preorder_label',
+ *                     'customer_quantity_label'
  * @param array $event the reserved event (get_calendar_event()): 'name',
  *                     'date_and_time_range' (markup)
  * @return array token => value, escaped
@@ -847,6 +848,7 @@ function pg_eo_item_layout_values($item, $event = array())
             ? h(pg_order_view_period_told($period, $item['recurring_schedule_editable_by_customer'] ?? 0, $item['product_number_of_payments'] ?? 0)) : '',
         '^^__item_out_of_stock_message^^'  => ($out && trim(strip_tags($message)) !== '') ? _pg_rich_text_to_inline($message) : '',
         '^^__item_preorder_label^^'        => h((string)($item['preorder_label'] ?? '')),
+        '^^__item_customer_quantity_label^^' => h((string)($item['customer_quantity_label'] ?? '')),
         '^^__item_calendar_event_name^^'   => h((string)($event['name'] ?? '')),
         '^^__item_calendar_event_dates^^'  => (string)($event['date_and_time_range'] ?? ''),
     );
@@ -2586,6 +2588,7 @@ function _eo_default_designer_tree()
                                                                 // Full description — real <p> with text binding.
                                                                 $sem('p', 'small text-muted mb-0', lang('A sample product description — short and clear.'), array('bindings' => array('text' => '__item_summary'))),
                                                                 $sem('p', 'pg-hide-if-empty small fw-semibold mb-0', lang('Pre-order'), array('bindings' => array('text' => '__item_preorder_label'))),
+                                                                $sem('p', 'pg-hide-if-empty small text-muted mb-0', lang('Maximum for one customer'), array('bindings' => array('text' => '__item_customer_quantity_label'))),
                                                             )),
                                                         )),
                                                     )),

@@ -222,7 +222,7 @@ if ($request === 'recent') {
 // included. One posted as an array counts as not given: (int) read an array
 // id as 1 (the first item, product, contact or order), (string) wrote
 // "Array" with a notice.
-pg_request_single_values(array('action', 'cart_id', 'cart_contact_id', 'cart_account_id', 'cart_tax_exempt', 'cart_separate', 'tax_exempt', 'separate', 'credit_seen', 'item_id', 'barcode', 'product_id', 'quantity', 'contact_id', 'account_id', 'title', 'is_person', 'tax_number', 'email', 'phone', 'pay_method', 'pay_till', 'received', 'pay_parts', 'shown_total', 'order_id'));
+pg_request_single_values(array('action', 'cart_id', 'cart_contact_id', 'cart_account_id', 'cart_tax_exempt', 'cart_separate', 'tax_exempt', 'separate', 'credit_seen', 'limit_seen', 'item_id', 'barcode', 'product_id', 'quantity', 'contact_id', 'account_id', 'title', 'is_person', 'tax_number', 'email', 'phone', 'pay_method', 'pay_till', 'received', 'pay_parts', 'shown_total', 'order_id'));
 
 $action = isset($_POST['action']) ? trim((string) $_POST['action']) : '';
 
@@ -304,6 +304,7 @@ if ($action !== '') {
                 'shown_total' => (string) ($_POST['shown_total'] ?? ''),
                 // A form without the script has no second press to ask for.
                 'credit_seen' => $ajax ? (string) ($_POST['credit_seen'] ?? '') : true,
+                'limit_seen' => $ajax ? (string) ($_POST['limit_seen'] ?? '') : true,
             ));
             break;
 
@@ -386,6 +387,7 @@ $config = array(
     'customer' => local_sale_customer(),
     'taxExempt' => $tax_exempt,
     'credit' => local_sale_credit_note($user, $totals),
+    'limit' => local_sale_limit_note($order_id),
     'total' => (int) $totals['gross'],
     'drawerUrl' => OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/get_erp_drawer.php',
     'methods' => $methods,
