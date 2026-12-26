@@ -378,7 +378,7 @@ function test_ws_agent_question_is_never_anonymous()
 // agent questions, delete, or ask ws_poll_vote_is_nobodys().
 function test_ws_poll_votes_readers_are_known()
 {
-	$known = array('agent_question', 'agent_question_stack', 'conversation_timeline', 'interact', 'open_items', 'poll_anonymous', 'poll_picture', 'poll_vote_write', 'threads');
+	$known = array('agent_question', 'agent_question_stack', 'conversation_timeline', 'interact', 'poll_anonymous', 'poll_picture', 'poll_vote_write', 'threads');
 	$found = array();
 	$files = array_merge((array) glob(PG_FUNCTIONS_DIR . '/*.php'), (array) glob(PG_FUNCTIONS_DIR . '/includes/*.php'), (array) glob(PG_FUNCTIONS_DIR . '/includes/{fn,workspace,api}/*.php', GLOB_BRACE));
 
