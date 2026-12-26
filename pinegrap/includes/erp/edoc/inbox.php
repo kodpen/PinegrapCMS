@@ -655,22 +655,26 @@ function erp_edoc_inbox_line_product($line)
  * The document's lines as typed-invoice lines, with what could not be kept
  * exactly.
  *
- * A unit price is kept in kurus. When the supplier priced below a kurus
- * (447.108 for a line of 75) the quantity and price cannot both be kept and
- * still add up to the line; the line is then written as one unit of its
- * amount, with the real quantity and price in its description, so the
- * document still adds up. A quantity with more than the four places a line
+ * A unit price is kept as it stands in the document, up to the decimals a
+ * price box takes (ERP_PRICE_DECIMALS), when it comes to the line. When the
+ * supplier's has more (0.012345), or comes to another amount, the quantity
+ * and price cannot both be kept and still add up to the line; the line is
+ * then written as one unit of its amount, with the real quantity and price in
+ * its description, so the document still adds up. A quantity with more than the four places a line
  * is stored with is checked as stored, and folds the same way when the
  * supplier's price does not add up with it.
  *
- * @param array $document  erp_ubl_read() output
+ * @param array     $document  erp_ubl_read() output
+ * @param bool|null $fine      a line can keep a price finer than a hundredth; null asks the
+ *                             table (erp_invoice_lines_have_fine_price())
  * @return array ['lines' => typed lines, 'source' => the document's figures
  *                per line (text, net, vat, withholding, withholding_label,
  *                exemption), 'folded' => line numbers written as one
  *                unit, 'refusals' => string[]]
  */
-function erp_edoc_inbox_lines($document)
+function erp_edoc_inbox_lines($document, $fine = null)
 {
+    $fine = ($fine === null) ? erp_invoice_lines_have_fine_price() : $fine;
     $lines = array();
     $source = array();
     $folded = array();
@@ -738,14 +742,19 @@ function erp_edoc_inbox_lines($document)
         // A price worked out from the amount stands only beside the
         // supplier's own quantity: with a shortened one, neither figure on
         // the line would be the document's, so the line folds instead.
-        $candidates = array(erp_ubl_kurus($line['price']));
+        $written = erp_price_decimal($line['price']);
+        $candidates = array();
+        if (($written !== null) && ($fine || (erp_price_pair($written)['fine'] === 0))) {
+            $candidates[] = $written;
+        }
+        $candidates[] = erp_price_from_units(erp_ubl_kurus($line['price']), 2);
         if (($quantity > 0) && ($quantity === $quantity_given)) {
-            $candidates[] = (int) round($gross / $quantity);
+            $candidates[] = erp_price_from_units(round($gross / $quantity), 2);
         }
 
         $unit_price = null;
         foreach ($candidates as $candidate) {
-            if (($candidate >= 0) && ($quantity > 0) && (erp_line_total($candidate, $quantity) === $gross)) {
+            if (($candidate[0] !== '-') && ($quantity > 0) && erp_price_fits($candidate, $quantity) && ((int) erp_price_line_total($candidate, $quantity) === $gross)) {
                 $unit_price = $candidate;
                 break;
             }
@@ -773,12 +782,12 @@ function erp_edoc_inbox_lines($document)
             $text .= ' (' . rtrim(rtrim(sprintf('%.10F', $quantity_given), '0'), '.') . ' × ' . $price . ')';
             $quantity = 1.0;
             $unit_code = 'C62';
-            $unit_price = $gross;
+            $unit_price = erp_price_from_units($gross, 2);
         }
 
         $discount_rate = 0.0;
         if ($discount > 0) {
-            $line_total = erp_line_total($unit_price, $quantity);
+            $line_total = (int) erp_price_line_total($unit_price, $quantity);
             $candidates = $discount_rates;
             if ($line_total > 0) {
                 $candidates[] = round($discount * 100 / $line_total, 3);
@@ -792,12 +801,13 @@ function erp_edoc_inbox_lines($document)
             }
         }
 
-        $lines[] = array(
+        $pair = erp_price_pair($unit_price);
+        $lines[] = (($pair['fine'] !== 0) ? array('unit_price_fine' => $pair['fine']) : array()) + array(
             'product_id' => erp_edoc_inbox_line_product($line),
             'description' => mb_substr($text, 0, 255),
             'quantity' => $quantity,
             'unit_code' => substr($unit_code, 0, 10),
-            'unit_price' => $unit_price,
+            'unit_price' => $pair['price'],
             'tax_rate' => ($vat !== null) ? (float) $vat['rate'] : 0.0,
             'discount_rate' => $discount_rate,
             'withholding_code' => ($withholding !== null) ? substr(preg_replace('/[^A-Za-z0-9]/', '', (string) $withholding['code']), 0, 10) : '',

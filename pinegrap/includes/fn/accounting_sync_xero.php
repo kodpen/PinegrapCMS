@@ -343,6 +343,10 @@ function pg_accounting_sync_xero_unmatched(array $lines, array $tax_types)
  * quantity at the price after the discount when it divides, else one at the
  * line's amount with the quantity named in the description.
  *
+ * A price finer than a hundredth goes as it is, with four decimals at most
+ * (pg_accounting_sync_xero_places()), where it comes to the line's total;
+ * else the line is one at its total, the quantity and price named.
+ *
  * @param string $account_id the income account
  * @param string $item_code  the item, '' for a line without a product
  * @param bool   $discounts  the document takes a DiscountAmount (ACCREC)
@@ -357,8 +361,22 @@ function pg_accounting_sync_xero_line(array $line, array $tax_types, $account_id
     $discount = (int) ($line['discount_amount'] ?? 0);
     $product = (int) round((float) $quantity * $unit_price);
     $gross = isset($line['line_total']) ? (int) $line['line_total'] : $product;
+    $price = null;
 
-    if ((($discount !== 0) && !$discounts) || ($gross !== $product)) {
+    if (!empty($line['unit_price_fine']) && (erp_price_fine_of($line, 'unit_price') !== array())) {
+        $price = erp_price_exact($line, 'unit_price');
+        // Xero does not say which way it rounds a half, so a product near
+        // one is not left to it; a bound alone, no amount comes from it.
+        $half = abs(abs(fmod((float) $price * (float) $quantity * 100, 1)) - 0.5) < 0.001;
+
+        if ($half || (erp_price_decimal($price) === null) || (($discount !== 0) && !$discounts) || ((int) erp_price_line_total($price, $quantity) !== $gross)) {
+            $description = erp_line_sent_text(array('description' => $description, 'one_piece' => array('quantity' => $quantity, 'unit_code' => $line['unit_code'] ?? '', 'price' => $price)), 4000);
+            $unit_price = $gross - ($discounts ? 0 : $discount);
+            $discount = $discounts ? $discount : 0;
+            $quantity = 1;
+            $price = null;
+        }
+    } elseif ((($discount !== 0) && !$discounts) || ($gross !== $product)) {
         $net = $gross - $discount;
         $divides = is_int($quantity) && ($quantity > 0) && (($net % $quantity) === 0);
         $unit_price = $divides ? intdiv($net, $quantity) : $net;
@@ -370,7 +388,7 @@ function pg_accounting_sync_xero_line(array $line, array $tax_types, $account_id
     $item = array(
         'Description' => mb_substr($description, 0, 4000),
         'Quantity'    => $quantity,
-        'UnitAmount'  => pg_accounting_sync_xero_amount($unit_price),
+        'UnitAmount'  => ($price !== null) ? (float) $price : pg_accounting_sync_xero_amount($unit_price),
         'AccountID'   => (string) $account_id,
         'TaxType'     => (string) ($tax_types[pg_accounting_sync_tax_local_id($line['tax_rate'] ?? 0)] ?? ''),
         'TaxAmount'   => pg_accounting_sync_xero_amount($line['tax_total'] ?? 0),
@@ -908,18 +926,39 @@ function pg_accounting_sync_xero_call(array $context, $method, $path, $body = nu
 }
 
 /**
+ * What a request with these lines adds to its address: Xero rounds a unit
+ * price to two decimals unless unitdp asks for four. '' when no line has
+ * more than two. Pure.
+ *
+ * @param array $lines  Xero LineItems
+ * @return string
+ */
+function pg_accounting_sync_xero_places(array $lines)
+{
+    foreach ($lines as $line) {
+        $amount = (float) ($line['UnitAmount'] ?? 0);
+
+        if (abs($amount - round($amount, 2)) > 0.00001) {
+            return '?unitdp=4';
+        }
+    }
+
+    return '';
+}
+
+/**
  * Makes one record and answers its id.
  *
  * @param array  $context
  * @param string $collection Invoices, CreditNotes, Payments, Contacts, Items
  * @param string $id_key
- * @param array  $record
+ * @param array  $record     its LineItems, when it has them, say the unit price's decimals
  * @param string $key        Idempotency-Key
  * @return array ok, id, outcome (the failure)
  */
 function pg_accounting_sync_xero_create(array $context, $collection, $id_key, array $record, $key)
 {
-    $call = pg_accounting_sync_xero_call($context, 'PUT', '/' . $collection, array($collection => array($record)), $key);
+    $call = pg_accounting_sync_xero_call($context, 'PUT', '/' . $collection . pg_accounting_sync_xero_places($record['LineItems'] ?? array()), array($collection => array($record)), $key);
 
     if (!$call['ok']) {
         return array('ok' => false, 'id' => '', 'outcome' => pg_accounting_sync_xero_failure($call));
