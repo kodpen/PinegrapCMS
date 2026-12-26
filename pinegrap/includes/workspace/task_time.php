@@ -681,9 +681,10 @@ function ws_task_time_settle($entry)
 function ws_task_time_inbox_describe($row, $task, $base)
 {
     $number = is_array($task) ? ws_task_number($task['id']) : '';
-    $entry = ws_task_time_ready() ? db_item("SELECT minutes FROM ws_task_time
+    $entry = ws_task_time_ready() ? ws_row_ahead('task_timer', (int) ($row['id'] ?? 0)) : null;
+    $entry = ($entry === false) ? db_item("SELECT minutes FROM ws_task_time
         WHERE task_id = '" . (int) $row['task_id'] . "' AND user_id = '" . (int) $row['user_id'] . "' AND minutes > 0 AND billable = " . WS_TASK_TIME_KEPT . "
-        ORDER BY id DESC LIMIT 1") : null;
+        ORDER BY id DESC LIMIT 1") : $entry;
 
     return array(
         'title' => is_array($entry)

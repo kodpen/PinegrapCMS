@@ -1,7 +1,32 @@
 ---
 name: bell-line-words-read-together
-description: What a bell line's sentence and its button read beside the record it names (meeting, mail, guest message, task note, timer, flow run, approval): once a kind for the whole list, queries
+description: What a bell line's sentence reads beside the record it names (meeting, mail, guest message, task note, timer, call) is read once a kind for the whole list; figures, how a kind joins
 ---
 
 ## Which reads of a bell line are not by the records it names?
-- `ws_inbox_describe()` asks some kinds for more than their record: a meeting about to start, mail, a guest's message, a task's note, a timer. The first part, the records themselves, is in `bell-lines-read-together.md`.
+- `ws_inbox_describe()` asks some kinds for more than their record: the conversation of a mail, a guest who waits, a meeting's call, a task's last note, a timer. The records themselves are in [[bell-lines-read-together]].
+- Since PR #21353 `includes/workspace/bell_words_ahead.php` reads them ahead, `ws_bell_words_ahead($of)`. Only `ws_inbox_words_ahead()` loads it, so a request that draws no line does not pay for the file.
+- Each single reader asks `ws_row_ahead($kind, $id)` first and keeps its own query for a line drawn alone (push, one line's answer). An answer that hangs on the reader or the line is kept under the inbox line's id, never under the record's.
+- It decides nothing about access: `ws_inbox_row_visible()` is asked of every line, and every reader keeps its gate.
+
+## How is the conversation of a mail message found?
+- `ws_messages.sender_kind = 'mail'`: `sender_id` is the number of its `ws_mail_items` row, and that row's `message_id` is the message. Go by these two primary keys.
+- `ws_mail_items` has no index on `message_id`. A query that starts from `i.message_id = …` with a join reads every conversation: 112 ms a line at 12,000 conversations and 60,000 items. This was most of the bell's time.
+
+## What did it cost?
+- Sandbox, MariaDB, 200,000 messages, mixed kinds, queries / ms, before → after.
+- Bell, 779 lines shown: 600 / 2,178 → 269 / 560 cold, about 120 warm. 100 lines: 111 / 552 → 71 / 29.
+- Workspace inbox, 144 lines: 125 / 381 → 72 / 40. `GET` inbox of the API: 519 / 2,209 → 118 / 85.
+- Push (at most 3 lines, one by one): the same queries as before.
+- By kind, 10 to 18 lines: assigned mail 25 → 11, held mail 27 → 9, guest message 78 → 12, call 49 → 11, task assistant 37 → 15, work handed on 22 → 5, stand-in 20 → 4, meeting 18 → 4.
+
+## What still reads a line at a time?
+- Approvals (requested, decided, reminder, answered), a canvas edit (its document is large), and whether a failed flow run can be tried again.
+
+## How does a new kind join?
+- Add its read to a `ws_bell_words_*` part, in lists of `WS_BELL_WORDS_PARTS` ids, and let its single reader ask `ws_row_ahead()` first: `false` is "not read ahead", `null` or none is "looked for, not there".
+- Read only for kinds that occur among the lines.
+- A test that loads such a reader alone defines `ws_row_ahead()` answering `false`, or loads `access.php`.
+
+## Which test holds it?
+- `tests/bell_words_ahead_test.php`, the real readers on SQLite: each line's answers alone against read together, and queries that do not grow with the lines.
