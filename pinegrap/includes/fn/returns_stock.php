@@ -36,6 +36,54 @@ function pg_return_stock_ready()
 }
 
 /**
+ * Whether what came back of a returned set can be kept part by part
+ * (order_return_item_parts, step 11.0.414).
+ *
+ * @return bool
+ */
+function pg_return_stock_parts_ready()
+{
+    return pg_return_stock_ready() && pg_schema_has('order_return_item_parts');
+}
+
+/**
+ * The parts of returned sets as they were written: a part's units in the
+ * returned sets, those the buyer kept and those fit for sale (null: it moved
+ * no stock). One read for any number of returns.
+ *
+ * @param int[] $return_ids
+ * @return array return id => order line id => product id => product_id,
+ *               quantity, kept_quantity, fit_quantity; a set nobody has said
+ *               anything of, or received before the table, has no entry
+ */
+function pg_return_stock_part_rows(array $return_ids)
+{
+    $ids = array_filter(array_unique(array_map('intval', $return_ids)));
+    $rows = array();
+
+    if (!$ids || !pg_return_stock_parts_ready()) {
+        return $rows;
+    }
+
+    foreach (db_items("SELECT order_return_items.return_id, order_return_items.order_item_id,
+            order_return_item_parts.product_id, order_return_item_parts.quantity,
+            order_return_item_parts.kept_quantity, order_return_item_parts.fit_quantity
+        FROM order_return_items
+        INNER JOIN order_return_item_parts ON order_return_item_parts.return_item_id = order_return_items.id
+        WHERE order_return_items.return_id IN (" . implode(',', $ids) . ")
+        ORDER BY order_return_item_parts.id") as $row) {
+        $rows[(int) $row['return_id']][(int) $row['order_item_id']][(int) $row['product_id']] = array(
+            'product_id'    => (int) $row['product_id'],
+            'quantity'      => (int) $row['quantity'],
+            'kept_quantity' => (int) $row['kept_quantity'],
+            'fit_quantity'  => ($row['fit_quantity'] === null) ? null : (int) $row['fit_quantity'],
+        );
+    }
+
+    return $rows;
+}
+
+/**
  * The reference a stock move of a return carries. Pure.
  *
  * @param int  $return_id
@@ -129,6 +177,17 @@ function pg_return_stock_lines(array $return)
         }
     }
 
+    $rows = null;
+
+    if (pg_return_stock_parts_ready()) {
+        $rows = pg_return_stock_part_rows(array($return['id']));
+        $rows = isset($rows[(int) $return['id']]) ? $rows[(int) $return['id']] : array();
+
+        foreach ($rows as $parts) {
+            $product_ids = array_merge($product_ids, array_keys($parts));
+        }
+    }
+
     $products = array();
     $product_ids = array_filter(array_unique($product_ids));
 
@@ -162,17 +221,21 @@ function pg_return_stock_lines(array $return)
     $since = $places ? (int) db_value("SELECT MIN(created_at) FROM stock_locations") : 0;
     $kept = $places && ((int) (isset($return['received_at']) ? $return['received_at'] : time()) >= $since);
 
-    return pg_return_stock_lines_of($items, $orders, $contents, $products, $moves, $places ? pg_stock_default_location() : 0, $kept);
+    return pg_return_stock_lines_of($items, $orders, $contents, $products, $moves, $places ? pg_stock_default_location() : 0, $kept, $rows);
 }
 
 /**
  * pg_return_stock_lines() from the rows it read. Pure but for the names.
  *
- * A line's state says whether its units can be asked for: 'ask'; 'none' (no
- * product of it tracks stock); 'bundle' (a set sold before its contents were
+ * A line's state says whether its units can be asked for: 'ask'; 'none' (its
+ * product tracks no stock); 'bundle' (a set sold before its contents were
  * kept: which parts it held is not guessed); 'cancelled' (the order's cancel
- * put its goods back already); 'final' (a set whose parts went into a stock
- * without locations: how many of each was not kept).
+ * put its goods back already); 'final' (a set received before its parts were
+ * kept, into a stock without locations: no row and no move says how many of
+ * each). A set none of whose parts tracks stock is asked what the buyer kept.
+ *
+ * A set with rows of its own is read from them, contents included: the
+ * order's copy of them may be gone (a marketplace that dropped the line).
  *
  * @param array $items      order_item_id, quantity, name, fit_quantity,
  *                          fit_location_id
@@ -185,13 +248,17 @@ function pg_return_stock_lines(array $return)
  * @param array $moves      the return's stock moves, oldest first
  * @param int   $default_id the default location, 0 without locations
  * @param bool  $kept       the history holds every move of this return
+ * @param array|null $rows  order line id => pg_return_stock_part_rows()'s of
+ *                          one return; null before the table exists
  * @return array order line id => order_item_id, name, quantity, fit_quantity
- *               (null: nobody has said), fit_location_id, bundle, state,
- *               unfit_location_id, reason, parts (product id => product_id,
- *               name, each, units, asks, why ('' | 'gone' | 'untracked'
- *               | 'recycled'), fit and unfit (location id => units))
+ *               (null: nobody has said, or no part of the set moves stock),
+ *               said, fit_location_id, bundle, state, unfit_location_id,
+ *               reason, parts (product id => product_id, name, each, units,
+ *               asks, why ('' | 'gone' | 'untracked' | 'recycled'), fit and
+ *               unfit (location id => units), kept and fit_said (its row's
+ *               figures, null without one))
  */
-function pg_return_stock_lines_of(array $items, array $orders, array $contents, array $products, array $moves, $default_id, $kept)
+function pg_return_stock_lines_of(array $items, array $orders, array $contents, array $products, array $moves, $default_id, $kept, $rows = null)
 {
     $lines = array();
 
@@ -200,8 +267,17 @@ function pg_return_stock_lines_of(array $items, array $orders, array $contents, 
         $order = isset($orders[$id]) ? $orders[$id] : array('product_id' => 0, 'stock_returned' => null, 'stock_taken' => null);
         $quantity = (int) $item['quantity'];
         $said = isset($item['fit_quantity']) ? (int) $item['fit_quantity'] : null;
-        $set = isset($contents[$id]);
-        $sold = $set ? $contents[$id] : array(array('product_id' => $order['product_id'], 'quantity' => 1, 'stock_returned' => $order['stock_returned'], 'stock_taken' => $order['stock_taken'] ?? null));
+        $own = isset($rows[$id]) ? $rows[$id] : array();
+        $set = $own || isset($contents[$id]);
+
+        if ($own) {
+            $sold = array_map(function ($row) use ($quantity) {
+                return array('product_id' => $row['product_id'], 'quantity' => intdiv($row['quantity'], max(1, $quantity)), 'stock_returned' => null, 'stock_taken' => null);
+            }, array_values($own));
+        } else {
+            $sold = $set ? $contents[$id] : array(array('product_id' => $order['product_id'], 'quantity' => 1, 'stock_returned' => $order['stock_returned'], 'stock_taken' => $order['stock_taken'] ?? null));
+        }
+
         $parts = array();
         $cancelled = false;
         $asks = false;
@@ -237,6 +313,8 @@ function pg_return_stock_lines_of(array $items, array $orders, array $contents, 
                 'why'        => $why,
                 'fit'        => array(),
                 'unfit'      => array(),
+                'kept'       => isset($own[$product_id]) ? $own[$product_id]['kept_quantity'] : null,
+                'fit_said'   => isset($own[$product_id]) ? $own[$product_id]['fit_quantity'] : null,
             );
         }
 
@@ -245,9 +323,10 @@ function pg_return_stock_lines_of(array $items, array $orders, array $contents, 
             'name'              => (string) $item['name'],
             'quantity'          => $quantity,
             'fit_quantity'      => $said,
+            'said'              => ($said !== null) || $own,
             'fit_location_id'   => isset($item['fit_location_id']) ? (int) $item['fit_location_id'] : 0,
             'bundle'            => $set,
-            'state'             => $asks ? 'ask' : 'none',
+            'state'             => ($asks || ($set && ($rows !== null))) ? 'ask' : 'none',
             'unfit_location_id' => 0,
             'reason'            => '',
             'parts'             => $parts,
@@ -273,12 +352,15 @@ function pg_return_stock_lines_of(array $items, array $orders, array $contents, 
 
         // What the history does not hold came into the total, which the
         // default location took over; the line keeps the figure as it is now.
-        if (!$set && ($said > 0) && !$kept) {
-            $one = key($line['parts']);
-            $at = &$line['parts'][$one]['fit'];
-            $at[(int) $default_id] = (isset($at[(int) $default_id]) ? $at[(int) $default_id] : 0) + $said - (int) array_sum($at);
-            unset($at);
-            $line['fit_location_id'] = $line['fit_location_id'] ? $line['fit_location_id'] : (int) $default_id;
+        foreach ($kept ? array() : $line['parts'] as $product_id => $part) {
+            $units = $set ? $part['fit_said'] : $said;
+
+            if ($units > 0) {
+                $at = $part['fit'];
+                $at[(int) $default_id] = (isset($at[(int) $default_id]) ? $at[(int) $default_id] : 0) + $units - (int) array_sum($at);
+                $line['parts'][$product_id]['fit'] = $at;
+                $line['fit_location_id'] = $line['fit_location_id'] ? $line['fit_location_id'] : (int) $default_id;
+            }
         }
 
         foreach ($line['parts'] as $product_id => $part) {
@@ -296,7 +378,7 @@ function pg_return_stock_lines_of(array $items, array $orders, array $contents, 
             $line['state'] = 'bundle';
         } elseif (($line['state'] === 'ask') && ($said === null) && $cancelled) {
             $line['state'] = 'cancelled';
-        } elseif (($line['state'] === 'ask') && ($said !== null) && $set && !$kept) {
+        } elseif (($line['state'] === 'ask') && ($said !== null) && $set && !$own && !$kept) {
             $line['state'] = 'final';
         }
 
@@ -304,6 +386,18 @@ function pg_return_stock_lines_of(array $items, array $orders, array $contents, 
     }
 
     return $lines;
+}
+
+/**
+ * Whether a line has a product whose units go into stock; a set without one
+ * is asked only what the buyer kept. Pure.
+ *
+ * @param array $line pg_return_stock_lines()
+ * @return bool
+ */
+function pg_return_stock_tracked(array $line)
+{
+    return in_array(true, array_column($line['parts'], 'asks'), true);
 }
 
 /**
@@ -352,7 +446,7 @@ function pg_return_stock_seen(array $lines)
             ksort($part['fit']);
             ksort($part['unfit']);
 
-            return array($part['fit'], $part['unfit']);
+            return array($part['fit'], $part['unfit'], $part['kept'], $part['fit_said']);
         }, $line['parts']));
     }
 
@@ -425,13 +519,15 @@ function pg_return_stock_places(array $locations, $fit, $stored = 0)
  * @param array $said      order line id => fit_quantity (units of the line,
  *                         sets for a set), parts (product id => units, over
  *                         the figure before), kept (product id => units of a
- *                         set's part the buyer kept, in no stock), location, unfit_location (ids,
- *                         0 for none), reason
+ *                         set's part the buyer kept, in no stock, also of a
+ *                         part that tracks none), location, unfit_location
+ *                         (ids, 0 for none), reason
  * @param array $locations pg_stock_locations(), array() without locations
  * @return array ok, error, field (fit_quantity, parts, location,
  *               unfit_location, line), item (the line refused), targets
- *               (order line id => fit_quantity, location, unfit_location,
- *               reason, parts: product id => fit units, kept: product id =>
+ *               (order line id => fit_quantity (the complete sets fit for
+ *               sale of a set, null when no part of it moves stock),
+ *               location, unfit_location, reason, parts: product id => fit units, kept: product id =>
  *               units the buyer kept, a part with some alone)
  */
 function pg_return_stock_check(array $lines, array $said, array $locations)
@@ -464,9 +560,11 @@ function pg_return_stock_check(array $lines, array $said, array $locations)
             return !$blank($value);
         });
 
+        $tracked = pg_return_stock_tracked($line);
+
         if ($blank($figure) && !$figures && !$kept) {
-            if (($location > 0) || ($unfit_location > 0) || ($reason !== '') || ($line['fit_quantity'] !== null)) {
-                return $refuse(lang(array('string' => '{var:1}: enter how many units are fit for sale.', 'vars' => array($line['name']))), 'fit_quantity', $id);
+            if (($location > 0) || ($unfit_location > 0) || ($reason !== '') || $line['said']) {
+                return $refuse(!$tracked && $line['bundle'] ? lang(array('string' => '{var:1}: say how many units the buyer kept, 0 when everything came back.', 'vars' => array($line['name']))) : lang(array('string' => '{var:1}: enter how many units are fit for sale.', 'vars' => array($line['name']))), 'fit_quantity', $id);
             }
 
             continue;
@@ -480,25 +578,39 @@ function pg_return_stock_check(array $lines, array $said, array $locations)
             return $refuse(lang(array('string' => '{var:1}: one of the parts is not in this set.', 'vars' => array($line['name']))), 'parts', $id);
         }
 
+        // No part of the set moves stock: only what was kept can be said.
+        if (!$tracked && !$kept) {
+            return $refuse($line['name'] . ': ' . lang('The stock of this product is not tracked.'), 'fit_quantity', $id);
+        }
+
         $sets = $blank($figure) ? null : pg_stock_clean_quantity($figure);
 
         if (!$blank($figure) && (($sets === null) || ($sets > $line['quantity']))) {
             return $refuse(lang(array('string' => '{var:1}: the units fit for sale are a whole number from 0 to {var:2}.', 'vars' => array($line['name'], $line['quantity']))), 'fit_quantity', $id);
         }
 
-        $target = array('fit_quantity' => $line['quantity'], 'location' => $location, 'unfit_location' => 0, 'reason' => $reason, 'parts' => array(), 'kept' => array());
+        $target = array('fit_quantity' => $tracked ? $line['quantity'] : null, 'location' => $location, 'unfit_location' => 0, 'reason' => $reason, 'parts' => array(), 'kept' => array());
         $fit_units = 0;
         $unfit_units = 0;
 
         foreach ($line['parts'] as $product_id => $part) {
-            if (!$part['asks']) {
-                continue;
-            }
-
             $kept_units = isset($kept[$product_id]) ? pg_stock_clean_quantity($kept[$product_id]) : 0;
 
             if (($kept_units === null) || ($kept_units > $part['units'])) {
                 return $refuse(lang(array('string' => '{var:1}: the units the buyer kept are a whole number from 0 to {var:2}.', 'vars' => array($part['name'], $part['units']))), 'parts', $id);
+            }
+
+            if ($kept_units > 0) {
+                $target['kept'][$product_id] = $kept_units;
+            }
+
+            // A part without stock can only be missing from a set.
+            if (!$part['asks']) {
+                if ($tracked && ($kept_units > 0)) {
+                    $target['fit_quantity'] = min($target['fit_quantity'], intdiv($part['units'] - $kept_units, $part['each']));
+                }
+
+                continue;
             }
 
             // Nothing of a part that was kept whole came back to be fit.
@@ -518,10 +630,6 @@ function pg_return_stock_check(array $lines, array $said, array $locations)
 
             if (($kept_units > 0) && ($units + $kept_units > $part['units'])) {
                 return $refuse(lang(array('string' => '{var:1}: the units fit for sale and those the buyer kept are more than the {var:2} of this return.', 'vars' => array($part['name'], $part['units']))), 'parts', $id);
-            }
-
-            if ($kept_units > 0) {
-                $target['kept'][$product_id] = $kept_units;
             }
 
             $target['parts'][$product_id] = $units;
@@ -600,7 +708,8 @@ function pg_return_stock_posted(array $lines, array $post, $separators = null)
     $said = array();
 
     foreach ($lines as $id => $line) {
-        if (($line['state'] !== 'ask') || !isset($post['unfit_reason_' . $id])) {
+        // A set none of whose parts moves stock has the kept boxes alone.
+        if (($line['state'] !== 'ask') || (!isset($post['unfit_reason_' . $id]) && !isset($post['kept_' . $id . '_' . key($line['parts'])]))) {
             continue;
         }
 
@@ -630,7 +739,10 @@ function pg_return_stock_posted(array $lines, array $post, $separators = null)
  * for everything fit for sale (fit_into: '' for not into stock, "stock" on a
  * site without locations, else a location's id), one for the others
  * (unfit_into, unfit_reason), and a box a line (fit_<line>) only where not
- * all of it is fit. Checked before the return is written.
+ * all of it is fit. A set names its parts, each with a box for the units the
+ * buyer kept (kept_<line>_<product>); one without a tracked part has those
+ * boxes alone and is said when one of them is filled. Checked before the
+ * return is written.
  *
  * @param int    $order_id
  * @param array  $quantities order line id => units to return, as typed
@@ -661,7 +773,22 @@ function pg_return_stock_short($order_id, array $quantities, $reason, array $pos
 
     $answer = array('ok' => true, 'error' => '', 'field' => '', 'said' => array());
 
-    if (($into === '') && ($unfit_into === 0) && ($why === '') && (count(array_keys($boxes, '', true)) === count($boxes))) {
+    // The kept boxes of these lines, whatever set they belong to.
+    $keeps = array();
+
+    foreach (array_keys($post) as $name) {
+        if ((preg_match('/^kept_(\d{1,10})_(\d{1,10})$/', (string) $name, $match) === 1) && isset($boxes[(int) $match[1]])) {
+            $figure = pg_return_stock_figure($post, $name);
+
+            if ($figure !== '') {
+                $keeps[(int) $match[1]][(int) $match[2]] = $figure;
+            }
+        }
+    }
+
+    $placed = ($into !== '') || ($unfit_into !== 0) || ($why !== '') || (count(array_keys($boxes, '', true)) !== count($boxes));
+
+    if (!$placed && !$keeps) {
         return $answer;
     }
 
@@ -669,26 +796,13 @@ function pg_return_stock_short($order_id, array $quantities, $reason, array $pos
 
     $lines = pg_return_stock_lines($return);
 
-    // A figure that cannot be read is refused by the check below, before a
-    // missing place is asked for.
-    $unread = false;
+    $answers = pg_return_stock_short_said($lines, $boxes, $keeps, $placed, array('location' => (int) $into, 'unfit_location' => $unfit_into, 'reason' => $why));
 
-    foreach ($lines as $id => $line) {
-        $unread = $unread || (($line['state'] === 'ask') && ($boxes[$id] === false));
+    if (($into === '') && $answers['asks_place']) {
+        return array('ok' => false, 'error' => lang('Choose where the units fit for sale go, or enter 0 for each product none of which is.'), 'field' => 'fit_into') + $answer;
     }
 
-    foreach ($lines as $id => $line) {
-        if ($line['state'] === 'ask') {
-            $figure = ($boxes[$id] === '') ? $line['quantity'] : $boxes[$id];
-
-            if (($into === '') && !$unread && ((string) $figure !== '0')) {
-                return array('ok' => false, 'error' => lang('Choose where the units fit for sale go, or enter 0 for each product none of which is.'), 'field' => 'fit_into') + $answer;
-            }
-
-            $answer['said'][$id] = array('fit_quantity' => $figure, 'location' => (int) $into, 'unfit_location' => $unfit_into, 'reason' => $why);
-        }
-    }
-
+    $answer['said'] = $answers['said'];
     $checked = pg_return_stock_prepare($return, $answer['said']);
 
     if (!$checked['ok']) {
@@ -699,6 +813,66 @@ function pg_return_stock_short($order_id, array $quantities, $reason, array $pos
     }
 
     return $answer;
+}
+
+/**
+ * The boxes of the short form as pg_return_stock_check() takes them: an empty
+ * fit box is everything that came back, so of a set each part's units without
+ * those the buyer kept. Pure.
+ *
+ * @param array $lines  pg_return_stock_lines()
+ * @param array $boxes  order line id => the fit box read, '' for an empty one,
+ *                      false for what cannot be read
+ * @param array $keeps  order line id => product id => the kept box read, the
+ *                      filled ones alone
+ * @param bool  $placed something was said of the stock; without it only the
+ *                      sets whose kept boxes are filled are
+ * @param array $places location, unfit_location, reason
+ * @return array said, asks_place (units fit for sale that need a place)
+ */
+function pg_return_stock_short_said(array $lines, array $boxes, array $keeps, $placed, array $places)
+{
+    $said = array();
+    $asks_place = false;
+
+    // A figure that cannot be read is refused by the check, before a missing
+    // place is asked for.
+    $unread = false;
+
+    foreach ($lines as $id => $line) {
+        $kept = isset($keeps[$id]) ? $keeps[$id] : array();
+        $tracked = pg_return_stock_tracked($line);
+
+        if (($line['state'] !== 'ask') || (!$kept && (!$placed || !$tracked))) {
+            continue;
+        }
+
+        $answer = array('kept' => $kept) + $places;
+        $unread = $unread || ($boxes[$id] === false) || in_array(false, $kept, true);
+
+        if (!$tracked) {
+            $said[$id] = array('kept' => $kept);
+            continue;
+        }
+
+        if (!$line['bundle'] || ($boxes[$id] !== '')) {
+            $answer['fit_quantity'] = ($boxes[$id] === '') ? $line['quantity'] : $boxes[$id];
+            $asks_place = $asks_place || ((string) $answer['fit_quantity'] !== '0');
+        } else {
+            foreach ($line['parts'] as $product_id => $part) {
+                if (!$part['asks']) {
+                    continue;
+                }
+
+                $answer['parts'][$product_id] = max(0, $part['units'] - (int) (isset($kept[$product_id]) ? $kept[$product_id] : 0));
+                $asks_place = $asks_place || ($answer['parts'][$product_id] > 0);
+            }
+        }
+
+        $said[$id] = $answer;
+    }
+
+    return array('said' => $said, 'asks_place' => $asks_place && !$unread);
 }
 
 /**
@@ -775,7 +949,7 @@ function pg_return_stock_taken_out(array $lines)
     $targets = array();
 
     foreach ($lines as $id => $line) {
-        if ($line['fit_quantity'] === null) {
+        if (!$line['said']) {
             continue;
         }
 
@@ -826,7 +1000,7 @@ function pg_return_stock_prepare(array $return, array $said)
  * when this answers ok and calls pg_return_stock_undone() after a rollback.
  *
  * @param int   $return_id
- * @param array $plan      pg_return_stock_prepare(): targets, changes
+ * @param array $plan      pg_return_stock_prepare(): lines, targets, changes
  * @param int   $user_id
  * @param bool  $what_is_there take only the units still at a location (goods
  *                             that go back to the customer)
@@ -867,9 +1041,80 @@ function pg_return_stock_write($return_id, array $plan, $user_id, $what_is_there
         db("UPDATE order_return_items
             SET fit_quantity = " . (($target['fit_quantity'] === null) ? 'NULL' : "'" . (int) $target['fit_quantity'] . "'") . ", fit_location_id = '" . (int) $target['location'] . "'
             WHERE (return_id = '" . (int) $return_id . "') AND (order_item_id = '" . (int) $id . "')");
+
+        if (!empty($plan['lines'][$id]['bundle']) && !pg_return_stock_parts_write($return_id, $plan['lines'][$id], $target)) {
+            return array('ok' => false, 'error' => lang('The stock could not be written. Nothing was changed. Try again.'), 'done' => $done);
+        }
     }
 
     return array('ok' => true, 'error' => '', 'done' => $done);
+}
+
+/**
+ * The rows of a set's parts for what was said of the set, one a part, in the
+ * order of its contents. Pure.
+ *
+ * @param array $line   one of pg_return_stock_lines(), a set
+ * @param array $target what pg_return_stock_check() made of it
+ * @return array product id => quantity, kept_quantity, fit_quantity (null for
+ *               a part that moves no stock and never moved any)
+ */
+function pg_return_stock_part_values(array $line, array $target)
+{
+    $values = array();
+
+    foreach ($line['parts'] as $product_id => $part) {
+        $kept = isset($target['kept'][$product_id]) ? (int) $target['kept'][$product_id] : 0;
+        $fit = isset($target['parts'][$product_id]) ? (int) $target['parts'][$product_id] : null;
+
+        // The stock of the part was switched off since it was said: what went
+        // in then stands, as far as the units came back at all.
+        if (($fit === null) && ($part['fit_said'] !== null)) {
+            $fit = min($part['fit_said'], $part['units'] - $kept);
+        }
+
+        $values[(int) $product_id] = array('quantity' => (int) $part['units'], 'kept_quantity' => $kept, 'fit_quantity' => $fit);
+    }
+
+    return $values;
+}
+
+/**
+ * Write a returned set's parts, or take their rows away when its goods went
+ * back to the customer. Inside pg_return_stock_write()'s transaction.
+ *
+ * @param int   $return_id
+ * @param array $line
+ * @param array $target
+ * @return bool false: a query failed, the caller rolls back
+ */
+function pg_return_stock_parts_write($return_id, array $line, array $target)
+{
+    if (!pg_return_stock_parts_ready()) {
+        return true;
+    }
+
+    $item_id = (int) db_value("SELECT id FROM order_return_items
+        WHERE (return_id = '" . (int) $return_id . "') AND (order_item_id = '" . (int) $line['order_item_id'] . "')
+        LIMIT 1");
+
+    if ($item_id === 0) {
+        return false;
+    }
+
+    if (!empty($target['taken_out'])) {
+        return db("DELETE FROM order_return_item_parts WHERE return_item_id = '" . $item_id . "'") !== false;
+    }
+
+    foreach (pg_return_stock_part_values($line, $target) as $product_id => $value) {
+        if (db("INSERT INTO order_return_item_parts (return_item_id, product_id, quantity, kept_quantity, fit_quantity)
+            VALUES ('" . $item_id . "', '" . $product_id . "', '" . $value['quantity'] . "', '" . $value['kept_quantity'] . "', " . (($value['fit_quantity'] === null) ? 'NULL' : "'" . $value['fit_quantity'] . "'") . ")
+            ON DUPLICATE KEY UPDATE quantity = VALUES(quantity), kept_quantity = VALUES(kept_quantity), fit_quantity = VALUES(fit_quantity)") === false) {
+            return false;
+        }
+    }
+
+    return true;
 }
 
 /**
@@ -1034,22 +1279,34 @@ function pg_return_stock_texts(array $done, $written = true)
  * no set, or was sold before the contents were kept.
  *
  * @param array $line pg_return_stock_lines()
+ * @param bool  $told say beside each part how many are for sale and how many
+ *                    the buyer kept, where its row holds it
  * @return string
  */
-function pg_return_stock_contents_text(array $line)
+function pg_return_stock_contents_text(array $line, $told = false)
 {
     if (!$line['bundle']) {
         return '';
     }
 
-    return lang('Contents') . ': ' . implode(', ', array_map(function ($part) {
-        return pg_format_number($part['units'], 0) . ' × ' . $part['name'];
+    return lang('Contents') . ': ' . implode(', ', array_map(function ($part) use ($told) {
+        $words = array();
+
+        if ($told && ($part['fit_said'] !== null)) {
+            $words[] = lang(array('string' => '{var:1} for sale', 'vars' => array($part['fit_said'])));
+        }
+
+        if ($told && ($part['kept'] > 0)) {
+            $words[] = lang(array('string' => '{var:1} kept by the buyer', 'vars' => array($part['kept'])));
+        }
+
+        return pg_format_number($part['units'], 0) . ' × ' . $part['name'] . ($words ? ' (' . implode(', ', $words) . ')' : '');
     }, $line['parts']));
 }
 
 /**
- * How many units of a set's part the buyer kept, as far as the stock moves
- * say it: units not fit all go to one place, so what is in neither stock was
+ * How many units of a set's part the buyer kept: its row's figure. For a
+ * return received before the rows, as far as the stock moves say it: units not fit all go to one place, so what is in neither stock was
  * kept. Null while none stands at a closed location: the rest was kept or
  * thrown away, and no row says which. Pure.
  *
@@ -1059,6 +1316,10 @@ function pg_return_stock_contents_text(array $line)
  */
 function pg_return_stock_kept(array $line, array $part)
 {
+    if ($part['kept'] !== null) {
+        return $part['kept'];
+    }
+
     $left = $part['units'] - array_sum($part['fit']) - array_sum($part['unfit']);
 
     if (!$line['bundle'] || ($line['fit_quantity'] === null) || ($line['state'] === 'final')) {
@@ -1082,7 +1343,7 @@ function pg_return_stock_kept(array $line, array $part)
  */
 function pg_return_stock_line_text(array $line, $reason = '', $kept = null)
 {
-    if ($line['fit_quantity'] === null) {
+    if (!$line['said']) {
         return '';
     }
 
@@ -1095,12 +1356,19 @@ function pg_return_stock_line_text(array $line, $reason = '', $kept = null)
     $texts = array();
 
     foreach ($line['parts'] as $product_id => $part) {
-        if (!$part['asks']) {
-            continue;
-        }
-
         $words = array();
         $in = 0;
+
+        // Of a part that moves no stock only the kept units are known.
+        if (!$part['asks'] || (($part['kept'] !== null) && ($part['fit_said'] === null))) {
+            $by_buyer = is_array($kept) ? (isset($kept[$product_id]) ? (int) $kept[$product_id] : 0) : (int) $part['kept'];
+
+            if ($by_buyer > 0) {
+                $texts[] = $part['name'] . ': ' . lang(array('string' => '{var:1} kept by the buyer', 'vars' => array($by_buyer)));
+            }
+
+            continue;
+        }
 
         foreach (array('fit', 'unfit') as $kind) {
             foreach ($part[$kind] as $location_id => $units) {
@@ -1149,6 +1417,10 @@ function pg_return_stock_line_text(array $line, $reason = '', $kept = null)
                 $texts[] = $line['parts'][$product_id]['name'] . ': ' . lang(array('string' => '{var:1} kept by the buyer', 'vars' => array((int) $units)));
             }
         }
+    }
+
+    if (!$texts && $line['bundle'] && in_array(0, array_column($line['parts'], 'kept'), true)) {
+        return lang('Every part came back.');
     }
 
     return implode('; ', $texts) . ($told ? '' : $beside);

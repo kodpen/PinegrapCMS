@@ -2209,6 +2209,12 @@ function api_order_return_present($row, $reasons = null, $windows = array(), $pa
 
 	}
 
+	if (!isset($row['part_rows'])) {
+
+		$row = api_order_returns_with_parts(array($row))[0];
+
+	}
+
 	$items = array();
 
 	foreach ((array)(isset($row['items']) ? $row['items'] : array()) as $item) {
@@ -2216,6 +2222,10 @@ function api_order_return_present($row, $reasons = null, $windows = array(), $pa
 		$items[] = array(
 			'order_item_id'   => (int)$item['order_item_id'],
 			'quantity'        => (int)$item['quantity'],
+			// A set's products: their units in the returned sets, those the
+			// buyer kept and those fit for sale (null: no stock is kept of
+			// it). Empty for another line, and while nobody has said.
+			'parts'           => isset($row['part_rows'][(int)$item['order_item_id']]) ? array_values($row['part_rows'][(int)$item['order_item_id']]) : array(),
 			// How many of them were found fit for sale, null while nobody has
 			// said, and the stock location that took them.
 			'fit_quantity'    => isset($item['fit_quantity']) ? (int)$item['fit_quantity'] : null,
@@ -2272,6 +2282,25 @@ function api_order_return_present($row, $reasons = null, $windows = array(), $pa
 		'refund_deadline'  => ($refund_due !== '') ? $refund_due : null,
 		'payment_recorded' => ($refund_due !== '') ? ($payment['payment'] !== 'none') : null
 	);
+
+}
+
+// These returns with the parts of their sets beside them (part_rows: order
+// line id => product id => row), read once for all of them
+// (pg_return_stock_part_rows()).
+function api_order_returns_with_parts($rows) {
+
+	require_once(PG_FUNCTIONS_DIR . '/includes/fn/returns_stock.php');
+
+	$parts = pg_return_stock_part_rows(array_column($rows, 'id'));
+
+	foreach ($rows as $index => $row) {
+
+		$rows[$index]['part_rows'] = isset($parts[(int)$row['id']]) ? $parts[(int)$row['id']] : array();
+
+	}
+
+	return $rows;
 
 }
 
@@ -2422,6 +2451,8 @@ function api_orders_returns($params) {
 	$windows = api_order_return_windows($rows);
 
 	$payments = api_order_return_payments($rows);
+
+	$rows = api_order_returns_with_parts($rows);
 
 	$out = array();
 
@@ -2795,6 +2826,7 @@ function api_order_return_schema() {
 		'items'           => array(array(
 			'order_item_id'   => 'integer',
 			'quantity'        => 'integer',
+			'parts'           => array(array('product_id' => 'integer', 'quantity' => 'integer', 'kept_quantity' => 'integer', 'fit_quantity' => 'integer?')),
 			'fit_quantity'    => 'integer?',
 			'fit_location_id' => 'integer?',
 			'pieces'          => 'integer[]?',

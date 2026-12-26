@@ -29,7 +29,7 @@ require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_customs.php');
 function workspace_product_all_fields_names()
 {
 	return array('barcode', 'hs_code', 'origin_country', 'preorder_date', 'stock_by_location', 'shelf',
-		'bundle', 'bundle_pricing', 'bundle_discount_bp', 'bundle_items', 'gives_tickets', 'access_when_paid', 'proof_required',
+		'bundle', 'bundle_pricing', 'bundle_discount_bp', 'bundle_items', 'gives_tickets', 'access_when_paid', 'proof_required', 'withdrawal_exempt',
 		'primary_weight_points', 'secondary_weight_points', 'container_required', 'preparation_time',
 		'selection_type', 'default_quantity', 'tax_class', 'on_behalf');
 }
@@ -67,6 +67,8 @@ function test_workspace_product_all_fields_tiers()
 	foreach (array('barcode', 'preorder_date', 'access_when_paid', 'proof_required', 'stock_by_location', 'bundle', 'bundle_pricing', 'bundle_discount_bp', 'bundle_items', 'on_behalf') as $name) {
 		pg_assert_same(3, ws_change_tier('product', 'update', array($name), $types), $name . ' waits for a person');
 	}
+
+	pg_assert_same(3, ws_change_tier('product', 'update', array('withdrawal_exempt'), $types), 'a right taken from the buyer waits for a person');
 }
 
 function test_workspace_product_all_fields_places_value()
