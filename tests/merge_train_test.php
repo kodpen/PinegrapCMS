@@ -931,3 +931,33 @@ function test_merge_train_train_state_stuck()
 	pg_assert_same('green', merge_train_train_state(array(array('name' => 'checks', 'status' => 'completed', 'conclusion' => 'success')), $now - 7200, $now));
 	pg_assert_same('train #4 abc stuck', merge_train_wait_state(array(array('number' => 4, 'sha' => 'abc', 'state' => 'stuck')), array()));
 }
+
+// The PRs of a train and the heads they were merged with, from its log.
+function test_merge_train_taken_heads()
+{
+	$log = "aaa1 bbb1|[fix] #5 - A title (#12)\r\naaa2 bbb2|Another (#13)\naaa3|A bot's squash (#14)\naaa4|Rebuild the bundles\n";
+	pg_assert_same(array(12 => 'bbb1', 13 => 'bbb2', 14 => ''), merge_train_taken_heads($log));
+	pg_assert_same(array(), merge_train_taken_heads(''));
+}
+
+function test_merge_train_changed_since_it_was_taken()
+{
+	$pr = array('head' => array('sha' => str_repeat('a', 40)), 'draft' => false);
+
+	pg_assert_same('', merge_train_changed_since(str_repeat('a', 40), $pr, false));
+	pg_assert_same('', merge_train_changed_since('', $pr, false), 'a squash names no head');
+	pg_assert_same('is no longer open', merge_train_changed_since(str_repeat('a', 40), null, false));
+	pg_assert_same('its head moved from bbbbbbbbbb to aaaaaaaaaa', merge_train_changed_since(str_repeat('b', 40), $pr, false));
+	pg_assert_same('it went back to draft, its ready label was taken off', merge_train_changed_since(str_repeat('a', 40), array('draft' => true) + $pr, true));
+}
+
+// A PR that never had the label rides after a quiet hour; one whose label was
+// taken off does not.
+function test_merge_train_label_taken_off()
+{
+	$on = array('event' => 'labeled', 'label' => array('name' => 'ready'));
+	$off = array('event' => 'unlabeled', 'label' => array('name' => 'ready'));
+	$other = array('event' => 'unlabeled', 'label' => array('name' => 'bug'));
+
+	pg_assert_same(array(false, false, true, false, true), array_map('merge_train_label_taken_off', array(array(), array($other), array($on, $off), array($on, $off, $on), array($on, $off, $other, array('event' => 'closed')))));
+}
