@@ -193,7 +193,7 @@ function workspace_mail_room_hidden_test_readers()
 		// room, so none starts there.
 		'includes/workspace/threads.php::ws_threads_for'                   => array('kinds', 'kinds'),
 		'includes/workspace/threads.php::ws_threads_map'                   => array('id'),
-		'includes/workspace/threads.php::ws_threads_purge'                 => array('id', 'id'),
+		'includes/workspace/threads.php::ws_threads_purge'                 => array('id', 'id', 'id'),
 		'includes/workspace/timeline.php::ws_timeline_channels'            => array('hidden'),
 		'includes/workspace/timeline.php::ws_timeline_hidden'              => array('kinds'),
 		'includes/workspace/watch.php::ws_events_channels'                 => array('kinds'),

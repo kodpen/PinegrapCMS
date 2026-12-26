@@ -29,6 +29,7 @@ require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_parity.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_parity_writes.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/api/product_fields.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/api/product_sale_settings.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_kind_files.php');
 
 // A field given to the kind is given to the route, and the other way round.
 function test_workspace_product_sale_fields_are_the_settings_of_the_route()

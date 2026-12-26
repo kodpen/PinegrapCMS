@@ -261,6 +261,8 @@ function pg_db_run($query)
     $counters['count']++;
     $counters['ms'] += (microtime(true) - $started) * 1000;
 
+    pg_db_kept_drop($query);
+
     if ($result === false) {
         // The database's own message names tables, columns and a piece of the
         // statement. It goes to the server log; on the page output_error()
@@ -392,7 +394,310 @@ function db_q($sql, array $params = array())
     $counters['count']++;
     $counters['ms'] += (microtime(true) - $started) * 1000;
 
+    pg_db_kept_drop($query);
+
     return $result;
+}
+
+// ─── Reads kept while a page is drawn ────────────────────────────────────────
+//
+// The order pages (cart, express order) ask the same questions from many
+// places: the order's code, its lines, the zones of an address. Inside
+// pg_db_keeping() an answer of db_value(), db_values(), db_item(), db_items()
+// and db_q_rows() is kept and given again to the same question. A statement
+// that writes a table drops every kept answer that names it, so a page that
+// saves and then draws reads its own write; a statement whose tables are not
+// plain, and a lock (another visitor may have written while it was waited for),
+// drops them all. Outside pg_db_keeping() nothing is kept: a long job sees what
+// other requests write. A write through mysqli_query() itself is not seen here:
+// what a page draws writes with these helpers or db_q().
+//
+// A page's drawing keeps answers. Work that writes what stock or money rests on
+// keeps none: it runs inside pg_db_not_keeping(), whoever calls it.
+// Where each may stand: docs/memory/core/pg-db-keeping.md.
+
+// The most questions whose answers are kept. A page of 40 lines keeps up to
+// 93 (0.2 MB), one of 100 lines 147; past it a read asks the database.
+define('PG_DB_KEPT_MAX', 500);
+
+function &pg_db_kept()
+{
+    static $kept = array('open' => 0, 'answers' => array(), 'page' => null, 'writes' => 0);
+
+    return $kept;
+}
+
+/** Whether answers are being kept: reading ahead helps only then. */
+function pg_db_is_keeping()
+{
+    $kept = pg_db_kept();
+
+    return $kept['open'] > 0;
+}
+
+/**
+ * Calls $draw with the answers of its reads kept until it returns.
+ *
+ * @param callable $draw
+ * @return mixed what $draw returns
+ */
+function pg_db_keeping($draw)
+{
+    $kept = &pg_db_kept();
+    $kept['open']++;
+
+    try {
+        return call_user_func($draw);
+    } finally {
+        $kept['open']--;
+
+        if ($kept['open'] === 0) {
+            $kept['answers'] = array();
+        }
+    }
+}
+
+/**
+ * Runs $work with no answer kept, wherever it is called from: what was kept
+ * is dropped, and keeping goes on empty when the work ends. The work reads
+ * what other requests write meanwhile.
+ *
+ * @param callable $work
+ * @return mixed what $work returns
+ */
+function pg_db_not_keeping($work)
+{
+    $kept = &pg_db_kept();
+    $open = $kept['open'];
+    $kept['open'] = 0;
+    $kept['answers'] = array();
+
+    try {
+        return call_user_func($work);
+    } finally {
+        $kept['open'] = $open;
+        $kept['answers'] = array();
+    }
+}
+
+/**
+ * Whether the same text gets the same answer until a table it names is
+ * written: a plain read, with no lock, clock, chance or session value. Pure.
+ *
+ * @param string $query
+ * @return bool
+ */
+function pg_db_keepable($query)
+{
+    return (preg_match('/^\s*SELECT\s/i', $query) === 1)
+        && (preg_match('/@|\b(RAND|UUID|UUID_SHORT|LAST_INSERT_ID|FOUND_ROWS|SQL_CALC_FOUND_ROWS|ROW_COUNT|SLEEP|GET_LOCK|RELEASE_LOCK|IS_FREE_LOCK|IS_USED_LOCK|NOW|SYSDATE|CURTIME|CURRENT_TIME|CURRENT_TIMESTAMP|UNIX_TIMESTAMP)\b|\bFOR\s+(UPDATE|SHARE)\b|\bLOCK\s+IN\b/i', $query) !== 1);
+}
+
+/**
+ * The words that name a statement's written tables (with the words of its
+ * joins, which only drops more): array() for a read, null when they are not
+ * plain and everything kept has to go. Pure.
+ *
+ * @param string $query
+ * @return array|null
+ */
+function pg_db_written_words($query)
+{
+    if (preg_match('/^\s*(SELECT|SHOW)\s/i', $query) === 1) {
+        return (preg_match('/\b(GET_LOCK|RELEASE_LOCK)\b|\bFOR\s+(UPDATE|SHARE)\b|\bLOCK\s+IN\b/i', $query) === 1) ? null : array();
+    }
+
+    if ((preg_match('/^\s*UPDATE\s+(.+?)\sSET\s/is', $query, $found) !== 1)
+        && (preg_match('/^\s*(?:INSERT|REPLACE)\s+(?:IGNORE\s+)?INTO\s+([`\w]+)/i', $query, $found) !== 1)
+        && (preg_match('/^\s*DELETE\s+(?:FROM\s+)?(.+?)(?:\sWHERE\s|$)/is', $query, $found) !== 1)) {
+        return null;
+    }
+
+    preg_match_all('/\w{3,}/', $found[1], $words);
+
+    return $words[0] ? array_values(array_unique($words[0])) : null;
+}
+
+/** Drops the kept answers a statement may have changed. */
+function pg_db_kept_drop($query)
+{
+    $kept = &pg_db_kept();
+
+    if (!$kept['answers'] && ($kept['page'] === null)) {
+        return;
+    }
+
+    $words = pg_db_written_words($query);
+
+    if ($kept['page'] !== null) {
+        if ($words !== array()) {
+            $kept['writes']++;
+        }
+
+        if ($words === null) {
+            $kept['page'] = array();
+        }
+
+        foreach ((array) $words as $word) {
+            foreach (array_keys($kept['page']) as $text) {
+                if (stripos((string) $text, $word) !== false) {
+                    unset($kept['page'][$text]);
+                }
+            }
+        }
+    }
+
+    if ($words === null) {
+        // The request a lock waited for may have changed an order or a stock,
+        // not the list of places, so a lock leaves that.
+        $lock = (preg_match('/^\s*SELECT\s/i', $query) === 1);
+
+        foreach (array_keys($kept['answers']) as $text) {
+            if (!$lock || (preg_match('/^\s*SELECT [\w\s,]+ FROM (countries|states) WHERE /i', $text) !== 1)) {
+                unset($kept['answers'][$text]);
+            }
+        }
+
+        return;
+    }
+
+    foreach ($words as $word) {
+        foreach ($kept['answers'] as $text => $answers) {
+            if (stripos($text, $word) !== false) {
+                unset($kept['answers'][$text]);
+            }
+        }
+    }
+}
+
+/**
+ * Keeps the answer of a read ahead of its question: a page that reads the
+ * rows of all its lines at once hands each line its own. Past PG_DB_KEPT_MAX
+ * questions no new one is kept.
+ *
+ * @param string $kind   the helper that will ask, 'db_items' for db_q_rows()
+ * @param string $query  the text it will ask with
+ * @param mixed  $answer
+ */
+function pg_db_keep($kind, $query, $answer)
+{
+    $kept = &pg_db_kept();
+
+    if (($kept['open'] > 0) && (isset($kept['answers'][$query]) || (count($kept['answers']) < PG_DB_KEPT_MAX)) && pg_db_keepable($query)) {
+        $kept['answers'][$query][$kind] = $answer;
+    }
+}
+
+/**
+ * A kept answer in an array, null when there is none (an answer may be null).
+ *
+ * @param string $kind
+ * @param string $query
+ * @return array|null
+ */
+function pg_db_kept_answer($kind, $query)
+{
+    $kept = &pg_db_kept();
+
+    if (($kept['open'] > 0) && isset($kept['answers'][$query]) && array_key_exists($kind, $kept['answers'][$query])) {
+        return array($kept['answers'][$query][$kind]);
+    }
+
+    return null;
+}
+
+/**
+ * Calls $draw, the drawing of the one page a visitor asked for, with the
+ * answers of the reads that name themselves kept until it returns
+ * (pg_page_read()). Every other read runs as often as it is asked, and a page
+ * a job, an e-mail or a score draws is not drawn inside it, so it keeps
+ * nothing.
+ *
+ * @param callable $draw
+ * @return mixed what $draw returns
+ */
+function pg_page_drawing($draw)
+{
+    $kept = &pg_db_kept();
+    $before = $kept['page'];
+    $kept['page'] = array();
+
+    try {
+        return call_user_func($draw);
+    } finally {
+        $kept['page'] = $before;
+    }
+}
+
+/**
+ * The answer of a read several parts of a page ask for, worked out once while
+ * the page is drawn (pg_page_drawing()), each time outside it. $text is the
+ * question: it holds the name of every table the answer comes from, since a
+ * write to a table drops each kept answer whose text names it, and whatever
+ * else the answer depends on (the visitor, the order).
+ *
+ * @param string   $text
+ * @param callable $read
+ * @return mixed
+ */
+function pg_page_read($text, $read)
+{
+    $kept = &pg_db_kept();
+
+    if ($kept['page'] === null) {
+        return call_user_func($read);
+    }
+
+    if (array_key_exists($text, $kept['page'])) {
+        return $kept['page'][$text];
+    }
+
+    $writes = $kept['writes'];
+    $answer = call_user_func($read);
+
+    // An answer worked out around a write may hold what was there before it.
+    if (($writes === $kept['writes']) && ($kept['page'] !== null)) {
+        $kept['page'][$text] = $answer;
+    }
+
+    return $answer;
+}
+
+/** db_value() through pg_page_read(). */
+function db_page_value($query)
+{
+    return pg_page_read('db_value ' . $query, function () use ($query) { return db_value($query); });
+}
+
+/** db_item() through pg_page_read(). */
+function db_page_item($query)
+{
+    return pg_page_read('db_item ' . $query, function () use ($query) { return db_item($query); });
+}
+
+/** db_items() through pg_page_read(). */
+function db_page_items($query)
+{
+    return pg_page_read('db_items ' . $query, function () use ($query) { return db_items($query); });
+}
+
+/**
+ * The rows of a read whose values are given as ? placeholders (db_q()), as
+ * db_items() gives them. A failed read ends the request.
+ *
+ * @param string $sql
+ * @param array  $params
+ * @return array
+ */
+function db_q_rows($sql, array $params = array())
+{
+    $query = pg_db_bind($sql, $params, 'escape');
+
+    if ($query === null) {
+        pg_db_failed('db_q_rows() values do not fit the placeholders of: ' . $sql);
+    }
+
+    return db_items($query);
 }
 
 // Use this to run any type of general db query (e.g. select, insert, update, etc.).
@@ -442,6 +747,10 @@ function db($query)
 
 function db_value($query)
 {
+    if (($kept = pg_db_kept_answer('db_value', $query)) !== null) {
+        return $kept[0];
+    }
+
     $result = pg_db_run($query);
 
     if ($result === null) {
@@ -449,11 +758,18 @@ function db_value($query)
     }
 
     $row = mysqli_fetch_row($result);
-    return isset($row[0]) ? $row[0] : null;
+    $value = isset($row[0]) ? $row[0] : null;
+
+    pg_db_keep('db_value', $query, $value);
+    return $value;
 }
 
 function db_values($query)
 {
+    if (($kept = pg_db_kept_answer('db_values', $query)) !== null) {
+        return $kept[0];
+    }
+
     $result = pg_db_run($query);
 
     if ($result === null) {
@@ -464,22 +780,37 @@ function db_values($query)
     while ($row = mysqli_fetch_row($result)) {
         $values[] = $row[0];
     }
+
+    pg_db_keep('db_values', $query, $values);
     return $values;
 }
 
 function db_item($query)
 {
+    if (($kept = pg_db_kept_answer('db_item', $query)) !== null) {
+        return $kept[0];
+    }
+
     $result = pg_db_run($query);
 
     if ($result === null) {
         return null;
     }
 
-    return mysqli_fetch_assoc($result);
+    $item = mysqli_fetch_assoc($result);
+
+    pg_db_keep('db_item', $query, $item);
+    return $item;
 }
 
 function db_items($query, $key_column = '')
 {
+    $kind = ($key_column != '') ? ('db_items ' . $key_column) : 'db_items';
+
+    if (($kept = pg_db_kept_answer($kind, $query)) !== null) {
+        return $kept[0];
+    }
+
     $result = pg_db_run($query);
 
     if ($result === null) {
@@ -500,6 +831,8 @@ function db_items($query, $key_column = '')
             $items[] = $item;
         }
     }
+
+    pg_db_keep($kind, $query, $items);
     return $items;
 }
 
@@ -2496,6 +2829,11 @@ function output_error($error_message, $response_code = 0)
         if (function_exists('pg_sw_error_context')) {
             pg_sw_error_context($error_message, $response_code);
         }
+        // While the site's pages are held there is no error page to draw it
+        // in (get_error_screen()): the notice stands under the site's name.
+        if (((int) $response_code === 503) && pg_page_type_screen_kept_to_panel()) {
+            $content = pg_maintenance_card($error_message, _pg_member_site_name());
+        }
         $screen = get_error_screen($content);
         // The screen leaves the way a page does (get_page.php): the language
         // of the site, or of the language the address was asked in with the
@@ -3147,7 +3485,7 @@ function pg_date_day_month($timestamp, $year = false, $language = null)
  * punctuation. The names it writes are English; the callers put in the
  * panel language's names after.
  *
- *   'long'  'l, j F, Y'  'l, F j, Y'  German 'l, j. F Y', Spanish 'l, j \d\e F \d\e Y',
+ *   'long'  'l, j F Y'   'l, F j, Y'  German 'l, j. F Y', Spanish 'l, j \d\e F \d\e Y',
  *                                     French 'l j F Y'
  *   'short' 'D j M Y'    'D M j Y'    German 'D., j. M Y'
  *   'plain' 'j M Y'      'M j Y'      German 'j. M Y'
@@ -3177,7 +3515,9 @@ function pg_date_pattern($size, $date_format = null, $year = true, $language = n
     if ($year && ($of !== '')) {
         $year_format = ' ' . $of . ' Y';
     } elseif ($year) {
-        $year_format = (($size === 'long') && !$dot && !$bare) ? ', Y' : ' Y';
+        // The comma before the year belongs to the month-first order alone:
+        // "December 25, 2026", but "25 December 2026".
+        $year_format = (($size === 'long') && ($date_format === 'month_day')) ? ', Y' : ' Y';
     }
     if ($size === 'long') {
         return ($bare ? 'l ' : 'l, ') . $day_and_month . $year_format;
@@ -3589,7 +3929,7 @@ function get_absolute_time($properties)
     $absolute_time = strtr($absolute_time, $names);
 
     // The long date and time: the translated date, then the time, joined in
-    // the language's words ("Saturday, 31 October, 2026 at 16:12 +03"). The
+    // the language's words ("Saturday, 31 October 2026 at 16:12 +03"). The
     // time is kept out of the name table, so a zone abbreviation is never
     // read as a day name.
     if ($long_time !== null) {
@@ -4405,13 +4745,22 @@ function pg_fields_script_tags()
 
 
 // What the date-and-time control (assets/js/pg_datetime.js) needs from the
-// site: the clock its time row shows (24 with the 24-hour setting, else 12,
-// as pg_time_format_code() reads it), the word on its Done button, and the
-// screen-reader names of the calendar's parts, which vanilla-calendar-pro
-// has in English only.
-function pg_calendar_settings($time_format = null)
+// site: the order its dates are read and written in, the one the server reads
+// them back with (prepare_form_data_for_input()), so a screen that prints no
+// get_date_picker_format() has it too; the day the week starts on in the
+// person's language; the clock its time row shows (24 with the 24-hour
+// setting, else 12, as pg_time_format_code() reads it), the word on its Done
+// button, and the screen-reader names of the calendar's parts, which
+// vanilla-calendar-pro has in English only.
+function pg_calendar_settings($time_format = null, $date_format = null)
 {
+    if ($date_format === null) {
+        $date_format = defined('DATE_FORMAT') ? DATE_FORMAT : 'month_day';
+    }
+
     return array(
+        'dateOrder' => ($date_format == 'month_day') ? 'month_day' : 'day_month',
+        'firstDay' => (int) pg_software_language_first_day(lang(array('info' => ''))),
         'timeMode' => (pg_time_format_code($time_format) === 'H:i') ? 24 : 12,
         'done' => lang('Done'),
         'labels' => array(
@@ -5497,10 +5846,13 @@ function who_is_online($check_time = 50)
         // Prefer session user id if available
         if (isset($_SESSION['sessionuserid']) && $_SESSION['sessionuserid'] !== '') {
             $user_id = (int) $_SESSION['sessionuserid'];
+            // A time ahead of the database's clock is written over too; the
+            // difference of the two would fail the query below zero, as the
+            // column is unsigned.
             $query = "UPDATE user
                       SET user_online_timestamp = UNIX_TIMESTAMP()
                       WHERE user_id = ?
-                        AND (UNIX_TIMESTAMP() - user_online_timestamp) > ?";
+                        AND user_online_timestamp NOT BETWEEN UNIX_TIMESTAMP() - ? AND UNIX_TIMESTAMP()";
             db_q($query, array((string) $user_id, (int) $ct));
             return;
         }

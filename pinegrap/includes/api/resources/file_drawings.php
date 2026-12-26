@@ -142,6 +142,7 @@ function api_file_drawing_base($value) {
 
 	$value = trim((string)$value);
 
+	require_once(PG_FUNCTIONS_DIR . '/includes/workspace/canvas_split_parts.php');
 	$found = ctype_digit($value)
 		? ws_canvas_split_file_by_id((int)$value, 0, true)
 		: ws_canvas_split_file($value, 0, true);
@@ -197,6 +198,8 @@ function api_file_drawing_refusal($made) {
 
 		case 'background':
 
+			require_once(PG_FUNCTIONS_DIR . '/includes/workspace/canvas_svg.php');
+
 			return ws_canvas_from_svg_error_text('background');
 
 		case 'layers':
@@ -214,6 +217,7 @@ function api_file_drawing_refusal($made) {
 
 		default:
 
+			require_once(PG_FUNCTIONS_DIR . '/includes/workspace/canvas_edit.php');
 			$text = ws_canvas_edit_error_text($made['code']);
 
 	}
@@ -239,6 +243,7 @@ function api_file_drawing_read($params) {
 
 	}
 
+	require_once(PG_FUNCTIONS_DIR . '/includes/workspace/canvas_svg.php');
 	$background = ws_canvas_svg_background($params['background'] ?? null);
 
 	if ($background === null) {
@@ -264,6 +269,8 @@ function api_file_drawing_read($params) {
 	$width = isset($params['width']) ? (int)$params['width'] : null;
 
 	$height = isset($params['height']) ? (int)$params['height'] : null;
+
+	require_once(PG_FUNCTIONS_DIR . '/includes/workspace/canvas_split_parts.php');
 
 	if ($svg !== '') {
 
@@ -400,6 +407,8 @@ function api_file_drawings_create($params) {
 		'panel'       => true,
 		// Only a file any visitor may fetch is drawn into the picture.
 		'paths'       => function($src) {
+
+			require_once(PG_FUNCTIONS_DIR . '/includes/workspace/canvas_draw.php');
 
 			return ws_canvas_draw_picture_path($src, 0, 0);
 

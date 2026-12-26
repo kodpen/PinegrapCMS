@@ -637,7 +637,7 @@ function designer_preview_render_test_calls($body, $calls)
 function test_preview_render_cart_widgets_leave_the_order_alone()
 {
 	$cart  = designer_preview_render_test_source('includes/fn/widgets_cart.php');
-	$calls = array('initialize_order()', 'check_inventory(', 'update_order_item_prices()', 'apply_offers_to_cart()', 'pg_express_order_tax_pass(');
+	$calls = array('initialize_order(true)', 'check_inventory(', 'update_order_item_prices()', 'apply_offers_to_cart()', 'pg_express_order_tax_pass(');
 	foreach (array('_render_system_widget_shopping_cart' => '$_pg_cart_write', '_render_system_widget_express_order' => '$_eo_write') as $fn => $flag) {
 		$start = (int) strpos($cart, 'function ' . $fn . '(');
 		$body  = substr($cart, $start, (int) strpos($cart, "\nfunction ", $start + 10) - $start);

@@ -32,7 +32,9 @@ function get_shopping_cart($properties) {
 
     // A cart in a market prints its amounts as they are, in its currency.
     $display = pg_market_cart_display_begin();
-    $output = get_shopping_cart_content($properties);
+    $output = pg_db_keeping(function () use ($properties) {
+        return get_shopping_cart_content($properties);
+    });
     pg_order_display_end($display);
 
     return $completed_order_line . $output;

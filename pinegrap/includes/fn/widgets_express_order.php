@@ -176,12 +176,13 @@ function pg_express_order_quantity_steps($was, $now, $ship_to_id, $complete)
  * express_order.php wrote its quantity. Before, the page kept the files and
  * gift card recipients of units the line no longer held, and drew a
  * recipient's shipping for the old quantity, so the next "Complete Order"
- * was refused for a total that had changed.
+ * was refused for a total that had changed. The recipient is only named:
+ * pg_shipping_costs_update() charges each once, after the last line.
  *
  * @param int $order_item_id
  * @param int $was
  * @param int $now
- * @return void
+ * @return int the recipient whose shipping is due, 0 for none
  */
 function pg_express_order_quantity_written($order_item_id, $was, $now)
 {
@@ -190,8 +191,9 @@ function pg_express_order_quantity_written($order_item_id, $was, $now)
          FROM order_items
          LEFT JOIN ship_tos ON order_items.ship_to_id = ship_tos.id
          WHERE order_items.id = '" . (int) $order_item_id . "'");
+    $due = 0;
     if (!is_array($line)) {
-        return;
+        return $due;
     }
     foreach (pg_express_order_quantity_steps($was, $now, $line['ship_to_id'] ?? 0, $line['complete'] ?? 0) as $step) {
         if ($step === 'drop_units') {
@@ -201,10 +203,10 @@ function pg_express_order_quantity_written($order_item_id, $was, $now)
             require_once(PG_FUNCTIONS_DIR . '/includes/fn/gift_card_recipients.php');
             pg_order_item_gift_cards_trim($order_item_id, $now);
         } elseif ($step === 'shipping') {
-            require_once(PG_FUNCTIONS_DIR . '/shipping.php');
-            update_shipping_cost_for_ship_to($line['ship_to_id']);
+            $due = (int) $line['ship_to_id'];
         }
     }
+    return $due;
 }
 
 /**
@@ -3574,48 +3576,50 @@ function _eo_card_saved_html()
  */
 function _eo_hosted_card_html($amount_cents)
 {
-    $key = function_exists('pg_payment_hosted_card_driver') ? pg_payment_hosted_card_driver() : '';
+    return pg_db_not_keeping(function () use ($amount_cents) {
+        $key = function_exists('pg_payment_hosted_card_driver') ? pg_payment_hosted_card_driver() : '';
 
-    if ($key === '') {
-        return '';
-    }
-
-    require_once(PG_FUNCTIONS_DIR . '/includes/fn/subscription_card_saved.php');
-
-    $saves_card = pg_subscription_checkout_saves_card((int) ($_SESSION['ecommerce']['order_id'] ?? 0));
-
-    if (((int) $amount_cents <= 0) && !$saves_card) {
-        return '';
-    }
-
-    $order = db_item("SELECT * FROM orders WHERE id = '" . (int) ($_SESSION['ecommerce']['order_id'] ?? 0) . "'");
-    $order = is_array($order) ? $order : array();
-    // A card kept for renewals is asked for before it is typed (Stripe's
-    // setup_future_usage), as the payment will ask for it.
-    $order['recurring'] = pg_payment_order_recurring((int) ($order['id'] ?? 0));
-    // The checkout shows a payment's waiting page (BLIK): submit_order.php
-    // echoes the page the driver answers.
-    $order['page_step'] = true;
-    $prepare = pg_payment_call($key, 'prepare', array($order, max(0, (int) $amount_cents)));
-    $client = (isset($prepare['client']) && is_array($prepare['client'])) ? $prepare['client'] : array();
-
-    // The total can fall to 0 or rise from it on the page itself (a shipping
-    // method, a tax): the service's other form goes along, and per_hundred,
-    // 100.00 in the service's units, from which the page's script works out
-    // the amount (assets/js/payment_hosted.js).
-    if ($saves_card && ($client !== array())) {
-        $other = pg_payment_call($key, 'prepare', array($order, ((int) $amount_cents > 0) ? 0 : 10000));
-
-        if ($other['success'] && ((int) $amount_cents > 0)) {
-            $prepare['client'] += array('other' => $other['client'], 'per_hundred' => ((int) ($client['amount'] ?? 0)) * 10000 / (int) $amount_cents);
-        } elseif ($other['success']) {
-            $prepare['client']['other'] = $other['client'] + array('per_hundred' => (int) ($other['client']['amount'] ?? 0));
+        if ($key === '') {
+            return '';
         }
-    }
 
-    return pg_payment_box($key, $prepare, null, !empty($client['blik'])
-        ? _eo_hosted_blik_choice_html(isset($client['payment_method_types']) ? (array) $client['payment_method_types'] : array())
-        : '');
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/subscription_card_saved.php');
+
+        $saves_card = pg_subscription_checkout_saves_card((int) ($_SESSION['ecommerce']['order_id'] ?? 0));
+
+        if (((int) $amount_cents <= 0) && !$saves_card) {
+            return '';
+        }
+
+        $order = db_item("SELECT * FROM orders WHERE id = '" . (int) ($_SESSION['ecommerce']['order_id'] ?? 0) . "'");
+        $order = is_array($order) ? $order : array();
+        // A card kept for renewals is asked for before it is typed (Stripe's
+        // setup_future_usage), as the payment will ask for it.
+        $order['recurring'] = pg_payment_order_recurring((int) ($order['id'] ?? 0));
+        // The checkout shows a payment's waiting page (BLIK): submit_order.php
+        // echoes the page the driver answers.
+        $order['page_step'] = true;
+        $prepare = pg_payment_call($key, 'prepare', array($order, max(0, (int) $amount_cents)));
+        $client = (isset($prepare['client']) && is_array($prepare['client'])) ? $prepare['client'] : array();
+
+        // The total can fall to 0 or rise from it on the page itself (a shipping
+        // method, a tax): the service's other form goes along, and per_hundred,
+        // 100.00 in the service's units, from which the page's script works out
+        // the amount (assets/js/payment_hosted.js).
+        if ($saves_card && ($client !== array())) {
+            $other = pg_payment_call($key, 'prepare', array($order, ((int) $amount_cents > 0) ? 0 : 10000));
+
+            if ($other['success'] && ((int) $amount_cents > 0)) {
+                $prepare['client'] += array('other' => $other['client'], 'per_hundred' => ((int) ($client['amount'] ?? 0)) * 10000 / (int) $amount_cents);
+            } elseif ($other['success']) {
+                $prepare['client']['other'] = $other['client'] + array('per_hundred' => (int) ($other['client']['amount'] ?? 0));
+            }
+        }
+
+        return pg_payment_box($key, $prepare, null, !empty($client['blik'])
+            ? _eo_hosted_blik_choice_html(isset($client['payment_method_types']) ? (array) $client['payment_method_types'] : array())
+            : '');
+    });
 }
 
 /**
@@ -5702,6 +5706,21 @@ function _eo_render_widget_js($widget_id, $form_id, $needs_shipping, $recipients
         drawFigure('subtotal', visitorMoney(json.subtotal));
         drawFigure('discount', '-' + visitorMoney(json.discount));
         drawFigure('tax', json.tax_included || visitorMoney(json.tax));
+        // The tax by name, as pg_tax_lines_html() draws it.
+        (json.tax_lines || []).forEach(function (line, i, lines) {
+            document.querySelectorAll('.pg-eo-tax-formatted').forEach(function (el) {
+                var row = document.createElement('small');
+                row.className = 'pg-tax-line';
+                row.style.cssText = 'display: block; text-align: end; min-width: 9em; overflow-wrap: anywhere';
+                row.appendChild(document.createElement('bdi')).textContent = line.name;
+                if (lines.length > 1) {
+                    row.appendChild(document.createTextNode(' '));
+                    row.appendChild(document.createElement('bdi')).textContent = visitorMoney(line.amount);
+                    row.lastChild.style.whiteSpace = 'nowrap';
+                }
+                el.appendChild(row);
+            });
+        });
         if (json.tax_taken_out) {
             document.querySelectorAll('.pg-eo-tax-formatted').forEach(function (el) {
                 var note = document.createElement('small');

@@ -30,13 +30,14 @@ function customer_mails_every_pack_builders()
 	return array(
 		'includes/fn/order_paid_mail.php'          => array('pg_order_paid_mail_body', 'pg_order_paid_mail_send'),
 		'includes/fn/membership_activation.php'    => array('pg_membership_activation_mail', 'pg_membership_activation_confirmed_mail'),
-		'includes/fn/calendar_event_notice.php'    => array('pg_calendar_event_notice_mail'),
+		'includes/fn/calendar_event_notice.php'    => array('pg_calendar_event_notice_mail', 'pg_calendar_event_notice_mail_end', 'pg_calendar_event_notice_mail_day'),
+		'includes/fn/calendar_event_text.php'      => array('pg_calendar_event_text_day'),
 		'includes/fn/calendar_event_back.php'      => array('pg_calendar_event_back_mail'),
 		'includes/fn/booking_mail_profiles.php'    => array('pg_booking_mail_words'),
 		'includes/fn/ecommerce.php'                => array('pg_order_payment_confirming_note'),
 		'includes/fn/legal_documents.php'          => array('pg_legal_document_preorder_text'),
 		'includes/fn/privacy_requests.php'         => array('pg_privacy_request_answer_text'),
-		'includes/fn/returns.php'                  => array('pg_return_address_text'),
+		'includes/fn/returns.php'                  => array('pg_return_address_text', 'pg_return_refund_mail_body', 'pg_return_send_refund_mail'),
 		'includes/erp/quotes.php'                  => array('erp_quote_mail_text'),
 		'includes/erp/notify.php'                  => array('erp_overdue_customer_mail_html'),
 	);

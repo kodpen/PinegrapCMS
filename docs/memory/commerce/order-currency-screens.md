@@ -13,9 +13,10 @@ module: order_currency
 - While an order in another currency than the base is drawn, `prepare_price_for_output()`, `pg_visitor_amount()` and `pg_visitor_money()` use rate 1 and its symbol plus ` CODE` (`pg_visitor_currency_parts()`), and `pg_order_display_converts()` is false, so the "(base total) *" note and its disclaimer are left out.
 - The receipt, the preview and the express order's four totals ask `pg_order_display_converts()` (#12360).
 - The express order widget's "Amount charged" row (`has_foreign_currency`) and `_eo_currency_disclaimer()` (also the order preview widget's note) ask it too.
-- One rule says whether a site screen prints an order as it is kept: `pg_order_prints_as_kept()` (#18483): another currency than the base, a market's order, or any order while the visitor is in a market. Else (an order in base, no market) it is shown in the currency the visitor picked; one with `market_id` in the base currency prints as it is (rate 1, base symbol), never rounded again by the market (`market-cart.md`).
+- One rule says whether the classic receipt, its e-mails and My Account's View Order print an order as it is kept: `pg_order_prints_as_kept()` (#18483): another currency than the base, a market's order, or any order while the visitor is in a market. Else (an order in base, no market) it is shown in the currency the visitor picked; one with `market_id` in the base currency prints as it is (rate 1, base symbol), never rounded again by the market (`market-cart.md`).
 - The buyer's printed summary (`order_invoice_print.php`) is a paper: always `pg_order_money()`, never the picked currency at today's rate (#20732).
-- The order view widget, the account order history and the Workspace (`ws_order_money_out()`) call `pg_order_money()` for such an order. The first asks that rule too, with `pg_order_kept_in()`; a converted total stands alone there (#20755).
+- The order view widget prints as that summary does: `order-view-prints-as-kept.md` (#20755).
+- The account order history and the Workspace (`ws_order_money_out()`) call `pg_order_money()` for another currency, else print the base.
 - The classic My Account (`get_my_account.php`) prints its order totals with `pg_order_total_html()`.
 - The order SMS (Order received, Order shipped, Order delivered) fills `^^total^^` through `pg_sms_order_fields()` with `pg_order_money_parts()`.
 - The cancellation e-mail (`_send_order_cancellation_email()`) uses `pg_order_money()`.

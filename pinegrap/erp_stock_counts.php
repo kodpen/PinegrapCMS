@@ -61,7 +61,7 @@ foreach (erp_stock_count_list() as $row) {
     }
     $output_rows .= '
         <tr>
-            <td class="text-wrap text-break" style="max-width:280px"><a class="pg-link-body-emphasis fw-semibold" href="erp_stock_count.php?id=' . (int) $row['id'] . '">' . h((string) $row['title']) . '</a></td>
+            <td class="text-wrap text-break" style="min-width:14rem;max-width:280px"><a class="pg-link-body-emphasis fw-semibold" href="erp_stock_count.php?id=' . (int) $row['id'] . '">' . h((string) $row['title']) . '</a></td>
             <td class="text-nowrap" data-sort="' . (int) $row['created_at'] . '">' . h(prepare_form_data_for_output(date('Y-m-d H:i:s', (int) $row['created_at']), 'date and time')) . '</td>
             <td>' . h((string) $row['created_by_name']) . '</td>
             <td class="text-end">' . (int) $row['line_count'] . '</td>
@@ -69,8 +69,12 @@ foreach (erp_stock_count_list() as $row) {
         </tr>';
 }
 
+// The look's empty state in place of the table: a cell spanning the columns
+// was as wide as the table and cut at a phone's edge.
+$output_list = '';
+
 if ($output_rows === '') {
-    $output_rows = '<tr data-pg-sort-fixed><td colspan="5" class="text-center fg-secondary py-7">' . lang('No count yet. Start one and scan the shelf.') . '</td></tr>';
+    $output_list = '<div class="ws-empty py-7"><i class="bi bi-upc-scan" aria-hidden="true"></i>' . lang('No count yet. Start one and scan the shelf.') . '</div>';
 }
 
 // Each status with its pill and how many counts carry it.
@@ -116,6 +120,7 @@ pg_page_shell([
                     </div>
                 </div>' : '') . '
                 <div class="card pg-card erp-list-card my-7">
+                    ' . (($output_list !== '') ? $output_list : '
                     <div class="card-body p-0 table-responsive">
                         <table class="table erp-list-table table-hover align-middle mb-0" data-pg-sort>
                             <thead>
@@ -129,7 +134,7 @@ pg_page_shell([
                             </thead>
                             <tbody>' . $output_rows . '</tbody>
                         </table>
-                    </div>
+                    </div>') . '
                 </div>
                 </div>
                 <div class="col-12 lg:col-4 2xl:col-3 order-2">

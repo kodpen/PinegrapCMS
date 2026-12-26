@@ -987,9 +987,13 @@ function pg_img_responsive_sets($src, $source_width, $source_extension, $formats
  * @param bool   $auto          lazy, its CSS width fills its box, and its
  *                              height is given
  * @param bool   $shrinks       its CSS max-width is its box (pg_img_shrinks())
+ * @param int    $spill         pixels a box may be wider than the window: a
+ *                              classic theme's row stands 15 px out on each
+ *                              side, and a box as wide as its photo (a
+ *                              masonry tile) came out that much narrower
  * @return string
  */
-function pg_img_sizes($width, $natural_width, $auto = false, $shrinks = false)
+function pg_img_sizes($width, $natural_width, $auto = false, $shrinks = false, $spill = 0)
 {
     $width = trim((string) $width);
 
@@ -1000,6 +1004,11 @@ function pg_img_sizes($width, $natural_width, $auto = false, $shrinks = false)
     }
 
     $natural_width = (int) $natural_width;
+
+    if ($spill > 0 && $natural_width > 0) {
+        return ($auto ? 'auto, ' : '') . '(max-width: ' . max(0, $natural_width - $spill) . 'px) calc(100vw + ' . (int) $spill . 'px), ' . $natural_width . 'px';
+    }
+
     $sizes = ($natural_width < 1) ? '100vw' : '(max-width: ' . $natural_width . 'px) 100vw, ' . $natural_width . 'px';
 
     return $auto ? 'auto, ' . $sizes : $sizes;

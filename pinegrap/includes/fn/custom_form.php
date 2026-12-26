@@ -4724,7 +4724,9 @@ function pg_cf_rules_json($rules, $type = '')
  * The private access expiry date a custom form grants: $days calendar days
  * after $today (Y-m-d). Counted on the date itself, not in 86400-second
  * steps, so a 25-hour day at the autumn clock change does not end the access
- * a day early.
+ * a day early. It ends on 9999-12-30 at the latest: a date column holds no
+ * year after 9999, and its last day marks a deleted note's author
+ * (PG_FILE_AUTHOR_KEPT).
  *
  * @param string $today Y-m-d
  * @param int    $days  the form's private access length in days
@@ -4739,7 +4741,7 @@ function pg_cf_private_expiry_date($today, $days)
         return '';
     }
 
-    return gmdate('Y-m-d', gmmktime(0, 0, 0, (int) $m[2], (int) $m[3] + $days, (int) $m[1]));
+    return gmdate('Y-m-d', min(gmmktime(0, 0, 0, (int) $m[2], (int) $m[3] + $days, (int) $m[1]), gmmktime(0, 0, 0, 12, 30, 9999)));
 }
 
 /**

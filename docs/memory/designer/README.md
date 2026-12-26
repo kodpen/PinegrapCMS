@@ -34,7 +34,7 @@ Visual designer, system widgets, data binding, designer forms, member widgets, c
 - `canvas-closed-*`: 7 files.
 - `canvas-sample-*`: 6 files; start at `canvas-sample-overview.md`.
 - `classic-style-*`: 6 files.
-- `collection-rows-*`: 7 files; start at `collection-rows.md`.
+- `collection-rows-*`: 8 files; start at `collection-rows.md`.
 - `comments-widget-*`: 32 files; start at `comments-widget.md`.
 - `component-overrides-*`: 8 files; start at `component-overrides-overview.md`.
 - `content-proposals-*`: 11 files; start at `content-proposals.md`.
@@ -45,7 +45,7 @@ Visual designer, system widgets, data binding, designer forms, member widgets, c
 - `design-variables-*`: 10 files; start at `design-variables-overview.md`.
 - `designer-activity-*`: 10 files; start at `designer-activity.md`.
 - `designer-assistant-*`: 12 files; start at `designer-assistant-overview.md`.
-- `designer-blocks-*`: 81 files; start at `designer-blocks-overview.md`.
+- `designer-blocks-*`: 82 files; start at `designer-blocks-overview.md`.
 - `designer-canvas-*`: 28 files; start at `designer-canvas-overview.md`.
 - `designer-cleanup-*`: 6 files; start at `designer-cleanup.md`.
 - `designer-code-*`: 6 files.

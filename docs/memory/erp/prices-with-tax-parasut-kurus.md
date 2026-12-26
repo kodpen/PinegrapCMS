@@ -20,7 +20,8 @@ module: parasut
 ## Where is it named?
 - The answer to Send and a line in the e-Document card of the ERP invoice (`erp_edoc_parasut_left_text()`), worked out from the invoice's lines each time, so a later status answer does not wipe it.
 - View Order, under the total: "Invoice at Paraşüt" with its amount (`parasut_order_document_lower()`), only while the order's invoice goes to Paraşüt or is there. In code `totals['rates_left']`, beside `charges_left`.
-- Not on the buyer's papers, the printed invoice or the API: they state the payment. İşbaşı, Xero, QuickBooks and a shop without Paraşüt see none of it.
+- `GET /orders/{id}`: `parasut_invoice_total`, the invoice's amount in minor units once it is at Paraşüt and only where it is lower, else null; read only (`api_order_parasut_invoice_total()`). The orders list and the answers of a change do not carry it.
+- Not on the buyer's papers, the printed invoice or the storefront API: they state the payment. İşbaşı, Xero, QuickBooks and a shop without Paraşüt see none of it.
 
 ## Tests?
 - `tests/prices_with_tax_parasut_test.php`, `tests/order_charges_test.php` (1,500 random orders under the mark). Tried on a sandbox against a stand-in with Paraşüt's rounding, not on a real Paraşüt company.

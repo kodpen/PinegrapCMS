@@ -26,6 +26,7 @@ require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bootstrap.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/api/scopes.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_ws_kinds.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_note_kinds.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/record_ai.php');
 require_once(__DIR__ . '/helpers/source_reader.php');
 
 // The kinds as ws_ai_nk_kinds() makes them, without the notes tables.

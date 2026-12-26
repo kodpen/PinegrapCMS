@@ -13,7 +13,7 @@ description: Panel side of returns: list and bulk approve, one return's moves, p
 ## What does a staff move do?
 - `pg_return_staff_move($id, $to, $options, $user_id)`: refuses a rejection without a note (the customer is told why); `pg_return_move()` with `by` staff under the order's return lock (waits up to 5 s, then refused; status_was compared under it: order-returns-stale-moves.md).
 - It writes `pg_audit('update', 'order_return', id, …)` over `pg_return_audit_fields()` (status, decision_note, carrier, carrier_code, tracking_number; no time stamps); one activity log line per target; the decision mail on approved/rejected.
-- A failed mail never undoes the move.
+- A failed mail never undoes the move; the tick: [[return-mail-tick]].
 - Sent back by staff: tracking number, carrier only when chosen. The refund deadline counts from that stamp.
 - Approved and received are announced by `pg_return_staff_move()` once it has let go of the order's lock (`pg_return_move()` with `announce => false`; one per request of a bulk approval); rejected, shipped and closed are not (order-returns-events.md).
 
@@ -27,4 +27,4 @@ description: Panel side of returns: list and bulk approve, one return's moves, p
 - Staff requests: commerce/order-returns-staff-request.md. The refund, the ERP hand-off and the reminder job: commerce/order-returns-refund.md; the API: commerce/order-returns-api.md; the webhooks and the Workspace trigger: commerce/order-returns-events.md.
 
 ## Tests?
-- `tests/returns_test.php` (filter, defaults, actions, audit fields, refund due, parcel delivery, mail body, order card).
+- `tests/returns_test.php`.

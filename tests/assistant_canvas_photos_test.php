@@ -30,6 +30,8 @@ require_once(PG_FUNCTIONS_DIR . '/includes/api/schema.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/assistant_panel.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/canvas_ai_photos.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/canvas_ai.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/canvas_edit.php');
 
 // A canvas with one text layer, scope Canvas, as the work file keeps it.
 function assistant_canvas_photos_asked()

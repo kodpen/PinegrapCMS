@@ -347,6 +347,8 @@ function pg_drawing_3d_page_places_for($user, $may_api)
     $may_agents = pg_settings_may_open($category, $user);
     $tools = array();
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assistant_windows.php');
+
     if ($may_agents && function_exists('ws_assistant_abilities')) {
         $tools = call_user_func_array('array_merge', array_values(ws_assistant_abilities()));
     }

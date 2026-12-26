@@ -1412,7 +1412,7 @@ function erp_overdue_invoice_state($invoice, $now = 0)
         : null;
 
     if (is_array($account)) {
-        $state['customer_address'] = trim((string) $account['email']);
+        $state['customer_address'] = trim(pg_privacy_shown_address($account['email']));
         $state['customer_wanted'] = !isset($account['overdue_notify_customer']) || ((int) $account['overdue_notify_customer'] === 1);
     }
 

@@ -91,6 +91,7 @@ function db_q($sql, array $values = array())
 }
 function doors_fetch($result) { return array_shift($result->rows); }
 function db($sql) { return db_q($sql); }
+function db_q_rows($sql, array $params = array()) { return db_q($sql, $params)->rows; }
 function db_items($sql) { return db_q($sql)->rows; }
 function db_item($sql) { return db_items($sql)[0] ?? null; }
 function db_values($sql) { return array_map('current', db_items($sql)); }
@@ -139,7 +140,7 @@ function doors_load($module, $only = null)
 	unlink($file);
 }
 
-foreach (array('tax_inside', 'cart_tax_inside', 'tax_eu_rates', 'tax_shop_rate', 'vat_check', 'vat_checkout', 'tax_exemption', 'charges_untaxed', 'order_currency', 'order_discount_donation', 'tax_parts', 'tax_parts_order', 'local_order') as $module) {
+foreach (array('tax_inside', 'cart_tax_inside', 'tax_eu_rates', 'tax_shop_rate', 'vat_check', 'vat_checkout', 'tax_exemption', 'charges_untaxed', 'order_currency', 'order_discount_donation', 'tax_parts', 'tax_parts_order', 'tax_parts_lines', 'local_order') as $module) {
 	require_once PG_FUNCTIONS_DIR . '/includes/fn/' . $module . '.php';
 }
 
@@ -242,6 +243,29 @@ foreach ($case['steps'] as $step) {
 
 		case 'charged':
 			$answer = pg_order_tax_parts_charged(50);
+			break;
+
+		// What a page prints: a placed order's lines, an open one's with its discount.
+		case 'lines':
+			$tax = isset($step[1]) ? pg_order_items_charged_tax(db_values('SELECT id FROM order_items'), $step[1]) : (int) db_value('SELECT tax FROM orders');
+			$statements = 0;
+			$answer = array('tax' => $tax, 'lines' => pg_order_tax_lines(50, $tax, $step[1] ?? null));
+			break;
+
+		case 'list':
+			$answer = pg_orders_tax_lines(array(50, 51))[50] ?? null;
+			break;
+
+		// The cart page before the checkout's tax pass.
+		case 'cart':
+			require_once PG_FUNCTIONS_DIR . '/includes/fn/widgets_cart.php';
+			$lines = pg_shop_own_rate_lines(pg_cart_tax_lines_today(db_items('SELECT order_items.price, order_items.quantity, order_items.tax_total, order_items.recurring_start_date, order_items.ship_to_id,
+				order_items.tax_rate AS charged_rate, products.taxable, products.tax_rate, products.tax_class, products.recurring, products.start AS start_days, products.selection_type
+				FROM order_items LEFT JOIN products ON products.id = order_items.product_id ORDER BY order_items.id'), 50));
+			$estimate = array(pg_shop_own_rate(), $step[1] ?? 0, date('Y-m-d'), false, $case['step'], $case['include']);
+			$tax = pg_cart_estimate_tax($lines, ...$estimate);
+			$statements = 0;
+			$answer = array('tax' => $tax, 'lines' => pg_cart_tax_lines(50, $lines, $tax, $estimate));
 			break;
 
 		case 'back':

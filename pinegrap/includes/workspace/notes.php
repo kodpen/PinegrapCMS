@@ -473,9 +473,37 @@ function ws_note($note_id)
         return null;
     }
 
+    $ahead = ws_row_ahead('note', $note_id);
+
+    if ($ahead !== false) {
+        return $ahead;
+    }
+
     $row = db_item("SELECT * FROM ws_notes WHERE id = '" . (int) $note_id . "'");
 
     return is_array($row) ? $row : null;
+}
+
+/**
+ * Reads notes and whom they are shared with together, for ws_note() and
+ * ws_note_access() to answer from (rows_ahead.php). Whether a person may open
+ * one is asked of each as ever.
+ *
+ * @param int[] $note_ids
+ * @return int[] the channels the notes are of or shared in
+ */
+function ws_notes_ahead($note_ids)
+{
+    $notes = ws_notes_ready() ? ws_rows_ahead_read('note', "SELECT * FROM ws_notes", 'id', $note_ids) : array();
+
+    if (!$notes) {
+        return array();
+    }
+
+    $shares = ws_note_shares_map(array_keys($notes));
+    ws_rows_ahead_keep('note_shares', array_keys($notes), $shares, array());
+
+    return array_merge(array_map('ws_note_channel_of', array_values($notes)), $shares ? array_column(array_merge(...array_values($shares)), 'channel_id') : array());
 }
 
 /**
@@ -505,6 +533,10 @@ function ws_note_access($viewer, $note, $shares = null)
     }
 
     if ($shares === null) {
+        $shares = ws_row_ahead('note_shares', $note['id']);
+    }
+
+    if (!is_array($shares)) {
         $shares = db_items("SELECT user_id, channel_id, can_edit FROM ws_note_shares WHERE note_id = '" . (int) $note['id'] . "'");
     }
 
@@ -2109,11 +2141,14 @@ function ws_note_delete_rows($note, $by)
     }
 
     // Its files stay in the file manager. The note's author alone keeps them,
-    // beside an administrator (pg_file_open_left()).
+    // beside an administrator (pg_file_open_left()): the others' rights go
+    // with the note or not at all.
+    db("START TRANSACTION");
     ws_note_folder_sync($note, true);
 
     db("DELETE FROM ws_note_shares WHERE note_id = '" . $id . "'");
     db("DELETE FROM ws_notes WHERE id = '" . $id . "'");
+    db("COMMIT");
     ws_note_places_forget_note($id);
     ws_ref_source_write('note', array($id => array()));
 
@@ -2433,7 +2468,7 @@ function ws_note_card_words($viewer, $note)
  * The ws_message_send() options of a note card's message: who it is written
  * as, nothing else. Pure.
  *
- * @param array $options app_id, via_client_id
+ * @param array $options app_id, via_client_id, unattended (a flow shares it)
  * @return array
  */
 function ws_note_card_send_options($options)
@@ -2444,6 +2479,10 @@ function ws_note_card_send_options($options)
         if ((int) ($options[$key] ?? 0) > 0) {
             $out[$key] = (int) $options[$key];
         }
+    }
+
+    if (!empty($options['unattended'])) {
+        $out['unattended'] = true;
     }
 
     return $out;
@@ -3393,6 +3432,7 @@ function ws_note_readers_of($note, $shares, $members)
  * @param array $note
  * @param bool  $gone the note is being deleted: its author alone keeps the
  *                    access, and only when they read the note until now
+ *                    (ws_folder_left_behind())
  */
 function ws_note_folder_sync($note, $gone = false)
 {
@@ -3405,17 +3445,15 @@ function ws_note_folder_sync($note, $gone = false)
     $wanted = ws_note_readers($note);
 
     if ($gone) {
-        $wanted = array_intersect($wanted, array((int) $note['user_id']));
+        ws_folder_left_behind($folder_id, in_array((int) $note['user_id'], $wanted, true) ? (int) $note['user_id'] : 0);
+
+        return;
     }
 
     $held = array_map('intval', (array) db_values("SELECT aclfolder_user FROM aclfolder WHERE aclfolder_folder = '" . $folder_id . "' AND aclfolder_rights = 1"));
 
     ws_folder_grant($folder_id, array_diff($wanted, $held));
     ws_folder_revoke($folder_id, array_diff($held, $wanted));
-
-    if ($gone && $wanted) {
-        ws_note_folder_keep_author($folder_id, (int) reset($wanted));
-    }
 }
 
 /**
@@ -3455,6 +3493,35 @@ function ws_note_channel_sync($channel_id)
         INNER JOIN ws_note_shares s ON s.note_id = n.id
         WHERE s.channel_id = '" . (int) $channel_id . "' AND n.folder_id > 0") as $note) {
         ws_note_folder_sync($note);
+    }
+}
+
+/**
+ * The notes shared in a channel, read before it is deleted with its shares.
+ *
+ * @param int $channel_id
+ * @return int[]
+ */
+function ws_note_ids_shared_in($channel_id)
+{
+    return (ws_notes_ready() && ws_note_folders_ready())
+        ? array_map('intval', (array) db_values("SELECT DISTINCT note_id FROM ws_note_shares WHERE channel_id = '" . (int) $channel_id . "'")) : array();
+}
+
+/**
+ * The folders of these notes follow who may read each now. A note that is
+ * gone is passed over.
+ *
+ * @param int[] $note_ids
+ */
+function ws_note_folders_follow($note_ids)
+{
+    foreach ($note_ids as $note_id) {
+        $note = ws_note($note_id);
+
+        if ($note) {
+            ws_note_folder_sync($note);
+        }
     }
 }
 

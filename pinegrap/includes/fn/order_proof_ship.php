@@ -215,22 +215,38 @@ function pg_order_proof_ship_names(array $lines)
 
 /**
  * The reason for which an address's waiting lines are shipped all the same,
- * in this request only. A screen that asked a person who manages commerce for
+ * in this request only. A door that asked a person who manages commerce for
  * one hands it in before it ships.
  *
  * @param int         $ship_to_id
- * @param string|null $reason null to read it
+ * @param string|null $reason null to read it, '' to hold the address again
+ * @param string      $by     the username the log names where nobody is signed
+ *                            in (the API), '' for the person signed in
  * @return string '' when the address was not released
  */
-function pg_order_proof_ship_release($ship_to_id, $reason = null)
+function pg_order_proof_ship_release($ship_to_id, $reason = null, $by = '')
 {
-    static $reasons = array();
+    return pg_order_proof_ship_released($ship_to_id, is_string($reason)
+        ? array('reason' => mb_substr(trim((string) preg_replace('/\s+/u', ' ', $reason)), 0, PG_ORDER_PROOF_REASON_MAX, 'UTF-8'), 'by' => (string) $by)
+        : null)['reason'];
+}
 
-    if (is_string($reason)) {
-        $reasons[(int) $ship_to_id] = mb_substr(trim((string) preg_replace('/\s+/u', ' ', $reason)), 0, PG_ORDER_PROOF_REASON_MAX, 'UTF-8');
+/**
+ * The release of an address as this request keeps it.
+ *
+ * @param int        $ship_to_id
+ * @param array|null $release reason and by, null to read
+ * @return array reason and by
+ */
+function pg_order_proof_ship_released($ship_to_id, $release = null)
+{
+    static $releases = array();
+
+    if ($release !== null) {
+        $releases[(int) $ship_to_id] = $release;
     }
 
-    return $reasons[(int) $ship_to_id] ?? '';
+    return $releases[(int) $ship_to_id] ?? array('reason' => '', 'by' => '');
 }
 
 /**
@@ -254,6 +270,6 @@ function pg_order_proof_ship_log($order_id, array $lines)
         log_activity(lang(array(
             'string' => 'Order ({var:1}) was shipped before the proof of {var:2} was approved. Reason: {var:3}',
             'vars' => array(db_value("SELECT order_number FROM orders WHERE id = '" . (int) $order_id . "'"), pg_order_proof_ship_names($sent), pg_order_proof_ship_release($ship_to_id)),
-        )));
+        )), pg_order_proof_ship_released($ship_to_id)['by']);
     }
 }

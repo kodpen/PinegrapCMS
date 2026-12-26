@@ -119,7 +119,7 @@ function test_lead_journey_view_pins()
 	$card = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/customer.php');
 	$job = (string) file_get_contents(PG_FUNCTIONS_DIR . '/job.php');
 
-	pg_assert_contains('pg_lead_journey_contact_card($id, $user)', $contact, 'the card on the contact screen');
+	pg_assert_contains('pg_lead_journey_contact_card($id, $user, $contact_accounts)', $contact, 'the card on the contact screen');
 	pg_assert_contains('pg_lead_journey_contact_is_staff($contact_id)', $view, 'a contact with panel work shows no journey');
 	pg_assert_contains("lang('All')", $view, 'the filter segments');
 	pg_assert_contains("lang('Show earlier')", $view);
