@@ -28,6 +28,20 @@ if (!defined('PG_FUNCTIONS_DIR')) {
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/withdrawal_online.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_mail_address.php');
 
+/**
+ * pg_withdrawal_online_on() for the places here. Each prints prices as well,
+ * so the switch is read in one query with the sign they ask for
+ * (pg_money_sign_choice()) and costs a shop that has it off none of its own.
+ *
+ * @return bool
+ */
+function pg_withdrawal_links_on()
+{
+    pg_config_text_ahead(array('currency_sign', 'withdrawal_online'));
+
+    return pg_withdrawal_online_on();
+}
+
 /* ---------------------------------------------------------------------------
    The order's page
    --------------------------------------------------------------------------- */
@@ -46,7 +60,7 @@ function pg_withdrawal_order_url($order_id)
     $order_id = (int) $order_id;
 
     if (!isset($urls[$order_id])) {
-        $urls[$order_id] = (pg_withdrawal_online_on() && pg_withdrawal_order_state($order_id)['open']) ? pg_withdrawal_page_url($order_id) : '';
+        $urls[$order_id] = (pg_withdrawal_links_on() && pg_withdrawal_order_state($order_id)['open']) ? pg_withdrawal_page_url($order_id) : '';
     }
 
     return $urls[$order_id];
@@ -83,7 +97,7 @@ function pg_withdrawal_classic_block($order_id)
  */
 function pg_withdrawal_mail_url($order_id, $address, $copied)
 {
-    if (!pg_withdrawal_online_on() || !pg_withdrawal_order_state($order_id)['open']) {
+    if (!pg_withdrawal_links_on() || !pg_withdrawal_order_state($order_id)['open']) {
         return '';
     }
 
@@ -135,7 +149,7 @@ function pg_withdrawal_mail_line($url, $format)
  */
 function pg_withdrawal_receipt_url($order_id)
 {
-    if ((pg_order_receipt_audience() !== 'customer') || !pg_withdrawal_online_on()) {
+    if ((pg_order_receipt_audience() !== 'customer') || !pg_withdrawal_links_on()) {
         return '';
     }
 
@@ -271,7 +285,7 @@ function pg_withdrawal_exempt_products(array $ids)
 
     $ids = array_values(array_unique(array_filter(array_map('intval', $ids))));
 
-    if (!$ids || !pg_withdrawal_online_on()) {
+    if (!$ids || !pg_withdrawal_links_on()) {
         return array_fill_keys($ids, false);
     }
 
@@ -315,7 +329,7 @@ function pg_withdrawal_exempt_cart_note_html($order_id, $product_id)
 
     $order_id = (int) $order_id;
 
-    if (!isset($read[$order_id]) && pg_withdrawal_online_on()) {
+    if (!isset($read[$order_id]) && pg_withdrawal_links_on()) {
         $read[$order_id] = true;
         pg_withdrawal_exempt_products((array) db_values("SELECT DISTINCT product_id FROM order_items WHERE order_id = '" . $order_id . "'"));
     }

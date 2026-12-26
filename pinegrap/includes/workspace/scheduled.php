@@ -5108,8 +5108,9 @@ function ws_scheduled_do($viewer, $row, $action, $context = array())
 
             if ((string) ($action['withdrawal_url'] ?? '') !== '') {
                 require_once(PG_FUNCTIONS_DIR . '/includes/fn/withdrawal_links.php');
-                $body = pg_mail_body_ended($body, $format, ws_flow_mail_in_language($action, function () use ($action, $format) {
-                    return pg_withdrawal_mail_line($action['withdrawal_url'], $format);
+                $withdrawal_url = (string) $action['withdrawal_url'];
+                $body = pg_mail_body_ended($body, $format, ws_flow_mail_in_language($action, function () use ($withdrawal_url, $format) {
+                    return pg_withdrawal_mail_line($withdrawal_url, $format);
                 }));
             }
 

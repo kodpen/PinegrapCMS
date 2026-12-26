@@ -29,7 +29,7 @@ module: withdrawal_links
 - Not in lists of products or on Order Preview.
 
 ## What does it cost?
-- Off: no query more on any page (sandbox, 2026-12-26). The switch is read in one query with `currency_sign`, the tax note's setting or the return periods.
+- Off: no query more on any page (sandbox, 2026-12-26). The switch is read in one query with `currency_sign` (`pg_withdrawal_links_on()`).
 - On: 3 queries for a cart, the same for 1 and 100 lines; 1 on a product page; about 20 on an order page.
 
 ## What does the return form say of pieces withdrawn from?

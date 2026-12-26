@@ -48,6 +48,7 @@ class db
 function pg_schema_has($table, $column = '') { return true; }
 function pg_returns_ready() { return true; }
 function pg_config_text($name) { return ($name === 'withdrawal_online') ? db::$switch : ''; }
+function pg_config_text_ahead($names) {}
 function pg_return_shop_country() { return 'DE'; }
 function pg_legal_withdrawal_of_order($order_id, $today) { return ((int) $order_id === 21) ? array('deadline' => '2026-01-20', 'open' => false, 'estimated' => false) : null; }
 function pg_credit_points_lines_counted($order_id) { return array(); }
