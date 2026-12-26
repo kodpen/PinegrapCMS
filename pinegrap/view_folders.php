@@ -1032,6 +1032,7 @@ $explorer_lang = array(
 $explorer_tour_key = ($explorer_area == 'catalog') ? 'explorer_catalog.4' : 'explorer_files.5';
 
 // The site's own days, as the bin's cleanup applies them (30 when unset).
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/privacy_retention_overview.php');
 $explorer_bin_days = pg_recycle_days_applied(pg_schema_has('config', 'recycle_retention_days') ? db_value("SELECT recycle_retention_days FROM config") : 0);
 
 $explorer_tour = ($explorer_area == 'catalog')
