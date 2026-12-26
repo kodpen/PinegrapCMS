@@ -5,8 +5,9 @@
  * Workspace - Settings > Assistants and agents, "Changes without asking":
  * for each assistant two switches, a product's "on sale" and an offer's
  * status, that allow it for the whole site (standing_leave.php). Roles 0 to
- * 2 see and change them. A switch is on only while its permission holds;
- * one the reader may not make the change of is drawn and cannot be pressed.
+ * 2 see and change them. A permission that does not hold now is drawn on,
+ * with its reason; the switch of a change the reader may not make cannot be
+ * switched on.
  *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
