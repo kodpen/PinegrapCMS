@@ -35,6 +35,19 @@ function open_bookings_ads_moved(array $drawn, array $typed, array $moved, array
 	return pg_form_opened_names(pg_form_opened_text($drawn, pg_form_opened_field_kinds($drawn, $own)), $posted, $moved + $drawn, $own, $groups);
 }
 
+// What the editor of Edit Event posts for a text nobody touched, as seen in a browser.
+function test_open_bookings_ads_the_editors_own_spelling_is_no_change()
+{
+	$stored = '<p>Don\'t miss it &ccedil;</p><p><img src="/a.png" alt=""><b>x</b></p><p>1 < 2 and 3 > 2</p>';
+	$editor = "<p>Don&#39;t miss it \u{00E7}</p>\r\n\r\n<p><img alt=\"\" src=\"/a.png\" /><b>x</b></p>\r\n<p>1 &lt; 2 and 3 &gt; 2</p>\r\n";
+	$same = function ($posted) use ($stored) { return pg_form_opened_digest($stored, 'html') === pg_form_opened_digest($posted, 'html'); };
+
+	pg_assert_true($same($editor), 'line breaks, entities, closed tags and the order of attributes');
+	pg_assert_false($same(str_replace('miss', 'lose', $editor)), 'a word is a change');
+	pg_assert_false($same(str_replace('a.png', 'b.png', $editor)), 'so is another picture');
+	pg_assert_false($same(str_replace(array('<b>', '</b>'), array('<i>', '</i>'), $editor)), 'and another tag');
+}
+
 function open_bookings_ads_event(array $changes = array())
 {
 	$fields = array('name' => 'Concert', 'unpublish_days' => 0, 'full_description' => '<p>a</p>', 'notes' => '', 'no_remaining_spots_message' => '',

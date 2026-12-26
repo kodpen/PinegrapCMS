@@ -11,7 +11,7 @@ module: form_opened_values, assistant_panel
 
 ## What does a save leave alone?
 - Before #21728 the saves of Edit Event, Calendar, Event Location, Ad, Ad Region and Auto Dialog wrote every field as the form showed it. A name typed in an open form moved an event back to its old time and room, put an ad back into its old region and switched a pop-up on again.
-- Now a field nobody changed takes what is stored now, before the checks run (`pg_form_opened_keep_liveform()`): the room is checked for the time the event has, and an ad in a region out of the person's reach is refused.
+- Now a field nobody changed takes what is stored now, before the checks run (`pg_form_opened_post()`): the room is checked for the time the event has, and an ad in a region out of the person's reach is refused.
 - Written together, once one of them was changed: an event's all day, start and end; its repeat; its ticket kinds; the closing time; a region's autoplay and interval; when a pop-up opens; what it shows.
 - A calendar or a location made since the form was opened is not an unticked box: what is stored stays.
 - After a refused save the form starts from what it took, so a second change is kept as well.
@@ -22,10 +22,10 @@ module: form_opened_values, assistant_panel
 - An event that becomes all day while its form is open: the form takes the time first, then the switch makes it a day (`pgRecordOwn` in `edit_calendar_event.php`), else the next save refused the date.
 
 ## Which shared parts came with it?
-- A liveform's save: `pg_form_opened_fill()` when it is drawn, `pg_form_opened_field()` in the form, `pg_form_opened_keep_liveform()` before the checks. "Last Modified": `pg_record_saved_html()`.
+- "Last Modified": `pg_record_saved_html()`. A save that reads a liveform: `$_REQUEST = pg_form_opened_post($_POST, …) + array_diff_key($_REQUEST, $_POST);` before `add_fields_to_session()`; with `+ $_REQUEST` alone a switch turned off meanwhile came back on.
 
 ## Why is a rich text compared as 'html'?
-- The editor posts a text nobody touched with its own line breaks, entities and closed tags, so as plain text it always counted as changed. The kind 'html' reads those as the same. It only decides when the stored text moved meanwhile; else what was posted is written.
+- The editor posts a text nobody touched with its own line breaks, entities, closed tags and order of attributes (seen in the browser, 2026-12-26), so as plain text it always counted as changed. The kind 'html' reads those as the same. It only decides when the stored text moved meanwhile; else what was posted is written. A space alone taken out between two words counts as no change then.
 
 ## What does Edit Booking do?
 - Its save never writes the time, the staff member or the room: they belong to "Move or hand over". A form drawn before the booking last changed is refused as before, and what was typed in it is lost (`updated_at_was`, the field `updated_at` until #21728).
