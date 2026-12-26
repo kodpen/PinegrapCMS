@@ -118,7 +118,9 @@ function test_erp_profit_report_reads_a_zero_cost_move_as_unknown()
 {
 	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/erp/profit.php');
 
-	pg_assert_contains('if (!empty($moves[$key])) {', $source, 'a move counts only with a cost');
-	pg_assert_contains("!empty(\$moves['sale:' . (int) \$parent['id']])", $source, 'a return reads its sale the same way');
-	pg_assert_false(strpos($source, 'if (isset($moves[$key])) {') !== false, 'no isset() test left');
+	pg_assert_contains('if (isset($moves[$key])) {', $source, 'a line counts what its moves recorded');
+	pg_assert_contains("isset(\$moves['sale:' . (int) \$parent['id']])", $source, 'a return reads its sale the same way');
+	pg_assert_same(array(), erp_profit_move_costs(array(array('line_id' => 5, 'kind' => 'sale', 'cost_total' => '0', 'unit_cost' => '0'))), 'a move without a cost is left out');
+	pg_assert_same(array('sale:5' => 0), erp_profit_move_costs(array(array('line_id' => 5, 'kind' => 'sale', 'cost_total' => '0', 'unit_cost' => '0', 'unit_cost_fine' => '4000'))),
+		'a screw at 0.004 has one, though it comes to 0.00');
 }

@@ -75,8 +75,14 @@
         }
     }
 
+    // What the line stands under: the box, or the frame it shares with the
+    // currency's code (.form-adorn), where the line would push the two apart.
+    function frameOf(input) {
+        return (input.closest && input.closest('.form-adorn')) || input;
+    }
+
     function noteOf(input) {
-        var next = input.nextElementSibling;
+        var next = frameOf(input).nextElementSibling;
         return (next && next.hasAttribute('data-pg-price-told')) ? next : null;
     }
 
@@ -123,7 +129,8 @@
         note.id = (input.id || input.name.replace(/\W+/g, '_')) + '_read';
         note.setAttribute('data-pg-price-told', input.value);
         note.setAttribute('role', 'status');
-        input.parentNode.insertBefore(note, input.nextSibling);
+        var frame = frameOf(input);
+        frame.parentNode.insertBefore(note, frame.nextSibling);
         describe(input, note.id, true);
         // A live region is read out when its text changes, not when it comes
         // with it.

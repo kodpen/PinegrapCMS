@@ -156,3 +156,29 @@ function test_erp_price_box_words_and_doors()
 		pg_assert_contains('erp_price_box_scripts()', $source);
 	}
 }
+
+// A box in a frame with the currency's code: the line stands under the frame,
+// not between the figure and the code.
+function test_erp_price_box_line_stands_under_a_frame()
+{
+	$node = trim((string) shell_exec('command -v node 2>/dev/null'));
+
+	if ($node === '') {
+		return;
+	}
+
+	$script = 'var window = globalThis, heard = {}, document = { addEventListener: function (name, run) { heard[name] = run; }, createElement: element }; window.setTimeout = function (run) { run(); };'
+		. 'function element() { var had = {}; return { style: {}, setAttribute: function (n, v) { had[n] = String(v); }, getAttribute: function (n) { return n in had ? had[n] : null; }, hasAttribute: function (n) { return n in had; }, removeAttribute: function (n) { delete had[n]; } }; }'
+		. pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/pg_typed_amount.js') . "\n" . pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/pg_price_box.js')
+		. "\n" . 'var frame = element(), box = element(), under = 0; box.name = "costs[7]"; box.value = "1,085";'
+		. 'frame.nextElementSibling = null; frame.parentNode = { insertBefore: function (one) { under++; one.parentNode = this; frame.nextElementSibling = one; }, removeChild: function () { frame.nextElementSibling = null; } };'
+		. 'box.parentNode = frame; box.closest = function (what) { return what === ".form-adorn" ? frame : null; };'
+		. 'window.pgPriceBox.leave(box, { decimal: ".", thousands: ",", places: 4, told: "{var:1} or {var:2}" }); var line = frame.nextElementSibling.textContent;'
+		. 'box.value = "2"; window.pgPriceBox.settle(box); console.log(JSON.stringify([under, line, frame.nextElementSibling]));';
+	$file = (string) tempnam(sys_get_temp_dir(), 'pgbox');
+	file_put_contents($file, $script);
+	$answer = trim((string) shell_exec(escapeshellarg($node) . ' ' . escapeshellarg($file) . ' 2>&1'));
+	unlink($file);
+
+	pg_assert_same('[1,"1,085.00 or 1.085",null]', $answer);
+}

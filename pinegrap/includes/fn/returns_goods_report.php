@@ -30,6 +30,7 @@ if (!defined('PG_FUNCTIONS_DIR')) {
 
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_currency.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/returns_stock.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/stock_cost.php');
 
 /**
  * The figures of the goods that came back.
@@ -58,7 +59,7 @@ function pg_return_goods_figures($from, $costs, $where = '', $to = 0)
         . (($where !== '') ? ' AND (' . $where . ')' : '');
     $live = "(products.inventory = '1')" . pg_catalog_bin_live_sql('products') . ($sets ? " AND (products.bundle <> '1')" : '');
     $costs = $costs && erp_stock_ready();
-    $cost = $costs ? 'COALESCE(erp_product_costs.avg_cost, 0)' : '0';
+    $cost = $costs ? 'COALESCE(' . pg_stock_cost_sql('avg_cost', 'erp_product_costs') . ', 0)' : '0';
     $cost_join = $costs ? " LEFT JOIN erp_product_costs ON erp_product_costs.product_id = products.id" : '';
 
     // What is asked: never a product whose stock is not tracked, one that is
@@ -149,7 +150,7 @@ function pg_return_goods_not_back($from, $costs, $where = '', $to = 0)
     }
 
     $sets = pg_bundles_ready();
-    $cost = ($costs && erp_stock_ready()) ? 'COALESCE(erp_product_costs.avg_cost, 0)' : '0';
+    $cost = ($costs && erp_stock_ready()) ? 'COALESCE(' . pg_stock_cost_sql('avg_cost', 'erp_product_costs') . ', 0)' : '0';
     $join = ($cost !== '0') ? " LEFT JOIN erp_product_costs ON erp_product_costs.product_id = products.id" : '';
     $head = "SELECT order_returns.id AS return_id, order_returns.order_id, order_returns.refunded_at AS received_at, products.id AS product_id, ";
     $came = "
@@ -204,7 +205,7 @@ function pg_return_goods_not_back($from, $costs, $where = '', $to = 0)
  *               it came back in sets, counted by their parts), lines (what
  *               unfit, lost and uncosted add up, one entry a product of a
  *               return's line: return_id, order_id, received_at, product_id,
- *               units, cost of a unit, lost)
+ *               units, cost of a unit (pg_stock_cost_number()), lost)
  */
 function pg_return_goods_fold(array $sums, array $parts, array $moves, array $plain = array(), $step = 1)
 {
@@ -215,8 +216,8 @@ function pg_return_goods_fold(array $sums, array $parts, array $moves, array $pl
     }
 
     $lose = function (array $row, $units) use (&$figures, $step) {
-        $cost = (int) $row['cost'];
-        $lost = (int) pg_round_to_step((int) $units * $cost, $step);
+        $cost = pg_stock_cost_number($row['cost']);
+        $lost = (int) pg_round_to_step(pg_stock_cost_total($cost, $units), $step);
         $figures['unfit'] += (int) $units;
         $figures['lost'] += $lost;
         $figures['uncosted'] += ($cost > 0) ? 0 : (int) $units;

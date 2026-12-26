@@ -113,7 +113,7 @@ function erp_zero_price_refusal($lines, $currency, $direction)
 
         if ($direction === 'purchase') {
             foreach ($ids as $id) {
-                if ((int) (erp_stock_cost($id)['last_cost'] ?? 0) > 0) {
+                if ((float) erp_price_exact(erp_stock_cost($id), 'last_cost') > 0) {
                     $priced[] = (int) $id;
                 }
             }

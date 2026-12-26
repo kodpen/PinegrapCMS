@@ -193,10 +193,27 @@ function erp_list_export_stock(array $cells, array $row, $value, array $worth = 
         'value_closed' => array('money', $tracked ? $worth['closed'] : false),
     )) + array(
         'stock' => array('number', $tracked ? (int) ($row['inventory_quantity'] ?? 0) : false),
-        'avg_cost' => array('money', (int) ($row['avg_cost'] ?? 0)),
-        'last_cost' => array('money', (int) ($row['last_cost'] ?? 0)),
+        'avg_cost' => erp_list_export_cost($row, 'avg_cost'),
+        'last_cost' => erp_list_export_cost($row, 'last_cost'),
         'value' => array('money', $tracked ? (int) $value : false),
     ));
+}
+
+/**
+ * A unit cost for a file: money, or a plain number where it has more decimals
+ * than money keeps, those the screen shows (erp_stock_cost_shown()). Pure.
+ *
+ * @param array  $row
+ * @param string $column avg_cost or last_cost
+ *
+ * @return array
+ */
+function erp_list_export_cost(array $row, $column)
+{
+    $shown = erp_stock_cost_shown($row, $column);
+    $pair = erp_price_pair($shown);
+
+    return ($pair['fine'] === 0) ? array('money', (int) $pair['price']) : array('number', $shown);
 }
 
 /**

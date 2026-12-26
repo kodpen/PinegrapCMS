@@ -983,10 +983,10 @@
         row.dataset.erpSku = product.sku || '';
         row.dataset.erpStock = (product.stock === null || product.stock === undefined) ? '' : String(product.stock);
         row.dataset.erpDisabled = (product.enabled === false) ? '1' : '0';
-        row.dataset.erpLastCost = (product.cost && product.cost.last > 0)
+        row.dataset.erpLastCost = (product.cost && (product.cost.last_exact || product.cost.last > 0))
             ? (product.cost.last_text + (product.cost.last_date ? ' (' + product.cost.last_date + ')' : ''))
             : '';
-        row.dataset.erpAvgCost = (product.cost && product.cost.avg > 0) ? product.cost.avg_text : '';
+        row.dataset.erpAvgCost = (product.cost && (product.cost.avg_exact || product.cost.avg > 0)) ? product.cost.avg_text : '';
         row.dataset.erpZoneRate = (product.tax_rate_source === 'zone') ? '1' : '0';
     }
 
@@ -1042,8 +1042,9 @@
         // leaves the box to be typed and the hint names the price.
         var inBase = (currentCurrency() === baseCurrency);
         if (parts.price && unitPrice && isPurchase()) {
-            unitPrice.value = (product.cost && product.cost.last > 0 && inBase)
-                ? formatPrice(product.cost.last) : '';
+            // A cost finer than a hundredth comes as its exact text too.
+            var last = (inBase && product.cost) ? product.cost : {};
+            unitPrice.value = last.last_exact ? priceInput(last.last_exact) : ((last.last > 0) ? formatPrice(last.last) : '');
         } else if (parts.price && unitPrice) {
             unitPrice.value = inBase ? formatPrice(product.price) : '';
         }
