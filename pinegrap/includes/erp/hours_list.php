@@ -36,7 +36,7 @@ if (!defined('PG_ERP_ENTRY')) {
  * @param array $items   erp_invoice_items rows
  * @param int   $step    pg_currency_minor_step() of the invoice's currency
  * @return array error ('' | none | untied), hourly (every line is billed by
- *               the hour), rows (the entries by day, with rate and amount),
+ *               the hour), rows (the entries by day, with rate, an exact price, and amount),
  *               adjusted, adjusted_minutes, discount, amount, minutes
  */
 function erp_hours_list_rows($entries, $items, $step = 1)
@@ -53,10 +53,11 @@ function erp_hours_list_rows($entries, $items, $step = 1)
         }
 
         $key = $task_id . ':' . erp_source_line_person($item['source_line']);
-        $line = $lines[$key] ?? array('quantity' => 0, 'total' => 0, 'rate' => (int) $item['unit_price'], 'hourly' => true);
+        $rate = erp_price_exact($item, 'unit_price');
+        $line = $lines[$key] ?? array('quantity' => 0, 'total' => 0, 'rate' => $rate, 'hourly' => true);
         $line['quantity'] += (float) $item['quantity'];
         $line['total'] += (int) $item['line_total'];
-        $line['hourly'] = $line['hourly'] && ((string) $item['unit_code'] === 'HUR') && ($line['rate'] === (int) $item['unit_price']);
+        $line['hourly'] = $line['hourly'] && ((string) $item['unit_code'] === 'HUR') && ($line['rate'] === $rate);
         $lines[$key] = $line;
         $list['discount'] += (int) $item['discount_amount'];
     }
@@ -87,7 +88,7 @@ function erp_hours_list_rows($entries, $items, $step = 1)
         if (!$line['hourly']) {
             $list['hourly'] = false;
         } elseif (abs($hours - $line['quantity']) >= 0.00005) {
-            $amount = (int) pg_round_to_step(erp_line_total($line['rate'], $hours), $step);
+            $amount = (int) pg_round_to_step(erp_price_line_total($line['rate'], $hours), $step);
             $changed = (int) round($line['quantity'] * 60) - array_sum($minutes);
             $list['adjusted'] += $line['total'] - $amount;
             $list['adjusted_minutes'] += $changed;
@@ -220,7 +221,7 @@ function erp_hours_list_view($document, $list, $names, $invoice, $options)
             'person' => (string) ($names[(int) $row['user_id']] ?? ''),
             'work' => (trim((string) $row['note']) !== '') ? (string) $row['note'] : $label['list_title'],
             'time' => erp_hours_list_time($row['minutes']),
-            'rate' => $rates ? $money($row['rate']) : '',
+            'rate' => $rates ? erp_price_out($row['rate'], (string) $invoice['currency']) : '',
             'amount' => $rates ? $money($row['amount']) : '',
         );
     }
@@ -306,9 +307,12 @@ function erp_hours_list_entries($invoice_id)
  */
 function erp_hours_list_of($invoice)
 {
+    // The column is there once the site's update has run.
+    $fine = pg_schema_has('erp_invoice_items', 'unit_price_fine') ? ' unit_price_fine,' : '';
+
     return erp_hours_list_rows(
         erp_hours_list_entries($invoice['id']),
-        (array) db_items("SELECT source_line, quantity, unit_code, unit_price, line_total, discount_amount FROM erp_invoice_items WHERE invoice_id = '" . (int) $invoice['id'] . "' ORDER BY line_no, id"),
+        (array) db_items("SELECT source_line, quantity, unit_code, unit_price," . $fine . " line_total, discount_amount FROM erp_invoice_items WHERE invoice_id = '" . (int) $invoice['id'] . "' ORDER BY line_no, id"),
         pg_currency_minor_step((string) $invoice['currency'])
     );
 }
