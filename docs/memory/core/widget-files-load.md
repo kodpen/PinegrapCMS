@@ -11,7 +11,7 @@ module: widget_load, widget_helpers
 - A new widget kind: its file goes in the list, its branch in `_expand_system_widgets()` loads it.
 
 ## Which doors load them?
-- Every drawn page, a job's, an e-mail's and the search index's too, goes through `get_page_content.php` to `_expand_system_widgets()` (`includes/fn/designer.php`): each kind's branch loads its family, so nothing outside a visit needs a load of its own to draw.
+- Every drawn page, a job's, an e-mail's and the search index's too, goes through `get_page_content.php` to `_expand_system_widgets()` (`includes/fn/designer.php`): each kind's branch loads its family, so nothing outside a visit needs a load of its own to draw. Drawn this way: `membership_job.php`, `recurring_payment_job.php`, `update_search_index.php`, `seo_structure.php`, the mails of `mail.php`, `form_mails.php`, `order_completion.php` and `campaign_present_text.php`.
 - What asks a family without drawing loads it itself: the designer's screens, privacy settings, the accessibility screen, the file usage search, the search index, the form endpoints.
 - `get_file.php` does not load `functions.php`. Its sign-in redirect (`includes/file_sign_in.php`) names each module it needs, `widget_load` and `widget_helpers` included. Symptom when one is missing: a signed-out visitor who opens a private file gets a fatal error. Tests: `file_designed_sign_in_test.php`, `file_access_ended_test.php`.
 
@@ -31,10 +31,10 @@ Measured 2026-12-26 on a sandbox, peak MB of one request without opcache; "out" 
 | Site API, one page read | 148.3 | 144.4 | 140.9 | 137.5 |
 
 - A page with a widget gains nothing. `get_page.php` asks `pg_sw_record_view_seen()` after every page: with the core out it has to be in the helpers.
-- Outside the core about 70 places ask `function_exists()` for a core function, some to decide a right: each loads the file before the core leaves.
+- Outside the core about 70 places ask `function_exists()` for a core function: each loads the file before the core leaves.
 
 ## How is it proved?
 - `tests/functions_manifest_load_test.php` reads `pg_widget_load('<word>')` as a load of that family; a family put together at run time counts as no load.
 - `tests/widget_load_test.php` draws every kind of the family on one page, and a page without any, in a request that loads what `functions.php` does.
 
-Related: docs/memory/core/functions-manifest-load.md, docs/memory/core/picture-files-load.md, docs/memory/platform/request-memory-limit.md
+Related: docs/memory/core/widget-families-left.md, docs/memory/core/functions-manifest-load.md, docs/memory/core/picture-files-load.md, docs/memory/platform/request-memory-limit.md

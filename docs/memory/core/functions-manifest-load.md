@@ -36,7 +36,7 @@ Measured 2026-12-26 on PHP 8.6 at CI's path: the lines of a row removed from `fu
 | `pick_waves.php` | 0.4 | 8 | 6 |
 | `variant_set_whole.php` | 0.4 | 17 | 7 |
 
-- The widgets (48 files) leave family by family (`widget-files-load.md`); the 37 left are 10.6 MB of a visitor's page on PHP 7.1, 12.2 on 8.6. 136 of its places are design template files, one load where templates are read; a page that draws a widget loads its files back.
+- The widgets (48 files) leave family by family (`widget-files-load.md`, `widget-families-left.md`); the 37 left are 10.6 MB of a visitor's page on PHP 7.1, 12.2 on 8.6. 136 of its places are design template files, one load where templates are read; a page that draws a widget loads its files back.
 - `update.php`: with `pg_curl_run()`, `pg_curl_tls_hint()` and `pg_ca_bundle_effective()` in a file of their own 25 places are left.
 - A module's own line in `measure_load.php` can mislead: `order_list.php` reads 2.7 MB there and saves 0.3, as a table of PHP grows while it loads. Remove the line and measure.
 
