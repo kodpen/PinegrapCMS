@@ -158,12 +158,12 @@ function functions_manifest_load_test_pairs($missing)
 }
 
 // The reader on a product of a few files: array(path => code after <?php).
-function functions_manifest_load_test_product($files, $apart)
+function functions_manifest_load_test_product($files, $apart, $strict = false)
 {
 	$kept = $GLOBALS['file_loads'] ?? null;
 	$folder = sys_get_temp_dir() . '/pg_manifest_' . uniqid('', true);
 	mkdir($folder);
-	$GLOBALS['file_loads'] = array('files' => array_keys($files), 'read' => array());
+	$GLOBALS['file_loads'] = array('files' => array_keys($files), 'read' => array(), 'strict' => $strict);
 
 	foreach ($files as $file => $code) {
 		$path = $folder . '/' . str_replace('/', '-', $file);
@@ -205,7 +205,9 @@ function test_a_module_taken_out_is_loaded_on_every_way_to_it()
 
 	pg_assert_same(array(), array_keys(array_intersect_key($out, file_loads_reach('functions.php'))), 'functions.php loads none of them, nor does a file it loads');
 
+	file_loads_strict(true);
 	list($seen, $missing) = file_loads_missing($out);
+	file_loads_strict(false);
 
 	pg_assert_true($seen > 50, 'the callers are found: ' . $seen);
 	pg_assert_same(array(), functions_manifest_load_test_pairs($missing), 'add require_once(PG_FUNCTIONS_DIR . \'/includes/fn/<module>\') before the line that names it, outside the branches it does not stand in');
@@ -274,6 +276,31 @@ function test_every_way_of_naming_a_module_is_seen()
 			pg_assert_same($says, $product('', $code('if ($GLOBALS["other"]) { ' . $load . ' } ')), $name . 'loaded in another branch');
 		}
 	}
+}
+
+// What a called function loads is there for the lines after it, unless it may
+// have returned before that: only the strict reading asks.
+function test_a_load_after_a_return_is_not_there_for_the_caller()
+{
+	$product = function ($loader, $strict) {
+		$files = array(
+			'init.php' => 'require_once(PG_FUNCTIONS_DIR . "/functions.php");',
+			'functions.php' => 'function pg_kept_work() { pg_kept_told(); pg_apart_door(); } ' . $loader,
+			'includes/fn/pg_apart.php' => 'function pg_apart_door() {}',
+			'pg_screen.php' => 'include("init.php"); pg_kept_work();',
+		);
+
+		return functions_manifest_load_test_product($files, 'includes/fn/pg_apart.php', $strict);
+	};
+	$load = 'require_once(PG_FUNCTIONS_DIR . "/includes/fn/pg_apart.php"); }';
+	$says = array('functions.php pg_kept_work() names pg_apart_door of pg_apart.php');
+	$returns = 'function pg_kept_told() { if ($GLOBALS["other"]) { return; } ' . $load;
+
+	pg_assert_same(array(), $product($returns, false), 'the plain reading counts it');
+	pg_assert_same($says, $product($returns, true), 'the strict one does not');
+	pg_assert_same(array(), $product('function pg_kept_told() { ' . $load, true), 'a load at once');
+	pg_assert_same(array(), $product('function pg_kept_told() { $one = function () { return 1; }; ' . $load, true), 'what an inner function returns');
+	pg_assert_same(array(), $product('function pg_kept_told() { static $ran = false; if ($ran) { return; } $ran = true; ' . $load, true), 'a loader that ran before');
 }
 
 // A driver is loaded by the name in a list, with nothing of the module beside

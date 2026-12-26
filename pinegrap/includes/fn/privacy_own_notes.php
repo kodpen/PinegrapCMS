@@ -162,7 +162,7 @@ function _pg_privacy_own_note_folders($folder_id)
 /**
  * Deletes the files of a note's folders that nothing else uses, then
  * the folders left empty. A file in use stays where it is, open to an
- * administrator alone.
+ * administrator alone, and its folder loses the note's title.
  *
  * @param array<int,int> $folder_ids the deepest last
  */
@@ -206,8 +206,23 @@ function _pg_privacy_own_note_files_delete(array $folder_ids)
             db("DELETE FROM aclfolder WHERE aclfolder_folder = '" . $id . "'");
             db("DELETE FROM folder WHERE folder_id = '" . $id . "'");
             pg_recycle_forget('folder', $id);
+        } else {
+            // The folder carries the note's title as its name.
+            db("UPDATE folder SET folder_name = '" . e(pg_privacy_own_note_folder_name($id)) . "' WHERE folder_id = '" . $id . "'");
         }
     }
+}
+
+/**
+ * The name of a deleted note's folder that stays because a file in it is in
+ * use: it says nothing of the note, and its number tells it from another.
+ *
+ * @param int $folder_id
+ * @return string
+ */
+function pg_privacy_own_note_folder_name($folder_id)
+{
+    return lang('Files of a deleted note') . ' (' . (int) $folder_id . ')';
 }
 
 /**

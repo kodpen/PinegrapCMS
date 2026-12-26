@@ -175,11 +175,31 @@
         }
     }
 
+    // What the person set beside the button (change_choices.php), or null
+    // while a tick the change needs is not set.
+    function chosen(place) {
+        var missing = place ? place.querySelector('[data-ws-choice][required]:not(:checked)') : null;
+
+        if (missing) {
+            missing.reportValidity();
+            return null;
+        }
+
+        return Array.prototype.map.call(place ? place.querySelectorAll('[data-ws-choice]:checked') : [], function (box) {
+            return box.getAttribute('data-ws-choice');
+        });
+    }
+
     function decide(button, action) {
         var shown = diff;
+        var choices = (action === 'ws_ai_change_apply') ? chosen(shown.node) : [];
+
+        if (!choices) {
+            return;
+        }
 
         button.disabled = true;
-        shown.h.api(action, { change_id: shown.change }).then(function (answer) {
+        shown.h.api(action, (action === 'ws_ai_change_apply') ? { change_id: shown.change, choices: choices } : { change_id: shown.change }).then(function (answer) {
             bookingsSaid(shown.h, answer);
         }).catch(function (error) {
             shown.h.fail(error);
@@ -324,11 +344,19 @@
             } else if (what === 'diff') {
                 openDiff(message, view, h, changeId);
             } else if (what === 'apply') {
-                send([button], view, h, 'ws_ai_change_apply', { change_id: changeId }, function (answer) { bookingsSaid(h, answer); });
+                var choices = chosen(button.closest('.ws-assist-row'));
+
+                if (choices) {
+                    send([button], view, h, 'ws_ai_change_apply', { change_id: changeId, choices: choices }, function (answer) { bookingsSaid(h, answer); });
+                }
             } else if (what === 'dismiss') {
                 send([button], view, h, 'ws_ai_change_dismiss', { change_id: changeId });
             } else if (what === 'apply-all') {
-                h.ask(h.t('assist_apply_ask', button.getAttribute('data-count')), h.t('assist_apply_all')).then(function (yes) {
+                // "Approve all" carries no choice: one that is set is said to stay behind.
+                var set = wrap.querySelector('[data-ws-choice]:checked');
+                var left = set ? ' ' + set.getAttribute('data-alone') : '';
+
+                h.ask(h.t('assist_apply_ask', button.getAttribute('data-count')) + left, h.t('assist_apply_all')).then(function (yes) {
                     if (yes) {
                         send(all(), view, h, 'ws_assist_decide_all', { job_id: card.job_id, decision: 'apply' }, function (answer) {
                             // An approval that waits for the other deciders wrote nothing yet.

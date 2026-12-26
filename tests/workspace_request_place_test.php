@@ -270,7 +270,9 @@ function ws_task_delegation_context($asker, $row) { $task = ws_task($row['task_i
 function ws_task_run_may_read($is_agent, $problem, $in_channel, $allowed) { return true; }
 function ws_claude_channel_allowed($channel) { return true; }
 function ws_assistant_is_agent($agent) { return false; }
-function ws_ai_task_present($asker, $task) { return $task + array('number' => '', 'description' => '', 'status' => '', 'priority' => '', 'start_date' => null, 'due_date' => null, 'assignees' => array(), 'notes' => array()); }
+function ws_ai_task_words($asker, $task, $refs = null) { return $task + array('number' => '', 'description' => '', 'status' => '', 'priority' => '', 'start_date' => null, 'due_date' => null, 'assignees' => array(), 'notes' => array()); }
+function ws_delegation_ready() { return false; }
+function ws_agents_ready() { return false; }
 $pdo->exec("CREATE TABLE user (id INT, role INT, member INT, off INT DEFAULT 0);
 INSERT INTO user VALUES (1, 3, 1, 0), (2, 3, 1, 0), (3, 0, 1, 0), (4, 1, 1, 0), (8, 3, 0, 0), (9, 3, 1, 1);
 ALTER TABLE user ADD COLUMN user_id INT;
@@ -286,7 +288,7 @@ CREATE TABLE ws_notes (id INT, user_id INT, title TEXT, body TEXT, owner_channel
 INSERT INTO ws_notes VALUES (20, 2, 'Costs', 'Twelve a month', 0, 0), (21, 2, 'Rota', 'Two on Monday', 0, 0), (22, 2, 'Minutes', 'All agreed', 10, 0);
 CREATE TABLE ws_note_shares (id INTEGER PRIMARY KEY, note_id INT, user_id INT DEFAULT 0, channel_id INT DEFAULT 0, can_edit INT DEFAULT 1);
 INSERT INTO ws_note_shares (note_id, user_id, channel_id) VALUES (20, 1, 0), (21, 0, 10);
-CREATE TABLE ws_tasks (id INT, title TEXT, creator_id INT, channel_id INT, department_id INT DEFAULT 0, deleted_at INT DEFAULT 0);
+CREATE TABLE ws_tasks (id INT, title TEXT, description TEXT DEFAULT '', creator_id INT, channel_id INT, department_id INT DEFAULT 0, deleted_at INT DEFAULT 0);
 INSERT INTO ws_tasks (id, title, creator_id, channel_id) VALUES (30, 'Paint the door', 2, 10);
 CREATE TABLE ws_task_assignees (task_id INT, user_id INT, assigned_at INT DEFAULT 0);
 CREATE TABLE page (page_id INT, page_name TEXT, page_folder INT);

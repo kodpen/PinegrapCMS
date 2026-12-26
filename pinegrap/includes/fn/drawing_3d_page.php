@@ -26,6 +26,8 @@ require_once(PG_FUNCTIONS_DIR . '/includes/fn/drawing_3d.php');
 /** How old the kept answer may be, in seconds, before the open page asks anew. */
 define('PG_DRAWING_3D_PAGE_AGE', 600);
 
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/drawing_3d_share.php');
+
 /**
  * Whether a person may see the row and its page, ask anew and turn the
  * switch: whoever connections.php lets in, a manager or above. The Workspace
@@ -90,16 +92,17 @@ function pg_drawing_3d_page_view(array $state, array $site, $now)
  * (pg_ai_quota_view()): a day that has ended counts 0. A number the address
  * said is used up reads full, whatever was counted when it was last asked.
  * The site's own share stands beside the licence's where the address told
- * one. Pure but for lang().
+ * one, and what applications have drawn of theirs once they have drawn any. Pure but for lang().
  *
  * @param array $state pg_drawing_3d_state()
  * @param int   $now
+ * @param int   $share pg_drawing_3d_share()
  * @return array rows (label, used, most, percent, tone, by: whose number is
- *               used up, pg_drawing_3d_used_by(), and site: null or used,
- *               most and tone of the site's share) and resets_at (0 when not
- *               known)
+ *               used up, pg_drawing_3d_used_by(), site: null or used,
+ *               most and tone of the site's share, and applications: null or
+ *               used and most) and resets_at (0 when not known)
  */
-function pg_drawing_3d_page_today(array $state, $now)
+function pg_drawing_3d_page_today(array $state, $now, $share = PG_DRAWING_3D_SHARE)
 {
     $labels = array('draft' => lang('Drafts'), 'final' => lang('Drawings'), 'long' => lang('Turning objects and loops'));
     $today = array('rows' => array(), 'resets_at' => 0);
@@ -119,8 +122,12 @@ function pg_drawing_3d_page_today(array $state, $now)
         $view = $read($count['used'], $count['most'], $by === 'licence');
         $site = isset($count['site_most']) ? $read($count['site_used'], $count['site_most'], $by === 'site') : null;
 
+        $drawn = pg_drawing_3d_share_used($state, $now)[$group];
+        $may = pg_drawing_3d_share_most($state, $group, $share);
+
         $today['rows'][$group] = array('label' => $label, 'used' => $view['used'], 'most' => $count['most'], 'percent' => $view['percent'], 'tone' => $view['tone'], 'by' => $by,
-            'site' => ($site === null) ? null : array('used' => $site['used'], 'most' => $count['site_most'], 'tone' => $site['tone']));
+            'site' => ($site === null) ? null : array('used' => $site['used'], 'most' => $count['site_most'], 'tone' => $site['tone']),
+            'applications' => (($drawn > 0) && ($may !== null)) ? array('used' => $drawn, 'most' => $may) : null);
         $today['resets_at'] = $view['resets_at'];
     }
 
@@ -209,7 +216,7 @@ function pg_drawing_3d_page_status_html(array $facts)
  */
 function pg_drawing_3d_page_today_html(array $facts)
 {
-    $today = pg_drawing_3d_page_today($facts['state'], time());
+    $today = pg_drawing_3d_page_today($facts['state'], time(), pg_drawing_3d_share());
 
     if (!in_array($facts['view']['is'], array('on', 'away'), true) || !$today['rows']) {
         return '';
@@ -226,6 +233,12 @@ function pg_drawing_3d_page_today_html(array $facts)
             $share = h(lang(array('string' => 'This site\'s share: {var:1} of {var:2}', 'vars' => array(pg_ai_quota_number($row['site']['used']), pg_ai_quota_number($row['site']['most'])))));
             $below .= '
 					<span class="pg-text-meta pg-tabular d-block mt-2">' . (($row['site']['tone'] === 'success') ? $share : '<strong class="fg-' . $row['site']['tone'] . '">' . $share . '</strong>') . '</span>';
+        }
+
+        if ($row['applications'] !== null) {
+            $drawn = h(lang(array('string' => 'Applications: {var:1} of {var:2}', 'vars' => array(pg_ai_quota_number($row['applications']['used']), pg_ai_quota_number($row['applications']['most'])))));
+            $below .= '
+					<span class="pg-text-meta pg-tabular d-block mt-1">' . (($row['applications']['used'] < $row['applications']['most']) ? $drawn : '<strong class="fg-warning">' . $drawn . '</strong>') . '</span>';
         }
 
         if ($row['by'] !== '') {
@@ -256,6 +269,40 @@ function pg_drawing_3d_page_today_html(array $facts)
 			<div class="pg-card-inner connections-list">' . $rows . '
 			</div>
 			<p class="pg-text-meta mt-3 mb-0">' . h($again . lang('Shared by every site of this licence.')) . '</p>
+		</section>';
+}
+
+/**
+ * The card under "Today" with the applications' share of the day. It stands
+ * outside what the page's script puts in place, which would take back a
+ * figure being typed.
+ *
+ * @param array $facts pg_drawing_3d_page_facts()
+ * @param int   $share pg_drawing_3d_share()
+ * @return string HTML, '' while 3D drawings are not on
+ */
+function pg_drawing_3d_page_share_html(array $facts, $share)
+{
+    if (!in_array($facts['view']['is'], array('on', 'away'), true)) {
+        return '';
+    }
+
+    return '
+		<section class="pg-card p-5 mb-6" aria-labelledby="drawing3d-share-title">
+			<h2 class="pg-title-section mb-4" id="drawing3d-share-title">' . h(lang('Applications')) . '</h2>
+			<form method="post" action="connections.php" class="connections-app-form disable_shortcut">
+				' . get_token_field() . '
+				<input type="hidden" name="connections_action" value="drawing_3d_share">
+				<input type="hidden" name="connections_return" value="drawing_3d">
+				<div>
+					<label class="pg-field-label" for="drawing3d_share">' . h(lang('Share of the day\'s 3D drawings for applications (%)')) . '</label>
+					<input type="number" class="pg-input" id="drawing3d_share" name="share" value="' . (int) $share . '" min="0" max="100" step="1" required inputmode="numeric" aria-describedby="drawing3d_share_help">
+					<div class="pg-field-help" id="drawing3d_share_help">' . h(lang('The most that all applications connected over the API or MCP may draw in a day, together. People and the assistants still draw after it. 0: applications draw nothing.')) . '</div>
+				</div>
+				<div>
+					<button type="submit" class="pg-button pg-button-sm pg-button-fill">' . h(lang('Save')) . '</button>
+				</div>
+			</form>
 		</section>';
 }
 
@@ -377,7 +424,7 @@ function pg_drawing_3d_page(array $page, array $places)
 			<div id="drawing3d-status" aria-live="polite">' . pg_drawing_3d_page_status_html($facts) . '</div>'
         . ($asks ? pg_drawing_3d_page_script($facts['state']['asked'] <= (time() - PG_DRAWING_3D_PAGE_AGE)) : '');
     $page['details'] = '
-		<div id="drawing3d-today">' . pg_drawing_3d_page_today_html($facts) . '</div>';
+		<div id="drawing3d-today">' . pg_drawing_3d_page_today_html($facts) . '</div>' . pg_drawing_3d_page_share_html($facts, pg_drawing_3d_share());
 
     if (!$facts['site']['demo']) {
         $page['uses'] .= '

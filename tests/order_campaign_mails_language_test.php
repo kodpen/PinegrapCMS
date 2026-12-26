@@ -245,7 +245,7 @@ function test_order_campaign_mails_language_places()
 	pg_assert_contains("pg_auto_campaign_order_language((int) (\$row['order_id'] ?? 0))", pg_test_function_source('pg_campaign_present_language'), 'a waiting campaign keeps the order\'s language');
 	pg_assert_contains('pg_review_request_links($targets, $detail_page)', pg_test_function_source('pg_campaign_present_action_data'), 'its review links too');
 
-	pg_assert_contains("'fields'        => function () use (", pg_test_function_source('pg_shipment_delivered'), 'delivered');
+	pg_assert_contains("'fields'        => function () use (", pg_test_function_source('pg_shipment_delivered_announce'), 'delivered');
 	pg_assert_contains("'fields'        => function () use (", pg_test_function_source('pg_review_request_start'), 'review request');
 	pg_assert_contains('$fields = function () use ($order, $shipped_ids, $order_new_numbers) {', (string) file_get_contents(PG_FUNCTIONS_DIR . '/update_order.php'), 'shipped');
 }

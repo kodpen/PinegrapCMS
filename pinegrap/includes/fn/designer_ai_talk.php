@@ -306,15 +306,17 @@ function pg_design_ai_tab_card($card)
 }
 
 /**
- * The cards of what a request of the tab proposes beside the page: records,
- * tasks, flows and the feedback drafted, with their "Apply all" row. The
+ * The cards of what a request of the tab proposes and makes beside the page:
+ * records, tasks, flows and the feedback drafted, with their "Apply all" row,
+ * then a canvas, a video, a document and a live page (ws_ai_studio_made()). The
  * page's own proposals are the request's card and are left out. Only for the
  * person who asked: the talk is theirs alone.
  *
  * @param array      $row       ws_ai_requests
  * @param int        $viewer_id
  * @param array|null $line      its answer's line when it was read already
- * @return array|null id (the answer's line), cards, bulk, feedback
+ * @return array|null id (the answer's line), cards, bulk, feedback, and what
+ *                    was made: designs, pages, videos, documents, drawing, lines
  */
 function pg_design_ai_tab_records($row, $viewer_id, $line = null)
 {
@@ -340,8 +342,11 @@ function pg_design_ai_tab_records($row, $viewer_id, $line = null)
         return pg_design_ai_talk_proposal_of($card['id'] ?? '') <= 0;
     }));
 
-    return ($cards || !empty($line['feedback']))
-        ? array('id' => $answer, 'cards' => $cards, 'bulk' => $line['bulk'] ?? null, 'feedback' => $line['feedback'] ?? null)
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_tool_files.php');
+    $made = ws_ai_studio_made($row, $line, ws_talk_pieces_read((int) $viewer_id), ws_talk_work_file((int) $row['id']), time());
+
+    return ($cards || !empty($line['feedback']) || $made)
+        ? array('id' => $answer, 'cards' => $cards, 'bulk' => $line['bulk'] ?? null, 'feedback' => $line['feedback'] ?? null) + (array) $made
         : null;
 }
 
@@ -376,12 +381,16 @@ function pg_design_ai_tab_card_words()
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/assistant_panel.php');
 
     return array_intersect_key(pg_assistant_panel_words(), array_flip(array('apply', 'compare', 'dismiss', 'undo', 'apply_all', 'apply_ask', 'dismiss_all', 'bulk_title', 'bulk_does', 'bulk_dismiss', 'card_open', 'cancel',
-        'more_one', 'more', 'rows_all', 'rows_fewer', 'take_out', 'apply_row', 'compare_title', 'field_name', 'before', 'after', 'nothing', 'close', 'rows_title', 'failed')));
+        'more_one', 'more', 'rows_all', 'rows_fewer', 'take_out', 'apply_row', 'compare_title', 'field_name', 'before', 'after', 'nothing', 'close', 'rows_title', 'failed',
+        // What was made: a canvas, a video, a document, a live page.
+        'open', 'send_channel', 'send', 'draw_again', 'draw_again_video_text', 'drawing', 'download', 'download_pdf', 'download_busy', 'download_done', 'download_failed',
+        'page', 'page_open', 'save_note', 'doc_title', 'doc_channel', 'doc_note_line', 'doc_send_line', 'doc_saved', 'doc_sent', 'doc_open_note', 'doc_no_channel')));
 }
 
 /**
- * The pieces an answer made that the tab does not draw: its pictures,
- * videos, documents, designs and link buttons, counted by kind. Pure.
+ * The pieces an answer made that a line asked elsewhere only names: its
+ * pictures, videos, documents, designs, live pages and link buttons, counted
+ * by kind. Pure.
  *
  * @param array $line pg_design_ai_tab_extras()' line
  * @return array kind => count
@@ -390,7 +399,7 @@ function pg_design_ai_tab_piece_counts($line)
 {
     $counts = array();
 
-    foreach (array('pictures', 'videos', 'documents', 'designs', 'links') as $kind) {
+    foreach (array('pictures', 'videos', 'documents', 'designs', 'pages', 'links') as $kind) {
         $counts[$kind] = count((array) ($line[$kind] ?? array()));
     }
 
@@ -401,14 +410,14 @@ function pg_design_ai_tab_piece_counts($line)
  * The words naming an answer's pieces the tab does not draw ("2 pictures
  * · 1 link"); '' with none. Pure.
  *
- * @param array $counts kind => count (pictures, videos, documents, designs, links)
+ * @param array $counts kind => count (pictures, videos, documents, designs, pages, links)
  * @return string
  */
 function pg_design_ai_tab_pieces_text($counts)
 {
     $n = array();
 
-    foreach (array('pictures', 'videos', 'documents', 'designs', 'links') as $kind) {
+    foreach (array('pictures', 'videos', 'documents', 'designs', 'pages', 'links') as $kind) {
         $n[$kind] = max(0, (int) ($counts[$kind] ?? 0));
     }
 
@@ -418,6 +427,7 @@ function pg_design_ai_tab_pieces_text($counts)
         'videos'    => ($n['videos'] === 1) ? lang('1 video') : lang(array('string' => '{var:1} videos', 'vars' => (string) $n['videos'])),
         'documents' => ($n['documents'] === 1) ? lang('1 document') : lang(array('string' => '{var:1} documents', 'vars' => (string) $n['documents'])),
         'designs'   => ($n['designs'] === 1) ? lang('1 design') : lang(array('string' => '{var:1} designs', 'vars' => (string) $n['designs'])),
+        'pages'     => ($n['pages'] === 1) ? lang('1 live page') : lang(array('string' => '{var:1} live pages', 'vars' => (string) $n['pages'])),
         'links'     => ($n['links'] === 1) ? lang('1 link') : lang(array('string' => '{var:1} links', 'vars' => (string) $n['links'])),
     );
     $out = array();
@@ -448,12 +458,16 @@ function pg_design_ai_tab_page($viewer, $talk, $page_id, $before = 0, $past = fa
 {
     $channel_id = (int) $talk['id'];
     $floor = ws_channel_floor($channel_id);
-    $rows = (array) db_items("SELECT id, sender_kind, sender_id, body, file_name, asked_place, created_at FROM ws_messages
+    $rows = (array) db_items("SELECT id, sender_kind, sender_id, body, file_name, parent_id, asked_place, created_at FROM ws_messages
         WHERE channel_id = '" . $channel_id . "' AND deleted_at = 0 AND id " . ($past ? '<=' : '>') . " '" . $floor . "'"
         . (((int) $before > 0) ? " AND id < '" . (int) $before . "'" : '') . "
         ORDER BY id DESC LIMIT " . (PG_DESIGN_AI_TAB_LINES + 1));
     $more = (count($rows) > PG_DESIGN_AI_TAB_LINES);
-    $rows = array_reverse(array_slice($rows, 0, PG_DESIGN_AI_TAB_LINES));
+    // A canvas or a live page an answer made has a line of its own, which no
+    // view of the talk draws: its card stands under the answer.
+    $rows = array_values(array_filter(array_reverse(array_slice($rows, 0, PG_DESIGN_AI_TAB_LINES)), function ($row) {
+        return !ws_talk_design_line(array('parent_id' => (int) $row['parent_id'], 'sender_kind' => (string) $row['sender_kind'], 'file' => array('name' => (string) $row['file_name'])));
+    }));
 
     $questions = array();
 

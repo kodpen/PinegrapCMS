@@ -13,6 +13,7 @@ description: What functions.php must load and what a caller loads itself: the te
 
 ## What does the test say?
 - A module never in the list or taken out: a call, constant, class, a callback's name in a string or a `function_exists()` that has no load before it. A guard that finds nothing leaves its check out without an error, so it counts as a use. Take the guard out and load the file.
+- For a module taken out, a called function that may return before its load leaves nothing loaded (`file_loads_strict()`); for the others it still counts as loading.
 - For a module taken out the load has to stand on the same way; for the others a load in any branch before the line is enough.
 - `functions_manifest_load_test_known()` holds the places read and found right, with the reason. A line there that is loaded now fails too: take it off.
 - A driver loaded by a name put together (`includes/erp/edoc/parasut.php`) counts as having nothing but its own loads.

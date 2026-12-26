@@ -298,6 +298,14 @@ function ws_talk_design_cards($files)
             $card = ws_talk_design_card((array) $design, $names[$id] ?? '', $docs[$id][0] ?? null, $docs[$id][1] ?? 0, $base, PATH);
 
             if ($card) {
+                // What the assistant's own look left open.
+                $card['left'] = '';
+
+                if (!empty($file['looks'])) {
+                    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_look_rounds.php');
+                    $card['left'] = ws_look_left($file['looks'], 'canvas:' . $id, $docs[$id][1]);
+                }
+
                 $out[(int) $answer_id][] = $card;
             }
         }

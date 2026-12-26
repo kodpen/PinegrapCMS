@@ -59,6 +59,9 @@ define('WS_GUEST_COOKIE', 'pg_ws_guest');
 /** How long a session from a one-time link lasts without being used, in seconds. */
 define('WS_GUEST_IDLE', 30 * 86400);
 
+/** How long an ended guest session is kept, then the job deletes it. */
+define('WS_GUEST_SESSION_KEEP', 30 * 86400);
+
 /** The longest a timed link can be made for, in seconds. */
 define('WS_GUEST_LONGEST', 90 * 86400);
 
@@ -1126,6 +1129,36 @@ function ws_guest_cookie($secret, $expires = 0)
 function ws_guest_cookie_renewed($session, $now)
 {
     return ((int) ($session['expires_at'] ?? 0) === 0) && ((int) ($session['last_seen_at'] ?? 0) < ((int) $now - 60));
+}
+
+/**
+ * Which guest sessions are deleted now: ended WS_GUEST_SESSION_KEEP ago, by
+ * hand, by their link's end or, without one, by not being used for
+ * WS_GUEST_IDLE. Pure.
+ *
+ * @param int $now
+ * @return string  SQL condition on ws_guest_sessions
+ */
+function ws_guest_sessions_past_sql($now)
+{
+    $before = (int) $now - WS_GUEST_SESSION_KEEP;
+
+    return "((ended_at > 0 AND ended_at < '" . $before . "') OR (expires_at > 0 AND expires_at < '" . $before . "')
+        OR (expires_at = 0 AND last_seen_at < '" . ($before - WS_GUEST_IDLE) . "'))";
+}
+
+/**
+ * Deletes the guest sessions past their time (the Workspace recurring job).
+ * The Workspace switched off keeps none of them longer.
+ *
+ * @param int $limit
+ * @return void
+ */
+function ws_guest_sessions_sweep($limit = 2000)
+{
+    if (ws_guests_ready()) {
+        db("DELETE FROM ws_guest_sessions WHERE " . ws_guest_sessions_past_sql(time()) . " LIMIT " . (int) $limit);
+    }
 }
 
 /**
