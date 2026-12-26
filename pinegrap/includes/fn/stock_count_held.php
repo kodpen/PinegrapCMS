@@ -36,7 +36,9 @@ require_once(PG_FUNCTIONS_DIR . '/includes/fn/units_to_send.php');
  *                           order_items
  * @param array $sql         ready: pg_pick_payment_ready_sql(); active:
  *                           pg_order_item_active_sql(); left:
- *                           pg_shipment_left_shop_sql('parcel')
+ *                           pg_shipment_left_shop_sql('parcel'); columns and
+ *                           where: more of either on orders and order_items,
+ *                           each begun with its comma or AND
  * @param bool  $line_taken  order_items has stock_taken
  * @param bool  $components  order_item_components exists
  * @param bool  $parts_taken order_item_components has stock_taken
@@ -55,13 +57,13 @@ function pg_stock_count_held_sql(array $product_ids, $since, array $sql, $line_t
     $in = implode(',', $ids);
     $typed = "(order_items.show_shipped_quantity = 1 OR order_items.shipped_quantity > 0)";
     $order = "order_items.order_id, order_items.id AS order_item_id,
-            CASE WHEN " . $sql['ready'] . " THEN 0 ELSE 1 END AS paying";
+            CASE WHEN " . $sql['ready'] . " THEN 0 ELSE 1 END AS paying" . ($sql['columns'] ?? '');
     $where = "orders.status IN ('complete', 'exported')
             AND orders.type <> 'local'
             AND " . (is_int($since) ? 'orders.order_date >= ' . $since : $since) . $sql['active'] . "
             AND ((" . $typed . " AND order_items.shipped_quantity < order_items.quantity)
                 OR (NOT " . $typed . " AND NOT EXISTS (SELECT 1 FROM shipping_tracking_numbers AS parcel
-                    WHERE parcel.order_id = order_items.order_id AND parcel.ship_to_id IN (order_items.ship_to_id, 0) AND " . $sql['left'] . ")))";
+                    WHERE parcel.order_id = order_items.order_id AND parcel.ship_to_id IN (order_items.ship_to_id, 0) AND " . $sql['left'] . ")))" . ($sql['where'] ?? '');
 
     $query = "SELECT order_items.product_id, " . $order . ", 1 AS per_unit,
             " . ($line_taken ? 'COALESCE(order_items.stock_taken, order_items.quantity)' : 'order_items.quantity') . " AS taken
@@ -105,6 +107,26 @@ function pg_stock_count_held_units($taken, $per_unit, array $state)
 }
 
 /**
+ * The read's rows with 'units', those each still holds. Pure.
+ *
+ * @param array $rows  pg_stock_count_held_sql()
+ * @param array $units pg_orders_units_to_send() of their orders
+ * @return array
+ */
+function pg_stock_count_held_rows(array $rows, array $units)
+{
+    foreach ($rows as $i => $row) {
+        $rows[$i]['units'] = pg_stock_count_held_units(
+            $row['taken'],
+            $row['per_unit'],
+            $units[(int) $row['order_id']][(int) $row['order_item_id']] ?? array()
+        );
+    }
+
+    return $rows;
+}
+
+/**
  * The read's rows added up by product. Pure.
  *
  * @param array $rows  pg_stock_count_held_sql()
@@ -116,17 +138,32 @@ function pg_stock_count_held_of(array $rows, array $units)
 {
     $held = array();
 
-    foreach ($rows as $row) {
+    foreach (pg_stock_count_held_rows($rows, $units) as $row) {
         $product_id = (int) $row['product_id'];
         $held[$product_id] = $held[$product_id] ?? array('sending' => 0, 'paying' => 0);
-        $held[$product_id][!empty($row['paying']) ? 'paying' : 'sending'] += pg_stock_count_held_units(
-            $row['taken'],
-            $row['per_unit'],
-            $units[(int) $row['order_id']][(int) $row['order_item_id']] ?? array()
-        );
+        $held[$product_id][!empty($row['paying']) ? 'paying' : 'sending'] += $row['units'];
     }
 
     return $held;
+}
+
+/**
+ * The stored lines that may hold units of products (pg_stock_count_held_sql()).
+ *
+ * @param int[] $product_ids at most 500
+ * @param array $more        columns, where: as pg_stock_count_held_sql() takes them
+ * @return array
+ */
+function pg_stock_count_held_read(array $product_ids, array $more = array())
+{
+    $query = pg_stock_count_held_sql($product_ids, pg_preorder_line_recent_sql(PG_PICK_WAITING_DAYS, time()), array(
+        'ready' => pg_pick_payment_ready_sql(),
+        'active' => pg_order_item_active_sql(),
+        'left' => pg_shipment_left_shop_sql('parcel'),
+    ) + $more, pg_schema_has('order_items', 'stock_taken'),
+        pg_schema_has('order_item_components'), pg_schema_has('order_item_components', 'stock_taken'));
+
+    return ($query === '') ? array() : (array) db_items($query);
 }
 
 /**
@@ -144,17 +181,8 @@ function pg_stock_count_held(array $product_ids)
         $held[(int) $id] = array('sending' => 0, 'paying' => 0);
     }
 
-    $sql = array(
-        'ready' => pg_pick_payment_ready_sql(),
-        'active' => pg_order_item_active_sql(),
-        'left' => pg_shipment_left_shop_sql('parcel'),
-    );
-    $since = pg_preorder_line_recent_sql(PG_PICK_WAITING_DAYS, time());
-
     foreach (array_chunk(array_keys($held), 500) as $chunk) {
-        $query = pg_stock_count_held_sql($chunk, $since, $sql, pg_schema_has('order_items', 'stock_taken'),
-            pg_schema_has('order_item_components'), pg_schema_has('order_item_components', 'stock_taken'));
-        $rows = ($query === '') ? array() : (array) db_items($query);
+        $rows = pg_stock_count_held_read($chunk);
 
         if ($rows) {
             $held = pg_stock_count_held_of($rows, pg_orders_units_to_send(array_column($rows, 'order_id'))) + $held;

@@ -141,6 +141,6 @@ function test_cod_waves_and_pack_read_the_one_condition()
 	$pack = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/pack.php');
 
 	pg_assert_contains('AND " . pg_pick_payment_ready_sql($cod_on, $on_account_known) . $where', $waves);
-	pg_assert_contains('AND " . pg_pick_payment_ready_sql() . "', $pack);
+	pg_assert_contains("AND ' . pg_pick_payment_ready_sql()", $pack);
 	pg_assert_false(strpos($pack, 'orders.paid_at') !== false, 'Pack has no payment test of its own');
 }
