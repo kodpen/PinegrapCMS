@@ -259,6 +259,7 @@
 - checkout-requested-arrival-date.md: Requested arrival date at checkout: which one a visitor may post, how the designed checkout refills and bounds the custom date box, where an unusable date is reported
 - checkout-required-by-country.md: The star and the required mark of the state and the zip code follow the address's country on every designed address form; a star written into a label's words stays
 - checkout-state-list.md: The checkout's state as a text box and a pick list (_eo_fit_state_lists(), #6146), one state script per address (data-pg-sa-for)
+- checkout-steps-query-count.md: Queries, CPU and time of the shipping method step, the order preview, the receipt and View Order with 1 and 45 lines; what is asked once for the order, when a line's tax is written, what still grows
 - checkout-terms-checkbox.md: When submit_order.php asks for the terms checkbox (terms, agree_terms): a page with a Terms Page that drew it; the express order leaves its own terms row out while Legal documents are on [decision: here]
 - checkout-terms-return-period.md: The return sentence of the checkout's default Order Terms names the shop's own return period when the page is drawn: which of the two numbers, what it says without one, the token, texts kept [decision: decisions-made-product-374.md]
 - city-run-hunt.md: Bug hunt of a city run from sign-up to results (2026-12-24, #20108): many places in one order, results imported from a CSV or a workbook and listed on the site; fixed, read clean, left
@@ -944,6 +945,7 @@
 - produce-wholesaler-hunt.md: Bug hunt of a fruit and vegetable wholesaler who sells by the box to restaurants and grocers (2026-12-25, #20422): nightly prices, repeat orders, buying, short picks, credits, the season's end [decision: decisions-made-product-351.md]
 - product-access-grants-hunt.md: Bug hunt of what a sold product opens for its buyer (2026-12-22): membership days, private folder access, contact group; the eight faults fixed, what read clean, what was left [decision: decisions-made-product-281.md, decisions-made-product-283.md, decisions-made-product-34.md]
 - product-attribute-kinds-model.md: The model of a product attribute's kind, use (choice, quality, view) and meaning: the functions of product_attribute_kinds.php, what is refused, an option's color, picture and amount
+- product-attribute-meaning-goes-out.md: An attribute's meaning (colour, size, gender) in the product data, the Google rows and push, a marketplace's first match and the importers; what Google takes, read at its pages
 - product-attribute-no-thanks.md: The 'No Thanks' option (no_value) on the product page: offered where a product of the group lacks the attribute, classic page and designer catalog detail widget
 - product-attribute-options-save.md: How the product attribute create/edit screens clean, check and save options, and what removing one resets
 - product-attribute-several-goes-out.md: What leaves the shop of a product with several options of a marked attribute: API rows, Workspace changes, feeds, pack and pick sheets, assistant facts and screen fill, marketplace listings
@@ -1120,6 +1122,7 @@
 - shipment-counts-lines.md: Which order lines a reported parcel counts as sent (tracking number file, POST /orders/{id}/shipment): what a pack closed "Short" left out stays unsent, a later parcel counts the rest
 - shipment-event-parcel-link.md: Which parcel an order.shipped event's tracking_url opens (the one announced, whoever announces it) and why order.delivered keeps the address's first link
 - shipment-label-api.md: Carrier labels in the external API (2026.11.0, PR #3220): POST /orders/{id}/shipments/label with a dry run, labels per shipment in GET /orders/{id}, the document route, the create check split
+- shipment-label-asked-row.md: The shipment_labels row written before a carrier label service is asked (state asked): what fills it in, what takes it away, who may ask again while it stands, and which readers leave it out
 - shipment-label-auto.md: Automatic carrier label once an order is paid (2026.11.0, #8432): per-driver switch, the general job's run, its limits, the failed row on the order screen and in the API [decision: decisions-made-product-39.md]
 - shipment-label-bulk-create.md: Create Labels on the orders list: which addresses a run takes, the 20-call cap, refusals before the service, the notices (2026.11.0, #3972)
 - shipment-label-bulk.md: Bulk carrier labels from the orders list (create, one merged PDF, one .zpl), Cancel Label and return labels on the order, and the PDF merger they use (2026.11.0, PR #3137) [decision: decisions-made-product-3.md]

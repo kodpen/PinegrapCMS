@@ -33,6 +33,9 @@ if (!defined('PG_FUNCTIONS_DIR')) {
     exit;
 }
 
+// The names of a job's records, as the caller may read them.
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_names.php');
+
 /** The header a job's token travels in; over MCP the argument job. */
 define('WS_ASSIST_JOB_HEADER', 'X-Pinegrap-Job');
 
@@ -663,69 +666,6 @@ function ws_assist_api_job_or_404($viewer, $id)
     }
 
     return array('job' => $job, 'access' => $access);
-}
-
-/**
- * A job's items with the titles they were given when the job took them kept
- * only where the reader may open the record now; one that is closed or gone
- * reads "A record". An application without the scope that reads such a
- * record is given its kind and number (change_scopes.php). The records are
- * read in sets, however many items there are.
- *
- * @param array|null $reader null for nobody: no record is named
- * @param array[]    $items  ws_assist_items
- * @return array[]
- */
-function ws_assist_api_items_as_read($reader, $items)
-{
-    $types = ws_change_types();
-    $scopes = $reader['record_scopes'] ?? null;
-    $tokens = array();
-    $comments = array();
-    $ids = array();
-
-    foreach ($items as $item) {
-        if ((string) $item['record_type'] === 'comment') {
-            $ids[] = (int) $item['record_id'];
-        }
-    }
-
-    foreach ($ids ? (array) db_items("SELECT id, page_id FROM comments WHERE id IN (" . implode(',', $ids) . ")") : array() as $row) {
-        $comments[(int) $row['id']] = (int) $row['page_id'];
-    }
-
-    foreach ($items as $index => $item) {
-        $type = (string) $item['record_type'];
-        $id = (int) $item['record_id'];
-
-        // A comment is open with the page it stands on.
-        $tokens[$index] = ($type === 'comment') ? array('sigil' => '#', 'type' => 'page', 'id' => $comments[$id] ?? 0)
-            : array('sigil' => '#', 'type' => isset($types[$type]) ? (string) $types[$type]['tag'] : $type, 'id' => $id);
-    }
-
-    $refs = $reader ? ws_refs_resolve($reader, array_filter($tokens, function ($token) {
-        return $token['type'] !== '';
-    })) : array();
-
-    foreach ($items as $index => $item) {
-        $type = (string) $item['record_type'];
-        $tag = isset($types[$type]) ? (string) $types[$type]['tag'] : $type;
-        $token = $tokens[$index];
-
-        if (($scopes !== null) && !(($tag !== '') ? ws_change_kind_read($tag, $scopes) : in_array(ws_change_own_scope($types[$type]), $scopes, true))) {
-            $items[$index]['title'] = ($tag !== '') ? ws_change_kind_numbered($tag, $item['record_id']) : $types[$type]['label'] . ' #' . (int) $item['record_id'];
-            continue;
-        }
-
-        // A kind without a tag has no door of its own but its right.
-        $open = ($token['type'] !== '') ? !empty($refs[$token['type'] . ':' . $token['id']]['known']) : ($reader && ws_change_allowed($reader, $type));
-
-        if (!$open) {
-            $items[$index]['title'] = lang('A record');
-        }
-    }
-
-    return $items;
 }
 
 /**

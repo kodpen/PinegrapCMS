@@ -97,7 +97,7 @@ function _pg_privacy_erase_shared_emails($emails, $scope) { return array_values(
 // Functions of modules that need the whole site, taken out of them.
 foreach (array(
 	'includes/fn/consent.php' => array('pg_consent_category_letters'),
-	'includes/fn/privacy.php' => array('pg_privacy_normalize_email', 'pg_privacy_person_token', 'pg_privacy_is_person_token', 'pg_privacy_erase_audit_entry', 'pg_consent_log_current', 'pg_consent_log_change', 'pg_consent_contact_opt_in', 'pg_consent_log_purposes', 'pg_consent_log_purpose_valid', 'pg_consent_log_statuses', 'pg_consent_log_sources', 'pg_consent_log_source_valid', 'pg_consent_log_submission', 'pg_consent_log_row', 'pg_consent_log_ready', 'pg_consent_log_record'),
+	'includes/fn/privacy.php' => array('pg_privacy_normalize_email', 'pg_privacy_person_token', 'pg_privacy_is_person_token', 'pg_privacy_erase_audit_entry', 'pg_consent_log_current', 'pg_consent_log_change', 'pg_consent_log_mail_waits', 'pg_consent_contact_opt_in', 'pg_consent_log_purposes', 'pg_consent_log_purpose_valid', 'pg_consent_log_statuses', 'pg_consent_log_sources', 'pg_consent_log_source_valid', 'pg_consent_log_submission', 'pg_consent_log_row', 'pg_consent_log_ready', 'pg_consent_log_record'),
 	'includes/fn/privacy_export.php' => array('pg_privacy_export_phones'),
 	'includes/fn/audit.php' => array('pg_audit_ready', 'pg_audit_limits', 'pg_audit_json_flags', 'pg_audit_json', 'pg_audit_value', 'pg_audit_diff', 'pg_audit_secret_key', 'pg_audit_compact', 'pg_audit_json_text', 'pg_audit_redact', 'pg_audit_row'),
 	'includes/fn/contact_import.php' => array('pg_contact_import_opt_in', 'pg_contact_import_row_opt_in', 'pg_contact_import_hold_refusal'),
