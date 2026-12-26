@@ -13,7 +13,7 @@ module: return_period
 ## Which countries have a legal period?
 - One array, `pg_return_legal_countries()`: EU and EEA, United Kingdom, Türkiye 14 days; Brazil, South Korea, China 7. Each entry has its law and the day it was read in a comment; a country is added in one line, and only with a law that proves it.
 - There the number is shown, not edited: the shop cannot go below it. Elsewhere "Legal return period" is the shop's own number, 14 at first.
-- The shop's country is the organization's country, else the merchant country of the SEO settings; a name or a code (`pg_address_country_code()`).
+- The shop's country is the organization's country, else the merchant country typed in the SEO settings; a name or a code, one the software does not know is passed over (`pg_return_shop_country()`, [[shop-country]]).
 - An own period of 0 is "no returns beyond the law": the legal period stays.
 
 ## What does a shop that ran before notice?

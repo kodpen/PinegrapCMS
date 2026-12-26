@@ -2506,6 +2506,28 @@ function pg_layout_convert($type, $code, $ctx = array())
         }
         $html .= $text;
     };
+    // The flagged branches of one if/else, written together. Branches that
+    // leave wrappers open share the closing tags after the block: a marker
+    // stands for them until the whole text is read ($shared). Ones that
+    // cannot be paired so are drawn as the first is, always, and reported;
+    // beside a branch that is itself drawn always ($rest) they are left out.
+    $shared = array();
+    $settle = function ($said, $cond, $rest = '') use (&$shared, $write, $drop) {
+        $kind = _pg_lc_branches_kind($said);
+        if ($kind === 'open' && count($said) === 1) $kind = 'loose';
+        if ($kind === 'open') {
+            $marker = '<pg-shared data-i="' . count($shared) . '" data-open="' . implode(' ', _pg_lc_open_tags($said[0]['text'])) . '">';
+            $shared[] = array('marker' => $marker, 'branches' => $said, 'cond' => $cond);
+            $write($marker);
+            return;
+        }
+        if ($kind === 'loose') {
+            $drop($cond['piece'], $cond['line'], 'condition');
+            if ($rest !== 'keep') $write($said[0]['text']);
+            return;
+        }
+        foreach ($said as $b) $write($b['open'] . $b['text'] . $b['close']);
+    };
 
     foreach ($parts as $p) {
         if ($p['kind'] === 'html') {
@@ -2532,6 +2554,7 @@ function pg_layout_convert($type, $code, $ctx = array())
             if (!$open_kept) { $stack[] = array('mode' => 'skip'); continue; }
             $fr = $branch($m[1], $at);
             $fr['chain'] = array($fr);
+            $fr['cond'] = array('piece' => $m[1], 'line' => $at);
             if (isset($fr['lead'])) $write($fr['lead']);
             if (($fr['mode'] ?? '') === 'flag') $fr['buf'] = '';
             elseif (isset($fr['open'])) $write($fr['open']);
@@ -2542,10 +2565,15 @@ function pg_layout_convert($type, $code, $ctx = array())
             if (!$stack) { if ($open_kept) $drop($src, $at, 'code'); continue; }
             $top = array_pop($stack);
             $outer = $kept();
-            if (isset($top['close']) && $outer) $write(($top['mode'] ?? '') === 'flag' ? $top['open'] . $top['buf'] . $top['close'] : $top['close']);
+            // A flagged branch's text waits for the block's end: whether its
+            // wrappers are closed there is known only with every branch.
+            $said = isset($top['said']) ? $top['said'] : array();
+            if (($top['mode'] ?? '') === 'flag') $said[] = array('text' => $top['buf'], 'open' => $top['open'], 'close' => $top['close']);
+            elseif (isset($top['close']) && $outer) $write($top['close']);
             if (($top['mode'] ?? '') === 'capture' && $outer) $out['cfg']['empty_message'] = _pg_lc_words($top['buf']);
             $chain = isset($top['chain']) ? $top['chain'] : array();
             if (!$outer || !$chain) { $stack[] = array('mode' => 'skip'); continue; }
+            $cond = isset($top['cond']) ? $top['cond'] : array('piece' => 'else', 'line' => $at);
             if (isset($m[2])) {
                 $fr = $branch($m[2], $at, true);
             } else {
@@ -2556,6 +2584,14 @@ function pg_layout_convert($type, $code, $ctx = array())
                 }
             }
             $fr['chain'] = array_merge($chain, array($fr));
+            $fr['cond'] = $cond;
+            if (($fr['mode'] ?? '') === 'flag') {
+                $fr['said'] = $said;
+            } else {
+                // A branch that is not flagged is written as it is read: the
+                // ones before it go first.
+                $settle($said, $cond, (string)($fr['mode'] ?? ''));
+            }
             if (isset($fr['lead'])) $write($fr['lead']);
             if (($fr['mode'] ?? '') === 'flag') $fr['buf'] = '';
             elseif (isset($fr['open'])) $write($fr['open']);
@@ -2602,7 +2638,12 @@ function pg_layout_convert($type, $code, $ctx = array())
             if (!$stack) { if ($open_kept) $drop($src, $at, 'code'); continue; }
             $top = array_pop($stack);
             if ($kept()) {
-                if (isset($top['close'])) $write(($top['mode'] ?? '') === 'flag' ? _pg_lc_flag_wrap($top['buf'], $top['open'], $top['close'], count($top['chain'] ?? array()) === 1) : $top['close']);
+                if (($top['mode'] ?? '') === 'flag') {
+                    if (count($top['chain'] ?? array()) === 1) $write(_pg_lc_flag_wrap($top['buf'], $top['open'], $top['close']));
+                    else $settle(array_merge((array)($top['said'] ?? array()), array(array('text' => $top['buf'], 'open' => $top['open'], 'close' => $top['close']))), $top['cond']);
+                } elseif (isset($top['close'])) {
+                    $write($top['close']);
+                }
                 if (($top['mode'] ?? '') === 'capture') $out['cfg']['empty_message'] = _pg_lc_words($top['buf']);
             }
             continue;
@@ -2616,7 +2657,14 @@ function pg_layout_convert($type, $code, $ctx = array())
     // A flagged branch the layout never closed: what it holds, flagged.
     while ($stack) {
         $top = array_pop($stack);
-        if (($top['mode'] ?? '') === 'flag' && isset($top['buf']) && $kept()) $write($top['open'] . $top['buf'] . $top['close']);
+        if (($top['mode'] ?? '') !== 'flag' || !isset($top['buf']) || !$kept()) continue;
+        foreach ((array)($top['said'] ?? array()) as $b) $write($b['open'] . $b['text'] . $b['close']);
+        $write($top['open'] . $top['buf'] . $top['close']);
+    }
+    // The last block first: one inside another's shared part is settled by
+    // the time that part is copied.
+    foreach (array_reverse($shared, true) as $i => $b) {
+        if (!_pg_lc_shared_expand($html, $b['marker'], $b['branches'])) $drop($b['cond']['piece'], $b['cond']['line'], 'condition');
     }
 
     if (($map['forms'] ?? '') === 'strip') $html = preg_replace('~<form\b[^>]*>|</form\s*>~i', '', $html);
@@ -2812,15 +2860,14 @@ function _pg_lc_echo($src, $echo, $norm, $ctx, $at, $drop)
     return '';
 }
 
-// A flagged branch's text in its flag's markers. A lone branch (an "if"
-// with no "else": $alone) that only opens wrappers (its other half closes them in a later branch on the same
-// condition) keeps them, drawn always; one that first closes wrappers
+// The text of a flagged "if" with no "else" in its flag's markers. One that
+// only opens wrappers (its other half closes them in a later branch on the
+// same condition) keeps them, drawn always; one that first closes wrappers
 // opened before it has those closing tags, and the ones it closes beyond
 // what it opens, put outside its markers, so the flag covers what it adds.
-function _pg_lc_flag_wrap($text, $open, $close, $alone = true)
+function _pg_lc_flag_wrap($text, $open, $close)
 {
     $text = (string)$text;
-    if (!$alone) return $open . $text . $close;
     $lead = $trail = '';
     if (preg_match('~^(\s*(?:</[a-z][a-z0-9-]*\s*>\s*)+)~i', $text, $m)) {
         $lead = $m[1];
@@ -2835,6 +2882,84 @@ function _pg_lc_flag_wrap($text, $open, $close, $alone = true)
         $net++;
     }
     return $lead . $open . $text . $close . $trail;
+}
+
+// What the flagged branches of one if/else are to each other: 'whole' (each
+// closes what it opens), 'open' (each leaves the same wrappers open, closed
+// by the tags after the block) or 'loose' (anything else).
+function _pg_lc_branches_kind($branches)
+{
+    $first = null;
+    foreach ($branches as $b) {
+        $open = _pg_lc_open_tags($b['text']);
+        if ($open === null || ($first !== null && $open !== $first)) return 'loose';
+        $first = $open;
+    }
+    return $first ? 'open' : 'whole';
+}
+
+// The names of the elements $text leaves open, outermost first, read as a
+// browser reads them (a closing tag closes what stands open inside it, one
+// with nothing to close is passed over); null when it closes an element
+// opened before it and leaves another open. With $open, the reading starts
+// inside those and ends where the last of them is closed: $end is the place
+// after that tag, null when the text ends first.
+function _pg_lc_open_tags($text, $open = array(), &$end = null)
+{
+    $end = null;
+    $until = count($open) > 0;
+    $stray = false;
+    $void = array('area', 'base', 'br', 'col', 'embed', 'hr', 'img', 'input', 'link', 'meta', 'source', 'track', 'wbr');
+    preg_match_all('~<!--.*?-->|<script\b.*?</script\s*>|<(/?)([a-z][a-z0-9-]*)((?:"[^"]*"|\'[^\']*\'|[^\'">])*)>~is', (string)$text, $m, PREG_SET_ORDER | PREG_OFFSET_CAPTURE);
+    foreach ($m as $t) {
+        if (!isset($t[2])) continue;
+        $name = strtolower($t[2][0]);
+        if ($name === 'pg-shared') {
+            // Another block's branches stand here: the wrappers they leave open.
+            if (preg_match('~data-open="([^"]*)"~', $t[3][0], $x)) $open = array_merge($open, explode(' ', $x[1]));
+            continue;
+        }
+        if (in_array($name, $void, true) || substr($t[3][0], -1) === '/') continue;
+        if ($t[1][0] === '') {
+            $open[] = $name;
+            continue;
+        }
+        $at = array_keys($open, $name, true);
+        if (!$at) {
+            $stray = true;
+            continue;
+        }
+        $open = array_slice($open, 0, end($at));
+        if ($until && !$open) {
+            $end = $t[0][1] + strlen($t[0][0]);
+            return array();
+        }
+    }
+    return ($stray && $open) ? null : $open;
+}
+
+// The marker of an if/else whose branches leave the same wrappers open, put
+// back into $html: what stands up to the shared closing tags is written once
+// in each branch's wrapper, under that branch's flag. A part holding one of
+// the widget's lists or sections is never written twice, and one whose
+// closing tags are not found cannot be: the first branch's wrappers are
+// then drawn always, and the answer is false.
+function _pg_lc_shared_expand(&$html, $marker, $branches)
+{
+    $at = strpos($html, $marker);
+    if ($at === false) return true;
+    $rest = (string)substr($html, $at + strlen($marker));
+    $head = (string)substr($html, 0, $at);
+    $end = null;
+    $left = _pg_lc_open_tags($rest, (array)_pg_lc_open_tags($branches[0]['text']), $end);
+    $part = ($left !== null && $end !== null) ? (string)substr($rest, 0, $end) : '';
+    if ($part === '' || preg_match('~<pg-(?!vis\b)~', $part)) {
+        $html = $head . $branches[0]['text'] . $rest;
+        return false;
+    }
+    foreach ($branches as $b) $head .= $b['open'] . $b['text'] . $part . $b['close'];
+    $html = $head . substr($rest, $end);
+    return true;
 }
 
 // Opening tags less closing tags in $text (void elements and comments not
