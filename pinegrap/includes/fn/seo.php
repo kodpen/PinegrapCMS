@@ -6431,41 +6431,31 @@ function pg_tag_cloud_insert_rows($table, $columns, $rows)
 }
 /**
  * The product groups the tag cloud of a search results page over a product
- * group is made from. A page set to a variant set gives what the set holds;
- * one set to a group that is gone gives nothing, also when groups are still
- * stored under it. 0, the page's setting for all product groups, is the whole
- * shop. A list may be empty: whoever reads by it makes no read then.
+ * group is made from: what the group covers (pg_product_group_covers()), and
+ * for a page set to a variant set the set's products too, whose words the
+ * search finds the set by. A group that is gone gives nothing, also when
+ * groups are still stored under it. A list may be empty: whoever reads by it
+ * makes no read then.
  *
- * @param int|string $product_group_id
+ * @param int|string $product_group_id 0 for the whole shop
  * @return array sets (the variant sets, whose own keywords count) and
  *               holders (the groups whose products count), lists of ids
  */
 function pg_tag_cloud_groups($product_group_id)
 {
     $product_group_id = (int) $product_group_id;
-    $there = ($product_group_id === 0);
-    $sets = array();
-    $holders = array();
+    $product_groups = db_items("SELECT id, parent_id, display_type FROM product_groups ORDER BY sort_order, name");
+    $covers = pg_product_group_covers($product_group_id, $product_groups);
 
-    foreach (get_product_groups_in_product_group_tree($product_group_id) as $product_group) {
-        $id = (int) $product_group['id'];
-
-        if ($id === $product_group_id) {
-            $there = true;
-        }
-
-        if ($product_group['display_type'] == 'select') {
-            $sets[$id] = $id;
-        }
-
-        if (($product_group['display_type'] == 'browse') || ($id === $product_group_id)) {
-            $holders[$id] = $id;
-        }
+    if (($product_group_id !== 0) && !in_array($product_group_id, array_map('intval', array_column($product_groups, 'id')), true)) {
+        return array('sets' => array(), 'holders' => array());
     }
 
-    return $there
-        ? array('sets' => array_values($sets), 'holders' => array_values($holders))
-        : array('sets' => array(), 'holders' => array());
+    if (in_array($product_group_id, $covers['sets'], true)) {
+        $covers['browse'][] = $product_group_id;
+    }
+
+    return array('sets' => $covers['sets'], 'holders' => $covers['browse']);
 }
 function update_tag_cloud_keywords_for_search_results_page_product_group($page_id, $new_search_results_product_group_id)
 {
