@@ -141,7 +141,7 @@ function test_data_view_widget_lists_the_tables_the_person_reads()
 	pg_assert_same(null, pg_data_view_widget_designer(), 'no one is designing outside that request');
 
 	$designer = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/designer.php');
-	pg_assert_contains("if (\$type === 'data_view' && pg_data_view_widget_offers_visitor(\$cfg)) {", $designer, 'the Preview\'s setups offer "Visitor" for a Data view of members or named people');
+	pg_assert_contains("if (pg_data_view_widget_offers_visitor(\$cfg)) \$setups[(int)\$sid]['visitor'] = true;", $designer, 'the Preview\'s setups offer "Visitor" for a Data view of members or named people');
 	pg_assert_false(pg_data_view_widget_offers_visitor(array('table' => 0)), 'not without a table');
 }
 

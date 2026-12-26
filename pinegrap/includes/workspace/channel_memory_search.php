@@ -204,21 +204,25 @@ function ws_memory_search_query($sql, $params)
 
 /**
  * Which records of a memory a list or a search reads, as SQL over
- * ws_channel_memory (alias m): the memory, the live ones unless expired, a
+ * ws_channel_memory (alias m): the memory (never a person's own records
+ * beside a channel's or the general ones), the live ones unless expired, a
  * tag and a project. The project is compared by the column's
  * case-insensitive collation, as ws_memory_projects() counts it. The
  * narrowing is in the query, before the list's limit. Pure.
  *
  * @param int   $channel_id 0 for the general memory
  * @param array $options    expired (bool: the expired ones too), tag
- *                          (ws_memory_tag()), project (ws_memory_project())
+ *                          (ws_memory_tag()), project (ws_memory_project()),
+ *                          user_id (that person's own memory)
  * @param int   $now
+ * @param string $shared    ws_memory_shared_sql('m.')
  * @return array sql, params
  */
-function ws_memory_filter_where($channel_id, $options, $now)
+function ws_memory_filter_where($channel_id, $options, $now, $shared = 'm.user_id = 0')
 {
-    $sql = 'm.channel_id = ?';
-    $params = array((int) $channel_id);
+    $user_id = (int) ($options['user_id'] ?? 0);
+    $sql = ($user_id > 0) ? 'm.user_id = ?' : ('m.channel_id = ? AND ' . $shared);
+    $params = array(($user_id > 0) ? $user_id : (int) $channel_id);
 
     if (empty($options['expired'])) {
         $sql .= ' AND (m.expires_at = 0 OR m.expires_at > ?)';
@@ -247,16 +251,17 @@ function ws_memory_filter_where($channel_id, $options, $now)
  * answer without a search, pinned first and then the newest, 500 at most.
  *
  * @param int   $channel_id 0 for the general memory
- * @param array $options    expired, tag, project (ws_memory_filter_where())
+ * @param array $options    expired, tag, project, user_id (ws_memory_filter_where())
  * @return array[] ws_channel_memory rows
  */
 function ws_memory_index_rows($channel_id, $options = array())
 {
-    if (!ws_memory_ready() || (((string) ($options['project'] ?? '') !== '') && !ws_memory_project_ready())) {
+    if (!ws_memory_ready() || (((string) ($options['project'] ?? '') !== '') && !ws_memory_project_ready())
+        || (((int) ($options['user_id'] ?? 0) > 0) && !ws_memory_person_ready())) {
         return array();
     }
 
-    $filter = ws_memory_filter_where($channel_id, $options, time());
+    $filter = ws_memory_filter_where($channel_id, $options, time(), ws_memory_shared_sql('m.'));
 
     return ws_memory_search_query('SELECT m.* FROM ws_channel_memory m WHERE ' . $filter['sql'] . ' ORDER BY m.pinned DESC, m.updated_at DESC, m.id DESC LIMIT 500', $filter['params']);
 }
@@ -269,7 +274,7 @@ function ws_memory_index_rows($channel_id, $options = array())
  * @param string[] $terms      ws_memory_search_terms(), at least one
  * @param array    $options    expired (bool: the expired ones too), tag
  *                             (ws_memory_tag()), project (ws_memory_project()),
- *                             offset, limit
+ *                             user_id (that person's own memory), offset, limit
  * @return array rows, more (another page follows)
  */
 function ws_memory_search_page($channel_id, $terms, $options = array())
@@ -284,7 +289,11 @@ function ws_memory_search_page($channel_id, $terms, $options = array())
         return array('rows' => array(), 'more' => false);
     }
 
-    $filter = ws_memory_filter_where($channel_id, $options, time());
+    if (((int) ($options['user_id'] ?? 0) > 0) && !ws_memory_person_ready()) {
+        return array('rows' => array(), 'more' => false);
+    }
+
+    $filter = ws_memory_filter_where($channel_id, $options, time(), ws_memory_shared_sql('m.'));
     $offset = max(0, (int) ($options['offset'] ?? 0));
     $limit = max(1, (int) ($options['limit'] ?? WS_MEMORY_SEARCH_PAGE));
 
@@ -300,16 +309,17 @@ function ws_memory_search_page($channel_id, $terms, $options = array())
  *
  * @param int  $channel_id 0 for the general memory
  * @param bool $expired    the expired records counted too
+ * @param int  $user_id    whose own memory, 0 for a channel's or the general
  * @return array[] project, count
  */
-function ws_memory_projects($channel_id, $expired = false)
+function ws_memory_projects($channel_id, $expired = false, $user_id = 0)
 {
-    if (!ws_memory_ready()) {
+    if (!ws_memory_ready() || (((int) $user_id > 0) && !ws_memory_person_ready())) {
         return array();
     }
 
-    $sql = 'SELECT ' . (ws_memory_project_ready() ? 'project' : "'' AS project") . ', COUNT(*) AS count FROM ws_channel_memory WHERE channel_id = ?';
-    $params = array((int) $channel_id);
+    $sql = 'SELECT ' . (ws_memory_project_ready() ? 'project' : "'' AS project") . ', COUNT(*) AS count FROM ws_channel_memory WHERE ' . (((int) $user_id > 0) ? 'user_id = ?' : ('channel_id = ? AND ' . ws_memory_shared_sql()));
+    $params = array(((int) $user_id > 0) ? (int) $user_id : (int) $channel_id);
 
     if (!$expired) {
         $sql .= ' AND (expires_at = 0 OR expires_at > ?)';

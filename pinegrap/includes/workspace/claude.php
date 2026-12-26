@@ -1628,6 +1628,10 @@ function ws_claude_drafts_map($viewer, $message_ids)
             'task_id'     => (int) $row['task_id'],
             'task_number' => ((int) $row['task_id'] > 0) ? ws_task_number($row['task_id']) : '',
             'decided_by'  => $stuck ? '' : (string) ($people[(int) $row['decided_by']]['name'] ?? ''),
+            // Set aside by nobody: another card opened the task, or a later
+            // answer corrected it (change_twins.php, change_new.php).
+            'closed'      => (($row['status'] === 'dismissed') && ((int) $row['decided_by'] === 0))
+                ? (((int) $row['task_id'] > 0) ? lang('Done by another card') : lang('Replaced')) : '',
             'can_decide'  => ws_claude_draft_open($row, $now) && !empty($can_post[$channel_id]),
         );
     }
@@ -1819,6 +1823,9 @@ function ws_claude_draft_accept($viewer, $draft_id)
 
     ws_message_touch($draft['message_id']);
     ws_change_new_decided('draft:' . (int) $draft['id'], (int) $draft['message_id']);
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_twins.php');
+    ws_change_twins_done(ws_change_twin_draft(array('task_id' => (int) $result['task_id'],
+        'requested_by' => (int) db_value("SELECT requested_by FROM ws_ai_requests WHERE id = '" . (int) $draft['request_id'] . "'")) + $draft));
 
     return array('ok' => true, 'error' => '', 'task_id' => (int) $result['task_id']);
 }
@@ -2271,8 +2278,12 @@ Work through the queue:
       "id": ID, "fields": {"field": "new value"}, "product_ids": [ids],
       "reason": "..."}], at most 10, with every field the request asks for.
       action is update when left out; create takes no id, delete and invoice no
-      fields, add and remove product_ids instead of fields. The kinds, their actions and fields:
-        product (update, create, delete): name, title, short_description,
+      fields, add and remove product_ids instead of fields. In your text name a
+      field by its label, as change-types gives it and the card shows it, never
+      by its key, and give the value the card will write. A field the record does
+      not have: ask the person which one they mean and propose nothing for it.
+      The kinds, their actions and fields:
+        product (update, create, delete): name, title, product_name,
           full_description, details, meta_description, meta_keywords, keywords,
           brand, gtin, mpn, google_product_category, price (minor units, as
           GET /products gives it), enabled, taxable, tax_rate (a number such as 20,
@@ -2281,7 +2292,9 @@ Work through the queue:
           and height (each a figure with the unit the person gave, such as "300 g",
           "0.5 lb", "30 cm" or "12 in"; a bare number is read as pounds and
           inches), track_stock, backorder, out_of_stock_message,
-          minimum_quantity, maximum_quantity, reward_points, order_receipt_message,
+          minimum_quantity, maximum_quantity, maximum_quantity_scope (0 counts one
+          order, 1 the customer's earlier orders too), maximum_quantity_days (count
+          earlier orders of that many days; 0 all), reward_points, order_receipt_message,
           custom_field_1 to custom_field_4, notes, images (the whole list of
           file names, the main picture first), zone_ids (the whole list of
           shipping zone ids; an empty list ships nowhere, and a new product
@@ -2329,9 +2342,11 @@ Work through the queue:
           add_comment_only_for_submit_form_update, product_form, form_name,
           form_label_column_width and form_quantity_type.
           name is the Product ID / SKU, the shop's own short code, which no two
-          products share; short_description is the Product Name, which customers
-          see: a name, never a sentence (that goes into full_description). Asked
-          to rename a product, change name and short_description both where both
+          products share; product_name is the Product Name, which customers
+          see: a name, never a sentence (that goes into full_description). A
+          product has no short description: asked for one, ask whether the
+          Product Name, the Full Description or the Details is meant. Asked to
+          rename a product, change name and product_name both where both
           hold the old name. images are files already on the site, a picture
           drawn in the person's talk by the name it was given, or a canvas once
           it is saved into Files; nothing is fetched from another site. Asked

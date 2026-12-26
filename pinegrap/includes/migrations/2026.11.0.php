@@ -420,6 +420,8 @@ function upgrade_to_2026_11_0() {
 	upgrade_2026_11_0_content_date_index();     // 11.0.431
 	upgrade_2026_11_0_order_item_preorder_index(); // 11.0.432
 	upgrade_2026_11_0_order_document_source();  // 11.0.433
+	upgrade_2026_11_0_order_pack_parcels();     // 11.0.435
+	upgrade_2026_11_0_ws_memory_kinds();        // 11.0.437
 
 }
 
@@ -4010,12 +4012,14 @@ function upgrade_2026_11_0_shipment_labels() {
 		order_return_id   INT UNSIGNED NOT NULL DEFAULT 0,
 		pickup_ref        VARCHAR(64) NOT NULL DEFAULT '',
 		pickup_at         INT UNSIGNED NOT NULL DEFAULT 0,
+		pack_id           INT UNSIGNED NOT NULL DEFAULT 0,
 		PRIMARY KEY (id),
 		UNIQUE KEY uk_shipment_label_reference (driver, reference),
 		KEY idx_shipment_label_order (order_id),
 		KEY idx_shipment_label_parcel (ship_to_id, number),
 		KEY idx_shipment_label_state (state, driver),
-		KEY idx_shipment_label_return (order_return_id)
+		KEY idx_shipment_label_return (order_return_id),
+		KEY idx_shipment_label_pack (pack_id)
 	) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci");
 
 	install_note('Shipping labels: an order\'s address can get a label from a carrier label service switched on in the Shipping settings, printed again from the order; a label document is kept for 30 days after delivery or cancellation and 90 days at most.');
@@ -6202,10 +6206,13 @@ function upgrade_2026_11_0_ws_agents() {
 // were all made by people and stay 'user'.
 function upgrade_2026_11_0_ws_channel_memory() {
 
-	// project: the project a record is filed under, '' none.
+	// project: the project a record is filed under, '' none. user_id: the
+	// person whose own record it is, 0 a channel's or the general memory's.
+	// written_via: the assistant that wrote it for its writer, '' none.
 	install_create_table('ws_channel_memory', "CREATE TABLE ws_channel_memory (
 		id              INT UNSIGNED NOT NULL AUTO_INCREMENT,
 		channel_id      INT UNSIGNED NOT NULL DEFAULT 0,
+		user_id         INT UNSIGNED NOT NULL DEFAULT 0,
 		project         VARCHAR(80) NOT NULL DEFAULT '',
 		title           VARCHAR(150) NOT NULL DEFAULT '',
 		text            TEXT NULL,
@@ -6216,11 +6223,13 @@ function upgrade_2026_11_0_ws_channel_memory() {
 		author_id       INT UNSIGNED NOT NULL DEFAULT 0,
 		updated_by_kind ENUM('user','app') NOT NULL DEFAULT 'user',
 		updated_by_id   INT UNSIGNED NOT NULL DEFAULT 0,
+		written_via     VARCHAR(16) NOT NULL DEFAULT '',
 		created_at      INT UNSIGNED NOT NULL DEFAULT 0,
 		updated_at      INT UNSIGNED NOT NULL DEFAULT 0,
 		PRIMARY KEY (id),
 		KEY idx_channel (channel_id, pinned, updated_at),
-		KEY idx_expires (expires_at)
+		KEY idx_expires (expires_at),
+		KEY idx_user (user_id, pinned, updated_at)
 	) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci");
 
 	install_add_column('ws_messages', 'marked_by_kind', "ENUM('user','app') NOT NULL DEFAULT 'user' AFTER marked_by");
@@ -9290,7 +9299,9 @@ function upgrade_2026_11_0_pick_pack() {
 		id           INT UNSIGNED NOT NULL AUTO_INCREMENT,
 		order_id     INT UNSIGNED NOT NULL DEFAULT 0,
 		ship_to_id   INT UNSIGNED NOT NULL DEFAULT 0,
+		parcel_no    SMALLINT UNSIGNED NOT NULL DEFAULT 1,
 		wave_id      INT UNSIGNED NOT NULL DEFAULT 0,
+		location_id  INT UNSIGNED NOT NULL DEFAULT 0,
 		status       TINYINT UNSIGNED NOT NULL DEFAULT 0,
 		packer_id    INT UNSIGNED NOT NULL DEFAULT 0,
 		started_at   INT UNSIGNED NOT NULL DEFAULT 0,
@@ -9302,7 +9313,7 @@ function upgrade_2026_11_0_pick_pack() {
 		scan_lines   TEXT NULL,
 		missing      TEXT NULL,
 		PRIMARY KEY (id),
-		UNIQUE KEY uniq_ship_to (ship_to_id),
+		UNIQUE KEY uniq_ship_to_parcel (ship_to_id, parcel_no),
 		KEY idx_order (order_id),
 		KEY idx_status_packed (status, packed_at),
 		KEY idx_packer_packed (packer_id, packed_at),
@@ -15549,5 +15560,100 @@ function upgrade_2026_11_0_order_item_preorder_index() {
 function upgrade_2026_11_0_order_document_source() {
 
 	install_add_column('order_documents', 'source', "VARCHAR(16) NOT NULL DEFAULT '' AFTER user_agent");
+
+}
+
+// 11.0.435 - An address that leaves in several parcels has a pack for each:
+// order_packs.parcel_no, unique with the address, in place of one row an
+// address. A parcel's number is a name, not the order the parcels leave in.
+// order_packs.location_id is the stock location the parcel was packed at (0
+// the order's own), shipment_labels.pack_id the pack a label was made for (0
+// none). A label of before is tied only where its address has one pack.
+function upgrade_2026_11_0_order_pack_parcels() {
+
+	install_add_column('order_packs', 'parcel_no', "SMALLINT UNSIGNED NOT NULL DEFAULT 1 AFTER ship_to_id");
+	install_add_column('order_packs', 'location_id', "INT UNSIGNED NOT NULL DEFAULT 0 AFTER wave_id");
+
+	// The new key stands before the old one goes: an address is never without
+	// one that keeps two rows of one parcel apart.
+	install_add_index('order_packs', 'uniq_ship_to_parcel', 'UNIQUE KEY uniq_ship_to_parcel (ship_to_id, parcel_no)');
+	install_drop_index('order_packs', 'uniq_ship_to');
+
+	install_add_column('shipment_labels', 'pack_id', "INT UNSIGNED NOT NULL DEFAULT 0");
+	install_add_index('shipment_labels', 'idx_shipment_label_pack', 'INDEX idx_shipment_label_pack (pack_id)');
+
+	db("UPDATE order_packs
+		INNER JOIN pick_waves ON pick_waves.id = order_packs.wave_id
+		SET order_packs.location_id = pick_waves.location_id
+		WHERE (order_packs.location_id = 0) AND (pick_waves.location_id > 0)");
+
+	$placed = max(0, (int) db_value("SELECT ROW_COUNT()"));
+
+	// A label a marketplace made (its driver is the marketplace) and one that
+	// brings goods back belong to no pack, nor does the label of goods that
+	// left before the pack was begun ("apart", pg_pack_scan_lines_store()).
+	$marketplace = install_table_exists('marketplace_accounts')
+		? " AND NOT EXISTS (SELECT 1 FROM marketplace_accounts WHERE marketplace_accounts.provider = shipment_labels.driver)"
+		: '';
+
+	db("UPDATE shipment_labels
+		INNER JOIN (
+			SELECT ship_to_id, MIN(id) AS pack_id
+			FROM order_packs
+			GROUP BY ship_to_id
+			HAVING (COUNT(*) = 1) AND (MIN(parcel_no) = 1) AND (COALESCE(MAX(scan_lines), '') NOT LIKE '%\"apart\":%')
+		) AS packs ON packs.ship_to_id = shipment_labels.ship_to_id
+		SET shipment_labels.pack_id = packs.pack_id
+		WHERE (shipment_labels.pack_id = 0) AND (shipment_labels.is_return = 0)" . $marketplace);
+
+	$tied = max(0, (int) db_value("SELECT ROW_COUNT()"));
+
+	if (($placed + $tied) === 0) {
+
+		install_skipped('order_packs, shipment_labels: no earlier pack or label to complete');
+
+		return;
+
+	}
+
+	install_ran('order_packs, shipment_labels: ' . $placed . ' pack(s) got the location of their wave, ' . $tied . ' label(s) their pack');
+
+}
+
+// 11.0.437 - The three kinds of memory (includes/workspace/channel_memory.php).
+//
+// ws_channel_memory.user_id: the person whose own record it is, in no channel
+// and read by nobody else; 0 a channel's record or, with channel_id 0, the
+// general memory's. written_via: the assistant that wrote the record for its
+// writer (pinegrap_ai, claude, model), '' when they wrote it themselves. The
+// table's creating step holds both; here they reach a database that ran it
+// before. ws_profiles.assistant_memory: whether assistants use the person's
+// own memory, on for everybody at the start. Every stored record stays as it
+// is, a channel's or the general memory's.
+function upgrade_2026_11_0_ws_memory_kinds() {
+
+	if (install_table_exists('ws_channel_memory')) {
+
+		install_add_column('ws_channel_memory', 'user_id', "INT UNSIGNED NOT NULL DEFAULT 0 AFTER channel_id");
+		install_add_column('ws_channel_memory', 'written_via', "VARCHAR(16) NOT NULL DEFAULT '' AFTER updated_by_id");
+		install_add_index('ws_channel_memory', 'idx_user', 'KEY idx_user (user_id, pinned, updated_at)');
+
+	} else {
+
+		install_skipped(lang(array('string' => 'table {var:1} does not exist, skipped', 'vars' => 'ws_channel_memory')));
+
+	}
+
+	if (install_table_exists('ws_profiles')) {
+
+		install_add_column('ws_profiles', 'assistant_memory', "TINYINT UNSIGNED NOT NULL DEFAULT 1");
+
+	} else {
+
+		install_skipped(lang(array('string' => 'table {var:1} does not exist, skipped', 'vars' => 'ws_profiles')));
+
+	}
+
+	install_note(lang('Workspace: a person can have a memory of their own that only they and the assistants working for them read. The stored records stay in their channels and in the general memory.'));
 
 }

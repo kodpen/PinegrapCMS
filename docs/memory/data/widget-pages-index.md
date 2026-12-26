@@ -5,7 +5,7 @@ module: widgets
 ---
 
 ## Why was it changed?
-- `pg_sw_widget_pages()` (`includes/fn/widgets.php`) scanned every page tree with a `LIKE '%"sharedId":N,%' OR … '%"sharedId":N}%'` pair per shared component of the type; no index helps such a pattern. sitemap.xml asks for about twenty types: a draw took 6-7 s on a site with 926 components and 606 pages (#4459).
+- `pg_sw_widget_pages()` (`includes/fn/widget_helpers.php`) scanned every page tree with a `LIKE '%"sharedId":N,%' OR … '%"sharedId":N}%'` pair per shared component of the type; no index helps such a pattern. sitemap.xml asks for about twenty types: a draw took 6-7 s on a site with 926 components and 606 pages (#4459).
 
 ## How does it work now?
 - `pg_sw_widget_page_index()` reads once per request: the pages outside the recycle bin ordered by title then name, then their trees (`pg_page_tree_sql_expr()`) in chunks of 100 by page id, only trees naming a `sharedId`, into `sharedId → page positions`. The tree text is dropped after each chunk.

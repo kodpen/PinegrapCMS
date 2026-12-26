@@ -331,13 +331,16 @@ function pg_units_part_sent(array $units)
 /**
  * pg_units_to_send() of an order's lines, by the address they go to.
  *
- * @param int $order_id
+ * @param int        $order_id
+ * @param array|null $units    pg_orders_units_to_send() of this order's lines
+ *                             (its row of the answer), for a screen that read
+ *                             them; null reads them now
  * @return array ship_to id => list of units
  */
-function pg_order_address_units($order_id)
+function pg_order_address_units($order_id, $units = null)
 {
     $order_id = (int) $order_id;
-    $units = ($order_id > 0) ? (pg_orders_units_to_send(array($order_id))[$order_id] ?? array()) : array();
+    $units = is_array($units) ? $units : (($order_id > 0) ? (pg_orders_units_to_send(array($order_id))[$order_id] ?? array()) : array());
     $addresses = array();
 
     if (!$units) {

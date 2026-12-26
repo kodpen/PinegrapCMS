@@ -948,6 +948,7 @@ function pg_order_page_list_source($user, $params)
 
     return pg_list_table_source(array(
         'list' => 'view_orders',
+        'records' => 'order',
         'columns' => pg_order_page_list_columns($filter['profit_on'], $quick_edit),
         'from' => $from,
         'where' => str_replace('?', "' ? '", $where),

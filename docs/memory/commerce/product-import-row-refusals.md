@@ -29,4 +29,4 @@ description: Product import rows left out and why each list says so (too large, 
 - `tests/import_products_test.php` (price read, row prices, quantity refusal, the lists and messages, the bin check before Update Existing Products, the update by id), `tests/import_decimal_comma_test.php` (decimal problems).
 
 ## When does an update drop the product's tag cloud keywords?
-- Only when the row's `enabled` cell disables it: `pg_products_import_disables()` (`includes/fn/ecommerce.php`) reads the cell, by then 1 or 0 (`pg_products_import_flag_cell()`); an empty cell leaves the product and its keywords alone. Before, `$enabled == 0` held for an empty cell on PHP 7 and deleted an enabled product's keywords. Test: `tests/import_products_test.php`.
+- When the row takes the product off sale; an empty `enabled` cell leaves the product and its keywords alone, as the tag cloud follows the stored row (`product-import-keywords-form-values.md`). Before, `$enabled == 0` held for an empty cell on PHP 7 and deleted an enabled product's keywords.

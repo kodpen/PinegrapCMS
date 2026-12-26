@@ -128,8 +128,7 @@ function test_workspace_ai_runs_tools_flow_reach()
 
 	$reached = workspace_ai_runs_tools_source('includes/workspace/runs_ai.php', 'ws_runs_ai_run_reached');
 
-	pg_assert_contains('ws_ai_channel_allowed($channel)', $reached);
-	pg_assert_contains('ws_ai_loop_channel_allowed($channel)', $reached);
+	pg_assert_contains('ws_ai_loop_channel_told($channel)', $reached);
 
 	pg_assert_same(10, ws_runs_ai_limit(null, WS_RUNS_AI_MAX));
 	pg_assert_same(10, ws_runs_ai_limit(0, WS_RUNS_AI_MAX));
@@ -171,7 +170,7 @@ function test_workspace_ai_runs_tools_waiting_reach()
 {
 	$reached = workspace_ai_runs_tools_source('includes/workspace/runs_ai.php', 'ws_runs_ai_channel_reached');
 
-	foreach (array("!== 'direct'", 'ws_channel_is_mailbox($channel)', 'ws_ai_channel_allowed($channel)', 'ws_ai_loop_channel_allowed($channel)', 'ws_can_read_channel($asker, $channel)') as $check) {
+	foreach (array("!== 'direct'", 'ws_channel_is_mailbox($channel)', 'ws_ai_loop_channel_told($channel)', 'ws_can_read_channel($asker, $channel)') as $check) {
 		pg_assert_contains($check, $reached, $check);
 	}
 

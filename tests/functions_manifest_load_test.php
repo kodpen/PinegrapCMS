@@ -40,6 +40,10 @@ function functions_manifest_load_test_out()
 		'image_editor_unkept', 'image_editor_words', 'picture_translation', 'picture_drawing',
 		'drawing_3d', 'drawing_3d_layer', 'drawing_3d_things', 'problem_report',
 		'problem_report_send', 'push_broker',
+		// Loaded a family at a time by pg_widget_load() (includes/fn/widget_load.php).
+		'widgets_accessibility', 'widgets_ad_region', 'widgets_calendar', 'widgets_data_view',
+		'widgets_error', 'widgets_folder_view', 'widgets_google_reviews', 'widgets_language',
+		'widgets_menu', 'widgets_photo_gallery', 'widgets_tag_cloud',
 	);
 }
 

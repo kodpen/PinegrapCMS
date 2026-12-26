@@ -1665,6 +1665,13 @@ function pg_order_complete($order_id, array $values, array $documents = array(),
         });
     }
 
+    // An order paid past a product's maximum for one customer is taken; staff
+    // read it. A renewal counts, and is never held to it.
+    if (empty($context['renewal'])) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/customer_quantity_limit.php');
+        pg_customer_quantity_paid_notify($order_id, $order_number);
+    }
+
     // A subscription the order kept no card for.
     if (empty($context['renewal'])) {
         pg_order_receipt_no_renewal_notify($order_id, $order_number);

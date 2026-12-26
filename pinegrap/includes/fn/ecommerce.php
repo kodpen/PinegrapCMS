@@ -1702,8 +1702,8 @@ function pg_order_gift_card_short_select_sql(string $table = 'orders', bool $rea
 }
 
 /**
- * The words that name an order waiting for the part its gift cards left
- * unpaid, with the amount in the order's own currency (pg_order_money()).
+ * The words that name an order waiting for the part its gift cards or an
+ * exchange left unpaid, with the amount in the order's own currency (pg_order_money()).
  * Plain text the caller escapes.
  *
  * @param array $order Row carrying gift_card_short and charged_currency
@@ -1711,7 +1711,9 @@ function pg_order_gift_card_short_select_sql(string $table = 'orders', bool $rea
  */
 function pg_order_gift_card_short_label(array $order): string
 {
-    return lang(array('string' => 'Awaiting {var:1} (gift cards)', 'vars' => array(pg_order_money($order, (int) ($order['gift_card_short'] ?? 0)))));
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_return_paid.php');
+
+    return pg_order_short_text($order, 'label');
 }
 
 /**
@@ -1732,7 +1734,7 @@ function pg_order_gift_card_short_paid(int $order_id, int $user_id = 0): int
         return 0;
     }
 
-    $order = db_item("SELECT order_number, paid_at, total, gift_card_short" . (pg_order_charged_ready() ? ', charged_currency' : '') . " FROM orders WHERE id = '" . $order_id . "'");
+    $order = db_item("SELECT order_number, paid_at, total, gift_card_short" . (pg_schema_has('orders', 'follows_kind') ? ', follows_kind' : '') . (pg_order_charged_ready() ? ', charged_currency' : '') . " FROM orders WHERE id = '" . $order_id . "'");
     $amount = (int) ($order['gift_card_short'] ?? 0);
 
     if ($amount <= 0) {
@@ -1746,7 +1748,8 @@ function pg_order_gift_card_short_paid(int $order_id, int $user_id = 0): int
         return 0;
     }
 
-    log_activity(lang(array('string' => 'Order (#{var:1}): the payment of {var:2} the gift cards did not cover was recorded.', 'vars' => array((string) $order['order_number'], pg_order_money($order, $amount)))));
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_return_paid.php');
+    log_activity(pg_order_short_text($order, 'log', $amount));
 
     if (pg_order_gift_card_short_paid_runs_steps($order)) {
         pg_order_paid_steps($order_id);
@@ -15503,6 +15506,9 @@ function process_order_cancellation_locked($order_id, $reason = '', $is_admin = 
 
     log_activity($cancel_line);
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_return_paid.php');
+    pg_order_freed_return_log($order_id, $order_log_number);
+
     // ── Cancel the subscriptions the order started ─────────────────────
     // Before the payment is voided, so a slow payment service there cannot
     // keep the card from being let go. One that could not be cancelled (a
@@ -15817,13 +15823,18 @@ function pg_order_cancel_refund_owed(array $order)
         && (($method === 'Offline Payment') || pg_order_payment_may_pend($method, (string) ($order['transaction_id'] ?? '')) || pg_order_card_uncharged($order));
 
     $came = pg_order_cancel_received($order);
-    $came = ($came !== null) ? $came : ($unpaid ? 0 : (int) round((float) ($order['total'] ?? 0)));
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_return_paid.php');
+    // What a return paid, and what this order's returns paid others with, is
+    // no money a cancellation gives back.
+    $came = ($came !== null) ? $came : ($unpaid ? 0 : pg_order_money_asked($order));
     $payment = max(0, $came - (int) round((float) ($order['refunded_amount'] ?? 0)));
     if (array_key_exists('gift_card_owed', $order)) {
         $gift_card = max(0, (int) round((float) $order['gift_card_owed']));
     } else {
         $gift_card = ((int) ($order['id'] ?? 0) > 0) ? pg_order_gift_card_owed((int) $order['id']) : 0;
     }
+
+    list($payment, $gift_card) = pg_order_money_kept($payment, $gift_card, pg_order_exchanged_away($order));
 
     return array('payment' => $payment, 'gift_card' => $gift_card, 'total' => $payment + $gift_card);
 }
@@ -15833,7 +15844,9 @@ function pg_order_cancel_refund_owed(array $order)
 // schema has not got them, as the PHP side reads them.
 function pg_order_cancel_refund_owed_sql($has_paid_at, $has_refunded_amount)
 {
-    $payment = $has_refunded_amount ? 'GREATEST(0, CAST(orders.total AS SIGNED) - CAST(COALESCE(orders.refunded_amount, 0) AS SIGNED))' : 'orders.total';
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_return_paid.php');
+    $total = pg_order_money_asked_sql();
+    $payment = $has_refunded_amount ? 'GREATEST(0, CAST(' . $total . ' AS SIGNED) - CAST(COALESCE(orders.refunded_amount, 0) AS SIGNED))' : $total;
 
     if ($has_paid_at) {
         $payment = "(CASE WHEN ((orders.payment_method = 'Offline Payment') OR " . pg_order_card_uncharged_sql() . ' OR ' . pg_order_payment_may_pend_sql('orders') . ") AND orders.paid_at = 0 THEN 0 ELSE " . $payment . " END)";
@@ -15845,7 +15858,9 @@ function pg_order_cancel_refund_owed_sql($has_paid_at, $has_refunded_amount)
     }
 
     // order_refunds arrived with refunded_amount (2026.1.14).
-    return '(' . $payment . ' + ' . pg_order_gift_card_owed_sql('orders.id', $has_refunded_amount) . ')';
+    $owed = $payment . ' + ' . pg_order_gift_card_owed_sql('orders.id', $has_refunded_amount);
+
+    return pg_order_return_paid_ready() ? 'GREATEST(0, ' . $owed . ' - ' . pg_order_exchanged_away_sql() . ')' : '(' . $owed . ')';
 }
 
 // What gift cards really gave an order, in minor units: the sum of its
@@ -16152,8 +16167,9 @@ function pg_order_cancel_settle(array $order, $unread = false, $attempt_refund =
         : (bool) $attempt_refund;
     $driver = pg_payment_cancel_driver($order);
 
-    $plan = pg_order_cancel_payment_plan(
-        $order['total'],
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_return_paid.php');
+    $plan = pg_order_cancel_plan_kept(pg_order_cancel_payment_plan(
+        pg_order_money_asked($order),
         $order['refunded_amount'],
         $order['payment_method'],
         (string) ($order['transaction_id'] ?? ''),
@@ -16162,7 +16178,7 @@ function pg_order_cancel_settle(array $order, $unread = false, $attempt_refund =
         ($order['paid_at'] === null) ? null : (int) $order['paid_at'],
         pg_order_card_uncharged($order),
         pg_order_cancel_received($order)
-    ) + array('driver' => $driver, 'unread' => false, 'elsewhere' => array('amount' => 0), 'asks' => false);
+    ), pg_order_exchanged_away($order)) + array('driver' => $driver, 'unread' => false, 'elsewhere' => array('amount' => 0), 'asks' => false);
 
     // A refund nobody knows the end of may have sent this money already, so
     // no void is sent, and whoever gives it back by hand is told of it.
@@ -16311,7 +16327,23 @@ function pg_order_restore_refused($order_id)
          WHERE id = '" . $order_id . "' AND status = 'cancelled'
          LIMIT 1");
 
-    return is_array($row) && pg_order_refunded_in_full($row);
+    if (is_array($row) && pg_order_refunded_in_full($row)) {
+        return true;
+    }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_return_paid.php');
+
+    return pg_order_return_paid_spent($order_id);
+}
+
+// Why pg_order_restore_refused() refuses order $order_id, plain text.
+function pg_order_restore_refused_text($order_id)
+{
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_return_paid.php');
+
+    return pg_order_return_paid_spent($order_id)
+        ? lang('The return that paid this order was refunded or exchanged again, so this order cannot be restored.')
+        : pg_order_restore_refunded_message();
 }
 
 // Why an order whose refund attempt has no clear answer is not restored.
@@ -18668,27 +18700,6 @@ function pg_products_import_headings($headings, $convert)
         'column_names' => $column_names,
         'submit_form_fields' => $submit_form_fields,
         'unknown_headings' => $unknown_headings);
-}
-
-/**
- * Whether an update row's enabled cell disables the product (the import then
- * drops its tag cloud keywords). An empty cell leaves the product as it is;
- * any other cell is read as the TINYINT column stores it in a non-strict
- * session: a number rounded, a word as 0. Compared loosely, '' == 0 held on
- * PHP 7 and an enabled product lost its keywords. Pure.
- *
- * @param mixed $cell the enabled cell, '' when empty
- * @return bool
- */
-function pg_products_import_disables($cell)
-{
-    $cell = trim((string) $cell);
-
-    if ($cell === '') {
-        return false;
-    }
-
-    return ((int) round((float) $cell)) === 0;
 }
 
 // The text of one column of a CSV row: '' when the file has no such column

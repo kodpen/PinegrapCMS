@@ -109,6 +109,7 @@ function ws_flow_record_get_fields()
             'service'    => array('text', '__service_name', lang('Service')),
             'service_id' => array('number', 'service_id', lang('Service')),
             'staff_id'   => array('number', 'staff_id', lang('Staff member')),
+            'resources'  => array('text', 'resources', lang('Room or device')),
             'start'      => array('time', 'start_at', lang('Start')),
             'end'        => array('time', 'end_at', lang('End')),
             'source'     => array('text', 'source', lang('Source')),
@@ -431,15 +432,16 @@ function ws_step_record_get_read($owner, $kind, $id)
 
     if ($kind === 'booking') {
         require_once(PG_FUNCTIONS_DIR . '/includes/fn/booking_agenda.php');
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/booking_resources.php');
 
-        $row = db_item("SELECT b.*, s.name AS __service_name
+        $row = db_item("SELECT b.*, s.name AS __service_name" . pg_booking_row_took_sql('b') . "
             FROM bookings b
             LEFT JOIN booking_services s ON s.id = b.service_id
             WHERE b.id = '" . (int) $id . "' AND b.status <> 'held'
             LIMIT 1");
         $scope = pg_booking_agenda_user_scope(array('id' => (int) $owner['id'], 'role' => (int) $owner['role']));
 
-        return (is_array($row) && pg_booking_agenda_scope_allows($scope, (int) $row['staff_id'])) ? $row : null;
+        return (is_array($row) && pg_booking_agenda_scope_allows($scope, (int) $row['staff_id'])) ? pg_booking_rows_took(array($row))[0] : null;
     }
 
     if ($kind === 'cart_quote') {

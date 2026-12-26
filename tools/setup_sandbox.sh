@@ -72,9 +72,11 @@ export DEBIAN_FRONTEND=noninteractive
 
 # The PHP extension packages are only requested when the interpreter lacks
 # mysqli; an image that already ships the extensions may have no package
-# source for them at all.
+# source for them at all. The list is read to its end first: grep -q ends at
+# the match, and pipefail would take php, cut off while writing, for a failure.
 PACKAGES="mariadb-server"
-if ! php -m | grep -qi '^mysqli$'; then
+PHP_MODULES="$(php -m || true)"
+if ! grep -qi '^mysqli$' <<< "$PHP_MODULES"; then
 	PACKAGES="$PACKAGES php-mysqli php-gd php-mbstring php-curl php-zip php-xml"
 fi
 

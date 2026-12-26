@@ -114,8 +114,11 @@ function pg_tr_data_text($text) { return $text; }
 function pg_return_refund_plan($return)
 {
 	return array('order' => array('id' => 5, 'order_number' => '1042', 'status' => db_value("SELECT status FROM orders WHERE id = 5"), 'payment_method' => 'Card', 'charged_currency' => ''),
-		'refunded' => 0, 'remaining' => 5000, 'payment_waiting' => false, 'gift_card_owed' => 0, 'credit_remaining' => 5000, 'driver' => 'bank', 'driver_label' => 'Bank', 'erp' => array());
+		'refunded' => 0, 'remaining' => 5000, 'payment_waiting' => false, 'gift_card_owed' => 0, 'credit_remaining' => 5000, 'driver' => 'bank', 'driver_label' => 'Bank', 'erp' => array(),
+		'given' => 0, 'exchanged' => 0, 'rest' => 5000);
 }
+// The exchange order it paid was cancelled: every one there is.
+function pg_order_return_paid_freed($order_id, $refunded_at) { return (int) $order_id > 0; }
 function pg_return_money_text($cents, $order = null) { return number_format($cents / 100, 2); }
 function pg_payment_refund_locks_take($names, $wait) { return true; }
 function pg_payment_refund_locks_release($names) {}
@@ -230,7 +233,7 @@ function shop(array $return = array(), array $items = array(11 => 2), $status = 
 		decision_note TEXT DEFAULT '', carrier TEXT DEFAULT '', carrier_code TEXT DEFAULT '', tracking_number TEXT DEFAULT '', source TEXT DEFAULT 'customer',
 		requested_by INT DEFAULT 7, decided_by INT DEFAULT 0, requested_at INT DEFAULT 0, decided_at INT DEFAULT 0, shipped_at INT DEFAULT 0, received_at INT DEFAULT 0,
 		refunded_at INT DEFAULT 0, closed_at INT DEFAULT 0, updated_at INT DEFAULT 0, refund_amount INT DEFAULT 0, refund_method TEXT DEFAULT '',
-		refund_reference TEXT DEFAULT '', refund_unclear INT DEFAULT 0, refund_due_notified_at INT DEFAULT 0, refund_overdue_notified_at INT DEFAULT 0)");
+		refund_reference TEXT DEFAULT '', refund_unclear INT DEFAULT 0, exchange_order_id INT DEFAULT 0, refund_due_notified_at INT DEFAULT 0, refund_overdue_notified_at INT DEFAULT 0)");
 	db::$con->exec("INSERT INTO orders VALUES (5, '1042', '" . $status . "', 7, 'Ann', 'Fox', '', 'Acme', 5000, 0, 0, '', 0)");
 	db::$con->exec("INSERT INTO products VALUES (1, 'Tulip bulbs'), (2, 'Mug'), (3, 'Gift set')");
 	db::$con->exec("INSERT INTO order_items (id, order_id, product_id, product_name, quantity) VALUES (11, 5, 1, 'bulbs', 3), (12, 5, 2, 'mug', 2), (13, 5, 3, 'set', 1)");
@@ -455,5 +458,21 @@ waiting($back, array());
 db_q("UPDATE orders SET status = 'cancelled'");
 db::$followed = array();
 $out['waits']['paid_after_cancel'] = settled($settle(true));
+
+// 10.00 of it went back by hand when it was exchanged; the exchange order was
+// cancelled since, and the rest goes to the card.
+$freed = $back + array('refunded_at' => 400, 'refund_amount' => 1000, 'refund_method' => 'manual', 'refund_reference' => 'By hand', 'exchange_order_id' => 77);
+$freed['status'] = 'refunded';
+$wrote = function () {
+	return array_values(db_item("SELECT status, refund_amount, refund_method, refund_reference, refund_unclear, exchange_order_id FROM order_returns WHERE id = 1"));
+};
+waiting($freed, array());
+$out['freed']['asked'] = $wrote();
+$out['freed']['paid'] = settled($settle(true)) + array('wrote' => $wrote());
+waiting($freed, array());
+$out['freed']['not_paid'] = settled($settle(false)) + array('wrote' => $wrote());
+waiting($freed, array());
+pg_return_staff_move(1, 'closed', array('status_was' => 'refunded'), 3);
+$out['freed']['closed_not_paid'] = settled($settle(false)) + array('wrote' => $wrote());
 
 echo '@@RESULT@@' . json_encode($out);

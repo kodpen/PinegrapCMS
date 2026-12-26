@@ -128,7 +128,9 @@ function test_workspace_assist_api_trial_writes_nothing()
 {
 	$propose = pg_test_function_source('ws_assist_api_changes_propose');
 	$keep = pg_test_function_source('ws_assist_api_trial_keep');
-	$trial = strpos($propose, "!empty(\$job['trial'])");
+	// The last asking: the one that keeps the changes apart. An earlier one
+	// refuses a chain in a trial, before a dry run as every refusal is.
+	$trial = strrpos($propose, "!empty(\$job['trial'])");
 
 	pg_assert_true($trial !== false, 'the route asks whether the job is a trial');
 	pg_assert_true($trial > strpos($propose, 'api_dry_run_stop('), 'after the dry run stops');

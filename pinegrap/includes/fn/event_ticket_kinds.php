@@ -246,6 +246,23 @@ function pg_event_ticket_places_sql($event_id)
 }
 
 /**
+ * Whether an event sells the product, as SQL over products: as its own
+ * product or as one of its kinds.
+ *
+ * @return string
+ */
+function pg_event_ticket_product_sql()
+{
+    $sql = 'EXISTS (SELECT 1 FROM calendar_events WHERE calendar_events.product_id = products.id)';
+
+    if (pg_event_ticket_kinds_ready()) {
+        $sql .= ' OR EXISTS (SELECT 1 FROM calendar_event_products WHERE calendar_event_products.product_id = products.id)';
+    }
+
+    return '(' . $sql . ')';
+}
+
+/**
  * The pieces of each kind placed orders hold on the dates of events:
  * cancelled orders and units a refund took hold none.
  *

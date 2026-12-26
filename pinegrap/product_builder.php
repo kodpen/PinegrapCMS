@@ -308,18 +308,30 @@ function pg_pb_group_links_change($stored, $posted)
  * @param array $post
  * @param array $stored_groups group ids the product is in now
  * @param array $stored_images file names, cover first
+ * @param array $stored_zones  zone ids it ships to now
  * @return array
  */
-function pg_pb_keep_unmoved_links($post, $stored_groups, $stored_images)
+function pg_pb_keep_unmoved_links($post, $stored_groups, $stored_images, $stored_zones = array())
 {
-    if (is_string($post['catalog_group_ids_was'] ?? null)) {
-        $change = pg_pb_group_links_change(
-            explode(',', $post['catalog_group_ids_was']),
-            is_array($post['catalog_group_ids'] ?? null) ? $post['catalog_group_ids'] : array());
+    foreach (array('catalog_group_ids' => $stored_groups, 'allowed_zones' => $stored_zones) as $field => $stored) {
+        if (is_string($post[$field . '_was'] ?? null)) {
+            $change = pg_pb_group_links_change(
+                explode(',', $post[$field . '_was']),
+                is_array($post[$field] ?? null) ? $post[$field] : array());
 
-        $post['catalog_group_ids'] = array_map('strval', array_values(array_unique(array_merge(
-            array_diff(array_map('intval', $stored_groups), $change['remove']),
-            $change['add']))));
+            $post[$field] = array_map('strval', array_values(array_unique(array_merge(
+                array_diff(array_map('intval', $stored), $change['remove']),
+                $change['add']))));
+        }
+    }
+
+    // A shelf address nobody changed is not written.
+    if (is_array($post['product_bin'] ?? null) && is_array($post['product_bin_was'] ?? null)) {
+        foreach ($post['product_bin_was'] as $location_id => $was) {
+            if (isset($post['product_bin'][$location_id]) && ($post['product_bin'][$location_id] === $was)) {
+                unset($post['product_bin'][$location_id]);
+            }
+        }
     }
 
     if (is_string($post['selected_images_was'] ?? null)
@@ -730,6 +742,7 @@ function pg_pb_number_fields_problem($post, $thousands = ',', $metric = null)
         'default_quantity'   => 'Default Quantity',
         'minimum_quantity'   => 'Min. Quantity',
         'maximum_quantity'   => 'Max. Quantity',
+        'maximum_quantity_days' => 'Days counted',
         'inventory_quantity' => 'Inventory Quantity',
         'primary_weight_points'   => 'Primary Weight Points',
         'secondary_weight_points' => 'Secondary Weight Points',
@@ -749,9 +762,10 @@ function pg_pb_number_fields_problem($post, $thousands = ',', $metric = null)
             return lang(array('string' => '{var:1} must be a whole number of 0 or more.', 'vars' => array(lang($label))));
         }
 
-        // Every one of these is an int(10) unsigned column; a larger figure
-        // was cut to the column's top without a word.
-        if (($number !== '') && ((float) $number > 4294967295)) {
+        // Every one of these is an int(10) unsigned column, the days of the
+        // maximum quantity a smallint one; a larger figure was cut to the
+        // column's top without a word.
+        if (($number !== '') && ((float) $number > (($field === 'maximum_quantity_days') ? 65535 : 4294967295))) {
             return lang(array('string' => '{var:1} is too large.', 'vars' => array(lang($label))));
         }
 
@@ -1106,6 +1120,7 @@ function pg_pb_list_fields()
         'stock_location' => 1,
         'stock_location_was' => 1,
         'product_bin' => 1,
+        'product_bin_was' => 1,
         'several_options' => 1,
         'view_pictures' => 1,
         'view_were' => 1,
@@ -1293,6 +1308,13 @@ function pg_pb_common_from_post($metric = null)
     // marked product sets its tax to none (pg_products_on_behalf_untax).
     if (pg_schema_has('products', 'on_behalf')) {
         $common['on_behalf'] = $switch('on_behalf');
+    }
+
+    // What the maximum quantity counts, only where its switch was drawn.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/customer_quantity_limit.php');
+    if (pg_customer_quantity_ready()) {
+        $common['maximum_quantity_scope'] = ($switch('maximum_quantity_scope') === '1') ? 1 : 0;
+        $common['maximum_quantity_days'] = (int) $whole('maximum_quantity_days', 0);
     }
 
     // Pre-order (products.preorder, preorder_date): turning it on turns the
@@ -1517,6 +1539,17 @@ function pg_pb_drop_unchanged_columns($product, $post)
 
 
 /**
+ * The block the Image Code box shows: the product's own, else the site's.
+ *
+ * @param string $code products.code
+ * @return string
+ */
+function pg_pb_image_code_shown($code)
+{
+    return ((string) $code !== '') ? (string) $code : (string) db_value("SELECT product_image_code_template FROM config");
+}
+
+/**
  * The product columns compared with what Edit Product was drawn with. Left
  * out: the columns with a guard of their own (the stock, the money boxes, the
  * measures, the cover picture, the address) and the ones the save works out
@@ -1531,6 +1564,11 @@ function pg_pb_opened_kinds()
     foreach (array_keys($kinds) as $column) {
         if (preg_match('/^(id|user|timestamp|price|compare_at_price|extra_shipping_cost|enabled|weight|length|width|height|image_name|address_name|ai_fields|inventory.*|out_of_stock|out_of_stock_timestamp|bundle.*|seo_.*|rating_.*|recycled.*)$/', $column)) {
             unset($kinds[$column]);
+        } elseif (($kinds[$column] === 'number_null') && !in_array($column, array('tax_rate', 'preorder_limit'), true)) {
+            // A switch that is off or a choice left empty posts '' where the
+            // row holds 0 or nothing: the same to every column but the two
+            // whose nothing has a meaning of its own.
+            $kinds[$column] = 'number';
         }
     }
 
@@ -2005,11 +2043,6 @@ function pg_pb_create_product($product, $relations = array())
         'id',
         $product_id);
 
-    pg_pb_sync_tag_cloud_keywords(
-        $product_id,
-        isset($product['keywords']) ? $product['keywords'] : '',
-        !empty($product['enabled']));
-
     pg_pb_save_submit_form_fields($product_id, $submit_form);
 
     if ($images) {
@@ -2026,6 +2059,10 @@ function pg_pb_create_product($product, $relations = array())
             ));
         }
     }
+
+    // The search pages' tag clouds, once the groups are written.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/tag_cloud_products.php');
+    pg_tag_cloud_follow_products($product_id);
 
     pg_pb_save_zones($product_id, $zone_ids);
 
@@ -4296,6 +4333,38 @@ function pg_pb_render_preorder_row($v)
 }
 
 /**
+ * What Max. Quantity counts: the switch that adds the customer's earlier
+ * orders, and over how many days. '' until the upgrade has added the columns.
+ *
+ * @param callable $v the screen's value reader
+ * @return string
+ */
+function pg_pb_render_customer_quantity($v)
+{
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/customer_quantity_limit.php');
+    if (!pg_customer_quantity_ready()) {
+        return '';
+    }
+
+    return pg_pb_render_switch_row(pg_pb_render_switch(array(
+        'id'      => 'maximum_quantity_scope',
+        'name'    => 'maximum_quantity_scope',
+        'label'   => lang('Count the customer\'s earlier orders too'),
+        'help'    => lang('Max. Quantity is then the most one customer can buy over all of their orders, not in one order.'),
+        'checked' => ((string) $v('maximum_quantity_scope', '0') === '1'),
+        'panel'   =>
+            '<div class="col-12 md:col-6 lg:col-4">
+                <label for="maximum_quantity_days" class="form-label">' . lang('Days counted') . '</label>
+                <label class="form-control form-adorn form-adorn-end">
+                    <span class="form-adorn-text" aria-hidden="true">' . lang('day(s)') . '</span>
+                    <input type="text" name="maximum_quantity_days" id="maximum_quantity_days" class="form-ghost" maxlength="6" inputmode="numeric" style="text-align:right;" value="' . h($v('maximum_quantity_days', '')) . '" aria-describedby="maximum_quantity_days_help" />
+                </label>
+                <div class="form-text" id="maximum_quantity_days_help">' . lang('Leave empty to count every earlier order.') . '</div>
+            </div>',
+    )));
+}
+
+/**
  * The part "Right of withdrawal" of "After the sale": the buyer has it, or
  * the reason the product has none (includes/fn/withdrawals.php). A reason
  * that rests on the buyer's consent says so under the box, and a changed mark
@@ -4554,6 +4623,7 @@ function pg_pb_render_head($product_id, $recycled, $has_form)
     ));
 
     return pg_record_head(array(
+        'part' => true,
         'id' => 'pg_pb_head_title',
         'title' => (trim((string) $row['short_description']) !== '') ? (string) $row['short_description'] : $sku,
         'pills' => pg_product_insights_head_pills($row),
@@ -4565,7 +4635,7 @@ function pg_pb_render_head($product_id, $recycled, $has_form)
             '<span class="pg-tabular">' . pg_format_money(((int) $row['price']) / 100, BASE_CURRENCY_SYMBOL) . '</span>',
             h((string) $group),
             ((int) $row['timestamp'] > 0)
-                ? h(lang(array('string' => 'last changed {var:1}', 'vars' => array(get_relative_time(array('timestamp' => (int) $row['timestamp'], 'format' => 'plain_text', 'mid_sentence' => true))))))
+                ? '<span data-pg-records-time>' . h(lang(array('string' => 'last changed {var:1}', 'vars' => array(get_relative_time(array('timestamp' => (int) $row['timestamp'], 'format' => 'plain_text', 'mid_sentence' => true)))))) . '</span>'
                 : '',
         ),
         'actions' => $toolbar,
@@ -5458,6 +5528,8 @@ function pg_pb_render_bundle_card($mode, $product_id, $values)
     $ships_from = pg_preorder_active_date(pg_preorder_product_row($product_id), $today);
 
     $items = pg_bundle_items($product_id);
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/event_ticket_only.php');
+    pg_event_ticket_only(array_column($items, 'product_id'));
 
     // Sets the stock locations hold and the shop does not sell.
     $apart = pg_bundle_parts_apart_note($items);
@@ -5476,6 +5548,11 @@ function pg_pb_render_bundle_card($mode, $product_id, $values)
             $refused .= '<div class="alert theme-warning" role="alert">' . h($label) . ': ' . lang($problem) . ' ' . lang('Take it out of the bundle before saving.') . '</div>';
         } elseif (($gift_note = pg_bundle_part_gift_note($item)) !== '') {
             $refused .= '<div class="alert theme-warning" role="alert">' . $gift_note . '</div>';
+        }
+
+        // A ticket of an event keeps the set out of every cart.
+        if (($ticket_note = pg_event_ticket_part_note($item['product_id'])) !== '') {
+            $refused .= '<div class="alert theme-warning" role="alert">' . h($label) . ': ' . h($ticket_note) . '</div>';
         }
 
         // The product the bundle waits for.
@@ -5936,11 +6013,7 @@ function pg_pb_render_product_screen($values = array(), $context = array())
     // default from config only fills a new product, or a stored product that
     // was saved without a block. Saving writes the block to both places (see
     // pg_pb_store_image_code_template()), so the default follows the last save.
-    $image_code = (string) $v('code');
-
-    if ($image_code === '') {
-        $image_code = (string) db_value("SELECT product_image_code_template FROM config");
-    }
+    $image_code = pg_pb_image_code_shown($v('code'));
 
     // Barcodes. Nothing is rendered when the feature is off in settings, which is
     // also what the save path checks — an operator who cannot see the switch must
@@ -6156,6 +6229,9 @@ function pg_pb_render_product_screen($values = array(), $context = array())
     // The mark of money paid on the customer's behalf (products.on_behalf).
     $output_on_behalf_row = pg_schema_has('products', 'on_behalf') ? pg_pb_render_on_behalf_row() : '';
 
+    // pg_record_form_attributes(), for the form's tag.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/assistant_panel.php');
+
     // What the money boxes, the Enabled switch, the groups and the pictures
     // opened with, so the save leaves alone what nobody changed here
     // (pg_pb_drop_unchanged_columns(), pg_pb_keep_unmoved_links()).
@@ -6180,6 +6256,8 @@ function pg_pb_render_product_screen($values = array(), $context = array())
             '<input type="hidden" name="height_was" value="' . h($v('height', '0')) . '" />' .
             '<input type="hidden" name="enabled_was" value="' . ($v('enabled', '') ? '1' : '0') . '" />' .
             '<input type="hidden" name="catalog_group_ids_was" value="' . h(implode(',', array_map('intval', $v('catalog_group_ids', array())))) . '" />' .
+            '<input type="hidden" name="allowed_zones_was" value="' . h(implode(',', array_map('intval', $v('allowed_zones', array())))) . '" />' .
+            '<input type="hidden" name="options_was" value="' . h(pg_pb_plain_option_ids($pg_product_id)) . '" />' .
             '<input type="hidden" name="selected_images_was" value="' . h(pg_pb_images_digest($v('selected_images', array()))) . '" />';
     }
 
@@ -6767,7 +6845,7 @@ function pg_pb_render_product_screen($values = array(), $context = array())
         </div>
     </div>
 
-    <form name="form" id="pg_pb_form" action="' . (($pg_mode === 'edit') ? 'edit_product.php' : 'add_product.php') . '" method="post">
+    <form name="form" id="pg_pb_form" action="' . (($pg_mode === 'edit') ? 'edit_product.php' : 'add_product.php') . '" method="post"' . (($pg_mode === 'edit') ? pg_record_form_attributes('product', $pg_product_id) : '') . '>
     ' . (($pg_mode === 'edit') ? '<input type="hidden" name="id" value="' . h($pg_product_id) . '" />' : '') . '
         ' . get_token_field() . '
         <!-- A save is a fresh request with no query string on it, so where the
@@ -7027,9 +7105,10 @@ function pg_pb_render_product_screen($values = array(), $context = array())
                                         <label for="maximum_quantity" class="form-label">' . lang('Max. Quantity') . '</label>
                                         <input class="form-control" value="' . h($v('maximum_quantity', '')) . '" type="number" min="0" name="maximum_quantity" id="maximum_quantity" aria-describedby="maximum_quantity_help" />
                                         <div class="form-text" id="maximum_quantity_help">' . h((ECOMMERCE_SHIPPING && (ECOMMERCE_RECIPIENT_MODE === 'multi-recipient'))
-                                            ? lang('Counted for each recipient of one order, not for a customer over several orders.')
-                                            : lang('Counted for one order, not for a customer over several orders.')) . '</div>
+                                            ? lang('Counted for each recipient of one order, unless the switch below is on.')
+                                            : lang('Counted for one order, unless the switch below is on.')) . '</div>
                                     </div>
+                                    ' . pg_pb_render_customer_quantity($v) . '
 
                                 </div>
                             </div>
@@ -7857,7 +7936,7 @@ function pg_pb_render_product_screen($values = array(), $context = array())
  */
 function pg_pb_blank_unlimited_zeros($row)
 {
-    $columns = array('number_of_payments', 'private_days', 'minimum_quantity', 'maximum_quantity', 'commission_rate_limit');
+    $columns = array('number_of_payments', 'private_days', 'minimum_quantity', 'maximum_quantity', 'maximum_quantity_days', 'commission_rate_limit');
 
     foreach ($columns as $column) {
         if (array_key_exists($column, $row) and ((float) $row[$column] == 0)) {
@@ -7894,7 +7973,7 @@ function pg_pb_load_product($product_id)
 
     // What the row holds as the form is drawn, before it is turned into what
     // the boxes show (pg_pb_untouched_columns()).
-    $row['pg_pb_opened'] = pg_form_opened_text($row, pg_pb_opened_kinds());
+    $row['pg_pb_opened'] = pg_form_opened_text(array('code' => pg_pb_image_code_shown($row['code'])) + $row, array('address_name' => 'text') + pg_pb_opened_kinds());
 
     // Prices are stored in cents; the box shows currency, written with the
     // panel language's decimal separator the money mask reads
@@ -8019,6 +8098,45 @@ function pg_pb_load_product($product_id)
 
 
 /**
+ * The options of the attributes a product has one of, as the screen's cards
+ * open: option ids, lowest first, joined by commas. Those it can have
+ * several of travel with fields of their own (pg_product_several_posted()).
+ *
+ * @param int $product_id
+ * @return string
+ */
+function pg_pb_plain_option_ids($product_id)
+{
+    $ids = array_map('intval', array_column(array_filter(
+        (array) db_items("SELECT attribute_id, option_id FROM products_attributes_xref WHERE product_id = '" . (int) $product_id . "'"),
+        function ($row) {
+            static $several = null;
+            $several = ($several === null) ? array_map('intval', (array) pg_product_attribute_hold_ids(true)) : $several;
+
+            return !in_array((int) $row['attribute_id'], $several, true);
+        }), 'option_id'));
+    sort($ids);
+
+    return implode(',', $ids);
+}
+
+/**
+ * Whether the cards still say the options the screen opened with: the ones
+ * stored now then stay. Pure.
+ *
+ * @param array $attributes the row's array('attribute_id', 'option_id') pairs
+ * @param array $post
+ * @return bool false for a form without the opened options
+ */
+function pg_pb_options_unmoved($attributes, $post)
+{
+    $ids = array_map('intval', array_column($attributes, 'option_id'));
+    sort($ids);
+
+    return is_string($post['options_was'] ?? null) && (implode(',', $ids) === $post['options_was']);
+}
+
+/**
  * Write the product screen back to an existing product.
  *
  * Mirrors pg_pb_save_new_product() for the single-product case, with three
@@ -8082,7 +8200,14 @@ function pg_pb_update_product($product_id)
     $untouched = pg_pb_untouched_columns($product, $_POST, pg_pb_opened_kinds());
 
     if ($untouched) {
-        $product = array_intersect_key((array) db_item("SELECT * FROM products WHERE id = '" . e($product_id) . "'"), array_flip($untouched)) + $product;
+        $stored = (array) db_item("SELECT * FROM products WHERE id = '" . e($product_id) . "'");
+
+        // A product without a block of its own is saved with the one shown.
+        if ((string) ($stored['code'] ?? '') === '') {
+            $untouched = array_values(array_diff($untouched, array('code')));
+        }
+
+        $product = array_intersect_key($stored, array_flip($untouched)) + $product;
     }
 
     // The address is only recalculated when the operator changed it or when the
@@ -8096,7 +8221,10 @@ function pg_pb_update_product($product_id)
     $address_source = isset($_POST['address_name']) ? trim($_POST['address_name']) : '';
     $current        = db_value("SELECT address_name FROM products WHERE id = '" . e($product_id) . "'");
 
-    if (($address_source !== '') && ($address_source !== $current)) {
+    // One that still says what the screen opened with was changed elsewhere.
+    $address_kept   = pg_form_opened_untouched($_POST['opened_values'] ?? null, array('address_name' => $address_source), array('address_name' => 'text'));
+
+    if (($address_source !== '') && ($address_source !== $current) && !($address_kept && ($current != ''))) {
         $product['address_name'] = prepare_catalog_item_address_name($address_source, $product_id, 'product');
     } elseif ($current == '') {
         if ($product['short_description'] !== '') {
@@ -8336,13 +8464,6 @@ function pg_pb_update_product($product_id)
 
     pg_bundle_preorder_moved($product_id, $ships_from_was);
 
-    pg_pb_sync_tag_cloud_keywords(
-        $product_id,
-        in_array('keywords', $untouched, true) ? (string) $product['keywords'] : (isset($_POST['keywords']) ? $_POST['keywords'] : ''),
-        array_key_exists('enabled', $product)
-            ? !empty($product['enabled'])
-            : ((string) db_value("SELECT enabled FROM products WHERE id = '" . (int) $product_id . "'") === '1'));
-
     // Only the groups added or taken off: a row the product stays in keeps
     // its sort order, featured mark and new date (pg_pb_group_links_change()).
     $group_links = pg_pb_group_links_change(
@@ -8363,6 +8484,10 @@ function pg_pb_update_product($product_id)
         ));
     }
 
+    // The search pages' tag clouds follow the row and its groups.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/tag_cloud_products.php');
+    pg_tag_cloud_follow_products($product_id);
+
     if ($shipping_on) {
         pg_pb_save_zones($product_id, (!empty($_POST['allowed_zones']) && is_array($_POST['allowed_zones'])) ? $_POST['allowed_zones'] : array());
     }
@@ -8381,7 +8506,8 @@ function pg_pb_update_product($product_id)
 
     $several_note = pg_product_options_screen_write(
         $product_id,
-        $variants ? $variants[0]['attributes'] : (pg_pb_attributes_cleared($_POST) ? array() : NULL),
+        pg_pb_options_unmoved($variants ? $variants[0]['attributes'] : array(), $_POST) ? NULL
+            : ($variants ? $variants[0]['attributes'] : (pg_pb_attributes_cleared($_POST) ? array() : NULL)),
         $_POST);
 
     // Only ever adds. pg_assign_product_barcode() leaves a product that already
@@ -8403,75 +8529,6 @@ function pg_pb_update_product($product_id)
 /* ------------------------------------------------------------------ *
  * Side effects of saving a product
  * ------------------------------------------------------------------ */
-
-/**
- * Keep the tag cloud in step with the product's site-search keywords.
- *
- * Ported from edit_product.php (:1841-1919), including its two conditions,
- * which are easy to read as bugs and are not:
- *
- *   Only products that already have a tag cloud xref record are updated. The
- *   xref says which clouds a product belongs to and is managed elsewhere; a
- *   product in no cloud has no keywords to keep in step.
- *
- *   A disabled product loses its keywords entirely. The cloud is a visitor
- *   facing list, and a disabled product is not for sale.
- */
-function pg_pb_sync_tag_cloud_keywords($product_id, $keywords, $enabled)
-{
-    $product_id = (int) $product_id;
-
-    if (!$product_id) {
-        return;
-    }
-
-    if (!$enabled) {
-        db("DELETE FROM tag_cloud_keywords WHERE (item_id = '" . e($product_id) . "') AND (item_type = 'product')");
-        return;
-    }
-
-    $in_a_cloud = db_value(
-        "SELECT COUNT(*) FROM tag_cloud_keywords_xref
-        WHERE (item_id = '" . e($product_id) . "') AND (item_type = 'product')");
-
-    if (!$in_a_cloud) {
-        return;
-    }
-
-    $wanted = array();
-
-    foreach (explode(',', (string) $keywords) as $keyword) {
-        $keyword = trim($keyword);
-        if ($keyword !== '') {
-            $wanted[$keyword] = $keyword;
-        }
-    }
-
-    $current = array();
-
-    foreach (db_items("SELECT keyword FROM tag_cloud_keywords WHERE (item_id = '" . e($product_id) . "') AND (item_type = 'product')") as $row) {
-        $current[$row['keyword']] = $row['keyword'];
-    }
-
-    // Only the difference is written. Deleting everything and re-inserting
-    // would work, but tag_cloud_keywords is read by the storefront and would
-    // briefly show the product with no keywords at all.
-    foreach (array_diff_key($current, $wanted) as $keyword) {
-        db("DELETE FROM tag_cloud_keywords
-            WHERE (keyword = '" . e($keyword) . "')
-                AND (item_id = '" . e($product_id) . "')
-                AND (item_type = 'product')");
-    }
-
-    foreach (array_diff_key($wanted, $current) as $keyword) {
-        pg_pb_insert_row('tag_cloud_keywords', array(
-            'keyword'   => $keyword,
-            'item_id'   => $product_id,
-            'item_type' => 'product',
-        ));
-    }
-}
-
 
 /**
  * The product codes (products.name) a post of the product screen writes,
@@ -10106,7 +10163,8 @@ function pg_pb_quick_update($product_id, $field, $value, $user = null, $was = nu
         }
 
         if ($field === 'enabled') {
-            pg_pb_sync_tag_cloud_keywords($product_id, $current['keywords'], ($change['enabled'] === '1'));
+            require_once(PG_FUNCTIONS_DIR . '/includes/fn/tag_cloud_products.php');
+            pg_tag_cloud_follow_products($product_id);
         }
 
         // A marketplace is told about what its connectors send: availability,

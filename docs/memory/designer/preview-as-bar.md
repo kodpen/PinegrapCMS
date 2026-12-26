@@ -7,7 +7,7 @@ module: designer
 ## Where is it built?
 - Part `previewas` (`includes/designer_parts/previewas.php`, `assets/js/style_designer_previewas.js`, `when` always), loaded the first time a `preview_widgets` answer says the page offers a choice. The core keeps section `// ── Preview as ──` (`_sdPvAs*`) before the live preview's.
 - The bar lives in the Preview's blob document but runs from the editor's window (same origin): an open menu, the search typed and the spinner survive the live preview's reloads. `_sdShowPreview()` puts the bar into the markup (`inject`) and binds the new document (`attach`); `_sdPreviewSent` stays the page's own markup, so an unchanged page is still not reloaded.
-- The page is pushed down by the bar's height (`--pg-pva-h` on `html`, padding-top); Bootstrap's `.fixed-top` and `.sticky-top` move under it. "Hotspots" stays at the lower left.
+- The page is pushed down by the bar's height (`--pg-pva-h` on `html`, padding-top); Bootstrap's `.fixed-top` and `.sticky-top` move under it. "Hotspots" stays at the lower left, a layer under the bar, or it covers the narrow sheet (#21633).
 
 ## When does it show?
 - From the answer's `setups` (sid => {case, record, source, cases, visitor}, `pg_designer_preview_widgets()`): "Record" when a widget has a record source, "Case" when the widgets have more than "Typical", "Visitor" when the page's tree has an audience condition (`_sdPvAsAudience()`). None: no bar, no part loaded, the Preview as before.

@@ -833,7 +833,7 @@ function pg_tr_owner_name($type, $name)
         return $name;
     }
 
-    return in_array($type, array('product', 'product_group'), true) ? pg_product_title_text($name) : strip_tags($name);
+    return in_array($type, array('product', 'product_picture', 'product_group'), true) ? pg_product_title_text($name) : strip_tags($name);
 }
 
 /**
@@ -851,12 +851,13 @@ function pg_tr_owner_name($type, $name)
  */
 function pg_tr_screen_use_lines($uses, $names)
 {
-    $order = array('page', 'shared', 'menu', 'product', 'product_group', 'attribute', 'offer', 'booking_service', 'calendar_event', 'shipping_method', 'contact_group', 'campaign_profile', 'form', 'form_records', 'file', 'ui');
+    $order = array('page', 'shared', 'menu', 'product', 'product_picture', 'product_group', 'attribute', 'offer', 'booking_service', 'calendar_event', 'shipping_method', 'contact_group', 'campaign_profile', 'form', 'form_records', 'file', 'ui');
     $icons = array(
         'page'          => 'bi-file-earmark-text',
         'shared'        => 'bi-layers',
         'menu'          => 'bi-list',
         'product'       => 'bi-bag',
+        'product_picture' => 'bi-image',
         'product_group' => 'bi-bag',
         'attribute'     => 'bi-bag',
         'offer'         => 'bi-bag',
@@ -870,7 +871,7 @@ function pg_tr_screen_use_lines($uses, $names)
         'file'          => 'bi-image',
         'ui'            => 'bi-shield-check',
     );
-    $groups = array('product' => 'catalog', 'product_group' => 'catalog', 'attribute' => 'catalog', 'offer' => 'catalog', 'booking_service' => 'services', 'calendar_event' => 'events', 'shipping_method' => 'shipping', 'contact_group' => 'lists', 'campaign_profile' => 'mails', 'form' => 'forms', 'form_records' => 'forms', 'file' => 'pictures', 'ui' => 'ui');
+    $groups = array('product' => 'catalog', 'product_picture' => 'catalog', 'product_group' => 'catalog', 'attribute' => 'catalog', 'offer' => 'catalog', 'booking_service' => 'services', 'calendar_event' => 'events', 'shipping_method' => 'shipping', 'contact_group' => 'lists', 'campaign_profile' => 'mails', 'form' => 'forms', 'form_records' => 'forms', 'file' => 'pictures', 'ui' => 'ui');
     $names = is_array($names) ? $names : array();
     $lines = array();
 
@@ -900,6 +901,9 @@ function pg_tr_screen_use_lines($uses, $names)
                 break;
             case 'form_records':
                 $label = lang(array('string' => 'Records of the form "{var:1}"', 'vars' => array($name)));
+                break;
+            case 'product_picture':
+                $label = lang(array('string' => 'Pictures of the product "{var:1}"', 'vars' => array($name)));
                 break;
             case 'ui':
                 $label = lang('Cookie window');
@@ -1038,6 +1042,7 @@ function pg_tr_screen_details($string_id, $language, $limit = 12)
         'shared'        => 'SELECT id, name FROM shared_components WHERE id IN (%s)',
         'menu'          => 'SELECT id, name FROM menus WHERE id IN (%s)',
         'product'       => 'SELECT id, name FROM products WHERE id IN (%s)',
+        'product_picture' => 'SELECT id, name FROM products WHERE id IN (%s)',
         'product_group' => 'SELECT id, name FROM product_groups WHERE id IN (%s)',
         'attribute'     => 'SELECT id, name FROM product_attributes WHERE id IN (%s)',
         'offer'         => 'SELECT id, code AS name FROM offers WHERE id IN (%s)',

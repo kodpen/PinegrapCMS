@@ -1731,7 +1731,7 @@ function submit_order($type) {
         }
         log_activity(pg_log_lang(array(
             'string' => 'Order (id: {var:1}, reference code: {var:2}) was not accepted because the new total ({var:3}) was greater than the old total ({var:4}) that the customer saw. The customer was asked to review the new total and submit the order again. This might be normal, if, for example, the customer stayed on the page for a long time before submitting the order, because a cost might have changed during that time period. Or, it might be normal if you are using an express order page with tax enabled, because the customer\'s tax is not known until an address is supplied. However, if this issue happens often, then it might indicate an issue that needs to be addressed.',
-            'vars' => array(($_SESSION['ecommerce']['order_id'] ?? ''), $reference_code, prepare_amount($total / 100), prepare_amount($old_total))
+            'vars' => array(($_SESSION['ecommerce']['order_id'] ?? ''), $reference_code, pg_order_log_money($total), pg_order_log_money((float) str_replace(',', '', (string) $old_total) * 100))
         )));
 
     }
@@ -1747,7 +1747,7 @@ function submit_order($type) {
         $liveform->mark_error('minimum_order', $minimum_order['message']);
         log_activity(pg_log_lang(array(
             'string' => 'Order (id: {var:1}) was not accepted because it is below the minimum order value of the customer\'s contact group ({var:2}).',
-            'vars' => array(($_SESSION['ecommerce']['order_id'] ?? ''), prepare_amount($minimum_order['minimum'] / 100)),
+            'vars' => array(($_SESSION['ecommerce']['order_id'] ?? ''), pg_order_log_money($minimum_order['minimum'])),
         )));
     }
 

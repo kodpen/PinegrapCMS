@@ -19,7 +19,7 @@ module: designer
 - A value of the page's record outside a widget draws as `[Label]` in the Preview; a frame writes the item's value into it.
 
 ## How is each field edited?
-- Text and number: `contenteditable="plaintext-only"`, Enter or a click outside keeps, Escape gives back (a refused value goes back to the record's). A plain text area (`multiline`) keeps its line breaks. Formatted text bound to `html`: the small bar (Bold, Italic, Link, two lists, `execCommand`). Date: a calendar of the part, stored `YYYY-MM-DD`, shown with `toLocaleDateString()` in the page's language.
+- Text and number: `contenteditable="plaintext-only"`, Enter or a click outside keeps, Escape gives back (a refused value goes back to the record's). A plain text area (`multiline`) keeps its line breaks. Formatted text: the small bar ([[record-edit-in-place-rich-as-text]]). Date: a calendar of the part, stored `YYYY-MM-DD`, shown with `toLocaleDateString()` in the page's language.
 - Picture: "Change picture" opens "Choose a picture…" (`pgEditorPicker.pictures()` in the designer's window, a file with an id only), "Alternative text" when `alt` is bound to a field, "Remove the picture" when not required.
 - A field drawn twice changes in both places as it is typed. Required empty or a number that is none: red frame with the reason, not counted.
 

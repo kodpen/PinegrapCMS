@@ -33,9 +33,12 @@ define('FILE_LOADS_LOOKED', 4);
 // could be a callback; PHP's own are left out. 'begins' the names put together
 // of a string and something else: array(its beginning, blocks, loads before,
 // how, line, its end). The blocks it stands in are kept, so that what one
-// branch loads is not counted for another; 'asks' block => what the if of the
-// block asks, for a branch that asks the same again further down; 'sets'
-// function => variable => list of array(blocks, whether it is set to nothing).
+// branch loads is not counted for another. A loader (..._load()) whose list is
+// keyed by family (pg_widget_load()) is one loader a family, 'function:family',
+// and a call that writes the family out names that one. A family in a variable
+// loads nothing that can be read. 'asks' block => what the if of the block
+// asks, for a branch that asks the same again further down; 'sets' function =>
+// variable => list of array(blocks, whether it is set to nothing).
 function file_loads_read($path)
 {
 	static $own_names = null;
@@ -61,6 +64,7 @@ function file_loads_read($path)
 	$blocks = array();
 	$ends = -1;
 	$lists = array();
+	$families = array();
 	$class = '';
 	$class_ends = -1;
 	// Whether the function may have ended before this line; what a function
@@ -164,8 +168,17 @@ function file_loads_read($path)
 				$here = dirname($here);
 			}
 
-			// A loader that walks a list of files loads all of them.
+			// A loader that walks a list of files loads all of them, one with
+			// a list a family those of the family.
 			if (($file === '') && ($own !== '')) {
+				foreach ($families[$own] ?? array() as $family => $paths) {
+					$out['declared'][$own . ':' . $family] = true;
+
+					foreach ($paths as $one) {
+						$out['loads'][$own . ':' . $family][] = array(array(), ltrim($one, '/'), $ended);
+					}
+				}
+
 				$out['loads'][$own] = array_merge($out['loads'][$own] ?? array(), array_map(function ($path) use ($blocks, $ended) {
 					return array(array_slice($blocks, 0, 1), ltrim($path, '/'), $ended);
 				}, $lists[$own] ?? array()));
@@ -203,9 +216,19 @@ function file_loads_read($path)
 			if (!isset($own_names[$name])) {
 				$out['names'][$own][] = array($name, $blocks, count($out['loads'][$own] ?? array()), FILE_LOADS_CALLED, $token[2], $ended, file_loads_here($tokens, $at));
 			}
+
+			if ((substr($name, -5) === '_load') && (file_loads_given($tokens, $at) !== '')) {
+				$out['names'][$own][] = array($name . ':' . file_loads_given($tokens, $at), $blocks, count($out['loads'][$own] ?? array()), FILE_LOADS_CALLED, $token[2], $ended);
+			}
 		} elseif (($token[0] === T_CONSTANT_ENCAPSED_STRING) && preg_match('~^.(/?includes/[a-z0-9_/]+\.php).$~', $token[1], $string)) {
-			$lists[$own][] = $string[1];
-			$out['paths'][$own][ltrim($string[1], '/')] = true;
+			$family = (substr($own, -5) === '_load') ? file_loads_family($tokens, $at) : '';
+
+			if ($family !== '') {
+				$families[$own][$family][] = $string[1];
+			} else {
+				$lists[$own][] = $string[1];
+				$out['paths'][$own][ltrim($string[1], '/')] = true;
+			}
 		} elseif (($token[0] === T_CONST) && ($own === '') && ($class === '') && is_array($tokens[$at + 1])) {
 			$out['declared'][strtolower($tokens[$at + 1][1])] = true;
 		} elseif (($token[0] === T_CONSTANT_ENCAPSED_STRING) && (($tokens[$at + 1] ?? null) === '.') && preg_match('/^[\'"]([a-z][a-z0-9]*_[a-z0-9_]*)[\'"]$/i', $token[1], $string)) {
@@ -237,6 +260,26 @@ function file_loads_read($path)
 	}
 
 	return $out;
+}
+
+// The family a path stands under: 'menu' => array('/includes/fn/one.php', ...).
+function file_loads_family($tokens, $at)
+{
+	for ($back = $at - 1; ($back > 3) && (($tokens[$back] === ',') || (is_array($tokens[$back]) && ($tokens[$back][0] === T_CONSTANT_ENCAPSED_STRING))); $back--);
+
+	$back -= (($tokens[$back] === '(') && is_array($tokens[$back - 1]) && ($tokens[$back - 1][0] === T_ARRAY)) ? 1 : (($tokens[$back] === '[') ? 0 : $at);
+
+	return (($back > 1) && is_array($tokens[$back - 1]) && ($tokens[$back - 1][0] === T_DOUBLE_ARROW) && is_array($tokens[$back - 2]) && ($tokens[$back - 2][0] === T_CONSTANT_ENCAPSED_STRING))
+		? substr($tokens[$back - 2][1], 1, -1) : '';
+}
+
+// The only thing a call is given, when it is a word written out; else ''.
+function file_loads_given($tokens, $at)
+{
+	$word = $tokens[$at + 2] ?? null;
+
+	return ((($tokens[$at + 1] ?? null) === '(') && is_array($word) && ($word[0] === T_CONSTANT_ENCAPSED_STRING) && (($tokens[$at + 3] ?? null) === ')'))
+		? substr($word[1], 1, -1) : '';
 }
 
 function file_loads_text($tokens, $at, $count)
@@ -629,6 +672,16 @@ function file_loads_index()
 					$index['loaded_by'][$one][] = array($file, (string) $function, array(), 0, PHP_INT_MAX);
 				}
 			}
+		}
+	}
+
+	// The shipped design templates are read in one place, by a path in a
+	// variable (_pg_tpl_include()): what that place loads is there for them.
+	$door = file_loads_file('includes/fn/designer.php')['names']['_pg_tpl_include'][0][1] ?? array();
+
+	foreach (file_loads_files() as $file) {
+		if (strpos($file, 'includes/design_templates/') === 0) {
+			$index['loaded_by'][$file][] = array('includes/fn/designer.php', '_pg_tpl_include', $door, 0, PHP_INT_MAX);
 		}
 	}
 

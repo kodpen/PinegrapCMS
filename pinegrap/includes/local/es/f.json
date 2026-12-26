@@ -1951,6 +1951,7 @@
     "Form in the order": "Formulario del pedido",
     "Form it points into": "Formulario al que apunta",
     "Form label": "Etiqueta del formulario",
+    "Form messages two to eight days old: {{node.old.count}}. Tasks opened: {{node.old_end.done}}.": "Mensajes de formulario de hace dos a ocho días: {{node.old.count}}. Tareas abiertas: {{node.old_end.done}}.",
     "Form name": "Nombre del formulario",
     "Form not submitted": "Formulario no enviado",
     "Form record": "Registro del formulario",

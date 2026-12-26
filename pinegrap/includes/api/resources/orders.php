@@ -1411,7 +1411,7 @@ function api_orders_update($params) {
 
 		if ($restore_refusal === 'refunded') {
 
-			api_fail(409, 'order_refunded', pg_order_restore_refunded_message(), 'status');
+			api_fail(409, 'order_refunded', pg_order_restore_refused_text($id), 'status');
 
 		}
 

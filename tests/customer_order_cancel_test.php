@@ -345,6 +345,8 @@ function _coc_refund($switch, $unread, $attempt = null, array $order = array(), 
 	$dir = sys_get_temp_dir() . '/pgcocr' . getmypid();
 	@mkdir($dir . '/includes/fn', 0777, true);
 	file_put_contents($dir . '/includes/fn/refund_money_elsewhere.php', '');
+	// An order that no return paid and no exchange took from.
+	file_put_contents($dir . '/includes/fn/order_return_paid.php', '<?php function pg_order_exchanged_away() { return 0; } function pg_order_money_asked($o) { return (int) $o["total"]; } function pg_order_cancel_plan_kept($plan) { return $plan; }');
 	file_put_contents($dir . '/includes/fn/order_refund_attempts.php', '<?php function pg_refund_attempt_open() { return null; }');
 	$order += array('id' => 5, 'total' => 5000, 'refunded_amount' => 0, 'payment_method' => 'Credit/Debit Card', 'transaction_id' => 'T', 'paid_at' => 900, 'uncharged' => false);
 	$file = $dir . '/run.php';
@@ -364,6 +366,7 @@ function _coc_refund($switch, $unread, $attempt = null, array $order = array(), 
 	exec(escapeshellarg(PHP_BINARY) . ' ' . escapeshellarg($file) . ' 2>&1', $out);
 	unlink($file);
 	unlink($dir . '/includes/fn/refund_money_elsewhere.php');
+	unlink($dir . '/includes/fn/order_return_paid.php');
 	unlink($dir . '/includes/fn/order_refund_attempts.php');
 	rmdir($dir . '/includes/fn');
 	rmdir($dir . '/includes');

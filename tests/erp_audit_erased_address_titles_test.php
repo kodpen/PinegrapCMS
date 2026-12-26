@@ -404,3 +404,17 @@ function test_privacy_erase_addresses_in_fields()
 {
 	pg_assert_same(array('defne@example.com', 'iki@example.com'), pg_privacy_erase_field_emails(array(' Defne@Example.com ', 'iki@example.com; defne@example.com', '', null, 'no address', str_repeat('a', 64))), 'the addresses');
 }
+
+// The erasure loads audit.php and no other file of the module: what it reads a
+// receipt's number with has to come with it, before and after the columns.
+function test_erp_audit_erase_runs_with_its_file_alone()
+{
+	foreach (array('numbered' => 'full_number', 'before' => "CONCAT('#', id)") as $schema => $number) {
+		$lines = array();
+		exec(escapeshellarg(PHP_BINARY) . ' ' . escapeshellarg(__DIR__ . '/helpers/erp_audit_erase_alone_run.php') . ' ' . $schema . ' 2>&1', $lines, $code);
+		pg_assert_same(0, $code, implode("\n", $lines));
+		$asked = json_decode(implode('', $lines), true);
+		pg_assert_same(1, count((array) $asked), implode("\n", $lines));
+		pg_assert_contains($number, $asked[0]);
+	}
+}

@@ -16,6 +16,9 @@
  * - Returns refunded without the goods (pg_return_goods_not_back()): every
  *   unit, in the month of the refund, less the same units whose cost still
  *   stands in the cost of goods sold.
+ *   The units of an order whose goods were sent again at no price are in
+ *   neither: the whole cost of what that order took is in a line of its own
+ *   (includes/erp/profit_goods_sent_again.php).
  * - Stock counts: the differences of the counts applied, in the month they
  *   were applied, as the count's screen values them (stock_count_value.php).
  *   Pieces found lower the line.
@@ -43,6 +46,7 @@ if (!defined('PG_ERP_ENTRY')) {
 
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_currency.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/erp/stock_count_value.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/erp/profit_goods_sent_again.php');
 
 /**
  * The goods lost in a period.
@@ -68,7 +72,7 @@ function erp_profit_goods_lost($from, $to, $orders)
         $read = function ($from, $where, $to) {
             return array_merge(pg_return_goods_figures($from, true, $where, $to)['lines'], pg_return_goods_not_back($from, true, $where, $to)['lines']);
         };
-        $lines = $read($start, '', $end);
+        $lines = $read($start, 'NOT ' . erp_profit_goods_sent_again_sql(), $end);
         $sales = erp_profit_goods_lost_sales(array_column($lines, 'order_id'), $orders);
 
         // Return invoices take units back at any time: the returns received

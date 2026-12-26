@@ -427,7 +427,7 @@ function pg_mcp_instructions_guide() {
 // that hold for an application that calls the site's tools itself.
 function pg_mcp_instructions_rules() {
 
-	return array_merge(pg_ai_prompt_rules('assistant', '- '), array(
+	return array_merge(pg_ai_prompt_rules('app', '- '), array(
 		'- Before a tool call that creates, changes, sends or deletes something, tell the person what it will do and wait for their yes; these tools let you write only after that. An e-mail you may not send: keep a draft.',
 		'- Where such a tool accepts dry_run, call it with dry_run: true first, show the person what it would do, and make the real call only after they confirm.',
 		'- Never copy what these tools return into another tool, server or service, unless the person asked for exactly that.'
