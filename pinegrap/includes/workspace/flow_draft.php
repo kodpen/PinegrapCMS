@@ -356,8 +356,47 @@ function ws_flow_draft_outline($viewer, $graph, $patch = null)
 }
 
 /**
+ * The flow a draft is about (pure): the one it was opened as, else the one
+ * it changes; 0 while it is a new flow that is not made yet.
+ *
+ * @param mixed $draft the snapshot, decoded
+ * @return int
+ */
+function ws_flow_draft_about($draft)
+{
+    $draft = is_array($draft) ? $draft : array();
+
+    return (int) ($draft['flow_id'] ?? ($draft['base']['flow_id'] ?? 0));
+}
+
+/**
+ * Whether a reader reads what a flow draft holds: the person it is proposed
+ * to, while the flow is not made yet; after that as far as they reach the
+ * flow itself (ws_flow_for()), asked at each read, whatever their role.
+ *
+ * @param array  $viewer
+ * @param array  $row   ws_ai_changes
+ * @param mixed  $draft its snapshot, decoded
+ * @param string $need  view for the name of the flow, edit for its boxes
+ * @return bool
+ */
+function ws_flow_draft_sees($viewer, $row, $draft, $need = 'edit')
+{
+    if ((int) ($row['requested_by'] ?? 0) !== (int) $viewer['id']) {
+        return false;
+    }
+
+    $about = ws_flow_draft_about($draft);
+
+    return ($about <= 0) || (ws_flow_for($viewer, $about, $need) !== null);
+}
+
+/**
  * A flow draft on the card, as ws_changes_map() draws a change. Only the
  * person it is proposed to sees its name and boxes, and only they open it.
+ * Where they no longer reach the flow it is about (ws_flow_draft_sees(): to
+ * change it while the draft waits, as opening it asks, to view it after) the
+ * card names its kind and number alone.
  *
  * @param array  $viewer
  * @param array  $row      ws_ai_changes
@@ -374,8 +413,15 @@ function ws_flow_draft_change_entry($viewer, $row, $people, $can_post, $proposer
     $notes = array_values(array_filter(array_map('strval', (array) ($draft['notes'] ?? array()))));
     $pending = ($row['status'] === 'pending');
     $asker = ((int) $row['requested_by'] === (int) $viewer['id']);
-    $may = $pending && $asker && $can_post && ws_can_schedule($viewer);
+    $sees = ws_flow_draft_sees($viewer, $row, $draft, $pending ? 'edit' : 'view');
+    $closed = $asker && !$sees;
+    $may = $pending && $sees && $can_post && ws_can_schedule($viewer);
+    $label = $sees ? (string) ($data['name'] ?? '') : '';
     $items = array();
+
+    if ($closed) {
+        $label = ws_change_kind_said(lang('Flow') . ' #' . ws_flow_draft_about($draft), isset($draft['base']) ? 'update' : 'create', (string) $row['status']);
+    }
 
     if ($may) {
         $outline = ws_flow_draft_outline($viewer, ws_flow_graph_normalize($data['graph'] ?? array()), isset($draft['base']) ? (array) ($draft['patch'] ?? array()) : null);
@@ -394,32 +440,32 @@ function ws_flow_draft_change_entry($viewer, $row, $people, $can_post, $proposer
         'type'         => 'flow',
         'type_label'   => lang('Flow'),
         'action'       => 'draft',
-        'action_label' => $pending ? lang('Draft') : '',
+        'action_label' => ($pending && !$closed) ? lang('Draft') : '',
         'record_html'  => '',
-        'record_label' => $asker ? (string) ($data['name'] ?? '') : '',
+        'record_label' => $label,
         'fields'       => $items,
         'count'        => count($items),
-        'hidden'       => false,
-        'reason'       => ($asker && $pending) ? implode(' ', $notes) : '',
+        'hidden'       => $closed,
+        'reason'       => ($sees && $pending) ? implode(' ', $notes) : '',
         'warning'      => '',
         'status'       => (string) $row['status'],
-        'error'        => (string) $row['error'],
+        'error'        => ($sees || ((string) $row['error'] === '')) ? (string) $row['error'] : lang('It could not be applied.'),
         'asker'        => (string) ($people[(int) $row['requested_by']]['name'] ?? ''),
         'decided_by'   => (string) ($people[(int) $row['decided_by']]['name'] ?? ''),
         'decided'      => ((int) $row['decided_at'] > 0) ? ws_time_label($row['decided_at']) : '',
         'decision_id'  => 0,
         // The flow it was opened as (ws_flow_draft_open()), for the one it
         // was proposed to.
-        'flow_id'      => $asker ? (int) ($draft['flow_id'] ?? 0) : 0,
+        'flow_id'      => $sees ? (int) ($draft['flow_id'] ?? 0) : 0,
         // Not applied: opened as a new flow and published there.
         'can_apply'    => false,
-        'no_right'     => $pending && $asker && !ws_can_schedule($viewer),
+        'no_right'     => $pending && $asker && ($closed || !ws_can_schedule($viewer)),
         'can_dismiss'  => $pending && $can_post && ($asker || ((int) $viewer['role'] < 3)),
         'blocked'      => '',
         'proposer'     => (string) $proposer,
         // The card draws the flow small (ws_flow_draft_card_graph_read()):
         // while it waits for its person, and once it is opened as a flow.
-        'window'       => $may || ($asker && ($row['status'] === 'applied') && ((int) ($draft['flow_id'] ?? 0) > 0)),
+        'window'       => $may || ($sees && ($row['status'] === 'applied') && ((int) ($draft['flow_id'] ?? 0) > 0)),
         // It makes a flow of its own, changing none there is.
         'new_flow'     => $may && !isset($draft['base']),
         'draft'        => $may ? array(
