@@ -1478,8 +1478,12 @@ function pg_legal_documents_for_order($order_id, array $seen = array())
  * its own are used. The time is accepted_at and the consent rows' time;
  * created_at stays the moment the copy is kept.
  *
+ * Staff who act as the customer (an order taken on the phone) are named as
+ * the ones who accepted: order_documents.source and the consent rows say
+ * 'panel', without an address and a browser (pg_consent_answer_origin()).
+ *
  * @param int         $order_id
- * @param string[]    $accepted_types  types the customer accepted
+ * @param string[]    $accepted_types  types accepted
  * @param string|null $ip              the visitor's address (null: this request's)
  * @param string|null $agent           the visitor's browser (null: this request's)
  * @param int|null    $at              when the visitor accepted (null: now)
@@ -1501,6 +1505,13 @@ function pg_legal_documents_store($order_id, array $accepted_types, $ip = null, 
 
     $now = time();
     $accepted_at = ($at !== null) ? (int) $at : $now;
+
+    // Who ticked the boxes: the buyer, or staff acting as the buyer. A payment
+    // service's message hands over an acceptance given in another request, so
+    // this request's session says nothing about it.
+    $origin = ($ip === null) ? pg_consent_answer_origin('checkout', $_SESSION['software'] ?? null) : array('source' => 'checkout');
+    $ip = $origin['ip'] ?? $ip;
+    $agent = $origin['user_agent'] ?? $agent;
 
     // The visitor's address as the firewall resolves it: behind a CDN or a
     // trusted proxy REMOTE_ADDR is the proxy, the same for every customer.
@@ -1529,6 +1540,11 @@ function pg_legal_documents_store($order_id, array $accepted_types, $ip = null, 
         $documents['kvkk'] = pg_legal_kvkk_copy_html($kvkk['full_url'], $kvkk['consent']);
     }
 
+    // The column comes with 11.0.433: until the update has run the documents
+    // are kept without it.
+    $source_ready = pg_schema_has('order_documents', 'source');
+    $source = ($origin['source'] === 'panel') ? 'panel' : '';
+
     foreach ($documents as $type => $html) {
         if (trim($html) === '') {
             continue;
@@ -1537,8 +1553,8 @@ function pg_legal_documents_store($order_id, array $accepted_types, $ip = null, 
         $accepted = in_array($type, $accepted_types, true) ? "'" . $accepted_at . "'" : 'NULL';
 
         if (db(
-            "INSERT INTO order_documents (order_id, type, html, accepted_at, ip, user_agent, created_at)
-            VALUES ('" . $order_id . "', '" . e($type) . "', '" . e($html) . "', " . $accepted . ", '" . e($ip) . "', '" . e($agent) . "', '" . $now . "')"
+            "INSERT INTO order_documents (order_id, type, html, accepted_at, ip, user_agent, " . ($source_ready ? 'source, ' : '') . "created_at)
+            VALUES ('" . $order_id . "', '" . e($type) . "', '" . e($html) . "', " . $accepted . ", '" . e($ip) . "', '" . e($agent) . "', " . ($source_ready ? "'" . $source . "', " : '') . "'" . $now . "')"
         ) !== false) {
             $stored[] = (string) $type;
         }
@@ -1549,7 +1565,7 @@ function pg_legal_documents_store($order_id, array $accepted_types, $ip = null, 
     if ($stored && function_exists('pg_consent_log_record')) {
         $order = db_item("SELECT billing_email_address, user_id, contact_id FROM orders WHERE id = '" . $order_id . "'");
 
-        foreach (pg_legal_documents_consent_events(is_array($order) ? $order : array(), $stored, $accepted_types, $ip, $agent, $accepted_at) as $event) {
+        foreach (pg_legal_documents_consent_events(is_array($order) ? $order : array(), $stored, $accepted_types, $ip, $agent, $accepted_at, $origin['source']) as $event) {
             pg_consent_log_record($event);
         }
     }
@@ -1568,9 +1584,10 @@ function pg_legal_documents_store($order_id, array $accepted_types, $ip = null, 
  * @param string   $ip
  * @param string   $agent
  * @param int      $now             the documents' accepted_at
+ * @param string   $source          who accepted: checkout (the buyer) or panel (staff)
  * @return array[]  events for pg_consent_log_record()
  */
-function pg_legal_documents_consent_events(array $order, array $stored_types, array $accepted_types, $ip, $agent, $now)
+function pg_legal_documents_consent_events(array $order, array $stored_types, array $accepted_types, $ip, $agent, $now, $source = 'checkout')
 {
     $events = array();
 
@@ -1583,7 +1600,7 @@ function pg_legal_documents_consent_events(array $order, array $stored_types, ar
             'channel'    => 'contract',
             'purpose'    => (string) $type,
             'status'     => 'granted',
-            'source'     => 'checkout',
+            'source'     => (string) $source,
             'email'      => (string) ($order['billing_email_address'] ?? ''),
             'user_id'    => (int) ($order['user_id'] ?? 0),
             'contact_id' => (int) ($order['contact_id'] ?? 0),
@@ -1925,8 +1942,20 @@ function pg_legal_document_time_text($timestamp)
 }
 
 /**
+ * Whether staff accepted a kept document while they acted as the customer.
+ * A row without the column, or with it empty, is the buyer's own. Pure.
+ *
+ * @param array $row  order_documents row
+ * @return bool
+ */
+function pg_legal_document_given_by_staff(array $row)
+{
+    return ($row['source'] ?? '') === 'panel';
+}
+
+/**
  * The note printed under a stored copy: when it was accepted, or that it
- * was not.
+ * was not, and that staff gave it where they acted as the customer.
  *
  * @param array $row  order_documents row
  * @return string
@@ -1934,6 +1963,14 @@ function pg_legal_document_time_text($timestamp)
 function pg_legal_document_acceptance_note(array $row)
 {
     $accepted = (int) ($row['accepted_at'] ?? 0);
+
+    if (($accepted > 0) && pg_legal_document_given_by_staff($row)) {
+        $vars = array(pg_legal_document_time_text($accepted));
+
+        return (($row['type'] ?? '') === 'kvkk')
+            ? lang(array('string' => 'Explicit consent given by staff for the customer, by telephone, on {var:1}.', 'vars' => $vars))
+            : lang(array('string' => 'Accepted by staff for the customer, by telephone, on {var:1}.', 'vars' => $vars));
+    }
 
     if (($row['type'] ?? '') === 'kvkk') {
         return ($accepted > 0)
@@ -1989,7 +2026,7 @@ function pg_legal_documents_of_order($order_id)
         return $documents;
     }
 
-    foreach ((array) db_items("SELECT id, type, html, accepted_at, ip, user_agent, created_at FROM order_documents WHERE order_id = '" . $order_id . "' ORDER BY id") as $row) {
+    foreach ((array) db_items("SELECT id, type, html, accepted_at, ip, user_agent, " . (pg_schema_has('order_documents', 'source') ? 'source, ' : '') . "created_at FROM order_documents WHERE order_id = '" . $order_id . "' ORDER BY id") as $row) {
         if (!isset($documents[$row['type']])) {
             $documents[$row['type']] = $row;
         }
@@ -2229,8 +2266,8 @@ function pg_legal_withdrawal_text($withdrawal, $date_text)
 
 /**
  * The order screen's card listing the documents kept with the order: each
- * one's name, whether and when it was accepted, from which address, and a
- * link to the copy.
+ * one's name, whether and when it was accepted, from which address or by
+ * staff, and a link to the copy.
  *
  * @param int $order_id
  * @return string  '' when nothing is kept
@@ -2253,9 +2290,15 @@ function pg_legal_documents_panel_card($order_id)
                 ? '<span class="fg-secondary">' . h(lang('No consent')) . '</span>'
                 : '<span class="fg-danger">' . h(lang('Not accepted')) . '</span>');
 
+        $from = '';
+
+        if ($accepted > 0) {
+            $from = pg_legal_document_given_by_staff($row) ? lang('Given by staff for the customer, by telephone') : trim((string) $row['ip']);
+        }
+
         $rows .= '<div class="row">
                         <span class="col fg-secondary"><a class="pg-link-secondary" href="' . h(pg_legal_document_copy_url($order_id, $type)) . '" target="_blank" rel="noopener">' . h($types[$type]) . '</a>:</span>
-                        <span class="col text-end">' . $status . ((($accepted > 0) && (trim((string) $row['ip']) !== '')) ? '<span class="d-block small fg-secondary">' . h((string) $row['ip']) . '</span>' : '') . '</span>
+                        <span class="col text-end">' . $status . (($from !== '') ? '<span class="d-block small fg-secondary">' . h($from) . '</span>' : '') . '</span>
                     </div>';
     }
 

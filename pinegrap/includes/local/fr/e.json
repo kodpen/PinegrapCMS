@@ -2810,6 +2810,7 @@
     "Explicit Consent Sentence": "Phrase de consentement explicite",
     "Explicit consent": "Consentement explicite",
     "Explicit consent given (KVKK checkbox, optional)": "Consentement explicite donné (case KVKK, facultatif)",
+    "Explicit consent given by staff for the customer, by telephone, on {var:1}.": "Consentement explicite donné par le personnel pour le client, par téléphone, le {var:1}.",
     "Explicit consent given by the customer on {var:1}.": "Consentement explicite donné par le client le {var:1}.",
     "Explicit consent sentence (KVKK)": "Phrase de consentement explicite (KVKK)",
     "Explore": "Découvrir",

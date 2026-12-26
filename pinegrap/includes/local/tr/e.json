@@ -2871,6 +2871,7 @@
     "Explicit Consent Sentence": "Açık Rıza Metni",
     "Explicit consent": "Açık rıza",
     "Explicit consent given (KVKK checkbox, optional)": "Açık rıza verildi (KVKK onay kutusu, isteğe bağlı)",
+    "Explicit consent given by staff for the customer, by telephone, on {var:1}.": "Açık rıza, müşteri adına telefonda personel tarafından {var:1} tarihinde verildi.",
     "Explicit consent given by the customer on {var:1}.": "Müşteri açık rızasını {var:1} tarihinde verdi.",
     "Explicit consent sentence (KVKK)": "Açık rıza metni (KVKK)",
     "Explore": "Keşfet",
