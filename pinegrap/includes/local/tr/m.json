@@ -1179,6 +1179,7 @@
     "Menu item ({var:1}) was modified in the Workspace.": "Menü öğesi ({var:1}) Çalışma Alanında değiştirildi.",
     "Menu item ID": "Menü öğesi kimliği",
     "Menu item address": "Menü öğesi adresi",
+    "Menu item classes (as the classic menu writes them)": "Menü öğesi sınıfları (klasik menünün yazdığı gibi)",
     "Menu item link relation (noopener or empty)": "Menü öğesi bağlantı ilişkisi (noopener veya boş)",
     "Menu item name": "Menü öğesi adı",
     "Menu item window (_blank or empty)": "Menü öğesi penceresi (_blank veya boş)",
