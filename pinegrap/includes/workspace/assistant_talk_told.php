@@ -85,9 +85,10 @@ function ws_talk_compact_ready()
 }
 
 /**
- * An assistant's window, in tokens. Pure.
+ * An assistant's window, in tokens; a model assistant's form asks none, so
+ * it is told what Pinegrap AI is. Pure.
  *
- * @param string $assistant ai | claude
+ * @param string $assistant ai | claude | model:<id>
  * @return int
  */
 function ws_talk_window($assistant)

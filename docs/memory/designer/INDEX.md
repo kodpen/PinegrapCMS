@@ -893,6 +893,7 @@
 - designer-content-translation.md: Which texts of a designer node enter the site translation (pg_tr_node_fields()), visible text kept in an underscore prop such as _labelDetail, and form records translated through translate_records.
 - designer-corner-box.md: Style › Border and corner's corners as one drawing (DP7b, #10633): sides, all corners, each corner as the browser rounds it, Shift and Alt, what it writes (today's radius classes) and reads
 - designer-custom-spacing-hunt.md: Bug hunt of the designer's spacing in a design without Bootstrap (Spacing box, canvas bands, layout lines, Measure): what was fixed, what read clean, what was left
+- designer-dark-windows.md: How a dark window of the Page Design Studio gets its look (sd-settings-modal-dark with sd-modal-content, or sd-chrome-dialog), why the header was white with pale text (#21250), the test
 - designer-dialog-opener.md: A Modal or Offcanvas from the Components tab comes with the button that opens it (_sdPlaceDialogOpener); copy, paste and delete of the pair; issue #15350 [decision: here]
 - designer-document-to-page-drawing.md: The drawing of the "From a document" start (`document-to-page.md`): boards F1 what opens it, F2 the form, F3 the sections as rows
 - designer-document-to-page-rows-drawing.md: The "From a document" drawing, boards F4 to F6: a row's kind list, opened words, left out, moved; "Sort it for me" proposals (FD4); busy, refusals, cut short, 390 px

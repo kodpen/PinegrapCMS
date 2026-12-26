@@ -62,11 +62,13 @@ function ws_talk_context_sent($talk, $viewer, $turns)
         );
     };
 
-    if (strpos($assistant, 'model:') !== 0) {
+    $model = ws_talk_model_id($assistant);
+
+    if ($model === 0) {
         return $count();
     }
 
-    $agent = ws_model_agent_row((int) substr($assistant, 6));
+    $agent = ws_model_agent_row($model);
 
     return $agent ? ws_model_run_as($agent, $count) : $none;
 }

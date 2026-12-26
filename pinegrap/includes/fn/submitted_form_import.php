@@ -132,10 +132,11 @@ function pg_submitted_form_import_seconds($text)
 /**
  * An imported cell of a date, date and time or time field as the add screen
  * stores it: '2026-12-20', '2026-12-20 17:05', '17:05'
- * (pg_import_cell_date(), pg_import_cell_time()). An empty cell is ''; a
- * value that is no real date or time is null, so the caller leaves the field
- * empty and names the line: a date field takes no time but midnight, a date
- * and time field needs one. Other field types are returned as they are.
+ * (pg_import_cell_date(), pg_import_cell_time()). An empty cell is '', and
+ * so is a date of zeros only (pg_date_input_zero()); a value that is no real
+ * date or time is null, so the caller leaves the field empty and names the
+ * line: a date field takes no time but midnight, a date and time field needs
+ * one. Other field types are returned as they are.
  *
  * @param mixed  $value
  * @param string $type the form field's type
@@ -155,6 +156,10 @@ function pg_submitted_form_import_value($value, $type)
 
     if ($type === 'time') {
         return pg_import_cell_time($value);
+    }
+
+    if (pg_date_input_zero($value)) {
+        return '';
     }
 
     $read = pg_import_cell_date($value);

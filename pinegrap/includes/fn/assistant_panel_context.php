@@ -247,7 +247,7 @@ function pg_assistant_talk_command($user, $request)
         return array('status' => 'error', 'message' => lang('This assistant is not available.'));
     }
 
-    $refused = ws_talk_open_refusal(ws_talk_ready(), $key, !empty($viewer['member']), ws_user_may_use_assistants((int) $viewer['id']), ws_talk_assistant_on($key));
+    $refused = ws_talk_open_refusal(ws_talk_ready(), $key, !empty($viewer['member']), ws_user_may_use_assistants((int) $viewer['id']), ws_talk_assistant_on($key), ws_talk_closed_reason($key));
 
     if ($refused !== '') {
         return array('status' => 'error', 'message' => $refused);

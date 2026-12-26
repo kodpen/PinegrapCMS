@@ -6,8 +6,9 @@
  * (includes/workspace/assistant_talk_side.php): the list's group
  * "Assistants" (its rows, unread dot and time, read only for its person),
  * the address that opens a talk, the talk left out of every channel list,
- * the search's heading, and the channel view that draws the talk
- * (assets/js/workspace.js, assets/js/workspace_side.js).
+ * the search's heading, and the roads that open the talk in the panel's
+ * Assistant column (assets/js/workspace.js, assets/js/workspace_side.js,
+ * assets/js/pg_assistant_panel.js).
  *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
@@ -57,6 +58,8 @@ function test_workspace_assistant_talk_screen_group_rows()
 	pg_assert_same('ai', $side['rows'][0]['key']);
 	pg_assert_true($side['rows'][0]['unread'], 'an answer past the mark: the dot');
 	pg_assert_same('15:06', $side['rows'][0]['time'], 'today: the hour');
+	pg_assert_same(7, $side['rows'][0]['channel'], 'the talk\'s channel id: a road that names it opens the column');
+	pg_assert_same(0, $side['rows'][1]['channel'], 'no talk yet: no channel');
 	pg_assert_same('claude', $side['rows'][1]['key']);
 	pg_assert_false($side['rows'][1]['unread'], 'no talk yet: no dot');
 	pg_assert_same('', $side['rows'][1]['time'], 'no talk yet: no time');
@@ -109,9 +112,16 @@ function test_workspace_assistant_talk_screen_left_out_of_channel_lists()
 	pg_assert_contains("c.kind NOT IN ('thread', 'mailbox', 'direct', 'assistant')", pg_test_function_source('ws_channels_for'), 'the channel list');
 	pg_assert_contains("c.kind = 'direct'", pg_test_function_source('ws_directs_for'), 'the direct messages');
 
-	// Any road to a talk's channel id draws the talk, never a channel.
+	// Any road to a talk's channel id opens the column, never a channel: one
+	// the list knows before anything of the open channel is left, another
+	// once the server has said what it is.
 	pg_assert_contains("\$brief['assistant_talk']", pg_test_function_source('ws_channel_detail'));
-	pg_assert_contains('channel.assistant_talk', workspace_assistant_talk_screen_test_method('drawCenter'));
+	$open = workspace_assistant_talk_screen_test_open();
+	$known = strpos($open, 'self.talkWith(channelId)');
+	$asked = strpos($open, 'data.channel.assistant_talk');
+	pg_assert_true(($known !== false) && ($known < strpos($open, 'self.stop();')), 'known by the list: the channel on the screen stays as it is');
+	pg_assert_true(($asked !== false) && ($asked < strpos($open, "self.view = 'channel';")), 'said by the server: nothing of it is drawn');
+	pg_assert_false(strpos(workspace_assistant_talk_screen_test_method('drawCenter'), 'assistant_talk') !== false, 'the centre draws no talk');
 }
 
 function test_workspace_assistant_talk_screen_search_heading()
@@ -131,37 +141,117 @@ function test_workspace_assistant_talk_screen_search_heading()
 
 	$search = workspace_assistant_talk_screen_test_method('search');
 	pg_assert_contains("t('as_title')", $search, 'the heading "Assistants"');
-	pg_assert_contains('self.showAssistant(message.assistant)', $search, 'a hit opens the talk');
+	pg_assert_contains('hideOffcanvas(node, ', $search, 'the drawer keeps the page inert till it has closed');
+	pg_assert_contains('self.openAssistant(message.assistant);', $search, 'a hit opens the talk in the column');
 	pg_assert_same(lang('Assistants'), ws_talk_side_js_strings()['as_title']);
 }
 
-function test_workspace_assistant_talk_screen_talk_view()
+// The channel screen's open(), told from the task drawer's by its arguments.
+function workspace_assistant_talk_screen_test_open()
 {
-	$show = workspace_assistant_talk_screen_test_method('showAssistant');
-	pg_assert_true($show !== '', 'the channel view draws a talk');
-	pg_assert_contains("action: 'assistant_talk_open'", $show, 'read through the panel\'s action');
-	pg_assert_contains('pgAssistantTalk.mount(holder', $show, 'drawn by the panel\'s talk');
-	pg_assert_contains("place: 'workspace'", $show, 'its lines carry the place Workspace');
-	pg_assert_contains("t('as_private')", $show, 'the lock and "Only you see this"');
-	pg_assert_contains("api('ws_talk_new'", $show, 'New conversation in its menu');
-	pg_assert_false(strpos($show, 'self.composer(') !== false, 'not the screen\'s composer');
-	pg_assert_false(strpos($show, 'PGWsCalls') !== false, 'no call');
-	pg_assert_false(strpos($show, 'showMembers') !== false, 'no members or Channel info');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/workspace.js');
 
+	return preg_match('/\n        open: function \(channelId, messageId, eraId\) \{\n(.*?)\n        \},\n/s', $source, $match) ? $match[1] : '';
+}
+
+function test_workspace_assistant_talk_screen_opens_the_column()
+{
+	$workspace = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/workspace.js');
 	$side = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/workspace_side.js');
+
+	pg_assert_contains('column.open(null, false, key)', workspace_assistant_talk_screen_test_method('openAssistant'), 'one road to the column on an assistant');
+	pg_assert_contains('window.pgAssistantPanel.open(item, false, row.key);', $side, 'a row of the list opens it');
+	pg_assert_contains("document.addEventListener('pg-assistant-shown'", $side, 'and is marked while the column shows its talk');
+
+	// ?assistant=<tag> and ?channel=<a talk's id>: the centre is what the
+	// screen shows without them, the talk opens beside it.
+	$start = workspace_assistant_talk_screen_test_method('start');
+	pg_assert_contains('self.talkWith(target)', $start);
+	pg_assert_contains('self.openAssistant(', $start);
+	pg_assert_false(strpos($start, '!CFG.assistant_talk') !== false, 'the pinned channel or Today is drawn all the same');
+
+	// The flow layer over a channel stays: the column goes into it.
+	$panel = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/pg_assistant_panel.js');
+	pg_assert_contains('.ws-flow-layer:not(.hiding)', $panel);
+	pg_assert_same(2, substr_count($workspace, 'window.pgAssistantPanel.place();'), 'as it opens and as it closes');
+	pg_assert_false(strpos($workspace, 'onAssistant') !== false, 'the layer no longer closes for the talk');
+
+	// Nothing of the centre's talk is left.
+	foreach (array('showAssistant', 'bindAssistantButton', 'ws_assistant', 'pgAssistantTalk', "view = 'assistant'") as $gone) {
+		pg_assert_false(strpos($workspace, $gone) !== false, $gone);
+	}
+	pg_assert_false(strpos((string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/css/backend.src.css'), '.ws-assistant-talk') !== false);
+	pg_assert_same(array('as_title', 'as_ask', 'as_drop'), array_keys(ws_talk_side_js_strings()));
+
 	$chats = strpos($side, "'ws-side-section ws-side-directs ws-side-chats'");
 	$people = strpos($side, "'ws-side-run ws-side-people'");
 	$group = strpos($side, "'ws-side-run ws-side-assistants'");
 	$door = strpos($side, "'ws-channel-link ws-side-direct-door no-popover'");
 	$visitors = strpos($side, "'ws-side-section ws-side-visitors'");
 	pg_assert_true(($chats !== false) && ($people > $chats) && ($group > $people) && ($door > $people) && ($visitors > $group), 'the assistants stand in "Chats" under the people and their door, over "Site visitors"');
+}
 
-	// A line sent from the Workspace names its place; the panel's stays.
+function test_workspace_assistant_talk_screen_column_and_its_place()
+{
+	// The Workspace screen draws the column and its toggle as every screen.
+	$output = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/output.php');
+	pg_assert_false(strpos($output, "'workspace.php')") !== false, 'the header makes no exception of the Workspace');
+	pg_assert_false(function_exists('pg_assistant_panel_workspace_button'), 'no link in the toggle\'s place');
+
+	$there = pg_assistant_panel_column(false, 'workspace.php');
+	$elsewhere = pg_assistant_panel_column(false, 'view_orders.php');
+	pg_assert_contains('data-pg-assistant-place="workspace"', $there, 'its lines carry the place Workspace');
+	pg_assert_contains('data-pg-assistant-place=""', $elsewhere);
+	pg_assert_false(strpos($there . $elsewhere, 'workspace.php?assistant') !== false, 'no "Open in Workspace"');
+
+	// A line of the Workspace never carried the screen, so nothing offers it.
+	pg_assert_false(strpos($there, 'data-pg-assistant-watch ') !== false, 'no "Watch my screen" on the Workspace');
+	pg_assert_contains('data-pg-assistant-watch ', $elsewhere);
+	pg_assert_same('', ws_talk_screen_view_of_request(array('screen_view' => 'Heading: x'), 'workspace'));
+
 	pg_assert_contains('pg_assistant_panel_place(', pg_test_function_source('pg_assistant_talk_send'));
 	pg_assert_same('workspace', pg_assistant_panel_place('workspace'));
 	pg_assert_same('panel', pg_assistant_panel_place('workspace.php'), 'any other text: the panel');
 	pg_assert_contains('ws_talk_side_read(', pg_test_function_source('pg_assistant_talk_open'), 'shown, the talk is read');
 	pg_assert_contains('ws_talk_side_read(', pg_test_function_source('pg_assistant_talk_sync'));
-	pg_assert_contains('workspace.php?assistant=', pg_assistant_panel_workspace_button(), 'the top bar\'s button on the Workspace');
-	pg_assert_contains('data-pg-assistant-workspace', pg_assistant_panel_column(true, 'orders.php'), 'Open in Workspace lands on the talk');
+}
+
+// Runs a function taken out of a script under Node and gives its answer.
+function workspace_assistant_talk_screen_test_node($file, $name, $call)
+{
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/' . $file);
+
+	if (!preg_match('/\n    function ' . $name . '\(.*?\n    \}\n/s', $source, $match)) {
+		return null;
+	}
+
+	$path = tempnam(sys_get_temp_dir(), 'pg_js');
+	file_put_contents($path, $match[0] . "\nconsole.log(JSON.stringify(" . $call . '));');
+	$out = shell_exec('node ' . escapeshellarg($path) . ' 2>&1');
+	unlink($path);
+
+	return json_decode((string) $out, true);
+}
+
+function test_workspace_assistant_talk_screen_lines_of_one_column_stay_open()
+{
+	// The Workspace shows the same column as the other screens: a talk begun
+	// on one of them is not folded away on the other. The Studio's is.
+	$lines = '[{id:1,day:"a",origin:"panel",place:"Orders"},{id:2,day:"a",origin:"workspace",place:"Workspace"},{id:3,day:"a",origin:"",place:""},{id:4,day:"a",origin:"studio",place:"Studio"}]';
+	$rows = workspace_assistant_talk_screen_test_node('pg_assistant_talk.js', 'rows', 'rows(' . $lines . ', "panel").map(function (row) { return row.fold ? "fold" : row.id; })');
+	pg_assert_same(array(1, 2, 3, 'fold'), $rows);
+}
+
+function test_workspace_assistant_talk_screen_column_over_a_narrow_centre()
+{
+	// window, the root's left edge, the column, the open right panel, the
+	// centre's least width: over the page only where the centre would fall
+	// under it.
+	$over = function ($call) {
+		return workspace_assistant_talk_screen_test_node('workspace.js', 'columnOver', 'columnOver(' . $call . ')');
+	};
+	pg_assert_same(false, $over('1920, 260, 360, 416, 400'), 'room for all three');
+	pg_assert_same(true, $over('1200, 260, 288, 352, 400'), 'a centre of 300: the column lies over the page');
+	pg_assert_same(false, $over('1200, 260, 288, 0, 400'), 'no panel of the Workspace open: docked');
+	pg_assert_same(false, $over('1308, 260, 288, 360, 400'), 'the least width itself is enough');
 }

@@ -592,7 +592,7 @@ function test_dashboard_v2_ai_talk_gate()
 	// The column opens on the assistant chosen in its picker this session
 	// (assistant_talk_open); the field asks that one, or its line lands in
 	// a talk the column does not show.
-	pg_assert_contains('pg_assistant_panel_pick($assistants, pg_assistant_panel_chosen())', $body, 'the assistant the column opens on');
+	pg_assert_contains('pg_assistant_panel_pick($assistants, in_array($chosen, $own, true) ? $chosen : \'\')', $body, 'the assistant the column opens on');
 	pg_assert_contains('ws_talk_last_line($viewer, $talk)', $body, 'the newest line read through the talk module');
 
 	$card = pg_test_function_source('pg_dashboard_v2_card_ai');
@@ -665,5 +665,5 @@ function test_dashboard_v2_ai_talk_opens_the_asked_talk()
 	pg_assert_contains('openTalk(input, true, part.assistant);', $card, 'after Send');
 	pg_assert_contains('openTalk(open, false, part.assistant);', $card, 'and Open the talk');
 	pg_assert_contains('open: function (from, fresh, key) {', $panel, 'the column takes it');
-	pg_assert_contains('if (key && (key !== drawn)) {', $panel, 'another talk than the drawn one is read afresh');
+	pg_assert_contains('var other = !!key && (key !== ((state === "loading") ? chosen : drawn));', $panel, 'another talk than the drawn one, or the one being read, is read afresh');
 }

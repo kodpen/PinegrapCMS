@@ -6,7 +6,7 @@ description: A talk line's bar and menu (reaction, Reply, Copy, Edit), the reply
 ## What does a line of the talk carry?
 - `pg_assistant_talk.js` `lineRow()` wraps every line of the person or the assistant (not a quiet line) in `.pg-assistant-line` (`-me` at the right, `-answer` the column): the reply's box, the bubble or answer, its reactions, its bar.
 - Bar (`.pg-assistant-tools`, `role="toolbar"`; `.pg-assistant-bar` is the Context meter's): the reaction picker (the six quick emojis, `ws_reaction_quick()`), Reply, Copy. When and where it shows: `assistant-talk-line-bar-show.md`.
-- Menu (`.pg-assistant-ctx.menu`): right click, a 550 ms long press, the menu key or Shift+F10 (placed at the line); the emoji row on top, then Reply and Copy. Keys taken on the window in capture (`ui/own-menu-dropdown-keydown.md`); Escape and Tab close it and give focus back.
+- Menu (`.pg-assistant-ctx.menu`): right click, a 550 ms long press, the menu key or Shift+F10 (placed at the line); the emoji row on top, then Reply and Copy. Keys taken on the window in capture (`ui/own-menu-dropdown-keydown.md`); Escape and Tab close it and give focus back. It opens in the window the talk sits in: `ui/assistant-column-floating-parts.md`.
 - On the person's own line also Edit (`assistant-talk-line-edit.md`); no Delete, Copy as reference, task or discussion entry.
 - Owner (2026-12-16): "asistan sohbetlerinde sağ tık menüsü yok beğenme, kopyalama, düzenleme (düzenleme kanaldaki gibi olur ajan yanıt vermeyi erteler) yanıtlama. bunları da plana ekleyelim." Built by #15819, Edit by #15850.
 - Up and Down move between lines; the newest line holds the Tab stop.
