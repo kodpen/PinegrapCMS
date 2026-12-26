@@ -243,6 +243,30 @@ function pg_shipment_left_time_sql($alias)
 }
 
 /**
+ * The orders whose Shipping pill (pg_order_view_states()) reads Partially
+ * shipped, for a page that shows a few orders or one.
+ *
+ * @param int[] $order_ids
+ * @return int[]
+ */
+function pg_orders_part_shipped(array $order_ids)
+{
+    $ids = pg_order_list_ids($order_ids);
+    $addresses = $ids ? pg_order_addresses_refunded(pg_order_list_addresses(
+        (array) db_items(pg_order_list_ship_lines_sql($ids)),
+        (array) db_items(pg_order_list_parcels_sql($ids, pg_shipment_rows_ready())))) : array();
+    $part = array();
+
+    foreach ($addresses as $order_id => $of_order) {
+        if ((pg_order_view_states(array('status' => 'complete'), $of_order, '')['shipping'][0] ?? '') === lang('Partially shipped')) {
+            $part[] = (int) $order_id;
+        }
+    }
+
+    return $part;
+}
+
+/**
  * Whether a unit of a line's rest is in the shop, of a line sent in part, in
  * SQL: the line took more from the stock than it sent (a bundle: every
  * component does), or its product tracks no stock and is out. A line with no

@@ -10637,8 +10637,9 @@ function _render_system_widget_order_view($tree_json, $widget_id, $cfg = array()
         );
     }
     if ($shipment_steps['shipped']['ts'] > 0) {
+        $_ov_part = !$shipment_steps['shipped']['estimate'] && pg_orders_part_shipped(array($order['id']));
         $timeline_events[] = array(
-            'label'    => $shipment_steps['shipped']['estimate'] ? lang('Estimated shipping') : lang('Shipped'),
+            'label'    => $shipment_steps['shipped']['estimate'] ? lang('Estimated shipping') : ($_ov_part ? lang('Partially shipped') : lang('Shipped')),
             'ts'       => $_fmt_ts($shipment_steps['shipped']['ts'], false),
             'kind'     => 'shipped',
             'estimate' => $shipment_steps['shipped']['estimate'],

@@ -15,7 +15,7 @@ module: units_to_send
 - Where a shipped quantity was typed (`show_shipped_quantity`), that many, a typed 0 too. Where none was: all of the line once its address has a tracking number that left (below), less what was refunded before it did (`left-the-shop-counted-once.md`), else none.
 - A counter sale (`orders.type` `local`): all, handed over as it was paid.
 - `ship_date` and `delivery_date` are never read: the checkout fills them in as an estimate, and staff type real days into the same columns.
-- A line short of stock when its first parcel leaves gets what left written as its shipped quantity (`parcel-carries-what-is-here.md`). Open ends: a later number typed alone does not count the rest; the address reads Shipped, so the rest is not under "To ship".
+- A line short of stock when its first parcel leaves gets what left written as its shipped quantity (`parcel-carries-what-is-here.md`). A later number typed alone does not count the rest.
 - `complete` says nothing. A pickup handed over has only the shipped quantity.
 
 ## Does a bought label count as sent?
