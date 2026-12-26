@@ -108,20 +108,39 @@ function ws_canvas_table_refusal_text($code)
  */
 function ws_canvas_tables($message_id)
 {
-    if (!ws_canvas_tables_ready() || ((int) $message_id <= 0)) {
-        return array();
+    return ws_canvas_tables_map(array($message_id))[(int) $message_id] ?? array();
+}
+
+/**
+ * The bindings of several canvases, in one query.
+ *
+ * @param int[] $message_ids
+ * @return array message id => rows as ws_canvas_tables() gives them; a
+ *               canvas with none is left out
+ */
+function ws_canvas_tables_map($message_ids)
+{
+    $ids = array_unique(array_filter(array_map('intval', (array) $message_ids), function ($id) {
+        return $id > 0;
+    }));
+    $map = array();
+
+    if (!$ids || !ws_canvas_tables_ready()) {
+        return $map;
     }
 
-    $rows = (array) db_items("SELECT table_id, access, bound_by_kind, bound_by_id, created_at FROM ws_canvas_tables
-        WHERE message_id = '" . (int) $message_id . "' ORDER BY id");
-
-    foreach ($rows as $i => $row) {
-        $rows[$i]['table_id'] = (int) $row['table_id'];
-        $rows[$i]['bound_by_id'] = (int) $row['bound_by_id'];
-        $rows[$i]['created_at'] = (int) $row['created_at'];
+    foreach ((array) db_items("SELECT message_id, table_id, access, bound_by_kind, bound_by_id, created_at FROM ws_canvas_tables
+        WHERE message_id IN (" . implode(',', $ids) . ") ORDER BY id") as $row) {
+        $map[(int) $row['message_id']][] = array(
+            'table_id'      => (int) $row['table_id'],
+            'access'        => $row['access'],
+            'bound_by_kind' => $row['bound_by_kind'],
+            'bound_by_id'   => (int) $row['bound_by_id'],
+            'created_at'    => (int) $row['created_at'],
+        );
     }
 
-    return $rows;
+    return $map;
 }
 
 /**
@@ -312,14 +331,21 @@ function ws_canvas_tables_forget_table($table_id)
  * @param array $viewer
  * @param array $message
  * @param bool  $may_post
+ * @param array|null $read what a page of messages read for its cards
+ *                         (ws_canvas_cards_read()): rows alone, no right.
+ *                         A table missing from it is one not reached.
  * @return array tables [{id, name, access, reached}], can_bind
  */
-function ws_canvas_tables_card($viewer, $message, $may_post)
+function ws_canvas_tables_card($viewer, $message, $may_post, $read = null)
 {
     $out = array();
+    $id = (int) $message['id'];
 
-    foreach (ws_canvas_tables((int) $message['id']) as $row) {
-        $table = ws_wtable_for($viewer, $row['table_id'], 'view');
+    foreach (is_array($read) ? ($read['bindings'][$id] ?? array()) : ws_canvas_tables($id) as $row) {
+        // Whether this person reaches the table is asked for every card.
+        $table = is_array($read)
+            ? ws_wtable_given($viewer, $read['tables'][$row['table_id']] ?? null, $read['shares'][$row['table_id']] ?? array(), 'view')
+            : ws_wtable_for($viewer, $row['table_id'], 'view');
         $out[] = array(
             'id'      => $row['table_id'],
             'name'    => $table ? (string) $table['name'] : '',

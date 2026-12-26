@@ -422,6 +422,7 @@ function upgrade_to_2026_11_0() {
 	upgrade_2026_11_0_order_document_source();  // 11.0.433
 	upgrade_2026_11_0_form_data_part();         // 11.0.434
 	upgrade_2026_11_0_order_pack_parcels();     // 11.0.435
+	upgrade_2026_11_0_standing_leaves();        // 11.0.436
 	upgrade_2026_11_0_ws_memory_kinds();        // 11.0.437
 	upgrade_2026_11_0_form_number_boxes();      // 11.0.438
 
@@ -15670,6 +15671,29 @@ function upgrade_2026_11_0_order_pack_parcels() {
 	}
 
 	install_ran('order_packs, shipment_labels: ' . $placed . ' pack(s) got the location of their wave, ' . $tied . ' label(s) their pack');
+
+}
+
+// 11.0.436 - What an assistant was allowed for good. user_id is whose work it
+// is for, channel_id the channel of an application working by itself, both 0
+// on the whole site's row; assistant is its key ("ai", "claude", "mcp:<id>",
+// "agent:<id>", "model:<id>"). Taking it back deletes the row.
+function upgrade_2026_11_0_standing_leaves() {
+
+	install_create_table('ws_standing_leaves', "CREATE TABLE ws_standing_leaves (
+		id          INT UNSIGNED NOT NULL AUTO_INCREMENT,
+		user_id     INT UNSIGNED NOT NULL DEFAULT 0,
+		channel_id  INT UNSIGNED NOT NULL DEFAULT 0,
+		assistant   VARCHAR(16) NOT NULL DEFAULT '',
+		kind        VARCHAR(32) NOT NULL DEFAULT '',
+		given_by    INT UNSIGNED NOT NULL DEFAULT 0,
+		given_at    INT UNSIGNED NOT NULL DEFAULT 0,
+		PRIMARY KEY (id),
+		UNIQUE KEY uniq_leave (user_id, channel_id, assistant, kind),
+		KEY idx_given_by (given_by)
+	) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci");
+
+	install_note(lang('A person can allow an assistant a change for good, and take it back.'));
 
 }
 

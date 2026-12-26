@@ -2,13 +2,13 @@
 /**
  * Pinegrap - Enterprise Website Platform
  *
- * Runs the round of questions Pinegrap AI asks before a job (ask, answer,
+ * Runs the round of questions Pinegrap AI or Claude asks before a job (ask, answer,
  * stop) over rows held in memory: the real round, job and vote rules, with
  * stand-ins for what writes a poll, a message and a vote. Takes the case's
  * name; prints what it leaves as JSON after @@RESULT@@.
  *
- * Not a test file: tests/assistant_job_questions_test.php runs it as a
- * process of its own, because it declares its own database helpers and
+ * Not a test file: tests/assistant_job_questions_test.php and
+ * tests/claude_job_questions_test.php run it as a process of its own, because it declares its own database helpers and
  * turns the switch on.
  *
  * @author      Erdal Güral (Kodpen)
@@ -40,9 +40,11 @@ db::$pdo->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
 db::$pdo->exec("CREATE TABLE ws_ai_requests (id INTEGER PRIMARY KEY AUTOINCREMENT, channel_id INT, message_id INT, note_id INT DEFAULT 0, task_id INT DEFAULT 0, page_id INT DEFAULT 0,
 	assist_job_id INT DEFAULT 0, mcp_server_id INT DEFAULT 0, requested_by INT, status TEXT, agent TEXT, reply_message_id INT DEFAULT 0, answered_at INT DEFAULT 0, created_at INT DEFAULT 0, error TEXT DEFAULT '', ai_state TEXT)");
 db::$pdo->exec("CREATE TABLE ws_messages (id INTEGER PRIMARY KEY AUTOINCREMENT, channel_id INT, body TEXT, file_id INT DEFAULT 0, file_name TEXT DEFAULT '', deleted_at INT DEFAULT 0)");
-db::$pdo->exec("CREATE TABLE ws_polls (id INTEGER PRIMARY KEY AUTOINCREMENT, channel_id INT, message_id INT, multiple INT, agent_question INT DEFAULT 1, closed_at INT DEFAULT 0, withdrawn_at INT DEFAULT 0)");
+db::$pdo->exec("CREATE TABLE ws_polls (id INTEGER PRIMARY KEY AUTOINCREMENT, channel_id INT, message_id INT, multiple INT, agent_question INT DEFAULT 1, app_id INT DEFAULT 0, closed_at INT DEFAULT 0, withdrawn_at INT DEFAULT 0)");
 db::$pdo->exec("CREATE TABLE ws_poll_options (id INTEGER PRIMARY KEY AUTOINCREMENT, poll_id INT, label TEXT, other INT)");
 db::$pdo->exec("CREATE TABLE votes (poll_id INT, user_id INT, option_id INT, other_text TEXT)");
+db::$pdo->exec("CREATE TABLE ws_ai_changes (id INTEGER PRIMARY KEY AUTOINCREMENT, request_id INT)");
+db::$pdo->exec("CREATE TABLE ws_ai_drafts (id INTEGER PRIMARY KEY AUTOINCREMENT, request_id INT)");
 db::$pdo->exec("CREATE TABLE api_apps (id INT, scopes TEXT)");
 
 function db($sql)
@@ -129,6 +131,8 @@ job_questions_load('agent_question.php', array('ws_agent_question_answer_text'))
 $GLOBALS['ready'] = true;
 $GLOBALS['spent'] = '';
 $GLOBALS['fail_from'] = 0;
+$GLOBALS['dispatched'] = 0;
+$GLOBALS['claude_reacted'] = array();
 
 function ws_talk_work_path($id) { return ((int) $id > 0) ? JOB_QUESTIONS_DIR . '/request-' . (int) $id . '.json' : ''; }
 function ws_talk_read_refused($row, $channel) { return ((string) ($channel['kind'] ?? '') === 'assistant') && ((int) $row['requested_by'] === (int) $channel['created_by']) ? '' : 'no'; }
@@ -143,6 +147,11 @@ function ws_ai_viewer($id) { return array('id' => (int) $id); }
 function ws_ai_ready() { return $GLOBALS['ready']; }
 function ws_ai_channel_allowed($talk) { return true; }
 function ws_ai_react($message_id, $emoji, $on) {}
+function ws_claude_config() { return array('app_id' => 11); }
+function ws_claude_ready() { return $GLOBALS['ready']; }
+function ws_claude_channel_allowed($talk) { return (string) ($talk['assistant'] ?? '') === 'claude'; }
+function ws_claude_react($message_id, $emoji, $on) { $GLOBALS['claude_reacted'][] = (int) $message_id; }
+function ws_claude_dispatch() { $GLOBALS['dispatched']++; }
 function ws_talk_answer_writer($viewer, $channel) { return $viewer; }
 function ws_talk_answering($channel, $write) { return $write(); }
 function ws_talk_ask_refusal($assistant, $length, $spent) { return $GLOBALS['spent']; }
@@ -169,7 +178,7 @@ function ws_poll_create($viewer, $channel, $question, $app_id)
 
 	db("INSERT INTO ws_messages (channel_id, body) VALUES (" . (int) $channel['id'] . ", '" . e($question['question']) . "')");
 	$message_id = (int) db::$pdo->lastInsertId();
-	db('INSERT INTO ws_polls (channel_id, message_id, multiple) VALUES (' . (int) $channel['id'] . ', ' . $message_id . ', ' . (empty($question['multiple']) ? 0 : 1) . ')');
+	db('INSERT INTO ws_polls (channel_id, message_id, multiple, app_id) VALUES (' . (int) $channel['id'] . ', ' . $message_id . ', ' . (empty($question['multiple']) ? 0 : 1) . ', ' . (int) $app_id . ')');
 	$poll_id = (int) db::$pdo->lastInsertId();
 
 	foreach ($question['options'] as $option) {
@@ -270,7 +279,7 @@ function job_questions_answers($polls)
 function job_questions_woken()
 {
 	return array_map(function ($row) {
-		return array('id' => (int) $row['id'], 'message_id' => (int) $row['message_id'], 'status' => $row['status'], 'round' => ws_talk_questions_of($row));
+		return array('id' => (int) $row['id'], 'agent' => $row['agent'], 'message_id' => (int) $row['message_id'], 'status' => $row['status'], 'round' => ws_talk_questions_of($row));
 	}, db_items("SELECT * FROM ws_ai_requests WHERE ai_state LIKE '%asked_round%' ORDER BY id"));
 }
 
@@ -379,6 +388,88 @@ switch ((string) ($argv[1] ?? '')) {
 		$GLOBALS['spent'] = '';
 		$out['open'] = count(ws_talk_questions_open(1));
 		$out['later'] = ws_talk_questions_send($person, $talk, $row['id'], $answers);
+		break;
+
+	case 'claude_round':
+		$talk = $GLOBALS['channels'][3];
+		$row = job_questions_request(array('channel_id' => 3, 'agent' => 'claude'));
+		$before = ws_talk_questions_prepare($row, array(), job_questions_round(3));
+		$out['prepared'] = array($before['code'], $before['app_id'], (int) db_value('SELECT COUNT(*) FROM ws_polls'), ws_talk_work_file((int) $row['id']));
+		$code = 'unset';
+		$out['refused'] = ws_talk_questions_ask($row, array(), job_questions_round(3), $code);
+		$out['code'] = $code;
+		$out['asker'] = db_item('SELECT * FROM ws_ai_requests WHERE id = ' . (int) $row['id']);
+		$out['apps'] = array_map('intval', db_values('SELECT app_id FROM ws_polls'));
+		$out['reacted'] = $GLOBALS['claude_reacted'];
+		$polls = array_map('intval', array_column(ws_talk_questions_open(3), 'id'));
+		$out['woken_before'] = array(count(job_questions_woken()), $GLOBALS['dispatched']);
+		$answers = job_questions_answers($polls);
+		$out['other_person'] = ws_talk_questions_send(array('id' => 8), $talk, $row['id'], $answers);
+		$out['sent'] = ws_talk_questions_send($person, $talk, $row['id'], array_slice($answers, 0, 2), true);
+		$out['woken'] = job_questions_woken();
+		$out['again'] = ws_talk_questions_send($person, $talk, $row['id'], $answers, true);
+		$out['woken_after'] = array(count(job_questions_woken()), $GLOBALS['dispatched']);
+		$next = db_item('SELECT * FROM ws_ai_requests WHERE id = ' . (int) $out['sent']['request_id']);
+		$out['second_dry'] = ws_talk_questions_prepare($next, array(), job_questions_round())['code'];
+		$out['second'] = ws_talk_questions_ask($next, array(), job_questions_round(), $code);
+		$out['second_code'] = $code;
+		$out['polls_after'] = (int) db_value('SELECT COUNT(*) FROM ws_polls');
+		$out['system'] = $GLOBALS['system'];
+		break;
+
+	case 'claude_where':
+		foreach (array('talk' => array(), 'channel' => array('channel_id' => 2), 'ai_talk' => array('channel_id' => 1), 'ai_request' => array('agent' => 'ai'), 'other' => array('requested_by' => 8),
+			'note' => array('note_id' => 4), 'task' => array('task_id' => 4), 'studio' => array('page_id' => 4), 'flow' => array('assist_job_id' => 4), 'server' => array('mcp_server_id' => 4)) as $name => $more) {
+			db('DELETE FROM ws_polls');
+			$row = job_questions_request($more + array('channel_id' => 3, 'agent' => 'claude'));
+			$code = 'unset';
+			ws_talk_questions_ask($row, array(), job_questions_round(), $code);
+			$out[$name] = array('code' => $code, 'polls' => (int) db_value('SELECT COUNT(*) FROM ws_polls'), 'status' => db_value('SELECT status FROM ws_ai_requests WHERE id = ' . (int) $row['id']));
+		}
+		break;
+
+	case 'claude_begun':
+		foreach (array('documents' => true, 'canvas' => true, 'feedback' => true, 'voices' => true, 'change' => true, 'draft' => true, 'page_design' => true, 'lines' => false, 'screen_view' => false, 'own_plans' => false) as $made => $begun) {
+			db('DELETE FROM ws_polls');
+			$row = job_questions_request(array('channel_id' => 3, 'agent' => 'claude'));
+
+			if ($made === 'change') {
+				db('INSERT INTO ws_ai_changes (request_id) VALUES (' . (int) $row['id'] . ')');
+			} elseif ($made === 'draft') {
+				db('INSERT INTO ws_ai_drafts (request_id) VALUES (' . (int) $row['id'] . ')');
+			} elseif ($made === 'page_design') {
+				job_questions_request(array('channel_id' => 3, 'agent' => 'claude', 'page_id' => 4, 'message_id' => $row['message_id']));
+			} else {
+				ws_talk_work_file_change((int) $row['id'], function ($file) use ($made) { return array($made => array(array('id' => 1))) + $file; });
+			}
+
+			$code = 'unset';
+			ws_talk_questions_ask($row, array(), job_questions_round(), $code);
+			$out[$made] = array('code' => $code, 'expected' => $begun ? 'begun' : '', 'polls' => (int) db_value('SELECT COUNT(*) FROM ws_polls'));
+		}
+		break;
+
+	case 'claude_refused':
+		$row = job_questions_request(array('channel_id' => 3, 'agent' => 'claude'));
+		$code = '';
+		ws_talk_questions_ask($row, array(), array('questions' => array()), $code);
+		$out['invalid'] = $code;
+		db("UPDATE ws_ai_requests SET status = 'cancelled' WHERE id = " . (int) $row['id']);
+		ws_talk_questions_ask($row, array(), job_questions_round(), $code);
+		$out['closed'] = $code;
+		$out['closed_open'] = count(ws_talk_questions_open(3));
+		$first = job_questions_request(array('channel_id' => 3, 'agent' => 'claude'));
+		ws_talk_questions_ask($first, array(), job_questions_round(), $code);
+		$out['first'] = $code;
+		$row = job_questions_request(array('channel_id' => 3, 'agent' => 'claude'));
+		ws_talk_questions_ask($row, array(), job_questions_round(), $code);
+		$out['waiting'] = $code;
+		$GLOBALS['ready'] = false;
+		$answers = job_questions_answers(array_column(ws_talk_questions_open(3), 'id'));
+		$out['off'] = ws_talk_questions_send($person, $GLOBALS['channels'][3], $first['id'], $answers)['ok'];
+		$out['off_open'] = count(ws_talk_questions_open(3));
+		$GLOBALS['ready'] = true;
+		$out['on'] = ws_talk_questions_send($person, $GLOBALS['channels'][3], $first['id'], $answers)['ok'];
 		break;
 }
 

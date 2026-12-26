@@ -111,7 +111,7 @@ function ws_record_ai_kinds($row, $asker)
         return array();
     }
 
-    $app = ws_ai_app();
+    $app = ws_ai_tool_app();
     $scopes = $app ? (array) $app['scopes'] : array();
 
     // Comments, campaigns, returns and subscriptions (record_ai_site.php).

@@ -90,7 +90,7 @@ echo json_encode(array('entry' => $entry, 'card' => json_encode($entry), 'api' =
 	'read_card' => ($case['reader'] === 5) ? json_encode(ws_ai_card_read($viewer, array('id' => 11), 'c1')) : ''));
 PHP;
 
-	$read = pg_test_php_run("\$case = " . var_export($case, true) . ";\n" . $sources . $world);
+	$read = pg_test_php_run("define('PG_FUNCTIONS_DIR', " . var_export(PG_FUNCTIONS_DIR, true) . ");\n\$case = " . var_export($case, true) . ";\n" . $sources . $world);
 	pg_assert_true(isset($read['card']), 'the run answers: ' . json_encode($read));
 
 	return isset($read['card']) ? $read : array('entry' => array(), 'card' => '', 'api' => '', 'read_card' => '');

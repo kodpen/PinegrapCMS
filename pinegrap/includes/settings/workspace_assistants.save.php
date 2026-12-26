@@ -199,6 +199,16 @@ if ($ws_admin && (post_value('ws_assist_card') !== null) && function_exists('ws_
     }
 }
 
+// Changes without asking: ws_standing_was holds each switch as it was drawn.
+// Its own check of the person, as roles 0 to 2 save it.
+if (post_value('ws_standing_was') !== null) {
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/standing_site_card.php');
+
+    if (!ws_standing_site_card_save($ws_viewer, $_POST['ws_standing_was'] ?? null, $_POST['ws_standing'] ?? null)) {
+        $liveform->add_warning(lang('What an assistant may do without asking could not be saved.'));
+    }
+}
+
 // Canvas templates: the hidden ws_canvas_templates_card says the card was
 // posted; a template whose box is unticked is taken off the list.
 if ($ws_admin && (post_value('ws_canvas_templates_card') !== null)) {
