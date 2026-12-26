@@ -93,7 +93,7 @@ function test_erp_order_profit_returned_in_part()
 	pg_assert_same(15000, $result['profit']['revenue']);
 	pg_assert_same(8000, $result['profit']['cost_product']);
 	pg_assert_same(array('invoice:70' => 10000, 'returned:11' => -2000), array_column($result['costs'], 'amount', 'ref'));
-	pg_assert_same(array('amount' => 5000, 'used' => 'return', 'once' => false), erp_order_profit_given_back($order, $returns));
+	pg_assert_same(array('amount' => 5000, 'used' => 'return', 'once' => false, 'split' => false), erp_order_profit_given_back($order, $returns));
 
 	// Costed line by line, before the invoice's stock moves are written.
 	$result = erp_order_profit_compute(erp_order_profit_returns_test_input($order, $returns, array('invoice_moves' => array())));
@@ -106,8 +106,8 @@ function test_erp_order_profit_refund_only_is_as_before()
 
 	pg_assert_same(15000, erp_order_profit_returns_test_profit($order, null)['revenue']);
 	pg_assert_same(10000, erp_order_profit_returns_test_profit($order, null)['cost_product'], 'money back alone takes no goods back');
-	pg_assert_same(array('amount' => 5000, 'used' => 'refund', 'once' => false), erp_order_profit_given_back($order, null));
-	pg_assert_same(array('amount' => 0, 'used' => '', 'once' => false), erp_order_profit_given_back(erp_order_profit_returns_test_order(), null));
+	pg_assert_same(array('amount' => 5000, 'used' => 'refund', 'once' => false, 'split' => false), erp_order_profit_given_back($order, null));
+	pg_assert_same(array('amount' => 0, 'used' => '', 'once' => false, 'split' => false), erp_order_profit_given_back(erp_order_profit_returns_test_order(), null));
 }
 
 function test_erp_order_profit_refund_and_return_of_the_same_money_count_once()
@@ -116,17 +116,17 @@ function test_erp_order_profit_refund_and_return_of_the_same_money_count_once()
 
 	// No link between the two: the larger of the sums.
 	$same = erp_order_profit_given_back(erp_order_profit_returns_test_order(array('refunded_amount' => 5500)), $returns);
-	pg_assert_same(array('amount' => 5000, 'used' => 'return', 'once' => true), $same);
+	pg_assert_same(array('amount' => 5000, 'used' => 'return', 'once' => true, 'split' => false), $same);
 
 	$less = erp_order_profit_given_back(erp_order_profit_returns_test_order(array('refunded_amount' => 2200)), $returns);
-	pg_assert_same(array('amount' => 5000, 'used' => 'return', 'once' => true), $less);
+	pg_assert_same(array('amount' => 5000, 'used' => 'return', 'once' => true, 'split' => false), $less);
 
 	$more = erp_order_profit_given_back(erp_order_profit_returns_test_order(array('refunded_amount' => 11000)), $returns);
-	pg_assert_same(array('amount' => 10000, 'used' => 'refund', 'once' => true), $more);
+	pg_assert_same(array('amount' => 10000, 'used' => 'refund', 'once' => true, 'split' => false), $more);
 
 	// Shipping without tax: the order's tax share is not the line's.
 	$shipped = erp_order_profit_returns_test_order(array('refunded_amount' => 5500, 'total' => 25000, 'shipping' => 3000));
-	pg_assert_same(array('amount' => 5000, 'used' => 'return', 'once' => true), erp_order_profit_given_back($shipped, $returns), 'equal amounts paid are equal');
+	pg_assert_same(array('amount' => 5000, 'used' => 'return', 'once' => true, 'split' => false), erp_order_profit_given_back($shipped, $returns), 'equal amounts paid are equal');
 }
 
 function test_erp_order_profit_refund_by_lines_is_tied_to_the_return()
@@ -135,16 +135,16 @@ function test_erp_order_profit_refund_by_lines_is_tied_to_the_return()
 
 	// The refund was for the lamp, the return for a mug: two different sums.
 	$other = erp_order_profit_returns_test_returns(array(701 => 1), array(array('amount' => 11000, 'lines' => array(702 => 1), 'lump' => false)));
-	pg_assert_same(array('amount' => 15000, 'used' => 'both', 'once' => false), erp_order_profit_given_back($order, $other));
+	pg_assert_same(array('amount' => 15000, 'used' => 'both', 'once' => false, 'split' => false), erp_order_profit_given_back($order, $other));
 
 	// Both mugs refunded, one of them returned.
 	$part = erp_order_profit_returns_test_returns(array(701 => 1), array(array('amount' => 11000, 'lines' => array(701 => 2), 'lump' => false)));
-	pg_assert_same(array('amount' => 10000, 'used' => 'both', 'once' => true), erp_order_profit_given_back($order, $part));
+	pg_assert_same(array('amount' => 10000, 'used' => 'both', 'once' => true, 'split' => false), erp_order_profit_given_back($order, $part));
 
 	// One request paid for the mug it took back; the return is the same mug.
 	$one = erp_order_profit_returns_test_order(array('refunded_amount' => 5500));
 	$request = erp_order_profit_returns_test_returns(array(701 => 1), array(array('amount' => 5500, 'lines' => array(701 => 1), 'lump' => true)));
-	pg_assert_same(array('amount' => 5000, 'used' => 'return', 'once' => true), erp_order_profit_given_back($one, $request));
+	pg_assert_same(array('amount' => 5000, 'used' => 'return', 'once' => true, 'split' => false), erp_order_profit_given_back($one, $request));
 }
 
 function test_erp_order_profit_return_invoices_are_part_of_the_basis()
@@ -266,4 +266,68 @@ function test_erp_order_profit_refund_request_is_read_from_its_note()
 	pg_assert_same(12, erp_order_profit_refund_request(array('refund_type' => 'return', 'notes' => 'Return request #12')));
 	pg_assert_same(0, erp_order_profit_refund_request(array('refund_type' => 'refund', 'notes' => 'Return request #12')));
 	pg_assert_same(0, erp_order_profit_refund_request(array('refund_type' => 'return', 'notes' => '')));
+}
+
+// Goods for 100.00 and a gift card for 100.00, no tax: what is left of the goods.
+function erp_order_profit_returns_test_card_left($refunded, $refunds, $more = array())
+{
+	$back = erp_order_profit_given_back($more + array('total' => 20000, 'gift_card_discount' => 0, 'tax' => 0, 'refunded_amount' => $refunded),
+		array('lines' => array(), 'refunds' => $refunds, 'sold' => array(
+			21 => array('units' => 1.0, 'gross' => 10000 + ($more['tax'] ?? 0), 'item' => 21, 'gift_card' => false),
+			22 => array('units' => 1.0, 'gross' => 10000, 'item' => 22, 'gift_card' => true),
+		)), 0, 10000);
+
+	return 10000 - $back['amount'];
+}
+
+function test_erp_order_profit_refunded_gift_card_line_comes_off_once()
+{
+	$card = array('amount' => 10000, 'lines' => array(22 => 1), 'lump' => false);
+	$goods = array('amount' => 10000, 'lines' => array(21 => 1), 'lump' => false);
+	$typed = array('amount' => 10000, 'lines' => array(), 'lump' => false);
+
+	pg_assert_same(10000, erp_order_profit_returns_test_card_left(0, array()), 'nothing refunded');
+	pg_assert_same(10000, erp_order_profit_returns_test_card_left(10000, array($card)), 'the card alone');
+	pg_assert_same(0, erp_order_profit_returns_test_card_left(10000, array($goods)), 'the goods alone');
+	pg_assert_same(5000, erp_order_profit_returns_test_card_left(10000, array($typed)), 'a typed amount, by their share');
+	pg_assert_same(0, erp_order_profit_returns_test_card_left(20000, array(array('amount' => 20000) + $typed)), 'the whole order, never below zero');
+	pg_assert_same(0, erp_order_profit_returns_test_card_left(20000, array($card, $typed)), 'the rest after the card is the goods');
+	pg_assert_same(10000, erp_order_profit_returns_test_card_left(10000, array($card, $card)), 'never more than was refunded');
+
+	$taxed = array('total' => 22000, 'tax' => 2000);
+	pg_assert_same(5000, erp_order_profit_returns_test_card_left(6000, array(array('amount' => 6000) + $goods), $taxed), 'the tax is the goods\' own');
+	pg_assert_same(10000, erp_order_profit_returns_test_card_left(10000, array($card), $taxed), 'the card bears none');
+	pg_assert_same(0, erp_order_profit_returns_test_card_left(22000, array(array('amount' => 22000) + $typed), $taxed));
+}
+
+// The card refunded, the goods taken back by a return invoice.
+function test_erp_order_profit_refunded_gift_card_beside_a_return_invoice()
+{
+	$order = erp_order_profit_returns_test_order(array('refunded_amount' => 11000));
+	$returns = erp_order_profit_returns_test_returns(array(701 => 1), array(array('amount' => 11000, 'lines' => array(702 => 1), 'lump' => false)));
+	$returns['sold'][702]['gift_card'] = true;
+
+	pg_assert_same(5000, erp_order_profit_returns_test_profit($order, $returns, array('gift_card_charged' => 10000))['revenue']);
+	$back = erp_order_profit_given_back($order, $returns, 0, 10000);
+	pg_assert_same(array(5000, 'return', false), array($back['amount'], $back['used'], $back['split']));
+}
+
+function test_erp_order_profit_refund_of_an_order_with_a_card_is_worked_out_again()
+{
+	$order = erp_order_profit_returns_test_order(array('has_gift_card' => true));
+	$parts = function ($order) {
+		return erp_order_profit_basis($order);
+	};
+	$without = erp_order_profit_returns_test_order(array('refunded_amount' => 5000));
+
+	pg_assert_same(md5('complete|22000|0|2000|0|0||70|gift card'), $parts($order), 'nothing refunded: the basis stays');
+	pg_assert_same(md5('complete|22000|0|2000|5000|0||70|gift card|gift card refund'), $parts(array('refunded_amount' => 5000) + $order));
+	pg_assert_same(md5('complete|22000|0|2000|5000|0||70'), $parts($without), 'an order without a card stays');
+}
+
+function test_erp_order_profit_typed_refund_split_is_said_on_the_card()
+{
+	pg_assert_contains(lang('A refund that names no line is shared between the goods and the gift card by their amounts.'),
+		erp_order_profit_given_back_words(array('used' => 'refund', 'once' => false, 'split' => true), array()));
+	pg_assert_same('', erp_order_profit_given_back_words(array('used' => '', 'once' => false, 'split' => false), array()));
 }

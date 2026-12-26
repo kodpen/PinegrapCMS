@@ -15,6 +15,11 @@ description: A return invoice lowers the revenue and product cost of the order's
 - Every invoice line returned in full: revenue 0, whatever was refunded.
 - The Profit card says in a sentence which was used (`erp_order_profit_given_back_text()`), worked out as the card is drawn; when the order changed since the last pass it says so instead.
 
+## What does a refund take off when a gift card was sold beside goods?
+- `erp_profit_order_lines()` gives a refund that names its lines to those lines: the card's refund leaves the goods' revenue whole, the goods' refund takes the goods alone. One that names none (a typed amount) is shared by what is left of each, and the Profit card says so. Until #21180 every refund was shared: 10,000.00 refunded for the card left 5,000.00 of goods worth 10,000.00.
+- The Profit card, Profitability and Profit and loss (orders without an invoice) read it from there. An order sold with a card and refunded has `gift card refund` in its basis, so older ones are worked out again.
+- `gift_card_revenue` of `erp_order_profit_input()` is what is left of the card after the refund; `gift_card_charged` is the whole.
+
 ## When is it worked out again?
 - `erp_order_profit_with_returns()` puts the standing return invoices in the basis (`return <id>=<total>`), so the hourly recheck reworks the order when one is written or cancelled, and older orders that have one after the update. An order without a return invoice keeps its basis.
 

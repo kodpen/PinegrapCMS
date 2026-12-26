@@ -119,7 +119,8 @@ function erp_order_profit_return_map($invoice_lines, $items)
  * @return array  order id =>
  *                  lines      invoice line id => units, net and gross (with tax; the order's currency),
  *                             cost (base, null when not known) and gift_card; 0 for a line that names none
- *                  sold       invoice line id => units, gross (with tax) and item (order line id, 0 for a charge)
+ *                  sold       invoice line id => units, gross (with tax), item (order line id, 0 for a charge)
+ *                             and gift_card
  *                  refunds    list of amount, lines (invoice line id => units) and lump (an amount
  *                             typed for the lines, which may hold more than them)
  */
@@ -176,43 +177,7 @@ function erp_order_profit_returns_read_chunk($by_invoice, $items)
             WHERE invoice_id IN (" . $in . ") AND kind IN ('sale', 'sales_return')"));
     }
 
-    $refunds = array();
-    $requests = array();
-    $noted_invoices = array();
-
-    if (pg_schema_has('order_refunds', 'notes')) {
-        foreach ((array) db_items("SELECT order_id, amount_cents, refund_type, notes FROM order_refunds
-            WHERE order_id IN (" . implode(',', $order_ids) . ") AND refund_type <> 'return_gift_card' ORDER BY id") as $refund) {
-            $refund['request'] = erp_order_profit_refund_request($refund);
-            $refunds[(int) $refund['order_id']][] = $refund;
-
-            if ($refund['request'] > 0) {
-                $requests[$refund['request']] = array();
-            }
-
-            foreach (erp_order_refund_noted_invoices(array($refund['notes'])) as $noted_id) {
-                $noted_invoices[(int) $refund['order_id']][$noted_id] = array();
-            }
-        }
-    }
-
-    if (!empty($requests) && pg_returns_ready()) {
-        foreach ((array) db_items("SELECT order_returns.order_id, order_return_items.return_id, order_return_items.order_item_id, order_return_items.quantity
-            FROM order_return_items INNER JOIN order_returns ON order_returns.id = order_return_items.return_id
-            WHERE order_return_items.return_id IN (" . implode(',', array_keys($requests)) . ")") as $row) {
-            $requests[(int) $row['return_id']][(int) $row['order_id']][(int) $row['order_item_id']] = (int) $row['quantity'];
-        }
-    }
-
-    foreach ($noted_invoices as $order_id => $noted) {
-        foreach ((array) db_items("SELECT i.id, i.invoice_id, i.product_id FROM erp_invoice_items i
-            INNER JOIN erp_invoices d ON d.id = i.invoice_id
-            WHERE i.invoice_id IN (" . implode(',', array_keys($noted)) . ") AND d.order_id = '" . (int) $order_id . "'
-            ORDER BY i.line_no ASC, i.id ASC") as $line) {
-            $noted_invoices[$order_id][(int) $line['invoice_id']][] = $line;
-        }
-    }
-
+    list($refunds, $requests, $noted_invoices) = erp_order_profit_refund_notes($order_ids);
     $cards = erp_profit_gift_card_products(array_unique(array_map('intval', array_column(array_merge(array(), ...array_values($lines)), 'product_id'))));
     $out = array();
 
@@ -229,6 +194,7 @@ function erp_order_profit_returns_read_chunk($by_invoice, $items)
                 'units' => (float) $line['quantity'],
                 'gross' => erp_order_profit_line_with_tax($line),
                 'item' => max(0, (int) ($map[$line_id] ?? 0)),
+                'gift_card' => isset($cards[(int) $line['product_id']]),
             );
         }
 
@@ -289,6 +255,102 @@ function erp_order_profit_returns_read_chunk($by_invoice, $items)
 }
 
 /**
+ * The refunds of these orders with what their notes name: the lines of a
+ * return request, and the lines of the invoices a refund by lines was chosen
+ * from.
+ *
+ * @param int[] $order_ids
+ * @return array  [order id => order_refunds rows with request,
+ *                 request id => order id => order line id => units,
+ *                 order id => invoice id => its lines (id, product_id)]
+ */
+function erp_order_profit_refund_notes($order_ids)
+{
+    $refunds = array();
+    $requests = array();
+    $noted_invoices = array();
+
+    if (pg_schema_has('order_refunds', 'notes')) {
+        foreach ((array) db_items("SELECT order_id, amount_cents, refund_type, notes FROM order_refunds
+            WHERE order_id IN (" . implode(',', $order_ids) . ") AND refund_type <> 'return_gift_card' ORDER BY id") as $refund) {
+            $refund['request'] = erp_order_profit_refund_request($refund);
+            $refunds[(int) $refund['order_id']][] = $refund;
+
+            if ($refund['request'] > 0) {
+                $requests[$refund['request']] = array();
+            }
+
+            foreach (erp_order_refund_noted_invoices(array($refund['notes'])) as $noted_id) {
+                $noted_invoices[(int) $refund['order_id']][$noted_id] = array();
+            }
+        }
+    }
+
+    if (!empty($requests) && pg_returns_ready()) {
+        foreach ((array) db_items("SELECT order_returns.order_id, order_return_items.return_id, order_return_items.order_item_id, order_return_items.quantity
+            FROM order_return_items INNER JOIN order_returns ON order_returns.id = order_return_items.return_id
+            WHERE order_return_items.return_id IN (" . implode(',', array_keys($requests)) . ")") as $row) {
+            $requests[(int) $row['return_id']][(int) $row['order_id']][(int) $row['order_item_id']] = (int) $row['quantity'];
+        }
+    }
+
+    foreach ($noted_invoices as $order_id => $noted) {
+        foreach ((array) db_items("SELECT i.id, i.invoice_id, i.product_id FROM erp_invoice_items i
+            INNER JOIN erp_invoices d ON d.id = i.invoice_id
+            WHERE i.invoice_id IN (" . implode(',', array_keys($noted)) . ") AND d.order_id = '" . (int) $order_id . "'
+            ORDER BY i.line_no ASC, i.id ASC") as $line) {
+            $noted_invoices[$order_id][(int) $line['invoice_id']][] = $line;
+        }
+    }
+
+    return array($refunds, $requests, $noted_invoices);
+}
+
+/**
+ * The refunds of an order that sold a gift card and has no return invoice, as
+ * erp_order_profit_given_back() takes them, on the order's own lines: the
+ * card's money was never in the revenue, so a refund of it takes nothing off.
+ * Shipping is line -1 and the surcharge -2, as a refund by lines notes them.
+ *
+ * @param array $order  orders row
+ * @param array $items  its charged lines: id, product_id, price, quantity, tax_total, gift_card
+ * @return array|null  the shape of erp_order_profit_returns_read(), without lines; null when there is nothing to tell apart
+ */
+function erp_order_profit_card_refunds_read($order, $items)
+{
+    if (((int) ($order['refunded_amount'] ?? 0) <= 0) || !in_array(true, array_column($items, 'gift_card'), true)) {
+        return null;
+    }
+
+    $order_id = (int) $order['id'];
+    list($refunds, $requests, $noted_invoices) = erp_order_profit_refund_notes(array($order_id));
+    $read = array('lines' => array(), 'sold' => array(), 'refunds' => array());
+    $order_lines = array();
+
+    foreach ($items as $item) {
+        $read['sold'][(int) $item['id']] = array('units' => (float) $item['quantity'], 'gross' => erp_order_profit_line_gross($item),
+            'item' => (int) $item['id'], 'gift_card' => !empty($item['gift_card']));
+        $order_lines[] = array('id' => (int) $item['id'], 'product_id' => (int) $item['product_id']);
+    }
+
+    foreach (array_values(array_filter(array((int) ($order['shipping'] ?? 0), (int) ($order['surcharge'] ?? 0)))) as $index => $charge) {
+        $read['sold'][-$index - 1] = array('units' => 1.0, 'gross' => $charge, 'item' => 0, 'gift_card' => false);
+        $order_lines[] = array('id' => -$index - 1, 'product_id' => 0);
+    }
+
+    foreach ($refunds[$order_id] ?? array() as $refund) {
+        $read['refunds'][] = array(
+            'amount' => (int) $refund['amount_cents'],
+            'lines' => ($refund['request'] > 0) ? ($requests[$refund['request']][$order_id] ?? array())
+                : erp_order_refund_noted_lines(array($refund['notes']), $order_lines, $noted_invoices[$order_id] ?? array()),
+            'lump' => ($refund['request'] > 0),
+        );
+    }
+
+    return $read;
+}
+
+/**
  * The return request a refund was made for, from the note its refund leaves
  * (pg_return_refund()), or 0. Pure.
  *
@@ -345,35 +407,47 @@ function erp_order_profit_return_amounts($order, $document, $lines, $amount)
  * may be the same money: the larger of the two sums counts. They are compared
  * with their tax, as they were paid, and only what the refund has more loses the
  * order's share of tax: two equal amounts never differ by how the tax of one is
- * worked out. An invoice given back whole leaves nothing. Pure.
+ * worked out. An invoice given back whole leaves nothing.
+ *
+ * A gift card is no revenue, so what was refunded for its line takes nothing
+ * off. A refund that names no line is shared between the goods and the card by
+ * what is left of each. Pure.
  *
  * @param array      $order       orders row
  * @param array|null $returns     one order of erp_order_profit_returns_read(), null for none
  * @param int        $charge_tax  the tax the order's charges hold
+ * @param int        $cards       what of the order's revenue its gift cards took
  * @return array ['amount' => int without tax, 'used' => '' (nothing given back), 'refund', 'return' or 'both',
- *                'once' => bool a refund and a return were the same money]
+ *                'once' => bool a refund and a return were the same money,
+ *                'split' => bool a refund was shared between the goods and a gift card]
  */
-function erp_order_profit_given_back($order, $returns, $charge_tax = 0)
+function erp_order_profit_given_back($order, $returns, $charge_tax = 0, $cards = 0)
 {
     $refunded = max(0, (int) ($order['refunded_amount'] ?? 0));
     $full = erp_order_profit_revenue(array('refunded_amount' => 0) + $order, $charge_tax);
-    $without_tax = function ($amount) use ($order, $charge_tax, $full) {
-        return $full - erp_order_profit_revenue(array('refunded_amount' => (int) round($amount)) + $order, $charge_tax);
+    $goods = $full - (int) $cards;
+
+    // A gift card bears no tax: what the order paid beside it is the goods with
+    // all of the tax.
+    $goods_gross = (int) ($order['total'] ?? 0) + (int) ($order['gift_card_discount'] ?? 0) - (int) $cards;
+    $without_tax = function ($amount) use ($goods, $goods_gross) {
+        return ($goods_gross > 0) ? (int) round(min((int) round($amount), $goods_gross) * $goods / $goods_gross) : (int) round($amount);
     };
 
-    if (empty($returns['lines'])) {
-        return array('amount' => $without_tax($refunded), 'used' => ($refunded > 0) ? 'refund' : '', 'once' => false);
+    if (empty($returns['lines']) && ($cards <= 0)) {
+        return array('amount' => $without_tax($refunded), 'used' => ($refunded > 0) ? 'refund' : '', 'once' => false, 'split' => false);
     }
 
-    $lines = $returns['lines'];
-    $whole = !empty($returns['sold']);
+    $lines = (array) ($returns['lines'] ?? array());
+    $all_sold = (array) ($returns['sold'] ?? array());
+    $whole = !empty($all_sold);
 
-    foreach ($returns['sold'] as $line_id => $sold) {
+    foreach ($all_sold as $line_id => $sold) {
         $whole = $whole && (($lines[$line_id]['units'] ?? 0) > $sold['units'] - 0.00001);
     }
 
     if ($whole) {
-        return array('amount' => max(0, $full), 'used' => 'return', 'once' => ($refunded > 0));
+        return array('amount' => max(0, $goods), 'used' => 'return', 'once' => ($refunded > 0), 'split' => false);
     }
 
     $units = array_map(function ($line) {
@@ -382,6 +456,7 @@ function erp_order_profit_given_back($order, $returns, $charge_tax = 0)
     $tied = 0.0;
     $tied_gross = 0.0;
     $beside = 0.0;
+    $card_gone = 0.0;
     $free = $refunded;
     $ties = false;
 
@@ -389,9 +464,10 @@ function erp_order_profit_given_back($order, $returns, $charge_tax = 0)
         $amount = min((int) $refund['amount'], $free);
         $value = 0.0;
         $other = 0.0;
+        $other_card = 0.0;
 
         foreach ((array) $refund['lines'] as $line_id => $quantity) {
-            $sold = $returns['sold'][$line_id] ?? null;
+            $sold = $all_sold[$line_id] ?? null;
 
             if (($sold === null) || ($sold['units'] <= 0) || ($quantity <= 0)) {
                 continue;
@@ -400,7 +476,12 @@ function erp_order_profit_given_back($order, $returns, $charge_tax = 0)
             $each = $sold['gross'] / $sold['units'];
             $both = min($quantity, $units[$line_id] ?? 0);
             $value += $each * $quantity;
-            $other += $each * ($quantity - $both);
+
+            if (empty($sold['gift_card'])) {
+                $other += $each * ($quantity - $both);
+            } else {
+                $other_card += $each * ($quantity - $both);
+            }
 
             if ($both > 0) {
                 $units[$line_id] -= $both;
@@ -419,20 +500,42 @@ function erp_order_profit_given_back($order, $returns, $charge_tax = 0)
         $named = empty($refund['lump']) ? $amount : min($amount, (int) round($value));
         $free -= $named;
         $beside += $named * $other / $value;
+        $card_gone += $named * $other_card / $value;
+    }
+
+    $rest = array_sum(array_column($lines, 'net')) - (int) round($tied);
+    $rest_gross = array_sum(array_column($lines, 'gross')) - (int) round($tied_gross);
+    $more = max(0, $free - $rest_gross);
+    $split = false;
+
+    if (($cards > 0) && ($more > 0)) {
+        $returned_gross = 0;
+
+        foreach ($lines as $line) {
+            if ($line['gift_card']) {
+                $card_gone += $line['gross'];
+            } else {
+                $returned_gross += $line['gross'];
+            }
+        }
+
+        $card_left = max(0, $cards - $card_gone);
+        $goods_left = max(0, $goods_gross - $beside - $returned_gross);
+        $split = ($card_left > 0) && ($goods_left > 0);
+        $more = ($goods_left > 0) ? $more * $goods_left / ($goods_left + $card_left) : 0;
     }
 
     $tied = (int) round($tied);
     $beside = $without_tax($beside);
-    $rest = array_sum(array_column($lines, 'net')) - $tied;
-    $rest_gross = array_sum(array_column($lines, 'gross')) - (int) round($tied_gross);
-    $more = max(0, $free - $rest_gross);
+    $more = $without_tax($more);
     $by_refund = ($beside > 0) || ($more > 0);
-    $by_return = ($tied > 0) || (($rest_gross > 0) && ($more === 0));
+    $by_return = ($tied > 0) || (($rest_gross > 0) && ($free <= $rest_gross));
 
     return array(
-        'amount' => max(0, min($full, $tied + $beside + $rest + $without_tax($more))),
+        'amount' => max(0, min($goods, $tied + $beside + $rest + $more)),
         'used' => $by_return ? ($by_refund ? 'both' : 'return') : ($by_refund ? 'refund' : ''),
         'once' => ($refunded > 0) && ($ties || (($free > 0) && ($rest_gross > 0))),
+        'split' => $split,
     );
 }
 
@@ -554,17 +657,12 @@ function erp_order_profit_given_back_text($order_id, $basis)
         return lang('The order changed: the general job works its profit out again within the hour.');
     }
 
-    $items = (array) db_items("SELECT order_items.id, order_items.product_id, order_items.recurring_payment_period, order_items.recurring_start_date,
-            products.start AS product_start
-        FROM order_items LEFT JOIN products ON products.id = order_items.product_id
-        WHERE order_items.order_id = '" . (int) $order_id . "' AND order_items.saved_for_later = 0
-        ORDER BY order_items.id ASC");
-    $returns = erp_order_profit_returns_read(array($order), array((int) $order_id => erp_order_charged_items($order, $items)))[(int) $order_id] ?? null;
+    $input = erp_order_profit_input($order, array());
     $numbers = empty($order['returns']) ? array() : db_values("SELECT full_number FROM erp_invoices
         WHERE id IN (" . implode(',', array_map('intval', array_keys($order['returns']))) . ") ORDER BY id");
 
-    return erp_order_profit_given_back_words(erp_order_profit_given_back($order, $returns,
-        empty($order['has_charge_tax']) ? 0 : erp_order_profit_charge_tax((int) $order_id)), $numbers);
+    return erp_order_profit_given_back_words(erp_order_profit_given_back($order,
+        $input['returns'] ?? erp_order_profit_card_refunds_read($order, $input['items']), $input['charge_tax'], $input['gift_card_charged']), $numbers);
 }
 
 /**
@@ -577,6 +675,11 @@ function erp_order_profit_given_back_text($order_id, $basis)
 function erp_order_profit_given_back_words($back, $numbers)
 {
     $numbers = implode(', ', (array) $numbers);
+
+    if (!empty($back['split'])) {
+        return trim(erp_order_profit_given_back_words(array('split' => false) + $back, array_filter(array($numbers), 'strlen')) . ' '
+            . lang('A refund that names no line is shared between the goods and the gift card by their amounts.'));
+    }
 
     if ($back['used'] === 'refund') {
         return ($numbers === '')

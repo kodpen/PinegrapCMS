@@ -200,6 +200,12 @@ function erp_order_profit_basis($order)
 
     if (!empty($order['has_gift_card'])) {
         $parts[] = 'gift card';
+
+        // Also makes the pass work out again an order from before a refund
+        // told its gift card from its goods.
+        if ((int) ($order['refunded_amount'] ?? 0) > 0) {
+            $parts[] = 'gift card refund';
+        }
     }
 
     // Also makes the pass work out again an order from before its charges'
@@ -626,7 +632,9 @@ function erp_order_profit_break_even($group, $target = null)
  *                    shipping, payment_method, erp_invoice_id; unsent (erp_order_profit_with_unsent())
  *   items            the charged order_items rows: id, product_id, quantity, price, tax_total,
  *                    and gift_card (erp_profit_mark_gift_cards())
- *   gift_card_revenue what of the order's revenue its gift cards took, 0 when left out
+ *   gift_card_revenue what of the order's revenue its gift cards took, less what a refund gave
+ *                    back of them (erp_profit_order_lines()), 0 when left out
+ *   gift_card_charged the same before any refund, 0 when left out
  *   charge_tax       the tax the order's charges hold, 0 when left out
  *   invoice_moves    the sale moves of the order's invoice: product_id, quantity, cost_total
  *   kept             product rows the pass wrote before from an average or a feed, ref => amount
@@ -788,8 +796,9 @@ function erp_order_profit_compute($input)
     if (empty($input['returns'])) {
         $revenue = erp_order_profit_revenue($order, $charge_tax) - (int) ($input['gift_card_revenue'] ?? 0);
     } else {
-        $revenue = max(0, erp_order_profit_revenue(array('refunded_amount' => 0) + $order, $charge_tax) - (int) ($input['gift_card_revenue'] ?? 0)
-            - erp_order_profit_given_back($order, $input['returns'], $charge_tax)['amount']);
+        $cards = (int) ($input['gift_card_charged'] ?? 0);
+        $revenue = max(0, erp_order_profit_revenue(array('refunded_amount' => 0) + $order, $charge_tax) - $cards
+            - erp_order_profit_given_back($order, $input['returns'], $charge_tax, $cards)['amount']);
     }
 
     $net = $revenue - array_sum($by_kind);
@@ -880,10 +889,12 @@ function erp_order_profit_input($order, $rates)
     // loss report leaves it out.
     $items = erp_profit_mark_gift_cards($items);
     $gift_card_revenue = 0;
+    $gift_card_charged = 0;
 
     if (in_array(true, array_column($items, 'gift_card'), true)) {
         foreach (erp_profit_order_lines('', '', array($order_id)) as $line) {
             $gift_card_revenue += $line['gift_card'] ? $line['charged_net'] : 0;
+            $gift_card_charged += $line['gift_card'] ? $line['charged_net'] + $line['charged_refund'] : 0;
         }
     }
 
@@ -975,6 +986,7 @@ function erp_order_profit_input($order, $rates)
         'order' => $order,
         'items' => $items,
         'gift_card_revenue' => $gift_card_revenue,
+        'gift_card_charged' => $gift_card_charged,
         'charge_tax' => empty($order['has_charge_tax']) ? 0 : erp_order_profit_charge_tax($order_id),
         'invoice_moves' => $moves,
         'kept' => $kept,
