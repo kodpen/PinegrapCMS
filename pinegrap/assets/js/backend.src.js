@@ -9958,10 +9958,132 @@ function software_backup_start() {
 
 // ─── SEO Character Counter ────────────────────────────────────────────────────
 /* ════════════════════════════════════════════════════════════════════════
-   BARCODE LABEL TEMPLATE EDITOR (edit_product.php)
-   Opens a Bootstrap modal containing the PgBarcode LabelEditor.
-   Requires pinegrap-barcode.js (loaded on pages that use this function).
+   BARCODE LABEL TEMPLATE EDITOR
+   One template for the shop, edited in two places: the product screen's
+   dialog (editBarcodeTemplate) and the drawer of Site Settings > Ecommerce >
+   Store (data-pg-label-template, below). pgLabelTemplateForm() draws the form
+   in both.
 ════════════════════════════════════════════════════════════════════════ */
+
+/**
+ * Draws the form into root: the field chips and the canvas in its
+ * [data-pg-label-form], and what its [data-pg-label-reset] and
+ * [data-pg-label-save] buttons do. Everything is found inside root, as the
+ * dialog and the drawer can stand on one page. Called again it starts from
+ * opts.labelTemplate, dropping what was not saved.
+ *
+ * @param {Element} root
+ * @param {Object} opts { labelTemplate, barcodeValue, productImageSrc, shortDescription, sku, price, attributes }
+ * @param {Function} saved called with the stored JSON; it shuts what the form stands in
+ */
+function pgLabelTemplateForm(root, opts, saved) {
+    var _L = (typeof pgLang !== 'undefined') ? pgLang : function (k) { return k; };
+    var box = root.querySelector('[data-pg-label-form]');
+    var reset = root.querySelector('[data-pg-label-reset]');
+    var save = root.querySelector('[data-pg-label-save]');
+
+    // In the settings dialog a toast goes to the dialog's own place for them,
+    // which holds one at a time; elsewhere (null) to the page's.
+    function tell(message, variant) {
+        var host = root.classList.contains('pg-sm-drawer') ? document.getElementById('pg_settings_modal_saved') : null;
+
+        if (host) {
+            $(host).empty();
+        }
+
+        window.pgToast({
+            message: message,
+            variant: variant,
+            sticky: variant === 'danger',
+            host: host
+        });
+    }
+
+    box.innerHTML =
+        '<div class="mb-5">' +
+        '<small class="fg-secondary d-block mb-3">' + _L('Drag fields to canvas') + ':</small>' +
+        '<div class="d-flex flex-wrap gap-3" data-pg-label-chips></div>' +
+        '</div>' +
+        '<div data-pg-label-editor></div>';
+
+    // ── Field source chips (draggable onto canvas) ─────────────────────
+    var chips = box.querySelector('[data-pg-label-chips]');
+
+    [
+        { key: 'sku', icon: 'bi-upc' },
+        { key: 'short_description', icon: 'bi-tag' },
+        { key: 'attributes', icon: 'bi-list-ul' },
+        { key: 'product_image', icon: 'bi-image' }
+    ].forEach(function (f) {
+        var $chip = $('<span class="badge border border-subtle-secondary fg-emphasis-secondary fw-normal px-3 py-1 d-inline-flex align-items-center gap-1" draggable="true" style="cursor:grab;user-select:none;">' +
+            '<i class="bi ' + f.icon + '"></i>' + window.PgBarcode.fieldName(f.key) + '</span>');
+        $chip[0].addEventListener('dragstart', function (e) {
+            e.dataTransfer.setData('pg-field', f.key);
+            e.dataTransfer.effectAllowed = 'copy';
+        });
+        chips.appendChild($chip[0]);
+    });
+
+    var editor = new window.PgBarcode.LabelEditor(box.querySelector('[data-pg-label-editor]'), {
+        barcodeValue: opts.barcodeValue || '1234567890123',
+        productImageSrc: opts.productImageSrc || '',
+        tell: tell,
+        fieldValues: {
+            short_description: opts.shortDescription || '',
+            sku: opts.sku || 'SKU-001',
+            price: opts.price || '0.00',
+            attributes: opts.attributes || ''
+        }
+    });
+
+    // Load existing template (or DEFAULT_TEMPLATE if none saved)
+    editor.loadTemplate(opts.labelTemplate || null);
+
+    reset.onclick = function () {
+        window.pgConfirm({
+            title: _L('Reset to Default'),
+            message: _L('Reset to default template?'),
+            confirmText: _L('Reset to Default'),
+            look: 'a'
+        }).then(function (agreed) {
+            if (agreed) {
+                editor.loadTemplate(null);
+            }
+        });
+    };
+
+    save.disabled = false;
+    save.onclick = function () {
+        var templateJson = JSON.stringify(editor.getTemplate());
+
+        save.disabled = true;
+
+        window.pgTokenFetch({ action: 'save_barcode_template', template: templateJson })
+            .then(function (res) {
+                save.disabled = false;
+
+                if (res.status !== 'success') {
+                    tell(res.message || _L('Error saving template.'), 'danger');
+                    return;
+                }
+
+                // What this page prints with uses the new template at once.
+                [window._pgBarcodeOpts, window._pgViewBarcodeOpts].forEach(function (page) {
+                    if (page) {
+                        page.labelTemplate = templateJson;
+                    }
+                });
+
+                saved(templateJson);
+                tell(res.message || '', 'success');
+            })
+            .catch(function () {
+                save.disabled = false;
+                tell(_L('Network error.'), 'danger');
+            });
+    };
+}
+
 function editBarcodeTemplate(opts) {
     // opts = window._pgBarcodeOpts: { productId, barcodeValue, shortDescription,
     //         sku, price, attributes, labelTemplate, productImageSrc, apiToken }
@@ -9984,102 +10106,79 @@ function editBarcodeTemplate(opts) {
             '<h5 class="dialog-title fs-md fw-semibold" id="pg-bc-template-title"><i class="bi bi-upc-scan me-3"></i>' + _L('Label Designer') + '</h5>' +
             '<button type="button" class="btn-close" data-bs-dismiss="dialog" aria-label="' + h(_L('Close')) + '"></button>' +
             '</div>' +
-            '<div class="dialog-body">' +
-            '<div class="mb-5">' +
-            '<small class="fg-secondary d-block mb-3">' + _L('Drag fields to canvas') + ':</small>' +
-            '<div id="pg-bc-field-sources" class="d-flex flex-wrap gap-3"></div>' +
-            '</div>' +
-            '<div id="pg-bc-editor-wrap"></div>' +
-            '</div>' +
+            '<div class="dialog-body" data-pg-label-form></div>' +
             '<div class="dialog-footer py-3 gap-3">' +
-            '<button id="pg-bc-reset-btn" type="button" class="btn btn-outline theme-secondary btn-sm">' + _L('Reset to Default') + '</button>' +
+            '<button data-pg-label-reset type="button" class="btn btn-outline theme-secondary btn-sm">' + _L('Reset to Default') + '</button>' +
             '<button data-bs-dismiss="dialog" type="button" class="btn btn-solid theme-secondary btn-sm">' + _L('Cancel') + '</button>' +
-            '<button id="pg-bc-save-btn" type="button" class="btn btn-solid theme-primary btn-sm">' + _L('Save Template') + '</button>' +
+            '<button data-pg-label-save type="button" class="btn btn-solid theme-primary btn-sm">' + _L('Save Template') + '</button>' +
             '</div>' +
             '</dialog>'
         );
         $modal = $('#' + MODAL_ID);
     }
 
-    // ── Field source chips (draggable onto canvas) ─────────────────────
-    var $sources = $('#pg-bc-field-sources').empty();
-    var fieldDefs = [
-        { key: 'sku', icon: 'bi-upc' },
-        { key: 'short_description', icon: 'bi-tag' },
-        { key: 'attributes', icon: 'bi-list-ul' },
-        { key: 'product_image', icon: 'bi-image' }
-    ];
-    fieldDefs.forEach(function (f) {
-        var $chip = $('<span class="badge border border-subtle-secondary fg-emphasis-secondary fw-normal px-3 py-1 d-inline-flex align-items-center gap-1" draggable="true" style="cursor:grab;user-select:none;">' +
-            '<i class="bi ' + f.icon + '"></i>' + window.PgBarcode.fieldName(f.key) + '</span>');
-        $chip[0].addEventListener('dragstart', function (e) {
-            e.dataTransfer.setData('pg-field', f.key);
-            e.dataTransfer.effectAllowed = 'copy';
-        });
-        $sources.append($chip);
-    });
-
-    // ── Show modal, init editor after it's visible ─────────────────────
-    var bsModal = pgUI.dialog.get(document.getElementById(MODAL_ID));
+    // ── Show modal, draw the form after it's visible ───────────────────
+    var bsModal = pgUI.dialog.get($modal[0]);
 
     pgUI.dialog.on($modal, 'shown', function () {
-        var wrap = document.getElementById('pg-bc-editor-wrap');
-        wrap.innerHTML = '';
-
-        var editor = new window.PgBarcode.LabelEditor(wrap, {
-            barcodeValue: opts.barcodeValue || '1234567890123',
-            productImageSrc: opts.productImageSrc || '',
-            fieldValues: {
-                short_description: opts.shortDescription || '',
-                sku: opts.sku || 'SKU-001',
-                price: opts.price || '0.00',
-                attributes: opts.attributes || ''
-            }
+        pgLabelTemplateForm($modal[0], opts, function () {
+            bsModal.hide();
         });
-
-        // Load existing template (or DEFAULT_TEMPLATE if none saved)
-        editor.loadTemplate(opts.labelTemplate || null);
-
-        // Reset button
-        $('#pg-bc-reset-btn').off('click').on('click', function () {
-            if (confirm(_L('Reset to default template?'))) {
-                editor.loadTemplate(null);
-            }
-        });
-
-        // Save button
-        $('#pg-bc-save-btn').off('click').on('click', function () {
-            var $btn = $(this);
-            $btn.prop('disabled', true);
-            var templateJson = JSON.stringify(editor.getTemplate());
-
-            window.pgTokenFetch({ action: 'save_barcode_template', template: templateJson })
-                .then(function (res) {
-                    if (res.status === 'success') {
-                        // Update in-page opts so Print uses the new template immediately
-                        if (window._pgBarcodeOpts) {
-                            window._pgBarcodeOpts.labelTemplate = templateJson;
-                        }
-                        bsModal.hide();
-                    } else {
-                        alert(res.message || _L('Error saving template.'));
-                        $btn.prop('disabled', false);
-                    }
-                })
-                .catch(function () {
-                    alert(_L('Network error.'));
-                    $btn.prop('disabled', false);
-                });
-        });
-    }, { once: true });
-
-    // Re-enable the save button each time the modal opens
-    pgUI.dialog.on($modal, 'show', function () {
-        $('#pg-bc-save-btn').prop('disabled', false);
     }, { once: true });
 
     bsModal.show();
 }
+
+/*
+ * The drawer of Site Settings that holds the form: data-pg-label-template
+ * holds the stored template, data-pg-label-lib the JsBarcode file, read when
+ * the drawer first opens. In the settings dialog a drawer opens with
+ * .is-open, on the page with [open] (includes/settings/drawer.php).
+ */
+(function () {
+    'use strict';
+
+    function draw(drawer, holder) {
+        pgLabelTemplateForm(drawer, { labelTemplate: holder.getAttribute('data-pg-label-template') || null }, function (json) {
+            holder.setAttribute('data-pg-label-template', json);
+
+            var close = drawer.querySelector('[data-pgdrawer-close], [data-bs-dismiss="drawer"]');
+
+            if (close) {
+                close.click();
+            }
+        });
+    }
+
+    function opened(drawer) {
+        var holder = drawer.querySelector('[data-pg-label-template]');
+
+        if (!holder) {
+            return;
+        }
+
+        if (typeof window.JsBarcode !== 'undefined') {
+            draw(drawer, holder);
+            return;
+        }
+
+        var script = document.createElement('script');
+
+        // Without the file the canvas says "Barcode preview" in its place.
+        script.src = holder.getAttribute('data-pg-label-lib');
+        script.onload = script.onerror = function () {
+            draw(drawer, holder);
+        };
+        document.head.appendChild(script);
+    }
+
+    document.addEventListener('pg:drawer-open', function (event) {
+        opened(event.target);
+    });
+    document.addEventListener('show.bs.drawer', function (event) {
+        opened(event.target);
+    });
+})();
 
 /* ════════════════════════════════════════════════════════════════════════
    PRODUCT BARCODE PRINT  (view_products.php)
@@ -11102,7 +11201,6 @@ function bindPageRenameRedirect(ids) {
             this.canvasWrap = canvasWrap;
 
             this.canvas = document.createElement('div');
-            this.canvas.id = 'pg-label-canvas';
             this.canvas.style.cssText = `position:relative;overflow:hidden;border:1px solid #aaa;cursor:default;user-select:none;box-shadow:2px 2px 6px rgba(0,0,0,.15);`;
             canvasWrap.appendChild(this.canvas);
 
@@ -11354,6 +11452,9 @@ function bindPageRenameRedirect(ids) {
                 if (e.key !== 'Delete' && e.key !== 'Backspace') return;
                 const active = document.activeElement;
                 if (active && (active.tagName === 'INPUT' || active.tagName === 'TEXTAREA' || active.tagName === 'SELECT')) return;
+                // Only for the editor in front: one that is shut, or drawn
+                // again since, leaves the key alone.
+                if (!active || !this.canvas.getClientRects().length || !(active.contains(this.canvas) || this.container.contains(active))) return;
                 e.preventDefault();
                 this._deleteEl(this.selected);
             });
@@ -11684,7 +11785,7 @@ function bindPageRenameRedirect(ids) {
             // Prevent deleting the primary barcode element
             const el = this._findEl(id);
             if (el && el.type === 'barcode' && id === 'barcode1') {
-                alert(pgLang('The primary barcode element cannot be deleted.'));
+                (this.options.tell || alert)(pgLang('The primary barcode element cannot be deleted.'), 'warning');
                 return;
             }
             this.template.elements = this.template.elements.filter(e => e.id !== id);
@@ -14711,6 +14812,9 @@ var pgSettingsModal = (function () {
         target.classList.add('is-open');
         underCardDrawer(true);
         target.focus({ preventScroll: true });
+
+        // For a drawer that draws its content when it opens.
+        target.dispatchEvent(new CustomEvent('pg:drawer-open', { bubbles: true }));
     }
 
 
@@ -16706,7 +16810,7 @@ window.pgCodeEditorReady = function (markup, done) {
             });
             pending = '';
         } else if (pending) {
-            jump(pending);
+            land(pending);
             pending = '';
         } else {
             form.scrollTop = 0;
@@ -17153,6 +17257,24 @@ window.pgCodeEditorReady = function (markup, done) {
 
 
     /**
+     * Where an address goes on the pane on screen: one that names a card's
+     * drawer, by its id or an old one, opens it, with its button's row open
+     * behind it; anything else is a card or a field to scroll to.
+     */
+    function land(section) {
+
+        var old = anchors[section] ? String(anchors[section]).split('|') : null;
+        var target = byId(section) || ((old && (old[0] === pane) && old[1]) ? byId(old[1]) : null);
+
+        if (target && target.classList.contains('pg-sm-drawer')) {
+            reopen({ drawer: target.id, drawerScroll: 0 });
+        } else {
+            jump(section);
+        }
+    }
+
+
+    /**
      * Opens the drawer a save came from again, on the pane read back, with the
      * button that opens it as the one focus returns to. Gone (the record is no
      * longer there): nothing opens.
@@ -17326,7 +17448,7 @@ window.pgCodeEditorReady = function (markup, done) {
             choose(key);
 
         } else if (pending) {
-            jump(pending);
+            land(pending);
             pending = '';
         }
     }

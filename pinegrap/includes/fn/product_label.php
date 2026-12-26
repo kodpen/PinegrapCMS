@@ -24,6 +24,20 @@ require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_own_picture.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_attribute_several.php');
 
 /**
+ * Whether a user may change the shop's label template: the commerce screens'
+ * own rule, roles 0-2 or a basic user with manage_ecommerce. Site Settings >
+ * Ecommerce > Store draws its button by it and the save_barcode_template
+ * action asks it. Pure.
+ *
+ * @param array $user validate_user()
+ * @return bool
+ */
+function pg_product_label_template_may_save($user)
+{
+    return ((int) ($user['role'] ?? 3) <= 2) || (($user['manage_ecommerce'] ?? false) == true);
+}
+
+/**
  * The label data of some products as they are stored, read at once for all
  * of them.
  *

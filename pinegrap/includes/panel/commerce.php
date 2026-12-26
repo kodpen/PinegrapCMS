@@ -1349,9 +1349,10 @@ function pg_panel_save_barcode_template($request, $action)
         respond(panel_login_refusal());
     }
     $user = validate_user();
-    // The product screens' own rule, answered in JSON: roles 0-2, or a
-    // basic user with manage_ecommerce.
-    if (($user['role'] > 2) && ($user['manage_ecommerce'] != true)) {
+    // The product screens' own rule, answered in JSON.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_label.php');
+
+    if (!pg_product_label_template_may_save($user)) {
         log_activity(lang('access denied to commerce'), $_SESSION['sessionusername']);
         respond(array(
             'status' => 'error',
