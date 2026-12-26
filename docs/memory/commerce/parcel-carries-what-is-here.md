@@ -25,7 +25,6 @@ module: units_left
 - Unchanged: a marketplace's order, cash on delivery, a counter sale, an untracked product, a line with no stock record, orders already sent.
 
 ## What are its limits?
-- Architect (2026-12-26): a second number typed alone does not count the rest; "Mark as shipped" or a typed quantity does.
 - A number typed by mistake and removed leaves the written quantity: it is cleared by emptying the Shipped box beside the line; a line of help under Tracking Numbers says so while a line has a quantity below its own.
 - The address reads Partially shipped (`order-shipped-from-facts.md`).
 - A shop that sends goods its stock figure does not hold reads a line it holds a part of as sent only that far until the quantity is typed.
