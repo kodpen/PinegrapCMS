@@ -21,5 +21,5 @@ module: widgets_placement
 
 ## What does the editor show?
 - Section "This placement" in the widget panel (`_swPlacementSection()`), every control "As the widget" when empty. The canvas keeps the widget's own records; Preview and the site follow the placement.
-- The filters reuse `_swFormListFiltersHtml()` with key `placement`; `_swSaveFilters()` writes that list to the node, any other key to the widget's config, and `_swReadFilters(key)` reads only that list's rows, since both stand in one panel.
+- The filters reuse `_swFormListFiltersHtml()` with key `placement`; `_swSaveFilter()` writes that list to the node, for any other key the one changed row to the widget's config, and `_swReadFilters(key)` reads only that list's rows, since both stand in one panel.
 - Tests: `tests/widget_placement_test.php` (twin via Node).
