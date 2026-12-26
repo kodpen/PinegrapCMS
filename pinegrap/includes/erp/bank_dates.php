@@ -112,13 +112,26 @@ function erp_bank_date_worded($text)
     $between = '[\s\-\/.,\']*';
     $name = '(\p{L}[\p{L}\p{Mn}]+)';
 
-    if (preg_match('/^(\d{1,2})(?:st|nd|rd|th|er|º)?' . $between . '(?:de\s+|d\')?' . $name . $between . '(?:(?:de|del)\s+)?(\d{4}|\d{2})\.?' . $time, $text, $m) === 1) {
-        list(, $day, $word, $year) = $m;
-    } elseif (preg_match('/^' . $name . $between . '(\d{1,2})(?:st|nd|rd|th)?[\s\-\/.,\']+(\d{4}|\d{2})' . $time, $text, $m) === 1) {
-        list(, $word, $day, $year) = $m;
-    } elseif (preg_match('/^(\d{4})' . $between . $name . $between . '(\d{1,2})\.?' . $time, $text, $m) === 1) {
-        list(, $year, $word, $day) = $m;
-    } else {
+    // 23 Sep 2026, Sep 23 2026, 2026 Sep 23: which place holds what.
+    $written = array(
+        array('^(\d{1,2})(?:st|nd|rd|th|er|º)?' . $between . '(?:de\s+|d\')?' . $name . $between . '(?:(?:de|del)\s+)?(\d{4}|\d{2})\.?', 3, 2, 1),
+        array('^' . $name . $between . '(\d{1,2})(?:st|nd|rd|th)?[\s\-\/.,\']+(\d{4}|\d{2})', 3, 1, 2),
+        array('^(\d{4})' . $between . $name . $between . '(\d{1,2})\.?', 1, 2, 3),
+    );
+    $year = '';
+
+    foreach ($written as $places) {
+        $pattern = '/' . $places[0] . $time;
+
+        if (preg_match($pattern, $text, $m) === 1) {
+            $year = $m[$places[1]];
+            $word = $m[$places[2]];
+            $day = $m[$places[3]];
+            break;
+        }
+    }
+
+    if ($year === '') {
         return '';
     }
 
