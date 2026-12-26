@@ -469,7 +469,12 @@ function test_booking_agenda_write_error()
 	pg_assert_same('The booking was changed meanwhile. Check it and save again.', pg_booking_agenda_write_error(0));
 
 	$page = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/edit_booking.php');
-	pg_assert_contains('pg_booking_agenda_write_error(mysqli_errno(db::$con))', $page, 'the screen uses it');
+	pg_assert_contains('pg_booking_agenda_write_error(pg_booking_agenda_write_errno())', $page, 'the screen uses it');
+
+	foreach (array('ok' => 0, 'changed' => 0, 'taken' => 1062) as $answer => $errno) {
+		pg_booking_agenda_write_errno($answer);
+		pg_assert_same($errno, pg_booking_agenda_write_errno(), $answer . ' is kept for the reader after it');
+	}
 }
 
 // No-show and Done wait for the start: one minute before it they are not

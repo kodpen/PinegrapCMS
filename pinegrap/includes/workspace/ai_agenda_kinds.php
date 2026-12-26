@@ -658,13 +658,15 @@ function ws_change_write_booking($viewer, $action, $record, $values)
     // A visitor's live hold confirmed goes through the visitor's confirm,
     // which stores the manage token and announces the booking.
     if (((string) $record['status'] === 'held') && ($status === 'confirmed')) {
-        $done = (pg_booking_confirm(array('id' => $id) + $customer, $status, $now, 'panel')['answer'] === 'ok');
+        $answer = pg_booking_confirm(array('id' => $id) + $customer, $status, $now, 'panel')['answer'];
+        $done = ($answer === 'ok');
+        pg_booking_agenda_write_errno($answer);
     } else {
         $done = pg_booking_agenda_status_write($record, $status, $customer, $now);
     }
 
     if (!$done) {
-        return array('ok' => false, 'error' => ((int) mysqli_errno(db::$con) === 1062)
+        return array('ok' => false, 'error' => (pg_booking_agenda_write_errno() === 1062)
             ? lang('Another booking has this time. Move or cancel it before confirming this one.')
             : lang('The booking was changed meanwhile. Check it and save again.'), 'id' => $id);
     }

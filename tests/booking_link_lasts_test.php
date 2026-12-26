@@ -23,7 +23,7 @@ function booking_link_lasts_test_run($steps)
 {
 	$source = '';
 
-	foreach (array('pg_booking_confirm', 'pg_booking_manage_move', 'pg_booking_move_write', 'pg_booking_agenda_status_write', 'pg_booking_manage_find', 'pg_booking_manage_ended') as $name) {
+	foreach (array('pg_booking_confirm', 'pg_booking_manage_move', 'pg_booking_move_write', 'pg_booking_agenda_status_write', 'pg_booking_agenda_write_errno', 'pg_booking_manage_find', 'pg_booking_manage_ended') as $name) {
 		$source .= str_replace('mysqli_affected_rows(db::$con)', '1', str_replace('mysqli_errno(db::$con)', '0', pg_test_function_source($name))) . "\n";
 	}
 
@@ -36,6 +36,9 @@ function booking_link_lasts_test_run($steps)
 	return pg_test_php_run('
 		define("PG_FUNCTIONS_DIR", $pg_dir);
 		class db { public static $con; }
+		function pg_schema_has() { return false; }
+		function pg_booking_ready() { return true; }
+		function pg_booking_takes_resources() { return false; }
 		$GLOBALS["key"] = "the site key";
 		$GLOBALS["row"] = array("id" => 5, "service_id" => 1, "staff_id" => 3, "user_id" => 9, "name" => "Ann Lee", "email" => "ann@example.com", "phone" => "",
 			"notes" => "", "start_at" => 1800000000, "end_at" => 1800003600, "status" => "held", "hold_until" => 1799990600, "manage_token" => "", "created_at" => 1799990000, "updated_at" => 0);
