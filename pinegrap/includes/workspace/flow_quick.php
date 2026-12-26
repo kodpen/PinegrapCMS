@@ -554,7 +554,7 @@ function ws_flow_quick_overlaps($recipes, $flows, $graphs)
         }
 
         if (($days > 0) && ($notes['ask_review'] === '')) {
-            $notes['ask_review'] = lang(array('string' => 'Your flow “{var:1}” already writes to the customer again {var:2} days after the order. If that e-mail asks for a review, pause the flow first, or the customer is asked twice.', 'vars' => array($flow['name'], $days)));
+            $notes['ask_review'] = lang(array('string' => 'Your flow “{var:1}” already writes to the customer again {var:2} day{suffix:2} after the order. If that e-mail asks for a review, pause the flow first, or the customer is asked twice.', 'vars' => array($flow['name'], $days), 'suffix' => array('', ((int) $days === 1) ? '' : 's')));
         }
 
         foreach (ws_flow_quick_person_mails($graph, 'order.delivered') as $mail) {

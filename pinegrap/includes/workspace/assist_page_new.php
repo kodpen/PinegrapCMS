@@ -970,7 +970,7 @@ function ws_assist_pn_diff_html($data, $change, $names, $url)
         }
 
         if (count($texts) > WS_ASSIST_PN_SHOWN) {
-            $content .= '<p class="ws-diff-line pg-text-meta">' . h(lang(array('string' => 'and {var:1} more texts', 'vars' => count($texts) - WS_ASSIST_PN_SHOWN))) . '</p>';
+            $content .= '<p class="ws-diff-line pg-text-meta">' . h(lang(array('string' => 'and {var:1} more text{suffix:1}', 'vars' => count($texts) - WS_ASSIST_PN_SHOWN, 'suffix' => ((int) (count($texts) - WS_ASSIST_PN_SHOWN) === 1) ? '' : 's'))) . '</p>';
         }
 
         if ((string) ($names['form'] ?? '') !== '') {
@@ -979,7 +979,7 @@ function ws_assist_pn_diff_html($data, $change, $names, $url)
 
         $info = '<p class="ws-diff-line">' . h(lang('Template:')) . ' <strong>' . h((string) ($names['template'] ?? '')) . '</strong> <span class="pg-text-meta">' . h(lang('(copied from the chosen template)')) . '</span></p>'
             . '<p class="ws-diff-line">' . h(lang('Title:') . ' ' . $title) . '</p>'
-            . '<div class="ws-diff-pane" data-field="description"><p class="ws-diff-line" data-ws-diff-shown>' . h(lang('Meta description:') . ' ' . (($description === '') ? lang('(empty)') : lang(array('string' => '{var:1} characters', 'vars' => mb_strlen($description))))) . '</p>'
+            . '<div class="ws-diff-pane" data-field="description"><p class="ws-diff-line" data-ws-diff-shown>' . h(lang('Meta description:') . ' ' . (($description === '') ? lang('(empty)') : lang(array('string' => '{var:1} character{suffix:1}', 'vars' => mb_strlen($description), 'suffix' => (mb_strlen($description) === 1) ? '' : 's')))) . '</p>'
             . $box(lang('Meta description'), $description, true) . '</div>'
             . '<p class="ws-diff-line">' . h(lang('In search: off (draft)')) . '</p>';
 

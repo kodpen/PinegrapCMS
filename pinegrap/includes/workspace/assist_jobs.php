@@ -904,8 +904,8 @@ function ws_assist_result_data($job, $items)
 
     // A list's summary is its counts: each record had an answer of its own.
     $summary = ((string) ($job['mode'] ?? '') === 'list')
-        ? lang(array('string' => '{var:1} records looked at, {var:2} skipped as unchanged, {var:3} changes proposed, {var:4} applied.',
-            'vars' => array((int) ($job['looked'] ?? 0), (int) ($job['skipped'] ?? 0), (int) ($job['proposed'] ?? 0), (int) ($job['applied'] ?? 0))))
+        ? lang(array('string' => '{var:1} record{suffix:1} looked at, {var:2} skipped as unchanged, {var:3} change{suffix:3} proposed, {var:4} applied.',
+            'vars' => array((int) ($job['looked'] ?? 0), (int) ($job['skipped'] ?? 0), (int) ($job['proposed'] ?? 0), (int) ($job['applied'] ?? 0)), 'suffix' => array(((int) ($job['looked'] ?? 0) === 1) ? '' : 's', '', ((int) ($job['proposed'] ?? 0) === 1) ? '' : 's')))
         : ws_assist_two_sentences($answer);
 
     return array(

@@ -346,7 +346,7 @@ function test_workspace_flow_assist_record_card_stopped_while_waiting()
 		array('sees' => array('page' => true), 'may_stop' => false, 'run_url' => '', 'actor' => 'Ayşe', 'stopped_by' => 'Erdal'), 2000);
 
 	pg_assert_same('waiting', $card['state']);
-	pg_assert_same('Stopped by Erdal. Looked at 1 records: 1 changes wait for a yes, 0 are up to date.', $card['line']);
+	pg_assert_same('Stopped by Erdal. Looked at 1 record: 1 waiting for a yes, 0 up to date.', $card['line']);
 }
 
 // An outside read is "Outside its permission" only when the job's permission

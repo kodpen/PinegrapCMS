@@ -654,7 +654,7 @@ function ws_assist_trial_look($viewer, $flow, $node_id)
         'taken'    => $taken,
         'tokens'   => ws_assist_trial_estimate($jobs, max(1, $taken)),
         'cost'     => ws_assist_trial_cost_line($list, $taken, ws_assist_trial_estimate($jobs, max(1, $taken))),
-        'found_line' => $list ? lang(array('string' => '{var:1} records match the filters.', 'vars' => ws_assist_card_number($found))) : '',
+        'found_line' => $list ? (((int) $found === 1) ? lang('1 record matches the filters.') : lang(array('string' => '{var:1} records match the filters.', 'vars' => ws_assist_card_number($found)))) : '',
     ));
 }
 
@@ -685,7 +685,7 @@ function ws_assist_trial_cost_line($list, $taken, $tokens)
         return lang(array('string' => 'The trial runs the job once and spends tokens (about {var:1}).', 'vars' => ws_assist_card_number($tokens)));
     }
 
-    return lang(array('string' => 'The trial runs with the first {var:1} records and spends tokens (about {var:2}).', 'vars' => array($taken, ws_assist_card_number($tokens))));
+    return lang(array('string' => 'The trial runs with the first {var:1} record{suffix:1} and spends tokens (about {var:2}).', 'vars' => array($taken, ws_assist_card_number($tokens)), 'suffix' => ((int) $taken === 1) ? '' : 's'));
 }
 
 /**
@@ -876,8 +876,8 @@ function ws_assist_trial_read($viewer, $flow, $job_id)
         'title'    => (string) ($config['box_title'] ?? ''),
         'list'     => ((string) $job['mode'] === 'list'),
         'found'    => ((string) $job['mode'] === 'list') ? (($taken > 0)
-            ? lang(array('string' => '{var:1} records match the filters; records {var:2}–{var:3} were tried.', 'vars' => array(ws_assist_card_number($found), $from, $from + $taken - 1)))
-            : lang(array('string' => '{var:1} records match the filters; none was tried.', 'vars' => ws_assist_card_number($found)))) : '',
+            ? (((int) $found === 1) ? lang('1 record matches the filters; it was tried.') : lang(array('string' => '{var:1} records match the filters; records {var:2}–{var:3} were tried.', 'vars' => array(ws_assist_card_number($found), $from, $from + $taken - 1))))
+            : (((int) $found === 1) ? lang('1 record matches the filters; it was not tried.') : lang(array('string' => '{var:1} records match the filters; none was tried.', 'vars' => ws_assist_card_number($found))))) : '',
         'rows'     => $rows,
         'leaves'   => $open ? '' : $leaves,
         'arrow'    => $open ? '' : lang(array('string' => 'Arrow: {var:1}', 'vars' => ws_assist_record_outcome_label($leaves))),

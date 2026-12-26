@@ -1149,7 +1149,7 @@ function ws_personal_plan_js_strings()
         'plan_remind'    => lang('Reminder'),
         'plan_no_remind' => lang('No reminder'),
         // A lead the list does not offer, set over the API: its minutes.
-        'plan_remind_minutes' => ws_js_template('{var:1} minutes before', 1),
+        'plan_remind_minutes' => ws_js_template('{var:1} minute{suffix:1} before', 1),
         'plan_private'   => lang('Only you see this plan.'),
         'plan_saved'     => lang('The plan is saved.'),
         'plan_deleted'   => lang('The plan is deleted.'),

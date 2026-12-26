@@ -3041,7 +3041,7 @@
     "flow run {var:1} finished": "akış çalışması {var:1} bitti",
     "flow run {var:1} left the flow": "akış çalışması {var:1} akıştan çıktı",
     "flow run {var:1} was cancelled": "akış çalışması {var:1} iptal edildi",
-    "flow “{var:1}” started for {var:2} customers": "“{var:1}” akışı {var:2} müşteri için başlatıldı",
+    "flow “{var:1}” started for {var:2} customer{suffix:2}": "“{var:1}” akışı {var:2} müşteri için başlatıldı",
     "flow “{var:1}” started, run {var:2}": "“{var:1}” akışı başladı, çalıştırma {var:2}",
     "flower subscription, renewing, weekly flowers, monthly flowers": "çiçek aboneliği, yenilenen, haftalık çiçek, aylık çiçek",
     "flower subscription, weekly flowers, prepaid, gift": "çiçek aboneliği, haftalık çiçek, ön ödemeli, hediye",

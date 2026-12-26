@@ -1181,7 +1181,7 @@ function ws_talk_action($action, $viewer, $channel, $request)
 
     if ($action === 'ws_talk_compress') {
         $done = ws_talk_compress($viewer, $channel);
-        $text = $done['ok'] ? lang(array('string' => 'Compressed: {var:1} turns were shortened.', 'vars' => $done['shortened'])) : '';
+        $text = $done['ok'] ? (((int) $done['shortened'] === 1) ? lang('Compressed: 1 turn was shortened.') : lang(array('string' => 'Compressed: {var:1} turns were shortened.', 'vars' => $done['shortened']))) : '';
     } elseif ($action === 'ws_talk_new') {
         $done = ws_talk_new($viewer, $channel);
         $text = '';

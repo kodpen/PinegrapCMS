@@ -184,7 +184,7 @@ function ws_assist_checks_row($mark)
 
     return array(
         'pill' => array('label' => $count, 'tone' => ($met >= $of) ? 'teal' : 'amber'),
-        'line' => ($met >= $of) ? lang(array('string' => '{var:1} checks met', 'vars' => $count)) : (string) ($mark['missed'] ?? ''),
+        'line' => ($met >= $of) ? lang(array('string' => '{var:1} check{suffix:1} met', 'vars' => $count, 'suffix' => ($of === 1) ? '' : 's')) : (string) ($mark['missed'] ?? ''),
     );
 }
 

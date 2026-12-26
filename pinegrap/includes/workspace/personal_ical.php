@@ -891,7 +891,7 @@ function ws_personal_ical_post($user_id, $action, $liveform)
                 log_activity(lang('added their own calendar to their Work Calendar'), $username);
 
                 if ($added['ok']) {
-                    $liveform->add_notice(lang(array('string' => 'Your calendar was read: {var:1} events.', 'vars' => $added['events'])));
+                    $liveform->add_notice(lang(array('string' => 'Your calendar was read: {var:1} event{suffix:1}.', 'vars' => $added['events'], 'suffix' => ((int) $added['events'] === 1) ? '' : 's')));
                 } else {
                     $liveform->add_error(lang(array('string' => 'The calendar was added, but it could not be read: {var:1}', 'vars' => h($added['error']))));
                 }
@@ -912,7 +912,7 @@ function ws_personal_ical_post($user_id, $action, $liveform)
             } elseif (($action === 'own_switch') && empty($_POST['own_on'])) {
                 $liveform->add_notice(lang('The calendar is hidden and no longer read.'));
             } else {
-                $liveform->add_notice(lang(array('string' => 'Your calendar was read: {var:1} events.', 'vars' => $read['events'])));
+                $liveform->add_notice(lang(array('string' => 'Your calendar was read: {var:1} event{suffix:1}.', 'vars' => $read['events'], 'suffix' => ((int) $read['events'] === 1) ? '' : 's')));
             }
 
             return true;
@@ -958,7 +958,7 @@ function ws_personal_ical_card($user_id)
         } elseif (!$feed['on']) {
             $state = h(lang('Hidden'));
         } else {
-            $state = h(lang(array('string' => '{var:1} events', 'vars' => (int) $feed['events'])))
+            $state = h(lang(array('string' => '{var:1} event{suffix:1}', 'vars' => (int) $feed['events'], 'suffix' => ((int) $feed['events'] === 1) ? '' : 's')))
                 . ((int) $feed['synced_at'] > 0 ? ' · ' . h(lang(array('string' => 'read {var:1}', 'vars' => pg_short_time_text((int) $feed['synced_at'])))) : '');
         }
 

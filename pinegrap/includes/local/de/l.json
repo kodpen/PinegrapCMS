@@ -1907,7 +1907,7 @@
     "Lookbook Link": "Lookbook-Link",
     "Looked after by people": "Von Menschen gepflegt",
     "Looked at every hour: each customer whose last order is this many days old starts one run, as the flow's owner, with the customer's values. A new order starts the count again; customers who never ordered start nothing.": "Stündlich geprüft: Jeder Kunde, dessen letzte Bestellung so viele Tage alt ist, startet einen Lauf, als Eigentümer des Ablaufs, mit den Werten des Kunden. Eine neue Bestellung startet die Zählung neu; Kunden, die nie bestellt haben, starten nichts.",
-    "Looked at {var:1} records: {var:2} changes wait for a yes, {var:3} are up to date.": "{var:1} Datensätze angesehen: {var:2} Änderungen warten auf ein Ja, {var:3} sind aktuell.",
+    "Looked at {var:1} record{suffix:1}: {var:2} waiting for a yes, {var:3} up to date.": "{var:1} Datensätze angesehen: {var:2} Änderungen warten auf ein Ja, {var:3} sind aktuell.",
     "Looked at, up to date": "Angesehen, aktuell",
     "Looked for collections": "Nach Sammlungen gesucht",
     "Looked for collections: “{var:1}”": "Nach Sammlungen gesucht: „{var:1}“",

@@ -115,6 +115,8 @@
 
         values.forEach(function (value, index) {
             text = text.split('{' + (index + 1) + '}').join(String(value));
+            // {s1}: the English plural's ending beside the count {1}.
+            text = text.split('{s' + (index + 1) + '}').join((String(value) === '1') ? '' : 's');
         });
 
         return text;
@@ -7473,7 +7475,7 @@
 
         top.appendChild(icon('bi-bar-chart-line'));
         top.appendChild(el('span', 'fw-semibold', t('poll_title')));
-        top.appendChild(el('span', 'pg-text-meta', t('poll_voters', voters)));
+        top.appendChild(el('span', 'pg-text-meta', (voters === 1) ? t('poll_voters_one') : t('poll_voters', voters)));
         box.appendChild(top);
 
         (poll.options || []).forEach(function (option) {
@@ -18990,7 +18992,7 @@
 
             if (channel.kind === 'public' && channel.can_change_kind) {
                 item(t('make_private'), 'bi-lock', function () {
-                    ask(t('make_private_confirm', (channel.members || []).length), t('make_private'), true).then(function (yes) {
+                    ask(((channel.members || []).length === 1) ? t('make_private_confirm_one') : t('make_private_confirm', (channel.members || []).length), t('make_private'), true).then(function (yes) {
                         if (yes) {
                             api('ws_channel_make_private', { channel_id: channel.id }).then(function () { self.reloadChannels(channel.id); }).catch(fail);
                         }
@@ -25368,7 +25370,7 @@
                 return node;
             }
 
-            foot.appendChild(el('span', 'ws-card-count', poll.withdrawn ? t('poll_taken_back_note') : t('poll_voters', poll.voters)));
+            foot.appendChild(el('span', 'ws-card-count', poll.withdrawn ? t('poll_taken_back_note') : ((poll.voters === 1) ? t('poll_voters_one') : t('poll_voters', poll.voters))));
 
             if (poll.voted && poll.can_vote) {
                 var undo = footButton(t('poll_withdraw'), 'bi-arrow-counterclockwise');
@@ -38815,11 +38817,11 @@
             }
 
             if (totals.unassigned) {
-                monthBody.appendChild(el('div', 'small fg-emphasis-warning mt-1', t('unassigned_count', totals.unassigned)));
+                monthBody.appendChild(el('div', 'small fg-emphasis-warning mt-1', (totals.unassigned === 1) ? t('unassigned_count_one') : t('unassigned_count', totals.unassigned)));
             }
 
             if (totals.upcoming) {
-                monthBody.appendChild(el('div', 'small fg-secondary mt-1', t('upcoming_count', totals.upcoming)));
+                monthBody.appendChild(el('div', 'small fg-secondary mt-1', (totals.upcoming === 1) ? t('upcoming_count_one') : t('upcoming_count', totals.upcoming)));
             }
 
             month.appendChild(monthBody);
