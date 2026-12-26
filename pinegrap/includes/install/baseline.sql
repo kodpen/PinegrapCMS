@@ -3435,9 +3435,11 @@ CREATE TABLE `file_versions` (
   `user_id` int(10) unsigned NOT NULL DEFAULT 0,
   `source` varchar(16) NOT NULL DEFAULT 'save',
   `created_at` int(10) unsigned NOT NULL DEFAULT 0,
+  `artifact` tinyint(3) unsigned NOT NULL DEFAULT 0,
   PRIMARY KEY (`version_id`),
   UNIQUE KEY `idx_file_version` (`file_id`,`version_no`),
-  KEY `idx_file_created` (`file_id`,`created_at`)
+  KEY `idx_file_created` (`file_id`,`created_at`),
+  KEY `idx_artifact` (`artifact`,`file_id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 CREATE TABLE `files` (
   `id` int(10) unsigned NOT NULL AUTO_INCREMENT,

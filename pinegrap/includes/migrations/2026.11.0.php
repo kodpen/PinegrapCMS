@@ -403,6 +403,7 @@ function upgrade_to_2026_11_0() {
 	upgrade_2026_11_0_return_item_parts();      // 11.0.414
 	upgrade_2026_11_0_ws_time_rates();          // 11.0.415
 	upgrade_2026_11_0_list_reader_indexes();    // 11.0.416
+	upgrade_2026_11_0_file_version_artifact();  // 11.0.417
 
 }
 
@@ -4739,6 +4740,8 @@ function upgrade_2026_11_0_commission_cancel_marker() {
 // newest version write no row. The pixels are a file under
 // data/file_versions/ named stored_name, never served by URL. Deleting the
 // file deletes its rows and files; the original plus the last 10 saves stay.
+// artifact is 1 for a version made in the Artifact Canvas
+// (pg_file_version_artifact(); upgrade_2026_11_0_file_version_artifact()).
 function upgrade_2026_11_0_file_versions() {
 
 	install_create_table('file_versions', "CREATE TABLE file_versions (
@@ -4756,9 +4759,11 @@ function upgrade_2026_11_0_file_versions() {
 		user_id      INT UNSIGNED NOT NULL DEFAULT 0,
 		source       VARCHAR(16) NOT NULL DEFAULT 'save',
 		created_at   INT UNSIGNED NOT NULL DEFAULT 0,
+		artifact     TINYINT UNSIGNED NOT NULL DEFAULT 0,
 		PRIMARY KEY (version_id),
 		UNIQUE KEY idx_file_version (file_id, version_no),
-		KEY idx_file_created (file_id, created_at)
+		KEY idx_file_created (file_id, created_at),
+		KEY idx_artifact (artifact, file_id)
 	) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci");
 
 	install_note('Image versions: every save in the image editor keeps a version of the picture; the original and the last 10 saves can be previewed and restored from the editor.');
@@ -14462,5 +14467,118 @@ function upgrade_2026_11_0_list_reader_indexes() {
 	}
 
 	install_note(lang('Seven lists and counts are read through indexes of their own, among them the page views of a product and the files of a folder. No record is changed.'));
+
+}
+
+// 11.0.417 - The versions made in the Artifact Canvas: file_versions.artifact
+// and its index. A database made since has both from the table's own step;
+// one that ran the earlier shape gets them here. The rows already there take
+// their mark from their documents.
+function upgrade_2026_11_0_file_version_artifact() {
+
+	if (!install_table_exists('file_versions')) {
+
+		install_skipped(lang(array('string' => 'table {var:1} does not exist, skipped', 'vars' => 'file_versions')));
+
+		return;
+
+	}
+
+	if (install_pass_spent() && !install_column_exists('file_versions', 'artifact')) {
+
+		install_pause(lang(array('string' => 'The column {var:1} follows in the next pass', 'vars' => 'file_versions.artifact')));
+
+	}
+
+	install_add_column('file_versions', 'artifact', "TINYINT UNSIGNED NOT NULL DEFAULT 0");
+
+	if (install_pass_spent() && !install_index_exists('file_versions', 'idx_artifact')) {
+
+		install_pause(lang(array('string' => 'The index {var:1} follows in the next pass', 'vars' => 'file_versions.idx_artifact')));
+
+	}
+
+	install_add_index('file_versions', 'idx_artifact', 'INDEX idx_artifact (artifact, file_id)');
+
+	upgrade_2026_11_0_file_version_artifact_fill();
+
+	install_note(lang('The pictures, animations, videos and presentations made in the Artifact Canvas are marked as such.'));
+
+}
+
+// Marks the rows there before the column, whichever run added it: ids in
+// slices, one document in memory at a time, the marks of a slice in one
+// short write. A document that cannot be read leaves its row at 0, and one
+// over the megabyte a save keeps is not loaded. Once the pass's time is
+// spent the rows read and found to be no artifact are set to 2, which every
+// reader of the column takes as unmarked: the next pass reads only what is
+// still 0, so each one moves on however the upgrade is driven. The last pass
+// puts them back to 0.
+function upgrade_2026_11_0_file_version_artifact_fill() {
+
+	require_once(PG_FUNCTIONS_DIR . '/includes/fn/file_version_rows.php');
+
+	$after = 0;
+
+	do {
+
+		$ids = (array) db_values(
+			"SELECT version_id
+			FROM file_versions
+			WHERE
+				(version_id > '" . $after . "')
+				AND (artifact = 0)
+				AND (redacted = 0)
+			ORDER BY version_id
+			LIMIT 200");
+
+		$artifacts = array();
+
+		$paused = false;
+
+		foreach ($ids as $id) {
+
+			$after = (int) $id;
+
+			$json = (string) db_value(
+				"SELECT doc_json
+				FROM file_versions
+				WHERE
+					(version_id = '" . $after . "')
+					AND (LENGTH(doc_json) <= 1048576)");
+
+			if (pg_file_version_artifact($json) === 1) {
+
+				$artifacts[] = $after;
+
+			}
+
+			if (install_pass_seconds() >= install_pause_budget()) {
+
+				$paused = true;
+
+				break;
+
+			}
+
+		}
+
+		if (count($artifacts) > 0) {
+
+			db("UPDATE file_versions SET artifact = 1 WHERE version_id IN (" . implode(', ', $artifacts) . ")");
+
+		}
+
+		if ($paused) {
+
+			db("UPDATE file_versions SET artifact = 2 WHERE (version_id <= '" . $after . "') AND (artifact = 0)");
+
+			install_pause(lang(array('string' => 'The versions made in the Artifact Canvas are being marked, up to number {var:1}', 'vars' => $after)));
+
+		}
+
+	} while (count($ids) > 0);
+
+	db("UPDATE file_versions SET artifact = 0 WHERE artifact = 2");
 
 }
