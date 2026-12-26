@@ -1924,8 +1924,9 @@ function ws_flow_reference_problems($nodes, $kinds, $next, $always, $names = nul
 /**
  * What a graph may be published with but a reader should know: references
  * to a box that may not run before the box reading it, loops whose items can
- * pass the run's box limit, and a start on a record that is in the Recycle
- * Bin (ws_flow_start_gone_problems()).
+ * pass the run's box limit, a start on a record that is in the Recycle
+ * Bin (ws_flow_start_gone_problems()), and a start this site never raises
+ * (ws_flow_start_off_warnings()).
  *
  * @param array|string $graph
  * @return array[] code, node, edge, text, warning
@@ -1936,7 +1937,7 @@ function ws_flow_warnings($graph)
         return !empty($problem['warning']);
     }));
 
-    return array_merge($warnings, ws_flow_start_gone_problems(ws_flow_graph_normalize($graph), true));
+    return array_merge($warnings, ws_flow_start_gone_problems(ws_flow_graph_normalize($graph), true), ws_flow_start_off_warnings(ws_flow_graph_normalize($graph)));
 }
 
 /* ---------------------------------------------------------------------------
