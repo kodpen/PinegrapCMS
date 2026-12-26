@@ -3474,7 +3474,7 @@ function ws_step_mcp_ask($owner, $action, $flow_name, $starter_id)
         'approvers' => array((int) $owner['id']),
         'rule'      => 'any',
         'closes_at' => (int) ($action['closes_at'] ?? 0),
-    ));
+    ), 0, true, true);
 
     if (!$created['ok']) {
         return $fail(lang(array('string' => 'Could not ask for approval in #{var:1}: {var:2}', 'vars' => array($channel['name'], $created['error']))));
@@ -3829,7 +3829,7 @@ function ws_step_change_ask($owner, $action, $flow_name, $starter_id)
         'approvers' => array((int) $owner['id']),
         'rule'      => 'any',
         'closes_at' => (int) ($action['closes_at'] ?? 0),
-    ));
+    ), 0, true, true);
 
     if (!$created['ok']) {
         return array('ok' => false, 'text' => lang(array('string' => 'Could not ask for approval in #{var:1}: {var:2}', 'vars' => array($channel['name'], $created['error']))), 'data' => array());

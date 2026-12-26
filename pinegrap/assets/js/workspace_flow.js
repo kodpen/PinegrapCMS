@@ -545,11 +545,17 @@
     }
 
     // The title as the canvas, the outline, the Connect to lists and a run
-    // name the box: each value as the value picker names it (the box giving
-    // it › the value), else, for a value no box of the flow gives, the
-    // box's kind name in place of the whole title.
+    // name the box: in a run the title of the task it opened; else each
+    // value as the value picker names it (the box giving it › the value),
+    // or, for a value no box of the flow gives, the box's kind name in place
+    // of the whole title.
     function titleOf(node) {
         var title = rawTitle(node);
+        var step = (title.indexOf('{{') === -1) ? null : stepOf(node.id);
+
+        if (step && step.title) {
+            return step.title;
+        }
 
         return (title.indexOf('{{') === -1) ? title : (namedTitle(title) || t(kindOf(node).name));
     }
@@ -629,6 +635,12 @@
 
     function personName(id) {
         return person(id) ? person(id).name : '#' + id;
+    }
+
+    // Who started a run: a person, or nobody (0) for one an event, a time,
+    // a web address or another flow began.
+    function startedBy(run) {
+        return run.started_by ? t('fl_run_by', personName(run.started_by)) : t('fl_run_alone');
     }
 
     // The graph as the editor keeps it: every part there, a box's settings
@@ -18842,7 +18854,7 @@
                     item.appendChild(el('span', 'wsf-run-item-about text-truncate', run.about));
                 }
 
-                item.appendChild(el('span', 'wsf-run-item-line', t('fl_run_by', personName(run.started_by))));
+                item.appendChild(el('span', 'wsf-run-item-line', startedBy(run)));
                 item.appendChild(el('span', 'wsf-run-item-line', t('fl_run_at', when(run.started_at))));
                 item.appendChild(el('span', 'wsf-run-item-line', run.finished_at ? t('fl_run_ended', when(run.finished_at)) : t('fl_run_open')));
             }
@@ -19127,7 +19139,7 @@
         ui.side.appendChild(head);
         ui.side.appendChild(runBadge(RUN_STATES, run.status));
 
-        [t('fl_run_version', run.version), t('fl_run_by', personName(run.started_by)), t('fl_run_at', when(run.started_at)),
+        [t('fl_run_version', run.version), startedBy(run), t('fl_run_at', when(run.started_at)),
             run.finished_at ? t('fl_run_ended', when(run.finished_at)) : (lost ? t('fl_run_lost') : t('fl_run_open'))].forEach(function (text) {
             facts.appendChild(el('li', '', text));
         });

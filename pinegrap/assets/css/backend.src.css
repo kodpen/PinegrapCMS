@@ -49931,6 +49931,8 @@ button.pg-var-chip:focus-visible {
 }
 .pg-install-result,
 .pg-install-fault {
+  /* a database names a table as one long word */
+  overflow-wrap: anywhere;
   display: grid;
   gap: 12px;
   margin-top: 8px;

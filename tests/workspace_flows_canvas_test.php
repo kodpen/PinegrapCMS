@@ -1375,7 +1375,7 @@ function ws_flows_canvas_test_node(array $names, $script)
 function test_workspace_flows_canvas_run_poll_failures_are_told()
 {
 	$result = ws_flows_canvas_test_node(
-		array('runOpen', 'stopPoll', 'schedulePoll', 'pollRun', 'pollDone', 'pollResume', 'pollFailed', 'drawRunBar', 'runSide'),
+		array('runOpen', 'stopPoll', 'schedulePoll', 'pollRun', 'pollDone', 'pollResume', 'pollFailed', 'drawRunBar', 'runSide', 'startedBy'),
 		<<<'JS'
 function applyRun(run) { state.run = run; return false; }
 function drawRunViews() { drawRunBar(); K.clear(ui.side); runSide(); }
@@ -1454,7 +1454,7 @@ JS
 function test_workspace_flows_canvas_runs_list_failure_is_told()
 {
 	$result = ws_flows_canvas_test_node(
-		array('loadRuns', 'loadStartsWaiting', 'noRunText', 'runsStatusLine', 'runsSide', 'loadRunList', 'sideRunList'),
+		array('loadRuns', 'loadStartsWaiting', 'noRunText', 'runsStatusLine', 'runsSide', 'startedBy', 'loadRunList', 'sideRunList'),
 		<<<'JS'
 function drawSettings() { K.clear(ui.side); runsSide(); }
 function openRun() {}
@@ -1511,7 +1511,7 @@ JS
 function test_workspace_flows_canvas_runs_say_how_many_wait()
 {
 	$result = ws_flows_canvas_test_node(
-		array('loadRuns', 'loadStartsWaiting', 'noRunText', 'runsStatusLine', 'runsSide', 'loadRunList', 'sideRunList'),
+		array('loadRuns', 'loadStartsWaiting', 'noRunText', 'runsStatusLine', 'runsSide', 'startedBy', 'loadRunList', 'sideRunList'),
 		<<<'JS'
 function drawSettings() { K.clear(ui.side); runsSide(); }
 function openRun() {}
@@ -1573,7 +1573,7 @@ JS
 function test_workspace_flows_canvas_both_run_lists_share_load_more_and_retry()
 {
 	$result = ws_flows_canvas_test_node(
-		array('loadRuns', 'loadStartsWaiting', 'noRunText', 'runsStatusLine', 'runsSide', 'loadCountRuns', 'countsSide', 'countRunLine', 'countShown', 'loadRunList', 'sideRunList'),
+		array('loadRuns', 'loadStartsWaiting', 'noRunText', 'runsStatusLine', 'runsSide', 'startedBy', 'loadCountRuns', 'countsSide', 'countRunLine', 'countShown', 'loadRunList', 'sideRunList'),
 		<<<'JS'
 var asked = [];
 K.api = function (action, query) {
@@ -3903,7 +3903,7 @@ function test_workspace_flows_canvas_titles_name_their_values()
 {
 	pg_assert_contains('textInput(rawTitle(node)', ws_flows_canvas_test_function('nodeForm'));
 
-	$out = ws_flows_canvas_test_node(array('rawTitle', 'titleOf', 'namedTitle'), <<<'JS'
+	$out = ws_flows_canvas_test_node(array('rawTitle', 'titleOf', 'namedTitle', 'stepOf'), <<<'JS'
 var VALUE_TOKEN = /\{\{(?:node\.([a-z][a-z0-9_]{0,31})\.([a-z_][a-z0-9_]{0,31})|trigger\.([a-z_][a-z0-9_]{0,31}))\}\}/g;
 var KINDS = { manual: { name: 'Started by hand', into: false }, task: { name: 'Task', into: true }, approval: { name: 'Approval', into: true }, constants: { name: 'Constants', into: false, pure: true } };
 function kindOf(node) { return KINDS[node.kind]; }
@@ -3920,7 +3920,10 @@ function boxValues(node) {
     var keys = { start: [['trigger.', 'name', 'Name']], d30: [['node.d30.', 'value', 'value']], t1: [['node.t1.', 'task_id', 'Task']] }[node.id] || [];
     return keys.map(function (key) { return { token: '{{' + key[0] + key[1] + '}}', key: key[1], label: key[2] }; });
 }
-console.log(JSON.stringify(state.graph.nodes.map(function (node) { return [titleOf(node), rawTitle(node)]; })));
+var drawn = state.graph.nodes.map(function (node) { return [titleOf(node), rawTitle(node)]; });
+state.run = { steps: [{ node_id: 't1', title: 'Finish (counter 3) for Ali' }, { node_id: 't3', title: null }, { node_id: 't4', title: null }] };
+drawn.push(state.graph.nodes.map(titleOf));
+console.log(JSON.stringify(drawn));
 JS
 	);
 
@@ -3932,6 +3935,12 @@ JS
 	pg_assert_same('Approval', $out[3][0], 'a value no box gives: the kind name');
 	pg_assert_same('After [Task › Task]', $out[4][0], 'a box whose title holds values is named by its kind');
 	pg_assert_same('Plain', $out[5][0]);
+
+	// In a run the box is named by the task it opened; one that opened none
+	// the reader sees keeps the name of the canvas.
+	pg_assert_same('Finish (counter 3) for Ali', $out[6][2], 'the filled title');
+	pg_assert_same('After [Task › Task]', $out[6][4], 'no title given');
+	pg_assert_same('Plain', $out[6][5]);
 }
 
 // A typed number is read by the site's separators (siteNumber()), never by

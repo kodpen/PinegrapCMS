@@ -61,7 +61,7 @@ function ws_webhook_event_payloads()
 		'channel_id' => array('integer?', 'The channel the run belongs to, null for none: what a subscription narrowed to a group of channels is matched by.'),
 		'flow_id'    => array('integer', 'The flow.'),
 		'flow_name'  => array('string?', 'The flow\'s name; null for a run of a channel that is not public.'),
-		'run'        => array('object', 'The run: id, flow_id, version_id, version, status, started_by, actor_id, channel_id, contact_id, boxes_run, started_at, updated_at, finished_at.')
+		'run'        => array('object', 'The run: id, flow_id, version_id, version, status, started_by (0 for one that started on its own), actor_id, channel_id, contact_id, boxes_run, started_at, updated_at, finished_at.')
 	);
 
 	$run_sample = function ($status, $finished) {

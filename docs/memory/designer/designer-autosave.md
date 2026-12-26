@@ -9,7 +9,7 @@ description: Page Design Studio autosave: one browser entry per design and page,
 
 ## Who offers it back?
 - The "Unsaved work" prompt (`checkAutosaveRestore()`) only for a page never saved (the blank first tab of a new design, key `new:new1`), refusing entries older than 7 days.
-- For a saved page the History panel's Autosave row (`_readAutosaveAsSnapshot()` in `openSnapshotsPanel()`).
+- For a saved page the History panel's Autosave row (`_readAutosaveAsSnapshot()` in `openSnapshotsPanel()`). Its Load and Delete, and a snapshot's Load, ask with `pgConfirm()`; a press in that question leaves the History panel open (`onOutside()`).
 
 ## When is an entry removed?
 - After the server answered a save with success: the entries of the pages it sent, under the keys they had when the save started, if no newer than the save (`_sdAutosaveForget()`). An edit made during the request keeps its entry; pages held back by the Publish sheet keep theirs.
