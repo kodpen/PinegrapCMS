@@ -3765,11 +3765,14 @@ function pg_send_custom_form_notifications($custom_form_page_id, $form_id, $cont
     }
 
     // Check if there are auto e-mail campaigns that should be
-    // created based on this custom form being submitted.
-    create_auto_email_campaigns(array(
-        'action' => 'custom_form_submitted',
-        'action_item_id' => $custom_form['page_id'],
-        'contact_id' => $contact_id));
+    // created based on this custom form being submitted. Those of a record
+    // with a fee order start at its payment (pg_form_payment_campaigns()).
+    if (!pg_form_payment_ready() || ((int) db_value("SELECT order_id FROM forms WHERE id = '" . (int) $form_id . "'") <= 0)) {
+        create_auto_email_campaigns(array(
+            'action' => 'custom_form_submitted',
+            'action_item_id' => $custom_form['page_id'],
+            'contact_id' => $contact_id));
+    }
 
     return true;
 }
