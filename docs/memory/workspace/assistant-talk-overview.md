@@ -27,7 +27,7 @@ description: Start file of the assistant talk: one private talk between a person
 
 ## What was left out?
 - An application agent, a talk of three, a history delete, a video by Claude.
-- Link buttons in the Studio's tab; a question's options as buttons; an API route that opens a person's own talk to their session; a sweep of the request files under `data/assistant_talk/`.
+- Link buttons in the Studio's tab; a question's options; an API route that opens a person's own talk to their session; a sweep of the request files under `data/assistant_talk/`.
 
 ## How is a part added?
 - Server: a file `includes/workspace/assistant_talk_<part>.php`, a tool offered only in a talk, what it makes named in the request's work file and given to the answer by `ws_talk_extras()`.
