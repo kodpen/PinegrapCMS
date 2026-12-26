@@ -555,35 +555,31 @@ function test_workspace_memory_tab_parts_wiring()
 {
 	$actions = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/workspace/actions.php');
 
-	// The general part comes first, only in an agent channel for whoever keeps it.
-	pg_assert_contains("\$general = !ws_memory_is_general(\$channel, 'id') && ws_memory_brief_general(\$viewer, \$channel);", $actions);
-	pg_assert_contains("\$parts[] = ws_memory_panel_part('general', 0, true, false, \$terms);", $actions);
-	pg_assert_true(strpos($actions, "ws_memory_panel_part('general', 0, true, false, \$terms)") < strpos($actions, "ws_memory_panel_part(ws_memory_is_general(\$channel, 'id') ? 'general' : 'channel'"), 'the general part before the channel\'s');
 	// Moving goes through GM2's check before the write.
 	pg_assert_true(strpos($actions, '$check = ws_memory_move_check($viewer, $row);') < strpos($actions, "ws_memory_move_general(\$row, 'user', \$viewer['id']);"), 'checked before it moves');
 
 	$script = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/workspace_memory.js');
 	pg_assert_contains("h.api('ws_memory_move', { id: entry.id })", $script, 'a row moves to the general memory');
-	pg_assert_contains("return general ? { general: 1 } : { channel_id: channel.id };", $script, 'a general record is written with general=1');
-	pg_assert_contains('fields.project = project.value;', $script, 'the form files a record under a project');
+	pg_assert_contains("return (of === 'general') ? { general: 1 } : ((of === 'person') ? { mine: 1 } : { channel_id: channel.id });", $script, 'a record is written into its own memory');
+	pg_assert_contains('sent.project = project.value;', $script, 'the form files a record under a project');
 }
 
-// Outside a channel the general memory is a drawer of the channel screen,
-// listed by ws_memory_list with general=1 alone.
+// Outside a channel the Memory screen is a drawer of the channel screen,
+// open on its General tab.
 function test_workspace_memory_general_drawer_wiring()
 {
 	$script = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/workspace.js');
 
 	pg_assert_contains("} else if (query.panel === 'memory') {", $script, 'the More entry\'s address opens it');
 	pg_assert_contains("memory: function () { self.showMemory(); },", $script, 'the list opens it in place');
-	pg_assert_contains("window.PGWsMemory.mount(body, { general: true });", $script, 'the general part alone');
+	pg_assert_contains("window.PGWsMemory.mount(body, null);", $script, 'in no channel');
 
 	$memory = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/workspace_memory.js');
-	pg_assert_contains("var fields = target(!!channel.general);", $memory, 'listed with general=1');
+	pg_assert_contains("var kind = channel ? 'channel' : 'general';", $memory, 'the General tab first, a channel\'s own inside one');
 	pg_assert_contains("h.api('ws_memory_list', fields)", $memory);
 
 	$nav = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/workspace/nav.php');
-	pg_assert_contains("'memory'        => function_exists('ws_memory_general_can') && ws_memory_general_can(\$viewer),", $nav, 'under the general memory\'s gate');
+	pg_assert_contains("'memory'        => function_exists('ws_memory_general_reach') && ws_memory_general_reach(\$viewer, false),", $nav, 'under the general memory\'s gate');
 }
 
 // An agent channel's brief reads every agent channel's decisions: the heading
@@ -801,8 +797,8 @@ function test_workspace_memory_panel_expiry()
 	pg_assert_same(0, ws_memory_panel_expiry('', true, null));
 
 	$js = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/workspace_memory.js');
-	pg_assert_contains('fields.expires_kept = (entry && expires.value === expiresStart) ? 1 : 0;', $js, 'the form says when the day was left as it was');
+	pg_assert_contains('sent.expires_kept = (entry && (expires.value === start.expires_at)) ? 1 : 0;', $js, 'the form says when the day was left as it was');
 
-	$actions = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/workspace/actions.php');
+	$actions = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/workspace/channel_memory_panel.php');
 	pg_assert_contains("ws_memory_panel_expiry(\$expires, !empty(\$request['expires_kept']), \$current)", $actions, 'the save action keeps it');
 }

@@ -63,7 +63,7 @@ function test_workspace_memory_kinds_place_of_a_record()
 
 	// The panel's save and the shared check ask it.
 	pg_assert_contains('!ws_memory_in_place($current, $channel)', pg_test_function_source('ws_memory_check'));
-	pg_assert_contains('if (!$current || !ws_memory_in_place($current, $channel)) {', (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/workspace/actions.php'));
+	pg_assert_contains('if (!$current || !ws_memory_in_place($current, $place)) {', (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/workspace/channel_memory_panel.php'));
 }
 
 // The general memory by role: 0 administrator, 1 designer, 2 manager, 3 user.

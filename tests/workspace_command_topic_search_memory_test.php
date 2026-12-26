@@ -187,7 +187,7 @@ function test_workspace_command_memory_writes_as_new_entry()
 
 	pg_assert_contains(h(lang('With the link of the message you answered.')), ws_command_memory_html('Invoices', true));
 	pg_assert_true(strpos(ws_command_memory_html('Invoices', false), h(lang('With the link of the message you answered.'))) === false);
-	pg_assert_same(lang('Will open New entry of the channel\'s memory'), ws_command_live_memory(null, workspace_command_tsm_test_channel(), '')['line']);
+	pg_assert_same(lang('Will open New record of the channel\'s memory'), ws_command_live_memory(null, workspace_command_tsm_test_channel(), '')['line']);
 
 	// The gate: whoever may post, as New entry is offered.
 	pg_assert_true(ws_command_gate_memory(null, 'memory', workspace_command_tsm_test_channel()), 'listed without a person');
@@ -198,7 +198,7 @@ function test_workspace_command_memory_writes_as_new_entry()
 	pg_assert_contains('window.PGWsMemory.mount(pane, channel, self.memoryFill || null);', $js, 'the Memory tab opens with the fill');
 
 	$memory = workspace_command_tsm_test_js('workspace_memory.js');
-	pg_assert_contains("form(null, start, false);", $memory, 'New entry opens filled');
+	pg_assert_contains("form(null, start, { key: 'channel', can_post: true });", $memory, 'New entry opens filled');
 	pg_assert_contains("var title = part.input('text', entry ? entry.title : (given.title || ''));", $memory);
 	pg_assert_contains("var text = part.textarea(entry ? entry.text : (given.text || ''), 8);", $memory);
 }
