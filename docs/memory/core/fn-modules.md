@@ -489,7 +489,7 @@ description: Generated from the module field of the memory files: each includes/
 - `form_stored_date`: [[form-stored-date-answers]]
 - `form_submitted_mail`: [[fee-form-campaign-at-payment]], [[form-welcome-mail-at-confirmation]]
 - `form_subscription`: [[account-and-reward-mails-language]], [[double-opt-in-yes-at-confirmation]], [[email-preferences-list-tick]], [[form-single-opt-in-resubscribe]], [[form-welcome-mail-at-confirmation]], [[petition-campaign-hunt]]
-- `form_summary`: [[custom-form-summary-read]], [[form-summary-hunt]], [[form-summary-tab]], [[form-survey-life-hunt]], [[listing-until-sold-hunt]]
+- `form_summary`: [[custom-form-summary-read]], [[custom-form-summary-weighted]], [[form-summary-hunt]], [[form-summary-tab]], [[form-survey-life-hunt]], [[listing-until-sold-hunt]]
 - `form_unread`: [[form-unread-hunt]], [[main-menu-forms-unread]]
 - `form_upload_folder`: [[upload-folder-kept]]
 - `form_visitor`: [[greeting-forms-from-visitors]]
