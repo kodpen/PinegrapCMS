@@ -505,6 +505,17 @@ function ws_personal_plan_skip($plan_id, $day)
 }
 
 /**
+ * Reads the left out days of these plans ahead, for a list of inbox lines
+ * (bell_words_ahead.php).
+ *
+ * @param int[] $plan_ids
+ */
+function ws_personal_plan_skips_ahead($plan_ids)
+{
+    ws_rows_ahead_keep('plan_skips', $plan_ids, ws_personal_plan_skips($plan_ids), array());
+}
+
+/**
  * The skipped days of a series carried to the same times of another one:
  * the series moved to another first day, or the part of it after a cut
  * ("This and the following") moved with it. The k-th time of $from is the

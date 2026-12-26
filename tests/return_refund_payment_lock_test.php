@@ -80,7 +80,7 @@ function test_return_refund_takes_both_locks_before_the_read()
 	$payment_lock = strpos($body, 'pg_payment_refund_locks_take(array($payment_lock), pg_payment_refund_lock_wait())');
 	$read = strpos($body, 'pg_return_load($return[\'id\'])');
 	$plan = strpos($body, 'pg_return_refund_plan($return)');
-	$write = strpos($body, 'pg_order_refunded_add_expr(');
+	$write = strpos($body, 'pg_return_refund_book(');
 
 	pg_assert_true($names !== false, 'the lock names come in their order');
 	pg_assert_true(($return_lock !== false) && ($payment_lock > $return_lock), 'return lock, then payment refund lock');
@@ -112,7 +112,7 @@ function test_store_credit_refund_takes_the_payment_lock()
 function test_no_return_lock_after_the_payment_lock()
 {
 	$screen = return_refund_lock_source('view_order.php');
-	$start = strpos($screen, "get_field_value('submit_payment_refund'), array('refund', 'record'), true)) {");
+	$start = strpos($screen, "submitted the refund modal");
 	$end = ($start === false) ? false : strpos($screen, "get_field_value('submit_mark_paid') == 'paid'", $start);
 
 	pg_assert_true(($start !== false) && ($end !== false), 'the order screen refund is found');
@@ -121,6 +121,9 @@ function test_no_return_lock_after_the_payment_lock()
 
 	pg_assert_contains('pg_payment_refund_locks_take(array($lock), 0)', $handler, 'the screen keeps its lock without waiting');
 
+	// A settled attempt of a return takes both locks, the return's first.
+	pg_assert_contains('pg_return_refund_lock_names($order_id) : array(pg_payment_refund_lock_name($order_id))', return_refund_lock_source('includes/fn/order_refund_attempts.php'));
+
 	foreach (array('pg_return_lock_name(', 'pg_return_refund(') as $call) {
 		pg_assert_same(false, strpos($handler, $call), 'order screen refund: ' . $call);
 		pg_assert_same(false, strpos(return_refund_lock_source('includes/payments/callback.php'), $call), 'refund message: ' . $call);
@@ -128,6 +131,6 @@ function test_no_return_lock_after_the_payment_lock()
 
 	$cancel = return_refund_lock_function(return_refund_lock_source('includes/fn/ecommerce.php'), 'process_order_cancellation_locked');
 
-	pg_assert_contains("GET_LOCK('\" . e(\$void_lock) . \"', 0)", $cancel, 'the void does not wait');
+	pg_assert_contains('pg_payment_refund_locks_take(array($void_lock), 0)', $cancel, 'the void does not wait');
 	pg_assert_same(false, strpos($cancel, 'pg_return_lock_name('), 'the cancellation takes no return lock');
 }

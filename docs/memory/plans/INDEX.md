@@ -157,6 +157,7 @@
 - order-exchanges.md: Plan (owner 2026-12-25, polls 490 and 496): the buyer asks for another size or colour on a return, a linked order the return pays, an order sent again at no price; steps EX1-EX5
 - order-line-proofs-rules.md: Plan order-line-proofs, the rules every step keeps: versions and states, who answers and how, when a line and an order wait, shipping, reminders, the file, what is stored
 - order-line-proofs.md: Plan (owner 2026-12-25, polls 493 and 497): a proof per order line with versions, approval by a signed link, an order that waits, a reminder; steps PF1-PF5
+- paid-on-behalf.md: Plan (issue #20583): money a firm pays for its customer and passes on (a fee, a duty) is marked on the line, the product and the expense and leaves sales and costs; steps PO1-PO4
 - panel-fluent-drawing.md: Plan (2026-12-21): the panel stays fluent in a browser without graphics acceleration; steps FL1 a covered page stands still, FL2 the light drawing, FL3 the census and its test
 - photo-search-route-contract.md: Plan photo-search-route: the two calls of the Kodpen API's photos route as a site sends them, the fields of a photo, and every answer a site must handle
 - photo-search-route-rules-2.md: Plan photo-search-route, rules of 2026-12-23: a photo with a required credit goes to a canvas, never to a page; Pixabay on an open canvas; who downloads a copy in the Photos mode

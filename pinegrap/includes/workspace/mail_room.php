@@ -487,10 +487,43 @@ function ws_mail_room_conversation_id($room_id, $message_id)
         return 0;
     }
 
-    return (int) db_value("SELECT c.id FROM ws_mail_conversations c
-        LEFT JOIN ws_mail_items i ON i.conversation_id = c.id AND i.message_id = '" . (int) $message_id . "'
-        WHERE c.channel_id = '" . (int) $room_id . "' AND (c.message_id = '" . (int) $message_id . "' OR i.id IS NOT NULL)
-        ORDER BY c.id LIMIT 1");
+    $rooms = ws_row_ahead('mail_rooms', $message_id);
+    $rooms = ($rooms !== false) ? $rooms : (ws_mail_message_rooms(array($message_id))[(int) $message_id] ?? array());
+
+    return (int) ($rooms[(int) $room_id] ?? 0);
+}
+
+/**
+ * The conversations of these messages, whether the message is the card of one
+ * or a mail in it, by the channel each is in; the oldest of a channel's. A
+ * mail's message names its item (ws_mail_message_write()), so all are found
+ * by an index; ws_mail_items has none on message_id.
+ *
+ * @param int[] $message_ids
+ * @return array message id => array(channel id => conversation id)
+ */
+function ws_mail_message_rooms($message_ids)
+{
+    $message_ids = ws_rows_ahead_ids($message_ids);
+    $out = array();
+
+    if (!$message_ids) {
+        return $out;
+    }
+
+    $in = implode(',', $message_ids);
+
+    foreach ((array) db_items("(SELECT c.message_id, c.channel_id, c.id FROM ws_mail_conversations c WHERE c.message_id IN (" . $in . "))
+        UNION ALL
+        (SELECT m.id AS message_id, c.channel_id, c.id FROM ws_messages m
+            INNER JOIN ws_mail_items i ON i.id = m.sender_id AND i.message_id = m.id
+            INNER JOIN ws_mail_conversations c ON c.id = i.conversation_id
+            WHERE m.id IN (" . $in . ") AND m.sender_kind = 'mail')") as $row) {
+        $known = $out[(int) $row['message_id']][(int) $row['channel_id']] ?? 0;
+        $out[(int) $row['message_id']][(int) $row['channel_id']] = ($known > 0) ? min($known, (int) $row['id']) : (int) $row['id'];
+    }
+
+    return $out;
 }
 
 /**

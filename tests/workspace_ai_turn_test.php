@@ -90,5 +90,6 @@ function test_workspace_ai_turn_holds_answer_invalid_arguments()
 {
 	pg_assert_true(ws_ai_holds_answer('draw_canvas', null), 'drawing not made');
 	pg_assert_true(ws_ai_holds_answer('page_replace', null), 'page change not made');
+	pg_assert_true(ws_ai_holds_answer('change_canvas', null), 'the open canvas not changed');
 	pg_assert_false(ws_ai_holds_answer('read_channel', null), 'read tool');
 }

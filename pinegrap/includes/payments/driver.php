@@ -62,7 +62,24 @@
  *   pg_payment_<key>_refund($order, $amount, $lines)
  *                                               give back all or part of a payment
  *                                               ($lines: order_items rows, for a
- *                                               service that refunds per line)
+ *                                               service that refunds per line).
+ *                                               $order['refund_key'], when the row
+ *                                               carries it, is the refund's own name:
+ *                                               40 characters 0-9 and a-f, the same for
+ *                                               every repeat of one refund. The driver
+ *                                               sends it as the idempotency key where
+ *                                               the service takes one, and where
+ *                                               refund_result() finds it again
+ *   pg_payment_<key>_refund_result($order, $sent)
+ *                                               what became of a refund whose answer was
+ *                                               lost ($sent: key, amount in hundredths,
+ *                                               at). Asks only, never refunds. Answers
+ *                                               refunded or pending with
+ *                                               refund_reference, failed for one that
+ *                                               was made and came back, none when the
+ *                                               service lists no such refund
+ *                                               (pg_payment_refund_found()). Any failure
+ *                                               means that nobody knows
  *   pg_payment_<key>_cancel($order, $transaction_id)
  *                                               void a payment before it settles
  *   pg_payment_<key>_notify($headers, $body)    a message the service sends on its
@@ -263,6 +280,7 @@ function pg_payment_operations()
         'complete'  => 4,
         'capture'   => 3,
         'refund'    => 3,
+        'refund_result' => 2,
         'cancel'    => 2,
         'notify'    => 2,
 
@@ -317,14 +335,18 @@ function pg_payment_capability_names()
  *   none       earlier() found nothing left of an order's earlier payment, or
  *              renewal_result() of a renewal's: a new one may start;
  *              new_card_result(): no card was saved; look(): nothing of an
- *              order's payment can come any more
+ *              order's payment can come any more; refund_result(): the
+ *              service has no such refund
  *   waiting    look(): the payment may still come
+ *   failed     refund_result(), notify(): the service made the refund, and
+ *              the money came back to the store; notify() names it in
+ *              raw.refund (key, reference, message)
  *
  * @return array
  */
 function pg_payment_statuses()
 {
-    return array('paid', 'authorized', 'pending', 'redirect', 'refunded', 'cancelled', 'saved', 'none', 'waiting');
+    return array('paid', 'authorized', 'pending', 'redirect', 'refunded', 'cancelled', 'saved', 'none', 'waiting', 'failed');
 }
 
 /**
@@ -392,11 +414,14 @@ function pg_payment_operation_statuses($operation)
         case 'refund':
             return array('refunded', 'pending');
 
+        case 'refund_result':
+            return array('refunded', 'pending', 'failed', 'none');
+
         case 'cancel':
             return array('cancelled');
 
         case 'notify':
-            return array('paid', 'authorized', 'pending', 'refunded', 'cancelled', 'saved');
+            return array('paid', 'authorized', 'pending', 'refunded', 'cancelled', 'saved', 'failed');
     }
 
     return array();
@@ -828,7 +853,8 @@ function pg_payment_answer($operation, $answer)
         || (($shape['status'] === 'redirect')
             && ($shape['html'] === '')
             && (preg_match('#^https://[^\s/]+#i', $shape['redirect_url']) !== 1))
-        || (($operation === 'notify') && ($shape['order_reference'] === ''));
+        // A refund that failed is found by its own name, not by the order's.
+        || (($operation === 'notify') && ($shape['order_reference'] === '') && (($shape['status'] !== 'failed') || ($shape['refund_reference'] === '')));
 
     if ($unreadable) {
         // The service said success in a shape the store cannot act on: it is

@@ -15,15 +15,18 @@ description: Update screen notes the schema batch of 2026.11.0 (#21213) left out
 - #20780: "Products: a product can be marked as having no right of withdrawal, with the reason. No product is marked yet."
 - #20823: "Returns: a buyer can ask for another size or colour instead of their money back. The returns already recorded stay money back."
 - #20851: "Orders: cancelling an order lets its one-use key code be used again. Orders placed before this update do not name their key code, so theirs stays used."
+- #20880: "Orders: an order now keeps the tax number and tax office it was placed with. Existing orders took the ones on their contact card, so a card changed later no longer changes an old order."
 - #20878: "Orders and submitted forms: an order names the form record a product made in it, and the record names its order, from the orders completed after this upgrade."
 - #20906: "Accounting: an invoice made from an order now names each of its taxes. The invoices you already have stay as they are."
 - #21106: "Workspace: how often an agent may be woken in an hour is typed on its form. The agents already there keep 30."
 - #21157: "Orders: each order line keeps why it was sold without tax. The lines of earlier orders stay as they are."
 - #21172: "Orders: a refund is written down before the payment service is asked, so none is sent twice after a lost answer. The refunds you already have stay as they are."
+- #21254: "Each option of a gender or an age group can say which of Google's values it is. The options already there go out as before."
+- #20879: "Fediverse accounts whose addresses differ only in a letter's case or accent are now told apart among followers, reactions, comments, blocks and deliveries."
 
 ## Who brings them back?
 - One last step before the version is cut writes the notes of the features that are in. A job keeps no step for its note alone.
 - A feature that is not in by then: its line here goes, and its column goes (`columns-ahead-schema-batch.md`).
-- #20880 keeps its note with the step that fills the older orders. #20642, #20801, the attribute option's column the parts of a returned set and the hourly rates had none.
+- #20642, #20801, the parts of a returned set and the hourly rates had none.
 
 Related: docs/memory/release/columns-ahead-schema-batch.md

@@ -10,9 +10,9 @@ description: What a checkout writes on the contact card: the "Update my contact 
 - Tax number and tax office are written only when the form had them (`field_in_session()`): a layout without them never clears the card's.
 
 ## What happens to the tax number when the card is not updated?
-- `orders` has no tax number column, and the order's ERP account is opened from the card (`erp_account_for_contact()`), so a number typed at checkout was lost: the account opened without a VKN and GİB was not asked (#1173 on dev, contact 140).
+- The order keeps the typed number itself (`order-own-tax-number.md`); the card takes it for the customer's next order.
 - Since #943 the handlers' "not updated" branch calls `pg_checkout_fill_contact_tax()` (`includes/fn/contacts.php`): a card with an empty `tax_number` takes the typed number and, when one was typed, the tax office; a card that already names a number keeps it. The decision is the pure `pg_checkout_contact_tax_fill()` (separators removed as on the express order screen, values cut to the column widths 20 / 100); the UPDATE repeats `tax_number = ''`.
-- Owner decision (2026-10-20): fill an empty card rather than add tax columns to `orders` (a schema step).
+- Owner decision (2026-10-20): an empty card is filled; a card with a number is left.
 
 ## What happens to the phone when the card is not updated?
 - Architect (2026-12-24): a card without a phone takes the one typed at the checkout; a card that names one keeps it, whatever was typed. Where the layout drew the box and the buyer left it unticked, nothing is written: the box is the buyer's answer.
@@ -24,7 +24,7 @@ description: What a checkout writes on the contact card: the "Update my contact 
 - A custom or template layout: `pg_checkout_update_contact_marker()` reads the rendered HTML (`includes/fn/contact_unasked.php`). A designed checkout: `_eo_tree_asks_opt_in($tree, 'update_contact')`. The built-in forms always draw the box for a signed-in buyer and post no marker.
 
 ## Does a new number on the card reach the order's invoice?
-- No: the card never changes an ERP account that already exists, and the invoice carries the account's number. When the card names another number, the automatic invoice is held and the order screen shows both (chosen 2026-10-23 in #1307, erp/erp-order-tax-number-difference.md).
+- No: the card never changes an ERP account that already exists, and the invoice carries the account's number. When the order goes by another number, the automatic invoice is held and the order screen shows both (chosen 2026-10-23 in #1307, erp/erp-order-tax-number-difference.md).
 
 ## Which test covers it?
 - `tests/checkout_contact_tax_test.php`, `tests/checkout_contact_phone_test.php`.
