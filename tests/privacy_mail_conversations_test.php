@@ -224,3 +224,23 @@ function test_privacy_mail_conversations_card_keeps_no_subject()
 {
 	pg_assert_contains("SET sender_id = 0, body = '\" . e(\$line) . \"', file_id = 0, file_name = ''", pg_test_function_source('_pg_privacy_mail_conversation_delete'));
 }
+
+// The general job's own line counts the records of the rules that write none:
+// a run of the conversations alone leaves one line, its own.
+function test_the_general_jobs_line_leaves_the_conversations_out()
+{
+	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/job.php');
+	$from = strpos($source, '$privacy_rules_changed = 0;');
+	$to = strpos($source, 'if ($privacy_rules_changed > 0)');
+	pg_assert_true(($from !== false) && ($to > $from), 'the count stands before its line');
+	$count = function (array $privacy_rules) use ($source, $from, $to) {
+		eval(substr($source, $from, $to - $from));
+
+		return $privacy_rules_changed;
+	};
+	$conversations = array('changed' => 3, 'kinds' => array('mail' => 2, 'sms' => 1));
+
+	pg_assert_same(0, $count(array('conversations' => $conversations)), 'they have their own line');
+	pg_assert_same(4, $count(array('conversations' => $conversations, 'carts' => array('changed' => 4))), 'another rule is counted');
+	pg_assert_same(0, $count(array()), 'nothing done');
+}

@@ -1239,10 +1239,11 @@ function ws_ai_bk_read($row, $asker, $key, $args)
         return ws_ai_bk_read_file($asker, $id, $of);
     }
 
-    $here = ($id > 0) ? $id : $of;
-    $channel = ($here > 0) ? ws_channel($here) : ws_report_ai_request_channel($row);
+    $named = ($id > 0) ? $id : $of;
+    $here = ws_report_ai_request_channel($row);
+    $channel = ($named > 0) ? ws_channel($named) : $here;
 
-    if (!$channel || !ws_can_read_channel($asker, $channel) || !ws_report_ai_channel_passes($channel) || !ws_channel_board_available($channel)) {
+    if (!$channel || !ws_can_read_channel($asker, $channel) || !ws_ai_loop_channel_told($channel, (int) ($here['id'] ?? 0)) || !ws_channel_board_available($channel)) {
         return array('error' => 'Name a channel with a board the person who asked may read, with id.');
     }
 

@@ -299,7 +299,11 @@ function test_ws_api_change_proposals_are_tools()
 		pg_assert_same(str_replace('.', '_', $id), $tool['name'], $id);
 		pg_assert_same('boolean', $properties['dry_run']['type'] ?? null, $id . ': the tool takes dry_run');
 		pg_assert_contains('text', $tool['inputSchema']['required'], $id);
-		pg_assert_contains('changes', $tool['inputSchema']['required'], $id);
+		// Either changes or a chain: neither alone is required, and a call
+		// with none of them is refused (ws_api_proposal_rows()).
+		pg_assert_same(array('id', 'text'), $tool['inputSchema']['required'], $id);
+		pg_assert_same('array', $properties['changes']['type'] ?? null, $id . ' takes changes');
+		pg_assert_same('array', $properties['chain']['type'] ?? null, $id . ' takes a chain');
 		pg_assert_false($tool['annotations']['readOnlyHint'], $id . ' writes');
 		pg_assert_false($tool['annotations']['destructiveHint'], $id . ' only adds a card');
 

@@ -19,7 +19,7 @@ module: ws_file_groups
 - A locked (encrypted) PDF, or a file only named .pdf, is refused in words (`ws_ai_file_pdf_refusal()`): sent as a document, the model's service refuses the whole request.
 
 ## Whose rights?
-- The asker's: the message not deleted, carrying a file, in a channel `ws_search_ai_channel_reached()` passes (open to Pinegrap AI, the asker reads it); a mailbox room (a mail's attachment) by `ws_can_read_channel()` alone, as read_mail_conversation reads it.
+- The asker's: the message not deleted, carrying a file, in a channel `ws_search_ai_channel_reached()` passes (open to Pinegrap AI or the request's own; the asker reads it); a mailbox room (a mail's attachment) by `ws_can_read_channel()` alone, as read_mail_conversation reads it.
 - The app lacking `workspace:read`: the answer names the permission and Site Settings > Assistants and agents.
 
 ## When is the answer sent back?

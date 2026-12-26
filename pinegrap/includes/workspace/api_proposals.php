@@ -96,7 +96,9 @@ function ws_api_changes_param($applier, $required = false, $scheduled = false, $
     }
 
     if ($brief) {
-        $param['description'] = 'Objects of {type, action, id, fields, product_ids, bulk, reason}; reason: why. type: {kinds}. action: update (default), create (no id), delete (no fields), add or remove (product_group: product_ids), invoice (erp_quote: id), ship (order: id; address_id, parcels: {number, carrier}[], ship_date) or bulk. fields: field => new value; money in minor units, dates YYYY-MM-DD. A dry run lists what a kind takes (422). product name is its SKU, short_description its Product Name; task_note takes text and task_id ([id]); channel takes summary (id: this channel); task takes checklist (new), checklist_add, item_checked, item_cleared as lists; labels, column, fields by name. bulk (a week\'s or a team\'s work is one): {action update, delete or create (rows: product, task, plan_item, at most ' . (defined('WS_BULK_CREATE_MAX') ? WS_BULK_CREATE_MAX : 200) . '; variant_set: ' . (defined('WS_BULK_SETS_MAX') ? WS_BULK_SETS_MAX : 20) . '), scope (all, group: group_id, search, ids), only_empty, field, operation (set, percent, add: value; generate: instruction; values: id => value; hand_over: from, value), filter (task: person, channel_id, from, to), round (whole)}. new names a create; later ids take new:<name>. ' . ucfirst($applier) . ' applies each change.';
+        $param['description'] = 'reason: why. type: {kinds}. action: update (default), create (no id), delete (no fields), add or remove (product_group: product_ids), invoice (erp_quote: id), ship (order: id; address_id, parcels: {number, carrier}[], ship_date) or bulk. fields: field => new value; money in minor units, dates YYYY-MM-DD. A dry run lists what a kind takes (422). product name is its SKU, short_description its Product Name; task_note takes text and task_id ([id]); channel takes summary (id: this channel); task takes checklist (new), checklist_add, item_checked, item_cleared as lists; labels, column, fields by name. bulk (a week\'s or a team\'s work is one): {action update, delete or create (rows: product, task, plan_item, at most ' . (defined('WS_BULK_CREATE_MAX') ? WS_BULK_CREATE_MAX : 200) . '; variant_set: ' . (defined('WS_BULK_SETS_MAX') ? WS_BULK_SETS_MAX : 20) . '), scope (all, group: group_id, search, ids), only_empty, field, operation (set, percent, add: value; generate: instruction; values: id => value; hand_over: from, value), filter (task: person, channel_id, from, to), round (whole)}. new names a create; later ids take new:<name>.'
+            // The channel route's own description says who applies.
+            . ($scheduled ? '' : ' ' . ucfirst($applier) . ' applies each change.');
         // An application proposes: the kinds it may never propose are not named.
         $param['kinds'] = 'ws_api_change_kinds_text';
 
@@ -120,6 +122,51 @@ function ws_api_changes_param($applier, $required = false, $scheduled = false, $
     }
 
     return $param;
+}
+
+/**
+ * The chain part of a body that takes changes: several of them that belong
+ * together, applied one after another by the person (change_chain_steps.php).
+ *
+ * @param bool $brief the short description a tool carries
+ * @return array the parameter row
+ */
+function ws_api_chain_param($brief = true)
+{
+    return array(
+        'name'        => 'chain',
+        'in'          => 'body',
+        'type'        => 'list',
+        'more_fields' => true,
+        'max_items'   => 8,
+        'description' => '2 to 8 changes to one record and what hangs on it, applied in order as one card. step:1, in an id field or as id: the record step 1 makes.'
+            . ($brief ? '' : ' ' . ws_api_chain_details()),
+    );
+}
+
+/**
+ * What a chain is, for the details of the routes that take one.
+ *
+ * @return string
+ */
+function ws_api_chain_details()
+{
+    return 'chain: changes that belong together, each an object as in changes, in the order they are applied. All are kept as one card or none is (422 naming chain[i]). The steps are about one record: made on it, naming it in an id field or by its tag in their words, or made on what it names. '
+        . 'A step may be proposed while only an earlier step\'s outcome stands in its way (an order restored, then shipped), and step:N names the record an earlier step makes, in a field that takes record ids or as the step\'s own id. '
+        . 'Not taken as a step: action bulk, a deletion for good, a kind only a person proposes. The person who asked applies the steps one after another; no leave, tier, flow or application applies one. One chain a call; its steps count among the ' . WS_CHANGES_PER_ANSWER . ' changes.';
+}
+
+/**
+ * The changes of a body, its chain after them as one entry.
+ *
+ * @param array $params
+ * @return mixed as sent when there is no chain
+ */
+function ws_api_proposal_sent($params)
+{
+    $changes = $params['changes'] ?? array();
+
+    return empty($params['chain']) ? $changes : array_merge((array) $changes, array(array('chain' => $params['chain'])));
 }
 
 /**
@@ -164,7 +211,7 @@ function ws_api_changes_details($applier, $scheduled = false)
 
     // The list itself stands once, in the parameter's own description, and a
     // user account is a kind no application proposes.
-    return 'changes: ' . str_replace(array('{kinds}', ' user: role (manager or user; never for an administrator, never for oneself), email; applied by an administrator only.'), array('one of the kinds the changes parameter names', ''), $param['description']);
+    return ws_api_chain_details() . ' changes: ' . str_replace(array('{kinds}', ' user: role (manager or user; never for an administrator, never for oneself), email; applied by an administrator only.'), array('one of the kinds the changes parameter names', ''), $param['description']);
 }
 
 /**
@@ -178,7 +225,7 @@ function ws_proposal_api_routes()
 {
     $what = 'Nothing is written to a record here: this only proposes, the person applies, and the application never applies or sets aside a change itself (that is done on the card, or from the person\'s own team devices session: POST /workspace/changes/{id}/apply and /dismiss answer 403 to an application key and to every OAuth connection for a change an application proposed). Each change is checked as its card will be: the person must be allowed to change that kind of record and that record, the fields are laid against what the record holds now (the card shows from and to), and a change that alters nothing or cannot be made refuses the call with 422 naming changes[i] and why, so the call can be sent again with that change fixed or left out; nothing is kept from a refused call. The application must also hold the scope the kind of record is read with elsewhere in the API (orders:read for an order, products:read for a product or its stock, customers:read for a contact...), or the answer is 403 insufficient_scope. A record named in a value (the customer of a visit) asks no scope of its own: the answer names it where the application holds the scope that reads such a record, else gives its kind and number. A user account (type user) is read by no API scope, so no application proposes a change to one: 403 forbidden naming changes[i]. Every kind of record the Workspace changes is taken here; kinds added later (sales quotes, product variants, many new records at once) join this same endpoint. At most ' . WS_CHANGES_PER_ANSWER . ' changes in a call and ' . WS_PROPOSALS_PER_HOUR . ' proposals an hour for one person from one application (429 rate_limited; Retry-After and the message say in how many seconds a place frees). The answer\'s url is the panel address where the card stands. Proposed with an application key or through an OAuth connection (agent app:<application id> or oauth:<client id>, as GET /workspace/changes lists them); a team devices session changes the record itself and is refused with 403, as are the applications Claude and Pinegrap AI work through, which propose in their answers. Each change answers with status pending until the person applies it (applied), sets it aside (dismissed), or the record changes first (stale).';
 
-    $checks = 'Each change is checked as its card will be: 422 naming changes[i], nothing kept. Needs the kind\'s read scope (403 insufficient_scope). At most ' . WS_CHANGES_PER_ANSWER . ' changes a call, ' . WS_PROPOSALS_PER_HOUR . ' an hour (429).';
+    $checks = 'Checked as its card will be: 422 naming changes[i], nothing kept. Needs the kind\'s read scope (403 insufficient_scope). At most ' . WS_CHANGES_PER_ANSWER . ' changes a call, ' . WS_PROPOSALS_PER_HOUR . ' an hour (429).';
 
     return array(
 
@@ -192,12 +239,13 @@ function ws_proposal_api_routes()
             'returns'     => 'WorkspaceProposal',
             'status'      => 201,
             'summary'     => 'Propose record changes in a channel',
-            'description' => 'Proposes record changes (a product, order, task...) or a flow instead of writing them: the text goes into a channel (or discussion) the owner may post in, mentioning the person the key acts for; each change waits on a card for them to apply. An agent key\'s changes within its tier apply at once. ' . $checks,
+            'description' => 'Proposes record changes or a flow instead of writing them: the text goes into a channel (or discussion) the owner may post in, mentioning the person the key acts for; each change waits on a card for them to apply. An agent key\'s changes within its tier apply at once. ' . $checks,
             'details'     => 'How an AI app or an integration proposes a change to a site record (a product, its stock, an order, a customer, a page, a task...), or a flow, instead of writing it: it writes text into a channel the owner may post in, as the application, with the person the key or the connection acts for mentioned (they are told), and each change waits under it on a card for that person to apply or set aside, with their own rights. An application key registered as an agent of the channel whose tier there covers every change of the call (a channel manager sets it: 2 a reversible change, 3 also an irreversible one) has them applied at once instead, in that person\'s name: the answer gives them as applied, and a member may undo such a change for 7 days while the record still holds it (status undone). ' . $what . ' id may also be a discussion\'s the owner is in. ' . ws_api_changes_details('the person the key or the connection acts for', true),
             'params'      => array(
                 array('name' => 'id', 'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true),
-                array('name' => 'text', 'in' => 'body', 'type' => 'string', 'max_length' => 3900, 'required' => true, 'description' => 'What is proposed and why, for the person who reads the cards. Tags such as <#order:1045> are kept.'),
-                ws_api_changes_param('the person the key or the connection acts for', true, true, true),
+                array('name' => 'text', 'in' => 'body', 'type' => 'string', 'max_length' => 3900, 'required' => true, 'description' => 'What is proposed and why. Tags such as <#order:1045> are kept.'),
+                ws_api_changes_param('the person the key or the connection acts for', false, true, true),
+                ws_api_chain_param(),
             ),
         ),
 
@@ -215,8 +263,9 @@ function ws_proposal_api_routes()
             'details'     => 'The task twin of POST /workspace/channels/{id}/changes: the text and the cards wait in the task\'s drawer, under the assistants\' runs on it, for the person the key or the connection acts for, who is told on the bell. A task_note with no task_id goes on this task; many records at once (bulk), a channel\'s summary, a flow and a scheduled action (type flow or scheduled, 422 here) are proposed in a channel, not on a task. While an assistant works on the task the answer is 409 assistant_busy (Retry-After): propose when its run has ended, or in a channel. Needs tasks:read as well, to see the task. ' . $what . ' ' . ws_api_changes_details('the person the key or the connection acts for'),
             'params'      => array(
                 array('name' => 'id', 'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true),
-                array('name' => 'text', 'in' => 'body', 'type' => 'string', 'max_length' => 3900, 'required' => true, 'description' => 'What is proposed and why, for the person who reads the cards. Tags such as <#order:1045> or <@user:12> are kept as tags.'),
-                ws_api_changes_param('the person the key or the connection acts for', true, false, true),
+                array('name' => 'text', 'in' => 'body', 'type' => 'string', 'max_length' => 3900, 'required' => true, 'description' => 'What is proposed and why. Tags such as <#order:1045> or <@user:12> are kept as tags.'),
+                ws_api_changes_param('the person the key or the connection acts for', false, false, true),
+                ws_api_chain_param(),
             ),
         ),
 
@@ -293,20 +342,23 @@ function ws_api_proposal_agent($in_channel = false)
 function ws_api_proposal_scopes($changes)
 {
     $types = ws_change_types();
-    $closed = ws_proposal_closed_change($changes, $types);
 
-    if ($closed >= 0) {
-        $closed_type = (string) (array_values((array) $changes)[$closed]['type'] ?? '');
+    foreach (ws_proposal_changes_flat($changes) as $closed => $change) {
+        if (ws_proposal_closed_change(array($change), $types) < 0) {
+            continue;
+        }
+
+        $closed_type = is_array($change) ? (string) ($change['type'] ?? '') : '';
 
         if ($closed_type === 'own_plan') {
-            api_fail(403, 'forbidden', 'changes[' . $closed . ']: ' . lang('A person\'s own plans are changed only in their own talk with Pinegrap AI.'));
+            api_fail(403, 'forbidden', $closed . ': ' . lang('A person\'s own plans are changed only in their own talk with Pinegrap AI.'));
         }
 
         if (in_array($closed_type, array('own_status', 'own_quiet_hours'), true)) {
-            api_fail(403, 'forbidden', 'changes[' . $closed . ']: ' . lang('Your status and quiet hours are changed only from your own talk with the assistant.'));
+            api_fail(403, 'forbidden', $closed . ': ' . lang('Your status and quiet hours are changed only from your own talk with the assistant.'));
         }
 
-        api_fail(403, 'forbidden', 'changes[' . $closed . ']: ' . (($closed_type === 'setting')
+        api_fail(403, 'forbidden', $closed . ': ' . (($closed_type === 'setting')
             ? lang('The site\'s settings have no door for an application, so an application cannot propose a change to them.')
             : lang('No API scope reads user accounts, so an application cannot propose a change to one.')));
     }
@@ -372,10 +424,12 @@ function ws_api_proposal_store_failed($result)
 function ws_api_proposal_dropped_rates($changes, $rows)
 {
     $notes = array();
-    $changes = array_values((array) $changes);
+    $changes = ws_proposal_changes_flat($changes);
+    $names = array_keys($changes);
 
-    foreach ($rows as $index => $row) {
-        $typed = $changes[$index]['fields']['lines'] ?? null;
+    foreach (array_values($rows) as $index => $row) {
+        $at = $names[$index] ?? 'changes[' . $index . ']';
+        $typed = $changes[$at]['fields']['lines'] ?? null;
 
         if (($row['type'] !== 'erp_quote') || !is_array($typed) || !function_exists('erp_on_behalf_dropped')) {
             continue;
@@ -383,7 +437,7 @@ function ws_api_proposal_dropped_rates($changes, $rows)
 
         foreach ($row['fields'] as $field) {
             if ($field['name'] === 'lines') {
-                $notes = array_merge($notes, erp_on_behalf_dropped(array_values($typed), $field['to'], 'sales', 'changes[' . $index . '].fields.'));
+                $notes = array_merge($notes, erp_on_behalf_dropped(array_values($typed), $field['to'], 'sales', $at . '.fields.'));
             }
         }
     }
@@ -405,7 +459,7 @@ function ws_api_proposal_rows($changes, $viewer, $channel_id, $task_id)
     $checked = ws_changes_input($changes, (int) $viewer['id'], (int) $channel_id, (int) $task_id, true);
 
     if (!$checked['ok']) {
-        api_fail_validation($checked['error'], 'changes');
+        api_fail_validation($checked['error'], (strpos($checked['error'], 'chain') === 0) ? 'chain' : 'changes');
     }
 
     if (empty($checked['rows'])) {
@@ -435,7 +489,7 @@ function ws_api_changes_propose($params)
         api_fail(503, 'service_unavailable', lang('The database has to be updated first.'));
     }
 
-    ws_api_proposal_scopes($params['changes'] ?? array());
+    ws_api_proposal_scopes(ws_api_proposal_sent($params));
 
     // The person who applies the cards is told, whatever the text says.
     $text = trim((string) $params['text']);
@@ -455,7 +509,7 @@ function ws_api_changes_propose($params)
         api_fail_validation($checked['error'], 'text');
     }
 
-    $rows = ws_api_proposal_rows($params['changes'] ?? array(), $viewer, $channel['id'], 0);
+    $rows = ws_api_proposal_rows(ws_api_proposal_sent($params), $viewer, $channel['id'], 0);
 
     ws_api_proposal_limit($agent, $viewer);
 
@@ -494,7 +548,7 @@ function ws_api_task_changes_propose($params)
         api_fail(503, 'service_unavailable', lang('The database has to be updated first.'));
     }
 
-    ws_api_proposal_scopes($params['changes'] ?? array());
+    ws_api_proposal_scopes(ws_api_proposal_sent($params));
 
     // The checks a note on the task meets (ws_task_note_add()): who may
     // write on it, and the words.
@@ -504,7 +558,7 @@ function ws_api_task_changes_propose($params)
         api_fail_validation($checked['error'], 'text');
     }
 
-    $rows = ws_api_proposal_rows($params['changes'] ?? array(), $viewer, 0, $task['id']);
+    $rows = ws_api_proposal_rows(ws_api_proposal_sent($params), $viewer, 0, $task['id']);
 
     // A run under way on the task ends after this row would be written, and
     // the bell at its end (task_assistant in notify.php) names the task's
