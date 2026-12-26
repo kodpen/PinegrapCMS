@@ -223,7 +223,9 @@ function test_lc_type_target_of_a_file_page()
 	pg_assert_same('file', pg_ltd_type_target('Ads', $facts, false)['state'], 'not read: stays');
 	pg_assert_same('file', pg_ltd_type_target('Ads', $facts + array('dropped' => array(array('piece' => 'x', 'line' => 1, 'code' => 'value'))), false)['state']);
 	$t = pg_ltd_type_target('Ads', $facts + array('dropped' => array()), false);
-	pg_assert_same(array('convert', true), array($t['state'], $t['file']), 'nothing dropped: the file converts');
+	pg_assert_same(array('look', true), array($t['state'], $t['file']), 'nothing dropped, the kind not measured to look the same: stays');
+	$t = pg_ltd_type_target('Ads', $facts + array('dropped' => array()), false, array('form_list_view'));
+	pg_assert_same(array('convert', true), array($t['state'], $t['file']), 'nothing dropped and the kind measured: the file converts');
 	pg_assert_same('held', pg_ltd_type_target('Ads', array('held' => array('header'), 'dropped' => array()) + $facts, false)['state'], 'a held setting still keeps it');
 	pg_assert_same(array('form_list_view'), pg_ltd_plan_type_kinds(array(array('kind' => 'style', 'skip' => '', 'types' => array($t)))), 'its starter comes with Convert');
 }
