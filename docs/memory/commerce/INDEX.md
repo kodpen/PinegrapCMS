@@ -125,6 +125,7 @@
 - booking-past-midnight.md: Booking hours past midnight: typed as two ranges, a service may run into the next day, which day a start belongs to; how staff read an end on another day
 - booking-repeated-hour.md: The hour the clocks repeat in autumn: how a booking's time names which of the two it is (CEST, CET) on pages, mails, SMS and staff screens; the skipped spring hour in the API
 - booking-resources-model.md: Rooms and devices for bookings: the three tables, the pure rules of what is free (needs met, the pick, busy with buffers, days out of use) and their readers in includes/fn/booking_resources.php
+- booking-resources-taken.md: How a booking takes the room and device its service needs: the doors, the order of the locks, what a move or a live hold keeps, a paid late hold, when the uses are deleted with their booking
 - booking-retention.md: How long bookings are kept (cancelled rows pruned after 400 days by the general job) and what the personal data export and erasure do with a person's bookings (#5032) [decision: decisions-made-product-19.md]
 - booking-staff-leaves-hunt.md: Bug hunt of a business that takes bookings and loses one of its staff (2026-12-23): leave, taking over, the manage page, messages, reports; what it fixed, read clean and left
 - booking-tells-staff.md: Who is told in the bell and on their devices when a customer books, moves or cancels a booking: the booking's staff member, else whoever manages bookings; what is told to nobody
@@ -330,6 +331,7 @@
 - craft-brewery-hunt.md: Bug hunt of a craft brewery's month (2026-12-25, #20582): bottles, a deposit, a small batch, the club, gift cards, bars on account, kegs brought back; fixed, read clean, left [decision: decisions-made-product-365.md]
 - craft-market-hunt.md: Bug hunt of a craft market that lets its stalls (2026-12-25, #20674): makers in a public list, stalls by date, the waiting list, a day called off, a copied season
 - credit-name-in-totals.md: The totals line of an order paid with store credit, a gift card or both - its name on the checkout, the order page, the mails, the papers and the panel (#20976, #20996)
+- credit-reason-language.md: The reason the software writes on a store credit card (a refund, a referral, converted points): in which language it is stored, what a translated page and cards written before show
 - cross-sell-hunt.md: The cross-sell items bug hunt (2026-12-06, PR #13980): six faults fixed in the cards of products bought together and the public action, what read clean
 - currencies-countries-hunt.md: Third bug hunt of the store's Currencies and Countries screens and their site use (2026-12-18): nothing fixed; what read clean and what was seen and left
 - currencies-hunt.md: Bug hunts of store currencies and exchange rates (2026-12-12 #15136, 2026-12-18): what each fixed, what read clean, what was left [decision: decisions-made-schema-76.md]
@@ -418,6 +420,7 @@
 - event-refunded-places-read.md: One read of the units of an event's order lines that refunds took (pg_calendar_event_returned_sql()): returns and the order screen's refunds by lines, who reads it, which refunds free no place
 - event-reservations-hunt.md: Bug hunt of calendar event reservations and tickets (2026-12-12): the oversold place count, the removed date left in the cart, the duplicate places row (#15309), what read clean
 - event-ticket-guest-name.md: Whose name a ticket, the check-in list and its file show when one buyer orders for many: which product form fields are read as first, last or whole name, by their Field Name
+- event-ticket-kinds-site.md: How the site sells an event's kinds of ticket: the reserve form with a quantity a kind, what refuses it, a press sent twice, the waiting list by kind, the ticket and mails that name the kind
 - event-ticket-kinds.md: Ticket kinds of a calendar event (Edit Event, "Ticket kinds"): several products sharing a date's places, "Places per piece", "Most per date", "Bookings close", the function that answers them
 - event-tickets-api.md: Event tickets (TK5): GET /calendars/events/{id}/tickets (orders:read), ticket.checked_in, the product's "Gives tickets" switch, the personal data export's tickets [decision: here]
 - event-tickets-check-in.md: Event ticket check-in at the door (TK3): event_check_in.php, the pick, the camera or the typed code, one conditional UPDATE, the answers, rights, counts, undo
@@ -966,6 +969,7 @@
 - preorder-classic-pages.md: The pre-order note on the classic shop pages, catalog to receipt and order page (#20020): where it stands, preorder_label in a layout file, the chosen variant, the converter, the mails
 - preorder-file-opens-on-its-day.md: When a file bought as a pre-order (e-book, audio, software: private folder access) opens, from which day its days of access count, what the buyer reads before it, and the one mail on the day [decision: decisions-made-schema-93.md]
 - preorder-limit.md: "How many may be pre-ordered" (products.preorder_limit): what counts as sold (unpaid and unsent orders too), how the last piece goes to one buyer, who asks what is left [decision: here]
+- preorder-out-question-speed.md: How a list asks whether a pre-order is out (pg_preorder_out_lately()) on a shop with a million orders: the index on the lines' day (11.0.432), one answer a request, figures, which readers have no key
 - preorder-said-everywhere.md: Where sold out and a running pre-order are said besides the shop widgets: the shipped cards' stock note, the page's Product block and feed, Edit Product's head, the dashboard's To ship
 - preorder-ship-dates.md: The ship and delivery date of an advance order, when its wait ends before the day (goods came early, pre-order taken off by hand), and how far back the shop's lists look for it
 - price-change-names-subscriptions.md: A price changed in a list, in bulk or by an import says how many running subscriptions follow it, from when the new price is charged and whether the customers are e-mailed
@@ -1463,6 +1467,7 @@
 - wishlist-heart.md: Favourite heart in the catalog widgets: catalog_wishlist / wishlist actions, the binding pass, pg_wishlist.js and its injection, the variant event, why pages stay cacheable
 - wishlist-hunt.md: Bug hunt of the wishlist (Favourites page, hearts, endpoint) on 2026-12-11, PR #15071: what was opened on a sandbox, what read clean, the open-amount donation left as issue #15076
 - wishlist.md: Favourites core (includes/fn/wishlist.php, wishlist.php): owner model, the pg_wishlist cookie, lazy merge at sign-in, the toggle and state endpoint, rate limit, trim, privacy export
+- withdrawal-page.md: withdraw.php, the public page to withdraw from an order: its three doors, two steps and receipt, the receipt mail and its retries, the switch in Site Settings, what holds when it is off
 - yoga-studio-hunt.md: Bug hunt of a yoga studio's week (2026-12-24): classes of twelve places, a removed date, the waiting list, a monthly membership, a free first class, a French customer; what it fixed, read clean, left
 - zero-rate-zone-pays-no-tax.md: A buyer in a tax zone of 0 % pays the shipping without its tax, as the goods; a product with its own rate is still taxed there; the one function both ask (#20398) [decision: decisions-made-product-350.md]
 - zone-whole-country.md: A zone listing a country and none of its states covers the whole country (owner, poll 29); a state delete or move drops the country instead of widening (#13535) [decision: decisions-made-product-147.md]

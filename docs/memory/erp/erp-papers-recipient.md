@@ -12,6 +12,7 @@ description: Which address of an ERP account a paper is e-mailed to: an invoice 
 | Invoice, return invoice, by hand, API and automatic (`erp_mail_invoice_recipient()`) | invoice address, else main | the same |
 | Sales quote, with or without the guest link, screen and API (`erp_quote_mail_defaults()`) | main, else invoice address | invoice address first |
 | Purchase order, screen and API (`erp_purchase_order_mail_defaults()`) | main, else invoice address | invoice address first |
+| Paper of a receipt or payment (`erp_receipt_mail_defaults()`, #21478) | main, else invoice address | there was none |
 | Reconciliation letter, the statement (`erp_reconciliation.php`) | main, else invoice address | main alone: an empty box without one |
 | Payment reminder of an unpaid invoice (`includes/erp/notify.php`) | main alone; an account without one is passed over | the same |
 
