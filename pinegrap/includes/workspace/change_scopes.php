@@ -24,6 +24,8 @@ if (!defined('PG_FUNCTIONS_DIR')) {
     exit;
 }
 
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/app_titles.php');
+
 /**
  * Every kind of record a change can name: the scope the API reads it with
  * and the word it goes by. A kind with a tag has the scope of its tag
@@ -804,12 +806,19 @@ function ws_change_beside_unnamed_text($types, $beside)
  */
 function ws_change_scoped_row($viewer, $row)
 {
+    $scopes = $viewer['record_scopes'] ?? null;
+    $body = ws_app_text_as_read($row['body'] ?? '', $scopes);
+
+    if ($body !== (string) ($row['body'] ?? '')) {
+        return array('body' => $body) + $row;
+    }
+
     if (isset($row['kind']) && ((string) $row['kind'] !== 'decision')) {
         return $row;
     }
 
     $message = isset($row['kind'], $row['locked'], $row['channel_id'], $row['parent_id'], $row['sender_id'], $row['created_at']) ? $row : ws_message((int) $row['id']);
-    $told = is_array($message) ? ws_change_scoped_message($viewer, $message, array(), $viewer['record_scopes'] ?? null) : null;
+    $told = is_array($message) ? ws_change_scoped_message($viewer, $message, array(), $scopes) : null;
 
     return ($told === null) ? $row : array('body' => $told['body']) + $row;
 }
@@ -848,7 +857,17 @@ function ws_change_scoped_found($viewer, $row, $query)
  */
 function ws_change_scoped_message($viewer, $message, $refs, $scopes)
 {
-    if (((string) ($message['kind'] ?? '') !== 'decision') || ws_change_kinds_all_read($scopes)) {
+    if (ws_change_kinds_all_read($scopes)) {
+        return null;
+    }
+
+    $body = ws_app_text_as_read($message['body'] ?? '', $scopes);
+
+    if ($body !== (string) ($message['body'] ?? '')) {
+        return array('text' => ws_plain_text($viewer, $body, ws_change_scoped_refs($refs + ws_refs_resolve($viewer, ws_tokens($body)), $scopes)), 'body' => $body);
+    }
+
+    if ((string) ($message['kind'] ?? '') !== 'decision') {
         return null;
     }
 

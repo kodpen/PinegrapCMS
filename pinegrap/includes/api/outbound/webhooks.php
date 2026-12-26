@@ -648,7 +648,9 @@ function api_webhook_enqueue($event, $payload, $recorded = false) {
 
 	}
 
-	$body = api_webhook_body($event, $payload, gmdate('Y-m-d\TH:i:s\Z'));
+	$created_at = gmdate('Y-m-d\TH:i:s\Z');
+
+	$body = api_webhook_body($event, $payload, $created_at);
 
 	if ($body === null) {
 
@@ -657,6 +659,8 @@ function api_webhook_enqueue($event, $payload, $recorded = false) {
 	}
 
 	$queued = 0;
+
+	require_once(PG_FUNCTIONS_DIR . '/includes/workspace/app_titles.php');
 
 	// The groups the event's channel is in, read once for all the narrowed
 	// subscriptions and only when there is one.
@@ -698,12 +702,27 @@ function api_webhook_enqueue($event, $payload, $recorded = false) {
 
 		}
 
+		// A stored title that names a record is told by the application's scopes.
+		$read = ws_app_answer_as_read($payload, function () use ($hook) {
+
+			return api_webhook_app_scopes(api_webhook_hook_app($hook));
+
+		});
+
+		$told = ($read === $payload) ? $body : api_webhook_body($event, $read, $created_at);
+
+		if ($told === null) {
+
+			continue;
+
+		}
+
 		db("INSERT INTO api_webhook_queue
 			(webhook_id, event, payload, attempts, next_attempt_at, created_timestamp)
 			VALUES (
 				'" . (int)$hook['id'] . "',
 				'" . escape($event) . "',
-				'" . escape($body) . "',
+				'" . escape($told) . "',
 				'0',
 				" . (api_webhook_queue_hold($hook['status']) ? "'0'" : "UNIX_TIMESTAMP()") . ",
 				UNIX_TIMESTAMP()

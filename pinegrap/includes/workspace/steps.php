@@ -4409,6 +4409,21 @@ function ws_step_row_refusal($by, $row)
 }
 
 /**
+ * The row text as an error quotes it: short, and never with a part of a tag
+ * at its end. Pure.
+ *
+ * @param string $row
+ * @return string
+ */
+function ws_step_row_cut($row)
+{
+    $row = trim((string) $row);
+    $cut = mb_substr($row, 0, 60);
+
+    return ($cut === $row) ? $row : rtrim((string) preg_replace('/<[#@][^<>]*$/u', '', $cut));
+}
+
+/**
  * The words for a row a box did not find in its table, the row text filled
  * in: by its number, by its id, the last row of an empty table, or a text
  * that is no row at all. Pure but for lang().
@@ -4431,11 +4446,11 @@ function ws_step_row_missing_text($by, $row, $name)
     }
 
     if ($by === 'key') {
-        return lang(array('string' => 'The table “{var:1}” has no row with the key “{var:2}”.', 'vars' => array($name, mb_substr(trim((string) $row), 0, 60))));
+        return lang(array('string' => 'The table “{var:1}” has no row with the key “{var:2}”.', 'vars' => array($name, ws_step_row_cut($row))));
     }
 
     if ($number <= 0) {
-        return lang(array('string' => 'The table “{var:1}” has no row “{var:2}”.', 'vars' => array($name, mb_substr(trim((string) $row), 0, 60))));
+        return lang(array('string' => 'The table “{var:1}” has no row “{var:2}”.', 'vars' => array($name, ws_step_row_cut($row))));
     }
 
     if ($by === 'number') {
