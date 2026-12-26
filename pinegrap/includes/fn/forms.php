@@ -1355,7 +1355,8 @@ function get_error_screen($content)
         // A designed page carrying the error page widget comes first. The
         // starter sites ship a legacy error page, so the other order would
         // never show the one an operator built in the editor.
-        if (!$designed_rendering && function_exists('pg_sw_error_page_id')) {
+        if (!$designed_rendering) {
+            pg_widget_load('error');
             $designed_page_id = pg_sw_error_page_id();
             if ($designed_page_id > 0) {
                 $designed_rendering = true;

@@ -1631,7 +1631,10 @@ function pg_tr_finalize($content)
     // The language switchers last: the language pass has run, so their
     // names and addresses stay as drawn (widgets_language.php). A site with
     // one language loses them.
-    $content = function_exists('pg_language_switcher_expand') ? pg_language_switcher_expand($content) : $content;
+    if (strpos($content, 'data-pg-language-switcher=') !== false) {
+        pg_widget_load('language');
+        $content = pg_language_switcher_expand($content);
+    }
 
     // The script a page showing a text with marks needs (editor.php).
     return function_exists('pg_rich_text_marks_inject') ? pg_rich_text_marks_inject($content) : $content;

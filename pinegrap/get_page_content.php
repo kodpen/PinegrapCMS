@@ -1081,7 +1081,7 @@ function get_page_content($page_id, $system_content = '', $extra_system_content 
     // A designed page drawn as the error screen (pg_sw_error_context()) is one too: the
     // language pass builds the language links and the alternates from this address.
     } else if (($page_type == 'error')
-        || (function_exists('pg_sw_error_context') && (pg_sw_error_context() !== null))) {
+        || (pg_sw_error_context() !== null)) {
         
         $path = pg_market_link_strip(REQUEST_URL);
 
@@ -2112,6 +2112,7 @@ function get_page_content($page_id, $system_content = '', $extra_system_content 
     // replace tag cloud region with a tag cloud
     preg_match_all('/<tcloud>.*?<\/tcloud>/i', $content, $regions);
     foreach ($regions[0] as $region) {
+        pg_widget_load('tag_cloud');
         $search_results_page_name = strip_tags($region);
         
         // A page in the Drafts folder or the recycle bin is not on the site:
@@ -6124,7 +6125,8 @@ function get_page_content($page_id, $system_content = '', $extra_system_content 
 
     // The page is drawn as the site's error screen (output_error()): the
     // error may call for a title of its own (maintenance mode).
-    if (function_exists('pg_sw_error_context') && (($pg_error_screen = pg_sw_error_context()) !== null)) {
+    if (($pg_error_screen = pg_sw_error_context()) !== null) {
+        pg_widget_load('error');
         $page_title = pg_sw_error_title($pg_error_screen['code'], $page_title);
     }
 

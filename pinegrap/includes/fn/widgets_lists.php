@@ -90,6 +90,34 @@ function pg_sw_list_sources()
         + pg_sw_list_paging_sources() + pg_sw_list_folder_view_sources() + pg_sw_list_data_sources();
 }
 
+// The folder view source, in the shape of pg_sw_list_sources(): every page
+// with a list asks for it, the widget's own file is there only where a folder
+// view is drawn. The name comes first: the A to Z order compares a row's
+// first value.
+function pg_sw_list_folder_view_sources()
+{
+    return array(
+        'folder_view.children' => array(
+            'family'       => 'folder_view',
+            'key'          => '__folder_item_key',
+            'label'        => lang('Entries of a folder'),
+            'arg'          => '',
+            'arg_required' => false,
+            'tokens'       => array(
+                array('__folder_item_name', lang('Entry name')),
+                array('__folder_item_key', lang('Folder of the entry (empty for a page or a file)')),
+                array('__folder_item_url', lang('Entry address (empty for a folder)')),
+                array('__folder_item_description', lang('Entry description')),
+                array('__folder_item_is_folder', lang('The entry is a folder (1 or empty)')),
+                array('__folder_item_is_page', lang('The entry is a page (1 or empty)')),
+                array('__folder_item_is_file', lang('The entry is a file (1 or empty)')),
+                array('__folder_item_is_design', lang('The file is a design file (1 or empty)')),
+                array('__folder_item_access', lang('Access of the folder (public, private, guest, registration or membership)')),
+            ),
+        ),
+    );
+}
+
 // The sources a widget kind offers (source => descriptor): the form record
 // sources in the two form views, the product sources in the catalog detail
 // view and, but for the products bought together (a cross-sell lookup per
@@ -142,16 +170,6 @@ function pg_sw_kind_lists($kind)
 function pg_sw_list_key_guard($family)
 {
     return ($family === 'product') ? array('^^__row_type^^', 'group') : null;
-}
-
-// Whether a tree node is a list: a loop_area whose props.source is a
-// non-empty string. An unknown source is still a list (it draws nothing),
-// never the main loop.
-function pg_sw_list_is_sourced($node)
-{
-    return is_array($node) && isset($node['type']) && $node['type'] === 'loop_area'
-        && isset($node['props']) && is_array($node['props'])
-        && isset($node['props']['source']) && is_string($node['props']['source']) && $node['props']['source'] !== '';
 }
 
 // $nodes with the children of every list emptied, at any depth: what the

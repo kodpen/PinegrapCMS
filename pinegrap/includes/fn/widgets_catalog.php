@@ -484,34 +484,6 @@ function pg_catalog_filters_offcanvas_inner_html($off_id, $filter_chips_html, $p
           . '</div>';
 }
 
-// The site feature a system widget kind needs, when it is switched off now:
-// 'calendars' (Calendars in Features) for the calendar widgets, 'ecommerce'
-// (the shop) for the catalog listing, the product page and Favourites; ''
-// when the widget may draw. A widget whose feature is off draws nothing on
-// the site, so a visitor never meets a calendar picker or an "Add to cart"
-// button that leads nowhere; the canvas fades the widget instead (_sdWidgetFeatureOff() in
-// style_designer.src.js, the twin to keep in step). $features overrides the
-// site's switches: array('calendars' => bool, 'ecommerce' => bool).
-function pg_sw_feature_off($region_type, $features = null)
-{
-    $needs = array(
-        'calendar_view'       => 'calendars',
-        'calendar_event_view' => 'calendars',
-        'catalog_listing'     => 'ecommerce',
-        'catalog_item_view'   => 'ecommerce',
-        'wishlist'            => 'ecommerce',
-    );
-    if (!is_string($region_type) || !isset($needs[$region_type])) return '';
-    if (!is_array($features)) {
-        $features = array(
-            'calendars' => defined('CALENDARS') && CALENDARS,
-            'ecommerce' => defined('ECOMMERCE') && ECOMMERCE,
-        );
-    }
-    $feature = $needs[$region_type];
-    return empty($features[$feature]) ? $feature : '';
-}
-
 // Every system widget kind that belongs to a site feature, with that feature:
 // the designer's list, wider than pg_sw_feature_off()'s. Each of these draws
 // nothing on the site while its feature is off, through its own renderer's
@@ -4989,36 +4961,6 @@ function _civ_price_shown($original_cents, $effective_cents, $currency_symbol)
         return pg_shown_price_block($original_cents, $effective_cents, $currency_symbol);
     }
     return pg_shown_money((int)$effective_cents, $currency_symbol);
-}
-
-/**
- * The name the store shows for a product: its Product Name (the short
- * description), else its Product ID / SKU (name), the one box the product
- * screen insists on. A card, a cart line or a heading without either would
- * be an empty link. A product group's name stands in the same way. Plain
- * text; the token map escapes it.
- *
- * @param string|null $short_description
- * @param string|null $name
- * @return string
- */
-function pg_product_store_name($short_description, $name)
-{
-    return (trim((string)$short_description) !== '') ? (string)$short_description : (string)$name;
-}
-
-/**
- * A product named by both its boxes, "SKU - Product Name", for a message or
- * a picker. A product with one of them is named by it alone, without the
- * dash that would join them. Plain text.
- *
- * @param string|null $name
- * @param string|null $short_description
- * @return string
- */
-function pg_product_pair_name($name, $short_description)
-{
-    return implode(' - ', array_filter(array(trim((string)$name), trim((string)$short_description)), 'strlen'));
 }
 
 /**

@@ -98,31 +98,6 @@ function pg_sw_type_labels()
     );
 }
 
-/**
- * The kind of a system widget, as the panel, the palette, a template's
- * starter and the census name it: its regionType, except a comments widget
- * in the recent mode ('mode' => 'recent'), which is 'comments_recent'. The
- * row still stores regionType 'comments', and _expand_system_widgets()
- * dispatches on that. '' for a config without a kind. Pure.
- *
- * The editor's twin is _swKindOf() in assets/js/style_designer.js.
- *
- * @param mixed $cfg system_region_config, decoded
- * @return string
- */
-function pg_sw_widget_kind($cfg)
-{
-    if (!is_array($cfg) || !isset($cfg['regionType']) || !is_string($cfg['regionType'])) {
-        return '';
-    }
-
-    if (($cfg['regionType'] === 'comments') && isset($cfg['mode']) && ($cfg['mode'] === 'recent')) {
-        return 'comments_recent';
-    }
-
-    return $cfg['regionType'];
-}
-
 // ============================================================================
 // Standard (system) fields of a submitted form
 //
@@ -710,36 +685,6 @@ function pg_sw_address_runs_script($html)
     return (bool)preg_match('/^(?:javascript|vbscript|livescript|data):/', $raw);
 }
 
-// Make one loop row's element ids its own.
-//
-// A loop template is the same markup repeated, so every row carries the same
-// id — and an accordion, tab or collapse in row two then targets row one.
-// Suffixing with the widget and the record keeps two instances of the same
-// widget on one page apart as well.
-//
-// Every attribute that points at an id moves with it, or the pairing breaks
-// rather than being preserved: `for` loses its control, `data-bs-parent`
-// leaves an accordion closing a panel in a different row, and `aria-controls`
-// leaves a screen reader describing the wrong one. The renderers used to
-// disagree about which of these they rewrote — that is the bug this exists to
-// end, not the suffix itself.
-// The format a date takes when the design gives none. The software writes
-// dates as the classic screens do, in the order the site reads them
-// (DATE_FORMAT); a language file changes the shape by translating these
-// PHP date() formats (tr.json: "j/n/Y" → "d.m.Y"). The time beside a day is
-// on the site's clock; $time_format (TIME_FORMAT when null) is
-// pg_time_format_code()'s. '' for anything that is not a date.
-function pg_sw_default_date_format($type, $time_format = null)
-{
-    if (!in_array($type, array('date', 'date and time'), true)) return '';
-    // A page served in another language writes dates that language's way,
-    // with a 24-hour clock.
-    $locale = function_exists('pg_tr_locale') ? pg_tr_locale('date') : '';
-    if ($locale !== '') return ($type === 'date') ? $locale : $locale . ' H:i';
-    $day = (defined('DATE_FORMAT') && DATE_FORMAT == 'month_day') ? lang('n/j/Y') : lang('j/n/Y');
-    return ($type === 'date') ? $day : $day . ' ' . pg_time_format_code($time_format);
-}
-
 // An element marked pg-hide-if-empty is dropped when it came out empty, so
 // a record that left a field blank shows no bare label and no empty box. A
 // "label: value" row (the form starters mark each field row so) is judged by
@@ -965,6 +910,19 @@ function pg_sw_state_message_html($message, $parent_tag, $class, $cells = 1)
     }
 }
 
+// Make one loop row's element ids its own.
+//
+// A loop template is the same markup repeated, so every row carries the same
+// id — and an accordion, tab or collapse in row two then targets row one.
+// Suffixing with the widget and the record keeps two instances of the same
+// widget on one page apart as well.
+//
+// Every attribute that points at an id moves with it, or the pairing breaks
+// rather than being preserved: `for` loses its control, `data-bs-parent`
+// leaves an accordion closing a panel in a different row, and `aria-controls`
+// leaves a screen reader describing the wrong one. The renderers used to
+// disagree about which of these they rewrote — that is the bug this exists to
+// end, not the suffix itself.
 function pg_sw_uniquify_row_ids($html, $widget_id, $row_id)
 {
     if (!is_string($html) || $html === '') return $html;
@@ -3216,19 +3174,6 @@ function pg_sw_submitted_form_visible($form, $access_control, $detail_page_id = 
            AND page_id = '" . (int)$detail_page_id . "'
            AND item_id = '" . (int)$form['id'] . "'
            AND item_type = 'submitted_form'") > 0;
-}
-
-// The filters a form_item_view widget holds its record to: the list widget's
-// `filters` shape (pg_sw_form_list_filter_sql()). An empty list means every
-// record of the form may be shown, under the access setting alone.
-function pg_sw_record_view_filters($cfg)
-{
-    if (!is_array($cfg) || !isset($cfg['filters']) || !is_array($cfg['filters'])) return array();
-    $out = array();
-    foreach ($cfg['filters'] as $filter) {
-        if (is_array($filter)) $out[] = $filter;
-    }
-    return $out;
 }
 
 // The filters a list's records go through when each is addressed on the
@@ -6323,183 +6268,6 @@ function _render_system_widget_forgot_password($tree_json, $widget_id, $cfg = ar
 // Pages and the widgets placed on them
 // ============================================================================
 
-// The system widgets placed on a page, in tree order: [['id' => sid,
-// 'cfg' => system_region_config]]. Read from the page's own layout tree (the
-// style's, for a page saved before the multi-page editor), so a widget that
-// sits in the design library but not on the page does not count.
-function pg_sw_page_widgets($page_id)
-{
-    static $cache = array();
-    $page_id = (int)$page_id;
-    if ($page_id <= 0) return array();
-    if (isset($cache[$page_id])) return $cache[$page_id];
-    $cache[$page_id] = array();
-
-    $tree = json_decode((string)pg_page_tree_json($page_id), true);
-    if (!is_array($tree)) return array();
-
-    $sids = array();
-    $find = function ($n) use (&$find, &$sids) {
-        if (!is_array($n)) return;
-        if (isset($n['type']) && $n['type'] === 'shared_ref') {
-            $sid = (int)(isset($n['props']['sharedId']) ? $n['props']['sharedId'] : 0);
-            if ($sid > 0 && !in_array($sid, $sids, true)) $sids[] = $sid;
-            return;
-        }
-        if (!empty($n['children']) && is_array($n['children'])) foreach ($n['children'] as $c) $find($c);
-    };
-    $find($tree);
-    if (!$sids) return array();
-
-    $rows = db_items(
-        "SELECT id, system_region_config FROM shared_components
-         WHERE id IN (" . implode(',', array_map('intval', $sids)) . ")
-           AND system_region_config IS NOT NULL AND system_region_config != ''");
-    $by_id = array();
-    foreach ((array)$rows as $row) {
-        $cfg = json_decode((string)$row['system_region_config'], true);
-        if (is_array($cfg)) $by_id[(int)$row['id']] = $cfg;
-    }
-    $out = array();
-    foreach ($sids as $sid) {
-        if (isset($by_id[$sid])) $out[] = array('id' => $sid, 'cfg' => $by_id[$sid]);
-    }
-    return $cache[$page_id] = $out;
-}
-
-// The first widget of $type on the page — its config narrowed by $test when
-// one is given — as ['id', 'cfg'], or null.
-function pg_sw_page_widget($page_id, $type, $test = null)
-{
-    foreach (pg_sw_page_widgets($page_id) as $w) {
-        if (!isset($w['cfg']['regionType']) || $w['cfg']['regionType'] !== $type) continue;
-        if ($test !== null && !$test($w['cfg'])) continue;
-        return $w;
-    }
-    return null;
-}
-
-// Pages that carry a widget of $type ($test narrows by config):
-// [['page_id', 'page_name', 'page_title']], binned pages left out. For the
-// page pickers, and for finding a companion page (the event page of a
-// calendar, the detail page of a list) when none is configured. The page
-// trees are read once per request (pg_sw_widget_page_index()); only the
-// type's components are asked for on each call.
-function pg_sw_widget_pages($type, $test = null)
-{
-    $rows = db_page_items(
-        "SELECT id, system_region_config FROM shared_components
-         WHERE system_region_config LIKE '%\"regionType\":\"" . e($type) . "\"%'");
-    $sids = array();
-    foreach ((array)$rows as $row) {
-        $cfg = json_decode((string)$row['system_region_config'], true);
-        if (!is_array($cfg) || !isset($cfg['regionType']) || $cfg['regionType'] !== $type) continue;
-        if ($test !== null && !$test($cfg)) continue;
-        $sid = (int)$row['id'];
-        if ($sid <= 0) continue;
-        $sids[] = $sid;
-    }
-    if (!$sids) return array();
-    $index = pg_sw_widget_page_index();
-    return pg_sw_pick_widget_pages($index['pages'], $index['by_sid'], $sids);
-}
-
-// Every page that is not in the recycle bin, ordered by title then name, and
-// the shared component ids its tree names: array('pages' => rows,
-// 'by_sid' => sid => positions in 'pages'). Built once per request: the
-// sitemap asks for about twenty widget types, and a LIKE scan of every tree
-// per component took seconds on a site with many components (#4459). The
-// trees are read in chunks by page id and dropped once their ids are taken.
-function pg_sw_widget_page_index()
-{
-    static $index = null;
-    if ($index !== null) return $index;
-
-    $not_binned = pg_designer_not_binned_sql('page.page_folder');
-    $pages = db_items(
-        "SELECT page.page_id, page.page_name, page.page_title, page.page_folder, page.page_style
-         FROM page
-         INNER JOIN style ON page.page_style = style.style_id
-         WHERE 1 = 1" . $not_binned . "
-         ORDER BY page.page_title ASC, page.page_name ASC");
-    $pages = is_array($pages) ? array_values($pages) : array();
-    $position = array();
-    foreach ($pages as $i => $page) $position[(int)$page['page_id']] = $i;
-
-    $by_sid = array();
-    $after = 0;
-    do {
-        $chunk = db_items(
-            "SELECT page.page_id, " . pg_page_tree_sql_expr() . " AS tree
-             FROM page
-             INNER JOIN style ON page.page_style = style.style_id
-             WHERE page.page_id > '" . (int)$after . "'
-               AND " . pg_page_tree_sql_expr() . " LIKE '%\"sharedId\":%'" . $not_binned . "
-             ORDER BY page.page_id ASC
-             LIMIT 100");
-        $chunk = is_array($chunk) ? $chunk : array();
-        foreach ($chunk as $row) {
-            $page_id = (int)$row['page_id'];
-            $after = $page_id;
-            if (!isset($position[$page_id])) continue;
-            foreach (pg_sw_tree_shared_ids((string)$row['tree']) as $sid) {
-                $by_sid[$sid][] = $position[$page_id];
-            }
-        }
-    } while (count($chunk) === 100);
-
-    return $index = array('pages' => $pages, 'by_sid' => $by_sid);
-}
-
-// The shared component ids a layout tree's JSON names, each once, in the
-// order they first appear: "sharedId":N followed by "," or "}", case
-// ignored, matched as the column's LIKE '%"sharedId":N,%' /
-// '%"sharedId":N}%' pair did.
-function pg_sw_tree_shared_ids($json)
-{
-    $json = (string)$json;
-    if ($json === '' || !preg_match_all('/"sharedId":([1-9][0-9]*)[,}]/i', $json, $m)) return array();
-    $out = array();
-    foreach ($m[1] as $sid) $out[(int)$sid] = true;
-    return array_keys($out);
-}
-
-// The rows of $pages whose positions $by_sid lists under one of $sids, each
-// once and in the order of $pages.
-function pg_sw_pick_widget_pages(array $pages, array $by_sid, array $sids)
-{
-    $picked = array();
-    foreach ($sids as $sid) {
-        if (!isset($by_sid[$sid])) continue;
-        foreach ($by_sid[$sid] as $i) $picked[(int)$i] = true;
-    }
-    ksort($picked);
-    $out = array();
-    foreach (array_keys($picked) as $i) {
-        if (isset($pages[$i])) $out[] = $pages[$i];
-    }
-    return $out;
-}
-
-// The first of $pages (rows with 'page_folder') whose folder $can_view
-// accepts, in their order; null when there is none. With $prefer_styles
-// (design ids, best first; 0 is passed over), an accepted page of one of
-// those designs (rows with 'page_style') comes before the others. Pure.
-function pg_sw_first_viewable_page(array $pages, $can_view, array $prefer_styles = array())
-{
-    $open = array();
-    foreach ($pages as $page) {
-        if (isset($page['page_folder']) && call_user_func($can_view, (int)$page['page_folder'])) $open[] = $page;
-    }
-    foreach ($prefer_styles as $style_id) {
-        if ((int)$style_id <= 0) continue;
-        foreach ($open as $page) {
-            if (isset($page['page_style']) && (int)$page['page_style'] === (int)$style_id) return $page;
-        }
-    }
-    return $open ? $open[0] : null;
-}
-
 // The design of the site's home page - the published design - or 0. Read
 // once per request.
 function pg_sw_home_style_id()
@@ -6562,19 +6330,6 @@ function pg_sw_catalog_detail_page_name($page_id = 0)
 // editor is page_type 'standard' and got neither. These helpers give such a
 // page one feed, chosen by the widget it carries, built from the same custom
 // form, filters and detail page the widget renders with.
-
-// The custom form a form widget shows, from its config: custom_form_page_id,
-// the older form_page_id, or the source_page name. 0 when it names none.
-function pg_sw_form_widget_form_page_id($cfg)
-{
-    if (!is_array($cfg)) return 0;
-    if (!empty($cfg['custom_form_page_id'])) return (int)$cfg['custom_form_page_id'];
-    if (!empty($cfg['form_page_id'])) return (int)$cfg['form_page_id'];
-    if (!empty($cfg['source_page'])) {
-        return (int)db_value("SELECT page_id FROM page WHERE page_name = '" . e($cfg['source_page']) . "' LIMIT 1");
-    }
-    return 0;
-}
 
 // The widget a page's feed is built from: the record page (form_item_view)
 // wins over a list (form_list_view, under any of its older type names), so
@@ -9645,38 +9400,6 @@ function _render_system_widget_registration($tree_json, $widget_id, $cfg = array
 }
 
 /**
- * What the page is being drawn for, as the system widgets need to know it.
- *
- * get_page_content() sets 'email' for its whole render (true when the page is
- * the body of an e-mail), and around its widget pass adds 'page_id' and the
- * dynamic properties the sender passed with it - 'form_id' for a form's
- * confirmation or notification, 'order_id' for an order receipt, 'comment_id'
- * for a comment e-mail whose page places a comments widget (mail.php). A
- * widget on an e-mail page has no address to read ?r= or ?order_id= from, and
- * the recipient is chosen by the server, so the checks that keep a visitor to
- * their own records do not apply there. The comments widget draws only the
- * comment named, for nobody. 'page_id' is the page being drawn: a widget
- * whose data is the page's own (the comments widget's thread) reads it here,
- * never through _pg_sw_current_page_id(), which is 0 on the live home page,
- * in e-mails and in the search index, and is cached for the whole request.
- * Pass an array to set (the previous context comes back, for restoring); pass
- * nothing to read.
- *
- * @param array|null $set
- * @return array
- */
-function pg_sw_render_context($set = null)
-{
-    static $ctx = array();
-    if (is_array($set)) {
-        $old = $ctx;
-        $ctx = $set;
-        return $old;
-    }
-    return $ctx;
-}
-
-/**
  * The page being drawn, for a widget whose data is the page's own (a custom
  * form whose fields are drawn on it). A visitor's request registers its page
  * (pg_rendered_page()); the editor's Preview registers none and names the page
@@ -11913,6 +11636,7 @@ function _pg_sw_date_range($all_day, $start_ts, $end_ts)
 // writes it: its day in the site's order, its hours on the site's clock.
 function pg_sw_event_date_samples()
 {
+    pg_widget_load('accessibility');
     $from = strtotime('2026-09-23 10:00:00');
     $to   = strtotime('2026-09-23 12:00:00');
     return array(
@@ -12363,6 +12087,7 @@ function _render_system_widget_calendar_view($tree_json, $widget_id, $cfg = arra
     // Sections.
     $picker = '';
     if ($default_view !== 'upcoming') {
+        pg_widget_load('calendar');
         $picker = pg_sw_calendar_picker_html($path, _pg_sw_hidden_query_inputs(array('calendar_id', 'view')), $calendars, $calendar_id, $view);
     }
     // The days the grid draws: a week, or a month padded to whole weeks. The
@@ -12570,6 +12295,7 @@ function _render_system_widget_calendar_event_view($tree_json, $widget_id, $cfg 
             $in_stock  = ((int)$event['inventory'] === 0 || (int)$event['inventory_quantity'] > 0 || (int)$event['backorder'] === 1);
             if ($has_spots && $in_stock) {
                 $label = ((string)$event['reserve_button_label'] !== '') ? (string)$event['reserve_button_label'] : lang('Reserve');
+                pg_widget_load('calendar');
                 $reserve_form = pg_sw_calendar_reserve_form_html(OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/reserve_calendar_event.php',
                     get_token_field(), get_request_uri(), pg_sw_drawn_page_id(), $event_id, $recurrence, $label);
             } else {
