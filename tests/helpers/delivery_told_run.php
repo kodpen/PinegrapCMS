@@ -93,6 +93,7 @@ function pg_order_item_active_sql() { return ''; }
 function pg_credit_points_orders_counted($order_ids) { return array_fill_keys($order_ids, $GLOBALS['input']['refunded'] ?? array()); }
 function pg_credit_points_screen_noted($notes) { return array(); }
 function pg_order_item_preorder_ready() { return false; }
+function pg_preorder_address_ready() { return false; }
 function pg_stock_taken_ready() { return true; }
 function pg_cod_event_on() { return false; }
 function pg_order_is_cod_sql() { return '(0 = 1)'; }
