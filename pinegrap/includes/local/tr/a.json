@@ -7522,7 +7522,7 @@
     "An administrator adds the other services' MCP servers under Workspace Settings › MCP servers. They appear here once they are on.": "Diğer hizmetlerin MCP sunucularını bir yönetici Çalışma Alanı Ayarları › MCP sunucuları altında ekler. Açıldıklarında burada görünürler.",
     "An administrator can fix this.": "Bunu bir yönetici düzeltebilir.",
     "An administrator can open them from this screen, or set them writable over FTP.": "Bir yönetici bu ekrandan açabilir ya da FTP üzerinden yazılabilir yapılır.",
-    "An administrator can set this up.": "Bunu bir yönetici kurabilir.",
+    "An administrator can set this up.": "Bunu bir yönetici ayarlayabilir.",
     "An administrator connects Claude in the Workspace settings.": "Claude'u bir yönetici Çalışma Alanı ayarlarından bağlar.",
     "An administrator connects Claude under Site Settings › Assistants and agents.": "Claude'u bir yönetici Site Ayarları › Asistanlar ve ajanlar altından bağlar.",
     "An administrator connects agents in the Workspace settings.": "Ajanları bir yönetici Çalışma Alanı ayarlarından bağlar.",
