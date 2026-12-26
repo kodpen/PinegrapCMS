@@ -109,11 +109,11 @@ namespace {
 			INSERT INTO user VALUES (1,2,0), (3,3,1), (4,3,0);
 			CREATE TABLE users_contact_groups_xref (user_id INTEGER, contact_group_id INTEGER);
 			INSERT INTO users_contact_groups_xref VALUES (3,5);
-			CREATE TABLE ws_approvals (title TEXT, record_type TEXT, record_id INTEGER);");
+			CREATE TABLE ws_approvals (title TEXT, record_type TEXT, record_id INTEGER, message_id INTEGER DEFAULT 0, result_message_id INTEGER DEFAULT 0, channel_id INTEGER DEFAULT 0);");
 
 		foreach (array(array('Zelda', 'contact_group', 5), array('Twin', 'contact_group', 5), array('Twin', 'contact_group', 6), array('Nothing', '', 0),
 			array('Shown', 'page', 7), array('Kept', 'page', 8)) as $row) {
-			$db->exec("INSERT INTO ws_approvals VALUES ('" . SQLite3::escapeString(_workspace_change_title_person_title($row[0], $row[1] ?: 'contact_group')) . "', '" . $row[1] . "', " . $row[2] . ')');
+			$db->exec("INSERT INTO ws_approvals (title, record_type, record_id) VALUES ('" . SQLite3::escapeString(_workspace_change_title_person_title($row[0], $row[1] ?: 'contact_group')) . "', '" . $row[1] . "', " . $row[2] . ')');
 		}
 
 		\PgChangeTitlePerson\Site::$db = $db;
@@ -217,7 +217,7 @@ namespace {
 
 		for ($id = 100; $id < 300; $id++) {
 			$title = _workspace_change_title_person_title('Row ' . $id);
-			_workspace_change_title_person_sql("INSERT INTO ws_approvals VALUES ('" . SQLite3::escapeString($title) . "', 'contact_group', " . $id . ')');
+			_workspace_change_title_person_sql("INSERT INTO ws_approvals (title, record_type, record_id) VALUES ('" . SQLite3::escapeString($title) . "', 'contact_group', " . $id . ')');
 			$rows[] = array('title' => $title);
 		}
 
@@ -233,6 +233,47 @@ namespace {
 				return strpos($title, 'Row') !== false;
 			})), 'names for ' . $user_id);
 		}
+	}
+
+	// A request's own message and the line that tells how it ended are read by
+	// that request alone; only another text is looked for among all of them.
+	function test_workspace_change_title_person_by_its_own_request()
+	{
+		if (!_workspace_change_title_person_site()) {
+			return;
+		}
+
+		$title = _workspace_change_title_person_title('Twin');
+		$neutral = lang('A flow asks to approve a change');
+		_workspace_change_title_person_sql("UPDATE ws_approvals SET message_id = 50, result_message_id = 51, channel_id = 9 WHERE title LIKE '%Twin%' AND record_id = 5;
+			UPDATE ws_approvals SET message_id = 60, result_message_id = 61, channel_id = 9 WHERE title LIKE '%Twin%' AND record_id = 6");
+
+		$rows = array();
+
+		foreach (array(50, 51, 60, 61) as $id) {
+			$rows[$id] = array('id' => $id, 'channel_id' => 9, 'body' => '**' . $title . '**');
+		}
+
+		$viewer = \PgChangeTitlePerson\ws_viewer(\PgChangeTitlePerson\pg_load_user_row(3));
+		$read = function ($rows, $field = 'body') use ($viewer) {
+			\PgChangeTitlePerson\Site::$asked = 0;
+
+			return array_map(function ($row) use ($field) {
+				return trim($row[$field], '*');
+			}, \PgChangeTitlePerson\ws_titles_as_read($viewer, $rows, $field));
+		};
+
+		pg_assert_same(array(50 => $title, 51 => $title, 60 => $neutral, 61 => $neutral), $read($rows), 'each by its own record');
+		pg_assert_same(2, \PgChangeTitlePerson\Site::$asked, 'the requests of the messages, and the groups');
+
+		pg_assert_same(array($title, $neutral), $read(array(array('message_id' => 50, 'title' => $title), array('message_id' => 60, 'title' => $title)), 'title'), 'the requests themselves');
+
+		pg_assert_same(array($neutral), $read(array(array('id' => 70, 'channel_id' => 9, 'body' => '**' . $title . '**'))), 'another message, by every request with that title');
+		pg_assert_same(array($neutral), $read(array(array('id' => 51, 'channel_id' => 8, 'body' => '**' . $title . '**'))), 'a line of another channel');
+
+		// The words of a request cannot name another one's record.
+		$other = _workspace_change_title_person_title('Kept', 'page');
+		pg_assert_same(array($neutral), $read(array(array('id' => 50, 'channel_id' => 9, 'body' => '**' . $other . '**'))), 'the title of another request');
 	}
 
 	// Every place that gives a stored text to a person reads it first.

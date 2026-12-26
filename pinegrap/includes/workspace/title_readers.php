@@ -22,11 +22,14 @@ if (!defined('PG_FUNCTIONS_DIR')) {
 /**
  * Which of these titles this reader may read. A kind the reader opens whole
  * asks the database nothing; for the others the records are found with one
- * query and opened once a kind (once a record where a kind is asked so).
+ * query, a second one for titles that are not of the request their message
+ * belongs to, and opened once a kind (once a record where a kind is asked so).
  *
  * @param array|null $viewer
  * @param array[]    $asked  key => title (what follows the beginning),
- *                           closed (whether it ends where the title does)
+ *                           closed (whether it ends where the title does),
+ *                           place (the message it stands in and its channel,
+ *                           0 where unknown)
  * @return bool[] by the same keys
  */
 function ws_titles_open($viewer, $asked)
@@ -41,7 +44,6 @@ function ws_titles_open($viewer, $asked)
     $viewer = ws_title_viewer($viewer);
     $kinds = array();
     $left = array();
-    $texts = array();
 
     foreach ($asked as $key => $item) {
         $whole = true;
@@ -60,10 +62,6 @@ function ws_titles_open($viewer, $asked)
             if (!$open) {
                 $whole = false;
                 $left[$key][] = $end;
-
-                if ($end['id'] <= 0) {
-                    $texts[] = $end['text'];
-                }
             }
         }
 
@@ -74,6 +72,26 @@ function ws_titles_open($viewer, $asked)
         return $out;
     }
 
+    $own = ws_title_own_records(array_column(array_intersect_key($asked, $left), 'place'));
+    $texts = array();
+
+    foreach ($left as $key => $ends) {
+        foreach ($ends as $index => $end) {
+            if ($end['id'] > 0) {
+                continue;
+            }
+
+            // A request's own message, and the line that tells how it ended,
+            // is read by that request; any other text by every request of
+            // that title.
+            $left[$key][$index]['own'] = $own[implode(' ', $asked[$key]['place'] ?? array())][ws_title_plain($end['text'])] ?? array();
+
+            if (!$left[$key][$index]['own']) {
+                $texts[] = $end['text'];
+            }
+        }
+    }
+
     $records = ws_title_records($texts);
     $wanted = array();
 
@@ -81,7 +99,7 @@ function ws_titles_open($viewer, $asked)
         foreach ($ends as $index => $end) {
             $rows = ($end['id'] > 0) ? array_map(function ($type) use ($end) {
                 return array($type, $end['id']);
-            }, $end['types']) : ($records[$end['text']] ?? array());
+            }, $end['types']) : ($end['own'] ?: ($records[$end['text']] ?? array()));
             $left[$key][$index]['records'] = $rows;
 
             foreach ($rows as $row) {
@@ -197,6 +215,57 @@ function ws_title_kind_open($viewer, $type)
     return ws_change_people_open(array($viewer), $type, array()) ? true : null;
 }
 
+// A title without its beginning; a text of the panel may be HTML already.
+function ws_title_plain($text)
+{
+    return html_entity_decode($text, ENT_QUOTES | ENT_HTML5, 'UTF-8');
+}
+
+/**
+ * The records of the requests these messages belong to, found by the message
+ * that asks or, in its channel, by the one that tells how it ended.
+ *
+ * @param array[] $places message, channel
+ * @return array[] "message channel" => title without its beginning => list of (type, id)
+ */
+function ws_title_own_records($places)
+{
+    $channels = array();
+
+    foreach ($places as $place) {
+        if ((int) $place[0] > 0) {
+            $channels[(int) $place[0]][(int) $place[1]] = (int) $place[1];
+        }
+    }
+
+    if (!$channels || !ws_approvals_ready()) {
+        return array();
+    }
+
+    $ids = implode(',', array_keys($channels));
+    $in = array_filter(array_unique(array_merge(...array_map('array_values', array_values($channels)))));
+    $rows = (array) db_items("SELECT message_id AS place, 0 AS channel_id, title, record_type, record_id FROM ws_approvals WHERE message_id IN (" . $ids . ")"
+        . ($in ? " UNION ALL SELECT result_message_id AS place, channel_id, title, record_type, record_id FROM ws_approvals
+            WHERE channel_id IN (" . implode(',', $in) . ") AND result_message_id IN (" . $ids . ")" : ''));
+    $out = array();
+
+    foreach ($rows as $row) {
+        $place = ws_app_title_place((string) $row['title']);
+
+        if (($place === null) || ($place[0] !== 0)) {
+            continue;
+        }
+
+        foreach ($channels[(int) $row['place']] ?? array() as $channel_id) {
+            if (((int) $row['channel_id'] === 0) || ((int) $row['channel_id'] === $channel_id)) {
+                $out[(int) $row['place'] . ' ' . $channel_id][trim(substr((string) $row['title'], $place[1]))][] = array((string) $row['record_type'], (int) $row['record_id']);
+            }
+        }
+    }
+
+    return $out;
+}
+
 /**
  * The records the requests with these titles were asked for, one query for
  * all of them.
@@ -210,8 +279,7 @@ function ws_title_records($texts)
     $titles = array();
 
     foreach (array_unique($texts) as $text) {
-        // A text of the panel may be HTML already.
-        foreach (array_unique(array($text, html_entity_decode($text, ENT_QUOTES | ENT_HTML5, 'UTF-8'))) as $plain) {
+        foreach (array_unique(array($text, ws_title_plain($text))) as $plain) {
             foreach (ws_app_title_beginnings() as $beginning) {
                 $titles[$beginning . ' ' . $plain][] = $text;
             }

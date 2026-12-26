@@ -99,9 +99,11 @@ function ws_app_text_as_read($text, $scopes, $viewer)
  * @param string[]         $texts
  * @param string[]|null    $scopes
  * @param array|null|false $viewer ws_app_text_as_read()
+ * @param array[]          $places by the same keys: the message a text stands
+ *                                 in and its channel, where they are known
  * @return string[]
  */
-function ws_app_texts_as_read($texts, $scopes, $viewer)
+function ws_app_texts_as_read($texts, $scopes, $viewer, $places = array())
 {
     $texts = array_map('strval', (array) $texts);
     $named = array_filter($texts, function ($text) {
@@ -114,13 +116,15 @@ function ws_app_texts_as_read($texts, $scopes, $viewer)
 
     $reader = ws_app_title_reader($scopes, $viewer);
 
-    foreach ($named as $text) {
+    foreach ($named as $key => $text) {
+        $reader['place'] = $places[$key] ?? array(0, 0);
         ws_app_title_text($text, $reader);
     }
 
     ws_app_title_reader_ready($reader);
 
     foreach ($named as $key => $text) {
+        $reader['place'] = $places[$key] ?? array(0, 0);
         $texts[$key] = ws_app_title_text($text, $reader);
     }
 
@@ -133,13 +137,13 @@ function ws_app_texts_as_read($texts, $scopes, $viewer)
  *
  * @param string[]|null    $scopes
  * @param array|null|false $viewer
- * @return array scopes, viewer, asked, open (null while collecting)
+ * @return array scopes, viewer, place, asked, open (null while collecting)
  */
 function ws_app_title_reader($scopes, $viewer)
 {
     ws_app_titles_load();
 
-    return array('scopes' => ws_change_kinds_all_read($scopes) ? null : $scopes, 'viewer' => $viewer, 'asked' => array(), 'open' => null);
+    return array('scopes' => ws_change_kinds_all_read($scopes) ? null : $scopes, 'viewer' => $viewer, 'place' => array(0, 0), 'asked' => array(), 'open' => null);
 }
 
 // Decides which of the collected titles may be read.
@@ -199,10 +203,10 @@ function ws_app_title_text($text, &$reader)
 
         // The name is told to whoever may see the record.
         if ($told['title'] && (strpos(ltrim($title), '“') === 0)) {
-            $key = ($closed ? '1' : '0') . trim($title);
+            $key = implode(' ', $reader['place']) . ($closed ? ' 1 ' : ' 0 ') . trim($title);
 
             if ($reader['open'] === null) {
-                $reader['asked'][$key] = array('title' => trim($title), 'closed' => $closed);
+                $reader['asked'][$key] = array('title' => trim($title), 'closed' => $closed, 'place' => $reader['place']);
             } elseif (empty($reader['open'][$key])) {
                 $told = array('title' => false, 'types' => array());
             }

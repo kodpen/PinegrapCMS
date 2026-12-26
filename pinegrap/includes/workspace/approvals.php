@@ -548,9 +548,15 @@ function ws_titles_as_read($viewer, $rows, $field = 'title')
 {
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/app_titles.php');
 
+    // The message a text stands in: its request is known by it. A request's
+    // own row names its message, a message's row is one.
+    $places = array_map(function ($row) use ($field) {
+        return array((int) ($row[($field === 'title') ? 'message_id' : 'id'] ?? 0), (int) ($row['channel_id'] ?? 0));
+    }, in_array($field, array('title', 'body'), true) ? (array) $rows : array());
+
     foreach (ws_app_texts_as_read(array_filter(array_map(function ($row) use ($field) {
         return $row[$field] ?? null;
-    }, (array) $rows), 'is_string'), $viewer['record_scopes'] ?? null, $viewer) as $key => $text) {
+    }, (array) $rows), 'is_string'), $viewer['record_scopes'] ?? null, $viewer, $places) as $key => $text) {
         $rows[$key][$field] = $text;
     }
 
