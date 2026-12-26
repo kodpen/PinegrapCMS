@@ -531,7 +531,7 @@ if (!$_POST) {
     // The question before the delete, with what goes with the record and its
     // unpaid fee order, whose cancel may e-mail the customer.
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/form_fee_delete.php');
-    $rows_held = (array) pg_coll_rows_held_ids(array($id));
+    $rows_held = (array) pg_coll_rows_held_ids(array($id), true);
     $delete_fee = pg_form_fee_delete_question(pg_form_fee_delete_read(array($id)), false, ($user['role'] < 3) || $user['manage_ecommerce']);
     $delete_confirm = pg_form_fee_delete_confirm(trim(pg_coll_rows_delete_question(lang(array('string'=>'WARNING: This {var:1} will be permanently deleted.','vars'=>array(lang('submitted form')))), count($rows_held), false, pg_coll_reference_named_count(array_merge(array($id), $rows_held)))
         . ' ' . $delete_fee['text']), $delete_fee['check']);

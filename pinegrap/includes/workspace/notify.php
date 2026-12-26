@@ -1269,17 +1269,24 @@ function ws_inbox_list($viewer, $limit = 50)
         ORDER BY read_at = 0 DESC, id DESC LIMIT " . max(1, min(200, (int) $limit)));
 
     $out = array();
+    $ahead = ws_inbox_rows_ahead($viewer, $rows, true);
 
-    foreach (ws_inbox_visible_rows($viewer, $rows) as $row) {
-        $describe = ws_inbox_describe($viewer, $row);
+    try {
+        foreach (ws_inbox_visible_rows($viewer, $rows) as $row) {
+            $describe = ws_inbox_describe($viewer, $row);
 
-        $out[] = $describe + array(
-            'id'     => (int) $row['id'],
-            'kind'   => (string) $row['kind'],
-            'unread' => ((int) $row['read_at'] === 0),
-            'time'   => ws_time_label($row['created_at']),
-            'actor'  => current(ws_people(array($row['actor_id']))) ?: null,
-        );
+            $out[] = $describe + array(
+                'id'     => (int) $row['id'],
+                'kind'   => (string) $row['kind'],
+                'unread' => ((int) $row['read_at'] === 0),
+                'time'   => ws_time_label($row['created_at']),
+                'actor'  => current(ws_people(array($row['actor_id']))) ?: null,
+            );
+        }
+    } finally {
+        if ($ahead) {
+            ws_rows_ahead_forget();
+        }
     }
 
     return $out;
@@ -1300,14 +1307,21 @@ function ws_inbox_visible_rows($viewer, $rows)
 {
     $out = array();
     $hidden = array();
+    $ahead = ws_inbox_rows_ahead($viewer, $rows);
 
-    foreach ((array) $rows as $row) {
-        if (!ws_inbox_row_visible($viewer, $row)) {
-            $hidden[] = (int) $row['id'];
-            continue;
+    try {
+        foreach ((array) $rows as $row) {
+            if (!ws_inbox_row_visible($viewer, $row)) {
+                $hidden[] = (int) $row['id'];
+                continue;
+            }
+
+            $out[] = $row;
         }
-
-        $out[] = $row;
+    } finally {
+        if ($ahead) {
+            ws_rows_ahead_forget();
+        }
     }
 
     if (!empty($hidden)) {
@@ -1362,6 +1376,19 @@ function ws_inbox_join_url($viewer, $row, $url)
 }
 
 /**
+ * Is the meeting a line is about still on the calendar?
+ *
+ * @param int $event_id
+ * @return bool
+ */
+function ws_inbox_event_there($event_id)
+{
+    $ahead = ws_row_ahead('event', $event_id);
+
+    return ($ahead !== false) ? is_array($ahead) : (bool) db_value("SELECT id FROM ws_events WHERE id = '" . (int) $event_id . "'");
+}
+
+/**
  * May the person still see what the row is about?
  *
  * @param array $viewer
@@ -1409,7 +1436,7 @@ function ws_inbox_row_visible($viewer, $row)
     }
 
     // A meeting's notice is there as long as the meeting is.
-    if (($row['kind'] === 'meeting_soon') && !db_value("SELECT id FROM ws_events WHERE id = '" . (int) ($row['event_id'] ?? 0) . "'")) {
+    if (($row['kind'] === 'meeting_soon') && !ws_inbox_event_there((int) ($row['event_id'] ?? 0))) {
         return false;
     }
 
@@ -2037,6 +2064,84 @@ function ws_inbox_guest_body($text, $waiting)
 }
 
 /**
+ * One inbox line of a person.
+ *
+ * @param int $inbox_id
+ * @param int $user_id
+ * @return array|null null when it is gone or somebody else's
+ */
+function ws_inbox_row($inbox_id, $user_id)
+{
+    $row = ws_row_ahead('line', $inbox_id);
+
+    if ($row === false) {
+        $row = db_item("SELECT * FROM ws_inbox WHERE id = '" . (int) $inbox_id . "' AND user_id = '" . (int) $user_id . "'");
+    }
+
+    return (is_array($row) && ((int) $row['user_id'] === (int) $user_id)) ? $row : null;
+}
+
+/**
+ * The account a bell row is addressed to, as the rules ask it.
+ *
+ * @param int $user_id
+ * @return array|null pg_load_user_row(), null when there is none
+ */
+function ws_bell_reader($user_id)
+{
+    $user = ws_row_ahead('reader', $user_id);
+
+    if ($user === false) {
+        $user = function_exists('pg_load_user_row') ? pg_load_user_row((int) $user_id) : null;
+    }
+
+    return is_array($user) ? $user : null;
+}
+
+/**
+ * The same account as a viewer (ws_viewer()).
+ *
+ * @param int $user_id
+ * @return array
+ */
+function ws_bell_viewer($user_id)
+{
+    $user = ws_bell_reader($user_id);
+
+    return $user ? ws_viewer($user) : ws_rights_for_id($user_id) + array('ecommerce' => false, 'contacts' => false, 'erp' => false);
+}
+
+/**
+ * Reads the lines a list of bell rows points at, and what they name, before
+ * each is asked and drawn (ws_inbox_rows_ahead()).
+ *
+ * @param int   $user_id   whose bell it is
+ * @param int[] $inbox_ids
+ * @param bool  $describe  the lines are drawn too, not asked alone
+ * @return bool true when the caller forgets it (ws_rows_ahead_forget())
+ */
+function ws_bell_lines_ahead($user_id, $inbox_ids, $describe = false)
+{
+    $user_id = (int) $user_id;
+    $reader = ws_bell_reader($user_id);
+    $rows = array();
+    $inbox_ids = ws_rows_ahead_ids($inbox_ids);
+
+    foreach ($inbox_ids ? (array) db_items("SELECT * FROM ws_inbox WHERE user_id = '" . $user_id . "' AND id IN (" . implode(',', $inbox_ids) . ")") : array() as $row) {
+        $rows[(int) $row['id']] = $row;
+    }
+
+    if (!ws_inbox_rows_ahead($reader ? ws_viewer($reader) : ws_rights_for_id($user_id), $rows, $describe)) {
+        return false;
+    }
+
+    ws_rows_ahead_keep('line', $inbox_ids, $rows);
+    ws_rows_ahead_keep('reader', array($user_id), array($user_id => $reader));
+
+    return true;
+}
+
+/**
  * What a bell row about an inbox row says, for the person it is addressed
  * to. Null when the row is gone or no longer theirs to see.
  *
@@ -2047,14 +2152,13 @@ function ws_inbox_guest_body($text, $waiting)
  */
 function ws_bell_describe($inbox_id, $user_id)
 {
-    $row = db_item("SELECT * FROM ws_inbox WHERE id = '" . (int) $inbox_id . "' AND user_id = '" . (int) $user_id . "'");
+    $row = ws_inbox_row($inbox_id, $user_id);
 
     if (!is_array($row)) {
         return null;
     }
 
-    $user = function_exists('pg_load_user_row') ? pg_load_user_row((int) $user_id) : null;
-    $viewer = is_array($user) ? ws_viewer($user) : ws_rights_for_id($user_id) + array('ecommerce' => false, 'contacts' => false, 'erp' => false);
+    $viewer = ws_bell_viewer($user_id);
 
     if (!ws_inbox_row_visible($viewer, $row)) {
         return null;
@@ -2175,13 +2279,13 @@ function ws_bell_act($viewer, $row)
  */
 function ws_bell_row_act($inbox_id, $user_id)
 {
-    $row = db_item("SELECT * FROM ws_inbox WHERE id = '" . (int) $inbox_id . "' AND user_id = '" . (int) $user_id . "'");
+    $row = ws_inbox_row($inbox_id, $user_id);
 
     if (!is_array($row) || (ws_bell_act_kind((string) $row['kind'], 'failed') === '')) {
         return null;
     }
 
-    $user = function_exists('pg_load_user_row') ? pg_load_user_row((int) $user_id) : null;
+    $user = ws_bell_reader($user_id);
 
     if (!is_array($user)) {
         return null;
@@ -2383,6 +2487,12 @@ function ws_inbox_flow_run($inbox_id)
         return null;
     }
 
+    $ahead = ws_row_ahead('flow_run', $inbox_id);
+
+    if ($ahead !== false) {
+        return $ahead;
+    }
+
     $run = db_item("SELECT r.id, r.flow_id, r.status
         FROM ws_scheduled_notices n
         JOIN ws_flow_runs r ON r.id = n.action_id
@@ -2403,6 +2513,12 @@ function ws_inbox_flow_missed($inbox_id)
 {
     if (((int) $inbox_id <= 0) || !function_exists('ws_scheduled_chains_ready') || !ws_scheduled_chains_ready()) {
         return false;
+    }
+
+    $ahead = ws_row_ahead('notice', $inbox_id);
+
+    if ($ahead !== false) {
+        return is_array($ahead) && ((int) $ahead['action_id'] === 0);
     }
 
     return (bool) db_value("SELECT inbox_id FROM ws_scheduled_notices WHERE inbox_id = '" . (int) $inbox_id . "' AND action_id = 0");

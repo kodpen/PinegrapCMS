@@ -137,6 +137,12 @@ function ws_tasks_due_counts($user_id, $today = '')
  */
 function ws_task($task_id)
 {
+    $ahead = ws_row_ahead('task', $task_id);
+
+    if ($ahead !== false) {
+        return $ahead;
+    }
+
     $row = db_item("SELECT * FROM ws_tasks WHERE id = '" . (int) $task_id . "' AND " . ws_task_live_sql());
 
     return is_array($row) ? $row : null;

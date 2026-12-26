@@ -9371,13 +9371,13 @@ function pg_pb_list_shows_compare_at_price()
 
 /**
  * The colour of a tracked product's stock cell on the products list: rose
- * when out, amber when low, green otherwise. Low is the site's low-stock
- * line where it has one, so the cell is amber exactly where "Running low"
- * lists the product (pg_product_low_stock_where()); without a line, under
- * ten. Pure.
+ * when out, amber when low, green otherwise. Low is the product's own
+ * minimum, else the shop's threshold, so the cell is amber where "Running
+ * low" lists the product (pg_product_low_stock_where()); without a line,
+ * under ten. Pure.
  *
  * @param int $quantity  stock left
- * @param int $threshold pg_product_stock_threshold(), 0 for none
+ * @param int $threshold pg_product_stock_low_line(), 0 for none
  * @return string fg-danger, fg-warning or fg-success
  */
 function pg_pb_stock_cell_tone($quantity, $threshold)
@@ -9400,7 +9400,8 @@ function pg_pb_stock_cell_tone($quantity, $threshold)
  *
  * @param array $product a products row with at least short_description,
  *                       enabled, price, inventory and inventory_quantity, and
- *                       compare_at_price where the list draws that column
+ *                       compare_at_price where the list draws that column;
+ *                       min_quantity, the product's own minimum
  * @return array cell => array('html', 'class'[, 'title'])
  */
 function pg_pb_list_cells($product)
@@ -9417,7 +9418,7 @@ function pg_pb_list_cells($product)
     } else {
         $stock = array(
             'html'  => (string) $quantity,
-            'class' => 'align-middle ' . pg_pb_stock_cell_tone($quantity, function_exists('pg_product_stock_threshold') ? pg_product_stock_threshold() : 0),
+            'class' => 'align-middle ' . pg_pb_stock_cell_tone($quantity, pg_product_stock_low_line($product['min_quantity'] ?? 0, pg_product_stock_threshold())),
             'title' => '',
         );
     }
@@ -9564,7 +9565,7 @@ function pg_pb_quick_update($product_id, $field, $value, $user = null, $was = nu
     // row left on a page opened before it went there is refused like a
     // missing one, or switching it on would put it back on sale from the bin.
     $current = db_item(
-        "SELECT id, name, short_description, enabled, price, inventory, inventory_quantity, keywords,
+        "SELECT id, name, short_description, enabled, price, inventory, inventory_quantity, " . pg_product_stock_minimum_sql() . " AS min_quantity, keywords,
             minimum_quantity, maximum_quantity, products." . implode(', products.', $more_columns)
         . (isset($columns['compare_at_price']) ? ', compare_at_price' : '')
         . (pg_bundles_ready() ? ', bundle, bundle_pricing' : '') . "

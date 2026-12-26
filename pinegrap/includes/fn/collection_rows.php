@@ -312,7 +312,7 @@ function pg_coll_rows_of($form_id, $field_id, $child_page_id)
     $records = array();
     foreach ((array)db_items(
         "SELECT id, reference_code FROM forms
-         WHERE page_id = '$child_page_id' AND reference_code IN (" . implode(',', $quoted) . ")") as $row) {
+         WHERE page_id = '" . (int)$child_page_id . "' AND reference_code IN (" . implode(',', $quoted) . ")") as $row) {
         $records[(string)$row['reference_code']] = array('id' => (int)$row['id'], 'reference_code' => (string)$row['reference_code'], 'values' => array());
     }
     if (!$records) return array();
@@ -342,30 +342,38 @@ function pg_coll_rows_of($form_id, $field_id, $child_page_id)
 }
 
 /**
- * Whether a value posted for a rows field outside its editor names only
- * records of the child collection, at most pg_coll_rows_max() of them. A
- * field whose child form is gone takes no code.
+ * The codes of a value posted for a rows field outside its editor (pure),
+ * null when it is not a list of reference codes, at most pg_coll_rows_max()
+ * of them.
  *
  * @param mixed $value
+ * @return array|null
+ */
+function pg_coll_rows_value_codes($value)
+{
+    if (is_array($value)) return null;
+    $value = trim((string)$value);
+    $codes = pg_coll_rows_codes($value);
+    $parts = array_filter(array_map('trim', explode(',', $value)), 'strlen');
+    return (count($codes) !== count($parts) || count($codes) > pg_coll_rows_max()) ? null : $codes;
+}
+
+/**
+ * Whether every one of $codes is a record of the child collection.
+ *
+ * @param array $codes
  * @param int   $child_page_id
  * @return bool
  */
-function pg_coll_rows_value_ok($value, $child_page_id)
+function pg_coll_rows_codes_known($codes, $child_page_id)
 {
-    if (is_array($value)) return false;
-    $value = trim((string)$value);
-    if ($value === '') return true;
-    $codes = pg_coll_rows_codes($value);
-    $parts = array_filter(array_map('trim', explode(',', $value)), 'strlen');
-    if (count($codes) !== count($parts) || count($codes) > pg_coll_rows_max()) return false;
-    $child_page_id = (int)$child_page_id;
-    if ($child_page_id <= 0) return false;
+    if (!$codes) return true;
 
     $quoted = array();
     foreach ($codes as $code) $quoted[] = "'" . e($code) . "'";
     $found = (int)db_value(
         "SELECT COUNT(*) FROM forms
-         WHERE page_id = '$child_page_id' AND reference_code IN (" . implode(',', $quoted) . ")");
+         WHERE page_id = '" . (int)$child_page_id . "' AND reference_code IN (" . implode(',', $quoted) . ")");
     return $found === count($codes);
 }
 
@@ -636,12 +644,13 @@ function pg_coll_rows_check($spec, $stored_value, $posted, $complete, $kept = ar
  *
  * Then, in this order: the new rows created, the rows already listed
  * written, the parent's value set to the codes in order, the rows no longer
- * listed deleted. When a create, a write or the parent's value fails, the
+ * listed deleted, but for one another record still lists. When a create, a write or the parent's value fails, the
  * rows this save created are deleted and nothing more is written: the parent
  * never lists a row that does not exist and no new row is left unlisted.
  *
  * $ops are the writes: 'create' (values => new code, or false), 'update'
- * (code, values => bool), 'set' (value => bool), 'delete' (code => bool);
+ * (code, values => bool), 'set' (value => bool), 'delete' (code => bool),
+ * and one read, 'held' (codes => those another list holds), optional;
  * pg_coll_rows_db_ops() gives the real ones.
  *
  * @param array  $spec         pg_coll_rows_spec()
@@ -689,8 +698,10 @@ function pg_coll_rows_write($spec, $stored_value, $posted, $complete, $ops, $kep
 
     $deleted = array();
     $left = array();
-    foreach ($stored as $code) {
-        if (in_array($code, $codes, true)) continue;
+    $off = array_diff($stored, $codes);
+    // A row another record still lists is taken off, not deleted.
+    if ($off && isset($ops['held'])) $off = array_diff($off, call_user_func($ops['held'], $off));
+    foreach ($off as $code) {
         if (call_user_func($ops['delete'], $code)) $deleted[] = $code; else $left[] = $code;
     }
 
@@ -806,6 +817,9 @@ function pg_coll_rows_db_ops($spec, $form_id, $field, $user_id)
             }
             return (bool)db_q("INSERT INTO form_data (form_id, form_field_id, data, name, type) VALUES (?, ?, ?, ?, 'standard')",
                 array((string)$form_id, (string)(int)$field['id'], (string)$value, (string)$field['name']));
+        },
+        'held' => function ($codes) use ($child_page_id, $form_id, $field) {
+            return pg_coll_rows_held_elsewhere($codes, $child_page_id, $form_id, (int)$field['id']);
         },
         'delete' => function ($code) use ($row_id) {
             $id = $row_id($code);
@@ -1273,7 +1287,9 @@ function pg_coll_rows_screen_check($liveform, $page_id, $form_id, $complete, $of
     foreach (pg_coll_rows_fields($page_id) as $field_id => $item) {
         if (!empty($item['field']['office_use_only']) && !$office_use_only_access) continue;
         $item['spec'] = pg_coll_rows_spec_shown($item['spec'], $office_use_only_access);
-        if ($liveform->check_field_error($field_id)) $liveform->unmark_error($field_id);
+        // The screen's own required mark is lifted: it reads the text box the
+        // editor stands in for. A refusal of the codes posted there stays.
+        if ($liveform->check_field_error($field_id) && in_array($liveform->get_field_value($field_id), array('', null, array()), true)) $liveform->unmark_error($field_id);
         if (!$item['spec']['ok'] || in_array((int)$field_id, array_map('intval', $not_offered), true)) continue;
         $posted = pg_coll_rows_posted($liveform->get_field_value('rows_' . $field_id));
         $stored = pg_coll_rows_codes(pg_coll_rows_stored($form_id, $field_id));
@@ -1288,6 +1304,14 @@ function pg_coll_rows_screen_check($liveform, $page_id, $form_id, $complete, $of
             $liveform->assign_field_value('rows_' . $field_id, '');
             continue;
         }
+        // Staff are told which rows another record keeps; a visitor is only
+        // told that the row is not one of this record's.
+        $added = $visitor ? array() : array_diff(pg_coll_rows_posted_codes($posted), $stored);
+        $refusal = pg_coll_rows_taken_refusal($added, $item['spec']['page_id'], (int)$form_id, (int)$field_id, (string)$item['field']['label']);
+        if ($refusal !== '') {
+            $liveform->mark_error('rows_' . $field_id, h($refusal));
+            continue;
+        }
         $kept = pg_coll_rows_kept_values(pg_coll_rows_of((int)$form_id, (int)$field_id, $item['spec']['page_id']));
         $item['spec'] = $visitor
             ? pg_reference_visitor_rows_spec($item['spec'], $kept, $posted)
@@ -1300,6 +1324,23 @@ function pg_coll_rows_screen_check($liveform, $page_id, $form_id, $complete, $of
             $liveform->mark_error('rows_' . $field_id, $message);
         }
     }
+}
+
+/**
+ * The codes a posted list of rows names, a new row's empty one left out
+ * (pure).
+ *
+ * @param array $posted pg_coll_rows_posted()
+ * @return array
+ */
+function pg_coll_rows_posted_codes($posted)
+{
+    $codes = array();
+    foreach ((array)$posted as $row) {
+        $code = (is_array($row) && isset($row['code']) && is_scalar($row['code'])) ? trim((string)$row['code']) : '';
+        if ($code !== '') $codes[] = $code;
+    }
+    return array_values(array_unique($codes));
 }
 
 /**
@@ -1710,12 +1751,14 @@ function pg_coll_rows_shown_value($child_page_id, $parent_code, $field_name)
  * of record $form_id's field $field_id (0 for a record not written yet):
  * the lists a code written from outside the editor must not stand in
  * (pure). A code is matched as a reference text box matches one
- * (pg_coll_reference_holds_sql()). '' when there is no code.
+ * (pg_coll_reference_holds_sql()). '' when there is no code. Over twenty codes
+ * the lists are read whole, for the caller compares them anyway
+ * (pg_coll_rows_taken()) and a match a code on every list costs far more.
  *
- * @param array $codes         pg_coll_rows_codes()
- * @param int   $child_page_id
- * @param int   $form_id
- * @param int   $field_id
+ * @param array     $codes         pg_coll_rows_codes()
+ * @param int       $child_page_id
+ * @param int|int[] $form_id       an array leaves out every list of these records
+ * @param int       $field_id
  * @return string
  */
 function pg_coll_rows_held_sql($codes, $child_page_id, $form_id, $field_id)
@@ -1724,12 +1767,16 @@ function pg_coll_rows_held_sql($codes, $child_page_id, $form_id, $field_id)
     foreach ((array)$codes as $code) $held[] = pg_coll_reference_holds_sql('form_data.data', (string)$code);
     if (!$held) return '';
 
+    $own = is_array($form_id)
+        ? "form_data.form_id IN (" . implode(',', array_map('intval', $form_id ? $form_id : array(0))) . ")"
+        : "form_data.form_id = '" . (int)$form_id . "' AND form_data.form_field_id = '" . (int)$field_id . "'";
+
     return "SELECT form_data.data FROM form_data
         INNER JOIN form_fields ON form_fields.id = form_data.form_field_id
         WHERE form_fields.collection_kind = 'rows'
             AND form_fields.reference_page_id = '" . (int)$child_page_id . "'
-            AND NOT (form_data.form_id = '" . (int)$form_id . "' AND form_data.form_field_id = '" . (int)$field_id . "')
-            AND (" . implode(' OR ', $held) . ")";
+            AND NOT (" . $own . ")
+" . ((count($held) > 20) ? '' : "            AND (" . implode(' OR ', $held) . ")");
 }
 
 /**
@@ -1754,11 +1801,30 @@ function pg_coll_rows_taken($codes, $held)
 }
 
 /**
+ * Those of $codes another list holds, by one read; all of them when the read
+ * failed, so that nothing is taken over or deleted on a guess.
+ *
+ * @param array     $codes
+ * @param int       $child_page_id
+ * @param int|int[] $form_id       pg_coll_rows_held_sql()
+ * @param int       $field_id
+ * @return array
+ */
+function pg_coll_rows_held_elsewhere($codes, $child_page_id, $form_id, $field_id = 0)
+{
+    if (!$codes) return array();
+    $held = db_values(pg_coll_rows_held_sql($codes, $child_page_id, $form_id, $field_id));
+    return ($held === false) ? array_values($codes) : pg_coll_rows_taken($codes, (array)$held);
+}
+
+/**
  * Why a value written to a rows field from outside the rows editor (the
- * API, a Workspace change) cannot be kept, '' when it can: only reference
- * codes of the child collection's records, at most pg_coll_rows_max(), each
- * standing in no other record's list, so no record takes over another's
- * rows. The record's own list may keep its codes. Plain text.
+ * API, a Workspace change, staff's text box of codes) cannot be kept, ''
+ * when it can: only reference codes of the child collection's records, at
+ * most pg_coll_rows_max(), each standing in no other record's list, so no
+ * record takes over another's rows. Only the codes the value adds are asked:
+ * a row the record lists already may stay, also where a second record lists
+ * it too, so such a record still saves. Plain text.
  *
  * @param mixed  $value
  * @param int    $child_page_id the field's child collection
@@ -1771,23 +1837,40 @@ function pg_coll_rows_outside_refusal($value, $child_page_id, $form_id, $field_i
 {
     if (is_scalar($value) && trim((string)$value) === '') return '';
 
-    if (!pg_coll_rows_value_ok($value, $child_page_id)) {
+    $codes = pg_coll_rows_value_codes($value);
+    $readable = $codes !== null && (int)$child_page_id > 0;
+    $added = $readable ? array_diff($codes, pg_coll_rows_codes(pg_coll_rows_stored($form_id, $field_id))) : array();
+
+    if (!$readable || !pg_coll_rows_codes_known($added, $child_page_id)) {
         return lang(array(
             'string' => 'The field {var:1} keeps rows: only reference codes of records of its rows collection, at most {var:2}, separated by commas.',
             'vars'   => array((string)$name, pg_coll_rows_max()),
         ));
     }
 
-    $codes = pg_coll_rows_codes($value);
-    $taken = pg_coll_rows_taken($codes, db_values(pg_coll_rows_held_sql($codes, $child_page_id, $form_id, $field_id)));
-    if ($taken) {
-        return lang(array(
-            'string' => 'The field {var:1} names rows another record keeps: {var:2}.',
-            'vars'   => array((string)$name, implode(', ', $taken)),
-        ));
-    }
+    return pg_coll_rows_taken_refusal($added, $child_page_id, $form_id, $field_id, $name);
+}
 
-    return '';
+/**
+ * The refusal of $codes a save adds to a record's rows field that another
+ * list holds, naming them; '' when none is held. Plain text.
+ *
+ * @param array  $codes
+ * @param int    $child_page_id
+ * @param int    $form_id       the record written, 0 for a new one
+ * @param int    $field_id
+ * @param string $name          the field's name, for the message
+ * @return string
+ */
+function pg_coll_rows_taken_refusal($codes, $child_page_id, $form_id, $field_id, $name)
+{
+    $taken = pg_coll_rows_held_elsewhere($codes, $child_page_id, $form_id, $field_id);
+    if (!$taken) return '';
+
+    return lang(array(
+        'string' => 'The field {var:1} names rows another record keeps: {var:2}.',
+        'vars'   => array((string)$name, implode(', ', $taken)),
+    ));
 }
 
 /**
@@ -1836,9 +1919,11 @@ function pg_coll_rows_held_codes($data)
  * left out, so a selection holding a record and its rows counts each once.
  *
  * @param array $form_ids
+ * @param bool  $going    only the rows that go when these records are
+ *                        deleted: a row another record still lists stays
  * @return array|false list of ids, false when a read failed
  */
-function pg_coll_rows_held_ids($form_ids)
+function pg_coll_rows_held_ids($form_ids, $going = false)
 {
     $ids = array();
     foreach ((array)$form_ids as $id) {
@@ -1859,6 +1944,7 @@ function pg_coll_rows_held_ids($form_ids)
 
     $out = array();
     foreach (pg_coll_rows_held_codes($data) as $page_id => $codes) {
+        if ($going) $codes = array_diff($codes, pg_coll_rows_held_elsewhere($codes, $page_id, array_keys($ids)));
         foreach (array_chunk($codes, 500) as $chunk) {
             $quoted = array();
             foreach ($chunk as $code) $quoted[] = "'" . e($code) . "'";
@@ -2228,9 +2314,8 @@ function pg_coll_rows_revision_restore($form_id, $page_id, $values)
         foreach ($keep['rows'] as $row) $codes[] = (string)$row['reference_code'];
         $ops = pg_coll_rows_db_ops($item['spec'], $form_id, $item['field'], 0);
         if (!call_user_func($ops['set'], pg_coll_rows_value($codes))) continue;
-        foreach ($stored as $code) {
-            if (!in_array($code, $codes, true)) call_user_func($ops['delete'], $code);
-        }
+        $off = array_diff($stored, $codes);
+        foreach (array_diff($off, call_user_func($ops['held'], $off)) as $code) call_user_func($ops['delete'], $code);
     }
 }
 
