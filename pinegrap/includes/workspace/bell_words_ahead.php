@@ -52,8 +52,8 @@ function ws_bell_words_ahead($of)
 
     $plans = ws_rows_ahead_ids(array_column($of(array('plan_reminder')), 'plan_id'));
 
-    if ($plans && function_exists('ws_personal_plan_skips')) {
-        ws_rows_ahead_keep('plan_skips', $plans, ws_personal_plan_skips($plans), array());
+    if ($plans && function_exists('ws_personal_plan_skips_ahead')) {
+        ws_personal_plan_skips_ahead($plans);
     }
 
     return ws_bell_words_handed($of);

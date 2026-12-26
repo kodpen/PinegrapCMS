@@ -85,6 +85,8 @@ function workspace_mail_room_hidden_test_readers()
 		'includes/workspace/api_resources.php::ws_api_message_threads'     => array('id'),
 		'includes/workspace/api_threads.php::ws_api_threads_list'          => array('kinds'),
 		// The channel of a call that may ring, by the call's channel.
+		// Where a guest room's history starts, of the rooms the lines name.
+		'includes/workspace/bell_words_ahead.php::ws_bell_words_guests'     => array('id'),
 		'includes/workspace/calls.php::ws_call_rings_for'                  => array('id'),
 		'includes/workspace/calendar.php::ws_calendar'                     => array('hidden'),
 		'includes/workspace/channel_memory.php::ws_memory_sweep'           => array('id'),
