@@ -30,9 +30,11 @@
  * The Context row, the ring, the More menu and the commands typed with
  * "/" are pgAssistantContext's (pg_assistant_context.js); a command runs
  * through assistant_talk_command and its answer is a quiet line kept only
- * until the next load. After New conversation a mark row stands where the
- * conversation began, and the lines before it fold under "Previous
- * conversation · n lines", read when it is opened.
+ * until the next load. After New conversation the talk is empty again; the
+ * conversations before stand in the list pgAssistantConversations draws in
+ * the talk's place (pg_assistant_conversations.js). The server names the
+ * floor the talk begins after: another one than the drawn talk's says that
+ * a New conversation was pressed elsewhere, and the talk is read again.
  *
  * A line of the person or the assistant (not a quiet one) stands in a
  * .pg-assistant-line: a reply's box over it (the answered line's name and
@@ -288,6 +290,10 @@
         if (window.pgAssistantPlans) {
             pgAssistantPlans.detach(holder);
         }
+        // Nor its list of conversations.
+        if (window.pgAssistantConversations) {
+            pgAssistantConversations.detach(holder);
+        }
 
         // Nobody to ask: the sentence alone, no box.
         if (!assistant) {
@@ -347,13 +353,11 @@
         function viewLine() {
             return String((typeof opts.view === "function") ? (opts.view() || "") : (opts.view || ""));
         }
-        // The conversations before the last New conversation: their count
-        // and mark (the server's), their lines once the fold is opened.
-        var previous = data.previous || null;
-        var past = [];
-        var pastEarlier = false;
-        var pastOpen = false;
-        var pastRead = false;
+        // Where the conversation of now begins (the server's), and whether
+        // a new one began elsewhere while this talk was out of sight.
+        var floor = Number(data.floor) || 0;
+        var stale = false;
+        var conversations = null;
         // A command's answers: quiet lines after the line they followed,
         // kept until the next load.
         var notes = [];
@@ -828,12 +832,10 @@
                 if (!got) {
                     return;
                 }
-                [lines, past].forEach(function (list) {
-                    list.forEach(function (one) {
-                        if (one.id === item.id) {
-                            one.reactions = got.reactions || [];
-                        }
-                    });
+                lines.forEach(function (one) {
+                    if (one.id === item.id) {
+                        one.reactions = got.reactions || [];
+                    }
                 });
                 draw(true);
             });
@@ -1036,15 +1038,13 @@
                     box.error.hidden = false;
                     return;
                 }
-                [lines, past].forEach(function (list) {
-                    list.forEach(function (one) {
-                        if (one.id === item.id) {
-                            one.html = got.html;
-                            one.raw = got.raw || text;
-                            one.edited = !!got.edited;
-                            one.edited_time = got.edited_time || "";
-                        }
-                    });
+                lines.forEach(function (one) {
+                    if (one.id === item.id) {
+                        one.html = got.html;
+                        one.raw = got.raw || text;
+                        one.edited = !!got.edited;
+                        one.edited_time = got.edited_time || "";
+                    }
                 });
                 if (editing === box) {
                     editing = null;
@@ -1582,67 +1582,6 @@
             });
         }
 
-        // "Previous conversation · n lines", opened in place, and the mark
-        // row "New conversation · day and time".
-        function previousRows() {
-            if (previous.count > 0) {
-                var button = el("button", "pg-text-meta pg-assistant-place pg-assistant-fold");
-                var chevron = icon(pastOpen ? "bi-chevron-up" : "bi-chevron-down");
-                var what = el("span", "");
-                button.type = "button";
-                button.setAttribute("aria-expanded", pastOpen ? "true" : "false");
-                what.appendChild(icon("bi-clock-history"));
-                what.appendChild(document.createTextNode(" "));
-                what.appendChild(el("span", "pg-assistant-fold-place", words.previous));
-                what.appendChild(document.createTextNode(" · " + ((previous.count === 1) ? words.fold_one : String(words.fold || "").replace("{n}", previous.count))));
-                button.appendChild(what);
-                button.appendChild(chevron);
-                button.addEventListener("click", function () {
-                    pastOpen = !pastOpen;
-                    if (pastOpen && !pastRead) {
-                        readPast();
-                    }
-                    draw(true);
-                });
-                log.appendChild(button);
-
-                if (pastOpen) {
-                    var box = el("div", "pg-assistant-folded");
-                    if (pastEarlier) {
-                        var more = el("button", "pg-button pg-button-quiet pg-button-sm pg-assistant-earlier", words.earlier);
-                        more.type = "button";
-                        more.addEventListener("click", readPast);
-                        box.appendChild(more);
-                    }
-                    withoutAsked(past).forEach(function (item) {
-                        box.appendChild(lineRow(item));
-                    });
-                    log.appendChild(box);
-                }
-            }
-
-            var mark = el("div", "pg-text-meta pg-assistant-mark");
-            mark.setAttribute("role", "separator");
-            mark.appendChild(el("span", "", previous.label));
-            log.appendChild(mark);
-        }
-
-        // The lines of the previous conversations, newest first read, then
-        // those before the oldest read.
-        function readPast() {
-            pastRead = true;
-            send({action: "assistant_talk_open", assistant: assistant.key, past: 1, before_id: past.length ? past[0].id : 0}).done(function (answer) {
-                var got = (answer && answer.status === "success" && answer.data) ? answer.data : null;
-
-                if (got) {
-                    past = merge(got.lines || [], past);
-                    pastEarlier = !!got.earlier;
-                    draw(true);
-                    takeQuestions(got, true);
-                }
-            });
-        }
-
         // What the talk opens with when a screen sends the person here for
         // one thing (guide()): a sentence and examples of what to write.
         function guideRow() {
@@ -1694,7 +1633,7 @@
                 log.appendChild(more);
             }
 
-            if (!lines.length && !running && !failed) {
+            if (!lines.length && !busy() && !work.length && !failed) {
                 var empty = el("div", "pg-assistant-empty");
                 empty.appendChild(picture(assistant, "pg-assistant-face pg-assistant-face-lg"));
                 if (!guiding) {
@@ -1706,17 +1645,8 @@
 
             var day = "";
             var place = "";
-            var marked = false;
 
             rows(withoutAsked(lines), here).forEach(function (item) {
-                // The line that marks a New conversation is drawn as its
-                // row, with the conversations before it folded above.
-                if (previous && !item.fold && (item.id === previous.mark_id)) {
-                    marked = true;
-                    previousRows();
-                    noteRows(item.id);
-                    return;
-                }
                 if (item.day !== day) {
                     day = item.day;
                     place = "";
@@ -1738,9 +1668,6 @@
                 noteRows(item.id);
             });
 
-            if (previous && !marked && !earlier) {
-                previousRows();
-            }
             noteRows(-1);
 
             if (running) {
@@ -1949,6 +1876,33 @@
             pgAssistantPlans.attach({holder: holder, plans: data.plans, send: send});
         }
 
+        // The list of the conversations before, in the talk's place.
+        if (window.pgAssistantConversations) {
+            conversations = pgAssistantConversations.attach({
+                holder: holder,
+                before: talkBox.nextSibling,
+                assistant: assistant.key,
+                title: words.conversations,
+                field: closed ? null : field,
+                post: function (request) {
+                    return new Promise(function (resolve, reject) {
+                        send(request).done(function (answer) {
+                            if (answer && answer.status === "success" && answer.data) {
+                                resolve(answer.data);
+                            } else {
+                                reject((answer && answer.message) || words.failed);
+                            }
+                        }).fail(function () {
+                            reject("");
+                        });
+                    });
+                },
+                closed: function () {
+                    draw(false);
+                }
+            });
+        }
+
         // What the server is told of the screen with a command or a
         // reading: the record or the list the about line names.
         function screenRequest(request) {
@@ -1988,6 +1942,11 @@
             }
 
             context.problem("");
+            if ((parsed.name === "history") && conversations) {
+                clearSent(text);
+                conversations.open();
+                return;
+            }
             send(screenRequest({action: "assistant_talk_command", assistant: assistant.key, line: text})).done(function (answer) {
                 var got = (answer && answer.status === "success" && answer.data) ? answer.data : null;
 
@@ -2000,6 +1959,9 @@
                 context.set(got.context);
 
                 if (got.command === "clear") {
+                    if (got.made && tabs) {
+                        tabs.postMessage({began: assistant.key});
+                    }
                     reopen();
                     return;
                 }
@@ -2014,9 +1976,11 @@
             });
         }
 
-        // After New conversation: the talk read again, its mark row and
-        // the fold above it the server's; a request that ran was stopped.
+        // After New conversation, here or in another window: the talk read
+        // again. A request that ran was stopped, and nothing the box held
+        // points at a line of before; the words and the file in it stay.
         function reopen() {
+            stale = false;
             send({action: "assistant_talk_open", assistant: assistant.key}).done(function (answer) {
                 var got = (answer && answer.status === "success" && answer.data) ? answer.data : null;
 
@@ -2029,10 +1993,12 @@
                 running = !!got.running;
                 resting = !!got.resting;
                 held = got.held || "";
-                previous = got.previous || null;
-                past = [];
-                pastRead = false;
-                pastOpen = false;
+                floor = Number(got.floor) || 0;
+                work = got.work || [];
+                editing = null;
+                failed = false;
+                replyTo = null;
+                drawReply();
                 notes = [];
                 if (context) {
                     context.set(got.context);
@@ -2206,6 +2172,10 @@
                     return;
                 }
 
+                if (moved(got)) {
+                    return;
+                }
+
                 var fresh = (got.lines || []).filter(function (item) {
                     return !item.mine && (item.id > newest());
                 });
@@ -2281,6 +2251,9 @@
             send({action: "assistant_talk_sync", assistant: assistant.key, after_id: newest(), again: open.join(","), questions: stack ? stack.stamp() : ""}).done(function (answer) {
                 var got = (answer && answer.status === "success" && answer.data) ? answer.data : null;
 
+                if (got && moved(got)) {
+                    return;
+                }
                 // A line was sent, or a card decided, while this was read.
                 if (!got || busy() || (JSON.stringify(lines) !== before)) {
                     return;
@@ -2309,8 +2282,21 @@
             });
         }
 
-        // The tabs of one browser tell each other of a decision; a tab
-        // entered again looks for itself (another browser, a phone).
+        // An answer read from after another floor than the drawn talk's: a
+        // new conversation began elsewhere, and the talk is read again.
+        function moved(got) {
+            if ((got.floor === undefined) || (Number(got.floor) === floor)) {
+                return false;
+            }
+            running = false;
+            reopen();
+
+            return true;
+        }
+
+        // The tabs of one browser tell each other of a decision and of a New
+        // conversation; a tab entered again looks for itself (another
+        // browser, a phone).
         var tabs = (!opts.send && window.BroadcastChannel) ? new window.BroadcastChannel("pg_assistant_talk") : null;
 
         function tellTabs() {
@@ -2329,6 +2315,13 @@
                 if (event.data === assistant.key) {
                     refresh();
                 }
+                if (event.data && (event.data.began === assistant.key)) {
+                    // Out of sight nothing is asked: it is read when shown.
+                    stale = !live || document.hidden;
+                    if (!stale) {
+                        reopen();
+                    }
+                }
             };
         }
 
@@ -2338,7 +2331,12 @@
                 window.removeEventListener("focus", seenAgain);
                 return;
             }
-            if (!document.hidden) {
+            if (document.hidden) {
+                return;
+            }
+            if (stale && live) {
+                reopen();
+            } else {
                 refresh();
             }
         }
@@ -2633,7 +2631,9 @@
                 // Drawn while the column was shut, the about line measured
                 // nothing.
                 fold();
-                if (running) {
+                if (stale) {
+                    reopen();
+                } else if (running) {
                     read();
                 } else {
                     refresh();

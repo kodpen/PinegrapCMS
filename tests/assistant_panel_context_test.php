@@ -54,7 +54,7 @@ function test_assistant_panel_context_commands_parsed()
 	$names = array_map(function ($one) {
 		return $one['name'];
 	}, pg_assistant_panel_commands());
-	pg_assert_same(array('compact', 'clear', 'autocompact', 'context', 'usage'), $names, 'the list\'s order');
+	pg_assert_same(array('compact', 'clear', 'history', 'autocompact', 'context', 'usage'), $names, 'the list\'s order');
 }
 
 function test_assistant_panel_context_command_never_stored()
@@ -142,7 +142,7 @@ function test_assistant_panel_context_action_and_words()
 	pg_assert_contains("\$data['context'] = pg_assistant_panel_context(", pg_test_function_source('pg_assistant_talk_sync'));
 
 	$words = pg_assistant_panel_context_words();
-	foreach (array('context', 'conversation', 'screen', 'tools', 'compress', 'new', 'today', 'month', 'unknown', 'previous') as $key) {
+	foreach (array('context', 'conversation', 'screen', 'tools', 'compress', 'new', 'today', 'month', 'unknown', 'conversations') as $key) {
 		pg_assert_true(isset($words[$key]) && ($words[$key] !== ''), $key);
 	}
 

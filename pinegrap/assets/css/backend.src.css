@@ -6205,7 +6205,7 @@ body.toolbar {
    card, "Working…", a failed send) stands as far under the person's line
    as an answer does. The lines carry it themselves, for their bar; the
    headings and a quiet line under an answer keep their smaller margins. */
-.pg-assistant-log > :not(.pg-assistant-line, .pg-assistant-day, .pg-assistant-place, .pg-assistant-mark, .pg-assistant-folded, .pg-assistant-earlier, .pg-assistant-empty, .pg-assistant-quiet) {
+.pg-assistant-log > :not(.pg-assistant-line, .pg-assistant-day, .pg-assistant-place, .pg-assistant-folded, .pg-assistant-earlier, .pg-assistant-empty, .pg-assistant-quiet) {
   margin-top: var(--pg-assistant-gap);
 }
 /* The same turn goes on. */

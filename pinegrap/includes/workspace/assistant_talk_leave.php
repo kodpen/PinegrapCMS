@@ -839,7 +839,8 @@ function ws_talk_job_go_on_check($viewer, $talk, $request_id)
 {
     $row = ws_talk_leave_request($viewer, $talk, $request_id);
 
-    if (!$row) {
+    // A job of a conversation put away since is not carried into the new one.
+    if (!$row || ((int) $row['reply_message_id'] <= ws_channel_floor((int) $talk['id']))) {
         return 0;
     }
 

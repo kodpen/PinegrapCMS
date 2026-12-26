@@ -20,6 +20,8 @@ if (!defined('PG_TEST_RUNNER')) {
 
 require_once(__DIR__ . '/helpers/php_run.php');
 require_once(__DIR__ . '/helpers/source_reader.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/panel/actions.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/assistant_panel_context.php');
 
 /**
  * Runs $scenario in a process of its own. Person 5 has talks 7 (Pinegrap
@@ -269,7 +271,7 @@ PHP
 
 	$pages = $run['pages'];
 	pg_assert_same(range(40, 11), $pages[0][0], 'the pinned ones first');
-	pg_assert_same('pinned-11', $pages[0][1]);
+	pg_assert_same('pinned-11009', $pages[0][1], 'the group and the last line of the last one shown');
 	pg_assert_same(array_merge(range(10, 1), array(100), range(98, 80)), $pages[1][0], 'then the others, a continued one once');
 	pg_assert_same(range(79, 50), $pages[2][0], 'a row put away or deleted meanwhile moves none');
 	pg_assert_same(array(range(49, 41), ''), array_slice($pages[3], 0, 2));
@@ -315,7 +317,7 @@ $name = function ($body, $file = '') use ($pdo, $five) {
 	$pdo->exec("INSERT INTO ws_messages (id, channel_id, body) VALUES (34, 7, 'Later')");
 	return ws_conversation_name_now($five, array('id' => 7));
 };
-echo json_encode(array('plain' => $name("Hello\r\n\r\n<@user:6>,\tship <#order:12>"), 'long' => $name(str_repeat('ğü日🙂', 40)), 'full' => $name(str_repeat('ş', 80)), 'file' => $name('', 'Fatura.pdf'), 'none' => ws_conversation_name_now($five, array('id' => 8))));
+echo json_encode(array('plain' => $name("Hello\r\n\r\nyou,\tship it"), 'tagged' => $name('Ship <#order:12>'), 'long' => $name(str_repeat('ğü日🙂', 40)), 'full' => $name(str_repeat('ş', 80)), 'file' => $name('', 'Fatura.pdf'), 'none' => ws_conversation_name_now($five, array('id' => 8))));
 PHP
 	);
 
@@ -323,7 +325,8 @@ PHP
 		return;
 	}
 
-	pg_assert_same('Hello @Zoë, ship Order 1042', $run['plain']);
+	pg_assert_same('Hello you, ship it', $run['plain']);
+	pg_assert_same('', $run['tagged'], 'a line that names a record is kept without a name: each read says it as its reader sees it');
 	pg_assert_same(str_repeat('ğü日🙂', 19) . 'ğü日…', $run['long'], '80 characters, none cut in two');
 	pg_assert_same(str_repeat('ş', 80), $run['full']);
 	pg_assert_same('Fatura.pdf', $run['file']);
@@ -333,7 +336,7 @@ PHP
 function test_assistant_conversations_are_read_before_the_step_ran()
 {
 	$run = assistant_conversations_test_run(<<<'PHP'
-echo json_encode(array('list' => shown(ws_conversations($five)), 'next' => shown(ws_conversations($five, 'kept-3'))[1], 'parts' => spans(ws_conversation_parts($five, '2')), 'now' => spans(ws_conversation_parts($five, 'now-7'))));
+echo json_encode(array('list' => shown(ws_conversations($five)), 'next' => shown(ws_conversations($five, 'kept-30'))[1], 'parts' => spans(ws_conversation_parts($five, '2')), 'now' => spans(ws_conversation_parts($five, 'now-7'))));
 PHP
 	, false);
 
@@ -362,4 +365,268 @@ function test_assistant_conversations_step_adds_the_columns()
 	}
 
 	pg_assert_same(1, substr_count($source, "\tupgrade_2026_11_0_conversation_parts();"));
+}
+
+/**
+ * Runs $scenario in the world of assistant_conversations_test_run() with the
+ * talk's own view and the list's (assistant_conversations_view.php) loaded:
+ * a message is drawn as its words, a file's name is seen when its folder is
+ * a talk of the reader's own or the scenario opens it ($open_files).
+ *
+ * @param string $scenario echoes one JSON value
+ * @return mixed
+ */
+function assistant_conversations_test_view($scenario)
+{
+	return assistant_conversations_test_run(<<<'PHP'
+$open_files = array();
+$pdo->exec("ALTER TABLE ws_channels ADD COLUMN folder_id INT DEFAULT 0; UPDATE ws_channels SET folder_id = id * 10 WHERE kind = 'assistant';
+CREATE TABLE files (id INTEGER PRIMARY KEY, folder INT); INSERT INTO files VALUES (1, 70), (2, 170), (3, 5), (4, 6);");
+foreach (array('assistant_talk_view', 'assistant_conversations_view') as $file) {
+	eval(str_replace("require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assistant_conversations.php');", '', substr((string) file_get_contents($pg_dir . '/includes/workspace/' . $file . '.php'), 5)));
+}
+function ws_assistants() { return array('ai' => array('avatar' => 'ai.svg')); }
+function ws_agent_avatar_url($agent) { return 'any.svg'; }
+function ws_day_label($day, $year = false) { return $day; }
+function ws_people($ids) { return array(); }
+function pg_short_time_text($at, $parts) { return date(array('time' => 'H:i', 'day' => 'd.m', 'date' => 'd.m.Y')[$parts], $at); }
+function ws_message_payloads($viewer, $rows)
+{
+	return array_map(function ($row) use ($viewer) {
+		return array('id' => $row['id'], 'mine' => ($row['sender_kind'] === 'user') && ((int) $row['sender_id'] === $viewer['id']), 'kind' => ($row['sender_kind'] === 'system') ? 'system' : 'message',
+			'html' => h($row['body']), 'timestamp' => $row['created_at'], 'deleted' => (int) $row['deleted_at'] > 0, 'can_edit' => true, 'can_react' => true, 'raw' => $row['body']);
+	}, $rows);
+}
+function h($text) { return htmlspecialchars((string) $text, ENT_QUOTES, 'UTF-8'); }
+
+PHP
+		. $scenario);
+}
+
+function test_assistant_conversations_view_rows_stand_under_their_last_lines_day()
+{
+	$run = assistant_conversations_test_view(<<<'PHP'
+$now = mktime(12, 0, 0, 3, 10, 2027);
+$at = function ($days, $hour = 9) use ($now) { return strtotime('-' . $days . ' days', mktime($hour, 0, 0, 3, 10, 2027)); };
+$out = array('heads' => array_map(function ($days) use ($at, $now) { return ws_conversation_heading($at($days), $now); }, array(0, 1, 2, 6, 7, 9, 10, 70, 100)),
+	'days' => array_map(function ($days) use ($at, $now) { return ws_conversation_day($at($days), $now); }, array(0, 1, 100)));
+// Put away in the other order than their last lines were written.
+$pdo->exec("DELETE FROM ws_channel_eras; INSERT INTO ws_channel_eras (id, channel_id, title, first_message_id, last_message_id, ended_at) VALUES (1, 8, 'Later written', 11, 24, 500), (2, 7, 'Earlier written', 21, 23, 900), (3, 7, 'Its line is gone', 5, 6, 77);
+UPDATE ws_messages SET created_at = 4000 WHERE id = 24; UPDATE ws_messages SET created_at = 3000 WHERE id = 23; UPDATE ws_messages SET created_at = 8000 WHERE id = 62;");
+$list = ws_conversations($five);
+$out['rows'] = array_map(function ($row) { return array($row['title'], $row['at']); }, array_merge($list['now'], $list['rows']));
+echo json_encode($out);
+PHP
+	);
+
+	if ($run === null) {
+		return;
+	}
+
+	pg_assert_same(array('Today', 'Yesterday', 'Last 7 days', 'Last 7 days', 'March', 'March', 'February', 'December 2026', 'November 2026'), $run['heads']);
+	pg_assert_same(array('09:00', '09.03', '30.11.2026'), $run['days']);
+	pg_assert_same(array(array('What is new?', 8000), array('Later written', 4000), array('Earlier written', 3000), array('Its line is gone', 77)), $run['rows'], 'newest by the last line, whenever each was put away');
+}
+
+function test_assistant_conversations_view_a_page_of_the_list()
+{
+	$run = assistant_conversations_test_view(<<<'PHP'
+$pdo->exec("INSERT INTO ws_messages (id, channel_id, body) VALUES (63, 8, 'With Claude now')");
+$of = function ($request) use ($five) { return ws_conversations_answer($five, $request)['data']; };
+$ai = $of(array('assistant' => 'ai'));
+$claude = $of(array('assistant' => 'claude'));
+$bad = $of(array('assistant' => array('ai'), 'before' => array('x')));
+echo json_encode(array('ai' => array_map(function ($row) { return array($row['key'], !empty($row['own']), $row['now'], $row['heading'] === ''); }, $ai['rows']), 'claude' => array_column($claude['rows'], 'key'),
+	'first' => $ai['rows'][0], 'words' => isset($ai['words']['empty']), 'more' => array_keys($of(array('before' => 'kept-30'))), 'bad' => count($bad['rows'])));
+PHP
+	);
+
+	if ($run === null) {
+		return;
+	}
+
+	pg_assert_same(array(array('now-7', true, true, true), array('now-8', false, true, true), array('4', false, false, false), array('3', false, false, false), array('2', false, false, false)), $run['ai'], 'the talk behind the list first, with no heading');
+	pg_assert_same(array('now-8', 'now-7', '4', '3', '2'), $run['claude']);
+	pg_assert_same(array('What is new?', 'Pinegrap AI', 'ai.svg'), array($run['first']['title'], $run['first']['assistant'], $run['first']['avatar']));
+	pg_assert_contains('3 lines', $run['first']['meta']);
+	pg_assert_true($run['words'], 'the words come with the first page');
+	pg_assert_same(array('rows', 'next'), $run['more'], 'and only with it');
+	pg_assert_same(5, $run['bad']);
+}
+
+function test_assistant_conversations_view_one_is_read_over_its_parts()
+{
+	$run = assistant_conversations_test_view(<<<'PHP'
+$pdo->exec("INSERT INTO ws_messages (id, channel_id, sender_kind, sender_id, body) VALUES (2, 7, 'app', 1, 'Answer one'), (20, 8, 'system', 0, 'Stopped by five.'); UPDATE ws_messages SET sender_kind = 'system', body = 'New conversation' WHERE id = 11; INSERT INTO ws_messages (id, channel_id, body) VALUES (12, 8, 'Goes on')");
+$read = function ($viewer, $request) { return ws_conversation_answer($viewer, $request); };
+$two = $read($five, array('key' => '2'));
+$out = array('two' => array_column($two['data']['lines'], 'html'), 'ids' => array_column($two['data']['lines'], 'id'), 'keys' => array_keys($two['data']['lines'][0]), 'title' => $two['data']['conversation']['title'], 'three' => array_column($read($five, array('key' => '3'))['data']['lines'], 'id'),
+	'now' => array_column($read($five, array('key' => 'now-7'))['data']['lines'], 'html'));
+foreach (array(array('key' => '5'), array('key' => 'now-17'), array('key' => '99'), array('key' => array('2')), array()) as $request) { $out['refused'][] = $read($five, $request); }
+$out['six'] = $read($six, array('key' => '2'));
+$caller = array('id' => 1);
+$out['key'] = array($read($five, array('key' => '2')), ws_conversations_answer($five, array())['data']['rows'], ws_conversation_rename($five, array('key' => '2', 'title' => 'x')));
+$caller = null;
+// A long one, a page at a time.
+$pdo->exec('DELETE FROM ws_messages WHERE id > 200');
+for ($id = 1001; $id <= 1070; $id++) { $pdo->exec("INSERT INTO ws_messages (id, channel_id, body) VALUES ($id, 9, 'Line $id')"); }
+$pdo->exec("INSERT INTO ws_channel_eras (id, channel_id, title, first_message_id, last_message_id) VALUES (20, 9, 'Long', 1001, 1070)");
+$before = 0;
+do { $page = $read($five, array('key' => '20', 'before_id' => $before))['data']; $ids = array_column($page['lines'], 'id'); $out['pages'][] = array($ids[0], end($ids), $page['earlier']); $before = $ids[0]; } while ($page['earlier'] && (count($out['pages']) < 9));
+echo json_encode($out);
+PHP
+	);
+
+	if ($run === null) {
+		return;
+	}
+
+	pg_assert_same(array('One', 'Answer one', 'Goes on', 'Stopped by five.'), $run['two'], 'both parts, oldest first, without the line New conversation wrote');
+	pg_assert_same(array(1, 2, 12, 20), array_map('intval', $run['ids']));
+	pg_assert_same(array(), array_values(array_intersect(array('raw', 'can_edit', 'can_react', 'reactions', 'leave', 'go_on', 'bulk', 'canvas', 'fill', 'permission'), $run['keys'])), 'nothing that acts');
+	pg_assert_same(array(22, 23, 24, 25, 26, 27), array_map('intval', $run['three']));
+	pg_assert_same(array('What is new?', 'And more', 'Nothing'), $run['now'], 'the one of now of another talk is read too');
+
+	$gone = array('status' => 'error', 'message' => 'This conversation is not there any more.');
+	pg_assert_same(array_fill(0, 5, $gone), $run['refused'], 'another person\'s, one that is not there and no key: the same words');
+	pg_assert_same($gone, $run['six'], 'an administrator reads none of another person\'s');
+	pg_assert_same(array($gone, array(), $gone), $run['key'], 'nor does an application\'s key');
+	pg_assert_same(array(array(1041, 1070, true), array(1011, 1040, true), array(1001, 1010, false)), array_map(function ($page) { return array((int) $page[0], (int) $page[1], $page[2]); }, $run['pages']), 'no line twice, none left out');
+}
+
+function test_assistant_conversations_view_a_name_is_given_and_taken_back()
+{
+	$run = assistant_conversations_test_view(<<<'PHP'
+$name = function ($viewer, $key, $title) use ($pdo) { $answer = ws_conversation_rename($viewer, array('key' => $key, 'title' => $title)); return array($answer['status'], $answer['data']['conversation']['title'] ?? '', db_values('SELECT title FROM ws_channel_eras ORDER BY id')); };
+$out = array('html' => $name($five, '3', "  <b>Ayşe's</b>\n\tlist\x00 🙂 "), 'long' => $name($five, '3', str_repeat('ğ🙂', 60)), 'emptied' => $name($five, '3', " \n "), 'newest' => $name($five, '2', 'Both parts'), 'list' => $name($five, '4', array('x')));
+$before = db_values('SELECT title FROM ws_channel_eras ORDER BY id');
+foreach (array(array($six, '3'), array($five, '5'), array($five, 'now-7'), array($five, "3' OR 1=1"), array($five, '')) as $try) { $out['refused'][] = $name($try[0], $try[1], 'Taken')[0]; }
+$out['same'] = $before === db_values('SELECT title FROM ws_channel_eras ORDER BY id');
+echo json_encode($out);
+PHP
+	);
+
+	if ($run === null) {
+		return;
+	}
+
+	pg_assert_same("<b>Ayşe's</b> list 🙂", $run['html'][1], 'kept as written, on one line; the screen draws it as text');
+	pg_assert_same(str_repeat('ğ🙂', 40), $run['long'][1], '80 characters, none cut in two');
+	pg_assert_same('Ship Order 1042 for @Zoë', $run['emptied'][1], 'emptied: the first words again');
+	pg_assert_same('', $run['emptied'][2][2]);
+	pg_assert_same(array('The first', 'Both parts'), array_slice($run['newest'][2], 0, 2), 'the newest part carries the name');
+	pg_assert_same('', $run['list'][2][3], 'no text is no name');
+	pg_assert_same(array_fill(0, 5, 'error'), $run['refused'], 'another person\'s, one of now, no key');
+	pg_assert_true($run['same'], 'and nothing is written');
+}
+
+function test_assistant_conversations_view_a_line_shows_what_its_reader_may_see_today()
+{
+	$run = assistant_conversations_test_view(<<<'PHP'
+$seen = ws_conversation_files_seen($five, array(1, 2, 3, 3, 0));
+$file = function ($id) { return array('file_id' => $id, 'name' => 'file' . $id . '.png', 'url' => '/file' . $id . '.png', 'size' => '10 × 10', 'edit' => '/edit', 'send' => '/send'); };
+$card = array('id' => 'c1', 'action' => 'Change', 'kind' => 'Contact', 'record_html' => '<a href="#">Ayla &amp; Can</a>', 'status' => 'pending', 'can_apply' => true, 'rows' => array_fill(0, 9, array('label' => 'Name', 'from' => 'A', 'to' => 'B', 'html' => '')));
+$line = ws_conversation_line(array('id' => 1, 'mine' => false, 'quiet' => false, 'html' => 'x', 'raw' => 'x', 'go_on' => 5, 'leave' => array('state' => 'ask'), 'cards' => array($card, array('status' => 'applied', 'line' => 'Applied by five', 'name' => 'Two') + $card),
+	'pictures' => array($file(1), $file(2)), 'videos' => array($file(1)), 'documents' => array(array('title' => 'Plan', 'html' => '<p>P</p>', 'text' => 'P', 'post' => array(1)))), $seen);
+echo json_encode(array('seen' => array_keys($seen), 'line' => $line));
+PHP
+	);
+
+	if ($run === null) {
+		return;
+	}
+
+	pg_assert_same(array(1), $run['seen'], 'a file of the person\'s own talk; not another person\'s, nor one they may not open');
+	$line = $run['line'];
+	pg_assert_same(array(array('name' => 'file1.png', 'url' => '/file1.png', 'meta' => '10 × 10', 'picture' => true), array('name' => 'File', 'url' => '', 'meta' => '', 'picture' => false)), array_slice($line['files'], 0, 2), 'one lost since has no name and no address');
+	pg_assert_same(false, $line['files'][2]['picture'], 'a video is an address, no picture');
+	pg_assert_same(array('title' => 'Change · Contact: Ayla & Can', 'state' => 'Not applied'), array_slice($line['cards'][0], 0, 2));
+	pg_assert_same(6, count($line['cards'][0]['rows']));
+	pg_assert_same(array('Change · Contact: Two', 'Applied by five'), array($line['cards'][1]['title'], $line['cards'][1]['state']));
+	pg_assert_same(array(array('title' => 'Plan', 'html' => '<p>P</p>')), $line['documents']);
+	pg_assert_same(false, strpos(json_encode($line), 'can_apply') || strpos(json_encode($line), '\/edit') || isset($line['go_on']) || isset($line['leave']), 'nothing to press');
+}
+
+function test_assistant_conversations_view_a_new_one_starts_clean()
+{
+	$run = assistant_conversations_test_view(<<<'PHP'
+$rows = function ($channel) { return db_items('SELECT * FROM ws_messages WHERE channel_id = ' . $channel . ' ORDER BY id'); };
+$out = array('marks' => array_keys(ws_talk_marks($rows(7))));
+// New conversation pressed: its line is the first after the floor.
+$pdo->exec("UPDATE ws_channels SET era_floor = 62 WHERE id = 7; INSERT INTO ws_messages (id, channel_id, sender_kind, sender_id, body) VALUES (70, 7, 'system', 0, 'New conversation')");
+ws_channel_floor_forget();
+$since = function () { return array_values(array_filter(db_items('SELECT * FROM ws_messages WHERE channel_id = 7 AND id > 62 ORDER BY id'))); };
+$out['clean'] = ws_talk_view_lines($five, $since(), false);
+$pdo->exec("INSERT INTO ws_messages (id, channel_id, sender_kind, sender_id, body) VALUES (71, 7, 'user', 5, 'First words'), (72, 7, 'system', 0, 'Refused.')");
+$out['after'] = array_column(ws_talk_view_lines($five, $since(), false), 'html');
+// What the assistant is told of a line that answers one of before.
+$out['reply'] = array(ws_talk_reply_line($five, array('id' => 7), array('parent_id' => 60)), ws_talk_reply_line($five, array('id' => 7), array('parent_id' => 0)));
+echo json_encode($out);
+PHP
+	);
+
+	if ($run === null) {
+		return;
+	}
+
+	pg_assert_same(array(21), $run['marks'], 'the first line of a kept conversation, no other quiet line');
+	pg_assert_same(array(), $run['clean'], 'nothing is drawn after New conversation');
+	pg_assert_same(array('First words', 'Refused.'), $run['after'], 'a refusal of now stays');
+	pg_assert_same(array(null, null), $run['reply'], 'a line of the conversation before is told to nobody');
+
+	pg_assert_contains("ws_channel_floor((int) \$talk['id'])", pg_test_function_source('ws_talk_job_go_on_check'), 'a job of before is not carried on');
+
+	foreach (array('pg_assistant_talk_open', 'pg_assistant_talk_sync') as $function) {
+		pg_assert_contains("ws_channel_floor((int) \$talk['id'])", pg_test_function_source($function), $function . ' names where the conversation of now begins');
+	}
+}
+
+function test_assistant_conversations_view_is_no_road_of_the_api()
+{
+	// No route of the Site API, none of MCP and no Workspace action reads
+	// the list: only the three actions of a signed-in person's panel do.
+	$own = array('assistant_conversations.php', 'assistant_conversations_view.php');
+	$readers = array();
+
+	foreach ($own as $file) {
+		preg_match_all('/^function (ws_\w+)\(/m', (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/' . $file), $found);
+		$readers = array_merge($readers, $found[1]);
+	}
+
+	// What New conversation keeps a talk under reads that talk alone.
+	$readers = array_diff($readers, array('ws_conversation_name_now'));
+
+	foreach (array_merge(glob(PG_FUNCTIONS_DIR . '/includes/api/*.php'), glob(PG_FUNCTIONS_DIR . '/includes/api/*/*.php'), glob(PG_FUNCTIONS_DIR . '/includes/workspace/*.php')) as $file) {
+		if (in_array(basename($file), $own, true)) {
+			continue;
+		}
+
+		$found = preg_match_all('/\b(' . implode('|', $readers) . ')\b|assistant_conversations_view/', (string) file_get_contents($file));
+		pg_assert_same(0, $found, basename($file) . ' reads no conversation');
+	}
+
+	foreach (array('assistant_conversations' => false, 'assistant_conversation' => false, 'assistant_conversation_rename' => true) as $name => $write) {
+		$action = pg_panel_actions()[$name];
+		pg_assert_same(array('assistant.php', 'pg_panel_' . $name, true, true, $write), array($action['file'], $action['handler'], $action['exempt'], $action['token'], $action['write']), $name);
+	}
+}
+
+function test_assistant_conversations_script_heads_and_command()
+{
+	$script = 'var window = {}, document = {};' . (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/pg_assistant_conversations.js') . (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/pg_assistant_context.js')
+		. 'var P = window.pgAssistantConversations; function shown(rows, after) { return P.headed(rows, after).map(function (one) { return one.heading || one.row.key; }); }'
+		. 'console.log(JSON.stringify([shown([{key: "now-7", heading: ""}, {key: "3", heading: "Today"}, {key: "2", heading: "Today"}, {key: "1", heading: "May"}], ""), shown([{key: "0", heading: "May"}, {key: "9", heading: "April"}], "May"), window.pgAssistantContext.parse("/history"), window.pgAssistantContext.parse("/previous").name]));';
+	$out = array();
+	$status = 1;
+	$file = tempnam(sys_get_temp_dir(), 'pgconv');
+	file_put_contents($file, $script);
+	@exec('node ' . escapeshellarg($file) . ' 2>&1', $out, $status);
+	@unlink($file);
+
+	if ($status === 127) {
+		return;
+	}
+
+	pg_assert_same(array(array('now-7', 'Today', '3', '2', 'May', '1'), array('0', 'April', '9'), array('name' => 'history', 'value' => ''), 'unknown'), json_decode(implode("\n", $out), true), 'a heading once, also over two pages');
+	pg_assert_same('history', pg_assistant_panel_command('/history')['name'], 'the server reads the line the same way');
 }

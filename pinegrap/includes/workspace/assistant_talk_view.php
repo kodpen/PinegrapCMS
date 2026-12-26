@@ -208,9 +208,36 @@ function ws_talk_line_left_out($payload)
 }
 
 /**
+ * The lines "New conversation" itself wrote, among a talk's rows: the first
+ * of a kept conversation, and the first after the talk's floor.
+ *
+ * @param array[] $rows ws_messages rows (id, sender_kind)
+ * @return array id => true
+ */
+function ws_talk_marks($rows)
+{
+    $ids = array();
+
+    foreach ((array) $rows as $row) {
+        if ((string) ($row['sender_kind'] ?? '') === 'system') {
+            $ids[] = (int) $row['id'];
+        }
+    }
+
+    if (!$ids || !ws_eras_ready()) {
+        return array();
+    }
+
+    return array_fill_keys(array_map('intval', (array) db_values("SELECT m.id FROM ws_messages m
+        INNER JOIN ws_channels c ON c.id = m.channel_id
+        WHERE m.id IN (" . implode(',', $ids) . ") AND (EXISTS (SELECT 1 FROM ws_channel_eras e WHERE e.channel_id = m.channel_id AND e.first_message_id = m.id)
+            OR (c.era_floor > 0 AND m.id = (SELECT MIN(n.id) FROM ws_messages n WHERE n.channel_id = m.channel_id AND n.id > c.era_floor)))")), true);
+}
+
+/**
  * The lines of a talk for its person, oldest first: deleted ones, lines
- * with neither words nor a file and a card decision's line
- * (ws_talk_line_left_out()) left out. A place's words are read once for each place;
+ * with neither words nor a file, a card decision's line
+ * (ws_talk_line_left_out()) and "New conversation"'s own left out. A place's words are read once for each place;
  * an answer also carries steps, cards and links (ws_talk_extras()).
  *
  * @param array   $viewer ws_viewer()
@@ -220,7 +247,10 @@ function ws_talk_line_left_out($payload)
  */
 function ws_talk_view_lines($viewer, $rows, $extras = true)
 {
-    $rows = (array) $rows;
+    $marks = ws_talk_marks($rows);
+    $rows = array_values(array_filter((array) $rows, function ($row) use ($marks) {
+        return !isset($marks[(int) $row['id']]);
+    }));
     $tags = array();
     $places = array();
     $now = time();
@@ -349,72 +379,6 @@ function ws_talk_page($viewer, $channel, $before_id = 0, $extras = true)
 function ws_talk_since($viewer, $channel, $after_id)
 {
     return ws_talk_view_lines($viewer, ws_messages_since((int) $channel['id'], (int) $after_id));
-}
-
-/**
- * The conversations of a talk before its last New conversation: how many
- * lines they hold, and the line that marks the new one with its time. Null
- * before any New conversation. The lines stay for their person; the
- * assistant is told none of them.
- *
- * @param array $viewer  ws_viewer()
- * @param array $channel the talk
- * @return array|null count, mark_id, at
- */
-function ws_talk_previous($viewer, $channel)
-{
-    $channel_id = (int) $channel['id'];
-    $floor = ws_channel_floor($channel_id);
-
-    if ($floor <= 0) {
-        return null;
-    }
-
-    // Every line drawn, a refusal under the person's words included, but
-    // the marks of the New conversations before the last: one after each
-    // version but the first.
-    $versions = (int) db_value("SELECT COUNT(*) FROM ws_channel_eras WHERE channel_id = '" . $channel_id . "'");
-    $count = max(0, (int) db_value("SELECT COUNT(*) FROM ws_messages
-        WHERE channel_id = '" . $channel_id . "' AND id <= '" . $floor . "' AND deleted_at = 0") - max(0, $versions - 1));
-    $mark = db_item("SELECT id, created_at FROM ws_messages
-        WHERE channel_id = '" . $channel_id . "' AND id > '" . $floor . "' AND sender_kind = 'system'
-        ORDER BY id ASC LIMIT 1");
-
-    return array(
-        'count'   => $count,
-        'mark_id' => is_array($mark) ? (int) $mark['id'] : 0,
-        'at'      => is_array($mark) ? (int) $mark['created_at'] : 0,
-    );
-}
-
-/**
- * A page of a talk's previous conversations (before its last New
- * conversation): the newest of them, or those before a line, and whether
- * earlier ones are left.
- *
- * @param array $viewer    ws_viewer()
- * @param array $channel   the talk
- * @param int   $before_id 0 for the newest
- * @return array lines, earlier
- */
-function ws_talk_past_page($viewer, $channel, $before_id = 0)
-{
-    $channel_id = (int) $channel['id'];
-    $floor = ws_channel_floor($channel_id);
-
-    if ($floor <= 0) {
-        return array('lines' => array(), 'earlier' => false);
-    }
-
-    return ws_talk_read_back(function ($before) use ($channel_id, $floor) {
-        return array_reverse((array) db_items("SELECT * FROM ws_messages
-            WHERE channel_id = '" . $channel_id . "' AND id <= '" . $floor . "'"
-            . (($before > 0) ? " AND id < '" . (int) $before . "'" : '') . "
-            ORDER BY id DESC
-            LIMIT " . (WS_TALK_LINES + 1)));
-    }, function ($rows) use ($viewer) {
-        return ws_talk_view_lines($viewer, $rows);
-    }, $before_id);
 }
 
 /**

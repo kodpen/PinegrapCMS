@@ -581,14 +581,11 @@ function pg_assistant_panel_pick($assistants, $asked)
  * when "Show earlier" is pressed (before_id): the assistants, the newest
  * lines of the person's talk (none before its first line: nothing is made
  * until then), whether a request of it is open, the about line and the
- * words.
+ * words. floor is the talk's last New conversation: an answer with another
+ * one than the screen drew says that a new one began in another window.
  *
  * @param array $user    validate_user()
- * With past, the lines of the conversations before the last New
- * conversation (the fold above its mark row), before_id paging them.
- *
- * @param array $user    validate_user()
- * @param array $request kind, id, view (the screen's source), assistant, before_id, past
+ * @param array $request kind, id, view (the screen's source), assistant, before_id
  * @return array a respond() answer
  */
 function pg_assistant_talk_open($user, $request)
@@ -618,12 +615,6 @@ function pg_assistant_talk_open($user, $request)
 
     $talk = ws_talk_find($viewer, $key);
 
-    if (!empty($request['past'])) {
-        $past = $talk ? ws_talk_past_page($viewer, $talk, max(0, (int) ($request['before_id'] ?? 0))) : array('lines' => array(), 'earlier' => false);
-
-        return array('status' => 'success', 'data' => pg_assistant_talk_questions_kit(array('assistant' => $key, 'lines' => $past['lines'], 'earlier' => $past['earlier'])));
-    }
-
     if ($closed !== '') {
         // Drawn in the writing box's place.
         $data['closed'] = $closed;
@@ -635,6 +626,7 @@ function pg_assistant_talk_open($user, $request)
     $data['assistant'] = $key;
     $data['lines'] = $page['lines'];
     $data['earlier'] = $page['earlier'];
+    $data['floor'] = $talk ? ws_channel_floor((int) $talk['id']) : 0;
     $open = $talk ? ws_talk_open_requests($viewer, $talk) : array();
     // A piece waiting to be drawn keeps the talk read (assistant_talk_pieces.php).
     $pieces = $talk ? ws_talk_pieces_sync((int) $viewer['id'], (int) $talk['id'], null) : array('waiting' => false, 'rows' => array());
@@ -690,7 +682,6 @@ function pg_assistant_talk_open($user, $request)
         }
 
         $data['commands'] = pg_assistant_panel_commands();
-        $data['previous'] = $talk ? pg_assistant_panel_previous($viewer, $talk) : null;
         $data['context'] = pg_assistant_panel_context($talk, $viewer, $key, pg_assistant_panel_screen_tokens($about, (string) ($request['view'] ?? '')) + ws_talk_screen_view_tokens($request));
     }
 
@@ -981,7 +972,7 @@ function pg_assistant_talk_again($given)
  * @param array $request assistant, after_id, kind, id, view; drawing (the
  *                       piece this tab draws: piece, done, failed); look
  *                       (the screen's text, answering a look)
- * @return array a respond() answer: lines, running, work, held, pieces; again (the lines its again names, read once more)
+ * @return array a respond() answer: lines, floor, running, work, held, pieces; again (the lines its again names, read once more)
  *               (those this tab may take), context (once ended), look (a
  *               look waits for the screen's text)
  */
@@ -1015,6 +1006,7 @@ function pg_assistant_talk_sync($user, $request)
     $pieces = ws_talk_pieces_sync((int) $viewer['id'], (int) $talk['id'], $request['drawing'] ?? null);
     $data = array(
         'lines'   => $lines,
+        'floor'   => ws_channel_floor((int) $talk['id']),
         'running' => (count($open) > 0) || $pieces['waiting'] || (count($lines) < count($read)),
         // Nothing but its pieces keeps the talk read: a new line may be asked.
         'resting' => (count($open) === 0) && $pieces['waiting'] && (count($lines) >= count($read)),

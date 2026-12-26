@@ -177,25 +177,20 @@ function pg_design_ai_tab_answer($row, $text)
 /**
  * The talk's lines as the tab draws them, oldest first. A line of anybody
  * but the talk's person or an assistant is left out. A line asked on the
- * tab's page since the last New conversation is "here": the person's line
- * of a request is drawn as its card (request), and the answer that card
- * shows is left out. A system line just after a New conversation is the
- * mark. Pure.
+ * tab's page is "here": the person's line of a request is drawn as its card
+ * (request), and the answer that card shows is left out. Pure.
  *
  * @param array[] $rows      oldest first: id, sender_kind, sender_id, text, asked_place, label, created_at, cards
  * @param int     $person_id the talk's person
  * @param string  $here      pg_design_ai_tab_place() of the tab's page
- * @param int     $floor     the talk's last New conversation (ws_channel_floor())
  * @param array   $requests  question message id => request id, design requests only
  * @param int[]   $merged    answer ids a card of the page shows
- * @param int[]   $marks     system line ids that start a conversation
- * @return array[] id, from (me | ai | note), text, at, place, label, here, past, request, mark, cards, pieces
+ * @return array[] id, from (me | ai | note), text, at, place, label, here, request, cards, pieces
  */
-function pg_design_ai_tab_lines($rows, $person_id, $here, $floor, $requests, $merged, $marks)
+function pg_design_ai_tab_lines($rows, $person_id, $here, $requests, $merged)
 {
     $out = array();
     $merged = array_flip(array_map('intval', (array) $merged));
-    $marks = array_flip(array_map('intval', (array) $marks));
 
     foreach ((array) $rows as $row) {
         $id = (int) $row['id'];
@@ -206,8 +201,7 @@ function pg_design_ai_tab_lines($rows, $person_id, $here, $floor, $requests, $me
         }
 
         $place = (string) ($row['asked_place'] ?? '');
-        $past = ($id <= (int) $floor);
-        $at_here = !$past && ($place !== '') && ($place === (string) $here);
+        $at_here = ($place !== '') && ($place === (string) $here);
         $request = ($at_here && ($kind === 'user')) ? (int) ($requests[$id] ?? 0) : 0;
 
         if ($at_here && ($kind === 'app') && isset($merged[$id])) {
@@ -222,32 +216,13 @@ function pg_design_ai_tab_lines($rows, $person_id, $here, $floor, $requests, $me
             'place'   => $place,
             'label'   => (string) ($row['label'] ?? ''),
             'here'    => $at_here,
-            'past'    => $past,
             'request' => $request,
-            'mark'    => ($kind === 'system') && isset($marks[$id]),
             'cards'   => array_values((array) ($row['cards'] ?? array())),
             'pieces'  => (string) ($row['pieces'] ?? ''),
         );
     }
 
     return $out;
-}
-
-/**
- * The system lines of a talk that start a conversation: the first line
- * after each kept version's last.
- *
- * @param int $channel_id
- * @return int[]
- */
-function pg_design_ai_tab_marks($channel_id)
-{
-    if (!ws_eras_ready()) {
-        return array();
-    }
-
-    return array_map('intval', (array) db_values("SELECT (SELECT MIN(m.id) FROM ws_messages m WHERE m.channel_id = e.channel_id AND m.id > e.last_message_id)
-        FROM ws_channel_eras e WHERE e.channel_id = '" . (int) $channel_id . "'"));
 }
 
 /**
@@ -443,30 +418,30 @@ function pg_design_ai_tab_pieces_text($counts)
 
 /**
  * One page of the talk for the tab, newest lines first read: the lines
- * since the last New conversation (or, with $past, the ones before it),
- * before line `$before` (0: the newest), the cards of those asked on the
- * page, and whether earlier ones are left.
+ * since the last New conversation, before line `$before` (0: the newest),
+ * the cards of those asked on the page, and whether earlier ones are left.
  *
  * @param array $viewer  ws_viewer()
  * @param array $talk    pg_design_ai_tab_talk()
  * @param int   $page_id
  * @param int   $before
- * @param bool  $past
  * @return array lines (oldest first), requests (newest first, pg_design_ai_request_present()), more
  */
-function pg_design_ai_tab_page($viewer, $talk, $page_id, $before = 0, $past = false)
+function pg_design_ai_tab_page($viewer, $talk, $page_id, $before = 0)
 {
     $channel_id = (int) $talk['id'];
     $floor = ws_channel_floor($channel_id);
     $rows = (array) db_items("SELECT id, sender_kind, sender_id, body, file_name, parent_id, asked_place, created_at FROM ws_messages
-        WHERE channel_id = '" . $channel_id . "' AND deleted_at = 0 AND id " . ($past ? '<=' : '>') . " '" . $floor . "'"
+        WHERE channel_id = '" . $channel_id . "' AND deleted_at = 0 AND id > '" . $floor . "'"
         . (((int) $before > 0) ? " AND id < '" . (int) $before . "'" : '') . "
         ORDER BY id DESC LIMIT " . (PG_DESIGN_AI_TAB_LINES + 1));
     $more = (count($rows) > PG_DESIGN_AI_TAB_LINES);
     // A canvas or a live page an answer made has a line of its own, which no
-    // view of the talk draws: its card stands under the answer.
-    $rows = array_values(array_filter(array_reverse(array_slice($rows, 0, PG_DESIGN_AI_TAB_LINES)), function ($row) {
-        return !ws_talk_design_line(array('parent_id' => (int) $row['parent_id'], 'sender_kind' => (string) $row['sender_kind'], 'file' => array('name' => (string) $row['file_name'])));
+    // view of the talk draws: its card stands under the answer. Nor is the
+    // line New conversation wrote.
+    $marks = ws_talk_marks($rows);
+    $rows = array_values(array_filter(array_reverse(array_slice($rows, 0, PG_DESIGN_AI_TAB_LINES)), function ($row) use ($marks) {
+        return !isset($marks[(int) $row['id']]) && !ws_talk_design_line(array('parent_id' => (int) $row['parent_id'], 'sender_kind' => (string) $row['sender_kind'], 'file' => array('name' => (string) $row['file_name'])));
     }));
 
     $questions = array();
@@ -529,7 +504,7 @@ function pg_design_ai_tab_page($viewer, $talk, $page_id, $before = 0, $past = fa
         // A card of the page shows its answer and its proposals itself.
         $request = $present[(int) $row['id']] ?? null;
 
-        if ($request && !$past && ($tag === $here)) {
+        if ($request && ($tag === $here)) {
             $merged[] = (int) $request['reply_message_id'];
             $requests[] = pg_design_ai_request_present($request, (int) $viewer['id'], $extras[(int) $request['reply_message_id']] ?? array());
         }
@@ -541,7 +516,7 @@ function pg_design_ai_tab_page($viewer, $talk, $page_id, $before = 0, $past = fa
 
     unset($row);
 
-    $lines = pg_design_ai_tab_lines($rows, (int) $talk['created_by'], $here, $floor, $by_question, $merged, pg_design_ai_tab_marks($channel_id));
+    $lines = pg_design_ai_tab_lines($rows, (int) $talk['created_by'], $here, $by_question, $merged);
 
     // The permission an answer's application lacked
     // (assistant_permission_card.php).
@@ -562,8 +537,8 @@ function pg_design_ai_tab_page($viewer, $talk, $page_id, $before = 0, $past = fa
 
 /**
  * What the tab knows of the talk beside its lines: its assistant, the
- * page's place and its words, the lines of the conversations before the
- * last New conversation, and the Context of the conversation
+ * page's place and its words, its last New conversation (floor), and the
+ * Context of the conversation
  * (ws_talk_context(), without the talk's own tools) with the assistant's window.
  *
  * @param array      $viewer
@@ -583,8 +558,6 @@ function pg_design_ai_tab_head($viewer, $talk, $agent, $page_id)
         'here'       => $here,
         'here_label' => (is_array($viewer) && function_exists('ws_talk_place_label')) ? ws_talk_place_label($here, $viewer) : '',
         'floor'      => $floor,
-        'previous'   => ($floor > 0) ? (int) db_value("SELECT COUNT(*) FROM ws_messages
-            WHERE channel_id = '" . (int) $talk['id'] . "' AND id <= '" . $floor . "' AND deleted_at = 0 AND sender_kind <> 'system'") : 0,
         'window'     => function_exists('ws_talk_window') ? ws_talk_window($agent) : 0,
         'context'    => $talk ? ws_talk_context($talk, $viewer, 0, false) : null,
     );
@@ -600,17 +573,16 @@ function pg_design_ai_tab_head($viewer, $talk, $agent, $page_id)
  * @param string $agent   pg_design_ai_tab_agent()
  * @param int    $page_id
  * @param int    $before
- * @param bool   $past
  * @param bool   $lines   false: the head alone
  * @return array talk (the newest only), lines, requests, more
  */
-function pg_design_ai_tab_state($user, $agent, $page_id, $before = 0, $past = false, $lines = true)
+function pg_design_ai_tab_state($user, $agent, $page_id, $before = 0, $lines = true)
 {
     $viewer = pg_design_ai_tab_viewer($user);
     $talk = ($agent !== '') ? pg_design_ai_tab_talk($viewer, $agent) : null;
-    $page = ($talk && $lines) ? pg_design_ai_tab_page($viewer, $talk, $page_id, $before, $past) : array('lines' => array(), 'requests' => array(), 'more' => false);
+    $page = ($talk && $lines) ? pg_design_ai_tab_page($viewer, $talk, $page_id, $before) : array('lines' => array(), 'requests' => array(), 'more' => false);
 
-    return ((((int) $before === 0) && !$past) ? array('talk' => pg_design_ai_tab_head($viewer, $talk, $agent, $page_id)) : array()) + $page;
+    return (((int) $before === 0) ? array('talk' => pg_design_ai_tab_head($viewer, $talk, $agent, $page_id)) : array()) + $page;
 }
 
 /**

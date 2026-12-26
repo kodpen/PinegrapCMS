@@ -847,8 +847,8 @@ function ws_talk_reply_told($line)
 
 /**
  * The line of the same talk a message replies to, read for what the
- * assistant is told: any line, before the last New conversation too. Null
- * when the message replies to none, or to a line of another channel.
+ * assistant is told: any line since the last New conversation. Null when
+ * the message replies to none, to one before it, or to another channel's.
  *
  * @param array $asker   ws_ai_viewer()
  * @param array $channel the talk
@@ -864,7 +864,7 @@ function ws_talk_reply_line($asker, $channel, $message)
     }
 
     $row = db_item("SELECT id, sender_kind, body, file_name, asked_place, created_at, deleted_at FROM ws_messages
-        WHERE id = '" . $parent_id . "' AND channel_id = '" . (int) $channel['id'] . "'");
+        WHERE id = '" . $parent_id . "' AND channel_id = '" . (int) $channel['id'] . "' AND id > '" . ws_channel_floor((int) $channel['id']) . "'");
 
     if (!is_array($row)) {
         return null;
