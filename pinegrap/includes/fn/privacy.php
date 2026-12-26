@@ -2499,7 +2499,7 @@ function _pg_privacy_erase_document_mail_rows(array $scope)
     $accounts = _pg_privacy_export_in('account_id', $scope['account_ids']);
     $own = array();
 
-    foreach (array('invoice' => 'erp_invoices', 'quote' => 'erp_quotes') as $type => $table) {
+    foreach (array('invoice' => 'erp_invoices', 'quote' => 'erp_quotes', 'receipt' => 'erp_cash_transactions') as $type => $table) {
         if (($accounts !== '') && pg_schema_has($table, 'account_id')) {
             $own[] = "((doc_type = '" . $type . "') AND (doc_id IN (SELECT id FROM " . $table . " WHERE " . $accounts . ")))";
         }

@@ -117,6 +117,8 @@ function ws_step_row_kinds() { return array(); }
 function ws_flow_starts_on_join($graph) { return false; }
 function ws_flow_failure_data() { return array(); }
 function ws_step_check($owner, $kind, $config) { return array('ok' => true, 'error' => '', 'action' => array('type' => $kind) + (array) $config); }
+function ws_flow_run_by_agent() { return false; }
+function ws_step_person_check($check) { return $check; }
 function ws_approval($id) { global $approvals; return $approvals[(int) $id] ?? null; }
 function ws_scheduled_do($owner, $row, $action, $context = array()) {
 	global $pdo, $approvals, $fails;

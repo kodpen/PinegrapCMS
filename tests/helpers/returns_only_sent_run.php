@@ -53,7 +53,7 @@ function lang($text)
 }
 
 function mysqli_insert_id($con) { return (int) $con->lastInsertId(); }
-function pg_schema_has($table, $column = '') { return !in_array($column, array('gives_tickets', 'fit_quantity'), true); }
+function pg_schema_has($table, $column = '') { return ($table !== 'order_withdrawals') && !in_array($column, array('gives_tickets', 'fit_quantity'), true); }
 function pg_event_tickets_ready() { return false; }
 function pg_order_item_preorder_ready() { return false; }
 function pg_order_item_active_sql() { return ' AND (order_items.saved_for_later = 0)'; }
