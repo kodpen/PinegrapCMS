@@ -175,6 +175,13 @@ function erp_api_profit_report_present($report, $limit)
             'net' => api_money($report['orders']['net']),
             'before_books_count' => erp_orders_kept_out_period('before', (string) $report['from'], (string) $report['to'])['count'],
         ),
+        // Paid on the customer's behalf: in none of the figures above.
+        'on_behalf' => array(
+            'count' => (int) $report['on_behalf']['count'],
+            'invoiced' => api_money($report['on_behalf']['invoiced']),
+            'paid_on' => api_money($report['on_behalf']['paid']),
+            'still_to_pay_on' => api_money($report['on_behalf']['left']),
+        ),
     );
 }
 
@@ -240,6 +247,12 @@ function erp_api_profit_report_schema()
             'count' => 'integer',
             'net' => 'integer',
             'before_books_count' => 'integer',
+        ),
+        'on_behalf' => array(
+            'count' => 'integer',
+            'invoiced' => 'integer',
+            'paid_on' => 'integer',
+            'still_to_pay_on' => 'integer',
         ),
     );
 }

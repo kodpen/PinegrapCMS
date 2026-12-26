@@ -88,7 +88,7 @@ function pg_maintenance_scan_fix_map()
     foreach (array(
         'Encryption Key', 'Directory File Integrity', 'SSL Status', 'Certificate Chain', 'Post-Quantum Key Exchange', 'CA Store', 'Password Hint', 'CAPTCHA Protection',
         'Strong Password', 'Web Application Firewall', 'Unknown Bot Filtering', 'Unlisted Proxy', 'IndexNow', 'Late Notices',
-        'Tax Zone', 'Marketplace Prices', 'Return Period',
+        'Tax Zone', 'Marketplace Prices', 'Return Period', 'Withdrawal Online',
         'PHP Version', 'PHP Security Fixes', 'Storage Engine', 'Database Answer Time', 'Visitor Summary',
         'PHP Extensions', 'PHP Directives', 'PHP Memory', 'CORS Preflight', 'WebP At Own Address', 'Canvas Drawing',
         'Last Backup', 'Software Update', 'Scheduled Tasks', 'Webhooks', 'Operations Alerts',
@@ -919,6 +919,18 @@ function pg_maintenance_scan_told_after($told, $finished, $scheduled, $new, $sen
 }
 
 // ── Disk and database ──
+
+/**
+ * Whether something runs the scan's job, so a chosen schedule is kept. A job
+ * switched off that ran a moment ago counts as run (pg_cron_job_standing()).
+ *
+ * @param array $standing pg_cron_job_standing_now('maintenance_scan_job')
+ * @return bool
+ */
+function pg_maintenance_scan_kept_by(array $standing)
+{
+    return ($standing['state'] === 'ok') || ($standing['state'] === 'aside');
+}
 
 /**
  * The stored state.

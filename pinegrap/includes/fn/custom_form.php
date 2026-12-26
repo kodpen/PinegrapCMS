@@ -5556,6 +5556,36 @@ function _pg_cf_node_record($node)
 }
 
 /**
+ * The fields standing under a fieldset's own legend: name key => number of
+ * its visible controls, in document order; a fieldset inside it has its own. The
+ * first is the question the legend names. Twin of `guest` in _cfControls()
+ * (style_designer.src.js). Pure.
+ */
+function _pg_cf_legend_names($fieldset)
+{
+    $names = array();
+    $walk  = function ($n) use (&$walk, &$names) {
+        foreach ((is_array($n) && !empty($n['children']) && is_array($n['children'])) ? $n['children'] : array() as $c) {
+            $tag = (is_array($c) && isset($c['type']) && $c['type'] === 'semantic' && isset($c['props']['tag']))
+                ? strtolower((string)$c['props']['tag']) : '';
+            if ($tag === 'fieldset') continue;
+            if (in_array($tag, array('input', 'select', 'textarea'), true) && !pg_cf_other_is_text($c)) {
+                $a    = _pg_cf_node_attrs($c);
+                $type = ($tag === 'input' && isset($a['type'])) ? strtolower((string)$a['type']) : '';
+                $name = pg_cf_clean_field_name(isset($a['name']) ? $a['name'] : '');
+                if ($name !== '' && !in_array($type, array('submit', 'reset', 'button', 'image', 'hidden'), true)) {
+                    $key = mb_strtolower($name, 'UTF-8');
+                    $names[$key] = isset($names[$key]) ? $names[$key] + 1 : 1;
+                }
+            }
+            $walk($c);
+        }
+    };
+    $walk($fieldset);
+    return $names;
+}
+
+/**
  * Every field a widget tree defines, keyed by lower-cased name, in document
  * order, with everything the writer needs.
  *
@@ -5621,7 +5651,8 @@ function _pg_cf_controls($widget_tree, $page_id = 0)
     // outermost first. Only the first container holding step breaks is
     // stepped, as pg_cf_apply_steps() draws it.
     $stepped = false;
-    $walk = function ($n, $legend, $with) use (&$walk, &$out, &$roles_taken, &$stepped, &$others, &$not_a_day, $labels, $by_input, $skip, $tag_of, $page_id) {
+    // $names: the fields the legend stands over (_pg_cf_legend_names()).
+    $walk = function ($n, $legend, $with, $names) use (&$walk, &$out, &$roles_taken, &$stepped, &$others, &$not_a_day, $labels, $by_input, $skip, $tag_of, $page_id) {
         if (!is_array($n)) return;
         $tag = $tag_of($n);
 
@@ -5633,6 +5664,7 @@ function _pg_cf_controls($widget_tree, $page_id = 0)
             foreach ((array)(isset($n['children']) ? $n['children'] : array()) as $c) {
                 if ($tag_of($c) === 'legend') { $legend = _pg_cf_node_text($c); break; }
             }
+            $names = ($legend !== '') ? _pg_cf_legend_names($n) : array();
         }
 
         // The text box beside an "Other" option is part of its group,
@@ -5652,7 +5684,11 @@ function _pg_cf_controls($widget_tree, $page_id = 0)
                     // A table question's row is "Table · Row" (pg_cf_table_row_label()).
                     $label = pg_cf_table_row_label($legend, $cf['rules']);
                     if ($label === '') {
-                        if ($legend !== '')                         $label = $legend;
+                        // The legend names the fieldset's first question: a
+                        // lone box beside it is a field with a label of its own.
+                        $own = $legend !== '' && isset($names[$key]) && $names[$key] === 1 && (string)key($names) !== $key
+                            && ($cf['label'] !== '' || ($id !== '' && isset($labels[$id]) && $labels[$id] !== ''));
+                        if ($legend !== '' && !$own)                $label = $legend;
                         elseif ($cf['label'] !== '')                $label = $cf['label'];
                         elseif ($id !== '' && isset($labels[$id]))  $label = $labels[$id];
                     }
@@ -5786,11 +5822,11 @@ function _pg_cf_controls($widget_tree, $page_id = 0)
                     $step_rule = pg_cf_node_group_rule($c);
                     continue;
                 }
-                $walk($c, $legend, ($step_rule !== null) ? array_merge($with, array($step_rule)) : $with);
+                $walk($c, $legend, ($step_rule !== null) ? array_merge($with, array($step_rule)) : $with, $names);
             }
         }
     };
-    $walk($widget_tree, '', array());
+    $walk($widget_tree, '', array(), array());
     foreach ($others as $key => $other_label) {
         $out[$key]['rules'] = pg_cf_rules_clean(array_merge($out[$key]['rules'], array('other' => array('label' => $other_label))), $out[$key]['type']);
     }

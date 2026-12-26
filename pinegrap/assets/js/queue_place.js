@@ -6,7 +6,7 @@
  * desk drawer from a desk row's Edit (and empties it again for Add desk), adds and
  * removes the Set-up rows (services, days off, priority groups) from their
  * <template>s, gives a new service the first free letter and switches the
- * notice texts' tabs. Nothing is saved here: the forms post it all.
+ * notice texts' tabs, and opens the Set-up row the address names. Nothing is saved here: the forms post it all.
  *
  * Loaded with a plain <script src> by the screens; no .min twin.
  *
@@ -30,6 +30,18 @@
         drawer.classList.toggle('drawer-end', !phone.matches);
         drawer.classList.toggle('drawer-bottom', phone.matches);
         window.pgUI.drawer.show(drawer);
+    }
+
+    // An address naming a Set-up row (#pg-fold-keep, from the settings' keep
+    // periods) opens that row and scrolls to it.
+    function openNamedRow() {
+        var name = String(window.location.hash || '').slice(1);
+        var row = /^pg-fold-[a-z0-9-]+$/.test(name) ? document.getElementById(name) : null;
+
+        if (row && window.pgSettingsFoldReveal) {
+            window.pgSettingsFoldReveal(row);
+            row.scrollIntoView({ block: 'center', behavior: 'instant' });
+        }
     }
 
     function freeLetter(list) {
@@ -124,5 +136,6 @@
     // pgUI comes with the footer, after this script.
     window.addEventListener('load', function () {
         document.querySelectorAll('dialog[data-open]').forEach(openDrawer);
+        openNamedRow();
     });
 })();

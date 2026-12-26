@@ -19,6 +19,8 @@ if (!defined('PG_SETTINGS_ENTRY')) {
     exit;
 }
 
+pg_picture_load();
+
 // The image boxes are refused when blank or out of range, before anything on
 // this screen is written: an emptied box read as 0 was clamped to the
 // smallest size (every product photo scaled to 200 px) or switched its limit

@@ -76,6 +76,8 @@ function ws_canvas_card_versions($parts)
  */
 function ws_canvas_card_drawing_rows($file_id)
 {
+    pg_picture_load();
+
     $rows = pg_file_versions_rows((int) $file_id);
     $by = array();
 
@@ -184,6 +186,9 @@ function ws_canvas_part_restore($viewer, $message, $part, $version, $check_only 
     $target = in_array($part, ws_canvas_part_names(), true) ? ws_canvas_part_message($message, $part) : null;
     $file_id = $target ? (int) $target['file_id'] : 0;
     $row = ($file_id > 0) ? db_item("SELECT * FROM file_versions WHERE file_id = '" . $file_id . "' AND version_no = '" . (int) $version . "' LIMIT 1") : null;
+
+    pg_picture_load();
+
     $newest = ($file_id > 0) ? pg_file_versions_newest($file_id) : null;
 
     if (!$row || !$newest || !is_file(pg_file_versions_path($row))) {
