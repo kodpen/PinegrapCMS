@@ -89,6 +89,27 @@ function test_function_text_helper_keeps_the_tests_own()
 		'first() is asked of a.php, and the test answers it itself', 'nowhere() is not in a.php'), $got);
 }
 
+// The plain constants a copied function uses come with it; one the script has
+// defined stays, and so does a function its later code declares.
+function test_function_text_helper_brings_the_constants()
+{
+	$code = "define('PGT_MOST', 40);\ndefine('PGT_WORD', 'it\\'s');\ndefine('PGT_OWN', 1);\ndefine('PGT_UNUSED', 5);\n\n"
+		. "function asked()\n{\n\treturn PGT_MOST . PGT_WORD . PGT_OWN . later();\n}\n\nfunction later()\n{\n\treturn 'real';\n}\n";
+
+	$got = function_text_helper_run($code, '
+		define("PGT_OWN", 2);
+		$later = "function later() { return \"-later\"; }";
+		pg_test_functions_define(array("a.php" => array("asked")), "", null, $later);
+		eval($later);
+		echo json_encode(array(asked(), defined("PGT_UNUSED")));');
+
+	if ($got === null) {
+		return;
+	}
+
+	pg_assert_same(array("40it's2-later", false), $got);
+}
+
 // In the runner's own process the file of a loaded function is asked of PHP,
 // and every function of a product file is read to its end.
 function test_function_text_helper_reads_the_product()

@@ -30,6 +30,7 @@ define('PG_INIT_LOADED', true);
 define('DB_DATABASE', 'test');
 define('DB_HOST', 'here');
 require_once(__DIR__ . '/sqlite.php');
+require_once(__DIR__ . '/function_text.php');
 
 class db { public static $con = null; }
 
@@ -271,41 +272,34 @@ define('WS_CHANGE_NEW_NAME_MAX', 40);
 define('WS_CHANGES_PER_ANSWER', 10);
 define('WS_MESSAGE_MAX', 5000);
 
-// Defines functions of the Workspace as they are written, on this database.
-function take($file, $names = null)
+// Defines functions of the Workspace as they are written, on this database,
+// with what they call in the files given; what the scene, or the script it is
+// told of, declares stays.
+function take_all($named, $script = '')
 {
-	$source = str_replace("\r\n", "\n", (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/' . $file . '.php'));
-	$source = str_replace(array('mysqli_affected_rows(db::$con)', 'mysqli_insert_id(db::$con)'), array('$GLOBALS[\'affected\']', 'insert_id()'), $source);
-	$source = preg_replace('/^\s*require_once\(PG_FUNCTIONS_DIR[^\n]*\n/m', '', $source);
+	pg_test_functions_define($named, '', function ($code) {
+		$code = str_replace(array('mysqli_affected_rows(db::$con)', 'mysqli_insert_id(db::$con)'), array('$GLOBALS[\'affected\']', 'insert_id()'), $code);
 
-	if ($names === null) {
-		eval('?>' . $source);
-
-		return;
-	}
-
-	foreach ($names as $name) {
-		if (!preg_match('/^function ' . $name . '\(.*?^}$/ms', $source, $code)) {
-			exit('no ' . $name . ' in ' . $file . '.php');
-		}
-
-		if (!function_exists($name)) {
-			eval($code[0]);
-		}
-	}
+		return preg_replace('/^\s*require_once\(PG_FUNCTIONS_DIR[^\n]*\n/m', '', $code);
+	}, $script);
 }
 
-take('change_choices', array('ws_change_choices_set', 'ws_change_choices_missing', 'ws_change_choices_keep'));
-take('change_moves', array('ws_change_moves', 'ws_change_does_something'));
-take('change_new', array('ws_change_new_name', 'ws_change_new_ref', 'ws_change_new_split', 'ws_change_new_refusal', 'ws_change_new_refs', 'ws_change_new_bound', 'ws_change_new_state', 'ws_change_new_laid', 'ws_change_new_counted', 'ws_change_new_rows', 'ws_change_new_lay', 'ws_change_new_resolve', 'ws_change_new_short', 'ws_change_new_sentence', 'ws_change_new_of_step'));
-take('changes', array('ws_changes_input', 'ws_changes_store', 'ws_change_store_row', 'ws_change_row_of_chain', 'ws_change_apply_check', 'ws_change_apply_record_check', 'ws_change_apply', 'ws_change_dismiss_check'));
-take('agent_tiers', array('ws_change_asks_fields', 'ws_change_asks_always', 'ws_change_row_names', 'ws_change_row_asks_always', 'ws_change_standing_kinds', 'ws_change_standing_permission', 'ws_agent_undo_asked'));
-take('assist_card', array('ws_assist_decide_all_takes'));
-take('change_fields');
-take('change_chain');
-take('change_chain_steps');
-take('change_chain_card');
-take('change_chain_apply');
+function take($file, $names) { take_all(array('includes/workspace/' . $file . '.php' => $names)); }
+
+// The chain files whole, the functions the scripts call, and what they call in
+// any file of changes: one added later is there by itself. A call to a table
+// or a file the scene does not have is answered above.
+$named = array();
+
+foreach (glob(PG_FUNCTIONS_DIR . '/includes/workspace/change*.php') as $path) {
+	$file = 'includes/workspace/' . basename($path);
+	$named[$file] = (strpos(basename($path), 'change_chain') === 0) ? array_keys(pg_test_functions_of_file($file)) : array();
+}
+
+$named['includes/workspace/changes.php'] = array('ws_changes_input', 'ws_changes_store', 'ws_change_dismiss_check');
+$named['includes/workspace/agent_tiers.php'] = array();
+$named['includes/workspace/assist_card.php'] = array('ws_assist_decide_all_takes');
+take_all($named, $argv[1]);
 
 // Proposes the steps and stores them; the ids, or the refusal.
 function propose($steps, $asker = 1)

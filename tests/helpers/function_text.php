@@ -203,21 +203,47 @@ function pg_test_functions_followed(array $named, $own = array())
 }
 
 /**
+ * The constants a text uses, of those the files define at the start of a line
+ * with a plain value.
+ *
+ * @param array  $files below pinegrap/
+ * @param string $text
+ * @return array name => the line that defines it
+ */
+function pg_test_constants_of_files(array $files, $text)
+{
+	$lines = array();
+
+	foreach ($files as $file) {
+		preg_match_all('/^define\(\'(\w+)\', *(?:-?[\d.]+|true|false|\'(?:[^\'\\\\]|\\\\.)*\')\);/m', (string) file_get_contents(PG_FUNCTIONS_DIR . '/' . $file), $found);
+		$lines += array_combine($found[1], $found[0]);
+	}
+
+	preg_match_all('/\b[A-Z][A-Z0-9_]+\b/', $text, $used);
+
+	return array_intersect_key($lines, array_flip($used[0]));
+}
+
+/**
  * Declares those functions beside the ones the script has declared by then:
- * these stay, whatever file they are of. For a script in a process of its
+ * these stay, whatever file they are of. The constants they use come with
+ * them, unless the script has defined them. For a script in a process of its
  * own, where a function not declared is the test's to answer.
  *
  * @param array         $named     as pg_test_functions_followed() takes it
  * @param string        $namespace '' for none
  * @param callable|null $change    is given the code and answers what is run
+ * @param string        $later     code run afterwards that declares functions
+ *                                 of its own: these are left to it
  */
-function pg_test_functions_define(array $named, $namespace = '', $change = null)
+function pg_test_functions_define(array $named, $namespace = '', $change = null, $later = '')
 {
 	static $defined = array();
 
 	$prefix = ($namespace === '') ? '' : strtolower($namespace) . '\\';
 	$named = pg_test_functions_files($named);
-	$own = array();
+	preg_match_all('/^function\s+&?\s*(\w+)\s*\(/m', $later, $found);
+	$own = $found[1];
 
 	foreach ($named as $file => $names) {
 		foreach (array_keys(pg_test_functions_of_file($file)) as $name) {
@@ -237,6 +263,12 @@ function pg_test_functions_define(array $named, $namespace = '', $change = null)
 
 	foreach (array_keys($functions) as $name) {
 		$defined[$prefix . $name] = true;
+	}
+
+	foreach (pg_test_constants_of_files(array_keys($named), $code) as $name => $line) {
+		if (!defined($name)) {
+			eval($line);
+		}
 	}
 
 	eval((($namespace === '') ? '' : 'namespace ' . $namespace . '; ') . (($change === null) ? $code : $change($code)));
