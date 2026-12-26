@@ -5,8 +5,8 @@ module: withdrawal_links
 ---
 
 ## Where does a buyer meet the way to withdraw?
-- While `pg_withdrawal_online_on()` ([[withdrawal-page]]), and for an order `pg_withdrawal_order_state()` calls open: so not one out of its period, cancelled, withdrawn from whole, with only products without the right, of a marketplace or the counter. A business buyer is served alike.
-- Order View widget: the default part `pg_sw_part_order_withdrawal()` between the returns and the legal documents (twin `_sdPartOrderWithdrawal()`), flag `can_withdraw_online`, values `__withdrawal_online_url` and `__withdrawal_online_label`. Placed by the address. The classic order view: under the order, a layout file of its own included.
+- While `pg_withdrawal_online_on()` ([[withdrawal-page]]), and for an order `pg_withdrawal_order_state()` calls open: so not one out of its period, cancelled, withdrawn from whole, with only products without the right, of a marketplace or the counter. A business buyer has it too.
+- Order View widget: the default part `pg_sw_part_order_withdrawal()` between the returns and the legal documents (twin `_sdPartOrderWithdrawal()`), flag `can_withdraw_online`, values `__withdrawal_online_url` and `__withdrawal_online_label`. The classic order view: under the order.
 - The sentence that refuses the customer's own cancel carries it too ([[customer-cancel-nothing-given]]).
 - Track Your Shipment: under the form. The order just found opens there without typing again: `track_shipment.php` writes the proof into the session `withdraw.php` reads.
 
@@ -26,11 +26,11 @@ module: withdrawal_links
 
 ## Where is "No right of withdrawal" said?
 - Under the price of a marked product ([[product-withdrawal-mark]]) on the product page and in the cart and Express Order, widget and classic, beside "Tax included" (`tax_note.php`); a group only when all its products are marked.
-- Not in lists of products, nor on Order Preview.
+- Not in lists of products or on Order Preview.
 
 ## What does it cost?
-- Off: no query more on any page (sandbox, 2026-12-26). The switch is read with `currency_sign`, the tax note's setting or the return periods in one query.
-- On: 3 queries for a cart, the same for 1 and 100 lines; 1 on a product page, 2 for a group of 100; about 20 on an order page.
+- Off: no query more on any page (sandbox, 2026-12-26). The switch is read in one query with `currency_sign`, the tax note's setting or the return periods.
+- On: 3 queries for a cart, the same for 1 and 100 lines; 1 on a product page; about 20 on an order page.
 
 ## What does the return form say of pieces withdrawn from?
 - "Already withdrawn" where a statement alone holds them, "Already in a return" once a return does (`pg_return_held()`, second argument).
