@@ -3033,15 +3033,16 @@ function waf_form_is_signed($script)
 }
 
 /**
- * The save of one common region or one ad, when that is what this request is,
+ * The save of one common region, one ad or one new ad, when that is what this request is,
  * with the fields that hold its markup.
  *
  * Pure: the script and the form come from the caller.
  *
  * @param string $script waf_script_name()
  * @param array  $post   the posted form
- * @return array|null array(kind: 'common_region' or 'ad', id of the region or
- *                    the ad, field names), null for any other request
+ * @return array|null array(kind: 'common_region', 'ad' or 'ad_region', id of
+ *                    the region or the ad, field names), null for any other
+ *                    request
  */
 function waf_region_save($script, $post)
 {
@@ -3057,6 +3058,11 @@ function waf_region_save($script, $post)
         $kind = 'ad';
         $id = isset($post['id']) ? $post['id'] : null;
         $fields = array('content', 'caption');
+    } elseif ($script === 'add_ad.php') {
+        // No ad yet: the region it is created in is the one that is posted.
+        $kind = 'ad_region';
+        $id = isset($post['ad_region_id']) ? $post['ad_region_id'] : null;
+        $fields = array('content', 'caption');
     } else {
         return null;
     }
@@ -3070,12 +3076,12 @@ function waf_region_save($script, $post)
 
 /**
  * Whether the signed-in account holds the grant for the region a save is
- * about: the common region itself, or the ad region the ad is in now. The
- * same rows the two scripts check (get_items_user_can_edit()).
+ * about: the common region itself, the ad region the ad is in now, or the one
+ * a new ad is created in. The same rows the scripts check (get_items_user_can_edit()).
  *
  * Fails closed: no session, no connection or a failed query is no grant.
  *
- * @param string $kind 'common_region' or 'ad'
+ * @param string $kind 'common_region', 'ad' or 'ad_region'
  * @param int    $id
  * @return bool
  */
@@ -3091,6 +3097,8 @@ function waf_region_save_granted($kind, $id)
         $query = "SELECT user_id FROM users_common_regions_xref WHERE user_id = '" . $user_id . "' AND common_region_id = '" . (int) $id . "' LIMIT 1";
     } elseif ($kind === 'ad') {
         $query = "SELECT users_ad_regions_xref.user_id FROM users_ad_regions_xref INNER JOIN ads ON ads.ad_region_id = users_ad_regions_xref.ad_region_id WHERE users_ad_regions_xref.user_id = '" . $user_id . "' AND ads.id = '" . (int) $id . "' LIMIT 1";
+    } elseif ($kind === 'ad_region') {
+        $query = "SELECT user_id FROM users_ad_regions_xref WHERE user_id = '" . $user_id . "' AND ad_region_id = '" . (int) $id . "' LIMIT 1";
     } else {
         return false;
     }
