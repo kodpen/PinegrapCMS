@@ -7,6 +7,7 @@
 - bank-account-without-iban.md: A bank account without an IBAN on Open a Till and Edit Till: account number, bank code by country, SWIFT code; what is refused and who reads them [decision: here]
 - building-firm-progress-hunt.md: Bug hunt (2026-12-25, #20678) of a building firm that renovates a school kitchen and invoices by progress, with withholding, a held-back part and a late payer: fixed, clean, left [decision: decisions-made-product-373.md]
 - car-dealer-hunt.md: Bug hunt of a car dealer's month (2026-12-25, #20434): stock, test drives, trade-in, finance, a deal with a part payment, a car bought in euro, a return; what was fixed, read clean, left [decision: decisions-made-product-351.md]
+- erp-account-blank-currency.md: An ERP account whose currency column is empty is kept in the base currency; which doors could write one, why no money could be posted to it, the one function that reads it
 - erp-account-contact-address.md: An ERP account whose e-mail address is not its linked contact's: the notice with Use this address, the Accounts filter, the overdue digest, the API's contact_email [decision: here]
 - erp-account-contact-link.md: ERP account to contact/user link: contact_id is the truth, mirror column, link function, account form card, prefilled add screen, an account opened from an order, bulk opening.
 - erp-account-country-rules.md: How the ERP applies a country's rules only to that country's accounts: tax number check and width, the tax id label, the Turkish address mapping (4.71) and the gates of Turkish-only features.
@@ -30,6 +31,7 @@
 - erp-address-country-language.md: The country in an ERP address line (drawer, invoice, quote, purchase order, reconciliation PDFs) follows lang(); a document's language; who reads the stored name
 - erp-aging-and-due-date.md: Single source for ERP due dates and aging (includes/erp/aging.php): point-in-time open amounts, buckets, filters, and payment_days default due dates. [decision: decisions-made-product-354.md]
 - erp-aging-cashflow-hunt.md: Bug hunt of the Aging and Cash Flow report screens and the quick account form (2026-12): the trimmed period note, empty tables told in the table's place, what read clean
+- erp-aging-same-name.md: Two ERP accounts of one name on the aging report, its CSV and Excel files, the ERP dashboard's overdue list and the Invoices list opened from a figure: the words that tell them apart
 - erp-alerts.md: ERP bell and device notices (4.91): money in, low stock, quotes running out (and their Workspace follow-up), refused automatic invoice; the actor rule, who gets banners, what a new notice needs.
 - erp-amount-box-filled.md: How an ERP amount box is filled and read back: erp_money_input() with the site's separators, erp_kurus() takes a comma or a point; the Allocate boxes of a receipt.
 - erp-api-allocate-receipt.md: The Site API and MCP put a receipt's open money on invoices, take an allocation off and free what a return left: allocate, unallocate, free-over-allocated; no money mark, all or nothing (#19869) [decision: here]
@@ -61,6 +63,7 @@
 - erp-bank-statement-column-guess.md: How the column screen of an ERP bank statement comes with its columns chosen: the headings' words, the values, the running balance; what is left unchosen; the date order and the decimal mark
 - erp-bank-statement-dates.md: Which dates an ERP bank statement may be written in: with separators, 20260923, a month's name long or short in 19 languages; why Croatian names are left out
 - erp-bank-statement-delete.md: A bank statement with no recorded or matched line deletes with its open lines; otherwise refused naming them; a file with no dated amount is refused at upload [decision: decisions-made-product-20.md]
+- erp-bank-statement-letters.md: A letter in the amount's own cell of a bank statement (800,00 D, 1.250,00 CR) or on its running balance (200,00 DR): told from a currency, asked, remembered, never read as the bare number
 - erp-bank-statement-lines.md: ERP bank statement lines: each line once (line_hash), recording a line; what a refused step keeps, the send-once forms.
 - erp-bank-statement-matching.md: ERP bank statement matching: which till movements a line matches, cancels left out, undoing a match, which tills take a statement.
 - erp-bank-statement-money-side.md: Which way the money of a bank statement went: what a plus means, the Direction column (D/C, B/A, S/H, Af/Bij) and its values, the running balance that holds the taking in, what is remembered
@@ -133,7 +136,7 @@
 - erp-export-direction-and-dates.md: ERP Export screen — which formats take a direction, how its typed dates are read, who gets the receipts file, the record limit warning
 - erp-file-map-features.md: Where ERP work lives, part 2: stock, accountant pack, period lock, expenses, reports, rules, quotes, purchase orders, recurring documents, prices, cheques, bank statements, storefront, CSV.
 - erp-file-map.md: Where ERP work lives, part 1: the core (entry, money, ledger, accounts, settlement, orders, invoices, waybills, documents, aging, e-documents, API seam). Part 2: erp-file-map-features.md.
-- erp-fine-account-price.md: An account's own price finer than a hundredth (0.085 a word): how the Account prices screen reads, stores and writes it, which readers get the exact price, what the shop does with it
+- erp-fine-account-price.md: An account's own price finer than a hundredth (0.085 a word): how the Account prices screen reads, stores and writes it, which readers get the exact price, what the shop does with it [decision: here]
 - erp-fine-stock-cost.md: The cost of stock finer than a hundredth in the ERP (a screw at 0.0085): how a move, the average and the last cost keep it, which function every reader asks, the base move
 - erp-fine-unit-price-lines.md: A document line priced finer than a hundredth (0.085) in the ERP: the editor, the save, line_data, the printed document, every copy of the line, what providers and the API get
 - erp-fine-unit-price-model.md: The ERP unit price and stock cost finer than a hundredth (0.085, 0.0085): the five *_fine columns, the functions that read, store, multiply and write such a price, and their script twins
@@ -213,7 +216,7 @@
 - erp-notice-texts.md: ERP bell rows keep their own words as a key (walk-in sale, web store, why an order was not invoiced), so each reader reads them in their own language; adding a refusal reason
 - erp-number-input-and-display.md: How the ERP reads typed quantities, amounts and rates and writes figures back: decimal comma by store country, separators by panel language, percent text, CSV delimiter, paper size.
 - erp-numbers-archive-hunt.md: The bug hunt of ERP document numbers, kept copies, VAT withholding and the e-Fatura threshold (2026-12-22, PR #17596): what it fixed, what read clean, what was left
-- erp-on-behalf-mark.md: The mark "Paid on the customer's behalf" (on_behalf) on invoice lines, products, expenses and expense categories; whose mark counts, which side keeps its tax, what a caller without the field does
+- erp-on-behalf-mark.md: The mark "Paid on the customer's behalf" (on_behalf) on invoice lines, products, expenses and expense categories; whose mark counts, which side keeps its tax, what a caller without the field does [decision: here]
 - erp-on-behalf-paper.md: The printed invoice and quote (PDF, e-mail) group lines marked "Paid on the customer's behalf" (on_behalf) last with a subtotal; template tokens, page breaks, custom templates
 - erp-on-behalf-reports.md: How Profit and loss, Profitability, an order's Profit card, the VAT report, the accountant's file and the API's reports treat a line or an expense marked "Paid on the customer's behalf" (on_behalf)
 - erp-on-behalf-screens.md: The switch "Paid on the customer's behalf" on the entry screens (document line, product, expense, category): what it shows and sends, when it takes a default, what taking it off gives back

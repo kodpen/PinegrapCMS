@@ -163,20 +163,21 @@ function ws_talk_work_append($lines, $line)
 
 /**
  * The row a tool call leaves on the list of a talk's request, or null for
- * a call that is no step of the work (the answer, a refusal to go on).
+ * a call that is no step of the work (the answer, a refusal to go on) or
+ * whose lines are the look's own (check_design).
  * Pure.
  *
  * @param string $name   the tool
  * @param array  $args   what it was called with
  * @param mixed  $result what the model was told
  * @param int    $now
- * @return array|null tool, ok, report, at; page, from, to for the page report
+ * @return array|null tool, ok, report, at; page, from, to for the page report; of for a page read as a visitor
  */
 function ws_talk_work_line($name, $args, $result, $now)
 {
     $name = (string) $name;
 
-    if (($name === '') || in_array($name, array('answer', 'fail', 'load_tools'), true)) {
+    if (($name === '') || in_array($name, array('answer', 'fail', 'load_tools', 'check_design'), true)) {
         return null;
     }
 
@@ -199,6 +200,11 @@ function ws_talk_work_line($name, $args, $result, $now)
         $line['to'] = preg_match($day, (string) ($figures['to'] ?? '')) ? (string) $figures['to'] : '';
     }
 
+    // The page read as a visitor is named in its row.
+    if (($name === 'read_page_as_visitor') && $ok) {
+        $line['of'] = mb_substr((string) ($result['page'] ?? ''), 0, 100);
+    }
+
     return $line;
 }
 
@@ -217,7 +223,9 @@ function ws_talk_work_tool($row, $name, $args, $result)
     $channel_id = (int) ($row['channel_id'] ?? 0);
     $line = ws_talk_work_line($name, is_array($args) ? $args : array(), $result, time());
 
-    if (!$line || ($channel_id <= 0) || !function_exists('ws_channel_is_assistant_talk')) {
+    $looked = is_array($result) && isset($result['looked']);
+
+    if ((!$line && !$looked) || ($channel_id <= 0) || !function_exists('ws_channel_is_assistant_talk')) {
         return;
     }
 
@@ -227,12 +235,16 @@ function ws_talk_work_tool($row, $name, $args, $result)
         return;
     }
 
-    $lines = array($line);
+    $lines = $line ? array($line) : array();
 
     // The look the call took at what it made (ai_look_rounds.php).
-    if (is_array($result) && isset($result['looked'])) {
+    if ($looked) {
         require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_look_rounds.php');
         $lines = array_merge($lines, ws_look_lines_after((int) $row['id'], $result, time()));
+    }
+
+    if (!$lines) {
+        return;
     }
 
     ws_talk_work_file_change((int) $row['id'], function ($file) use ($lines) {
@@ -249,10 +261,15 @@ function ws_talk_work_tool($row, $name, $args, $result)
  * lang().
  *
  * @param string $tool
+ * @param string $of   the page a call read as a visitor
  * @return string
  */
-function ws_talk_work_label($tool)
+function ws_talk_work_label($tool, $of = '')
 {
+    if ($tool === 'read_page_as_visitor') {
+        return ($of !== '') ? lang(array('string' => 'Read the page {var:1} as a visitor', 'vars' => $of)) : lang('Read a page as a visitor');
+    }
+
     $read = array('read_channel', 'read_task', 'read_record', 'read_flow', 'read_page', 'read_canvas', 'read_live_page', 'read_mail_conversation', 'read_flow_runs', 'read_talk', 'read_site', 'read_module');
     $propose = array('propose_task', 'propose_change', 'propose_bulk_change', 'propose_scheduled_action', 'propose_flow');
 
@@ -299,6 +316,10 @@ function ws_talk_work_label($tool)
 
     if ($tool === 'write_document') {
         return lang('Wrote a document');
+    }
+
+    if ($tool === 'send_voice_message') {
+        return lang('Sent a voice message');
     }
 
     if ($tool === 'ask_person') {
@@ -397,7 +418,7 @@ function ws_talk_work_rows($lines)
             continue;
         }
 
-        $out[] = array('text' => ws_talk_work_label((string) ($line['tool'] ?? '')), 'ok' => !empty($line['ok']));
+        $out[] = array('text' => ws_talk_work_label((string) ($line['tool'] ?? ''), (string) ($line['of'] ?? '')), 'ok' => !empty($line['ok']));
     }
 
     return $out;
@@ -1041,7 +1062,7 @@ function ws_talk_extras($viewer, $rows, $changes, $lines)
     $made = array();
 
     foreach ($files as $id => $file) {
-        if (!empty($file['videos']) || !empty($file['documents']) || !empty($file['designs']) || !empty($file['pages'])) {
+        if (!empty($file['videos']) || !empty($file['documents']) || !empty($file['designs']) || !empty($file['pages']) || !empty($file['voices'])) {
             $made[$id] = $file;
         }
     }
@@ -1066,6 +1087,14 @@ function ws_talk_extras($viewer, $rows, $changes, $lines)
     // The designs each request drew (assistant_talk_design.php).
     $drawn = ($made && function_exists('ws_talk_design_cards')) ? ws_talk_design_cards($made) : array();
     $live = $made ? ws_talk_page_cards($viewer, $made) : array();
+    // The voice messages the person asked for (voice_talk.php).
+    $voices = array();
+
+    if (array_filter(array_column($made, 'voices'))) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/voice_talk.php');
+        $voices = ws_voice_talk_cards($made);
+    }
+
     // The requests with a piece still to be drawn: the open talk reads their
     // answers again when it is (pg_assistant_talk.js).
     $drawing = array_column(array_filter(ws_talk_pieces_read((int) $viewer['id']), function ($piece) {
@@ -1141,6 +1170,7 @@ function ws_talk_extras($viewer, $rows, $changes, $lines)
         $lines[$index]['designs'] = (array) ($drawn[$id] ?? array());
         $lines[$index]['drawing'] = isset($drawing[$requests[$id] ?? 0]);
         $lines[$index]['pages'] = (array) ($live[$id] ?? array());
+        $lines[$index]['voices'] = (array) ($voices[$id] ?? array());
         require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_feedback.php');
 
         // The message to Kodpen it drafted (ai_feedback.php).

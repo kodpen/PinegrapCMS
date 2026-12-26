@@ -4961,13 +4961,33 @@ function pg_visitor_label_content_rows($rows)
  *                        too: one checksum then tells a page's few names
  *                        apart, where two keep the names of a whole site
  *                        apart
+ * @param string $column the column of the name
  * @return string  SQL, one column or two
  */
-function pg_visitor_name_group_sql($of_a_page = false)
+function pg_visitor_name_group_sql($of_a_page = false, $column = 'page_name')
 {
-    $name = 'WEIGHT_STRING(RTRIM(page_name))';
+    $name = 'WEIGHT_STRING(RTRIM(' . $column . '))';
 
     return 'CRC32(' . $name . ')' . ($of_a_page ? '' : ', CRC32(REVERSE(' . $name . '))');
+}
+
+/**
+ * The views of some days added up by what was shown, by numbers alone: page,
+ * item and the checksums of the item's type and of the name as it was
+ * recorded. A sum by name groups these few rows by pg_visitor_name_group_sql()
+ * instead of working the collation out for every hour of every page, and a
+ * type left as text in this grouping costs MySQL three times the read. Pure.
+ *
+ * @param string $where the condition on visitor_content_hourly
+ * @return string SQL of a derived table: first_id, a row of the group;
+ *                part_views
+ */
+function pg_visitor_content_parts_sql($where)
+{
+    return "(SELECT MIN(id) AS first_id, SUM(views) AS part_views
+             FROM visitor_content_hourly
+             WHERE " . $where . "
+             GROUP BY page_id, item_id, CRC32(item_type), CRC32(page_name))";
 }
 
 /**
@@ -4987,10 +5007,10 @@ function pg_visitor_top_content($start_date, $end_date, $limit = 5)
     $result = db_q(
         "SELECT first_row.page_id, first_row.page_name, first_row.item_type, first_row.item_id, ranked.total_views AS views
          FROM (
-             SELECT MIN(id) AS first_id, SUM(views) AS total_views, page_id AS a_page, item_type AS a_type, item_id AS an_item
-             FROM visitor_content_hourly
-             WHERE stat_date >= ? AND stat_date <= ?
-             GROUP BY page_id, item_type, item_id, " . pg_visitor_name_group_sql(true) . "
+             SELECT MIN(part.first_id) AS first_id, SUM(part.part_views) AS total_views, named.page_id AS a_page, named.item_type AS a_type, named.item_id AS an_item
+             FROM " . pg_visitor_content_parts_sql("stat_date >= ? AND stat_date <= ?") . " AS part
+             INNER JOIN visitor_content_hourly AS named ON named.id = part.first_id
+             GROUP BY named.page_id, named.item_type, named.item_id, " . pg_visitor_name_group_sql(true, 'named.page_name') . "
              ORDER BY total_views DESC, a_page ASC, a_type ASC, an_item ASC, first_id ASC
              LIMIT ?
          ) AS ranked

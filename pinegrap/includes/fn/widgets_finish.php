@@ -54,6 +54,49 @@ function &_pg_sw_finish_stack()
     return $stack;
 }
 
+// Whether the page being drawn is read as text (page_as_visitor.php): what
+// each widget drew stands between marks that name it. Never on a page a
+// visitor is served.
+function pg_sw_drawn_marks($set = null)
+{
+    static $on = false;
+    if ($set !== null) $on = (bool)$set;
+    return $on;
+}
+
+// $html between the marks of one widget; as it is while no text is read.
+function pg_sw_drawn_mark($html, $name)
+{
+    if (!pg_sw_drawn_marks()) return $html;
+    $nonce = pg_sw_marker_nonce();
+    return '<!--pg-drawn:' . $nonce . ':' . rtrim(strtr(base64_encode((string)$name), '+/', '-_'), '=') . '-->'
+        . $html . '<!--/pg-drawn:' . $nonce . '-->';
+}
+
+// A widget's name as the text tells it: its own and its kind.
+function pg_sw_drawn_name($name, $kind)
+{
+    $kind = str_replace('_', ' ', pg_sw_finish_kind($kind));
+    return ((string)$name !== '') ? $name . ' (' . $kind . ')' : $kind;
+}
+
+// The System regions of a classic page between marks: the page type that
+// draws in each, or the page it names. A standard page's own region draws
+// nothing by nature and is not marked. A page the visitor may not see is not
+// named; $shown (page name => bool) asks that, by the page's folder when null.
+function pg_sw_drawn_regions($content, $page_type, $shown = null)
+{
+    if (!pg_sw_drawn_marks()) return $content;
+    return preg_replace_callback('/(<!--pg-synth-system-start-->)?<system>(.*?)<\/system>/i', function ($m) use ($page_type, $shown) {
+        $named = strip_tags($m[2]);
+        if ($m[1] !== '' || ($named === '' && $page_type === 'standard')) return $m[0];
+        if ($named === '') return pg_sw_drawn_mark($m[0], 'the page\'s own content (' . $page_type . ')');
+        $folder = $shown ? 0 : (int)db_value("SELECT page_folder FROM page WHERE page_name = '" . e($named) . "' LIMIT 1");
+        $open   = $shown ? $shown($named) : ($folder > 0 && check_view_access($folder));
+        return pg_sw_drawn_mark($m[0], $open ? 'the content of the page ' . $named : 'the content of another page');
+    }, $content);
+}
+
 // The kind a widget renders as. The early names of the form list
 // (submitted_forms_list, form_list, blog_list) render through the form list
 // renderer, so they are that kind here too.

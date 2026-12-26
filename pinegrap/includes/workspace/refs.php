@@ -2704,9 +2704,11 @@ function ws_rows_as_read($viewer, $rows)
         return $rows;
     }
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/scheduled_lines.php');
+
     return array_map(function ($row) use ($viewer) {
         return ws_change_scoped_row($viewer, $row);
-    }, (array) $rows);
+    }, ws_scheduled_lines_as_read((array) $rows, $viewer['record_scopes']));
 }
 
 /**

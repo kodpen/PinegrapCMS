@@ -18,7 +18,7 @@ module: order_ship_mark
 - A pack closed "Short" is not read here: #20741.
 
 ## Where is it drawn?
-- Not on a cancelled or incomplete order, not on an address whose every parcel came back, not on one whose customer was told of a number already, and only while the address has a line to ship (`pg_order_ship_mark_offered()`). Told is `pg_order_ship_mark_has_told()`: a numbered parcel whose `source` is not `carrier`; a label is bought silently (#16440, `order-ship-mark-hunt.md`). Marking one address leaves the others offered.
+- Not on a cancelled or incomplete order, not on an address whose every parcel came back, not on one whose customer was told of a number already, and only while it has a line that can go (`pg_order_ship_mark_offered()`, `mark-skips-what-is-not-in.md`). Told is `pg_order_ship_mark_has_told()`: a numbered parcel whose `source` is not `carrier`; a label is bought silently (#16440, `order-ship-mark-hunt.md`). Marking one address leaves the others offered.
 - While one is drawn, a hidden unnamed submit button opens the form: Return in a field presses the form's first submit button, which would otherwise be the first card's mark. Unnamed, it posts as Save and Ctrl+S still finds the real Save.
 
 ## What says whether the customer is told?

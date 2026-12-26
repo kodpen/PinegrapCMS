@@ -14,9 +14,9 @@ module: email_confirmation, link_request
 - An address without an account gets two links, one with an account the note that somebody tried (`pg_email_confirmation_tried_text()`), one e-mail an hour an address (`ecmail` in `waf_rate`), membership sign-ups included.
 
 ## What does the table hold?
-- `kind` (`sign_up`; the change of an address gets its own), `user_id` (0), `email` folded as the sign-in compares it (utf8mb4_bin, so an accent counts), `data` (JSON: names, username, answers, contact fields, group, language, next page, the address as typed), the SHA-256 of both tokens. No password, IP address or browser.
+- `kind` (`sign_up`; `address`: `account-address-by-link.md`; `form_record`: `form-record-says-no-account.md`), `user_id` (0 for a sign-up), `email` folded as the sign-in compares it (utf8mb4_bin, so an accent counts), `data` (JSON: names, username, answers, contact fields, group, language, next page, the address as typed), the SHA-256 of both tokens. No password, IP address or browser.
 - A request younger than an hour stays; a later one replaces it. Swept with each request and by `membership_job.php` (`pg_link_request_sweep()`).
-- In the person's export and erasure by its address, and in the inventory ("Waiting sign-ups: 24 hours").
+- In the person's export and erasure by its address, and in the inventory ("Requests that wait for a link: 24 hours").
 
 ## Which limits hold?
 - Every try counts: 20 an hour a visitor (`acc_new`), 10 an hour a typed address (`acc_adr`, `pg_visitor_typed_address_throttled()`), one refusal. The storefront API: its 5 an hour and the same `acc_adr`.

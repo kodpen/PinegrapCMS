@@ -8321,6 +8321,7 @@ function ws_change_write_form($viewer, $action, $record, $values)
     }
 
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_form_complete.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/form_finish.php');
 
     $id = (int) $record['id'];
     $notice = '';

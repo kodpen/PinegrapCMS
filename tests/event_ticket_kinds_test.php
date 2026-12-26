@@ -243,6 +243,9 @@ function test_event_ticket_kinds_every_reader_asks_the_one_function()
 		'includes/api/resources/calendars.php',
 		'includes/fn/calendar.php',
 		'includes/fn/event_ticket_kinds.php',
+		// Asks the other way round, which event sells a product: the first
+		// kind or any other row.
+		'includes/fn/event_ticket_only.php',
 		'includes/fn/widgets_calendar_day.php',
 		'includes/fn/widgets_entity_fields.php',
 		'includes/forms/calendar_event_form.php',
