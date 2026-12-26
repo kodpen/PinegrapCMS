@@ -26,6 +26,8 @@
 // offer screens) keeps reading the same tables in the same shape, so nothing
 // in this file is needed at checkout time.
 
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_choice_search.php');
+
 // An offer with no explicit end runs until this date. The list and the editor
 // show such an offer as open-ended instead of printing the year 2099.
 if (!defined('PG_OFFER_OPEN_END_DATE')) {
@@ -329,21 +331,12 @@ function _pg_offer_first_product_id()
         LIMIT 1");
 }
 
-// What a product list of the editor finds for the typed text, at most 50: by
-// ID / SKU, name, code or barcode, the best match first, those in the Recycle
-// Bin left out. 'text' is the line the list shows; the rest is what the
+// What a product list of the editor finds for the typed text
+// (pg_product_choice_ids()). 'text' is the line the list shows; the rest is what the
 // editor keeps of a product it names (_pg_offer_products()).
 function _pg_offer_product_search($q)
 {
-    $q = is_string($q) ? mb_substr(trim($q), 0, 100) : '';
-    if ($q === '') {
-        return array();
-    }
-    $ids = array_map('intval', (array) db_values(
-        "SELECT id FROM products
-        WHERE " . pg_product_search_sql($q) . pg_catalog_bin_live_sql('products') . "
-        ORDER BY " . pg_product_search_order_sql($q) . "short_description, name
-        LIMIT 50"));
+    $ids = pg_product_choice_ids($q);
     // Read back by name, put in the order found.
     $found = array_fill_keys($ids, null);
     foreach (_pg_offer_products($ids) as $product) {

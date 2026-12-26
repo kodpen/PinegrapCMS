@@ -2164,6 +2164,7 @@ function select_product($selected_value = '', $value_type = 'id')
 // record being edited already points at (see pg_catalog_bin_live_sql()).
 function get_product_options($include_blank_option = true, $keep_id = 0)
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_choice_search.php');
     $product_options = array();
     if ($include_blank_option) {
         $product_options['-' . lang(array('string' => 'Select {var:1}', 'vars' => array(lang('product')))) . '-'] = '';
@@ -2184,15 +2185,7 @@ function get_product_options($include_blank_option = true, $keep_id = 0)
     $result = mysqli_query(db::$con, $query) or output_error(lang('Query failed.'));
     // loop through each product in order to add it to array
     while ($row = mysqli_fetch_assoc($result)) {
-        $output_disabled_label = '';
-        // If this product is disabled, then output "disabled" next to the name and short description.
-        if ($keep_binned && ((int) $row['id'] === $keep_id)) {
-            $output_disabled_label = ' [' . lang('IN RECYCLE BIN') . ']';
-        } elseif ($row['enabled'] == 0) {
-            $output_disabled_label = ' [' . lang('DISABLED') . ']';
-        }
-        $label = h(pg_product_pair_name($row['name'], $row['short_description'])) . ' (' . prepare_amount($row['price'] / 100) . ')' . $output_disabled_label;
-        $product_options[$label] = $row['id'];
+        $product_options[pg_product_choice_label($row, $keep_binned && ((int) $row['id'] === $keep_id))] = $row['id'];
     }
     return $product_options;
 }
