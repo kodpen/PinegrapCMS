@@ -6748,6 +6748,16 @@ body.toolbar {
   outline: 2px solid var(--pg-accent);
   outline-offset: 2px;
 }
+/* In the box's place in an old talk nothing can be asked in any more: why,
+   and the picker of the other assistants. */
+.pg-assistant-closed {
+  padding: 10px 12px;
+  border: 1px solid var(--pg-border-color);
+  border-radius: 16px;
+}
+.pg-assistant-closed > p {
+  margin: 0 0 6px;
+}
 .pg-assistant-hint {
   display: flex;
   align-items: center;
@@ -7066,9 +7076,24 @@ body.toolbar {
 }
 .pg-assistant-who {
   position: relative;
+  min-width: 0;
+  max-width: 100%;
+}
+/* A long name ends in dots and never presses the round button. */
+.pg-assistant-who > span,
+.pg-assistant-pick > span {
+  overflow: hidden;
+  min-width: 0;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.pg-assistant-who .pg-assistant-face,
+.pg-assistant-who ~ .pg-assistant-send {
+  flex: none;
 }
 .pg-assistant-pick {
   display: inline-flex;
+  min-width: 0;
   align-items: center;
   gap: 7px;
   height: 28px;
@@ -7093,7 +7118,9 @@ body.toolbar {
   position: absolute;
   bottom: calc(100% + 6px);
   left: 0;
+  overflow-y: auto;
   min-width: 15rem;
+  max-height: min(24rem, 50vh);
   margin: 0;
   padding: 4px;
   list-style: none;

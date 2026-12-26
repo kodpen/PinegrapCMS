@@ -1097,9 +1097,12 @@ function ws_inbox_describe($viewer, $row)
 
         case 'note_answer_ai':
             $note = function_exists('ws_note') ? ws_note((int) ($row['note_id'] ?? 0)) : null;
+            $model = $note ? ws_note_answered_model((int) $note['id'], (int) $row['user_id']) : '';
 
             return array(
-                'title' => lang('Pinegrap AI answered in your note'),
+                'title' => ($model !== '')
+                    ? lang(array('string' => '{var:1} answered in your note', 'vars' => ws_talk_assistant_name($model)))
+                    : lang('Pinegrap AI answered in your note'),
                 'body'  => $note ? ws_note_lock_name($viewer, $note) : '',
                 'url'   => $base . 'workspace_notes.php' . ($note ? '?note=' . (int) $note['id'] : ''),
                 'icon'  => 'bi-cpu',

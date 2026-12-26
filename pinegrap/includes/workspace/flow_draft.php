@@ -2834,7 +2834,7 @@ function ws_flow_ai_start($viewer, $events)
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/assistant_panel.php');
 
     $rights = ws_rights($viewer);
-    $there = ws_enabled() && ws_talk_ready() && !empty(pg_assistant_panel_assistants(ws_assistants()));
+    $there = ws_enabled() && ws_talk_ready() && !empty(pg_assistant_panel_assistants(array_intersect_key(ws_assistants(), array_flip(ws_talk_assistants_own()))));
 
     return ws_flow_ai_start_state(!empty($rights['member']) && ws_user_may_use_assistants((int) $viewer['id']), $there)
         + array('examples' => ws_flow_ai_start_examples($events));

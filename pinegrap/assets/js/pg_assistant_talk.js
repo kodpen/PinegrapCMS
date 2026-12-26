@@ -276,7 +276,9 @@
         var work = data.work || [];
         var cards = window.pgAssistantCards || null;
         var about = data.about || null;
-        var aboutOn = !!about;
+        // Why nothing can be asked here any more, "" while it can.
+        var closed = data.closed || "";
+        var aboutOn = !!about && !closed;
         // The about line shown whole (Less) or folded to three lines (More);
         // kept while it is drawn again as the field is entered.
         var aboutWhole = false;
@@ -484,7 +486,7 @@
             // Under an answer: its work list, its proposals' cards, its
             // pictures, its link buttons.
             if (cards && !item.mine && !item.quiet) {
-                node.appendChild(cards.under(item, words, decide, decideAll, {leave: leave, goOn: goOn, again: again, post: post, asked: function () {
+                node.appendChild(cards.under(item, words, decide, decideAll, {leave: leave, goOn: closed ? null : goOn, again: again, post: post, asked: function () {
                     refresh(true);
                 }}));
             }
@@ -954,13 +956,15 @@
                 pick.setAttribute("aria-haspopup", "menu");
                 pick.setAttribute("aria-expanded", "false");
             }
-            tool("bi-reply", words.reply, function () {
-                startReply(item);
-            });
+            if (!closed) {
+                tool("bi-reply", words.reply, function () {
+                    startReply(item);
+                });
+            }
             tool("bi-copy", words.copy, function () {
                 copyLine(item);
             });
-            if (item.can_edit) {
+            if (item.can_edit && !closed) {
                 tool("bi-pencil", words.edit, function () {
                     startEdit(item);
                 });
@@ -1005,8 +1009,11 @@
             }
 
             if (!emojiOnly) {
-                var entries = [["bi-reply", words.reply, function () { startReply(item); }], ["bi-copy", words.copy, function () { copyLine(item); }]];
-                if (item.can_edit) {
+                var entries = [["bi-copy", words.copy, function () { copyLine(item); }]];
+                if (!closed) {
+                    entries.unshift(["bi-reply", words.reply, function () { startReply(item); }]);
+                }
+                if (item.can_edit && !closed) {
                     entries.push(["bi-pencil", words.edit, function () { startEdit(item); }]);
                 }
                 entries.forEach(function (entry) {
@@ -1166,7 +1173,7 @@
                     item.stopped = one.stopped;
                     var node = log.querySelector('[data-id="' + one.id + '"]');
                     if (node && cards) {
-                        cards.marks(node, item, words, {leave: leave, goOn: goOn});
+                        cards.marks(node, item, words, {leave: leave, goOn: closed ? null : goOn});
                     }
                 });
                 next = one.on || next;
@@ -1730,11 +1737,20 @@
         hint.appendChild(icon("bi-lock"));
         hint.appendChild(el("span", "", words.hint));
         foot.textContent = "";
-        foot.appendChild(form);
-        foot.appendChild(hint);
+        // The old talk of an assistant that can be asked no more: the
+        // reason and the picker stand where the box would.
+        if (closed) {
+            var shut = el("div", "pg-assistant-closed");
+            shut.appendChild(el("p", "pg-text-2", closed));
+            shut.appendChild(who);
+            foot.appendChild(shut);
+        } else {
+            foot.appendChild(form);
+            foot.appendChild(hint);
+        }
         foot.hidden = false;
 
-        if (window.pgAssistantContext) {
+        if (window.pgAssistantContext && !closed) {
             context = pgAssistantContext.attach({
                 id: opts.id,
                 holder: holder,
@@ -1977,9 +1993,9 @@
                 return;
             }
 
-            // Pinegrap AI goes on a step at a time, carried on by a screen
-            // that waits for it.
-            if (assistant.key === "ai") {
+            // Pinegrap AI and a model assistant go on a step at a time,
+            // carried on by a screen that waits for it.
+            if ((assistant.key === "ai") || (assistant.key.indexOf("model:") === 0)) {
                 send({action: "ws_ai_kick"});
             }
 

@@ -125,6 +125,9 @@ function workspace_mail_room_hidden_test_readers()
 		// The Workspace list's group "Assistants": the person's own talks,
 		// by the kind.
 		'includes/workspace/assistant_talk_side.php::ws_talk_side_talks'   => array('talk'),
+		// The Assistant column's picker: when each of the person's own talks
+		// had its last line, by the kind.
+		'includes/fn/assistant_panel.php::pg_assistant_panel_lasts'        => array('talk'),
 		// A picture drawn in the person's own talk: its folder, by the kind
 		// (assistant_talk_picture.php); the File Manager's send from it.
 		'includes/workspace/assistant_talk_picture.php::ws_talk_picture_named' => array('talk'),

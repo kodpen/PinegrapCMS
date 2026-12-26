@@ -188,6 +188,7 @@ function ws_assistant_window_starters()
     return array(
         'ws_ai_after_send'               => array('talk', 'canvas', 'channel'),
         'ws_claude_after_send'           => array('talk', 'canvas', 'channel'),
+        'ws_talk_ask_model'              => array('talk', 'canvas'),
         'ws_agent_after_send'            => array('channel'),
         'ws_mcp_agent_after_send'        => 'an MCP server asked by its alias answers with its own tools',
         'pg_design_ai_ask'               => array('studio'),
@@ -199,7 +200,7 @@ function ws_assistant_window_starters()
         'ws_agent_activity_retry_locked' => 'a failed turn of an agent run again; the window that asked it is the message\'s own',
         'ws_agent_wake_request'          => 'an agent is woken by its own schedule; no person asks',
         'ws_claude_summary_queue_write'  => 'a channel\'s summary is written on a schedule; no person asks',
-        'ws_digest_ai_queue_write'       => 'the daily digest is written on a schedule with its own tools',
+        'ws_digest_ai_queue_for'         => 'the daily digest is written on a schedule with its own tools',
         'ws_assist_request_add'          => 'a flow\'s assistant job has the tools its box allows (ws_assist_job_tools())',
         'ws_assist_followup_add'         => 'a flow\'s assistant job has the tools its box allows (ws_assist_job_tools())',
         'ws_assist_second_ask'           => 'the second reading of a flow\'s job only reads (ws_assist_second_tools())',

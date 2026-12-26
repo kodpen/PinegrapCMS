@@ -1325,14 +1325,25 @@ function ws_ai_watchdog()
  */
 function ws_ai_tick()
 {
-    if (!ws_ai_schema_ready() || !ws_ai_config()['enabled']) {
+    if (!ws_ai_schema_ready()) {
         return;
     }
 
-    ws_ai_watchdog();
+    if (ws_ai_config()['enabled']) {
+        ws_ai_watchdog();
+    }
 
-    // Today's daily digest, once its hour has come (digest_ai.php).
-    if (ws_digest_ai_due(ws_digest_config(), 23, false)) {
+    ws_ai_digest_tick();
+}
+
+/**
+ * Today's daily digest asked for once its hour has come (digest_ai.php). A
+ * site with Pinegrap AI off reads the setting only when a model assistant
+ * could write it.
+ */
+function ws_ai_digest_tick()
+{
+    if ((ws_ai_config()['enabled'] || ws_talk_model_rows()) && ws_digest_ai_due(ws_digest_config(), 23, false)) {
         require_once(PG_FUNCTIONS_DIR . '/includes/workspace/digest_ai.php');
         ws_digest_ai_queue(time());
     }
@@ -1345,9 +1356,8 @@ function ws_ai_tick()
 function ws_ai_job()
 {
     // A site nobody opens still gets its daily digest (digest_ai.php).
-    if (ws_ai_schema_ready() && ws_ai_config()['enabled'] && ws_digest_ai_due(ws_digest_config(), 23, false)) {
-        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/digest_ai.php');
-        ws_digest_ai_queue(time());
+    if (ws_ai_schema_ready()) {
+        ws_ai_digest_tick();
     }
 
     ws_ai_kick(300);
@@ -3355,7 +3365,10 @@ function ws_ai_deliver($row, $text, $proposals)
             ws_notify((int) $row['requested_by'], 'note_answer_ai', array('note_id' => (int) $row['note_id'], 'actor_id' => 0));
         }
 
-        ws_ai_log(lang('Pinegrap AI answered a request written in a note'));
+        $running = function_exists('ws_model_running') ? ws_model_running() : null;
+        ws_ai_log($running
+            ? lang(array('string' => '{var:1} answered a request written in a note', 'vars' => (string) $running['name']))
+            : lang('Pinegrap AI answered a request written in a note'));
 
         return array('ok' => true, 'error' => '');
     }
@@ -6973,6 +6986,7 @@ function ws_ai_js_strings()
         'home_about_ai'    => lang('Write @ai in a channel: Pinegrap AI reads the conversation, answers, and proposes tasks and record changes that you approve.'),
         'tl_ai'            => lang('On Pinegrap AI\'s proposal'),
         'notes_ai_waiting' => lang('Pinegrap AI is working on it…'),
+        'notes_model_waiting' => lang('{1} is working on it…'),
         'notes_ai'         => lang('Ask Pinegrap AI'),
     );
 }

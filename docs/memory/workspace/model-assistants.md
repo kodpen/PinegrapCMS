@@ -5,7 +5,7 @@ description: Model assistants (ws_agents kind 'model'): providers and their data
 
 ## What is a model assistant?
 - A `ws_agents` row of kind `model` (`includes/workspace/model_agents.php`): handle, name, avatar, `provider` (openai, anthropic, gemini, mistral, deepseek, openrouter, azure, custom), `model`, `key_sealed` (its own key, else the connection's: `ws_model_agent_key()`), `app_id`. The door is the site itself; `door_url` holds the chat API's base for azure and custom (the others have a fixed one). `door_failures`, `door_error` and `door_last_knock` hold its failures and hold. No schema change.
-- Its requests are `ws_ai_requests.agent = 'model:<id>'` (fits VARCHAR(16)), made by a message that wakes it in a channel it was added to (`agent-doors.md`).
+- Its requests are `ws_ai_requests.agent = 'model:<id>'` (fits VARCHAR(16)), made by a message that wakes it in a channel it was added to (`agent-doors.md`), or by its person's talk, note or digest once its test holds (`talk-assistants-list.md`).
 
 ## How is it answered?
 - Pinegrap AI's loop, unchanged: `ws_model_kick()` (called at the top of `ws_ai_kick()`, so screens and the hourly job carry it, whether Pinegrap AI is on or not) runs each assistant under its own lock `pg_ws_model_run_<id>`, sets `ws_model_running($row)` and calls `ws_ai_claim()` / `ws_ai_step()`.
@@ -15,8 +15,8 @@ description: Model assistants (ws_agents kind 'model'): providers and their data
 - A failure holds the assistant for `ws_model_hold_seconds()` (1 min doubled, 1 h at most). Stale running requests fail, queued ones are cancelled after a day (`ws_model_watchdog()`).
 
 ## Who sets it up?
-- The Agents card of A3b (`agents_settings.php`) keeps the row: handle, name, provider, model, sealed key, application. `ws_model_base_problem()` checks the chat API address (only azure and custom take one, in `door_url`; only custom may be http). `ws_model_agent_test($id)` gives the card's Try a sentence; `ws_model_agent_missing()` says what keeps it from answering.
-- On the card (step A6b): the provider is a select of `ws_model_providers()` with the model hints under the model field; its own Address field (`agent_base`, saved to `door_url` for a model agent, so it never clashes with a push door's address on the new-agent form); the provider's terms under the select; Try (`agent_test`).
+- The Agents card (`agents_settings.php`) keeps the row: handle, name, provider, model, sealed key, application. `ws_model_base_problem()` checks the chat API address (only azure and custom take one, in `door_url`; only custom may be http). `ws_model_agent_test($id)`: the card's Try; `ws_model_agent_missing()`: what keeps it from answering.
+- On the card: the provider is a select of `ws_model_providers()` with the model hints under the model field; its own Address field (`agent_base`, saved to `door_url` for a model agent, so it never clashes with a push door's address on the new-agent form); the provider's terms under the select; Try (`agent_test`).
 - `ws_agent_save_check()` refuses an unknown provider and an address `ws_model_base_problem()` refuses; a provider with a connection takes no key on the form (`api/ai-connections-feature-cards.md`).
 
 ## What do the providers do with the words? (checked 2026-11-08; Anthropic 2026-11-12)

@@ -355,8 +355,8 @@ function pg_assistant_panel_workspace_button()
 
 /**
  * The assistants a person may talk with from the panel, in the order the
- * picker will offer them: Pinegrap AI, then Claude, each switched on with
- * its application. Pure.
+ * picker will offer them: those of ws_talk_assistants(), each switched on
+ * with its application.
  *
  * @param array $assistants ws_assistants()
  * @return array[] key, name, avatar
@@ -365,7 +365,7 @@ function pg_assistant_panel_assistants($assistants)
 {
     $out = array();
 
-    foreach (array('ai', 'claude') as $key) {
+    foreach (ws_talk_assistants() as $key) {
         if (isset($assistants[$key])) {
             $out[] = array(
                 'key'    => $key,
@@ -561,7 +561,10 @@ function pg_assistant_panel_about($user, $viewer, $kind, $id, $source)
 
 /**
  * The assistant a request names, or the first the person may talk with;
- * '' when there is none. Pure.
+ * '' when there is none. A model assistant that is not among them is given
+ * back as it was named, so nothing meant for it goes to another one: what
+ * asks it refuses (ws_talk_open()), what reads finds the person's old talk.
+ * Pure.
  *
  * @param array[] $assistants pg_assistant_panel_assistants()
  * @param mixed   $asked      the request's assistant
@@ -573,6 +576,10 @@ function pg_assistant_panel_pick($assistants, $asked)
         if ($assistant['key'] === $asked) {
             return $asked;
         }
+    }
+
+    if (is_string($asked) && (ws_talk_model_id($asked) > 0)) {
+        return $asked;
     }
 
     return (string) ($assistants[0]['key'] ?? '');
@@ -599,12 +606,20 @@ function pg_assistant_talk_open($user, $request)
     $assistants = pg_assistant_panel_assistants(ws_assistants());
     $data = array('words' => pg_assistant_panel_words() + pg_assistant_panel_context_words(), 'assistants' => $assistants);
     $key = pg_assistant_panel_pick($assistants, $request['assistant'] ?? pg_assistant_panel_chosen());
+    // A model assistant that can be asked no more: the person's old talk
+    // with it opens to read, and with none the first assistant does.
+    $closed = ws_talk_closed_reason($key);
+
+    if (($closed !== '') && !ws_talk_find($viewer, $key)) {
+        $key = pg_assistant_panel_pick($assistants, '');
+        $closed = '';
+    }
 
     if ($key === '') {
         return array('status' => 'success', 'data' => $data);
     }
 
-    $refused = ws_talk_open_refusal(ws_talk_ready(), $key, !empty($viewer['member']), ws_user_may_use_assistants((int) $viewer['id']), ws_talk_assistant_on($key));
+    $refused = ws_talk_open_refusal(ws_talk_ready(), $key, !empty($viewer['member']), ws_user_may_use_assistants((int) $viewer['id']), ($closed !== '') || ws_talk_assistant_on($key));
 
     if ($refused !== '') {
         return array('status' => 'error', 'message' => $refused);
@@ -616,6 +631,12 @@ function pg_assistant_talk_open($user, $request)
         $past = $talk ? ws_talk_past_page($viewer, $talk, max(0, (int) ($request['before_id'] ?? 0))) : array('lines' => array(), 'earlier' => false);
 
         return array('status' => 'success', 'data' => array('assistant' => $key, 'lines' => $past['lines'], 'earlier' => $past['earlier']));
+    }
+
+    if ($closed !== '') {
+        // Drawn in the writing box's place.
+        $data['closed'] = $closed;
+        $assistants[] = array('key' => $key, 'name' => ws_talk_assistant_name($key), 'avatar' => ws_agent_avatar_url(array()), 'think' => false);
     }
 
     $page = $talk ? ws_talk_page($viewer, $talk, max(0, (int) ($request['before_id'] ?? 0))) : array('lines' => array(), 'earlier' => false);
@@ -1088,26 +1109,26 @@ function pg_assistant_panel_chosen()
 {
     $key = (string) ($_SESSION['pg_assistant_panel_assistant'] ?? '');
 
-    return in_array($key, array('ai', 'claude'), true) ? $key : '';
+    return ws_talk_assistant_known($key) ? $key : '';
 }
 
 /**
  * Keeps the assistant chosen in the picker for the session.
  *
- * @param mixed $key ai | claude; anything else is not kept
+ * @param mixed $key ai | claude | model:<id>; anything else is not kept
  * @return void
  */
 function pg_assistant_panel_choose($key)
 {
-    if (in_array($key, array('ai', 'claude'), true)) {
+    if (is_string($key) && ws_talk_assistant_known($key)) {
         $_SESSION['pg_assistant_panel_assistant'] = $key;
     }
 }
 
 /**
  * The picker's rows: each assistant with the time of its talk's newest
- * line ("15:06", "Yesterday 09:12"), '' for a talk not begun. One query
- * for both talks, asked only when the column opens.
+ * line ("15:06", "Yesterday 09:12"), '' for a talk not begun. Two queries
+ * however many assistants there are, asked only when the column opens.
  *
  * @param array   $viewer     ws_viewer()
  * @param array[] $assistants pg_assistant_panel_assistants()
@@ -1117,17 +1138,19 @@ function pg_assistant_panel_lasts($viewer, $assistants)
 {
     $talks = array();
 
-    foreach ((array) $assistants as $assistant) {
-        $id = ws_talk_ids((int) $viewer['id'], $assistant['key'])[0] ?? 0;
-
-        if ($id > 0) {
-            $talks[$assistant['key']] = (int) $id;
+    if ((count($assistants) > 1) && ws_talk_ready()) {
+        // The oldest row of an assistant, as ws_talk_ids() gives it first.
+        foreach ((array) db_items("SELECT c.assistant, MIN(c.id) AS id FROM ws_channels c
+            INNER JOIN ws_channel_members m ON m.channel_id = c.id AND m.user_id = '" . (int) $viewer['id'] . "'
+            WHERE c.kind = 'assistant' AND c.created_by = '" . (int) $viewer['id'] . "'
+            GROUP BY c.assistant") as $row) {
+            $talks[(string) $row['assistant']] = (int) $row['id'];
         }
     }
 
     $times = array();
 
-    if (count($assistants) > 1 && $talks) {
+    if ($talks) {
         foreach ((array) db_items("SELECT channel_id, MAX(created_at) AS at FROM ws_messages
             WHERE channel_id IN (" . implode(',', array_values($talks)) . ") AND deleted_at = 0
             GROUP BY channel_id") as $row) {
