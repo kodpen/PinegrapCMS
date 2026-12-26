@@ -4203,7 +4203,7 @@ function ws_changes_input($changes, $asker_id, $channel_id = 0, $task_id = 0, $f
                 $to = ($value === array() && ($split !== null)) ? array() : ws_change_value($field, $value);
 
                 if ($to === null) {
-                    return $refuse(ws_change_value_refusal($field, $value, $name));
+                    return $refuse(ws_change_value_refusal($field, $value, ws_change_field_called($type, $name)));
                 }
 
                 if ($split !== null) {

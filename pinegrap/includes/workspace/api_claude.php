@@ -2540,7 +2540,7 @@ function ws_api_claude_talk_canvas_stop($channel_id)
  * Refuses an answer that names a field by a key which reads as a field the
  * record does not have (ws_change_fields_misread()).
  *
- * @param mixed $changes as sent
+ * @param mixed $changes ws_api_proposal_sent()
  */
 function ws_api_claude_fields_named($changes)
 {
@@ -2548,7 +2548,7 @@ function ws_api_claude_fields_named($changes)
     $misread = ws_change_fields_misread($changes);
 
     if ($misread !== '') {
-        api_fail_validation($misread, 'changes');
+        api_fail_validation($misread, (strpos($misread, 'chain') === 0) ? 'chain' : 'changes');
     }
 }
 
@@ -2717,11 +2717,11 @@ function ws_api_claude_answer($params)
     // Checked before anything is written: a change that cannot be made
     // refuses the answer, so it comes back with the change fixed or left out.
     // A flow draft waits under the answer as an application's would.
-    ws_api_claude_fields_named($params['changes'] ?? array());
+    ws_api_claude_fields_named(ws_api_proposal_sent($params));
     $changes = ws_changes_input(ws_api_proposal_sent($params), (int) $row['requested_by'], (int) $row['channel_id'], 0, false, true, ws_ai_new_names(array('tasks' => $drafts)));
 
     if (!$changes['ok']) {
-        api_fail_validation($changes['error'], 'changes');
+        api_fail_validation($changes['error'], (strpos($changes['error'], 'chain') === 0) ? 'chain' : 'changes');
     }
 
     ws_api_claude_off_sale_note($row, $changes['rows']);
@@ -2887,11 +2887,11 @@ function ws_api_claude_place_changes($row, $params, $task_id)
         api_fail_validation(preg_replace('/^changes\[/', 'tasks[', $tasks['error']), 'tasks');
     }
 
-    ws_api_claude_fields_named($params['changes'] ?? array());
+    ws_api_claude_fields_named(ws_api_proposal_sent($params));
     $changes = ws_changes_input(ws_api_proposal_sent($params), (int) $row['requested_by'], 0, (int) $task_id, false, true, ws_ai_new_names(array('tasks' => $drafts)));
 
     if (!$changes['ok']) {
-        api_fail_validation($changes['error'], 'changes');
+        api_fail_validation($changes['error'], (strpos($changes['error'], 'chain') === 0) ? 'chain' : 'changes');
     }
 
     ws_api_claude_off_sale_note($row, $changes['rows']);

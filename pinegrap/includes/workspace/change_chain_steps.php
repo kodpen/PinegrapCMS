@@ -354,6 +354,9 @@ function ws_change_chain_later($asker, $type, $action, $fields, $kind, $named, $
     }
 
     $allowed = ws_change_fields_for($kind, $action);
+    // By the names an assistant knows them by, or their keys.
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_fields.php');
+    $fields = ws_change_fields_keyed($type, $fields);
     $list = array();
 
     if (!$fields && !in_array($action, array('ship', 'invoice'), true)) {
@@ -362,7 +365,9 @@ function ws_change_chain_later($asker, $type, $action, $fields, $kind, $named, $
 
     foreach ($fields as $name => $value) {
         if (!isset($allowed[(string) $name])) {
-            return $refuse(lang(array('string' => '{var:1} cannot be changed. The fields are: {var:2}.', 'vars' => array((string) $name, implode(', ', array_keys($allowed))))));
+            return $refuse(ws_change_field_unknown($type, $action, (string) $name) . ' ' . lang(array('string' => 'The fields are: {var:1}.', 'vars' => implode(', ', array_map(function ($key) use ($type) {
+                return ws_change_field_called($type, $key);
+            }, array_keys($allowed))))));
         }
 
         $field = $allowed[(string) $name];
@@ -376,7 +381,7 @@ function ws_change_chain_later($asker, $type, $action, $fields, $kind, $named, $
         $to = ($split && !$split['rest']) ? array() : ws_change_value($field, $split ? $split['rest'] : $value);
 
         if ($to === null) {
-            return $refuse(ws_change_value_refusal($field, $value, (string) $name));
+            return $refuse(ws_change_value_refusal($field, $value, ws_change_field_called($type, $name)));
         }
 
         $list[] = array('name' => (string) $name, 'from' => null, 'to' => $to) + ($split ? array('new' => $split['names']) : array());
@@ -488,7 +493,7 @@ function ws_change_chain_input($chain, $asker, $channel_id, $task_id, $for_propo
             $key = (($on > 0) ? 'step:' . $on : $type . ':' . (int) $row['record_id']) . '.' . $field['name'];
 
             if (($action === 'update') && isset($written[$key])) {
-                return $refuse($at . lang(array('string' => 'Step {var:1} already changes {var:2} of this record: put both into one step.', 'vars' => array($written[$key], $field['name']))));
+                return $refuse($at . lang(array('string' => 'Step {var:1} already changes {var:2} of this record: put both into one step.', 'vars' => array($written[$key], ws_change_field_called($type, $field['name'])))));
             }
 
             if ($action === 'update') {

@@ -204,7 +204,8 @@ function ws_talk_cut($text, $max, $flat = false)
 function ws_talk_card($change)
 {
     $id = (int) ($change['record_id'] ?? 0);
-    $fields = json_decode((string) ($change['fields'] ?? ''), true);
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_fields.php');
+    $fields = ws_change_fields_by_name(json_decode((string) ($change['fields'] ?? ''), true));
     $rows = array();
 
     foreach (is_array($fields) ? $fields : array() as $field => $value) {
@@ -212,7 +213,7 @@ function ws_talk_card($change)
             $value = $value['to'];
         }
 
-        $rows[] = $field . ': ' . ws_talk_cut(is_scalar($value) ? (string) $value : (string) json_encode($value, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE), 160, true);
+        $rows[] = ws_change_card_row_told((string) ($change['record_type'] ?? ''), $field, ws_talk_cut(is_scalar($value) ? (string) $value : (string) json_encode($value, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE), 160, true));
     }
 
     return array(

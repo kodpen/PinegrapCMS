@@ -90,9 +90,19 @@ function ws_ai_propose_chain($row, &$state, $args)
         return array('error' => 'chain is a JSON list of ' . WS_CHAIN_STEPS_MIN . ' to ' . WS_CHAIN_STEPS_MAX . ' objects of {type, action, id, fields, reason}, in the order they are applied.');
     }
 
+    // A field by the name it was told by, as in a change of its own.
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_fields.php');
+    $misread = ws_change_fields_misread(array(array('chain' => $steps)));
+
+    if ($misread !== '') {
+        return array('error' => $misread);
+    }
+
     $types = ws_change_types();
 
     foreach ($steps as $index => $step) {
+        $step['fields'] = $steps[$index]['fields'] = ws_change_fields_keyed($step['type'], $step['fields']);
+
         if (!isset($types[$step['type']])) {
             return array('error' => 'chain[' . $index . ']: type is one of: ' . implode(', ', array_keys($types)) . '.');
         }
@@ -146,8 +156,11 @@ function ws_ai_propose_chain($row, &$state, $args)
     $state['proposals']['changes']['chain'] = $change;
 
     return array(
-        'ok'   => true,
-        'note' => 'Proposed, not done: the ' . count($steps) . ' steps are shown under your answer, and the person who asked applies them one after another. Then call answer, saying that you propose them.',
+        'ok'    => true,
+        // What the card of each step writes, for the words of the answer.
+        'card'  => ws_change_cards_fields_told($checked['rows']),
+        'words' => ws_change_card_told_note(),
+        'note'  => 'Proposed, not done: the ' . count($steps) . ' steps are shown under your answer, and the person who asked applies them one after another. Then call answer, saying that you propose them.',
     ) + ws_off_sale_told($checked['rows'], ws_ai_viewer((int) $row['requested_by']));
 }
 

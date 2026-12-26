@@ -121,6 +121,12 @@ function ws_change_types()
 			'title' => array('text', 200, 'Title', 'title'),
 			'visit' => array('ids', 'visit', 'Visit', 'order_id'),
 		)),
+		// Its short_description is the box "Product Name" (change_fields.php).
+		'product' => array('label' => 'Product', 'tag' => 'product', 'actions' => array('create', 'update', 'delete'), 'names' => array('title'), 'fields' => array(
+			'short_description' => array('text', 100, 'Product Name', 'title'),
+			'full_description'  => array('text', 500, 'Full Description', 'place'),
+			'order'             => array('ids', 'order', 'Order', 'order_id'),
+		)),
 		'secret'  => array('label' => 'Secret', 'tag' => '', 'actions' => array('update', 'create'), 'person_only' => true, 'names' => array('title'), 'fields' => array('title' => array('text', 50, 'Title', 'title'))),
 		'receipt' => array('label' => 'Receipt', 'tag' => '', 'actions' => array('create'), 'names' => array('title'), 'fields' => array('direction' => array('text', 50, 'Direction', 'place'), 'order' => array('ids', 'order', 'Order', 'order_id'))),
 	);
@@ -302,6 +308,7 @@ take('changes', array('ws_changes_input', 'ws_changes_store', 'ws_change_store_r
 take('agent_tiers', array('ws_change_asks_fields', 'ws_change_asks_always', 'ws_change_row_names', 'ws_change_row_asks_always', 'ws_change_standing_kinds', 'ws_change_standing_permission', 'ws_agent_undo_asked'));
 take('assist_card', array('ws_assist_decide_all_takes'));
 take('change_fields');
+take('proposals', array('ws_proposal_changes_flat'));
 take('change_chain');
 take('change_chain_steps');
 take('change_chain_card');

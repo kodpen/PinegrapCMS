@@ -250,14 +250,15 @@ function ws_ai_card_change_whole($change, $asker = null)
         return ws_ai_card_view('c' . $id, 'flow', 'Flow draft' . (($name !== '') ? ' "' . $name . '"' : ''), (string) ($change['status'] ?? ''), (string) ($change['reason'] ?? ''), $rows);
     }
 
-    $fields = json_decode((string) ($change['fields'] ?? ''), true);
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_fields.php');
+    $fields = ws_change_fields_by_name(json_decode((string) ($change['fields'] ?? ''), true));
 
     foreach (is_array($fields) ? $fields : array() as $field => $value) {
         if (is_array($value) && array_key_exists('to', $value) && is_scalar($value['to'])) {
             $value = $value['to'];
         }
 
-        $rows[] = $field . ': ' . (is_scalar($value) ? (string) $value : (string) json_encode($value, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE));
+        $rows[] = ws_change_card_row_told($type, $field, is_scalar($value) ? (string) $value : (string) json_encode($value, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE));
     }
 
     return ws_ai_card_view('c' . $id, 'change', $title, (string) ($change['status'] ?? ''), (string) ($change['reason'] ?? ''), $rows);
