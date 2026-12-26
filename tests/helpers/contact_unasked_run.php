@@ -72,6 +72,7 @@ function pg_privacy_normalize_email($email) { return strtolower(trim((string) $e
 function pg_privacy_person_token($email) { return ''; }
 function pg_audit_fetch_by($table, $column, $value) { return array(4 => array(), 9 => array()); }
 function pg_audit_fetch_many($table, $ids) { return array(); }
+function pg_session_signed_in() { return false; }
 function pg_audit_record($action, $table, $id) { }
 function pg_audit_record_many($action, $table, $rows) { }
 function pg_audit_site_record_many($action, $table, $rows) { }

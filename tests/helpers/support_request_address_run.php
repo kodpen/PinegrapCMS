@@ -57,6 +57,9 @@ function pg_support_request_ready() { return true; }
 function pg_record_sender_fee($sender) { return null; }
 function ws_mail_plain_box_ids() { return array(); }
 
+// The marketing answers that waited for the proof (email_answers_unproven_test.php).
+function pg_email_answers_kept_apply() {}
+
 // Named as a string by array_filter(), so read outside the namespace.
 eval('function pg_support_request_box_shown($row) { return true; }');
 define('PG_SUPPORT_REQUEST_ACCOUNT_LIMIT', 50);
