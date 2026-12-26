@@ -144,3 +144,13 @@ function test_folder_tour_texts_new_menu_in_title_case()
 
 	pg_assert_contains("'new_image' => lang('New Image')", $source, 'the right-click New submenu matches');
 }
+
+// The bin step says the days the site keeps deleted items, not a fixed 30.
+function test_folder_tour_texts_bin_says_the_sites_days()
+{
+	$block = folder_tour_texts_block();
+
+	pg_assert_false(strpos($block, 'after 30 days') !== false, 'no fixed number');
+	pg_assert_same(2, substr_count($block, "after {var:1} day{suffix:1} is removed for good.', 'vars' => \$explorer_bin_days"), 'both tours');
+	pg_assert_contains("/includes/fn/privacy_retention_overview.php');\n\$explorer_bin_days = pg_recycle_days_applied(", folder_tour_texts_source(), 'its module is loaded first');
+}

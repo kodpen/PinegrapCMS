@@ -109,7 +109,7 @@ function ws_poll_vote_write($poll_id, $user_id, $guest_id, array $chosen, $other
     }
 
     if ($late === 'withdrawn') {
-        return array('ok' => false, 'error' => lang('The poll was taken back.'), 'field' => 'withdrawn_at');
+        return array('ok' => false, 'error' => ws_poll_withdrawn_text($poll), 'field' => 'withdrawn_at');
     }
 
     return array('ok' => $late === '', 'error' => ($late === '') ? '' : lang('The poll is closed.'), 'field' => ($late === '') ? '' : 'closes_at');

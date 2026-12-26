@@ -108,7 +108,7 @@ lines_load('includes/fn/core.php', array('pg_db_counters', 'pg_db_run', 'pg_db_b
 lines_load('includes/fn/forms.php', array('pg_zone_address_zones', 'pg_zone_address_zone_ids'));
 lines_load('includes/fn/ecommerce.php', array('pg_product_shipping_zones_sql', 'pg_product_shipping_zone_ids', 'pg_product_shipping_zones_keep',
 	'get_valid_zones_for_destination', 'validate_product_for_destination', 'pg_products_for_destination', 'pg_order_line_tax_held', 'update_order_item_taxes'));
-lines_load('includes/fn/product_form_pieces.php', array('pg_product_form_pieces', 'pg_product_form_order_pieces', 'pg_product_form_order_answered'));
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_form_pieces.php');
 
 foreach (array(
 	'CREATE TABLE countries (id INTEGER, code)',
@@ -127,7 +127,7 @@ foreach (array(
 	"INSERT INTO ship_tos VALUES (1, 'TX', 'US'), (2, '', 'DE')",
 	'CREATE TABLE order_items (id INTEGER, order_id INTEGER, ship_to_id INTEGER, product_id INTEGER, price INTEGER, quantity INTEGER, recurring_start_date, saved_for_later INTEGER DEFAULT 0,
 		tax INTEGER DEFAULT 0, tax_total INTEGER DEFAULT 0, tax_rate, tax_country, tax_reason DEFAULT \'\')',
-	'CREATE TABLE form_data (order_item_id INTEGER, quantity_number INTEGER)',
+	'CREATE TABLE form_data (order_item_id INTEGER, quantity_number INTEGER, part_product_id INTEGER DEFAULT 0)',
 ) as $sql) {
 	$pdo->exec($sql);
 }
@@ -144,7 +144,7 @@ for ($i = 1; $i <= (int) $argv[1]; $i++) {
 	}
 
 	if ($i % 3 === 0) {
-		$pdo->exec("INSERT INTO form_data VALUES ($i, 1), ($i, " . (1 + $i % 4) . ')');
+		$pdo->exec("INSERT INTO form_data VALUES ($i, 1, 0), ($i, " . (1 + $i % 4) . ', 0), ($i, 90, 5)');
 	}
 }
 
