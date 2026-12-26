@@ -94,6 +94,35 @@ if (strtoupper((string) ($_SERVER['REQUEST_METHOD'] ?? '')) !== 'POST') {
 
 pg_request_single_values(array('product_id', 'email_address', 'phone', 'push_secret', 'token', 'send_to', 'drawn_address', 'withdraw', 'calendar_event_id', 'recurrence_number'));
 
+/**
+ * Where a form's visitor goes back to: the page it was sent from, at the
+ * variant asked for (pg_stock_notify_return_to()).
+ *
+ * @param int $product_id
+ * @return string
+ */
+function stock_notify_back($product_id)
+{
+    $send_to = (string) ($_POST['send_to'] ?? '');
+    $drawn_address = (string) ($_POST['drawn_address'] ?? '');
+
+    return ($drawn_address === '') ? $send_to : pg_stock_notify_return_to($send_to, $drawn_address,
+        (string) db_value("SELECT address_name FROM products WHERE (id = '" . (int) $product_id . "') AND (enabled = '1')"));
+}
+
+// Sent from a kept page before the form had its token: nobody is signed up,
+// and the page is drawn afresh with the address typed.
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/page_cache_forms.php');
+
+if (!$stock_notify_json) {
+    $again = pg_form_values_again('catalog_detail', stock_notify_back($_POST['product_id'] ?? 0));
+
+    if ($again !== '') {
+        header('Location: ' . $again);
+        exit();
+    }
+}
+
 // The token check of validate_token_field(), answered the way the request
 // was asked: that function always prints an HTML page. Without it a page on
 // another site could sign anybody's address up.
@@ -197,13 +226,7 @@ if ($ok) {
     $liveform->mark_error(($status === 'phone') ? 'phone' : 'email_address', h($message));
 }
 
-$send_to = (string) ($_POST['send_to'] ?? '');
-$drawn_address = (string) ($_POST['drawn_address'] ?? '');
-
-if ($drawn_address !== '') {
-    $send_to = pg_stock_notify_return_to($send_to, $drawn_address,
-        (string) db_value("SELECT address_name FROM products WHERE (id = '" . $product_id . "') AND (enabled = '1')"));
-}
+$send_to = stock_notify_back($product_id);
 
 session_write_close();
 

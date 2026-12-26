@@ -5539,8 +5539,9 @@ function pg_sw_currency_picker(&$tree, $widget_id, $rows, $current)
 function pg_sw_currency_form_html($widget_id, $rows, $send_to)
 {
     if (count((array)$rows) < 2) return '';
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/page_cache_forms.php');
     return '<form id="pg-cur-w' . (int)$widget_id . '" class="pg-currency-form" action="'
-        . h(_pg_acct_software_path() . '/update_currency.php') . '" method="post">'
+        . h(_pg_acct_software_path() . '/update_currency.php') . '" method="post"' . pg_form_values_mark('cart') . '>'
         . get_token_field()
         . '<input type="hidden" name="send_to" value="' . h((string)$send_to) . '">'
         . '</form>';

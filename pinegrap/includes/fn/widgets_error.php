@@ -215,6 +215,16 @@ function pg_sw_error_requested_url($background, $page_name, $request_url, $path 
     return (string)$path . ($page_name === '' ? '' : encode_url_path($page_name));
 }
 
+// Another page's content in the frame of the site's error page
+// (pg_small_page_answer()): with an argument the widget prints that and none
+// of its own blocks.
+function pg_sw_error_place($html = null)
+{
+    static $place = '';
+    if ($html !== null) $place = (string)$html;
+    return $place;
+}
+
 // ============================================================================
 // error_page
 // ============================================================================
@@ -242,6 +252,7 @@ function _render_system_widget_error_page($tree_json, $widget_id, $cfg = array()
     if (!is_array($cfg)) $cfg = array();
     $tree = json_decode($tree_json, true);
     if (!is_array($tree)) return '';
+    if (pg_sw_error_place() !== '') return pg_sw_error_place();
     // The error screen reports its error through its own tokens; the
     // visitor's pending messages belong to the page they see next, so the
     // node is named for no form and prints none of them.

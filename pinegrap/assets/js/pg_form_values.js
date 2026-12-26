@@ -9,7 +9,8 @@
  * A form sent before its values came waits for them and then goes with the
  * same button. The press is held after the browser's own validation and
  * before any other script sees it, so the form's own scripts run once, on the
- * press that goes. When the values cannot be had, the form goes without them,
+ * press that goes. A form a script sends itself (form.submit(), which fires no
+ * event) waits the same way. When the values cannot be had, the form goes without them,
  * as from a browser without scripts: the server keeps what was typed and asks
  * to press the button again.
  *
@@ -153,10 +154,12 @@
         window.dispatchEvent(new CustomEvent('pg-send-held', { detail: { on: on } }));
     }
 
-    function send(form, button) {
+    function send(form, button, bare) {
         going = form;
         try {
-            if (typeof form.requestSubmit === 'function') {
+            if (bare) {
+                HTMLFormElement.prototype.submit.call(form);
+            } else if (typeof form.requestSubmit === 'function') {
                 form.requestSubmit((button && button.form === form) ? button : undefined);
             } else if (button) {
                 button.click();
@@ -185,8 +188,26 @@
             clearTimeout(press.slow);
             say(false);
             held = null;
-            send(press.form, press.button);
+            send(press.form, press.button, press.bare);
         }, Math.max(0, rest));
+    }
+
+    // Whether the form goes as it is; otherwise it is held until it has its
+    // values. bare: a script sent it, not a button.
+    function goes(form, button, bare) {
+        if (!held && fresh() && !(form.getAttribute('data-pg-values').indexOf('form:') === 0 && Date.now() - came < READ)) {
+            return true;
+        }
+        if (!held) {
+            held = { form: form, button: button, bare: bare, slow: setTimeout(function () { say(true); }, QUIET) };
+
+            if (fresh()) {
+                release(true);
+            } else {
+                ask(release);
+            }
+        }
+        return false;
     }
 
     function drop() {
@@ -211,29 +232,19 @@
     window.addEventListener('submit', function (e) {
         var form = e.target;
 
-        if (form === going || !ours(form)) {
-            return;
-        }
-        if (fresh() && !held && !(form.getAttribute('data-pg-values').indexOf('form:') === 0 && Date.now() - came < READ)) {
-            return;
-        }
-        e.preventDefault();
-        e.stopImmediatePropagation();
-
-        if (held) {
-            return;
-        }
-        held = {
-            form: form,
-            button: e.submitter || ((pressed && pressed.form === form) ? pressed : null),
-            slow: setTimeout(function () { say(true); }, QUIET)
-        };
-        if (fresh()) {
-            release(true);
-        } else {
-            ask(release);
+        if (form !== going && ours(form) && !goes(form, e.submitter || ((pressed && pressed.form === form) ? pressed : null), false)) {
+            e.preventDefault();
+            e.stopImmediatePropagation();
         }
     }, true);
+
+    forms().forEach(function (form) {
+        form.submit = function () {
+            if (!ours(form) || goes(form, null, true)) {
+                HTMLFormElement.prototype.submit.call(form);
+            }
+        };
+    });
 
     window.addEventListener('pageshow', function (e) {
         if (e.persisted) {

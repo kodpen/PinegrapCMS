@@ -59,7 +59,7 @@ function pg_page_cache_forms_save($on)
  */
 function pg_form_values_kinds()
 {
-    return array('cart' => array('catalog_detail.php'));
+    return array('cart' => array('catalog_detail.php', 'stock_notify.php', 'update_currency.php'));
 }
 
 /**

@@ -18,6 +18,16 @@
 
 include('init.php');
 
+// Sent from a kept page before the form had its token: the page is drawn
+// afresh, the list on the currency in force.
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/page_cache_forms.php');
+$again = pg_form_values_again('catalog_detail', $_POST['send_to'] ?? '', lang('One more step: choose the currency again.'));
+
+if ($again !== '') {
+    header('Location: ' . $again);
+    exit();
+}
+
 validate_token_field();
 
 // The id is kept in the session and read on every page by init.php, so an
