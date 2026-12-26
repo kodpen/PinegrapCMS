@@ -379,6 +379,7 @@ function upgrade_to_2026_11_0() {
 	upgrade_2026_11_0_form_gives_waiting();     // 11.0.390
 	upgrade_2026_11_0_attribute_kinds();        // 11.0.391
 	upgrade_2026_11_0_exact_columns_put_back(); // 11.0.392
+	upgrade_2026_11_0_list_reader_indexes();    // 11.0.NNN
 
 }
 
@@ -3475,7 +3476,8 @@ function upgrade_2026_11_0_workspace_mail() {
 		KEY idx_message (message_id),
 		KEY idx_contact (contact_id),
 		KEY idx_assignee (assignee_id, status),
-		KEY idx_box_phone (box_id, customer_phone)
+		KEY idx_box_phone (box_id, customer_phone),
+		KEY idx_user (user_id)
 	) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci");
 
 	// send_state: '' for incoming mail, else queued, sent, failed or later, with
@@ -13779,5 +13781,57 @@ function upgrade_2026_11_0_text_columns_as_new() {
 		install_modify_column($table, $name, strtoupper($type) . " CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NOT NULL");
 
 	}
+
+}
+
+// 11.0.NNN - Seven indexes for lists and counts that read a whole table.
+// visitor_content_hourly.idx_item_date_views answers the views of one kind of
+// content over some days from the index alone; idx_item is its first two
+// columns, so it goes, and only once the longer index is there: a run cut off
+// between the two leaves both, and the next one drops it. No other index is
+// replaced: email_recipients.email_campaign_id also hands out the recipients
+// of a campaign in the order of their id, which idx_campaign_complete cannot.
+// No column and no row is changed. An ALTER cannot be cut in two, so each is
+// one statement and one that is missing waits for the next pass once this
+// one's budget is spent.
+function upgrade_2026_11_0_list_reader_indexes() {
+
+	$indexes = array(
+		array('visitor_content_hourly', 'idx_item_date_views', 'INDEX idx_item_date_views (item_type, item_id, stat_date, views)'),
+		array('products', 'idx_seo_stale', 'INDEX idx_seo_stale (seo_analysis_current, timestamp)'),
+		array('email_recipients', 'idx_campaign_complete', 'INDEX idx_campaign_complete (email_campaign_id, complete)'),
+		array('ws_mail_conversations', 'idx_user', 'INDEX idx_user (user_id)'),
+		array('ws_messages', 'idx_created', 'INDEX idx_created (created_at)'),
+		array('files', 'idx_folder', 'INDEX idx_folder (folder)'),
+		array('page', 'idx_page_style', 'INDEX idx_page_style (page_style)'),
+	);
+
+	foreach ($indexes as $index) {
+
+		if (!install_table_exists($index[0])) {
+
+			install_skipped(lang(array('string' => 'table {var:1} does not exist, skipped', 'vars' => $index[0])));
+
+			continue;
+
+		}
+
+		if (install_pass_spent() && !install_index_exists($index[0], $index[1])) {
+
+			install_pause(lang(array('string' => 'The index {var:1} follows in the next pass', 'vars' => $index[0] . '.' . $index[1])));
+
+		}
+
+		install_add_index($index[0], $index[1], $index[2]);
+
+	}
+
+	if (install_table_exists('visitor_content_hourly') && install_index_exists('visitor_content_hourly', 'idx_item_date_views')) {
+
+		install_drop_index('visitor_content_hourly', 'idx_item');
+
+	}
+
+	install_note(lang('Seven lists and counts are read through indexes of their own, among them the page views of a product and the files of a folder. No record is changed.'));
 
 }

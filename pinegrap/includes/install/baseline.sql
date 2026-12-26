@@ -2228,7 +2228,8 @@ CREATE TABLE `email_recipients` (
   KEY `email_address` (`email_address`),
   KEY `type` (`type`),
   KEY `contact_id` (`contact_id`),
-  KEY `idx_pending` (`complete`,`next_attempt_at`)
+  KEY `idx_pending` (`complete`,`next_attempt_at`),
+  KEY `idx_campaign_complete` (`email_campaign_id`,`complete`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 CREATE TABLE `erp_account_prices` (
   `account_id` int(10) unsigned NOT NULL,
@@ -3413,7 +3414,8 @@ CREATE TABLE `files` (
   KEY `type` (`type`),
   KEY `design` (`design`),
   KEY `theme` (`theme`),
-  KEY `idx_erp_doc` (`erp_doc_type`,`erp_doc_id`)
+  KEY `idx_erp_doc` (`erp_doc_type`,`erp_doc_id`),
+  KEY `idx_folder` (`folder`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 CREATE TABLE `folder` (
   `folder_id` int(10) unsigned NOT NULL AUTO_INCREMENT,
@@ -4784,7 +4786,8 @@ CREATE TABLE `page` (
   KEY `page_type` (`page_type`),
   KEY `idx_seo_score` (`seo_score`),
   KEY `idx_publish_at` (`publish_at`),
-  KEY `idx_unpublish_at` (`unpublish_at`)
+  KEY `idx_unpublish_at` (`unpublish_at`),
+  KEY `idx_page_style` (`page_style`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 CREATE TABLE `page_bundle` (
   `id` int(10) unsigned NOT NULL AUTO_INCREMENT,
@@ -5321,7 +5324,8 @@ CREATE TABLE `products` (
   KEY `idx_seo_score` (`seo_score`),
   KEY `recycled` (`recycled`),
   KEY `address_name` (`address_name`(191)),
-  KEY `idx_timestamp` (`timestamp`)
+  KEY `idx_timestamp` (`timestamp`),
+  KEY `idx_seo_stale` (`seo_analysis_current`,`timestamp`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 CREATE TABLE `products_attributes_xref` (
   `product_id` int(10) unsigned NOT NULL DEFAULT 0,
@@ -6674,8 +6678,8 @@ CREATE TABLE `visitor_content_hourly` (
   UNIQUE KEY `uniq_bucket` (`bucket_key`),
   KEY `idx_date_hour` (`stat_date`,`stat_hour`),
   KEY `idx_date_views` (`stat_date`,`views`),
-  KEY `idx_item` (`item_type`,`item_id`),
-  KEY `idx_page_date` (`page_id`,`stat_date`)
+  KEY `idx_page_date` (`page_id`,`stat_date`),
+  KEY `idx_item_date_views` (`item_type`,`item_id`,`stat_date`,`views`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 CREATE TABLE `visitor_report_filters` (
   `id` int(10) unsigned NOT NULL AUTO_INCREMENT,
@@ -8098,7 +8102,8 @@ CREATE TABLE `ws_mail_conversations` (
   KEY `idx_message` (`message_id`),
   KEY `idx_contact` (`contact_id`),
   KEY `idx_assignee` (`assignee_id`,`status`),
-  KEY `idx_box_phone` (`box_id`,`customer_phone`)
+  KEY `idx_box_phone` (`box_id`,`customer_phone`),
+  KEY `idx_user` (`user_id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 CREATE TABLE `ws_mail_items` (
   `id` int(10) unsigned NOT NULL AUTO_INCREMENT,
@@ -8263,7 +8268,8 @@ CREATE TABLE `ws_messages` (
   KEY `idx_kind` (`channel_id`,`kind`,`id`),
   KEY `idx_file` (`file_id`),
   KEY `idx_touched` (`channel_id`,`touched_at`),
-  KEY `idx_file_group` (`file_group`)
+  KEY `idx_file_group` (`file_group`),
+  KEY `idx_created` (`created_at`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 CREATE TABLE `ws_note_deletions` (
   `id` int(10) unsigned NOT NULL AUTO_INCREMENT,
