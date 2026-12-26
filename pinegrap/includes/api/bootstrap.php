@@ -43,82 +43,16 @@ require_once($pg_api_directory . '/idempotency_key.php');
 require_once($pg_api_directory . '/dry_run.php');
 require_once($pg_api_directory . '/schema.php');
 require_once($pg_api_directory . '/router.php');
+require_once($pg_api_directory . '/route_files.php');
 require_once($pg_api_directory . '/openapi.php');
 require_once($pg_api_directory . '/console.php');
 require_once($pg_api_directory . '/seo.php');
 
+// The two every call uses: the language of the answer and an application's
+// address list. The other files of resources/ are loaded by the route that is
+// called (route_files.php).
 require_once($pg_api_directory . '/resources/meta.php');
-require_once($pg_api_directory . '/resources/guide.php');
 require_once($pg_api_directory . '/resources/discovery.php');
-require_once($pg_api_directory . '/resources/forms.php');
-require_once($pg_api_directory . '/resources/application_programs.php');
-require_once($pg_api_directory . '/resources/seo.php');
-require_once($pg_api_directory . '/resources/content_review.php');
-require_once($pg_api_directory . '/resources/privacy.php');
-require_once($pg_api_directory . '/resources/system.php');
-require_once($pg_api_directory . '/resources/launch.php');
-require_once($pg_api_directory . '/resources/security_scan.php');
-require_once($pg_api_directory . '/resources/reports.php');
-require_once($pg_api_directory . '/resources/page_clicks.php');
-require_once($pg_api_directory . '/resources/products.php');
-require_once($pg_api_directory . '/resources/product_sale_settings.php');
-require_once($pg_api_directory . '/resources/marketplace_repricing.php');
-require_once($pg_api_directory . '/resources/supplier_feeds.php');
-require_once($pg_api_directory . '/resources/inventory.php');
-require_once($pg_api_directory . '/resources/product_groups.php');
-require_once($pg_api_directory . '/resources/variant_set_changes.php');
-require_once($pg_api_directory . '/resources/orders.php');
-require_once($pg_api_directory . '/resources/order_payment_refund.php');
-require_once($pg_api_directory . '/resources/orders_create.php');
-require_once($pg_api_directory . '/resources/returns.php');
-require_once($pg_api_directory . '/resources/shipments.php');
-require_once($pg_api_directory . '/resources/pick_waves.php');
-require_once($pg_api_directory . '/resources/feedback.php');
-require_once($pg_api_directory . '/resources/volunteers.php');
-require_once($pg_api_directory . '/resources/cart_quotes.php');
-require_once($pg_api_directory . '/resources/customers.php');
-require_once($pg_api_directory . '/resources/customer_credit.php');
-require_once($pg_api_directory . '/resources/subscriptions.php');
-require_once($pg_api_directory . '/resources/users.php');
-require_once($pg_api_directory . '/resources/pages.php');
-require_once($pg_api_directory . '/resources/folders.php');
-require_once($pg_api_directory . '/resources/menus.php');
-require_once($pg_api_directory . '/resources/comments.php');
-require_once($pg_api_directory . '/resources/short_links.php');
-require_once($pg_api_directory . '/resources/experiments.php');
-require_once($pg_api_directory . '/resources/bookings.php');
-require_once($pg_api_directory . '/resources/queue.php');
-require_once($pg_api_directory . '/resources/store.php');
-require_once($pg_api_directory . '/resources/store_regions.php');
-require_once($pg_api_directory . '/resources/store_currencies.php');
-require_once($pg_api_directory . '/resources/store_markets.php');
-require_once($pg_api_directory . '/resources/store_lookups.php');
-require_once($pg_api_directory . '/resources/gift_cards.php');
-require_once($pg_api_directory . '/resources/commissions.php');
-require_once($pg_api_directory . '/resources/visitors.php');
-require_once($pg_api_directory . '/resources/leads.php');
-require_once($pg_api_directory . '/resources/site_log.php');
-require_once($pg_api_directory . '/resources/fediverse.php');
-require_once($pg_api_directory . '/resources/audit_log.php');
-require_once($pg_api_directory . '/resources/changes.php');
-require_once($pg_api_directory . '/resources/campaigns.php');
-require_once($pg_api_directory . '/resources/campaign_profiles.php');
-require_once($pg_api_directory . '/resources/contact_groups.php');
-require_once($pg_api_directory . '/resources/key_codes.php');
-require_once($pg_api_directory . '/resources/product_attributes.php');
-require_once($pg_api_directory . '/resources/files.php');
-require_once($pg_api_directory . '/resources/file_drawings.php');
-require_once($pg_api_directory . '/resources/offers.php');
-require_once($pg_api_directory . '/resources/offers_create.php');
-require_once($pg_api_directory . '/resources/calendars.php');
-require_once($pg_api_directory . '/resources/event_tickets.php');
-require_once($pg_api_directory . '/resources/webhooks.php');
-require_once($pg_api_directory . '/resources/design.php');
-require_once($pg_api_directory . '/resources/design_ads.php');
-require_once($pg_api_directory . '/resources/design_dialogs_regions.php');
-require_once($pg_api_directory . '/resources/design_bundles.php');
-require_once($pg_api_directory . '/resources/account.php');
-require_once($pg_api_directory . '/resources/batch.php');
 
 // API settings, read straight from the config row.
 //
@@ -353,6 +287,8 @@ function api_run() {
 	// client reads before it holds any credential.
 	if (($route['id'] === 'docs') || ($route['id'] === 'discovery')) {
 
+		api_route_load($route);
+
 		call_user_func($route['handler'], array());
 
 		api_fail_server();
@@ -368,6 +304,8 @@ function api_run() {
 	// document and the console's rendered list. Otherwise it authenticates like
 	// everything else.
 	if ($route['scope'] === '' && in_array($route['id'], array('openapi', 'docs.endpoints'), true) && $settings['openapi_public']) {
+
+		api_route_load($route);
 
 		call_user_func($route['handler'], array());
 
@@ -409,6 +347,10 @@ function api_run() {
 	}
 
 	$params = api_validate_input($route, $input);
+
+	// Before the replay below, which may call the route's
+	// 'idempotency_restore' function.
+	api_route_load($route);
 
 	// Writes may be retried by the caller, so they run under an idempotency key
 	// when one was sent: the answer to the first attempt is recorded and the

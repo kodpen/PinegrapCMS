@@ -217,6 +217,11 @@ function ws_assist_checks_card($card, $job, $items, $changes)
     }
 
     foreach ((array) $items as $item) {
+        // "A record" stands for any of them, so its row is not found by it.
+        if ((string) $item['title'] === lang('A record')) {
+            continue;
+        }
+
         $by_title[(string) $item['title']] = $by_title[(string) $item['title']] ?? ((string) $item['record_type'] . ':' . (int) $item['record_id']);
     }
 
@@ -233,7 +238,7 @@ function ws_assist_checks_card($card, $job, $items, $changes)
             $card['rows'][$n]['pill'] = $shown['pill'];
         }
 
-        if ($shown['line'] !== '') {
+        if (($shown['line'] !== '') && empty($row['closed'])) {
             $card['rows'][$n]['line'] = (((string) $row['line'] !== '') ? $row['line'] . ' · ' : '') . $shown['line'];
         }
     }

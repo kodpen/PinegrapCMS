@@ -12,9 +12,9 @@ module: list_import_run, list_import_run_rows, list_import_run_screen, list_impo
 - The result's figures, reasons and line numbers are of the whole file.
 
 ## What is kept, and where?
-- `data/list_imports/<token>.json|rows|log|lock`, never served; no table or column. `rows` holds only the columns the import reads, so an unread one (a password) is written nowhere.
+- `data/list_imports/<token>.json|rows|log|lock`, never served (confirmed 1, 2026-12-25); no table or column. `rows` holds only the columns read, so an unread one (a password) is written nowhere.
 - Removed when done or given up, else 7 days after the last row (`PG_LIST_RUN_KEEP`; `pg_list_run_sweep()`, each import and `job.php`). Only the person who started it is offered it, behind the screen's own gate.
-- The rows are kept as UTF-8 and the set they were read in in `json` (`read`), so Continue asks no character set. The same file sent again in another set offers Give Up in place of Begin Again (`pg_list_run_same_set()`): the rows kept are of the first set; key codes and forms keep both.
+- The rows are kept as UTF-8 and the set they were read in in `json` (`read`), so Continue asks no character set. The same file sent again in another set offers Give Up in place of Begin Again (`pg_list_run_same_set()`): the rows kept are of the first set; the other kinds keep both.
 - Without a writable folder the import runs as before and cannot go on.
 
 ## How is no row written twice?
@@ -35,7 +35,7 @@ module: list_import_run, list_import_run_rows, list_import_run_screen, list_impo
 
 ## How was it tried?
 - Each SQL send and file write of small imports was made the last one (`strace -e inject=…:signal=KILL:when=N`), then continued and compared with an uncut run. Two such trials on one database at once give false differences.
-- The Site API has no import of contacts or users. Key codes and submitted forms go on too: `list-import-key-codes-and-forms.md`. Import Products does not.
+- The Site API has no import of contacts or users. Key codes and submitted forms go on too (`list-import-key-codes-and-forms.md`), and products (`list-import-products.md`).
 
 Tests: `tests/list_import_run_test.php`.
 

@@ -59,7 +59,7 @@ function ws_timeline_channels($viewer)
 
         $readable = ($row['kind'] === 'public')
             || ($row['my_member'] !== null)
-            || (($viewer['role'] < 3) && ws_audit_open($row['id']));
+            || ws_audit_open($row['id'], $viewer);
 
         if ($readable) {
             $out[(int) $row['id']] = $row;
@@ -221,10 +221,30 @@ function ws_timeline($viewer, $filters, $cursor = null, $limit = WS_TIMELINE_PAG
 
     $limit = max(1, min(200, (int) $limit));
 
-    $rows = (array) db_items("SELECT *, " . WS_TIMELINE_MOMENT . " AS tl_at FROM ws_messages
-        WHERE " . implode(' AND ', $where) . "
-        ORDER BY tl_at DESC, id DESC
-        LIMIT " . ($limit + 1));
+    $rows = array();
+    $scoped = isset($viewer['record_scopes']) && ($filters['search'] !== '');
+
+    // Found by the stored words; an application keeps the ones its answer
+    // holds too, and the reading goes on until the page is full.
+    for ($after = ''; ; ) {
+        $read = (array) db_items("SELECT *, " . WS_TIMELINE_MOMENT . " AS tl_at FROM ws_messages
+            WHERE " . implode(' AND ', $where) . $after . "
+            ORDER BY tl_at DESC, id DESC
+            LIMIT " . ($limit + 1));
+
+        foreach ($read as $row) {
+            if ((count($rows) <= $limit) && (!$scoped || ws_change_scoped_found($viewer, $row, $filters['search']))) {
+                $rows[] = $row;
+            }
+        }
+
+        if (!$scoped || (count($read) <= $limit) || (count($rows) > $limit)) {
+            break;
+        }
+
+        $last = end($read);
+        $after = " AND (" . WS_TIMELINE_MOMENT . " < '" . (int) $last['tl_at'] . "' OR (" . WS_TIMELINE_MOMENT . " = '" . (int) $last['tl_at'] . "' AND id < '" . (int) $last['id'] . "'))";
+    }
 
     if (count($rows) > $limit) {
         array_pop($rows);
@@ -262,7 +282,7 @@ function ws_timeline_hidden($viewer, $filters)
         WHERE c.kind = 'private' AND me.user_id IS NULL
         ORDER BY c.name") as $row) {
 
-        if (ws_audit_open($row['id'])) {
+        if (ws_audit_open($row['id'], $viewer)) {
             continue;
         }
 

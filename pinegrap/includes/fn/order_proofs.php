@@ -15,6 +15,7 @@
  *   pg_order_proofs_of_orders()    both read for a list of orders
  *   pg_order_proof_send()          the next version of a line
  *   pg_order_proof_answer()        the buyer's answer, or staff's for them
+ *   pg_order_proof_announce()      the event of a version sent or answered
  *   pg_order_proof_link_token()    what the buyer's link carries
  *
  * That an order waits is worked out here at every reading and stored nowhere;
@@ -381,7 +382,9 @@ function pg_order_proof_line($order_item_id)
             order_items.order_id,
             orders.status AS order_status,
             orders.order_number,
-            orders.reference_code
+            orders.reference_code,
+            orders.billing_email_address,
+            orders.billing_first_name
         FROM order_items
         INNER JOIN orders ON orders.id = order_items.order_id
         WHERE (order_items.id = '" . (int) $order_item_id . "')" . pg_order_item_active_sql());
@@ -454,6 +457,7 @@ function pg_order_proof_refusal($code)
         'answer' => lang('A proof is approved or sent back for changes.'),
         'staff' => lang('Only the buyer can ask for changes. Send a new version instead.'),
         'newer' => lang('There is a newer version of this proof.'),
+        'meanwhile' => lang('Somebody else sent a version of this proof meanwhile. Look at it first.'),
         'answered' => lang('This proof was already answered.'),
         'often' => lang('This proof was answered many times in the last hour. Try again later.'),
         'failed' => lang('The proof could not be saved. Try again.'),
@@ -570,7 +574,8 @@ function pg_order_proof_answer_problem($line, array $proof, $answer, $user_id, $
  * The caller has checked the person's right and hands in a file made for the
  * proof: a file picked from Files is copied first, because the proof's file
  * must stay as it was approved and goes with the order. The caller tells the
- * buyer. Runs in a transaction of its own.
+ * buyer; the event is announced here, as every door ends here. Runs in a
+ * transaction of its own.
  *
  * @param int    $order_item_id
  * @param int    $file_id files.id
@@ -620,6 +625,7 @@ function pg_order_proof_send($order_item_id, $file_id, $note, $user_id, $now = 0
 
             if ($replaced && db_q("COMMIT")) {
                 pg_order_proof_touch($line['order_id']);
+                pg_order_proof_announce($proof, $line['order_number']);
 
                 return array('ok' => true, 'code' => '', 'error' => '', 'proof' => $proof);
             }
@@ -632,12 +638,45 @@ function pg_order_proof_send($order_item_id, $file_id, $note, $user_id, $now = 0
 }
 
 /**
+ * Whether an answer to a version would be taken now; nothing is written.
+ *
+ * @param int    $proof_id
+ * @param string $answer
+ * @param string $name
+ * @param string $note
+ * @param int    $user_id
+ * @param int    $now
+ * @return array of pg_order_proof_answer(); when ok also line
+ *               (pg_order_proof_line()), name and note as they are stored
+ */
+function pg_order_proof_answer_check($proof_id, $answer, $name, $note, $user_id, $now)
+{
+    if (!pg_order_proofs_ready()) {
+        return pg_order_proof_refused('not_ready');
+    }
+
+    $name = mb_substr(trim((string) $name), 0, PG_ORDER_PROOF_NAME_MAX, 'UTF-8');
+    $note = trim((string) $note);
+    $proof = db_item("SELECT * FROM order_item_proofs WHERE id = '" . (int) $proof_id . "'");
+
+    if (!$proof) {
+        return pg_order_proof_refused('gone');
+    }
+
+    $line = pg_order_proof_line($proof['order_item_id']);
+    $problem = pg_order_proof_answer_problem($line, $proof, $answer, $user_id, $name, $note, pg_order_proof_answers_since($proof['order_item_id'], (int) $now - 3600));
+
+    return ($problem !== '') ? pg_order_proof_refused($problem)
+        : array('ok' => true, 'code' => '', 'error' => '', 'proof' => $proof, 'line' => $line, 'name' => $name, 'note' => $note);
+}
+
+/**
  * Writes the answer to a version. Only the newest one takes it, and once: of
  * two answers, or an answer and a new version, of the same moment the first
  * counts.
  *
  * The caller has checked the link, the buyer's account or the person's right,
- * and tells the other side.
+ * and tells the other side; the event is announced here.
  *
  * @param int    $proof_id
  * @param string $answer  approved or changes
@@ -650,33 +689,20 @@ function pg_order_proof_send($order_item_id, $file_id, $note, $user_id, $now = 0
  */
 function pg_order_proof_answer($proof_id, $answer, $name, $note, $user_id = 0, $now = 0)
 {
-    if (!pg_order_proofs_ready()) {
-        return pg_order_proof_refused('not_ready');
-    }
-
     $now = ((int) $now > 0) ? (int) $now : time();
-    $name = mb_substr(trim((string) $name), 0, PG_ORDER_PROOF_NAME_MAX, 'UTF-8');
-    $note = trim((string) $note);
-    $proof = db_item("SELECT * FROM order_item_proofs WHERE id = '" . (int) $proof_id . "'");
+    $checked = pg_order_proof_answer_check($proof_id, $answer, $name, $note, $user_id, $now);
 
-    if (!$proof) {
-        return pg_order_proof_refused('gone');
+    if (!$checked['ok']) {
+        return $checked;
     }
 
-    $answers = (int) db_value(
-        "SELECT COUNT(*) FROM order_item_proofs
-        WHERE (order_item_id = '" . (int) $proof['order_item_id'] . "') AND (answered_at > '" . ($now - 3600) . "')");
-    $problem = pg_order_proof_answer_problem(pg_order_proof_line($proof['order_item_id']), $proof, $answer, $user_id, $name, $note, $answers);
-
-    if ($problem !== '') {
-        return pg_order_proof_refused($problem);
-    }
+    $proof = $checked['proof'];
 
     $written = db_q(
         "UPDATE order_item_proofs
         SET status = ?, answered_by = ?, answer_name = ?, answer_note = ?, answered_at = ?, updated_at = ?
         WHERE (id = ?) AND (status = 'sent')",
-        array($answer, max(0, (int) $user_id), $name, $note, $now, $now, (int) $proof['id']));
+        array($answer, max(0, (int) $user_id), $checked['name'], $checked['note'], $now, $now, (int) $proof['id']));
 
     if (!$written) {
         return pg_order_proof_refused('failed');
@@ -690,8 +716,94 @@ function pg_order_proof_answer($proof_id, $answer, $name, $note, $user_id = 0, $
     }
 
     pg_order_proof_touch($proof['order_id']);
+    pg_order_proof_announce($after, $checked['line']['order_number']);
 
     return array('ok' => true, 'code' => '', 'error' => '', 'proof' => $after);
+}
+
+/**
+ * The answers a line was given since a moment.
+ *
+ * @param int $order_item_id
+ * @param int $since
+ * @return int
+ */
+function pg_order_proof_answers_since($order_item_id, $since)
+{
+    return (int) db_value(
+        "SELECT COUNT(*) FROM order_item_proofs
+        WHERE (order_item_id = '" . (int) $order_item_id . "') AND (answered_at > '" . (int) $since . "')");
+}
+
+/**
+ * Who answered a version: buyer, staff, or '' while nobody has. Pure.
+ *
+ * @param array $proof order_item_proofs row
+ * @return string
+ */
+function pg_order_proof_answered_by(array $proof)
+{
+    if ((int) $proof['answered_at'] <= 0) {
+        return '';
+    }
+
+    return ((int) $proof['answered_by'] > 0) ? 'staff' : 'buyer';
+}
+
+/**
+ * The event a version announces in the state it was just given, '' for none.
+ * Pure.
+ *
+ * @param string $status order_item_proofs.status
+ * @return string
+ */
+function pg_order_proof_event($status)
+{
+    $events = array('sent' => 'order.proof.sent', 'approved' => 'order.proof.approved', 'changes' => 'order.proof.changes_requested');
+
+    return $events[(string) $status] ?? '';
+}
+
+/**
+ * What the event carries. id is the order's, as in every order.* event. The
+ * name and the words of the buyer and the shop's note are left out, as a
+ * return's event leaves them out: whoever may read the order reads them there.
+ * Pure.
+ *
+ * @param array  $proof order_item_proofs row
+ * @param string $order_number
+ * @return array
+ */
+function pg_order_proof_event_payload(array $proof, $order_number)
+{
+    $by = pg_order_proof_answered_by($proof);
+
+    return array(
+        'id' => (int) $proof['order_id'],
+        'order_number' => (string) $order_number,
+        'proof_id' => (int) $proof['id'],
+        'order_item_id' => (int) $proof['order_item_id'],
+        'version' => (int) $proof['version'],
+        'state' => (string) $proof['status'],
+        'answered_by' => ($by !== '') ? $by : null,
+    );
+}
+
+/**
+ * Announces a version that was just sent or answered to the webhooks and the
+ * flows. The two writers above call it, so the panel, the buyer's page and the
+ * API announce alike, and once.
+ *
+ * @param array  $proof order_item_proofs row as it stands
+ * @param string $order_number
+ */
+function pg_order_proof_announce(array $proof, $order_number)
+{
+    $event = pg_order_proof_event($proof['status']);
+
+    if ($event !== '') {
+        pg_announce($event, pg_order_proof_event_payload($proof, $order_number));
+    }
 }
 
 /**
@@ -718,15 +830,21 @@ function pg_order_proofs_delete_for_order($order_id)
         return;
     }
 
+    pg_order_proof_files_delete("order_id = '" . (int) $order_id . "'");
+    db("DELETE FROM order_item_proofs WHERE order_id = '" . (int) $order_id . "'");
+}
+
+/**
+ * Removes the files of these versions, from the disk too. A file another
+ * proof or a product form answer holds stays.
+ *
+ * @param string $where a condition on order_item_proofs, escaped
+ */
+function pg_order_proof_files_delete($where)
+{
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_form_uploads.php');
 
-    $rows = (array) db_items(
-        "SELECT order_item_proofs.file_id, files.name
-        FROM order_item_proofs
-        INNER JOIN files ON files.id = order_item_proofs.file_id
-        WHERE order_item_proofs.order_id = '" . (int) $order_id . "'");
-
-    db("DELETE FROM order_item_proofs WHERE order_id = '" . (int) $order_id . "'");
+    $rows = (array) db_items("SELECT id AS file_id, name FROM files WHERE id IN (SELECT file_id FROM order_item_proofs WHERE (" . $where . "))");
 
     if (!$rows) {
         return;
@@ -734,13 +852,14 @@ function pg_order_proofs_delete_for_order($order_id)
 
     $ids = implode(', ', array_map('intval', array_column($rows, 'file_id')));
     $files = pg_pfu_files_to_remove($rows, array_merge(
-        (array) db_values("SELECT file_id FROM order_item_proofs WHERE file_id IN (" . $ids . ")"),
+        (array) db_values("SELECT file_id FROM order_item_proofs WHERE (file_id IN (" . $ids . ")) AND NOT (" . $where . ")"),
         (array) db_values("SELECT file_id FROM form_data WHERE file_id IN (" . $ids . ")")));
 
     if (!$files) {
         return;
     }
 
+    pg_image_derivative_forget(array_keys($files));
     db("DELETE FROM files WHERE id IN (" . implode(', ', array_keys($files)) . ")");
 
     if (defined('FILE_DIRECTORY_PATH')) {
@@ -780,7 +899,8 @@ function pg_order_proof_notify_staff($order_id)
 /**
  * The mark a line's link carries: an HMAC of the line and its order under the
  * site's own key. The order's reference code is in it, so an order that later
- * gets the same ids is not opened by an old link. Pure.
+ * gets the same ids is not opened by an old link; nor is the order of a
+ * person erased since. Pure but for the panel's words.
  *
  * @param array  $line pg_order_proof_line()
  * @param string $key  pg_encryption_key_own()
@@ -792,7 +912,8 @@ function pg_order_proof_link_token(array $line, $key)
         return '';
     }
 
-    return hash_hmac('sha256', "order-line-proof\n" . (int) $line['order_id'] . "\n" . (int) $line['id'] . "\n" . (string) ($line['reference_code'] ?? ''), (string) $key);
+    return hash_hmac('sha256', "order-line-proof\n" . (int) $line['order_id'] . "\n" . (int) $line['id'] . "\n" . (string) ($line['reference_code'] ?? '')
+        . (pg_privacy_order_erased($line) ? "\nerased" : ''), (string) $key);
 }
 
 /**

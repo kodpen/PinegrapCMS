@@ -246,3 +246,20 @@ function test_design_template_shops_draw_the_photo_of_a_review()
 		pg_assert_true($threads > 0, $name . ' has its comment threads');
 	}
 }
+
+// My Account names the member's store credit under the orders, only where
+// there is some.
+function test_design_template_store_account_shows_the_store_credit()
+{
+	$found = array();
+	foreach (_tpl_threads_nodes(_tpl_threads_tpl('pinegrap-store')['widgets']['my_account']['tree']) as $node) {
+		$bindings = $node['props']['_bindings'] ?? array();
+		if (in_array($bindings['section'] ?? '', array('order_history', 'store_credit'), true)) {
+			$found[] = $bindings['section'];
+		}
+		if (($bindings['section'] ?? '') === 'store_credit') {
+			pg_assert_same('has_store_credit', $bindings['eo_visible_if'] ?? '');
+		}
+	}
+	pg_assert_same(array('order_history', 'store_credit'), $found);
+}

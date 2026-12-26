@@ -178,7 +178,7 @@ function erp_mail_invoice_recipient($invoice)
 {
     $invoice_email = trim((string) ($invoice['invoice_email'] ?? ''));
 
-    return ($invoice_email !== '') ? $invoice_email : trim((string) ($invoice['account_email'] ?? ''));
+    return ($invoice_email !== '') ? $invoice_email : trim(pg_privacy_shown_address($invoice['account_email'] ?? ''));
 }
 
 /**
@@ -193,7 +193,7 @@ function erp_mail_invoice_recipient($invoice)
  */
 function erp_mail_paper_recipient($main, $invoice)
 {
-    $main = trim((string) $main);
+    $main = trim(pg_privacy_shown_address($main));
 
     return ($main !== '') ? $main : trim((string) $invoice);
 }
@@ -614,6 +614,25 @@ function erp_mail_invoice_send($invoice_id, $to, $subject, $message, $user_id = 
         return $fail($attachment['error']);
     }
 
+    $attachments = array(array('name' => $attachment['name'], 'content' => $attachment['content'], 'type' => $attachment['type']));
+
+    // The list of hours that goes with the invoice (hours_list.php).
+    require_once(PG_FUNCTIONS_DIR . '/includes/erp/hours_list.php');
+    $hours = erp_hours_list_file((int) $invoice['id']);
+
+    if ($hours['error'] !== '') {
+        return $fail($hours['error']);
+    }
+
+    if ($hours['file'] !== null) {
+        $attachments[] = array(
+            'name' => erp_hours_list_name((string) $invoice['full_number'], (int) $invoice['id']),
+            'content' => (string) @file_get_contents($hours['file']['path']),
+            'type' => 'application/pdf',
+        );
+    }
+
+    $attached = implode(', ', array_column($attachments, 'name'));
     $invoice['held'] = erp_mail_invoice_held($invoice);
 
     $body = erp_mail_invoice_lang($invoice, function () use ($invoice, $message) {
@@ -629,18 +648,16 @@ function erp_mail_invoice_send($invoice_id, $to, $subject, $message, $user_id = 
         'format' => 'html',
         'body' => $body,
         'type' => 'system',
-        'attachments' => array(
-            array('name' => $attachment['name'], 'content' => $attachment['content'], 'type' => $attachment['type']),
-        ),
+        'attachments' => $attachments,
     ));
 
     if (!$sent) {
         $error = pg_mail_failure_sentence(lang('The e-mail could not be sent.'));
-        erp_mail_settle($mail_id, false, $attachment['name'], $error);
+        erp_mail_settle($mail_id, false, $attached, $error);
         return array('success' => false, 'error' => $error, 'field' => '_error', 'official' => $attachment['official']);
     }
 
-    erp_mail_settle($mail_id, true, $attachment['name'], '');
+    erp_mail_settle($mail_id, true, $attached, '');
 
     log_activity(pg_log_lang(array(
         'string' => 'erp invoice {var:1} was e-mailed to {var:2}',
@@ -815,7 +832,7 @@ function erp_mail_send_queued($mail_id)
         return false;
     }
 
-    $result = erp_mail_invoice_send((int) $row['doc_id'], (string) $row['to_address'], (string) $row['subject'], (string) $row['message'],
+    $result = erp_mail_invoice_send((int) $row['doc_id'], pg_privacy_shown_address($row['to_address']), (string) $row['subject'], (string) $row['message'],
         (int) $row['created_by'], (string) $row['mode'], (int) $row['id']);
 
     return !empty($result['success']);

@@ -40,7 +40,7 @@ function test_workspace_flows_bar_resume()
 	$script = workspace_flows_bar_source('assets/js/workspace_flow.js');
 	$actions = workspace_flows_bar_source('includes/workspace/actions.php');
 
-	pg_assert_true((bool) preg_match("/\\(flow\\.status === 'paused'\\) && flow\\.manage\\) \\{.*?act\\('ws_flow_resume', resume, t\\('fl_resumed'\\)\\)/s", $script), 'a paused flow has no Resume');
+	pg_assert_true((bool) preg_match("/\\(flow\\.status === 'paused'\\) && flow\\.manage && \\(flow\\.resumes !== false\\)\\) \\{.*?act\\('ws_flow_resume', resume, t\\('fl_resumed'\\)\\)/s", $script), 'a paused flow has no Resume');
 	pg_assert_true(strpos($actions, "case 'ws_flow_resume':") !== false, 'no ws_flow_resume panel action');
 	pg_assert_true(strpos($actions, '$result = ws_flow_resume($viewer, $flow);') !== false, 'the panel action does not resume');
 	pg_assert_true(strpos(workspace_flows_bar_source('includes/panel/actions.php'), "'ws_flow_pause', 'ws_flow_resume',") !== false, 'ws_flow_resume not registered');

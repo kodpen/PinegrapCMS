@@ -17,6 +17,7 @@
  */
 
 include('init.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_line_title.php');
 
 // ShipWorks sends each of these once: one sent as a list (?action[]=x)
 // counts as not given instead of reaching the casts and the password check.
@@ -395,7 +396,7 @@ switch ($_REQUEST['action'] ?? '') {
                             order_items.product_name,
                             order_items.quantity,
                             order_items.price,
-                            products.short_description,
+                            " . pg_order_line_title_sql() . " AS short_description,
                             products.weight
                         FROM order_items
                         LEFT JOIN products ON order_items.product_id = products.id
@@ -490,7 +491,7 @@ switch ($_REQUEST['action'] ?? '') {
                                 <PostalCode>' . pg_product_feed_xml_text($order['billing_zip_code']) . '</PostalCode>
                                 <Country>' . pg_product_feed_xml_text($order['billing_country']) . '</Country>
                                 <Phone>' . pg_product_feed_xml_text($order['billing_phone_number']) . '</Phone>
-                                <Email>' . pg_product_feed_xml_text($order['billing_email_address']) . '</Email>
+                                <Email>' . pg_product_feed_xml_text(pg_privacy_shown_address($order['billing_email_address'])) . '</Email>
                             </BillingAddress>
                             <Items>
                                 ' . $output_items . '
@@ -725,7 +726,7 @@ switch ($_REQUEST['action'] ?? '') {
                     'tracking_numbers' => array($recorded['number']),
                     'ship_date'        => null,
                     'parcels'          => pg_shipment_api_parcels((int) $ship_to_id, null, $recorded['number']),
-                ) + pg_shipment_event_values(pg_shipment_mail_fields(array((int) $ship_to_id))), array('listeners' => false, 'kept' => array('untold' => 1)));
+                ) + pg_shipment_event_values(pg_shipment_mail_fields(array((int) $ship_to_id), array($recorded['number']))), array('listeners' => false, 'kept' => array('untold' => 1)));
             }
         }
 

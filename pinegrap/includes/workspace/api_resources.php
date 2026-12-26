@@ -36,7 +36,9 @@ function ws_api_viewer()
 
     if ($viewer === null) {
         $app = api_current_app();
-        $viewer = ws_viewer((array) ($app['owner'] ?? array()));
+        // Records are named by the application's scopes, not by its owner's
+        // rights alone (change_scopes.php).
+        $viewer = ws_api_reader(ws_viewer((array) ($app['owner'] ?? array())));
     }
 
     if (!$viewer['member']) {
@@ -44,6 +46,18 @@ function ws_api_viewer()
     }
 
     return $viewer;
+}
+
+/**
+ * A person as the application reads for them: their rights, and the names
+ * of records by the scopes it holds.
+ *
+ * @param array|null $viewer
+ * @return array|null
+ */
+function ws_api_reader($viewer)
+{
+    return ws_viewer_scoped($viewer, ws_change_reader_scopes());
 }
 
 /**
@@ -1963,6 +1977,15 @@ function ws_api_message_forwards_map($viewer, $message_ids)
 
         $channel = $readable[$channel_id] ?: null;
         $words = ws_forward_words($answers, $row['source_message_id'], $row['source_sender_kind'], $row['source_sender_id'], $row['body'], $people);
+        // The copy of a change's decision names its record as the decision does.
+        $read = isset($viewer['record_scopes']) ? ws_message((int) $row['source_message_id']) : null;
+        $read = $read ? array($read['body'], ws_rows_as_read($viewer, array($read))[0]['body']) : array('', '');
+
+        if ($read[0] !== $read[1]) {
+            $words['text'] = $read[1];
+            $refs += ws_refs_resolve($viewer, ws_tokens($read[1]));
+        }
+
 
         $out[(int) $row['message_id']][] = ws_api_message_forward_item(
             $row,
@@ -2107,6 +2130,8 @@ function ws_api_poll_option_present($option)
         'recommended' => !empty($option['recommended']),
         'other'       => !empty($option['other']),
         'my_text'     => (string) ($option['my_text'] ?? ''),
+        // An anonymous poll's own words, with no voter.
+        'words'       => array_values(array_map('strval', (array) ($option['words'] ?? array()))),
     );
 }
 
@@ -2128,7 +2153,7 @@ function ws_api_poll_schema()
         'options'           => array(array('id' => 'integer', 'label' => 'string', 'count' => 'integer', 'mine' => 'boolean', 'leading' => 'boolean',
             'voters' => array(array('user_id' => 'integer?', 'name' => 'string', 'text' => 'string')),
             'description' => 'string', 'picture' => 'object?', 'links' => array(array('url' => 'string', 'label' => 'string')),
-            'recommended' => 'boolean', 'other' => 'boolean', 'my_text' => 'string')),
+            'recommended' => 'boolean', 'other' => 'boolean', 'my_text' => 'string', 'words' => array('string'))),
         'result_message_id' => 'integer?',
         'withdrawn'         => 'boolean',
         'withdrawn_at'      => 'datetime?',
@@ -5605,7 +5630,7 @@ function ws_api_approval_guest_present($guest, $staff)
     return array(
         'id'              => (int) $guest['id'],
         'name'            => (string) $guest['name'],
-        'email'           => $staff ? (string) $guest['email'] : null,
+        'email'           => $staff ? pg_privacy_shown_address($guest['email'], 'api') : null,
         'decision'        => (string) $guest['decision'],
         'note'            => ((string) $guest['note'] !== '') ? (string) $guest['note'] : null,
         'decided_at'      => api_time($guest['decided_at']),
@@ -7822,10 +7847,11 @@ function ws_api_change_fields_present($row, $action, $entry = array())
 
         $shown = ws_api_change_field_present($type, $name, $field, $action, $item, (int) $row['record_id']);
 
-        // A channel, a file, a note or contact groups by the name the card
-        // gives this reader.
+        // A channel, a file, a note, contact groups or calendars by the name
+        // the card gives this reader.
         if ((ws_change_points_to($type, $name) !== '') || ws_change_reader_field($type, $name)) {
             $shown['to_shown'] = array_column((array) ($entry['fields'] ?? array()), 'to', 'name')[$name] ?? $shown['to_shown'];
+            $item['to'] = array_column((array) ($entry['fields'] ?? array()), 'ids', 'name')[$name] ?? ($item['to'] ?? null);
         }
 
         // New records it names that are not made yet (change_new.php), beside
@@ -8713,7 +8739,7 @@ function ws_api_assistant_requests_list($params)
     $people = ws_people(array_unique(array_filter($people_ids)));
     $out = array();
 
-    foreach ($rows as $row) {
+    foreach (function_exists('ws_agent_requests_with_agents') ? ws_agent_requests_with_agents($rows) : $rows as $row) {
         $out[] = ws_api_assistant_request_present($viewer, $row, $people);
     }
 

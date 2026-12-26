@@ -22,9 +22,9 @@ require_once(__DIR__ . '/helpers/source_reader.php');
 
 // The answers of one pure function for each list of arguments; null when it
 // is not found, false when node is missing.
-function workspace_question_cards_test_js($function, $calls)
+function workspace_question_cards_test_js($function, $calls, $file = 'workspace.js')
 {
-	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/workspace.js');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/' . $file);
 
 	if (!preg_match('/^    function ' . $function . '\([^)]*\) \{.*?^    \}$/ms', $source, $found)) {
 		return null;
@@ -106,6 +106,38 @@ function test_workspace_question_cards_take_the_keys_of_a_stack()
 	if ($result) {
 		pg_assert_same(array('next', 'prev', 2, null, null, 'fold', null, 'prev', null, null, 'fold'), $result);
 	}
+}
+
+// Which key sends the words of "Other": the same in the panel and on the
+// guest's page.
+function test_workspace_question_words_are_sent_by_enter_alone()
+{
+	$cases = array(
+		array(true, array('key' => 'Enter'), false, 'Enter'),
+		array(false, array('key' => 'Enter', 'shiftKey' => true), false, 'Shift+Enter starts a line'),
+		array(true, array('key' => 'Enter', 'ctrlKey' => true), false, 'Ctrl+Enter'),
+		array(true, array('key' => 'Enter', 'metaKey' => true), false, 'Cmd+Enter'),
+		array(false, array('key' => 'Enter', 'ctrlKey' => true, 'shiftKey' => true), false, 'Shift never sends'),
+		array(false, array('key' => 'Enter', 'isComposing' => true), false, 'the Enter of an input method'),
+		array(false, array('key' => 'Enter', 'keyCode' => 229), false, 'the same in Safari'),
+		array(false, array('key' => 'Enter'), true, 'a touch screen: the button sends'),
+		array(false, array('key' => 'a'), false, 'a letter'),
+	);
+	$calls = array_map(function ($case) { return array($case[1], $case[2]); }, $cases);
+
+	foreach (array('workspace.js' => 'wordsKeySends', 'workspace_guest.js' => 'enterSends') as $file => $function) {
+		$result = workspace_question_cards_test_js($function, $calls, $file);
+
+		pg_assert_true($result !== null, $file . ' defines ' . $function . '()');
+
+		foreach ($result ?: array() as $at => $sends) {
+			pg_assert_same($cases[$at][0], $sends, $file . ': ' . $cases[$at][3]);
+		}
+	}
+
+	$js = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/workspace.js');
+	pg_assert_same(3, preg_match_all('/= wordsField\(/', $js), 'the poll, the question\'s box and the stack share one field');
+	pg_assert_contains("querySelectorAll('input, textarea, button.ws-poll-send-button')", $js, 'the field is off while the answer is on its way');
 }
 
 // The chip leaves out what the stack holds, and only that.

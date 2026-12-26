@@ -31,9 +31,9 @@ if (!class_exists('PDO') || !in_array('sqlite', PDO::getAvailableDrivers(), true
 $pg_doors = json_decode((string) $argv[1], true) + array('author' => 0, 'scopes' => array('forms:write', 'customers:read'), 'dry' => false, 'complete' => true, 'merged' => array());
 $pg_doors_events = $pg_doors_mails = $pg_doors_asked = array();
 
-$pg_doors_db = new PDO('sqlite::memory:');
-$pg_doors_db->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
-$pg_doors_db->sqliteCreateFunction('UNIX_TIMESTAMP', function () { return 500; }, 0);
+require_once(__DIR__ . '/sqlite.php');
+$pg_doors_db = pg_test_sqlite();
+pg_test_sqlite_function($pg_doors_db, 'UNIX_TIMESTAMP', function () { return 500; }, 0);
 $pg_doors_db->exec("CREATE TABLE user (user_id INTEGER, user_username TEXT, user_role INTEGER, user_manage_forms TEXT, user_contact INTEGER);
 	CREATE TABLE contacts (id INTEGER PRIMARY KEY, email_address TEXT, first_name TEXT, last_name TEXT, company TEXT, business_country TEXT, mobile_phone TEXT, home_phone TEXT, business_phone TEXT, home_city TEXT, business_city TEXT, opt_in INTEGER DEFAULT 1);
 	CREATE TABLE contacts_contact_groups_xref (contact_id INTEGER, contact_group_id INTEGER);
@@ -49,10 +49,10 @@ $pg_doors_db->exec("CREATE TABLE user (user_id INTEGER, user_username TEXT, user
 	INSERT INTO contact_groups VALUES (8, 'Mine', 'hand');
 	INSERT INTO contacts_contact_groups_xref VALUES (30, 8), (32, 8);
 	INSERT INTO users_contact_groups_xref VALUES (5, 8);
-	CREATE TABLE aclfolder (aclfolder_user INTEGER, aclfolder_folder INTEGER, aclfolder_rights INTEGER);
+	CREATE TABLE aclfolder (aclfolder_user INTEGER, aclfolder_folder INTEGER, aclfolder_rights INTEGER, expiration_date TEXT);
 	CREATE TABLE folder (folder_id INTEGER, folder_parent INTEGER);
 	CREATE TABLE audit_log (id INTEGER PRIMARY KEY, entity_type TEXT, entity_id INTEGER, action TEXT, after_json TEXT, request_id TEXT);
-	INSERT INTO aclfolder VALUES (5, 1, 2), (6, 1, 2);
+	INSERT INTO aclfolder VALUES (5, 1, 2, '0000-00-00'), (6, 1, 2, '0000-00-00');
 	INSERT INTO folder VALUES (1, 0);
 	INSERT INTO page VALUES (7, 'repair', 1);
 	INSERT INTO custom_form_pages VALUES (7, 'Repair request', 1, 0, 0)");
@@ -111,7 +111,7 @@ function generate_form_reference_code() { return 'ABC123'; }
 function check_if_pretty_urls_are_enabled($page_id) { return false; }
 function pg_record_revisions_forget($id) { }
 function pg_application_entry_record($page_id, $form_id) { }
-function pg_volunteer_application_record($page_id, $form_id, $contact_id) { }
+function pg_volunteer_application_record($page_id, $form_id, $contact_id, $programmes = null) { }
 function pg_cf_quiz_rescore($form_id) { }
 function pg_tr_records_saved($page_id, $user_id) { }
 function pg_coll_field_kinds($page_id) { return array(); }

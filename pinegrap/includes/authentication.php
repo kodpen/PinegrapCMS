@@ -512,8 +512,13 @@ function pg_auth_token_row_is_web($row)
 // Verify a cookie value and return the user id, or false. An expired or
 // mismatched token is not trusted; an expired row is also deleted in passing.
 // A row of another kind is no cookie's and is left as it is.
-function pg_auth_token_verify($cookie_value)
+// $returned answers whether this request brings the browser back: false while
+// the token was in use from the same address in the last ten seconds, as when
+// a browser opens several tabs at once and each arrives without a session.
+function pg_auth_token_verify($cookie_value, &$returned = null)
 {
+    $returned = false;
+
     if (!is_string($cookie_value) || (strpos($cookie_value, ':') === false)) {
         return false;
     }
@@ -543,9 +548,17 @@ function pg_auth_token_verify($cookie_value)
     }
 
     // The address follows the activity, as in the session's own stamp
-    // (initialize_user(), includes/fn/auth.php).
+    // (initialize_user(), includes/fn/auth.php). Of requests that arrive
+    // together only the first one changes the row, so one of them is the
+    // return.
+    $address = escape(pg_auth_request_address());
+    $before = time() - 10;
+
     db("UPDATE auth_tokens SET last_used_at = '" . time() . "', ip_address = '" . escape(pg_auth_request_address()) . "'
-        WHERE selector = '" . escape($selector) . "'");
+        WHERE selector = '" . escape($selector) . "'
+            AND (((last_used_at < '" . $before . "') AND (created_at < '" . $before . "')) OR (ip_address <> '" . $address . "'))");
+
+    $returned = (db::$con instanceof mysqli) && (mysqli_affected_rows(db::$con) > 0);
 
     return (int) $row['user_id'];
 }
@@ -734,7 +747,11 @@ function pg_session_leave_account(array $session)
 // travels in a Set-Cookie header); when either is missing the identity is
 // still written and the id is left as it was - PHP would only warn and keep
 // the old id anyway.
-function pg_session_sign_in($user_id, $username)
+//
+// Every completed sign-in passes here, so the site log's line about it is
+// written here, once. $road names what completed it and $detail what the line
+// says about it (pg_sign_in_log_text()).
+function pg_session_sign_in($user_id, $username, $road = '', $detail = array())
 {
     if ((session_status() === PHP_SESSION_ACTIVE) && !headers_sent()) {
         session_regenerate_id(true);
@@ -762,8 +779,9 @@ function pg_session_sign_in($user_id, $username)
     // this call. A mark left from an earlier "log in as" would make logout()
     // keep this account's remember-me token and cookie, and the browser would
     // stay signed in after the sign-out.
-    // So do the operators behind it.
-    unset($_SESSION['software']['logged_in_as_different_user'], $_SESSION['software']['login_as_operators']);
+    // So do the operators behind it and their sign-in row.
+    unset($_SESSION['software']['logged_in_as_different_user'], $_SESSION['software']['login_as_operators'],
+        $_SESSION['software']['login_as_selector']);
 
     // Nor is it a session only a form opened (pg_form_account_mark()):
     // custom_form.php sets that after this call.
@@ -773,7 +791,9 @@ function pg_session_sign_in($user_id, $username)
     // that person's act.
     $signed_in_as_other = defined('USER_LOGGED_IN') && USER_LOGGED_IN && defined('USER_ID') && ((int) USER_ID !== (int) $user_id);
 
-    if (!$signed_in_as_other) {
+    // A tab that came back beside another one ('same_return') is no sign-in
+    // of its own: its stamp would put the last visit at this moment.
+    if (!$signed_in_as_other && ($road !== 'same_return')) {
         pg_session_sign_in_stamp($user_id);
     }
 
@@ -792,6 +812,113 @@ function pg_session_sign_in($user_id, $username)
     // functions.php is not loaded by get_file.php.
     if (!$signed_in_as_other && function_exists('pg_lead_sign_in')) {
         pg_lead_sign_in((int) $user_id);
+    }
+
+    if (class_exists('db') && (db::$con instanceof mysqli)) {
+        pg_sign_in_log($username, $road, $detail);
+    }
+}
+
+/**
+ * The site log's line for a completed sign-in, by the road that completed it.
+ * A road this function does not know still gets a line, so a new one is never
+ * silent. The line holds no password, code, token or cookie value.
+ *
+ * @param string   $road   what completed the sign-in
+ * @param string[] $detail 'provider' and 'passkey': its name. 'two_step': what
+ *                         came first ('' for a password, 'remember_me', or a
+ *                         provider's name), then the second step ('app',
+ *                         'recovery', 'passkey', 'sms' or 'setup'), then the
+ *                         passkey's name or the number of codes left.
+ * @return string '' when the sign-in writes no line here
+ */
+function pg_sign_in_log_text($road, $detail = array())
+{
+    $detail = array_map('strval', array_values((array) $detail)) + array('', '', '');
+
+    switch ($road) {
+        // The same person's session goes on (a password change, a second tab
+        // of a browser that came back), or the screen writes a line that
+        // names both accounts (login_as_user.php).
+        case 'goes_on':
+        case 'same_return':
+        case 'login_as':
+            return '';
+
+        case 'password':
+            return pg_log_lang(array('string' => 'user signed in with a password'));
+
+        case 'two_step':
+            if ($detail[0] === '') {
+                $first = pg_log_lang(array('string' => 'a password'));
+            } elseif ($detail[0] === 'remember_me') {
+                $first = pg_log_lang(array('string' => 'a remembered browser'));
+            } else {
+                $first = $detail[0];
+            }
+
+            if ($detail[1] === 'recovery') {
+                $second = pg_log_lang(array('string' => 'recovery code, {var:1} left', 'vars' => array($detail[2])));
+            } elseif ($detail[1] === 'passkey') {
+                $second = pg_log_lang(array('string' => 'passkey: {var:1}', 'vars' => array($detail[2])));
+            } elseif ($detail[1] === 'sms') {
+                $second = pg_log_lang(array('string' => 'code sent by SMS'));
+            } elseif ($detail[1] === 'setup') {
+                $second = pg_log_lang(array('string' => 'set up at this sign-in'));
+            } else {
+                $second = pg_log_lang(array('string' => 'code of the authenticator app'));
+            }
+
+            return pg_log_lang(array(
+                'string' => 'user signed in with {var:1} and two-step verification ({var:2})',
+                'vars'   => array($first, $second)));
+
+        case 'remembered':
+            return pg_log_lang(array('string' => 'user signed in by a remembered browser'));
+
+        case 'provider':
+            return pg_log_lang(array('string' => 'user signed in with {var:1}', 'vars' => array($detail[0])));
+
+        case 'passkey':
+            return pg_log_lang(array('string' => 'user signed in with a passkey ({var:1})', 'vars' => array($detail[0])));
+
+        case 'reset_link':
+            return pg_log_lang(array('string' => 'User set password and was automatically logged in.'));
+
+        case 'device_limit':
+            return pg_log_lang(array('string' => 'user signed in after clearing older devices'));
+
+        case 'new_account':
+            return pg_log_lang(array('string' => 'user opened an account and was signed in'));
+
+        case 'form':
+            return pg_log_lang(array('string' => 'user was auto-logged in by custom form auto-registration'));
+
+        case 'order':
+            return pg_log_lang(array('string' => 'user was auto-logged in by order auto-registration'));
+
+        case 'installation':
+            return pg_log_lang(array('string' => 'user signed in from the last screen of the installation'));
+    }
+
+    return pg_log_lang(array('string' => 'user signed in'));
+}
+
+/**
+ * Writes the line of pg_sign_in_log_text(), with the user and the address the
+ * site log keeps for every line.
+ *
+ * @param string   $username
+ * @param string   $road
+ * @param string[] $detail
+ * @return void
+ */
+function pg_sign_in_log($username, $road, $detail = array())
+{
+    $text = pg_sign_in_log_text($road, $detail);
+
+    if ($text !== '') {
+        log_activity($text, (string) $username);
     }
 }
 
@@ -941,12 +1068,37 @@ function pg_login_as_broken()
     return pg_login_as_refused($operators, $user_id, $people);
 }
 
+// Whether the sign-in row of a "log in as" session's first operator is gone,
+// out of date or another account's. A session that names no row is backed by
+// nothing and answers true; a failed query (no auth_tokens table yet) false.
+function pg_login_as_token_broken()
+{
+    $selector = (string) ($_SESSION['software']['login_as_selector'] ?? '');
+    $operators = array_values((array) ($_SESSION['software']['login_as_operators'] ?? array()));
+
+    // Asked directly for the reason pg_session_token_binding_broken() gives.
+    $result = @mysqli_query(db::$con, "SELECT * FROM auth_tokens WHERE selector = '" . escape($selector) . "'");
+
+    if (!$result) {
+        return false;
+    }
+
+    $row = mysqli_fetch_assoc($result);
+
+    return !is_array($row) || !isset($row['expires_at']) || !pg_auth_token_row_is_web($row)
+        || ((int) $row['expires_at'] < time()) || ((int) $row['user_id'] !== (int) ($operators[0] ?? 0));
+}
+
 // '' while a bound session is still backed by its token (or carries no
 // binding); otherwise the reason it is not, for the activity log.
 function pg_session_token_binding_broken()
 {
     if (pg_login_as_broken()) {
         return 'the operator may no longer log in as this account';
+    }
+
+    if (!empty($_SESSION['software']['logged_in_as_different_user']) && pg_login_as_token_broken()) {
+        return 'the operator\'s own sign-in ended';
     }
 
     if (empty($_SESSION['sessionuserid']) || empty($_SESSION['software']['auth_selector'])) {
@@ -1003,11 +1155,16 @@ function pg_session_token_binding_broken()
 function pg_folder_access_tree()
 {
     static $tree = null;
+    static $read_at = 0;
 
-    if ($tree !== null) {
+    // Read anew after ws_person_ask_again() (workspace/access.php).
+    $asks = (int) ($GLOBALS['ws_person_asks'] ?? 0);
+
+    if (($tree !== null) && ($read_at === $asks)) {
         return $tree;
     }
 
+    $read_at = $asks;
     $rows = array();
     foreach ((array) db_items("SELECT folder_id, folder_parent, folder_access_control_type FROM folder") as $r) {
         $rows[$r['folder_id']] = $r;
@@ -1037,7 +1194,9 @@ function pg_folder_in_bin_chain($rows, $folder_id, $bin_id)
         return false;
     }
 
-    $current = $folder_id;
+    // A folder may have no parent stored (null); null is no array key from
+    // PHP 8.6 on, and '' is what it stood for.
+    $current = $folder_id ?? '';
     $visited = array(); // guard against malformed loops in folder_parent
 
     while (isset($rows[$current]) && !isset($visited[$current])) {
@@ -1045,7 +1204,7 @@ function pg_folder_in_bin_chain($rows, $folder_id, $bin_id)
             return true;
         }
         $visited[$current] = true;
-        $current = $rows[$current]['folder_parent'];
+        $current = $rows[$current]['folder_parent'] ?? '';
     }
 
     return false;
@@ -1062,7 +1221,7 @@ function pg_folder_access_resolve($rows, $folder_id, $bin_id)
         return 'private';
     }
 
-    $current = $folder_id;
+    $current = $folder_id ?? '';
     $visited = array();
 
     while (isset($rows[$current]) && !isset($visited[$current])) {
@@ -1086,6 +1245,14 @@ function get_access_control_type($folder_id)
     // Per-request memoization. A file list asks once for every file row,
     // so the answer is kept per folder.
     static $resolved = array();
+    static $read_at = 0;
+
+    if ($read_at !== (int) ($GLOBALS['ws_person_asks'] ?? 0)) {
+        $read_at = (int) ($GLOBALS['ws_person_asks'] ?? 0);
+        $resolved = array();
+    }
+
+    $folder_id = $folder_id ?? '';
 
     if (isset($resolved[$folder_id])) {
         return $resolved[$folder_id];
@@ -1185,6 +1352,146 @@ function pg_folder_view_access($folder_id, $person, $always_grant_access_for_reg
     return $access;
 }
 
+// How many seconds the folder rights read by the request are used. A page asks
+// for hundreds of rows within them; a request that waits (an assistant's
+// answer, a carrier) or a job that runs for minutes reads again, so a right
+// taken away meanwhile is not used on.
+const PG_FOLDER_RIGHTS_SECONDS = 2;
+
+// How many users' rights are held at a time.
+const PG_FOLDER_RIGHTS_USERS = 100;
+
+// The folder rights this request has read: parents (folder id => id of the
+// folder above, null when no folder has the id), whole (parents holds every
+// folder), rights (user id => folder id => rights and expiration date), read
+// (when the first of them was read) and written (a folder or a right was
+// written since).
+//
+// pg_folder_access_tree() is not used: it keeps its first answer for the whole
+// request, also after a folder was moved.
+function &pg_folder_rights_kept()
+{
+    static $kept = array('parents' => array(), 'whole' => false, 'rights' => array(), 'read' => 0, 'written' => false);
+
+    $now = microtime(true);
+
+    // A clock set back counts as time passed.
+    if (abs($now - $kept['read']) >= PG_FOLDER_RIGHTS_SECONDS) {
+        $kept = array('parents' => array(), 'whole' => false, 'rights' => array(), 'read' => $now, 'written' => false);
+    }
+
+    return $kept;
+}
+
+// Drops the folder rights read so far when a statement may change them. The
+// helpers that run statements call it with each one: a statement that names
+// the folder or the aclfolder table, one that takes writes back, and a lock,
+// for which another request that changed them may have been waited for.
+function pg_folder_rights_drop($query)
+{
+    if (preg_match('/^[\s(]*(SELECT|SHOW)\b/i', $query)) {
+        if (stripos($query, 'GET_LOCK') === false) {
+            return;
+        }
+    } elseif (!preg_match('/\b(acl)?folder\b|^\s*ROLLBACK\b/i', $query)) {
+        return;
+    }
+
+    $kept = &pg_folder_rights_kept();
+    $kept['parents'] = array();
+    $kept['whole'] = false;
+    $kept['rights'] = array();
+    $kept['written'] = true;
+}
+
+// A folder id as the database compares it with folder_id: the number a text
+// starts with. A number that is not a whole one is no folder's id (-1); what
+// the database answers to it depends on the index it reads.
+function pg_folder_rights_id($folder_id)
+{
+    $number = (float) (string) $folder_id;
+
+    return (($number >= 0) && ($number <= 4294967295) && (floor($number) === $number)) ? (int) $number : -1;
+}
+
+// The aclfolder rows of one user: folder id => rights, expiration_date. Two
+// rows may exist for one folder; the first one counts.
+function pg_folder_rights_of($user_id)
+{
+    $kept = &pg_folder_rights_kept();
+    $user_id = (int) $user_id;
+
+    if (!isset($kept['rights'][$user_id])) {
+        $rights = array();
+
+        foreach ((array) db_items("SELECT aclfolder_folder, aclfolder_rights AS rights, expiration_date FROM aclfolder WHERE aclfolder_user = '" . $user_id . "'") as $row) {
+            $rights += array((int) $row['aclfolder_folder'] => array('rights' => $row['rights'], 'expiration_date' => $row['expiration_date']));
+        }
+
+        if (count($kept['rights']) >= PG_FOLDER_RIGHTS_USERS) {
+            $kept['rights'] = array();
+        }
+
+        $kept['rights'][$user_id] = $rights;
+    }
+
+    return $kept['rights'][$user_id];
+}
+
+// The folder above a folder, 0 at the root and for an id no folder has. All
+// folders are read at once, but one by one after a write: a request that adds
+// folders and asks after each would read them all each time.
+function pg_folder_rights_parent($folder_id)
+{
+    $kept = &pg_folder_rights_kept();
+
+    if (!$kept['whole'] && !$kept['written']) {
+        foreach ((array) db_items("SELECT folder_id, folder_parent FROM folder") as $row) {
+            $kept['parents'][(int) $row['folder_id']] = (int) $row['folder_parent'];
+        }
+
+        $kept['whole'] = true;
+    }
+
+    if (!$kept['whole'] && !array_key_exists($folder_id, $kept['parents'])) {
+        $kept['parents'][$folder_id] = (int) db_value("SELECT folder_parent FROM folder WHERE folder_id = '" . (int) $folder_id . "'");
+    }
+
+    return isset($kept['parents'][$folder_id]) ? $kept['parents'][$folder_id] : 0;
+}
+
+// The user's rows on a folder and on every folder above it, the folder's own
+// first. A loop in the parents ends the way up where it closes.
+function pg_folder_rights_way_up($folder_id, $user_id)
+{
+    $rights = pg_folder_rights_of($user_id);
+    $rows = array();
+    $visited = array();
+    $current = pg_folder_rights_id($folder_id);
+
+    // A user without a row has none on the way up either.
+    while ($rights && !isset($visited[$current])) {
+        $visited[$current] = true;
+
+        if (isset($rights[$current])) {
+            $rows[] = $rights[$current];
+
+            // Edit rights open the folder: nothing above changes that.
+            if ($rights[$current]['rights'] == 2) {
+                break;
+            }
+        }
+
+        $current = pg_folder_rights_parent($current);
+
+        if ($current == 0) {
+            break;
+        }
+    }
+
+    return $rows;
+}
+
 // Whether one person may edit what a folder holds.
 //
 // The walk is the one check_edit_access() has always done: a manager or above
@@ -1199,39 +1506,10 @@ function pg_folder_edit_access($folder_id, $user_id, $user_role)
         return true;
     }
 
-    // Determine what type of access user has to folder.
-    $row = db_item("SELECT
-
-            aclfolder.aclfolder_rights AS rights,
-
-            folder.folder_parent AS parent_folder_id
-
-        FROM aclfolder
-
-        LEFT JOIN folder ON aclfolder.aclfolder_folder = folder.folder_id
-
-        WHERE
-
-            (aclfolder.aclfolder_user = '" . (int) $user_id . "')
-
-            AND (aclfolder.aclfolder_folder = '" . escape($folder_id) . "')");
-
-    $rights = isset($row['rights']) ? $row['rights'] : '';
-    $parent_folder_id = isset($row['parent_folder_id']) ? $row['parent_folder_id'] : '';
-
-    // If this user has edit rights to this folder, then remember that.
-    if ($rights == 2) {
-        return true;
-    }
-
-    // If the parent folder has not been found yet, then get it.
-    if ($parent_folder_id == '') {
-        $parent_folder_id = db_value("SELECT folder_parent AS parent_folder_id FROM folder WHERE folder_id = '" . escape($folder_id) . "'");
-    }
-
-    // If this is not the root folder, then use recursion to check parent folder for access.
-    if ($parent_folder_id != 0) {
-        return pg_folder_edit_access($parent_folder_id, $user_id, $user_role);
+    foreach (pg_folder_rights_way_up($folder_id, $user_id) as $row) {
+        if ($row['rights'] == 2) {
+            return true;
+        }
     }
 
     return false;
@@ -1269,83 +1547,41 @@ function check_private_access($folder_id)
 // no row, so it never closes what a folder above opens. "expired" is set
 // only when nothing gives access and a row on the way up has ended.
 // A view right opens nothing while the folder is in the Recycle Bin.
-// $asked_folder_id is the folder the walk started at, passed by the walk itself.
-function pg_folder_private_access($folder_id, $user_id, $user_role, $asked_folder_id = null)
+function pg_folder_private_access($folder_id, $user_id, $user_role)
 {
-    if ($asked_folder_id === null) {
-        $asked_folder_id = $folder_id;
-    }
-
-    $result = array();
-    // Assume that the visitor does not have access and access has not expired until we find out otherwise.
-    $result['access'] = false;
-    $result['expired'] = false;
     // If the user is a manager or above, then the user has private access.
     if ($user_role < 3) {
-        $result['access'] = true;
-        // Otherwise the user has a user role, so continue to check if user has private access.
-    } else {
-        // Determine what type of access user has to folder.
-        $row = db_item("SELECT
-
-                aclfolder.aclfolder_rights AS rights,
-
-                aclfolder.expiration_date,
-
-                folder.folder_parent AS parent_folder_id
-
-            FROM aclfolder
-
-            LEFT JOIN folder ON aclfolder.aclfolder_folder = folder.folder_id
-
-            WHERE
-
-                (aclfolder.aclfolder_user = '" . (int) $user_id . "')
-
-                AND (aclfolder.aclfolder_folder = '" . escape($folder_id) . "')");
-        // No ACL row for this user and folder is the common case for a
-        // plain member browsing a private folder; the parent walk below
-        // then decides.
-        $rights = isset($row['rights']) ? $row['rights'] : '';
-        $expiration_date = isset($row['expiration_date']) ? $row['expiration_date'] : '';
-        $parent_folder_id = isset($row['parent_folder_id']) ? $row['parent_folder_id'] : '';
-        // If this user has edit rights to this folder, then they also have private access.
-        if ($rights == 2) {
-            $result['access'] = true;
-            // Otherwise if this user has private access, then determine if access has expired.
-        } else if (($rights == 1) && !pg_folder_binned($asked_folder_id)) {
-            // date() below must use the site's timezone. init.php sets it
-            // up front; get_file.php never runs init.php and sets it
-            // lazily with its own initialize_timezone(), which exists
-            // only there.
-            if (function_exists('initialize_timezone')) {
-                initialize_timezone();
-            }
-            // If there is an expiration date and it has expired, then remember that.
-            if (($expiration_date != '0000-00-00') && ($expiration_date < date('Y-m-d'))) {
-                $result['expired'] = true;
-                // Otherwise the private access has not expired, so user has access.
-            } else {
-                $result['access'] = true;
-            }
-        }
-        // If nothing on this folder gives access, and this is not the root folder,
-        // then use recursion to check for access in parent folder.
-        if ($result['access'] == false) {
-            // If the parent folder has not been found yet, then get it.
-            if ($parent_folder_id == '') {
-                $parent_folder_id = db_value("SELECT folder_parent AS parent_folder_id FROM folder WHERE folder_id = '" . escape($folder_id) . "'");
-            }
-            // If this is not the root folder, then use recursion to check parent folder for access.
-            if ($parent_folder_id != 0) {
-                $parent_result = pg_folder_private_access($parent_folder_id, $user_id, $user_role, $asked_folder_id);
-                $result['access'] = $parent_result['access'];
-                // The access that ended here is the reason only when the parent gives none.
-                $result['expired'] = ($parent_result['access'] == false) && ($result['expired'] || $parent_result['expired']);
-            }
-        }
+        return array('access' => true, 'expired' => false);
     }
-    return $result;
+
+    $expired = false;
+
+    foreach (pg_folder_rights_way_up($folder_id, $user_id) as $row) {
+        // Edit rights to a folder give private access as well.
+        if ($row['rights'] == 2) {
+            return array('access' => true, 'expired' => false);
+        }
+
+        if (($row['rights'] != 1) || pg_folder_binned($folder_id)) {
+            continue;
+        }
+
+        // date() below must use the site's timezone. init.php sets it
+        // up front; get_file.php never runs init.php and sets it
+        // lazily with its own initialize_timezone(), which exists
+        // only there.
+        if (function_exists('initialize_timezone')) {
+            initialize_timezone();
+        }
+
+        if (($row['expiration_date'] == '0000-00-00') || ($row['expiration_date'] >= date('Y-m-d'))) {
+            return array('access' => true, 'expired' => false);
+        }
+
+        $expired = true;
+    }
+
+    return array('access' => false, 'expired' => $expired);
 }
 
 // Whether an address someone gave (typed into a form, or reported by a

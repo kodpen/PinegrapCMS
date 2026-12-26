@@ -9,14 +9,14 @@ description: The one list of the windows a person asks an assistant in and the t
 - The list is code, `includes/workspace/assistant_windows.php`, and `tests/assistant_windows_test.php` holds it against what each window is really given.
 
 ## Which windows are there?
-- `ws_assistant_windows()`: the Assistant column of the panel, the dashboard's box, the Workspace talk, the Artifact Canvas's Assistant tab, the Studio's Assistant tab, a channel (a discussion and a direct message too), a task, a note.
+- `ws_assistant_windows()`: the Assistant column of the panel, the dashboard's box, the column on the Workspace, the Artifact Canvas's Assistant tab, the Studio's Assistant tab, a channel (a discussion and a direct message too), a task, a note.
 - They start six kinds of request (`ws_assistant_window_kinds()`): `talk` (the first three), `canvas`, `studio`, `channel`, `task`, `note`. Windows of one kind have the same tools.
 - `ws_assistant_window_starters()` names every function that writes a request, with its kinds or why nobody asks it in a window (a flow's job, the digest, an agent's wake).
 
 ## How is a missing ability written?
 - `ws_assistant_abilities()` sorts every tool into an ability. A kind lists only what it lacks: `left_out: <reason>` where the window has nothing for it, `owed: <reason>` where a person misses it.
 - Left out: the look at the screen and the open canvas where none is behind the window; the person's own plans, a message to Kodpen and the talk's earlier lines outside their own talk, because others read the answer there.
-- Owed: in the Studio, the reading tools, find_screen and every proposal; on a task and in a note, a page's content and design. What a task draws: `assistant-task-made-cards.md`; what a note's request draws: `assistant-note-made-cards.md`; what both propose: `assistant-task-note-proposals.md`.
+- Owed: in the Studio, canvas, video, document, voice, live page and the person's own plans; what it reads and proposes: `assistant-studio-records.md`. `ask_page_design` is left out where the page tools themselves are given: a channel, a task and a note (`assistant-page-proposal-place.md`). What a task draws: `assistant-task-made-cards.md`; what a note's request draws: `assistant-note-made-cards.md`; what both propose: `assistant-task-note-proposals.md`.
 
 ## What does the test find?
 - A new place of `ws_talk_place_origins()`, a new function that writes into `ws_ai_requests`, a new tool, and a window that is given more or less than its lines say.

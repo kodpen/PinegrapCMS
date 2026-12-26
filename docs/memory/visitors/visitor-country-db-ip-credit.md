@@ -5,7 +5,7 @@ module: visitor_figures
 ---
 
 ## Why is DB-IP credited on visitor screens?
-- A visit's country may come from the location database built from DB-IP's "IP to Country Lite" list (CC BY 4.0, `waf/waf-geo-country-lookup.md`). Its licence asks for a link to db-ip.com where results of the list are shown. Until #16244 only the Firewall and Languages settings credited it (`pg_geo_settings_note()`), not the screens listing countries.
+- A visit's country may come from the location database built from DB-IP's "IP to Country Lite" list (CC BY 4.0, `waf/waf-geo-country-lookup.md`). Its licence asks for a link to db-ip.com where results of the list are shown. The settings credit it in one place, Visitors and privacy › Location database (`pg_geo_settings_note()`, `ui/settings-location-database-row.md`); until #16244 the screens listing countries did not.
 
 ## Where and when does the credit show?
 - Visitors › Overview, Places and Devices: after the line "A country is known for N of M visits…" (`pg_visitors_places_credit($known, $has_database)`).

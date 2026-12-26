@@ -27,6 +27,7 @@ if (!defined('PG_API_ENTRY') && !defined('PG_API_PANEL')) {
 }
 
 require_once(dirname(dirname(__FILE__)) . '/list_order.php');
+require_once(dirname(__FILE__) . '/products.php');
 
 // The strategies by their stored number, as the API names them.
 function api_marketplace_repricing_strategies() {

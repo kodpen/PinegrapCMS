@@ -298,6 +298,22 @@ function erp_profitability_totals($groups)
 }
 
 /**
+ * Each row's figures as they are printed (erp_order_profit_whole()). Pure.
+ *
+ * @param array[] $rows  groups, or the totals by channel
+ * @param int     $unit
+ * @return array[]
+ */
+function erp_profitability_whole($rows, $unit)
+{
+    foreach ((array) $rows as $key => $row) {
+        $rows[$key] = erp_order_profit_whole($row, $unit);
+    }
+
+    return $rows;
+}
+
+/**
  * A channel's name: the web store, or a marketplace account by its name.
  *
  * @param string $channel   web, or marketplace:<account id>
@@ -592,7 +608,7 @@ function erp_profitability_rate_rows()
                 'key' => (string) $key,
                 'label' => $label,
                 'percent' => ($rate === null) ? '' : erp_decimal_text((float) $rate['percent']),
-                'fixed' => (($rate === null) || ((int) $rate['fixed'] === 0)) ? '' : erp_money_input((int) $rate['fixed']),
+                'fixed' => (($rate === null) || ((int) $rate['fixed'] === 0)) ? '' : erp_money_input((int) $rate['fixed'], erp_base_currency()),
                 'set' => ($rate !== null),
             );
         }
@@ -726,12 +742,15 @@ function erp_profitability_settings_save($post, $user_id)
  *
  * @param string $from     Y-m-d
  * @param string $to       Y-m-d
- * @param string $channel  '' for all, web or marketplace:<id>
+ * @param string   $channel  '' for all, web or marketplace:<id>
+ * @param int|null $unit     what the figures are rounded to, 1 for exact ones;
+ *                           the base currency's smallest unit when null
  * @return array ['groups', 'totals', 'orders', 'capped', 'products' => id => [title, sku],
  *                'uncomputed' => finished orders of the period with no profit row yet]
  */
-function erp_profitability_report($from, $to, $channel = '')
+function erp_profitability_report($from, $to, $channel = '', $unit = null)
 {
+    $unit = ($unit === null) ? erp_home_unit() : (int) $unit;
     $start = (int) strtotime($from . ' 00:00:00');
     $end = (int) strtotime($to . ' 00:00:00 +1 day');
 
@@ -787,6 +806,7 @@ function erp_profitability_report($from, $to, $channel = '')
         }
 
         $item_costs = erp_profitability_item_costs($orders, $lines);
+        $lines = erp_profitability_orders_sold_lines($lines);
 
         foreach ($chunk as $profit) {
             $order_id = (int) $profit['order_id'];
@@ -803,6 +823,7 @@ function erp_profitability_report($from, $to, $channel = '')
     }
 
     $groups = erp_profitability_group($rows);
+    $totals = erp_profitability_totals($groups);
     unset($rows);
 
     $products = array();
@@ -826,8 +847,11 @@ function erp_profitability_report($from, $to, $channel = '')
         'from' => $from,
         'to' => $to,
         'channel' => $channel,
-        'groups' => $groups,
-        'totals' => erp_profitability_totals($groups),
+        'groups' => erp_profitability_whole($groups, $unit),
+        'totals' => array(
+            'channels' => erp_profitability_whole($totals['channels'], $unit),
+            'all' => erp_order_profit_whole($totals['all'], $unit),
+        ),
         'orders' => $order_count,
         'capped' => $capped,
         'products' => $products,
@@ -902,6 +926,90 @@ function erp_profitability_invoice_costs($lines, $costs)
 }
 
 /**
+ * The lines' costs less what their units given back before they were sent, and
+ * those a return invoice took back, cost (the unsent:<order_item_id> and
+ * returned:<order_item_id> rows, below zero). Pure.
+ *
+ * @param array $costs   order_item_id => cost
+ * @param array $unsent  order_item_id => amount below zero
+ * @return array  order_item_id => cost
+ */
+function erp_profitability_unsent_costs($costs, $unsent)
+{
+    foreach (array_intersect_key((array) $unsent, (array) $costs) as $id => $amount) {
+        $costs[$id] = max(0, $costs[$id] + $amount);
+    }
+
+    return $costs;
+}
+
+/**
+ * An order's lines without the units given back before they were sent or taken
+ * back by a return invoice: they were no sale, so they take no revenue, bear no
+ * fee and are not counted. When nothing of the order is left its lines stay
+ * with no unit, to carry its fees. Pure.
+ *
+ * @param array $lines   erp_profitability_lines()
+ * @param array $unsent  order_item_id => units
+ * @return array
+ */
+function erp_profitability_sold_lines($lines, $unsent)
+{
+    $left = array();
+
+    foreach ((array) $lines as $line) {
+        $quantity = (float) $line['quantity'];
+        $sold = $quantity - (float) ($unsent[(int) $line['id']] ?? 0);
+
+        if (!isset($unsent[(int) $line['id']]) || ($quantity <= 0)) {
+            $left[] = $line;
+        } elseif ($sold > 0) {
+            $left[] = array('quantity' => $sold, 'weight' => (int) round($line['weight'] * $sold / $quantity)) + $line;
+        }
+    }
+
+    if (empty($left)) {
+        foreach ((array) $lines as $line) {
+            $left[] = array('quantity' => 0.0) + $line;
+        }
+    }
+
+    return $left;
+}
+
+/**
+ * erp_profitability_sold_lines() of stored orders.
+ *
+ * @param array $lines  order_id => erp_profitability_lines()
+ * @return array  the same, without the units that were no sale
+ */
+function erp_profitability_orders_sold_lines($lines)
+{
+    $ids = array_filter(array_map('intval', array_keys((array) $lines)));
+
+    if (empty($ids)) {
+        return $lines;
+    }
+
+    $orders = erp_order_profit_with_returns(erp_order_profit_with_unsent(db_items("SELECT id, refunded_amount, erp_invoice_id" . pg_order_card_rate_select_sql() . " FROM orders
+        WHERE id IN (" . implode(',', $ids) . ") AND (refunded_amount > 0 OR erp_invoice_id > 0)")));
+    $returns = erp_order_profit_returns_read($orders, $lines);
+
+    foreach ($orders as $order) {
+        $order_id = (int) $order['id'];
+        $gone = $order['unsent'];
+
+        foreach (erp_order_profit_returned_units($returns[$order_id] ?? null, $gone) as $line_id => $back) {
+            $gone[$line_id] = ($gone[$line_id] ?? 0) + $back['units'];
+        }
+
+        $lines[$order_id] = erp_profitability_sold_lines($lines[$order_id], $gone);
+    }
+
+    return $lines;
+}
+
+/**
  * What the goods of each order line cost, in the base currency: the line's
  * own cost row (item:<order_item_id>), or on an invoiced order, whose product
  * cost is one row (invoice:<id>), the stock moves of the invoice's lines. The
@@ -921,18 +1029,26 @@ function erp_profitability_item_costs($orders, $lines)
 
     $item_costs = array();
     $invoices = array();
+    $unsent = array();
 
     foreach ((array) db_items("SELECT order_id, source_ref, amount FROM erp_order_costs
         WHERE order_id IN (" . implode(',', $ids) . ") AND kind = 'product'
-            AND (source_ref LIKE 'item:%' OR source_ref LIKE 'invoice:%')") as $cost) {
+            AND (source_ref LIKE 'item:%' OR source_ref LIKE 'invoice:%' OR source_ref LIKE 'unsent:%'
+                OR source_ref LIKE 'returned:%')") as $cost) {
         $order_id = (int) $cost['order_id'];
         list($of, $id) = explode(':', (string) $cost['source_ref'], 2);
 
         if ($of === 'invoice') {
             $invoices[(int) $id] = $order_id;
+        } elseif (($of === 'unsent') || ($of === 'returned')) {
+            $unsent[$order_id][(int) $id] = ($unsent[$order_id][(int) $id] ?? 0) + pg_order_base_amount((int) $cost['amount'], $orders[$order_id]);
         } else {
             $item_costs[$order_id][(int) $id] = pg_order_base_amount((int) $cost['amount'], $orders[$order_id]);
         }
+    }
+
+    foreach (array_diff_key($unsent, array_flip($invoices)) as $order_id => $costs) {
+        $item_costs[$order_id] = erp_profitability_unsent_costs($item_costs[$order_id] ?? array(), $costs);
     }
 
     if (empty($invoices)) {
@@ -950,8 +1066,8 @@ function erp_profitability_item_costs($orders, $lines)
     }
 
     foreach ($invoices as $invoice_id => $order_id) {
-        $item_costs[$order_id] = ($item_costs[$order_id] ?? array())
-            + erp_profitability_invoice_costs($lines[$order_id] ?? array(), $goods[$invoice_id] ?? array());
+        $item_costs[$order_id] = erp_profitability_unsent_costs(($item_costs[$order_id] ?? array())
+            + erp_profitability_invoice_costs($lines[$order_id] ?? array(), $goods[$invoice_id] ?? array()), $unsent[$order_id] ?? array());
     }
 
     return $item_costs;
@@ -1024,7 +1140,7 @@ function erp_profitability_for_product($report, $product_id)
  */
 function erp_profitability_break_evens($today, $target)
 {
-    $report = erp_profitability_report(date('Y-m-d', strtotime($today . ' -89 days')), $today);
+    $report = erp_profitability_report(date('Y-m-d', strtotime($today . ' -89 days')), $today, '', 1);
     $evens = array();
 
     foreach ($report['groups'] as $group) {
@@ -1034,7 +1150,7 @@ function erp_profitability_break_evens($today, $target)
             continue;
         }
 
-        $evens[erp_profitability_key($group['product_id'], $group['channel'])] = erp_order_profit_break_even($group, $target);
+        $evens[erp_profitability_key($group['product_id'], $group['channel'])] = erp_order_profit_break_even($group, $target, erp_home_unit());
     }
 
     return $evens;

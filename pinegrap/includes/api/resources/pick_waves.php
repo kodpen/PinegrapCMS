@@ -432,6 +432,8 @@ function api_order_pack_line_schema() {
 // POST /products/{id}/shelf (PUT too)
 function api_products_shelf($params) {
 
+	require_once(dirname(__FILE__) . '/inventory.php');
+
 	$product_id = (int)$params['id'];
 
 	$location = api_inventory_location(isset($params['location']) ? $params['location'] : null);

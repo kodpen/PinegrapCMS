@@ -1236,9 +1236,8 @@ function api_products_create_variant_set_hold($attributes, $group_ids, $attribut
 // one attribute, and a product carrying option "Red" under attribute "Size"
 // would list correctly in the panel and mean nothing on a marketplace. One
 // value per attribute, because two answers to "what size is it" is not a thing
-// the shop can act on; an attribute marked "A product can have several of
-// these" (the models a part fits) takes a row for each of its options, as the
-// product is read.
+// the shop can act on; an attribute a product may hold several of (the models
+// a part fits) takes a row for each of its options, as the product is read.
 function api_products_create_attributes($params) {
 
 	if (!array_key_exists('attributes', $params)) {
@@ -1248,7 +1247,7 @@ function api_products_create_attributes($params) {
 	}
 
 	$pairs  = array();
-	$marked = pg_product_attribute_several_ids();
+	$marked = pg_product_attribute_hold_ids();
 	$seen   = array();
 	$sent   = array();
 
@@ -2534,6 +2533,8 @@ function api_price_batch_price($raw) {
 // not something a machine changes a hundred at a time without looking.
 function api_products_prices($params) {
 
+	require_once(dirname(__FILE__) . '/inventory.php');
+
 	$app = api_current_app();
 
 	// A dry run is worth more here than anywhere else in this API: two hundred
@@ -2820,6 +2821,8 @@ function api_products_price_history($params) {
 // product's own (item_type product), as its rating counts them; a group of
 // options keeps its own under its id.
 function api_products_reviews($params) {
+
+	require_once(dirname(__FILE__) . '/comments.php');
 
 	$id = (int)$params['id'];
 

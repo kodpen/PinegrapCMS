@@ -217,7 +217,6 @@ function name_of($id) { return db_value("SELECT folder_name FROM folder WHERE fo
 
 require PG_FUNCTIONS_DIR . '/includes/authentication.php';
 require PG_FUNCTIONS_DIR . '/includes/explorer/recycle_bin.php';
-require PG_FUNCTIONS_DIR . '/includes/explorer/recycle_names.php';
 require PG_FUNCTIONS_DIR . '/includes/workspace/files.php';
 require PG_FUNCTIONS_DIR . '/includes/workspace/notes.php';
 $general = array('id' => 1, 'kind' => 'public', 'name' => 'General');

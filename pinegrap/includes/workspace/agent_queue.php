@@ -380,6 +380,80 @@ function ws_agent_reach_rows($channel)
 }
 
 /**
+ * ws_agent_reach_rows() of several discussions, in two queries however many
+ * are asked. The discussions of one channel that hold no row of their own
+ * share one list.
+ *
+ * @param int[] $parents discussion id => the id of the channel it is about, 0 when that is gone
+ * @param array $rooms   channel id => ws_channels row of the channels they are about
+ * @return array discussion id => ws_agent_reach_rows()
+ */
+function ws_agent_reach_rows_map($parents, $rooms)
+{
+    if (empty($parents)) {
+        return array();
+    }
+
+    if (!ws_agents_ready()) {
+        return array_fill_keys(array_keys($parents), array());
+    }
+
+    $ids = array_values(array_unique(array_filter(array_map('intval', array_merge(array_keys($parents), array_values($parents))))));
+    $own_ids = array();
+    $agent_ids = array();
+
+    foreach ((array) db_items("SELECT channel_id, agent_id, allowed, wake_rule, wake_prefix, tier, loop_guard FROM ws_channel_agents
+        WHERE channel_id IN (" . implode(',', $ids) . ")") as $row) {
+        $own_ids[(int) $row['channel_id']][(int) $row['agent_id']] = $row;
+        $agent_ids[(int) $row['agent_id']] = (int) $row['agent_id'];
+    }
+
+    $agents = $agent_ids ? (array) db_items("SELECT * FROM ws_agents
+        WHERE id IN (" . implode(',', $agent_ids) . ") AND status = 'active' AND kind IN ('app', 'model')
+        ORDER BY id") : array();
+
+    // As ws_agent_channel_rows() gives a channel's rows.
+    $allowed = function ($channel_id) use ($own_ids, $agents) {
+        $rows = array();
+
+        foreach (empty($own_ids[$channel_id]) ? array() : $agents as $agent) {
+            $set = $own_ids[$channel_id][(int) $agent['id']] ?? null;
+
+            if ($set && ((int) $set['allowed'] === 1)) {
+                $rows[] = $agent + array('wake_rule' => $set['wake_rule'], 'wake_prefix' => $set['wake_prefix'], 'tier' => $set['tier'], 'loop_guard' => $set['loop_guard']);
+            }
+        }
+
+        return $rows;
+    };
+
+    $room_rows = array();
+    $shared = array();
+    $out = array();
+
+    foreach ($parents as $channel_id => $parent_id) {
+        $parent = $rooms[(int) $parent_id] ?? null;
+
+        if (!isset($room_rows[(int) $parent_id])) {
+            $room_rows[(int) $parent_id] = $parent ? $allowed((int) $parent_id) : array();
+        }
+
+        if (!empty($own_ids[(int) $channel_id])) {
+            $out[$channel_id] = ws_agent_reach_merge($allowed((int) $channel_id), array_keys($own_ids[(int) $channel_id]), $parent, $room_rows[(int) $parent_id]);
+            continue;
+        }
+
+        if (!isset($shared[(int) $parent_id])) {
+            $shared[(int) $parent_id] = ws_agent_reach_merge(array(), array(), $parent, $room_rows[(int) $parent_id]);
+        }
+
+        $out[$channel_id] = $shared[(int) $parent_id];
+    }
+
+    return $out;
+}
+
+/**
  * The raw ws_channel_agents row that decides for an agent in a channel: its
  * own; in a discussion with none, the one of the channel it is about while
  * that channel is not archived (ws_agent_reach_merge()).
@@ -1422,6 +1496,8 @@ function ws_agent_brief($agent, $row, $scopes)
     // their id is kept, over a viewer with no rights.
     $asker = pg_user_id_is_disabled((int) $row['requested_by']) ? null : ws_change_viewer_for_id((int) $row['requested_by']);
     $asker = $asker ? $asker : (array('id' => (int) $row['requested_by']) + ws_viewer(array()));
+    // The brief goes to the agent's application: it names records by its scopes.
+    $asker = ws_viewer_scoped($asker, $scopes);
     $channel = ((int) $row['channel_id'] > 0) ? ws_channel($row['channel_id']) : null;
     $wake = ws_agent_wake_of($row);
     $name = trim((string) $agent['name']);
@@ -1430,7 +1506,7 @@ function ws_agent_brief($agent, $row, $scopes)
     $message = null;
     $by_app = $wake ? null : ws_agent_request_asker_app($row);
     $waited = ws_agent_waited_messages($row, $asker);
-    $task_run = (!$wake && ((int) ($row['task_id'] ?? 0) > 0) && function_exists('ws_task_delegation_context')) ? ws_task_delegation_context($asker, $row) : null;
+    $task_run = (!$wake && ((int) ($row['task_id'] ?? 0) > 0)) ? ws_task_run_given($asker, $row)['context'] : null;
     $lines = ws_ai_briefing_head(array('name' => $wake ? 'your schedule' : ($by_app ? ws_agent_brief_asker_name($by_app) : ws_person_name($row['requested_by']))), 'agent', $name);
     $lines[] = '';
 
@@ -1484,7 +1560,8 @@ function ws_agent_brief($agent, $row, $scopes)
         }
 
         // Tagged outside a message (a shared note, a table cell, a task).
-        $item = ws_item_of($row);
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/request_place.php');
+        $item = ws_request_item_open(ws_item_of($row), $asker);
 
         // Several messages that waited are given with their items below.
         if ($item && empty($waited)) {

@@ -71,7 +71,7 @@ function test_stock_web_asks_by_who_orders()
 {
 	PgTestOneLocation::load();
 	PgTestOneLocation::start(array(1 => array(7 => 2, 9 => 4)));
-	PgTestOneLocation::$db->exec("INSERT INTO stock_locations (id, name) VALUES (11, 'Staff')");
+	PgTestOneLocation::place("INSERT INTO stock_locations (id, name) VALUES (11, 'Staff')");
 	PgTestOneLocation::$db->exec("INSERT INTO shipping_methods (id, name, stock_location_id, protected) VALUES (4, 'Staff', 11, 1)");
 	$asked = function ($asker) {
 		return PgTestOneLocationRun\pg_stock_web_asked($asker);
@@ -103,7 +103,7 @@ function test_stock_web_one_location_reads_the_total()
 
 	foreach (array('DELETE FROM stock_locations WHERE id = 9', 'UPDATE stock_locations SET closed_to_sale = 1 WHERE id = 9') as $alone) {
 		PgTestOneLocation::start(array(1 => array(7 => 2)));
-		PgTestOneLocation::$db->exec($alone);
+		PgTestOneLocation::place($alone);
 		PgTestOneLocationRun\pg_stock_web_asked('', true);
 		PgTestOneLocation::$reads = 0;
 

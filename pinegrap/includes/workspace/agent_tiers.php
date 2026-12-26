@@ -272,6 +272,8 @@ function ws_agent_undo_reverse($row, $types = null)
 
     // Many e-mail conversations: what each had is kept with the change.
     if ($kind && ($action === 'bulk') && ($type === 'mail_state')) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_kind_files.php');
+
         return (ws_ai_mk_undo_of($row) !== array()) ? array('action' => 'bulk', 'fields' => array()) : null;
     }
 
@@ -545,6 +547,7 @@ function ws_agent_change_undo_check($viewer, $change_id)
         return $refuse(lang('This change can no longer be undone.'), 422);
     }
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_kind_files.php');
     $may = ((string) $change['record_type'] === 'mail_state') ? ws_ai_mk_undo_allowed($viewer, $change)
         : (ws_bulk_work_row_is($change) ? ws_bulk_work_undo_allowed($viewer, $change) : ws_change_allowed($viewer, (string) $change['record_type'], (int) $change['record_id']));
 
@@ -598,6 +601,8 @@ function ws_agent_change_undo($viewer, $change_id)
     $release = function () use ($change) {
         db("UPDATE ws_ai_changes SET status = 'applied', undone_by = 0, undone_at = 0 WHERE id = '" . (int) $change['id'] . "' AND status = 'undone'");
     };
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_kind_files.php');
 
     // E-mail conversations, one or many: each by what was kept of it.
     if ($type === 'mail_state') {

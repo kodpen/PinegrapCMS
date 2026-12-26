@@ -4,15 +4,18 @@
  * Image editor: a 3D drawing as a picture layer. Its pixels are a free
  * photo's; the layer's field drawing3d keeps what they were made from:
  *
- *   { scene, kind, id, name, size, names, items, free, beside, want, change }
+ *   { scene, kind, id, name, size, names, items, free, beside, want, change,
+ *     turn }
  *
  * scene is the recipe's JSON text, kind the size shown (draft or final), id
  * the drawing shown, name its first thing's name by language, size its
  * picture's in pixels, names the things' words are laid on, items, free
  * and beside where its things and its empty sides are, want the id of a
  * full size still to come, change what a person changed in the recipe and is
- * not drawn yet (pg_image_editor_drawing3dhand.js). A draft is drawn at once; the full size is
- * ordered when the drawing is left (another layer chosen, the panel closed,
+ * not drawn yet (pg_image_editor_drawing3dhand.js), turn the thing drawn from
+ * all sides, only where a person asked for it
+ * (pg_image_editor_drawing3dturning.js). A draft is drawn at once; the full
+ * size is ordered when the drawing is left (another layer chosen, the panel closed,
  * the canvas saved or exported) and takes the draft's place in the same
  * layer and the same undo step.
  *
@@ -122,11 +125,22 @@
     }
 
     // A layer with a drawing's new pixels, no file of the site yet, and
-    // their field; its place, turn and looks stay.
+    // their field; its place, turn and looks stay, and its turning object.
     function drawing3dLaid(l, made) {
+        var turn = l.drawing3d && l.drawing3d.turn, loop = l.drawing3d && l.drawing3d.loop;
+
         l.src = made.src;
         l.drawing3d = M.clone(made.field);
         delete l.fileId;
+
+        if (turn && !l.drawing3d.turn) {
+            l.drawing3d.turn = turn;
+        }
+
+        // Its movements (pg_image_editor_drawing3dloop.js).
+        if (loop) {
+            l.drawing3d.loop = loop;
+        }
 
         if (made.name) {
             l.fileName = made.name;
@@ -154,6 +168,11 @@
                 // What is not drawn yet is still wanted of the full size.
                 if (d.change) {
                     l.drawing3d.change = d.change;
+                }
+
+                // A loop of the draft is one of its full size.
+                if (d.loop && (d.loop.of === d.id)) {
+                    l.drawing3d.loop.of = l.drawing3d.id;
                 }
 
                 n++;
@@ -1888,7 +1907,12 @@
         var out = assistOutline.apply(this, arguments), layers = byId(doc.layers), room = RECIPES, drawings = {};
 
         (X.config().drawing3d ? out.layers : []).forEach(function (told) {
-            var d = drawing3dOn(layers[told.id]) ? layers[told.id].drawing3d : null, one = d ? { scene: d.scene, items: d.items || {}, free: d.free || {}, beside: d.beside || {} } : null;
+            var d = drawing3dOn(layers[told.id]) ? layers[told.id].drawing3d : null, one = d ? { scene: (d.loop && d.loop.move) ? M.drawing3dLoopScene(d) : d.scene, items: d.items || {}, free: d.free || {}, beside: d.beside || {} } : null;
+
+            // Of a loop: whether it is made or still to come.
+            if (d && d.loop && (d.loop.of === d.id) && (d.loop.want || d.loop.made)) {
+                one.loop = d.loop.want ? 'awaited' : 'made';
+            }
 
             if (one && ((room -= weight(one)) >= 0)) {
                 drawings[told.id] = one;
@@ -1898,6 +1922,40 @@
         if (Object.keys(drawings).length) {
             out.drawings = drawings;
         }
+
+        return out;
+    };
+
+    // The steps of an answer that take a 3D drawing away and add another,
+    // in either order: the number of its swap for each step from the first
+    // of the two to the last, 0 for any other. One Undo then brings the old
+    // drawing back, and never shows the canvas without one.
+    M.assistSwaps = function (doc, ops) {
+        var out = ops.map(function () { return 0; }), had = byId(drawing3dLayers(doc)), gone = [], come = [], n = 0;
+
+        ops.forEach(function (op, i) {
+            if (op && (op.op === 'remove') && had[op.layer]) {
+                gone.push(i);
+            } else if (op && (op.op === 'add') && (op.type === 'drawing3d')) {
+                come.push(i);
+            }
+        });
+        gone.forEach(function (at, k) {
+            var i, from, to;
+
+            if (come[k] === undefined) {
+                return;
+            }
+
+            from = Math.min(at, come[k]);
+            to = Math.max(at, come[k]);
+            // Two swaps that cross are one.
+            n += (out[from] === 0) ? 1 : 0;
+
+            for (i = from; i <= to; i++) {
+                out[i] = n;
+            }
+        });
 
         return out;
     };

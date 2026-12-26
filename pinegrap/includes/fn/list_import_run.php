@@ -3,7 +3,7 @@
  * Pinegrap - Enterprise Website Platform
  *
  * An import of a list (Import Contacts, Import Users, Import Key Codes,
- * Import Submitted Forms) that can be cut off at any place and goes on from
+ * Import Submitted Forms, Import Products) that can be cut off at any place and goes on from
  * the row it reached, writing no row twice.
  *
  * A run keeps its files in data/list_imports, which the server never hands
@@ -17,14 +17,18 @@
  *         the person has said whether to go on or begin again
  *
  * The log's lines are ["b", line] as a row begins, ["d"] as it is done, and
- * between them what the row changed in the result (pg_list_run_apply()).
+ * between them what the row changed in the result (pg_list_run_apply()). A
+ * row that is written whole or not at all (product_import_run.php) has its
+ * changes in the line that ends it: ["d", [change, …]].
  * Reading it again gives the totals of the whole file; a row begun and not
  * done is the one the run was cut off in, which the screen finishes with
- * what pg_list_run_was(), list_import_run_rows.php (contacts, users) and
- * list_import_run_records.php (the others) tell it.
+ * what pg_list_run_was(), list_import_run_rows.php (contacts, users),
+ * list_import_run_records.php (key codes, submitted forms) and
+ * product_import_run.php tell it.
  *
  * The files go when the run is done or given up, else a week after its last
- * row (pg_list_run_sweep()). An erasure of personal data reaches them
+ * row (pg_list_run_sweep()); an import of products pays what its rows are
+ * owed first. An erasure of personal data reaches them
  * (list_import_run_erase.php).
  *
  * @author      Erdal Güral (Kodpen)
@@ -224,6 +228,10 @@ function pg_list_run_read($path, array $totals = array())
             $read['tries'] = ($read['open'] === $entry[1]) ? $read['tries'] + 1 : 1;
             $read['open'] = $entry[1];
         } elseif ($entry[0] === 'd') {
+            foreach ($entry[1] ?? array() as $change) {
+                pg_list_run_apply($read['totals'], $change);
+            }
+
             $read['done']++;
             $read['open'] = 0;
             $read['tries'] = 0;
@@ -318,6 +326,11 @@ function pg_list_run_own($kind, $user_id)
  */
 function pg_list_run_delete($token)
 {
+    if ((pg_list_run_head($token)['kind'] ?? '') === 'products') {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_import_run.php');
+        pg_product_run_forget($token);
+    }
+
     foreach (array('json', 'rows', 'log', 'again', 'rows.new', 'log.new', 'lock') as $part) {
         $path = pg_list_run_path($token, $part);
 
@@ -354,6 +367,13 @@ function pg_list_run_sweep($now = null)
         $lock = pg_list_run_lock($token);
 
         if ($lock) {
+            $head = pg_list_run_head($token);
+
+            // The bundles and marketplaces must not stay behind the products.
+            if ($head && ($head['kind'] === 'products')) {
+                pg_list_run_leave(array('token' => $token, 'lock' => $lock, 'head' => $head));
+            }
+
             pg_list_run_delete($token);
             fclose($lock);
             $removed++;
@@ -627,7 +647,14 @@ function pg_list_run_take_again($token)
  */
 function pg_list_run_leave(array $run)
 {
-    // Only the contact and account imports owe their rows anything.
+    if ($run['head']['kind'] === 'products') {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_import_run.php');
+        pg_product_run_leave($run);
+
+        return;
+    }
+
+    // Key codes and submitted forms owe their rows nothing.
     if (!in_array($run['head']['kind'], array('contacts', 'users'), true)) {
         return;
     }
@@ -637,6 +664,7 @@ function pg_list_run_leave(array $run)
     $log = @fopen($path, 'r+b');
 
     if ($log && ftruncate($log, $read['size']) && (fseek($log, 0, SEEK_END) === 0)) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/list_import_run_rows.php');
         $left = array('log' => $log, 'resumed' => true, 'left' => array(), 'totals' => $read['totals']) + $run;
         pg_list_run_pay($left);
         fclose($log);
@@ -687,6 +715,7 @@ function pg_list_run_screens()
         'users'           => array('form' => 'import_users.php', 'list' => 'view_users.php', 'liveform' => 'view_users'),
         'key_codes'       => array('form' => 'import_key_codes.php', 'list' => 'view_key_codes.php', 'liveform' => 'view_key_codes'),
         'submitted_forms' => array('form' => 'import_submitted_forms.php', 'list' => 'import_submitted_forms.php', 'liveform' => 'import_submitted_forms'),
+        'products'        => array('form' => 'import_products.php', 'list' => 'view_products.php', 'liveform' => 'view_products'),
     );
 }
 
@@ -792,7 +821,8 @@ function pg_list_run_next(array &$run)
  */
 function pg_list_run_row_done(array &$run)
 {
-    pg_list_run_write($run, pg_list_run_line(array('d')));
+    pg_list_run_write($run, pg_list_run_line(empty($run['row']) ? array('d') : array('d', $run['row'])));
+    $run['row'] = array();
     $run['done']++;
     $run['open'] = 0;
     $run['was'] = array();

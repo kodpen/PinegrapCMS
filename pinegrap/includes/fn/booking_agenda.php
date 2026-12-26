@@ -402,7 +402,7 @@ function pg_booking_agenda_without_customer($booking)
  * contact rule of a new booking (pg_booking_agenda_contact_error()). A
  * booking with no customer yet (a visitor's hold) that is kept or cancelled
  * asks for neither, as there is nobody to write to; a typed address is still
- * checked.
+ * checked. Nor does the booking of an erased person ask how to reach them.
  *
  * @param array  $booking the bookings row read before
  * @param string $status  the status it moves to (or keeps)
@@ -420,7 +420,8 @@ function pg_booking_agenda_change_errors($booking, $status, $name, $email, $phon
         $errors['name'] = lang('Enter the customer\'s name.');
     }
 
-    $contact_error = pg_booking_agenda_contact_error($email, $phone);
+    $erased = pg_privacy_is_person_token($booking['email'] ?? '') && (trim((string) $email . $phone) === '');
+    $contact_error = $erased ? '' : pg_booking_agenda_contact_error($email, $phone);
 
     if (($contact_error !== '') && (!$spared || (trim((string) $email) !== ''))) {
         $errors['email'] = $contact_error;
@@ -913,13 +914,29 @@ function pg_booking_agenda_free_from_rows($service, $staff, $day, $rows, $busy, 
 
 /**
  * A moment as the agenda writes it: the time alone ('14:30' or '2:30 PM')
- * or with the date.
+ * or with the date. In the hour the clocks repeat it names which of the two
+ * it is (pg_booking_repeated_zone()).
  *
  * @param int  $timestamp
  * @param bool $with_date
  * @return string
  */
 function pg_booking_agenda_time($timestamp, $with_date = false)
+{
+    $repeated = pg_booking_repeated_zone($timestamp, date_default_timezone_get());
+
+    return pg_booking_agenda_clock($timestamp, $with_date) . (($repeated !== '') ? ' ' . $repeated : '');
+}
+
+/**
+ * pg_booking_agenda_time() without the zone of a repeated hour, for a range,
+ * which names it for both its ends.
+ *
+ * @param int  $timestamp
+ * @param bool $with_date
+ * @return string
+ */
+function pg_booking_agenda_clock($timestamp, $with_date = false)
 {
     $time = date(pg_time_format_code(), (int) $timestamp);
 
@@ -930,8 +947,8 @@ function pg_booking_agenda_time($timestamp, $with_date = false)
  * From when to when a booking lasts, as every staff screen writes it. The
  * end names its day when the range is a whole day (23 to 25 hours, as in
  * pg_booking_message_times()) or ends on another date; an evening until
- * exactly midnight keeps its two times. In the hour the clocks repeat, an
- * end that would read as no later than its start names the zone of both.
+ * exactly midnight keeps its two times. A range that touches the hour the
+ * clocks repeat names its zone (pg_booking_range_zones()).
  *
  * @param int  $start     unix
  * @param int  $end       unix
@@ -942,29 +959,52 @@ function pg_booking_agenda_range($start, $end, $with_date = false)
 {
     $start = (int) $start;
     $end = (int) $end;
-    $from = pg_booking_agenda_time($start, $with_date);
 
     if ($end <= $start) {
-        return $from;
+        return pg_booking_agenda_time($start, $with_date);
     }
 
     $same_day = (date('Y-m-d', $start) === date('Y-m-d', $end));
     $dated = ($end - $start >= 82800) || (!$same_day && (date('H:i', $end) !== '00:00'));
-    $to = pg_booking_agenda_time($end, $dated);
+    $zones = pg_booking_range_zones($start, $end, date_default_timezone_get());
 
-    if ($same_day && !$dated && (date('H:i', $end) <= date('H:i', $start))) {
-        $from .= ' ' . date('T', $start);
-        $to .= ' ' . date('T', $end);
+    return pg_booking_agenda_clock($start, $with_date) . $zones[0] . ' – ' . pg_booking_agenda_clock($end, $dated) . $zones[1];
+}
+
+/**
+ * The site's time zone in words on a staff screen, for a reader whose own
+ * clock differs from the site's now or in half a year. The heading's note
+ * says it already where the bar has room, so this one is drawn below that
+ * width alone (lg). Pure but for lang().
+ *
+ * @param string $reader_zone the reader's own zone, '' for none
+ * @param string $site_zone
+ * @param int    $now
+ * @return string HTML, '' when both clocks agree
+ */
+function pg_booking_agenda_zone_note($reader_zone, $site_zone, $now)
+{
+    try {
+        $reader = new DateTimeZone((string) $reader_zone);
+        $site = new DateTimeZone((string) $site_zone);
+    } catch (\Exception $exception) {
+        return '';
     }
 
-    return $from . ' – ' . $to;
+    foreach (array((int) $now, (int) $now + 15768000) as $moment) {
+        $at = new DateTime('@' . $moment);
+
+        if ($reader->getOffset($at) !== $site->getOffset($at)) {
+            return '<p class="fg-secondary small mb-5 lg:d-none">' . h(lang(array('string' => 'Times are in the site\'s time zone ({var:1}).', 'vars' => array((string) $site_zone)))) . '</p>';
+        }
+    }
+
+    return '';
 }
 
 /**
  * The free times staff choose from, each until the end the booking is stored
- * with (pg_booking_end_at()). Two times that read the same, in the hour the
- * clocks repeat, name their zone, as pg_booking_time_labels() does for the
- * customer.
+ * with (pg_booking_end_at()).
  *
  * @param int[] $starts         unix starts
  * @param int   $length_minutes booking_services.length_minutes
@@ -976,14 +1016,6 @@ function pg_booking_agenda_slot_labels($starts, $length_minutes)
 
     foreach ((array) $starts as $start) {
         $labels[(int) $start] = pg_booking_agenda_range($start, pg_booking_end_at($start, $length_minutes));
-    }
-
-    $counts = array_count_values($labels);
-
-    foreach ($labels as $start => $label) {
-        if ($counts[$label] > 1) {
-            $labels[$start] = $label . ' ' . date('T', $start);
-        }
     }
 
     return $labels;
@@ -1036,7 +1068,7 @@ function pg_booking_agenda_list_row(array $row, array $staff, $deposit = '')
 {
     $id = (int) $row['id'];
     $who = pg_booking_agenda_staff_label($staff, (int) $row['staff_id']);
-    $email = (string) $row['email'];
+    $email = pg_privacy_shown_address($row['email'], 'words');
     $phone = (string) $row['phone'];
     $contact = h($email) . ((($email !== '') && ($phone !== '')) ? '<br>' : '') . pg_phone_call_link($phone);
     $badges = pg_booking_agenda_status_badges();

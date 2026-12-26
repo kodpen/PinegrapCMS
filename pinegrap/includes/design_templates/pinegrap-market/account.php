@@ -199,7 +199,7 @@ $sample_posts = array(
         'title'       => lang('What happens after you apply to sell'),
         'summary'     => lang('From the application to the first order: how a maker joins the market, step by step.'),
         'content'     => $post_body(array(
-            lang('A maker tells us about the work and sends a few photos; we read every application and answer under it within a week.'),
+            lang('A maker tells us about the work and sends a few photos; we read every application and answer under it within two weeks.'),
             lang('When the shop is approved we add it to the maker list with its story, its cover and its first products.'),
             lang('Orders come to us and we pass them on; the maker packs, we deliver and look after the customer from the cart to the return.'),
         )),

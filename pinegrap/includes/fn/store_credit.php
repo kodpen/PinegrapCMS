@@ -843,50 +843,52 @@ function pg_credit_checkout_applied($order_id, $user_id)
  */
 function pg_credit_checkout_sync($order_id)
 {
-    $order_id = (int) $order_id;
-    $user_id = pg_credit_checkout_customer($order_id);
+    return pg_db_not_keeping(function () use ($order_id) {
+        $order_id = (int) $order_id;
+        $user_id = pg_credit_checkout_customer($order_id);
 
-    if ($user_id <= 0) {
-        return 0;
-    }
+        if ($user_id <= 0) {
+            return 0;
+        }
 
-    // Two page views of the same order (two tabs, two devices) would both
-    // read no row and both insert the card; the lock makes the read and the
-    // writes one step per order. Not taken (busy for 5 s): nothing is written,
-    // the other view does it, and submit_order() counts a repeat once anyway.
-    $lock = 'pg_credit_checkout_' . $order_id;
-    if ((int) db_value("SELECT GET_LOCK('" . e($lock) . "', 5)") !== 1) {
-        return pg_credit_balance($user_id);
-    }
+        // Two page views of the same order (two tabs, two devices) would both
+        // read no row and both insert the card; the lock makes the read and the
+        // writes one step per order. Not taken (busy for 5 s): nothing is written,
+        // the other view does it, and submit_order() counts a repeat once anyway.
+        $lock = 'pg_credit_checkout_' . $order_id;
+        if ((int) db_value("SELECT GET_LOCK('" . e($lock) . "', 5)") !== 1) {
+            return pg_credit_balance($user_id);
+        }
 
-    $cards = pg_credit_cards($user_id);
-    $plan = pg_credit_checkout_plan(
-        $cards,
-        pg_credit_checkout_applied($order_id, $user_id),
-        pg_credit_checkout_wanted($order_id, pg_credit_checkout_off_order()));
+        $cards = pg_credit_cards($user_id);
+        $plan = pg_credit_checkout_plan(
+            $cards,
+            pg_credit_checkout_applied($order_id, $user_id),
+            pg_credit_checkout_wanted($order_id, pg_credit_checkout_off_order()));
 
-    foreach ($plan['delete'] as $id) {
-        db_q("DELETE FROM applied_gift_cards WHERE id = ? AND order_id = ?", array((int) $id, $order_id));
-    }
+        foreach ($plan['delete'] as $id) {
+            db_q("DELETE FROM applied_gift_cards WHERE id = ? AND order_id = ?", array((int) $id, $order_id));
+        }
 
-    foreach ($plan['refresh'] as $id => $balance) {
-        db_q("UPDATE applied_gift_cards SET old_balance = ? WHERE id = ? AND order_id = ?", array((int) $balance, (int) $id, $order_id));
-    }
+        foreach ($plan['refresh'] as $id => $balance) {
+            db_q("UPDATE applied_gift_cards SET old_balance = ? WHERE id = ? AND order_id = ?", array((int) $balance, (int) $id, $order_id));
+        }
 
-    foreach ($plan['insert'] as $row) {
-        db_q(
-            "INSERT INTO applied_gift_cards (gift_card_id, order_id, code, old_balance, givex) VALUES (?, ?, ?, ?, 0)",
-            array($row['gift_card_id'], $order_id, $row['code'], $row['old_balance']));
-    }
+        foreach ($plan['insert'] as $row) {
+            db_q(
+                "INSERT INTO applied_gift_cards (gift_card_id, order_id, code, old_balance, givex) VALUES (?, ?, ?, ?, 0)",
+                array($row['gift_card_id'], $order_id, $row['code'], $row['old_balance']));
+        }
 
-    db_value("SELECT RELEASE_LOCK('" . e($lock) . "')");
+        db_value("SELECT RELEASE_LOCK('" . e($lock) . "')");
 
-    $balance = 0;
-    foreach ($cards as $card) {
-        $balance += (int) $card['balance'];
-    }
+        $balance = 0;
+        foreach ($cards as $card) {
+            $balance += (int) $card['balance'];
+        }
 
-    return $balance;
+        return $balance;
+    });
 }
 
 /**

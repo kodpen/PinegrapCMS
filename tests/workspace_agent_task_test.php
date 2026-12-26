@@ -130,7 +130,7 @@ function test_workspace_agent_task_brief_wiring()
 {
 	$brief = agent_task_source_of('ws_agent_brief');
 
-	pg_assert_contains('ws_task_delegation_context(', $brief);
+	pg_assert_contains('ws_task_run_given(', $brief);
 	pg_assert_contains('ws_agent_brief_task_lines(', $brief);
 	pg_assert_contains("note_text", $brief, 'the instruction is the request');
 }

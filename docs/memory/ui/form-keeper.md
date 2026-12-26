@@ -9,6 +9,7 @@ description: assets/js/pg_form_keeper.js, the one keeper of typed work in posted
 - "Refused" is read from an error box on the page that has text and is not put away (`tellsError()`, `form-keeper-saved-mark.md`).
 - Save of a changed form asks `session_state.php` first. Signed in: the form is posted. The same person signed in again: the form token is renewed (`pgPanelToken.renew()`) and the form is posted. Signed out, somebody else signed in, no connection, or a 503 (database away): nothing is sent, every field stays, and "Not saved yet" says why ("Sign in in a new tab" / "Try again" / "Back to the form"). No answer within 6 s: the form is posted.
 - A second Save of the same form is held for 30 s, not only the 3 s of `button-busy-state.md`: on a slow server a second press made a second record.
+- That hold is for typed work, whichever button sends it. A form nobody had changed is held for the same button only (`holds()`): in Backup Manager, Download of one backup swallowed the Download of another, and Delete, for 30 s (#21221).
 
 ## Which forms take part?
 - `method="post"` with a submit button, visible, outside `#pg_settings_modal` (it tracks its own panes; `pgSettingsModal.unsaved()` joins the same leave question).

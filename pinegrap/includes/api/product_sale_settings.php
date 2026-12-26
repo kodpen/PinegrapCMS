@@ -19,6 +19,8 @@ if (!defined('PG_API_ENTRY') && !defined('PG_API_PANEL')) {
 	exit;
 }
 
+require_once(dirname(__FILE__) . '/product_fields.php');
+
 // Every setting: how its value is read, its column (or, for the two lists,
 // the action of its product_submit_form_fields rows), and the longest text
 // or the values of a choice. Pure.

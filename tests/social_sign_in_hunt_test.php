@@ -81,7 +81,7 @@ function test_the_second_step_goes_back_to_the_screen_the_button_was_on()
 		'the membership screen');
 
 	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/signin.php');
-	pg_assert_same(true, strpos($source, 'pg_mfa_gate($user_id, $username, $send_to, $remember, $step_origin, $step_return)') !== false,
+	pg_assert_same(true, strpos($source, 'pg_mfa_gate($user_id, $username, $send_to, $remember, $step_origin, $step_return, $label)') !== false,
 		'signin.php hands both to the second step');
 }
 

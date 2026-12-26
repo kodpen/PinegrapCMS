@@ -44,7 +44,8 @@ if (!defined('PG_FUNCTIONS_DIR')) {
 }
 
 // The end date of the view right a deleted note's author keeps on its folder:
-// it never comes, and no other writer gives it, so it tells the author.
+// it never comes, and no other writer gives it (pg_folder_right_end()), so it
+// tells the author.
 if (!defined('PG_FILE_AUTHOR_KEPT')) {
     define('PG_FILE_AUTHOR_KEPT', '9999-12-31');
 }
@@ -200,9 +201,10 @@ function pg_folders_left_ids($folder_ids)
 }
 
 /**
- * Whether a folder holds, at any depth, a file whose note or conversation was
- * deleted and that this person may not open. Only the folder's place tells
- * such a file, so a door that moves a folder asks this first.
+ * Whether a folder belonged to a deleted note or conversation and this person
+ * may not open its files. Only the folder's place tells such a file, one in
+ * the Recycle Bin too, so a door that moves a folder asks this first, whether
+ * a file still lies in it or not.
  *
  * @param int        $folder_id
  * @param array|null $person
@@ -210,28 +212,7 @@ function pg_folders_left_ids($folder_ids)
  */
 function pg_folder_left_refused($folder_id, $person = null)
 {
-    $rows = pg_folder_access_tree()['rows'];
-    $roots = pg_file_open_roots();
-
-    if (!$roots || (pg_file_open_owned($rows, $folder_id, $roots) === 0)) {
-        return false;
-    }
-
-    $children = array();
-
-    foreach ($rows as $id => $row) {
-        $children[(int) $row['folder_parent']][] = (int) $id;
-    }
-
-    $under = array((int) $folder_id);
-
-    for ($at = 0; $at < count($under); $at++) {
-        $under = array_merge($under, array_diff($children[$under[$at]] ?? array(), $under));
-    }
-
-    $ids = (array) db_values("SELECT id FROM files WHERE folder IN (" . implode(',', $under) . ")");
-
-    return pg_files_refused_ids($ids, $person, array('left')) !== array();
+    return pg_folders_right_refused_ids(array((int) $folder_id), $person) !== array();
 }
 
 /**
@@ -279,6 +260,36 @@ function pg_folders_right_refused_ids($folder_ids, $person = null)
     }
 
     return $refused;
+}
+
+/**
+ * The end date a typed folder right is stored with. Every door that takes one
+ * from a person passes it through here. The last day a date column holds is
+ * the mark of a deleted note's author (PG_FILE_AUTHOR_KEPT), so it is not
+ * taken as an end, and neither is a later day, which the column would keep as
+ * no end at all. A row that has the mark already may be saved unchanged. Pure.
+ *
+ * @param mixed  $end    the date as sent, Y-m-d
+ * @param string $stored the end date the person's row on the folder has now
+ * @return string|null Y-m-d; '' when it is no date; null when it is refused
+ */
+function pg_folder_right_end($end, $stored = '')
+{
+    $parts = explode('-', is_scalar($end) ? trim((string) $end) : '');
+
+    if ((count($parts) !== 3) || (count(array_filter($parts, 'is_numeric')) !== 3)
+        || !checkdate((int) $parts[1], (int) $parts[2], (int) $parts[0])) {
+        return '';
+    }
+
+    // Written anew: the column reads '9999-012-31' as the same day.
+    $end = sprintf('%04d-%02d-%02d', $parts[0], $parts[1], $parts[2]);
+
+    if (((int) $parts[0] > 9999) || (($end === PG_FILE_AUTHOR_KEPT) && ((string) $stored !== PG_FILE_AUTHOR_KEPT))) {
+        return null;
+    }
+
+    return $end;
 }
 
 /**
@@ -393,7 +404,7 @@ function pg_file_open_binned($files)
         $places[$id] = pg_file_open_bin_place($tree['rows'], $tree['bin'], $folder, $records['file'][$id] ?? null, $records['folder'], $roots);
 
         if ($places[$id]['owned'] > 0) {
-            $owned[$places[$id]['owned']] = $places[$id]['owned'];
+            $owned[$places[$id]['owned']] = $places[$id]['owned_in'];
         }
     }
 
@@ -451,9 +462,12 @@ function pg_file_open_owned($rows, $folder, $roots)
 /**
  * The folders among these whose conversation or note was deleted, each with
  * the note's author: who holds the right ws_note_folder_keep_author() left
- * there. 0 where the author cannot be told.
+ * there. 0 where the author cannot be told, which is every folder outside the
+ * notes' one: a conversation has no author, so no right there names one,
+ * whatever its end date.
  *
- * @param int[] $owned pg_file_open_owned()'s folders
+ * @param array $owned pg_file_open_owned()'s folders, each with the folder of
+ *                     the Workspace it lies in
  * @return array folder id => user id
  */
 function pg_file_open_left($owned)
@@ -462,19 +476,30 @@ function pg_file_open_left($owned)
         return array();
     }
 
-    $left = array_fill_keys(array_map('intval', $owned), 0);
+    $left = array_fill_keys(array_map('intval', array_keys($owned)), 0);
 
     foreach (array('ws_channels', 'ws_notes') as $table) {
         $rows = $left ? pg_file_open_rows("SELECT folder_id FROM " . $table . " WHERE folder_id IN (" . implode(',', array_keys($left)) . ")") : array();
         $left = array_diff_key($left, array_flip(array_map('intval', array_column($rows ? $rows : array(), 'folder_id'))));
     }
 
-    $rows = $left ? pg_file_open_rows("SELECT aclfolder_folder, aclfolder_user FROM aclfolder
-        WHERE aclfolder_folder IN (" . implode(',', array_keys($left)) . ") AND aclfolder_rights > 0
+    $notes = pg_file_open_roots()['notes'] ?? 0;
+    $of_notes = array_filter(array_keys($left), function ($id) use ($owned, $notes) {
+        return ($notes > 0) && ((int) $owned[$id] === $notes);
+    });
+
+    $rows = $of_notes ? pg_file_open_rows("SELECT aclfolder_folder, aclfolder_user FROM aclfolder
+        WHERE aclfolder_folder IN (" . implode(',', $of_notes) . ") AND aclfolder_rights > 0
             AND expiration_date = '" . PG_FILE_AUTHOR_KEPT . "'") : array();
+    $authors = array();
 
     foreach ($rows ? $rows : array() as $row) {
-        $left[(int) $row['aclfolder_folder']] = (int) $row['aclfolder_user'];
+        $authors[(int) $row['aclfolder_folder']][(int) $row['aclfolder_user']] = (int) $row['aclfolder_user'];
+    }
+
+    // A note has one author: where two people hold the mark, neither is told.
+    foreach ($authors as $id => $people) {
+        $left[$id] = (count($people) === 1) ? reset($people) : 0;
     }
 
     return $left;
@@ -497,10 +522,11 @@ function pg_file_open_left($owned)
  *               chain       the place and the folders above it
  *               owned       the folder on the way that is a conversation's or
  *                           a note's, 0 when there is none
+ *               owned_in    the folder of the Workspace that one lies in
  */
 function pg_file_open_bin_place($rows, $bin_id, $folder, $record, $folders, $roots = array())
 {
-    $answer = array('place' => 0, 'known' => false, 'chain' => array(), 'owned' => 0);
+    $answer = array('place' => 0, 'known' => false, 'chain' => array(), 'owned' => 0, 'owned_in' => 0);
     $bin_id = (int) $bin_id;
     $current = (int) $folder;
 
@@ -528,6 +554,7 @@ function pg_file_open_bin_place($rows, $bin_id, $folder, $record, $folders, $roo
 
         if (in_array($parent, $roots, true) && !in_array($current, $roots, true)) {
             $answer['owned'] = $current;
+            $answer['owned_in'] = $parent;
         }
 
         if ($parent === 0) {
@@ -689,12 +716,14 @@ function pg_file_open_in_channel($ask, $channel_id)
 }
 
 // Whether staff opened a channel for inspection, and no member of staff is in
-// it: staff do not inspect each other's private channels.
+// it: staff do not inspect each other's private channels. A step of an
+// assistant's request (ws_request_carry()) has no inspection, whoever's
+// browser carries it.
 function pg_file_open_inspects($ask, $channel_id)
 {
     $viewer = pg_file_open_viewer($ask);
 
-    if (!$viewer['session'] || ($viewer['role'] >= 3) || !pg_file_open_team($ask) || empty($_SESSION['software']['ws_audit'][(int) $channel_id])) {
+    if (!empty($GLOBALS['ws_request_carried']) || !$viewer['session'] || ($viewer['role'] >= 3) || !pg_file_open_team($ask) || empty($_SESSION['software']['ws_audit'][(int) $channel_id])) {
         return false;
     }
 
@@ -843,7 +872,9 @@ function pg_file_open_facts($ask, $kind)
                 }
             }
 
-            $left = pg_file_open_left(array_unique($owned));
+            $left = pg_file_open_left(array_map(function ($row) {
+                return (int) $row['folder_parent'];
+            }, array_intersect_key($rows, array_flip($owned))));
 
             foreach ($owned as $folder => $at) {
                 if (isset($left[$at])) {

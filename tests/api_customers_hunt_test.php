@@ -118,8 +118,8 @@ function test_api_customers_search_matches_each_word_as_the_contact_list()
 
 	$sql = api_customer_search_sql('Ada Lovelace', '');
 
-	pg_assert_true(strpos($sql, "contacts.first_name LIKE '%Ada%'") !== false, 'the first word is looked for in the first name');
-	pg_assert_true(strpos($sql, "contacts.last_name LIKE '%Lovelace%'") !== false, 'the second word is looked for in the last name');
+	pg_assert_true(strpos($sql, "CONVERT(contacts.first_name USING utf8mb4) COLLATE utf8mb4_unicode_520_ci LIKE '%ada%'") !== false, 'the first word is looked for in the first name');
+	pg_assert_true(strpos($sql, "CONVERT(contacts.last_name USING utf8mb4) COLLATE utf8mb4_unicode_520_ci LIKE '%lovelace%'") !== false, 'the second word is looked for in the last name');
 	pg_assert_true(strpos($sql, ') AND (') !== false, 'both words must be found');
 	pg_assert_true(strpos($sql, 'contacts.member_id') !== false && strpos($sql, 'contacts.email_address') !== false, 'the e-mail address and the member number are searched');
 	pg_assert_true(strpos($sql, 'turkish_ci') === false, 'no Turkish folding on a site in another language');

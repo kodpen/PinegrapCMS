@@ -22,6 +22,8 @@ if (!defined('PG_FUNCTIONS_DIR')) {
 require_once PG_FUNCTIONS_DIR . '/includes/phpmailer/src/Exception.php';
 require_once PG_FUNCTIONS_DIR . '/includes/phpmailer/src/PHPMailer.php';
 require_once PG_FUNCTIONS_DIR . '/includes/phpmailer/src/SMTP.php';
+// PgMailMessage: PHPMailer's message with its added headers folded, not encoded.
+require_once PG_FUNCTIONS_DIR . '/includes/mail/message.php';
 // pg_smtp_tls_prepare(), pg_smtp_tls_repair(): the SMTP connection's TLS.
 require_once PG_FUNCTIONS_DIR . '/includes/fn/smtp_tls.php';
 require_once PG_FUNCTIONS_DIR . '/includes/fn/email_campaign_schedule.php';
@@ -1651,6 +1653,7 @@ function pg_auto_campaign_unless_named($body, $format, array $fields, array $nam
 // order_id: Used by the order_abandoned, order_review_request and access_ending actions.
 // due_profile_id: The one profile the campaign is made of, now: the caller has
 // already counted its schedule (pg_access_ending_mails_run()).
+// purpose: 'commercial' or 'transactional' for the profiles of that purpose alone.
 // contact_id: The ID of the contact that generated the action.
 // email_address: You can pass an email address for recipient, instead of the contact above.
 // If you pass both, then the contact email address will be used.
@@ -1693,6 +1696,7 @@ function pg_auto_campaigns_write($properties)
         'calendar_event_recurrence_number' => '',
         'order_id'                         => '',
         'due_profile_id'                   => 0,
+        'purpose'                          => '',
         'contact_id'                       => '',
         'email_address'                    => '',
         'fields'                           => array(),
@@ -1705,7 +1709,8 @@ function pg_auto_campaigns_write($properties)
     $order_id = $properties['order_id'];
     $due_profile_id = (int) $properties['due_profile_id'];
     $contact_id = $properties['contact_id'];
-    $email_address = $properties['email_address'];
+    // An erased person has no address to write to.
+    $email_address = pg_privacy_shown_address($properties['email_address']);
     $fields = $properties['fields'];
     $data = $properties['data'];
     // If a contact id was not passed and there is no email address, then abort.
@@ -1795,6 +1800,8 @@ function pg_auto_campaigns_write($properties)
             AND (email_campaign_profiles.action_item_id = '" . e($action_item_id) . "')
 
             " . (($due_profile_id > 0) ? "AND (email_campaign_profiles.id = '" . $due_profile_id . "')" : '') . "
+
+            " . (($properties['purpose'] !== '') ? "AND (email_campaign_profiles.purpose = '" . e($properties['purpose']) . "')" : '') . "
 
         ORDER BY email_campaign_profiles.name ASC");
     if ($action === 'calendar_event_reserved') {
@@ -2670,6 +2677,48 @@ function pg_mail_thread_headers($headers)
 }
 
 /**
+ * A header as the lines it is sent in, without the last line end: folded at
+ * its white space so that a line stays within 78 characters where it can, a
+ * word (an address, a message id) never broken. Pure.
+ *
+ * @param string $name
+ * @param string $value plain ASCII
+ * @param string $eol   the message's line end
+ * @return string '' for a value that is empty, holds a line break or another
+ *                control character, or has a word no line of 998 characters
+ *                (RFC 5322, section 2.1.1) takes: such a header is not sent
+ */
+function pg_mail_header_fold($name, $value, $eol)
+{
+    if (preg_match('/[^\x20-\x7E]/', $name . $value) === 1) {
+        return '';
+    }
+
+    $words = preg_split('/ +/', $value, -1, PREG_SPLIT_NO_EMPTY);
+
+    if (!$words) {
+        return '';
+    }
+
+    $lines = array();
+    $line = $name . ': ' . array_shift($words);
+
+    foreach ($words as $word) {
+        if (strlen($line) + 1 + strlen($word) <= 78) {
+            $line .= ' ' . $word;
+            continue;
+        }
+
+        $lines[] = $line;
+        $line = ' ' . $word;
+    }
+
+    $lines[] = $line;
+
+    return (max(array_map('strlen', $lines)) <= 998) ? implode($eol, $lines) : '';
+}
+
+/**
  * What stands in the BCC copy of a campaign mail where the customer's own
  * preferences or unsubscribe link was written out.
  *
@@ -2916,7 +2965,7 @@ function email($properties)
     $unanswered = false;
     $smtp_route = '';
 
-    $mail = new PHPMailer(true);
+    $mail = new PgMailMessage(true);
 
     // Why a message did not go is read by staff (the log, the mail queue, the
     // bell), also when a visitor's request sends it: every reason below is
@@ -3326,6 +3375,7 @@ function email($properties)
             $log .= pg_log_lang(array('string' => 'Body')) . ":\n" . $body;
         }
 
+        $log = pg_mail_failure_unnamed($log, $to, $properties);
         log_activity($log);
 
         // 'permanent' asks for the notice only when no later attempt can
@@ -3389,7 +3439,17 @@ function pg_mail_failure_body_shown($properties)
 {
     if (!is_array($properties)) return false;
     $format = isset($properties['format']) ? $properties['format'] : 'plain_text';
-    return ($format !== 'html') && empty($properties['secret']);
+    return ($format !== 'html') && empty($properties['secret']) && !isset($properties['unnamed']);
+}
+
+// The failure entry of a message whose recipient the site no longer keeps:
+// 'unnamed' => the word that stands for the address, wherever the entry or
+// the server's own answer in it has the address. Other entries stay as they
+// are. Pure.
+function pg_mail_failure_unnamed($log, $to, $properties)
+{
+    if (!is_array($properties) || !isset($properties['unnamed'])) return $log;
+    return str_ireplace(array_filter(array_map('strval', (array) $to), 'strlen'), (string) $properties['unnamed'], $log);
 }
 
 // Looks at 3 different areas of a submitted form in order to determine

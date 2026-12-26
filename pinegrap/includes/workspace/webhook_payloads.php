@@ -61,7 +61,7 @@ function ws_webhook_event_payloads()
 		'channel_id' => array('integer?', 'The channel the run belongs to, null for none: what a subscription narrowed to a group of channels is matched by.'),
 		'flow_id'    => array('integer', 'The flow.'),
 		'flow_name'  => array('string?', 'The flow\'s name; null for a run of a channel that is not public.'),
-		'run'        => array('object', 'The run: id, flow_id, version_id, version, status, started_by, actor_id, channel_id, contact_id, boxes_run, started_at, updated_at, finished_at.')
+		'run'        => array('object', 'The run: id, flow_id, version_id, version, status, started_by (0 for one that started on its own), actor_id, channel_id, contact_id, boxes_run, started_at, updated_at, finished_at.')
 	);
 
 	$run_sample = function ($status, $finished) {
@@ -420,7 +420,7 @@ function ws_webhook_event_payloads()
 				'thread'       => array('object?', 'For a discussion, its channel_id and message_id; null otherwise.'),
 				'parent_id'    => $thread,
 				'user_id'      => array('integer', 'Who typed it.'),
-				'text'         => array('string', 'The words after the command, as plain text.'),
+				'text'         => array('string', 'The words after the command, as plain text; a record is named with the scope that reads it, else by kind and number (Contact #12).'),
 				'body'         => array('string', 'The words after the command, as stored.')
 			),
 			'sample' => array('command' => '/stock', 'app_id' => 7, 'channel_id' => 14, 'channel' => 'orders', 'channel_kind' => 'public', 'thread' => null, 'parent_id' => 0, 'user_id' => 12, 'text' => 'mug', 'body' => 'mug')
@@ -438,7 +438,7 @@ function ws_webhook_event_payloads()
 				'app_id'           => array('integer', 'The application that wrote it, 0 for a person.'),
 				'mentioned_app_id' => array('integer', 'The application mentioned; only its subscriptions hear the event.'),
 				'kind'             => array('string', 'The kind of message.'),
-				'text'             => array('string', 'The message as plain text, as the application\'s owner reads it.'),
+				'text'             => array('string', 'The message as plain text, as the application\'s owner reads it; a record is named with the scope that reads it, else by kind and number (Contact #12).'),
 				'body'             => array('string', 'The message as stored.'),
 				'task_id'          => array('integer', 'The task it is about, 0 for none.'),
 				'edited'           => array('boolean', 'Whether an edit added the mention.')

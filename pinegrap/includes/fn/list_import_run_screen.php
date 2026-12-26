@@ -32,7 +32,7 @@ require_once(PG_FUNCTIONS_DIR . '/includes/fn/list_import_run_records.php');
  */
 function pg_list_run_choices(array $post)
 {
-    return array_diff_key($post, array_flip(array('token', 'pg_sheet', 'pg_sheet_token', 'submit_import', 'saved_once_key', 'list_run', 'list_run_answer', 'encoding')));
+    return array_diff_key($post, array_flip(array('token', 'pg_sheet', 'pg_sheet_token', 'submit_import', 'submit_import_products', 'saved_once_key', 'list_run', 'list_run_answer', 'encoding')));
 }
 
 /**

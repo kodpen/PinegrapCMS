@@ -187,6 +187,8 @@ function pg_privacy_person_numbers(array $found)
  */
 function pg_privacy_numbers_sort(array $rows, array $mine, array $live, $sharing)
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/privacy_people.php');
+
     $mine['address_only'] = false;
     $alone = array();
     $asked = array();
@@ -220,6 +222,8 @@ function pg_privacy_numbers_sort(array $rows, array $mine, array $live, $sharing
  */
 function pg_privacy_people_with_numbers(array $found, array $input)
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/privacy_people.php');
+
     $numbers = pg_privacy_person_numbers($found);
     $rows = $numbers ? pg_privacy_number_rows($numbers) : array();
 
@@ -276,6 +280,8 @@ function pg_privacy_people_with_numbers(array $found, array $input)
  */
 function pg_privacy_number_meant(array $found, array $phones)
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/privacy_people.php');
+
     $meant = $found['meant'] ?? null;
     $number = $found['number'] ?? null;
 
@@ -303,6 +309,8 @@ function pg_privacy_number_meant(array $found, array $phones)
  */
 function pg_privacy_feedback_where(array $emails, array $phones, $meant, $number_meant, $alias = '')
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/privacy_people.php');
+
     $hashed = function ($of) {
         return is_array($of) ? array('own' => pg_feedback_person_hashes($of['own'])) + $of : null;
     };

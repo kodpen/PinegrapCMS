@@ -110,6 +110,7 @@ function ws_booking_move_fill($action, $list)
  */
 function ws_booking_move_choice($record, $values)
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_kind_files.php');
     $start = array_key_exists('start_at', (array) $values) ? ws_ai_agenda_start((string) $values['start_at']) : (int) $record['start_at'];
 
     return array(
@@ -151,6 +152,8 @@ function ws_booking_move_fields_refusal($values)
  */
 function ws_booking_move_answer_text($answer)
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/booking_move.php');
+
     return ((string) $answer === 'staff')
         ? lang('The booking cannot be with this staff member: they take no bookings, do not give its service, or you may not hand it over.')
         : pg_booking_move_answer_text($answer);
@@ -169,6 +172,8 @@ function ws_booking_move_answer_text($answer)
  */
 function ws_booking_move_refusal_text($record, $service, $targets, $choice, $starts, $now)
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/booking_move.php');
+
     if (pg_booking_move_open($record, $service, $now)
         && ($choice['staff_id'] === (int) $record['staff_id']) && ($choice['start_at'] === (int) $record['start_at'])) {
         return lang('The booking is already with this staff member at this time.');
@@ -259,6 +264,7 @@ function ws_booking_move_times_told($body)
 function ws_booking_move_laid($viewer, $record, $values)
 {
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/booking_move.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_kind_files.php');
     $scope = ws_ai_agenda_booking_scope($viewer);
 
     return array(
@@ -335,6 +341,7 @@ function ws_booking_move_show($name, $value, $record_id = 0)
         return null;
     }
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_kind_files.php');
     ws_ai_agenda_load();
 
     if ($name !== 'start_at') {

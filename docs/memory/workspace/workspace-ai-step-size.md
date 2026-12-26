@@ -18,7 +18,7 @@ description: How big one step of Pinegrap AI's channel, talk, task or note reque
 - `ws_ai_tool_groups()` (pure): change, task, schedule, flow, runs, mail, report, messages, voice, design, live_page, canvas, picture, document, module, site, screen, post, allowance. Each has its tools, the word stems that call it (Turkish and English, lower case, `İ` read as `i`) and a few words for load_tools' line.
 - A task request always takes change and task. Groups loaded earlier are kept in the state as `tools_loaded`.
 - A tool in no group is always offered, so a new tool costs every step until it is put in a group.
-- Not picked (whole lists, `ws_ai_tools_picked_for()`): a flow's assistant job, an MCP server's alias, a request of the Studio, the daily digest.
+- Whole lists (`ws_ai_tools_picked_for()`): a flow's assistant job, an MCP server's alias, the daily digest. The Studio: page tools, the rest by load_tools (`assistant-studio-records.md`).
 
 ## How does load_tools work?
 - `{names: [...]}`; `ws_ai_load_tools_run()` asks `ws_ai_tools()` (every gate) again and adds the whole group of each name it may give (`ws_ai_load_tools_groups()`, pure). The tools come from the next step on. A name not given answers an error.

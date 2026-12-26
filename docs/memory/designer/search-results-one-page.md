@@ -11,7 +11,7 @@ module: widgets
 
 ## How many queries does a page take?
 - One for the address names of its products, one for those of its groups, one for all products of the groups' price ranges, one a level of groups below them, one for the prices fixed in the visitor's market.
-- `_pg_sw_search_groups_read()` reads the groups together and hands them to `get_price_range()` as its third parameter; without it that function reads each group's own rows, as the classic catalog pages still do.
+- `_pg_sw_search_groups_read()` reads the groups together and hands them to `get_price_range()` as its third parameter; without it that function reads each group's own rows. The classic catalog and search pages hand it over too (`commerce/catalog-pages-query-count.md`).
 
 ## How is a found product told apart without its address?
 - By its kind and id: `pg_search_result_key()` reads the row's `item_id`. Pages, records and files keep their address (`pg_search_result_address()`). Two items with one address name are two results.

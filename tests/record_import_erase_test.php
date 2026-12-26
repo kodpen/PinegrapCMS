@@ -19,6 +19,7 @@ if (!defined('PG_TEST_RUNNER')) {
 
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/record_import_erase.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/record_import_screen.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/privacy_erase_state.php');
 
 /**
  * Writes a run of three changes (records 11, 12, 13), a line left out and
