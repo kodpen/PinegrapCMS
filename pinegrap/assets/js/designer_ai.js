@@ -3144,6 +3144,21 @@
         }).join('');
     }
 
+    // The rules of the page's own CSS a proposal takes away (warned of, as
+    // the parts it removes) or changes and adds (lines); a long list is
+    // folded until "Show all".
+    function drawCss(p, lost) {
+        return (p.css || []).filter(function (c) { return (c.kind === 'lost') === lost; }).map(function (c) {
+            var shown = (state.showAll[p.id] || c.rules.length <= 6) ? c.rules : c.rules.slice(0, 6);
+            var more = shown.length < c.rules.length ? ' … <button type="button" class="sd-ai-link" data-act="show-all">' + esc(t('show_all')) + '</button>' : '';
+            var rules = esc(shown.join(' · ')) + more;
+
+            return lost
+                ? '<div class="sd-ai-warn"><span class="bi bi-exclamation-triangle" aria-hidden="true"></span> ' + esc(c.line) + ': ' + rules + '</div>'
+                : '<li><span class="bi bi-circle-fill" aria-hidden="true"></span><span>' + esc(c.line) + '<span class="sd-ai-card-val">' + rules + '</span></span></li>';
+        }).join('');
+    }
+
     // The server's check of the page as the proposal leaves it (board B3):
     // a green line with nothing found, an amber one with what was found
     // listed under it.
@@ -3318,7 +3333,7 @@
             html += '<div class="sd-ai-card-sum">' + esc(p.summary) + '</div>';
         }
 
-        var lines = drawDetails(p);
+        var lines = drawDetails(p) + drawCss(p, false);
 
         if (p.whole_page) {
             lines += '<li><span class="bi bi-circle-fill" aria-hidden="true"></span><span>' + esc(t('whole')) + '</span></li>';
@@ -3328,7 +3343,7 @@
             html += '<ul class="sd-ai-card-lines">' + lines + '</ul>';
         }
 
-        html += drawWords(p);
+        html += drawWords(p) + drawCss(p, true);
 
         if (p.removed && p.removed.length) {
             html += '<div class="sd-ai-warn"><span class="bi bi-exclamation-triangle" aria-hidden="true"></span> ' + esc(t('removes', { list: p.removed.join(', ') })) + '</div>';
@@ -3448,13 +3463,13 @@
             '<div class="sd-ai-prop-sum"><strong>' + esc(title) + '</strong> ' +
             '<span class="sd-ai-muted">· ' + esc(facts.join(' · ')) + '</span></div>';
 
-        var details = drawDetails(p);
+        var details = drawDetails(p) + drawCss(p, false);
 
         if (details) {
             html += '<ul class="sd-ai-card-lines sd-ai-set-lines">' + details + '</ul>';
         }
 
-        html += drawWords(p);
+        html += drawWords(p) + drawCss(p, true);
 
         if (p.removed && p.removed.length) {
             html += '<div class="sd-ai-warn"><span class="bi bi-exclamation-triangle" aria-hidden="true"></span> ' + esc(t('removes', { list: p.removed.join(', ') })) + '</div>';

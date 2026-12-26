@@ -159,6 +159,16 @@ function pg_design_ai_talk_card($proposal, $revertible, $decided, $open_url, $ma
             : lang(array('string' => '{var:1} changes on {var:2}', 'vars' => array($count, $page)));
     }
 
+    // The rules of the page's CSS that go, change and are added; the ones
+    // that go stand by name, a long list after the other lines.
+    $rules = array();
+
+    foreach ((array) ($proposal['css'] ?? array()) as $css) {
+        $long = (count($css['rules']) > PG_DESIGN_AI_TAB_CARD_ROWS);
+        $texts[] = $css['line'] . ': ' . implode(' · ', array_slice($css['rules'], 0, $long ? 3 : PG_DESIGN_AI_TAB_CARD_ROWS)) . ($long ? ' …' : '');
+        $rules = ($long && ($css['kind'] === 'lost')) ? $css['rules'] : $rules;
+    }
+
     foreach ((array) ($proposal['details'] ?? array()) as $detail) {
         $texts[] = (string) ($detail['line'] ?? '');
         $design = $design || ((string) ($detail['kind'] ?? '') === 'design');
@@ -182,6 +192,14 @@ function pg_design_ai_talk_card($proposal, $revertible, $decided, $open_url, $ma
         if ($text !== '') {
             $rows[] = array('label' => '', 'from' => '', 'to' => $text, 'html' => '');
         }
+    }
+
+    // Folded past the first rows, every rule that goes can be read.
+    $more = max(0, count($rows) - PG_DESIGN_AI_TAB_CARD_ROWS);
+    $rows = array_slice($rows, 0, PG_DESIGN_AI_TAB_CARD_ROWS);
+
+    foreach ($rules as $rule) {
+        $rows[] = array('label' => lang('Goes from the page\'s CSS'), 'from' => '', 'to' => $rule, 'html' => '');
     }
 
     // Design details, a palette block, a bound list and a shared component
@@ -224,8 +242,9 @@ function pg_design_ai_talk_card($proposal, $revertible, $decided, $open_url, $ma
         'action'      => '',
         'name'        => $page,
         'record_html' => '',
-        'rows'        => array_slice($rows, 0, PG_DESIGN_AI_TAB_CARD_ROWS),
-        'more'        => max(0, count($rows) - PG_DESIGN_AI_TAB_CARD_ROWS),
+        'rows'        => $rows,
+        'more'        => $more,
+        'fold'        => $rules ? PG_DESIGN_AI_TAB_CARD_ROWS : 0,
         'hidden'      => false,
         'warning'     => '',
         'status'      => $shown,

@@ -5769,6 +5769,7 @@ function ws_ai_start($row)
             // in is said again last, or the page's English wins.
             $state['messages'][1]['content'] .= "\n" . $brief['text'] . "\n\nAnswer in " . ws_ai_request_language($request_text) . ', in one or two short paragraphs.';
             $state['pages_read'] = array($brief['page_id'] => 1);
+            $state['css_read'] = array($brief['page_id'] => $brief['css_hash']);
             $state['design_page'] = $brief['page_id'];
         }
     }

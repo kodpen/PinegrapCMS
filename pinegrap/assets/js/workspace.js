@@ -24357,6 +24357,27 @@
                     card.appendChild(el('div', 'ws-draft-text', proposal.summary));
                 }
 
+                // The rules of the page's CSS that go, change and are
+                // added; a long list is folded.
+                (proposal.css || []).forEach(function (css) {
+                    var line = el('div', css.kind === 'lost' ? 'ws-change-warning' : 'ws-draft-meta');
+
+                    if (css.kind === 'lost') {
+                        line.appendChild(icon('bi-exclamation-triangle', 'me-1'));
+                    }
+
+                    if (css.rules.length > 6) {
+                        var fold = el('details', '');
+                        fold.appendChild(el('summary', '', css.line));
+                        fold.appendChild(document.createTextNode(css.rules.join(' · ')));
+                        line.appendChild(fold);
+                    } else {
+                        line.appendChild(document.createTextNode(css.line + ': ' + css.rules.join(' · ')));
+                    }
+
+                    card.appendChild(line);
+                });
+
                 if (proposal.removed && proposal.removed.length) {
                     var removed = el('div', 'ws-change-warning');
                     removed.appendChild(icon('bi-exclamation-triangle', 'me-1'));
