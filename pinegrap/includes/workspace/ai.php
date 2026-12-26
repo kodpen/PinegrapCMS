@@ -1704,7 +1704,8 @@ function ws_ai_test_site($row = array(), $set = null)
  */
 function ws_ai_request_turns($row, $state)
 {
-    return (((int) ($row['assist_job_id'] ?? 0) > 0) ? ws_assist_turns($row) : WS_AI_MAX_STEPS) + (int) ($state['look_turns'] ?? 0);
+    return (((int) ($row['assist_job_id'] ?? 0) > 0) ? ws_assist_turns($row) : WS_AI_MAX_STEPS) + (int) ($state['look_turns'] ?? 0)
+        + (int) ($state['aside_turns'] ?? 0);
 }
 
 /**
@@ -1773,6 +1774,14 @@ function ws_ai_step($row)
         }
 
         unset($state['scheduled_todo']);
+    }
+
+    // Many records read for one question, in a conversation of its own
+    // (ai_side_read.php); its turns come on top of the request's.
+    if (!empty($state['aside'])) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_tool_files.php');
+
+        return ws_side_read_step($row, $state, $steps, $model);
     }
 
     // The last turn is an answer in words, with no tool to call.
@@ -2060,6 +2069,12 @@ function ws_ai_step($row)
             // first: the answer would come before its draft.
             if (!empty($state['scheduled_todo']) && ($steps < $most - 2)) {
                 $state['messages'][] = ws_ai_tool_message($call['id'], null, 'The scheduled action is drafted first. Call answer again once you are told how it came out.');
+                continue;
+            }
+
+            // What a side read opened in the same turn finds comes first.
+            if (!empty($state['aside'])) {
+                $state['messages'][] = ws_ai_tool_message($call['id'], null, 'The side read is not finished. Call answer again once its summary has come.');
                 continue;
             }
 
@@ -2791,7 +2806,7 @@ function ws_ai_tool_names()
 {
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_tool_files.php');
 
-    return array_merge(array('answer', 'fail', 'load_tools', 'read_channel', 'read_task', 'search_records', 'read_record', 'propose_task', 'propose_change', 'propose_bulk_change', 'propose_scheduled_action', 'propose_flow', 'read_flow', 'add_task_note', 'send_voice_message', 'read_page', 'page_set', 'page_replace', 'page_insert', 'page_remove', 'page_css', 'page_rewrite', 'draw_canvas', 'read_canvas', 'edit_canvas', 'make_live_page', 'read_live_page', 'edit_live_page', 'list_mail', 'read_mail_conversation', 'read_report', 'read_site', 'read_page_as_visitor', 'read_module', 'search_messages', 'read_flow_runs', 'list_waiting', 'read_talk', 'read_card', 'read_file', 'ask_page_design', 'change_canvas', 'find_photos', 'find_screen', 'find_post_homes', 'read_posts', 'draft_post', 'view_image', 'ask_person'), ws_ai_channel_tool_names(), ws_ai_screen_tool_names(), ws_ai_own_plans_tool_names(), ws_ai_feedback_tool_names(), ws_ai_allowance_tool_names(), ws_ai_pp_tool_names());
+    return array_merge(array('answer', 'fail', 'load_tools', 'read_channel', 'read_task', 'search_records', 'read_record', 'propose_task', 'propose_change', 'propose_bulk_change', 'propose_scheduled_action', 'propose_flow', 'read_flow', 'add_task_note', 'send_voice_message', 'read_page', 'page_set', 'page_replace', 'page_insert', 'page_remove', 'page_css', 'page_rewrite', 'draw_canvas', 'read_canvas', 'edit_canvas', 'make_live_page', 'read_live_page', 'edit_live_page', 'list_mail', 'read_mail_conversation', 'read_report', 'read_site', 'read_aside', 'read_page_as_visitor', 'read_module', 'search_messages', 'read_flow_runs', 'list_waiting', 'read_talk', 'read_card', 'read_file', 'ask_page_design', 'change_canvas', 'find_photos', 'find_screen', 'find_post_homes', 'read_posts', 'draft_post', 'view_image', 'ask_person'), ws_ai_channel_tool_names(), ws_ai_screen_tool_names(), ws_ai_own_plans_tool_names(), ws_ai_feedback_tool_names(), ws_ai_allowance_tool_names(), ws_ai_pp_tool_names());
 }
 
 /**
@@ -6017,6 +6032,8 @@ function ws_ai_tools($row)
     // A page as a visitor meets it, as text (ai_drawn_page.php).
     if ($asker) {
         $tools[] = ws_ai_drawn_page_tool($tool);
+        // Many records or pages read apart (ai_side_read.php).
+        $tools[] = ws_side_read_tool($tool);
     }
 
     // A look at the person's screen again, while "Watch my screen" is on (ai_screen.php).
@@ -6295,6 +6312,7 @@ function ws_ai_tool_groups()
         ),
         'site' => ws_ai_reads_group(),
         'visitor_page' => ws_ai_drawn_page_group(),
+        'aside' => ws_side_read_group(),
         'allowance' => ws_ai_allowance_group(),
         'screen' => array(
             'tools' => array('find_screen'),
@@ -6955,6 +6973,9 @@ function ws_ai_tool_run($row, &$state, $name, $args)
 
         case 'read_site':
             return ws_ai_reads_read($row, $asker, (array) $args);
+
+        case 'read_aside':
+            return ws_side_read_open($row, $state, (array) $args);
 
         case 'read_page_as_visitor':
             return ws_ai_drawn_page_tool_run($row, $asker, (array) $args);

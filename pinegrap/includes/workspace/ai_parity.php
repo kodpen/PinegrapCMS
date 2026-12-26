@@ -207,7 +207,7 @@ function ws_ai_parity()
             'label'  => 'Pages, menus, folders and files',
             'area'   => 'content',
             'routes' => array('pages.*', 'menus.*', 'short_links.*', 'comments.*', 'folders.*', 'files.*', 'seo.*', 'content_review.*', 'fediverse.*'),
-            'tools'  => array('read_page', 'read_page_as_visitor', 'read_site', 'page_set', 'page_replace', 'page_insert', 'page_remove', 'page_css', 'page_rewrite', 'propose_change'),
+            'tools'  => array('read_page', 'read_page_as_visitor', 'read_site', 'read_aside', 'page_set', 'page_replace', 'page_insert', 'page_remove', 'page_css', 'page_rewrite', 'propose_change'),
         ),
         'design' => array(
             'label'  => 'Design',
