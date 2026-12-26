@@ -39743,6 +39743,7 @@ html.ws-flow-layer-on body {
 .wsf-tpl-icons {
   display: flex;
   flex-wrap: wrap;
+  align-items: center;
   gap: var(--ws-space-1);
   font-size: 1rem;
   color: var(--pg-fg-2);

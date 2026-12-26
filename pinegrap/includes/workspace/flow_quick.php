@@ -1074,12 +1074,15 @@ function ws_flow_quick_fill($viewer, $scheduled = null, $lists = null)
     }
 
     // The SMS box only where the site can send SMS (ws_step_sms_check()).
-    if (!function_exists('pg_sms_ready') || !pg_sms_ready()) {
+    $sms = function_exists('pg_sms_ready') && pg_sms_ready();
+    $whatsapp = ws_step_whatsapp_ready();
+
+    if (!$sms) {
         $kinds = array_values(array_diff(($kinds === null) ? array_keys(ws_flow_kinds()) : $kinds, array('sms')));
     }
 
     // The WhatsApp box only where WhatsApp is set up (ws_step_whatsapp_check()).
-    if (!ws_step_whatsapp_ready()) {
+    if (!$whatsapp) {
         $kinds = array_values(array_diff(($kinds === null) ? array_keys(ws_flow_kinds()) : $kinds, array('whatsapp')));
     }
 
@@ -1089,25 +1092,29 @@ function ws_flow_quick_fill($viewer, $scheduled = null, $lists = null)
         'starts' => $starts,
         'kinds'  => $kinds,
         'person_kinds' => $person_kinds,
-        'site'   => ws_flow_quick_site_fill($scheduled),
+        'site'   => ws_flow_quick_site_fill($scheduled, array_keys($catalog)) + array('sms' => $sms, 'whatsapp' => $whatsapp),
     );
 }
 
 /**
  * What the site has, for the recipes it cannot run
  * (ws_flow_quick_recipe_usable()): what the templates' reader is filled
- * with (ws_flow_templates_for()) and the ways a message leaves.
+ * with (ws_flow_templates_for()) and whether e-mail leaves; the caller adds
+ * sms and whatsapp, which it has asked already.
  *
- * @param array $scheduled ws_scheduled_js_config($viewer, true)
+ * @param array    $scheduled ws_scheduled_js_config($viewer, true)
+ * @param string[] $catalog   the keys of ws_events_catalog(), which the
+ *                            caller has read
  * @return array
  */
-function ws_flow_quick_site_fill($scheduled)
+function ws_flow_quick_site_fill($scheduled, $catalog)
 {
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/mail_settings.php');
 
     return array(
         'events'       => array_keys((array) ($scheduled['events']['list'] ?? array())),
-        'site_events'  => ws_flow_templates_site_events(),
+        // None while the site's events are not set up.
+        'site_events'  => is_array($scheduled['events'] ?? null) ? $catalog : array(),
         'metrics'      => array_keys((array) ($scheduled['metrics'] ?? array())),
         'site_metrics' => function_exists('ws_scheduled_metrics') ? array_keys(ws_scheduled_metrics()) : array(),
         'join'         => !empty($scheduled['join']),
@@ -1119,8 +1126,6 @@ function ws_flow_quick_site_fill($scheduled)
         'workspace'    => ws_enabled(),
         // Without a server, account or service e-mail leaves by PHP's mail().
         'mail'         => pg_mail_settings_ready() || function_exists('mail'),
-        'sms'          => function_exists('pg_sms_ready') && pg_sms_ready(),
-        'whatsapp'     => ws_step_whatsapp_ready(),
     );
 }
 
