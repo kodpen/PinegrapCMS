@@ -181,6 +181,18 @@ function ws_talk_work_line($name, $args, $result, $now)
         return null;
     }
 
+    // A side read is one row, once it has ended (ai_side_read.php).
+    $aside = null;
+
+    if ($name === 'read_aside') {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_side_read.php');
+        $aside = ws_side_read_line($result);
+
+        if ($aside === null) {
+            return null;
+        }
+    }
+
     // A 3D drawing laid on the canvas is told as that.
     if (($name === 'change_canvas') && !empty($result['placed'])) {
         $name = 'place_3d';
@@ -205,7 +217,7 @@ function ws_talk_work_line($name, $args, $result, $now)
         $line['of'] = mb_substr((string) ($result['page'] ?? ''), 0, 100);
     }
 
-    return $line;
+    return $line + (array) $aside;
 }
 
 /**
@@ -268,6 +280,12 @@ function ws_talk_work_label($tool, $of = '')
 {
     if ($tool === 'read_page_as_visitor') {
         return ($of !== '') ? lang(array('string' => 'Read the page {var:1} as a visitor', 'vars' => $of)) : lang('Read a page as a visitor');
+    }
+
+    if ($tool === 'read_aside') {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_side_read.php');
+
+        return ws_side_read_label($of);
     }
 
     $read = array('read_channel', 'read_task', 'read_record', 'read_flow', 'read_page', 'read_canvas', 'read_live_page', 'read_mail_conversation', 'read_flow_runs', 'read_talk', 'read_site', 'read_module');
