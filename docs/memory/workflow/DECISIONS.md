@@ -2247,8 +2247,9 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - core/erasure-own-notes-profile.md: What a personal data erasure does with the account's Workspace profile and own notes: which notes go, which stay, their files, groups and lock, the dry run and the export
 - core/erasure-sent-copies.md: A personal data erasure takes the person's phone number out of the notes of key codes, and their address off the reconciliation letters sent; what stays [decision]
 - core/erasure-waiting-imports.md: An import that waits or runs at a personal data erasure leaves the person's rows out: the mark beside its file, who reads it, the order of the erasure, what is said [decision]
-- core/erasure-workspace-copies.md: What a personal data erasure empties in the Workspace: proposed changes, the decision line under a card, assistants' job records, and the list of messages, tasks and comments that stay
+- core/erasure-workspace-copies.md: What a personal data erasure empties in the Workspace: proposed changes, the decision line under a card, assistants' job records
 - core/erasure-workspace-names.md: What an erasure replaces, deletes and lists in the Workspace (channel names, guests, own lines, messages, tasks), why e-mail, SMS and WhatsApp conversations stay, and when guest sessions are deleted
+- core/erasure-workspace-stays.md: What a personal data erasure leaves in the Workspace and says on "What stays in the Workspace": conversations, customer notes, boards, shared changes, flow results, places that tag the contact
 - core/form-item-view-closed-form.md: While a form is switched off a page's edit rights change no sent answer; staff and a Form Editor go on; the function that decides, the doors that ask it, what is not covered (#20797)
 - core/form-paid-link.md: The signed link in the payer's e-mail of a paid form sent signed out with a known address: who may use it, what it gives, once, and what staff read meanwhile
 - core/form-single-opt-in-resubscribe.md: A signed-in visitor's sign-up through a single opt-in form: the group's opt_in row 1 again after leaving, contacts.opt_in switched on for a mailing list, consent_log
