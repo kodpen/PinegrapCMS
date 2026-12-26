@@ -92,7 +92,7 @@ function pg_privacy_names_left_kinds(array $scope)
         // The PDFs kept as the documents were issued stay by law, as the
         // documents do.
         'kept_invoices' => array('label' => lang('PDFs kept with invoices; they stay by law'), 'table' => 'files', 'texts' => array(), 'all' => true,
-            'tied' => pg_schema_has('files', 'erp_doc_type') ? $of('erp_doc_id', 'erp_invoices') : '', 'where' => "erp_doc_type IN ('invoice', 'edoc')", 'ref' => 'erp_doc_id', 'url' => 'edit_erp_invoice.php?id=', 'area' => 'erp'),
+            'tied' => pg_schema_has('files', 'erp_doc_type') ? $of('erp_doc_id', 'erp_invoices') : '', 'where' => "erp_doc_type IN ('invoice', 'edoc', 'hours', 'hours_old')", 'ref' => 'erp_doc_id', 'url' => 'edit_erp_invoice.php?id=', 'area' => 'erp'),
         'kept_waybills' => array('label' => lang('PDFs kept with waybills; they stay by law'), 'table' => 'files', 'texts' => array(), 'all' => true,
             'tied' => pg_schema_has('files', 'erp_doc_type') ? $of('erp_doc_id', 'erp_waybills') : '', 'where' => "erp_doc_type = 'waybill'", 'ref' => 'erp_doc_id', 'url' => 'edit_erp_waybill.php?id=', 'area' => 'erp'),
         'kept_letters' => array('label' => lang('Reconciliation letters kept as they were sent'), 'table' => 'files', 'texts' => array(), 'all' => true,

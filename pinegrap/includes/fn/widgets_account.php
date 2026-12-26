@@ -2034,6 +2034,37 @@ function _pg_acct_invoices_returned_badge($row_tree)
     return $fit($row_tree);
 }
 
+/**
+ * Gives a My Invoices row a link to the list of hours that goes with its
+ * invoice (includes/erp/hours_list.php): the row's PDF link once more, under
+ * the list's name. A row that has an element for it is left alone. Pure.
+ *
+ * @param array $row_tree the row's tree
+ * @return array the tree to draw an invoice with a list with
+ */
+function _pg_acct_invoices_hours_link($row_tree)
+{
+    if (strpos((string)json_encode($row_tree), '__invoice_hours_url') !== false) return $row_tree;
+
+    $fit = function ($node) use (&$fit) {
+        if (!is_array($node) || empty($node['children'])) return $node;
+        $kept = array();
+        foreach ($node['children'] as $child) {
+            $kept[] = $fit($child);
+            if (!isset($child['props']['_bindings']['href']) || (string)$child['props']['_bindings']['href'] !== '__invoice_pdf_url') continue;
+            $link = $child;
+            unset($link['id']);
+            $link['children'] = array();
+            $link['props']['text'] = lang('Time spent');
+            $link['props']['_bindings'] = array('href' => '__invoice_hours_url');
+            $kept[] = $link;
+        }
+        $node['children'] = $kept;
+        return $node;
+    };
+    return $fit($row_tree);
+}
+
 // Render an 'account_invoices' system widget ("My Invoices"): the signed-in
 // member's issued sales invoices and returns from the ERP, what is still owed
 // on each, the account's balance and the statement to download. Drawn only
@@ -2046,7 +2077,8 @@ function _pg_acct_invoices_returned_badge($row_tree)
 // ^^__invoice_number^^, ^^__invoice_kind^^, ^^__invoice_date^^,
 // ^^__invoice_due_date^^, ^^__invoice_total^^, ^^__invoice_open^^,
 // ^^__invoice_status^^, ^^__invoice_overdue_days^^,
-// ^^__invoice_order_number^^, ^^__invoice_pdf_url^^. Row flags:
+// ^^__invoice_order_number^^, ^^__invoice_pdf_url^^, ^^__invoice_hours_url^^
+// (the list of hours, empty without one). Row flags:
 // invoice_is_invoice, invoice_is_return; the state, one of invoice_is_paid,
 // invoice_is_returned (closed by its returns alone, nothing paid),
 // invoice_is_unpaid (nothing paid, not yet due), invoice_is_partial (part
@@ -2114,11 +2146,15 @@ function _render_system_widget_account_invoices($tree_json, $widget_id, $cfg = a
 
     $rows = '';
     if ($split['loop_children'] !== null) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/erp/hours_list.php');
+        $with_hours = erp_hours_list_among(array_column($documents, 'id'));
         $row_tree = array('type' => 'root', 'props' => array(), 'children' => $split['loop_children']);
         foreach ($documents as $d) {
             $state     = (string)$d['state'];
             $is_return = ($state === 'return');
             $t = ($state === 'returned') ? _pg_acct_invoices_returned_badge($row_tree) : $row_tree;
+            $has_hours = isset($with_hours[(int)$d['id']]);
+            if ($has_hours) $t = _pg_acct_invoices_hours_link($t);
             _eo_apply_visibility_bindings($t, array(
                 'invoice_is_invoice' => !$is_return,
                 'invoice_is_return'  => $is_return,
@@ -2145,6 +2181,7 @@ function _render_system_widget_account_invoices($tree_json, $widget_id, $cfg = a
                 '__invoice_overdue_days' => ($state === 'overdue') ? (string)(int)$d['days'] : '',
                 '__invoice_order_number' => ((int)$d['order_id'] > 0) ? (string)$d['order_number'] : '',
                 '__invoice_pdf_url'      => $endpoint . '?id=' . (int)$d['id'],
+                '__invoice_hours_url'    => $has_hours ? $endpoint . '?id=' . (int)$d['id'] . '&hours=1' : '',
             )));
             $rows .= pg_sw_uniquify_row_ids(pg_sw_sweep_tokens($html), $widget_id, (int)$d['id']);
         }

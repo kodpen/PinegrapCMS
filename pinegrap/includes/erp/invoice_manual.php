@@ -1309,6 +1309,9 @@ function erp_invoice_draft_delete($invoice_id)
         erp_waybill_unlink_invoice($invoice_id);
     }
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/erp/hours_list.php');
+    erp_hours_list_let_go($invoice_id);
+
     return array('success' => true, 'error' => '');
 }
 

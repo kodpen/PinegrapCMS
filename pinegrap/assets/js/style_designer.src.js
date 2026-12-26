@@ -54150,6 +54150,7 @@ const StyleDesigner = (function () {
         ]},
         { label: _sdT('Links (href)'), tokens: [
             ['__invoice_pdf_url',      _sdT('The document as a PDF (loop_area)')],
+            ['__invoice_hours_url',    _sdT('The list of hours that goes with the invoice (loop_area; empty without one)')],
             ['__statement_url',        _sdT('Download the statement (PDF)')]
         ]}
     ];

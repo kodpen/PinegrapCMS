@@ -234,6 +234,7 @@
     "Day and time": "Gün ve saat",
     "Day and time step": "Gün ve saat adımı",
     "Day boats and tenders": "Günübirlik tekneler ve botlar",
+    "Day by day, with the notes written beside the time as they stand. The customer gets it with the invoice, by e-mail and under My Invoices.": "Gün gün, sürenin yanına yazılan notlarla, yazıldıkları gibi. Müşteri listeyi faturayla birlikte alır: e-postayla ve Faturalarım'da.",
     "Day closed on the calendar ({var:1}): dates removed: {var:2}, people who reserved told by e-mail: {var:3}, by text message: {var:4}, not told: {var:5}.": "Takvimde gün kapatıldı ({var:1}): kaldırılan tarih: {var:2}, rezervasyon yapanlardan e-posta ile haber verilen: {var:3}, kısa mesaj ile: {var:4}, haber verilemeyen: {var:5}.",
     "Day column": "Gün sütunu",
     "Day key": "Gün anahtarı",
