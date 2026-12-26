@@ -4646,7 +4646,7 @@ function ws_ai_changes_guide($asker, $channel_id)
             case 'lines':
                 return ' (the whole list, as a list of lines)';
             case 'erp_lines':
-                return ' (a JSON list of line objects: product_id, description, quantity, unit, unit_price in minor units, discount_rate, tax_rate, tax2_rate, withholding_code, withholding_rate, on_behalf (true: paid on the customer\'s behalf and passed on, without tax); a line with a product_id takes the product\'s name, VAT rate and on_behalf when they are left out, any other needs description and tax_rate)';
+                return ' (a JSON list of line objects: product_id, description, quantity, unit, unit_price in minor units or unit_price_exact, the price as text with a point and at most four decimals ("0.085"), for one finer than a minor unit, discount_rate, tax_rate, tax2_rate, withholding_code, withholding_rate, on_behalf (true: paid on the customer\'s behalf and passed on, without tax); a line with a product_id takes the product\'s name, VAT rate and on_behalf when they are left out, any other needs description and tax_rate)';
             case 'variants':
                 return ' (a JSON list of variant objects, one product each: name (its Product ID / SKU), short_description (its Product Name), gtin, attributes (a list of {attribute, option} by name, or {attribute_id, option_id}, one per attribute), price in minor units (left out: priced by price_rules from price), quantity (its stock), and only where it has its own: barcode, compare_at_price, images (a list of file names))';
             case 'axes':

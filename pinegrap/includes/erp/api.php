@@ -289,13 +289,18 @@ function erp_api_routes()
         'quantity' => 'number',
         'unit' => 'string',
         'unit_price' => 'integer',
+        'unit_price_exact' => 'string',
         'discount_rate' => 'number',
         'tax_rate' => 'number',
         'tax2_rate' => 'number',
         'withholding_code' => 'string',
         'withholding_rate' => 'number',
         'on_behalf' => 'boolean',
-    ), 'description' => 'The lines, in order. unit_price is required: minor units of the document currency, before tax and discount. quantity is a decimal number written with a point (1.5), 1 when left out, and is priced at the four decimal places it is stored with (1.33335 is 1.3334). discount_rate, tax_rate, tax2_rate and withholding_rate are percentages (20 for 20%). product_id ties the line to a product, whose name and tax rate fill description and tax_rate when they are left out; without a product both are required. unit is the UN/ECE unit code, C62 (piece) when left out. withholding_code is the VAT withholding code (601 and the like); a code on the list carries its own share, withholding_rate is read only for one that is not. tax2_rate only where the store names a second tax. on_behalf: a fee, a duty or a charge the store pays for its customer and passes on without earning on it. A sales line so marked carries no tax, and any rate sent with it is taken off and named in warnings; a purchase line keeps the tax its supplier charged, which never counts as deductible. Left out, a line already on the document keeps its mark and a new one takes its product\'s. Totals cannot be sent: the answer carries them.');
+    ), 'description' => 'The lines, in order. The price is required, before tax and discount: unit_price in whole minor units of the document currency, unit_price_exact the price itself as text, at most four decimals ("0.085"), or both for the same price. unit_price alone, equal to the one the line already gives, keeps the line\'s exact price; any other value is a new price. quantity is a decimal number written with a point (1.5), 1 when left out, and is priced at the four decimal places it is stored with (1.33335 is 1.3334). discount_rate, tax_rate, tax2_rate and withholding_rate are percentages (20 for 20%). product_id ties the line to a product, whose name and tax rate fill description and tax_rate when they are left out; without a product both are required. unit is the UN/ECE unit code, C62 (piece) when left out. withholding_code is the VAT withholding code (601 and the like); a code on the list carries its own share, withholding_rate is read only for one that is not. tax2_rate only where the store names a second tax. on_behalf: a fee, a duty or a charge the store pays for its customer and passes on without earning on it. A sales line so marked carries no tax, and any rate sent with it is taken off and named in warnings; a purchase line keeps the tax its supplier charged, which never counts as deductible. Left out, a line already on the document keeps its mark and a new one takes its product\'s. Totals cannot be sent: the answer carries them.');
+
+    // How a line sent back is matched to the document's, for its exact price
+    // (erp_line_prices_keep()).
+    $line_prices = 'A line gives unit_price, 9, and unit_price_exact, 0.085: lines read and sent back with either cost the same. To make a line of 0.085 cost 0.09 send unit_price_exact 0.09. A line sent with unit_price alone is matched to the document\'s by the purchase order line it names, else by its product and description, wherever it stands in the list. One whose description changed is matched by its product or, without a product, by its place; any other is a new line. Of several such lines at different exact prices, the quantity tells them apart, then their order when as many are sent as there are; where neither does, the call answers 422 and asks for unit_price_exact.';
 
     // The same lines, tied to a purchase order's lines: an invoice draft made
     // from an order names the order line each of its lines delivers, and an
@@ -614,6 +619,7 @@ function erp_api_routes()
             'status' => 201,
             'summary' => 'Write an invoice draft',
             'description' => 'Saves a sales or purchase invoice as a draft, the way the panel\'s invoice form does: no number is taken, nothing is posted to the account, stock and the books are untouched until POST /erp/invoices/{id}/issue. The ERP works out every line\'s discount, tax and withholding and the totals; they come back in the answer. A draft in another currency may be saved without a rate: the rate recorded for its date is used, or the one of the day it is issued. Send an Idempotency-Key so a retried call does not write two drafts.',
+            'details' => 'A line gives unit_price, 9, and unit_price_exact, 0.085. On a new document unit_price alone is the whole price, so copy a line from another document with its unit_price_exact.',
             'params' => array(
                 array('name' => 'direction', 'in' => 'body', 'type' => 'enum', 'values' => array('sales', 'purchase'), 'description' => 'sales when left out. A purchase is a supplier\'s bill typed in.'),
                 array('name' => 'account_id', 'in' => 'body', 'type' => 'int', 'min' => 1, 'required' => true, 'description' => 'The customer or supplier card, see /erp/accounts.'),
@@ -639,6 +645,7 @@ function erp_api_routes()
             'returns' => 'ErpInvoice',
             'summary' => 'Change an invoice draft',
             'description' => 'Changes only the fields sent; lines, when sent, replace every line of the draft. Only a draft can be changed: an issued invoice answers 409 invoice_not_draft and is corrected with a return. The totals are worked out again from the lines. PATCH is accepted beside POST.',
+            'details' => $line_prices,
             'params' => array(
                 array('name' => 'id', 'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true),
                 array('name' => 'direction', 'in' => 'body', 'type' => 'enum', 'values' => array('sales', 'purchase')),
@@ -1404,6 +1411,7 @@ function erp_api_routes()
             'status' => 201,
             'summary' => 'Write a quote',
             'description' => 'Writes a priced offer to a customer, the way the panel\'s quote form does: it takes the next number of the quote series and is open until valid_until. A quote moves no money, no stock and no tax. The ERP works out every line\'s discount, tax and withholding and the totals; they come back in the answer. Announced as erp.quote.created. Send an Idempotency-Key so a retried call does not write two quotes.',
+            'details' => 'A line gives unit_price, 9, and unit_price_exact, 0.085. On a new document unit_price alone is the whole price, so copy a line from another document with its unit_price_exact.',
             'params' => array(
                 array('name' => 'account_id', 'in' => 'body', 'type' => 'int', 'min' => 1, 'required' => true, 'description' => 'The customer card, see /erp/accounts.'),
                 array('name' => 'issue_date', 'in' => 'body', 'type' => 'datetime', 'description' => 'The quote date. Today when left out.'),
@@ -1426,6 +1434,7 @@ function erp_api_routes()
             'returns' => 'ErpQuote',
             'summary' => 'Change an open quote',
             'description' => 'Changes only the fields sent; lines, when sent, replace every line. The number stays. Only an open quote can be changed, an expired one included: any other answers 409 quote_not_open - open it again with POST /erp/quotes/{id}/status first, or write a new one. A signed quote that is changed reads as changed since signing. PATCH is accepted beside POST.',
+            'details' => $line_prices,
             'params' => array(
                 array('name' => 'id', 'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true),
                 array('name' => 'account_id', 'in' => 'body', 'type' => 'int', 'min' => 1),
@@ -1528,12 +1537,12 @@ function erp_api_routes()
             'status' => 201,
             'summary' => 'Save a sales quote template',
             'description' => 'Keeps quote lines under a name, the way the quote screen\'s "Save as template" does. A template keeps its lines and the currency their prices are in, never an account, dates or notes; empty lines are dropped. A template of the same name in the same scope (the owner\'s own for personal) is written over and answers 200; a new one answers 201. personal is seen and changed by the owner alone; site is seen by everyone with the ERP right and changed by anyone who may write quotes.',
-            'details' => 'Announced as erp.quote_template.saved.',
+            'details' => 'Announced as erp.quote_template.saved. ' . $line_prices,
             'params' => array(
                 array('name' => 'name', 'in' => 'body', 'type' => 'string', 'max_length' => 100, 'required' => true, 'description' => 'Matched to an existing template ignoring letter case (Turkish İ/I/ı/i) and extra spaces; other letters count (ş is not s). When it writes over one, the answer and the event carry that template\'s stored name.'),
                 array('name' => 'scope', 'in' => 'body', 'type' => 'enum', 'values' => array('personal', 'site'), 'required' => true, 'description' => 'personal: only the owner sees it. site: everyone with the ERP right.'),
                 array('name' => 'currency', 'in' => 'body', 'type' => 'string', 'max_length' => 3, 'description' => 'The currency the unit prices are in, a code the store has. The quote screen fills the prices only into a quote of this currency and leaves them empty in another one. Left out, the template names none: its prices fill as they are and a quote outside the store currency asks for them to be checked.'),
-                array_merge($lines, array('required' => true, 'description' => 'The lines, in order, as POST /erp/quotes takes them. unit_price is minor units of the quote currency, before tax and discount. Nothing is worked out or priced until the lines are sent to a quote; at least one line with a product or a description is required.')),
+                array_merge($lines, array('required' => true, 'description' => 'The lines, in order, as POST /erp/quotes takes them. unit_price and unit_price_exact are in the quote currency, before tax and discount, 0 when both are left out; a template written over keeps the exact price of its lines as a quote does. Nothing is worked out or priced until the lines are sent to a quote; at least one line with a product or a description is required.')),
             ),
         ),
 
@@ -1629,6 +1638,7 @@ function erp_api_routes()
             'status' => 201,
             'summary' => 'Write a purchase order',
             'description' => 'Writes an order to a supplier, the way the panel\'s purchase order form does: it takes the next number of the purchase order series and is open until it is sent. A purchase order moves no money, no stock and no tax. The ERP works out every line\'s discount, tax and withholding and the totals; they come back in the answer, and every line is given a key of its own (lines[].key). Announced as erp.purchase_order.created. Send an Idempotency-Key so a retried call does not write two orders.',
+            'details' => 'A line gives unit_price, 9, and unit_price_exact, 0.085. On a new document unit_price alone is the whole price, so copy a line from another document with its unit_price_exact.',
             'params' => array(
                 array('name' => 'account_id', 'in' => 'body', 'type' => 'int', 'min' => 1, 'required' => true, 'description' => 'The supplier card, see /erp/accounts.'),
                 array('name' => 'issue_date', 'in' => 'body', 'type' => 'datetime', 'description' => 'The order date. Today when left out.'),
@@ -1651,6 +1661,7 @@ function erp_api_routes()
             'returns' => 'ErpPurchaseOrder',
             'summary' => 'Change a purchase order',
             'description' => 'Changes only the fields sent; lines, when sent, replace every line: send each line that stays with its key. The number stays. Only an open or sent order can be changed; one whose goods have started to come in, one received in full and a cancelled one answer 409 purchase_order_not_editable. PATCH is accepted beside POST. Announced as erp.purchase_order.changed.',
+            'details' => $line_prices,
             'params' => array(
                 array('name' => 'id', 'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true),
                 array('name' => 'account_id', 'in' => 'body', 'type' => 'int', 'min' => 1),

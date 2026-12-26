@@ -94,14 +94,22 @@ function erp_api_on_behalf_check($value, $table, $field)
  * purchase_order_line it takes purchase_order_replacement, which lands in
  * replacement.
  *
+ * The price is unit_price, unit_price_exact or both (erp_line_price_sent());
+ * unit_price alone that says what the document's line already gives keeps that
+ * line's exact price (erp_line_prices_keep()).
+ *
  * @param mixed  $raw         The lines parameter
  * @param int    $account_id  The account the document is for
  * @param string $key_field   The field carrying a purchase order line's key; '' for none
+ * @param string $direction   sales | purchase
+ * @param array  $stored      The lines the document has now, empty for a new one
  * @return array
  */
-function erp_api_lines_in($raw, $account_id, $key_field = '', $direction = 'sales')
+function erp_api_lines_in($raw, $account_id, $key_field = '', $direction = 'sales', $stored = array())
 {
-    $known = array('product_id', 'description', 'quantity', 'unit', 'unit_price', 'discount_rate', 'tax_rate', 'tax2_rate', 'withholding_code', 'withholding_rate', 'on_behalf');
+    require_once(PG_FUNCTIONS_DIR . '/includes/erp/line_price_sent.php');
+
+    $known = array('product_id', 'description', 'quantity', 'unit', 'unit_price', 'unit_price_exact', 'discount_rate', 'tax_rate', 'tax2_rate', 'withholding_code', 'withholding_rate', 'on_behalf');
 
     if ($key_field !== '') {
         $known[] = $key_field;
@@ -179,17 +187,14 @@ function erp_api_lines_in($raw, $account_id, $key_field = '', $direction = 'sale
             $product_id = (int) $line['product_id'];
         }
 
-        // Minor units, never a decimal: the same rule as every money field of
-        // the API, because 19.99 sent where 1999 was meant is a price a
-        // hundred times too small.
-        if (!$given('unit_price')) {
-            api_fail_validation(lang(array('string' => '{var:1} is required.', 'vars' => $field('unit_price'))), $field('unit_price'));
+        $price = erp_line_price_sent($line, 'lines[' . $index . ']');
+
+        if ($price['error'] !== '') {
+            api_fail_validation($price['error'], $price['field']);
         }
 
-        $price = $line['unit_price'];
-
-        if (is_bool($price) || !is_numeric($price) || (strpos((string) $price, '.') !== false) || (strpos((string) $price, ',') !== false)) {
-            api_fail_validation(lang(array('string' => '{var:1} must be a whole number of minor units, with no decimal separator.', 'vars' => $field('unit_price'))), $field('unit_price'));
+        if (!erp_line_price_storable(erp_line_price_keys($price['price']))) {
+            api_fail(503, 'service_unavailable', lang('The database has to be updated first.'), $field('unit_price_exact'));
         }
 
         $tax2_rate = $number('tax2_rate', 0, 100);
@@ -223,7 +228,7 @@ function erp_api_lines_in($raw, $account_id, $key_field = '', $direction = 'sale
             'description' => $text('description', 255),
             'quantity' => ($quantity === null) ? 1.0 : $quantity,
             'unit_code' => strtoupper($text('unit', 10)),
-            'unit_price' => (int) $price,
+            'price_alone' => $price['alone'],
             'offer_id' => 0,
             'offer_discount_rate' => 0.0,
             'discount_rate' => (float) $number('discount_rate', 0, 100),
@@ -233,7 +238,7 @@ function erp_api_lines_in($raw, $account_id, $key_field = '', $direction = 'sale
             'withholding_rate' => (float) $number('withholding_rate', 0, 100),
             'source_line' => $source_line,
             'replacement' => $replacement,
-        );
+        ) + erp_line_price_keys($price['price']);
 
         if ($given('on_behalf')) {
             if (!is_bool($line['on_behalf'])) {
@@ -290,7 +295,15 @@ function erp_api_lines_in($raw, $account_id, $key_field = '', $direction = 'sale
         $out[] = $line;
     }
 
-    return $out;
+    // After the descriptions are filled: a line is known by its own.
+    $priced = erp_line_prices_keep($out, $stored);
+
+    if ($priced['unclear'] >= 0) {
+        $field = 'lines[' . $priced['unclear'] . '].unit_price';
+        api_fail_validation(erp_line_price_unclear_refusal($field), $field);
+    }
+
+    return $priced['lines'];
 }
 
 /**
@@ -607,8 +620,11 @@ function erp_api_invoice_draft_in($params, $kept)
 
     $header = erp_api_document_header($params, $kept, 'due_date', 'due_date');
 
+    $stored = empty($kept) ? array() : (array) db_items("SELECT * FROM erp_invoice_items
+        WHERE invoice_id = '" . (int) $kept['id'] . "' ORDER BY line_no ASC, id ASC");
+
     if ($sent('lines')) {
-        $lines = erp_api_lines_in($params['lines'], $account_id, 'purchase_order_line', $direction);
+        $lines = erp_api_lines_in($params['lines'], $account_id, 'purchase_order_line', $direction, $stored);
 
         // Only a purchase draft made from a purchase order counts its lines
         // against the order's; anywhere else a key would mean nothing.
@@ -629,8 +645,7 @@ function erp_api_invoice_draft_in($params, $kept)
             $lines[$index]['source_line'] = erp_api_draft_line_tie((string) $line['source_line'], (int) $line['product_id'], $line['replacement'], $ordered);
         }
     } else {
-        $lines = empty($kept) ? array() : (array) db_items("SELECT * FROM erp_invoice_items
-            WHERE invoice_id = '" . (int) $kept['id'] . "' ORDER BY line_no ASC, id ASC");
+        $lines = $stored;
     }
 
     // Filled here as the save fills it, so a dry run comes to the same total.
@@ -1685,7 +1700,7 @@ function erp_api_quote_in($params, $quote)
     $header = erp_api_document_header($params, $kept, 'valid_until', 'valid_until');
 
     if ($sent('lines')) {
-        $lines = erp_api_lines_in($params['lines'], $account_id);
+        $lines = erp_api_lines_in($params['lines'], $account_id, '', 'sales', empty($quote) ? array() : erp_quote_lines($quote));
     } else {
         $lines = (isset($kept['lines']) && is_array($kept['lines'])) ? $kept['lines'] : erp_quote_lines($quote);
     }

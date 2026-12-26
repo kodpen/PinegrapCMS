@@ -67,6 +67,7 @@ function erp_api_quote_template_schema()
             'quantity' => 'number',
             'unit' => 'string',
             'unit_price' => 'integer',
+            'unit_price_exact' => 'string',
             'discount_rate' => 'number',
             'tax_rate' => 'number',
             'tax2_rate' => 'number',
@@ -97,6 +98,7 @@ function erp_api_quote_template_present($row, $user_id)
             'quantity' => (float) $line['quantity'],
             'unit' => (string) $line['unit_code'],
             'unit_price' => (int) $line['unit_price'],
+            'unit_price_exact' => erp_price_exact($line, 'unit_price'),
             'discount_rate' => (float) $line['discount_rate'],
             'tax_rate' => (float) $line['tax_rate'],
             'tax2_rate' => (float) $line['tax2_rate'],
@@ -209,6 +211,20 @@ function erp_api_quote_templates_save($params)
 
     // A template written over gives its marks to the lines that name none.
     $replaced = ($check['replaces'] > 0) ? erp_api_quote_template_row((int) $check['replaces'], $user_id) : array();
+
+    // And its exact prices to the lines that say unit_price alone.
+    $priced = erp_line_prices_keep($read['lines'], erp_quote_template_lines($replaced['form_data'] ?? ''));
+    if ($priced['unclear'] >= 0) {
+        $field = 'lines[' . array_keys($read['typed'])[$priced['unclear']] . '].unit_price';
+        api_fail_validation(erp_line_price_unclear_refusal($field), $field);
+    }
+    $read['lines'] = $priced['lines'];
+
+    foreach ($read['lines'] as $line) {
+        if (!erp_line_price_storable($line)) {
+            api_fail(503, 'service_unavailable', lang('The database has to be updated first.'), 'lines');
+        }
+    }
     $marked = erp_on_behalf_keep($read['lines'], erp_quote_template_lines($replaced['form_data'] ?? ''));
     $dropped = erp_on_behalf_dropped($read['typed'], $marked);
 

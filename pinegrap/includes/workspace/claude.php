@@ -2375,7 +2375,10 @@ Work through the queue:
           valid_until (YYYY-MM-DD; today and 30 days later when left out),
           currency (three letters; the store's when left out), notes, lines (a
           list of objects as POST /erp/quotes takes them: product_id,
-          description, quantity, unit, unit_price in minor units, discount_rate,
+          description, quantity, unit, unit_price in minor units or
+          unit_price_exact, the price as text with a point and at most four
+          decimals ("0.085"), for one finer than a minor unit (both only for
+          the same price), discount_rate,
           tax_rate, tax2_rate, withholding_code, withholding_rate, on_behalf
           (true: paid on the customer's behalf and passed on, without tax); a
           line with a product_id takes the product's name, VAT rate and
