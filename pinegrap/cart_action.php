@@ -439,11 +439,7 @@ if ((isset($_POST['submit_update_cart']) || $checkout) && $oid > 0) {
     foreach ((array)$_rec_rows as $_rr) {
         $_riid = (int)$_rr['item_id'];
         if ($_riid <= 0 || (int)$_rr['quantity'] <= 0) continue;
-        $_def = function_exists('_pg_cart_recurring_defaults') ? _pg_cart_recurring_defaults($_rr) : array(
-            'period'     => ((string)$_rr['payment_period'] !== '') ? (string)$_rr['payment_period'] : 'Monthly',
-            'payments'   => (int)$_rr['product_number_of_payments'],
-            'start_date' => date('Y-m-d', time() + (86400 * max(0, (int)$_rr['recurring_start_days']))),
-        );
+        $_def = _pg_cart_recurring_defaults($_rr);
         $_period   = $_def['period'];
         $_payments = (int)$_def['payments'];
         $_start    = $_def['start_date'];

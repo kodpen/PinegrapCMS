@@ -454,6 +454,7 @@ if (!$_POST) {
     $prices_with_comma = $layout['prices_with_comma'];
 
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/new_product_defaults.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_on_behalf.php');
     $products_taxed_by_default = 0;
     $products_given_zones = 0;
     $new_zone_ids = pg_pb_new_product_zone_ids();
@@ -575,6 +576,10 @@ if (!$_POST) {
     // neither is left out whole and named in the result.
     $flag_positions = array_flip(array_intersect($column_names, pg_products_import_flag_columns()));
 
+    // Why a product has no right of withdrawal: a row whose cell is no reason
+    // there is is left out whole and named in the result.
+    $withdrawal_position = array_search('withdrawal_exempt', $column_names, true);
+
     $inventory_quantity_position = array_search('inventory_quantity', $column_names, true);
 
     // The name and short description columns, by position: a row whose cell
@@ -643,6 +648,7 @@ if (!$_POST) {
     $rows_text_too_long = array();
     $rows_tax_rate_not_valid = array();
     $rows_not_yes_no = array();
+    $rows_not_withdrawal = array();
     // Rows whose picture cell is an address on another site, or names no file.
     $rows_picture_address = array();
     $rows_picture_missing = array();
@@ -865,6 +871,15 @@ if (!$_POST) {
 
             $row = $row_flags;
 
+            $row_withdrawal = pg_products_import_withdrawal_row($row, $withdrawal_position);
+
+            if ($row_withdrawal === false) {
+                $rows_not_withdrawal[] = $row_label;
+                continue;
+            }
+
+            $row = $row_withdrawal;
+
             // The shelf addresses: an empty cell clears one, a cell longer
             // than the column holds leaves the row out.
             $row_bins = pg_bin_import_row($row, $bin_positions);
@@ -1013,6 +1028,11 @@ if (!$_POST) {
                     foreach ($column_names as $column_name) {
                         $column_value = $row[${$column_name . '_key'}];
                         if ($column_value != '') {
+                            // The word for "it has the right" is stored as the empty reason.
+                            if (($column_name == 'withdrawal_exempt') && ($column_value === 'none')) {
+                                $column_value = '';
+                            }
+
                             // Price and extra shipping cost in minor units, read above
                             // (a cell of spaces alone is none).
                             if (($column_name == 'price') || ($column_name == 'extra_shipping_cost')) {
@@ -1233,6 +1253,8 @@ if (!$_POST) {
                     // value than it had.
                     $row_changed = (mysqli_affected_rows(db::$con) > 0);
 
+                    pg_products_on_behalf_untax(array($product_id));
+
                     if (($picture_position !== false) && pg_products_import_picture_leaves_gallery($product_id, $row[$picture_position])) {
                         $row_changed = true;
                     }
@@ -1410,6 +1432,11 @@ if (!$_POST) {
                     if ($column_name != 'address_name') {
                         $column_value = $row[${$column_name . '_key'}];
                         if ($column_value != '') {
+                            // The word for "it has the right" is stored as the empty reason.
+                            if (($column_name == 'withdrawal_exempt') && ($column_value === 'none')) {
+                                $column_value = '';
+                            }
+
                             // Price and extra shipping cost in minor units, read above
                             // (a cell of spaces alone is none).
                             if (($column_name == 'price') || ($column_name == 'extra_shipping_cost')) {
@@ -1551,6 +1578,8 @@ if (!$_POST) {
                 $result = mysqli_query(db::$con, $query) or output_error('Query failed.');
                 
                 $product_id = mysqli_insert_id(db::$con);
+
+                pg_products_on_behalf_untax(array($product_id));
 
                 // A shippable product in no zone ships nowhere and holds up
                 // the cart it is in; the file has no column for zones.
@@ -1830,6 +1859,12 @@ if (!$_POST) {
         $liveform_view_products->add_error(lang(array('string' => 'These rows were not imported because a cell that takes yes or no (1 or 0) in them is neither: {var:1}.', 'vars' => array($rows_listed))));
     }
 
+    // Rows left out because their reason for no right of withdrawal is none.
+    if ($rows_not_withdrawal) {
+        $rows_listed = implode(', ', array_slice($rows_not_withdrawal, 0, 50)) . ((count($rows_not_withdrawal) > 50) ? ', ...' : '');
+        $liveform_view_products->add_error(lang(array('string' => 'These rows were not imported because their withdrawal_exempt cell is no reason there is: {var:1}. It takes one of {var:2}, or 0 for a product that has the right of withdrawal.', 'vars' => array($rows_listed, implode(', ', array_keys(pg_withdrawal_exempt_reasons()))))));
+    }
+
     // Pictures named by an address on another site, never written.
     if ($rows_picture_address) {
         $rows_listed = implode(', ', array_slice($rows_picture_address, 0, 50)) . ((count($rows_picture_address) > 50) ? ', ...' : '');
@@ -1969,12 +2004,20 @@ function convert_column_name($column_name)
             return pg_product_customs_ready() ? $column : false;
         }
 
+        if ($column === 'on_behalf') {
+            return pg_schema_has('products', 'on_behalf') ? $column : false;
+        }
+
         if ($column === 'access_when_paid') {
             return pg_schema_has('products', 'access_when_paid') ? $column : false;
         }
 
         if ($column === 'proof_required') {
             return pg_schema_has('products', 'proof_required') ? $column : false;
+        }
+
+        if ($column === 'withdrawal_exempt') {
+            return pg_schema_has('products', 'withdrawal_exempt') ? $column : false;
         }
 
         return $column;

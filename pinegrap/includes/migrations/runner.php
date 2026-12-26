@@ -115,6 +115,8 @@ $install_runner = array(
 	'pass_started' => 0,
 	'pass_executed' => 0,
 	'passes' => 0,
+	'undone' => array(),
+	'undone_version' => '',
 );
 
 // ─── Version list and migration files ────────────────────────────────────────
@@ -455,6 +457,152 @@ function install_skipped($text) {
 
 }
 
+// ─── Steps that could not do their work ──────────────────────────────────────
+//
+// A step that lacks something it needs (a table, the site's key) does not fail its version:
+// what is missing may only come once the version is in place. It is not "nothing to do"
+// either. It calls install_undone() with its own name (__FUNCTION__) and what is missing;
+// the result says so instead of calling the update complete, and the step is kept in the
+// config_text row upgrade_undone until a run in which it no longer says it.
+
+function install_undone($step, $text) {
+
+	global $install_runner;
+
+	$version = ($install_runner['undone_version'] != '') ? $install_runner['undone_version'] : $install_runner['version'];
+
+	$install_runner['undone'][$step] = array('version' => (string) $version, 'text' => (string) $text);
+
+	install_note($text);
+
+	return false;
+
+}
+
+// The steps kept from earlier runs: step => version and text. What is not of that shape is
+// left out, as the names are called as functions.
+function install_undone_kept() {
+
+	$kept = array();
+
+	foreach ((array) json_decode(install_place('upgrade_undone'), true) as $step => $entry) {
+
+		if ((preg_match('/^upgrade_[0-9]+_[0-9a-z_]+$/', (string) $step) === 1) && is_array($entry) && isset($entry['version'], $entry['text']) && is_string($entry['version']) && is_string($entry['text'])) {
+
+			$kept[$step] = array('version' => $entry['version'], 'text' => $entry['text']);
+
+		}
+
+	}
+
+	return $kept;
+
+}
+
+// Runs the kept steps of the versions before $number, which their own version does not run
+// again. A pass that paused among them runs them again from the first.
+function install_undone_run($number) {
+
+	global $install_runner;
+
+	foreach (install_undone_kept() as $step => $entry) {
+
+		if (version_compare($entry['version'], $number, '>=')) {
+
+			continue;
+
+		}
+
+		install_load_migration($entry['version']);
+
+		if (!function_exists($step)) {
+
+			continue;
+
+		}
+
+		$install_runner['undone_version'] = $entry['version'];
+
+		try {
+
+			$step();
+
+		} finally {
+
+			$install_runner['undone_version'] = '';
+
+		}
+
+	}
+
+}
+
+// Writes down what $number left undone, before the version is written. A kept step of a
+// later version waits for that version.
+function install_undone_settle($number) {
+
+	global $install_runner;
+
+	$kept = install_undone_kept();
+
+	$left = $install_runner['undone'];
+
+	foreach ($kept as $step => $entry) {
+
+		if (version_compare($entry['version'], $number, '>')) {
+
+			$left[$step] = $entry;
+
+		}
+
+	}
+
+	if (($left != $kept) && install_table_exists('config_text')) {
+
+		install_place_keep('upgrade_undone', (count($left) > 0) ? json_encode($left) : '');
+
+	}
+
+}
+
+// What the steps still to be done said is missing, for the result.
+function install_undone_texts() {
+
+	global $install_runner;
+
+	$texts = array();
+
+	foreach (array_merge($install_runner['undone'], install_undone_kept()) as $entry) {
+
+		$texts[] = $entry['text'];
+
+	}
+
+	return array_values(array_unique($texts));
+
+}
+
+// What the request remembers of the schema (pg_schema_has()) and of the settings texts
+// (pg_config_text()) no longer holds for a table a step changed: a step after it would take
+// the table for missing.
+function install_schema_changed($table) {
+
+	if (function_exists('pg_schema_forget')) {
+
+		pg_schema_forget($table);
+
+	}
+
+	if (($table === 'config_text') && function_exists('pg_config_texts_kept')) {
+
+		$kept = &pg_config_texts_kept();
+
+		$kept = array();
+
+	}
+
+}
+
 // ALTER TABLE t ADD c <definition>. The definition may end in AFTER x / FIRST.
 function install_add_column($table, $column, $definition) {
 
@@ -465,6 +613,8 @@ function install_add_column($table, $column, $definition) {
 	}
 
 	db("ALTER TABLE " . install_quote_name($table) . " ADD " . install_quote_name($column) . " " . $definition);
+
+	install_schema_changed($table);
 
 	return install_ran(lang(array('string' => '{var:1} added', 'vars' => $table . '.' . $column)));
 
@@ -540,6 +690,8 @@ function install_add_columns_instant($table, $columns) {
 
 	}
 
+	install_schema_changed($table);
+
 	foreach (array_keys($missing) as $column) {
 
 		install_ran(lang(array('string' => '{var:1} added', 'vars' => $table . '.' . $column)));
@@ -584,6 +736,8 @@ function install_create_table($table, $statement) {
 
 	db($statement);
 
+	install_schema_changed($table);
+
 	return install_ran(lang(array('string' => 'table {var:1} created', 'vars' => $table)));
 
 }
@@ -597,6 +751,8 @@ function install_drop_column($table, $column) {
 	}
 
 	db("ALTER TABLE " . install_quote_name($table) . " DROP " . install_quote_name($column));
+
+	install_schema_changed($table);
 
 	return install_ran(lang(array('string' => '{var:1} dropped', 'vars' => $table . '.' . $column)));
 
@@ -626,6 +782,8 @@ function install_drop_table($table) {
 
 	db("DROP TABLE " . install_quote_name($table));
 
+	install_schema_changed($table);
+
 	return install_ran(lang(array('string' => 'table {var:1} dropped', 'vars' => $table)));
 
 }
@@ -649,6 +807,8 @@ function install_modify_column($table, $column, $definition, $required = true) {
 	}
 
 	db("ALTER TABLE " . install_quote_name($table) . " MODIFY " . install_quote_name($column) . " " . $definition);
+
+	install_schema_changed($table);
 
 	return install_ran(lang(array('string' => '{var:1} changed', 'vars' => $table . '.' . $column)));
 
@@ -707,6 +867,8 @@ function install_rename_column($table, $old, $new, $definition) {
 
 	db("ALTER TABLE " . install_quote_name($table) . " CHANGE " . install_quote_name($old) . " " . install_quote_name($new) . " " . $definition);
 
+	install_schema_changed($table);
+
 	return install_ran(lang(array('string' => '{var:1} renamed to {var:2}', 'vars' => array($table . '.' . $old, $new))));
 
 }
@@ -726,6 +888,10 @@ function install_rename_table($old, $new) {
 	}
 
 	db("RENAME TABLE " . install_quote_name($old) . " TO " . install_quote_name($new));
+
+	install_schema_changed($old);
+
+	install_schema_changed($new);
 
 	return install_ran(lang(array('string' => 'table {var:1} renamed to {var:2}', 'vars' => array($old, $new))));
 
@@ -1480,6 +1646,8 @@ function install_locked_from_key($versions, $from_key) {
 //                            not written; 'next' is the same version, to be run again
 //   'wait'      => int       seconds to let pass before that request
 //   'paused_note' => string  where the version got to
+//   'undone'    => array     what the steps that could not do their work said is missing
+//                            (install_undone())
 // )
 //
 // Without 'one' a version that pauses is run again in the same request, after its wait,
@@ -1513,6 +1681,7 @@ function install_run_upgrades($versions, $from_key, $options = array()) {
 		'paused' => false,
 		'wait' => 0,
 		'paused_note' => '',
+		'undone' => array(),
 	);
 
 	// what the previous run said before it stopped, if it stopped at the version that is next
@@ -1645,9 +1814,9 @@ function install_run_upgrades($versions, $from_key, $options = array()) {
 
 				$function = install_upgrade_function($number);
 
-				if (function_exists($function)) {
+				$has_function = function_exists($function);
 
-					$has_function = true;
+				if ($has_function || (count(install_undone_kept()) > 0)) {
 
 					// A pass ends either with the step returning or with a pause. The
 					// counters are not reset between passes, so the version's total
@@ -1660,9 +1829,17 @@ function install_run_upgrades($versions, $from_key, $options = array()) {
 
 						$install_runner['pass_executed'] = $install_runner['executed'];
 
+						$install_runner['undone'] = array();
+
 						try {
 
-							$function();
+							install_undone_run($number);
+
+							if ($has_function) {
+
+								$function();
+
+							}
 
 						} catch (InstallPauseException $e) {
 
@@ -1702,6 +1879,12 @@ function install_run_upgrades($versions, $from_key, $options = array()) {
 				// number. Inside the try: a write that fails (the connection went away
 				// under a long step) is this version's failure, reported like any other,
 				// and the version runs again next time.
+				if ($pause === null) {
+
+					install_undone_settle($number);
+
+				}
+
 				if (($pause === null) && (($key_5_5_0 === false) || ($key >= $key_5_5_0))) {
 
 					db("UPDATE config SET version = '" . e($number) . "'");
@@ -1824,6 +2007,8 @@ function install_run_upgrades($versions, $from_key, $options = array()) {
 
 	install_progress_running('');
 
+	$result['undone'] = $result['ok'] ? install_undone_texts() : array();
+
 	// a paused run has already said which version is next: the one that paused
 	if ($result['paused']) {
 
@@ -1881,6 +2066,12 @@ function install_run_upgrades($versions, $from_key, $options = array()) {
 			} elseif ($first_key !== 'has_key') {
 
 				install_note(lang('The site has no encryption key yet. System Status says what to do.'));
+
+				if (count($result['undone']) > 0) {
+
+					$result['undone'][] = lang('The site has no encryption key yet. System Status says what to do.');
+
+				}
 
 			}
 
@@ -1989,6 +2180,8 @@ function install_heavy_tables() {
 		// The indexes of 11.0.416 are built over the page views per hour, the
 		// campaign recipients and the Workspace messages; writes go on where
 		// the server builds an index in place, else the table is copied.
+		// comments.remote_actor and remote_id (11.0.420) copy the comments of
+		// a site that ran an earlier shape of this version.
 		'2026.11.0' => array('products', 'page', 'style', 'comments', 'order_items', 'contacts', 'ship_tos', 'contacts_contact_groups_xref', 'forms', 'orders', 'shipping_tracking_numbers', 'user', 'files', 'erp_account_transactions', 'erp_cash_transactions', 'perf_stats', 'address_book', 'visitors', 'erp_stock_moves', 'seo_search_daily', 'page_click_daily', 'lead_browsers', 'erp_order_profit', 'ws_reactions', 'iyzipay_3ds_state', 'visitor_content_hourly', 'email_recipients', 'ws_messages', 'erp_invoice_items', 'erp_expenses', 'erp_settlements', 'order_item_components'),
 	);
 

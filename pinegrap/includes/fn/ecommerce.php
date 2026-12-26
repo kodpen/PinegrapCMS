@@ -6739,19 +6739,22 @@ function pg_order_installment_charge($lines, $discount, $charges, $installment, 
  * that is NULL is. Pure.
  *
  * @param array  $row       held_tax_total, held_tax and, where the columns
- *                          exist, held_tax_rate and held_tax_country, as read
+ *                          exist, held_tax_rate, held_tax_country and
+ *                          held_tax_reason, as read
  * @param int    $tax_total
  * @param float  $rate
  * @param string $country   pg_tax_line_country()
+ * @param string $reason    pg_order_tax_reason()
  * @return bool
  */
-function pg_order_line_tax_held(array $row, $tax_total, $rate, $country)
+function pg_order_line_tax_held(array $row, $tax_total, $rate, $country, $reason = '')
 {
     $written = array(
         'held_tax_total' => (string) (int) $tax_total,
         'held_tax' => '0',
         'held_tax_rate' => number_format((float) $rate, 3, '.', ''),
         'held_tax_country' => (string) $country,
+        'held_tax_reason' => (string) $reason,
     );
 
     foreach (array_intersect_key($written, $row) as $column => $value) {
@@ -6829,12 +6832,15 @@ function update_order_item_taxes($ship_to_addresses = array())
             ? ", tax_country = '" . escape(pg_tax_line_country(pg_tax_switched_on(), false, $country, date('Y-m-d'))) . "'"
             : '';
     };
+    // And why it is charged none (order_items.tax_reason), '' on a taxed line.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_tax_reason.php');
 
     // if order is tax-exempt by the box, clear tax from all order items
     if (($tax_mode === 'exempt') && ($exempt_places === null)) {
         $query = "UPDATE order_items
 
-                 SET tax_total = 0, tax = 0" . $rate_sql(0) . $country_sql('') . "
+                 SET tax_total = 0, tax = 0" . $rate_sql(0) . $country_sql('')
+                    . pg_order_tax_reason_exempt_sql((int) ($_SESSION['ecommerce']['order_id'] ?? 0), $ship_to_addresses, date('Y-m-d')) . "
 
                  WHERE order_id = ?";
         $result = db_q($query, array((string) ($_SESSION['ecommerce']['order_id'] ?? ''))) or output_error(lang('Query failed.'));
@@ -6917,7 +6923,9 @@ function update_order_item_taxes($ship_to_addresses = array())
 
                         order_items.tax_rate AS held_tax_rate," : "") . ($with_country ? "
 
-                        order_items.tax_country AS held_tax_country," : "") . ($with_saved ? "
+                        order_items.tax_country AS held_tax_country," : "") . (pg_order_tax_reason_ready() ? "
+
+                        order_items.tax_reason AS held_tax_reason," : "") . ($with_saved ? "
 
                         order_items.saved_for_later," : "") . "
 
@@ -6966,6 +6974,9 @@ function update_order_item_taxes($ship_to_addresses = array())
                     'alone' => !empty($order_item['saved_for_later'])
                         || !pg_order_line_charged_today($order_item['recurring'], $order_item['recurring_start_date'], $order_item['start'], $today, $clearcommerce),
                 );
+                $lines[(int) $order_item['id']]['reason'] = pg_order_tax_reason($order_item, array('tax_on' => pg_tax_switched_on(), 'rate' => $lines[(int) $order_item['id']]['rate'],
+                    'mode' => $line_mode, 'ship_to_id' => (int) $ship_to['ship_to_id'], 'country' => $line_country, 'site_country' => $site_country,
+                    'zone_rate' => $zone_rate, 'list_country' => $list_country, 'date' => $today));
             }
         }
 
@@ -6984,13 +6995,13 @@ function update_order_item_taxes($ship_to_addresses = array())
         foreach ($lines as $id => $line) {
             // A page that only shows the cart again works out what the row
             // holds already: that is not written.
-            if (pg_order_line_tax_held($held[$id], (int) $taxes[$id], $line['rate'], pg_tax_line_country(pg_tax_switched_on(), false, $line['country'], $today))) {
+            if (pg_order_line_tax_held($held[$id], (int) $taxes[$id], $line['rate'], pg_tax_line_country(pg_tax_switched_on(), false, $line['country'], $today), $line['reason'])) {
                 continue;
             }
 
             $query = "UPDATE order_items
 
-                     SET tax_total = ?, tax = '0'" . $rate_sql($line['rate']) . $country_sql($line['country']) . "
+                     SET tax_total = ?, tax = '0'" . $rate_sql($line['rate']) . $country_sql($line['country']) . pg_order_tax_reason_set_sql($line['reason']) . "
 
                      WHERE id = ?";
             $result = db_q($query, array((string) (int) $taxes[$id], (string) (int) $id)) or output_error(lang('Query failed.'));
@@ -12731,29 +12742,6 @@ function check_inventory($liveform)
         }
     }
 }
-/**
- * The places a cart line gets on an event's date, after the lines before it
- * took theirs: two recipients who reserve one date are two lines, and the
- * date's places are shared by them. What the line gets is added to $taken.
- * Pure.
- *
- * @param array $taken    places the lines before took, kept between the calls
- * @param mixed $event_id
- * @param int   $date     the date the places are counted on
- *                        (pg_stock_notify_event_date())
- * @param mixed $wanted   the line's quantity
- * @param mixed $spots    the date's places left before any line
- * @return int 0 when none is left
- */
-function pg_cart_reservation_take(array &$taken, $event_id, $date, $wanted, $spots)
-{
-    $key = (int) $event_id . ':' . (int) $date;
-    $before = isset($taken[$key]) ? $taken[$key] : 0;
-    $allowed = max(0, min((int) $wanted, (int) $spots - $before));
-    $taken[$key] = $before + $allowed;
-
-    return $allowed;
-}
 
 // create function for checking if calendar event reservations are still valid and available for all order items in order
 function check_reservations($liveform)
@@ -12802,12 +12790,20 @@ function check_reservations($liveform)
 
             ORDER BY order_items.id ASC";
         $result = db_q($query, array((string) ($_SESSION['ecommerce']['order_id'] ?? ''))) or output_error(lang('Query failed.'));
-        // Places the lines before took, by event and date.
+        // Places and pieces the lines before took, by event and date, and
+        // the lines left with what a piece of each takes.
         $taken = array();
+        $pieces = array();
+        $standing = array();
+        $removed_lines = array();
         $reservation_order_items = array();
         // loop through reservation order items in order to add them to array
         while ($row = mysqli_fetch_assoc($result)) {
             $reservation_order_items[] = $row;
+        }
+        if ($reservation_order_items) {
+            require_once(PG_FUNCTIONS_DIR . '/includes/fn/event_ticket_kinds.php');
+            pg_event_ticket_kinds_prime(array_column($reservation_order_items, 'calendar_event_id'));
         }
         // loop through all reservation order items in order to perform maintenance on them
         foreach ($reservation_order_items as $reservation_order_item) {
@@ -12851,17 +12847,37 @@ function check_reservations($liveform)
             if (($calendar_event == false) || pg_calendar_reserved_date_gone($calendar_event, $reservation_order_item['recurrence_number'], $removed_dates) || ($reservation_order_item['product_id'] == '') || ($reservation_order_item['product_enabled'] == 0) || ($calendar_event['published'] == 0) || ($calendar_event['reservations'] == 0) || ((($calendar_event['total_recurrence_number'] == 0) || ($calendar_event['separate_reservations'] == 1)) && (strtotime($calendar_event['end_date_and_time']) < time())) || (($calendar_event['total_recurrence_number'] > 0) && ($calendar_event['separate_reservations'] == 0) && (strtotime($calendar_event['end_date_and_time']) < time()) && (check_for_recurring_instance_in_the_future($calendar_event['id']) == false))) {
                 remove_order_item($reservation_order_item['id']);
                 $liveform->add_notice(lang(array('string' => 'We\'re sorry, {var:1} has been removed from your order because it is no longer available.', 'vars' => array(h($product_description)))));
-                // else reservations are enabled so if reservations are limited, then check if there are available spots
-            } else if ($calendar_event['limit_reservations'] == 1) {
-                $allowed_spots = pg_cart_reservation_take($taken, $reservation_order_item['calendar_event_id'],
-                    pg_stock_notify_event_date($calendar_event, $reservation_order_item['recurrence_number']),
-                    $reservation_order_item['quantity'], $calendar_event['number_of_remaining_spots']);
+                continue;
+            }
+
+            // The product is one of the event's kinds as the event is now, and
+            // the sale of the date has not closed while the cart waited.
+            $kinds = pg_event_ticket_kinds($reservation_order_item['calendar_event_id'], $reservation_order_item['product_id']);
+            $kind = pg_event_ticket_kind($kinds, $reservation_order_item['product_id']);
+            $closed = pg_event_sale_closed_for_line($calendar_event, $removed_dates, time());
+
+            if (!$kind || $closed) {
+                remove_order_item($reservation_order_item['id']);
+                $liveform->add_notice(lang(array('string' => 'We\'re sorry, {var:1} has been removed from your order because it is no longer available.', 'vars' => array(h($product_description)))) . ($closed ? ' ' . h(pg_event_sale_closed_text()) : ''));
+                continue;
+            }
+
+            $date = pg_stock_notify_event_date($calendar_event, $reservation_order_item['recurrence_number']);
+            $date_key = (int) $reservation_order_item['calendar_event_id'] . ':' . $date;
+            $spots = ($calendar_event['limit_reservations'] == 1) ? (int) $calendar_event['number_of_remaining_spots'] : null;
+            $kind_left = pg_event_kind_left($kind, $reservation_order_item['calendar_event_id'], $date);
+
+            // if the places or the kind's most per date are limited, then check if there are available spots
+            if (($spots !== null) || ($kind_left !== null)) {
+                $allowed_spots = pg_event_kind_take($taken, $pieces, $date_key, $kind, $reservation_order_item['quantity'], $spots, $kind_left);
                 // if there are no remaining spots, then remove order item and add notice
-                if ($calendar_event['number_of_remaining_spots'] == 0) {
+                if (($kind_left === 0) || (($spots !== null) && ($spots < $kind['places']))) {
+                    $removed_lines[$reservation_order_item['id']] = true;
                     remove_order_item($reservation_order_item['id']);
                     $liveform->add_notice(lang(array('string' => 'We\'re sorry, {var:1} has been removed from your order because it is no longer available.', 'vars' => array(h($product_description)))) . ' ' . $calendar_event['no_remaining_spots_message']);
                     // else the lines before this one took every remaining spot, so remove order item and add notice
                 } else if (($allowed_spots == 0) && ($reservation_order_item['quantity'] > 0)) {
+                    $removed_lines[$reservation_order_item['id']] = true;
                     remove_order_item($reservation_order_item['id']);
                     $liveform->add_notice(lang(array('string' => 'We\'re sorry, {var:1} has been removed from your order because the availabilty of the item is currently limited.', 'vars' => h($product_description))));
                     // else there are remaining spots, so if the quantity is greater than the number of spots left for this line,
@@ -12879,6 +12895,17 @@ function check_reservations($liveform)
                     $liveform->add_notice(lang(array('string' => 'We\'re sorry, {var:1} is limited, so we were not able to add your requested quantity.', 'vars' => array(h($product_description)))));
                 }
             }
+
+            if (!isset($removed_lines[$reservation_order_item['id']])) {
+                $standing[(int) $reservation_order_item['id']] = array($date_key, $kind['places'], (int) $reservation_order_item['quantity'], $product_description);
+            }
+        }
+
+        // A piece that takes no place is sold only beside one of the same
+        // date that takes one.
+        foreach (pg_event_kind_lines_alone($standing) as $order_item_id) {
+            remove_order_item($order_item_id);
+            $liveform->add_notice(lang(array('string' => 'We\'re sorry, {var:1} has been removed from your order: it can only be reserved together with another ticket for the same date.', 'vars' => array(h($standing[$order_item_id][3])))));
         }
     }
 }
@@ -13718,6 +13745,12 @@ function pg_product_copy_extra_sql($row, $ai_fields, $now = null)
         $values .= "'" . pg_product_tax_class_parse($row['tax_class']) . "',";
     }
 
+    // Money the store passes on for its customer: a copy is the same charge.
+    if (array_key_exists('on_behalf', $row)) {
+        $columns .= 'on_behalf,';
+        $values .= "'" . (((string) $row['on_behalf'] === '1') ? 1 : 0) . "',";
+    }
+
     // The "Gives tickets" mark (11.0.247): a copy of a ticket product left
     // without it sold places that gave no ticket.
     if (array_key_exists('gives_tickets', $row)) {
@@ -13735,6 +13768,13 @@ function pg_product_copy_extra_sql($row, $ai_fields, $now = null)
     if (array_key_exists('proof_required', $row)) {
         $columns .= 'proof_required,';
         $values .= "'" . (((string) $row['proof_required'] === '1') ? 1 : 0) . "',";
+    }
+
+    // A copy has the right of withdrawal its product has, or none for the
+    // same reason.
+    if (array_key_exists('withdrawal_exempt', $row)) {
+        $columns .= 'withdrawal_exempt,';
+        $values .= "'" . e(substr((string) $row['withdrawal_exempt'], 0, 16)) . "',";
     }
 
     if (array_key_exists('bundle', $row) && array_key_exists('bundle_pricing', $row) && array_key_exists('bundle_discount_bp', $row)) {
@@ -15474,6 +15514,16 @@ function process_order_cancellation_locked($order_id, $reason = '', $is_admin = 
     // Only with tickets on; those waiting for a freed date are mailed.
     pg_order_event_places_cancelled($order_id);
 
+    // ── Free the order's one-use key code ──────────────────────────────
+    // A restore uses it again.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_key_code.php');
+    $freed_key_code = pg_order_key_code_move($order_id, 'free', $user_id);
+    if ($freed_key_code !== '') {
+        log_activity(pg_log_lang(array(
+            'string' => 'Order #{var:1}: the one-use key code {var:2} can be used again.',
+            'vars'   => array($order_log_number, $freed_key_code))));
+    }
+
     // ── The booking whose deposit the order holds ───────────────────────
     // Cancelled with it when the person said so; with nobody asked it stays
     // and its staff member is told. A restore does not book it again.
@@ -15508,17 +15558,39 @@ function process_order_cancellation_locked($order_id, $reason = '', $is_admin = 
     $refund_columns_exist  = _orders_has_refund_columns();
 
     $void_lock = '';
+    $void_attempt = null;
 
     if ($payment_plan['action'] === 'void') {
         // The service's refund message (Stripe charge.refunded) can arrive
         // before refund_status is written; payment_callback.php waits for
         // this lock, then reads the order again, so the void counts as known.
-        // Not waited for: one held elsewhere leaves the void unlocked.
+        // Every refund of the order takes it: one held elsewhere, or that
+        // wrote its amount or its attempt since the order was read, leaves
+        // the payment to staff.
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_refund_attempts.php');
         $void_lock = pg_payment_refund_lock_name((int) $order_id);
-        if ((int) db_value("SELECT GET_LOCK('" . e($void_lock) . "', 0)") !== 1) {
+        $void_free = false;
+
+        if (!pg_payment_refund_locks_take(array($void_lock), 0)) {
             $void_lock = '';
+        } else {
+            $refunded_now = pg_schema_has('orders', 'refunded_amount') ? (int) db_value("SELECT COALESCE(refunded_amount, 0) FROM orders WHERE id = '" . $order_id . "'") : 0;
+            $payment_plan['attempt'] = pg_refund_attempt_open($order_id);
+            $void_free = ($payment_plan['attempt'] === null) && ($refunded_now === (int) $order['refunded_amount']);
         }
 
+        // Written down before the service is asked.
+        if ($void_free && pg_refund_attempts_ready()) {
+            $void_attempt = pg_refund_attempt_start($order, $cancel_driver, (int) $payment_plan['remaining'], 'cancel', (int) $user_id);
+            $void_free = ($void_attempt !== null);
+        }
+
+        if (!$void_free) {
+            $payment_plan['action'] = 'manual';
+        }
+    }
+
+    if ($payment_plan['action'] === 'void') {
         // The driver is given the orders row as the cancellation left it, so
         // the reason just typed goes to the service as the description.
         $cancelled_order = db_item("SELECT * FROM orders WHERE id = '" . e($order_id) . "' LIMIT 1");
@@ -15529,10 +15601,11 @@ function process_order_cancellation_locked($order_id, $reason = '', $is_admin = 
 
         // pg_payment_call() never throws: an exception inside the driver comes
         // back as a failure, which the outcome logs as an EXCEPTION line.
+        $cancel_answer = pg_payment_call($cancel_driver, 'cancel', array(pg_refund_attempt_order($cancelled_order, $void_attempt), (string) $order['transaction_id']));
         $cancel_outcome = pg_payment_cancel_outcome(
             $order_log_number,
             (string) $order['transaction_id'],
-            pg_payment_call($cancel_driver, 'cancel', array($cancelled_order, (string) $order['transaction_id'])),
+            $cancel_answer,
             pg_payment_log_name($cancel_driver)
         );
 
@@ -15547,6 +15620,10 @@ function process_order_cancellation_locked($order_id, $reason = '', $is_admin = 
         $refund_status_outcome = $cancel_outcome['refund_status'];
         $refund_reference      = $cancel_outcome['refund_reference'];
         $refund_refusal        = $cancel_outcome['refusal'];
+
+        if (($void_attempt !== null) && !$cancel_answer['success'] && $cancel_answer['unclear']) {
+            pg_refund_attempt_unclear($void_attempt, $cancel_answer, $order);
+        }
     } elseif ($payment_plan['action'] === 'manual') {
         // No auto-refund — but money did change hands, so flag for the operator.
         // The amounts are named in the currency the order was charged in
@@ -15563,6 +15640,11 @@ function process_order_cancellation_locked($order_id, $reason = '', $is_admin = 
             log_activity(pg_log_lang(array(
                 'string' => 'Order #{var:1}: {var:2} of the payment was refunded before the cancellation, so the payment was not voided; only the amount above is still to return.',
                 'vars'   => array($order_log_number, pg_order_money($order, $payment_plan['refunded'])))));
+        }
+        if (is_array($payment_plan['attempt'] ?? null)) {
+            log_activity(pg_log_lang(array(
+                'string' => 'Order #{var:1}: its payment was not refunded by itself, because refund attempt {var:2} of {var:3} has no clear answer yet. Settle it on the order\'s screen before the money is given back another way.',
+                'vars'   => array($order_log_number, (int) $payment_plan['attempt']['id'], pg_order_money($order, (int) $payment_plan['attempt']['amount'])))));
         }
         if ($elsewhere['amount'] > 0) {
             log_activity(pg_log_lang(array(
@@ -15612,8 +15694,15 @@ function process_order_cancellation_locked($order_id, $reason = '', $is_admin = 
         );
     }
 
+    // The order says how the void ended before its attempt does: a process
+    // that ends in between leaves the attempt open.
+    if (($void_attempt !== null) && ($cancel_answer['success'] || !$cancel_answer['unclear'])) {
+        pg_refund_attempt_close($void_attempt, $cancel_answer['success'] ? 'done' : 'refused',
+            $cancel_answer['success'] ? array('reference' => (string) $refund_reference) : array('message' => pg_refund_attempt_words($cancel_answer)));
+    }
+
     if ($void_lock !== '') {
-        db_value("SELECT RELEASE_LOCK('" . e($void_lock) . "')");
+        pg_payment_refund_locks_release(array($void_lock));
     }
 
     // A payment given back leaves the till its automatic receipt came into.
@@ -15632,6 +15721,11 @@ function process_order_cancellation_locked($order_id, $reason = '', $is_admin = 
             log_activity(pg_log_lang(array('string' => 'Cancellation email failed for order #{var:1}: {var:2}', 'vars' => array($order_log_number, $e->getMessage()))));
         }
     }
+
+    // Nothing more is sent: an address that got a part of its goods was
+    // delivered with its last arrival.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/delivery_told.php');
+    pg_delivery_told_order($order_id);
 
     // One place, so every cancellation reports itself: the panel, the customer's
     // own self-service, and the API all arrive here.
@@ -16011,7 +16105,8 @@ function pg_order_cancel_row($order_id)
 //  'driver'    the driver that cancels the payment, '' for none;
 //  'unread'    the refund is staff's only because of $unread;
 //  'elsewhere' pg_refund_elsewhere(), amount 0 when nothing was looked for;
-//  'asks'      the refund is staff's unless somebody confirms that amount.
+//  'asks'      the refund is staff's unless somebody confirms that amount;
+//  'attempt'   the open refund attempt that keeps the void from being sent.
 function pg_order_cancel_settle(array $order, $unread = false, $attempt_refund = null, $money_elsewhere = null)
 {
     $auto_refund = ($attempt_refund === null)
@@ -16030,6 +16125,15 @@ function pg_order_cancel_settle(array $order, $unread = false, $attempt_refund =
         pg_order_card_uncharged($order),
         pg_order_cancel_received($order)
     ) + array('driver' => $driver, 'unread' => false, 'elsewhere' => array('amount' => 0), 'asks' => false);
+
+    // A refund nobody knows the end of may have sent this money already, so
+    // no void is sent, and whoever gives it back by hand is told of it.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_refund_attempts.php');
+    $plan['attempt'] = ($plan['action'] !== 'none') ? pg_refund_attempt_open((int) $order['id']) : null;
+
+    if (($plan['action'] === 'void') && ($plan['attempt'] !== null)) {
+        $plan['action'] = 'manual';
+    }
 
     if ($plan['action'] !== 'void') {
         return $plan;
@@ -16172,6 +16276,12 @@ function pg_order_restore_refused($order_id)
     return is_array($row) && pg_order_refunded_in_full($row);
 }
 
+// Why an order whose refund attempt has no clear answer is not restored.
+function pg_order_restore_unclear_message()
+{
+    return lang('A refund of this order got no clear answer yet, so the order cannot be restored. Settle that refund attempt first.');
+}
+
 // What Restore answers on a cancelled order refunded in full, on the order
 // screen, in the API and in the Workspace.
 function pg_order_restore_refunded_message()
@@ -16233,6 +16343,14 @@ function pg_order_restore_cancelled_locked($order_id, $status = 'complete', &$re
     $order_id = (int) $order_id;
     $status   = ($status === 'exported') ? 'exported' : 'complete';
     $refusal  = '';
+
+    // While nobody knows whether a refund of it went out, neither side can be
+    // written.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_refund_attempts.php');
+    if (pg_refund_attempt_open($order_id) !== null) {
+        $refusal = 'refund_unclear';
+        return false;
+    }
 
     // A cancelled order whose money went back in full is not completed
     // again: the stock, tickets, access and commissions would come back while
@@ -16297,6 +16415,16 @@ function pg_order_restore_cancelled_locked($order_id, $status = 'complete', &$re
     // The event places the cancellation gave back are taken again.
     pg_order_event_places_restored($order_id, $tickets_back);
 
+    // The one-use key code the cancellation freed, unless another order used
+    // it meanwhile (pg_order_key_code_elsewhere_text()).
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_key_code.php');
+    $taken_key_code = pg_order_key_code_move($order_id, 'take', defined('USER_ID') ? (int) USER_ID : 0);
+    if ($taken_key_code !== '') {
+        log_activity(pg_log_lang(array(
+            'string' => 'Order #{var:1}: the one-use key code {var:2} is used up again.',
+            'vars'   => array(pg_order_log_number($cancelled_order), $taken_key_code))));
+    }
+
     // The stock the cancellation put back is taken again, as far as the
     // stock holds (pg_order_stock_take_again(): never more than went back).
     $stock_again = pg_order_stock_take_again($order_id, 'panel');
@@ -16304,6 +16432,10 @@ function pg_order_restore_cancelled_locked($order_id, $status = 'complete', &$re
     if ($stock_line !== '') {
         log_activity($stock_line);
     }
+
+    // An address that waits for a part of its goods again is not delivered.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/delivery_told.php');
+    pg_delivery_told_restored($order_id);
 
     // The automatic e-mails the cancellation withdrew start again, and the
     // customer it wrote to hears that the order stands.
@@ -17002,6 +17134,8 @@ function pg_erp_overdue_badge_sql($today)
  */
 function pg_erp_overdue_amount_sql($today)
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/erp_settled.php');
+
     $today = pg_erp_overdue_day($today);
     $unit = defined('BASE_CURRENCY_CODE') ? pg_currency_minor_step((string) BASE_CURRENCY_CODE) : 1;
     // Whole units of a currency without decimals, unless the invoice was
@@ -17009,7 +17143,7 @@ function pg_erp_overdue_amount_sql($today)
     $step = ($unit > 1) ? 'IF(i.grand_total_base % ' . $unit . ' = 0, ' . $unit . ', 1)' : '1';
 
     return "SELECT COALESCE(SUM(ROUND(i.grand_total_base * (i.grand_total
-            - (SELECT COALESCE(SUM(s.amount), 0) FROM erp_settlements s WHERE s.invoice_id = i.id AND s.doc_date <= '" . $today . "')
+            - " . pg_erp_settled_sql('e.invoice_id = i.id', $today) . "
             - COALESCE(ret.returned, 0)) / i.grand_total / " . $step . ") * " . $step . "), 0)
         FROM erp_invoices i
         " . pg_erp_returns_join_sql($today) . "
@@ -17063,15 +17197,17 @@ function pg_erp_returns_join_sql($day)
  */
 function pg_erp_overdue_where_sql($today)
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/erp_settled.php');
+
     $today = pg_erp_overdue_day($today);
     $on_road = pg_order_cod_on_road_sql('i', $today);
 
     return "i.doc_type = 'invoice' AND i.direction = 'sales' AND i.status NOT IN ('draft', 'cancelled')
-          AND (i.status IN ('issued', 'partially_paid') OR EXISTS (SELECT 1 FROM erp_settlements s WHERE s.invoice_id = i.id AND s.doc_date > '" . $today . "')
+          AND (i.status IN ('issued', 'partially_paid') OR " . pg_erp_settled_after_sql('i.id', "'" . $today . "'") . "
             OR ret.last_return > '" . $today . "')
           AND i.issue_date <= '" . $today . "'
           AND IF(i.due_date = '0000-00-00', i.issue_date, i.due_date) < '" . $today . "'
-          AND i.grand_total - (SELECT COALESCE(SUM(s.amount), 0) FROM erp_settlements s WHERE s.invoice_id = i.id AND s.doc_date <= '" . $today . "') - COALESCE(ret.returned, 0) > 0"
+          AND i.grand_total - " . pg_erp_settled_sql('e.invoice_id = i.id', $today) . " - COALESCE(ret.returned, 0) > 0"
         . (($on_road !== '') ? ' AND NOT ' . $on_road : '');
 }
 
@@ -17250,7 +17386,7 @@ function pg_erp_open_account()
         return $open;
     }
 
-    $row = db_item("SELECT credit_limit, balance FROM erp_accounts WHERE id = '" . (int) $account['id'] . "' LIMIT 1");
+    $row = db_item("SELECT id, credit_limit, balance FROM erp_accounts WHERE id = '" . (int) $account['id'] . "' LIMIT 1");
 
     if (!is_array($row) || ((int) $row['credit_limit'] <= 0)) {
         return $open;
@@ -17260,7 +17396,8 @@ function pg_erp_open_account()
 
     $pending = erp_storefront_on_account_pending((int) $account['id']);
 
-    $standing = erp_storefront_on_account((int) $row['credit_limit'], (int) $row['balance'], $pending, 0);
+    $owed = erp_credit_owed($row);
+    $standing = erp_storefront_on_account((int) $row['credit_limit'], $owed['owed'], $pending, 0);
 
     $open = array(
         'id' => (int) $account['id'],
@@ -17268,6 +17405,7 @@ function pg_erp_open_account()
         'balance' => (int) $row['balance'],
         'pending' => $pending,
         'available' => $standing['available'],
+        'deposit' => $owed['deposit'],
     );
 
     return $open;
@@ -17314,7 +17452,7 @@ function pg_erp_open_account_refusal($total, $order_id = 0)
     return lang(array(
         'string' => 'This order would take your account past its credit limit; {var:1} of it is available. Please choose another payment method.',
         'vars' => erp_money_out($check['available']),
-    ));
+    )) . erp_credit_deposit_text((int) ($check['deposit'] ?? 0));
 }
 
 /**
@@ -17335,7 +17473,7 @@ function pg_erp_open_account_option()
     return array(
         'value' => 'On Account',
         'label' => lang('Put it on my account'),
-        'note' => lang(array('string' => 'Available credit: {var:1}', 'vars' => erp_money_out($open['available']))),
+        'note' => lang(array('string' => 'Available credit: {var:1}', 'vars' => erp_money_out($open['available']))) . (($open['deposit'] > 0) ? '.' . erp_credit_deposit_text($open['deposit']) : ''),
     );
 }
 
@@ -18317,6 +18455,7 @@ function pg_products_import_fixed_column($heading)
         'price' => 'price',
         'taxable' => 'taxable',
         'tax_rate' => 'tax_rate',
+        'on_behalf' => 'on_behalf',
         'selection_type' => 'selection_type',
         'default_quantity' => 'default_quantity',
         'minimum_quantity' => 'minimum_quantity',
@@ -18370,6 +18509,7 @@ function pg_products_import_fixed_column($heading)
         'private_days' => 'private_days',
         'access_when_paid' => 'access_when_paid',
         'proof_required' => 'proof_required',
+        'withdrawal_exempt' => 'withdrawal_exempt',
         'start_page_id' => 'send_to_page',
         'reward_points' => 'reward_points',
         'gift_card' => 'gift_card',
@@ -19062,6 +19202,7 @@ function pg_order_event_places_move($order_id, $direction, $tickets_back = null)
         "SELECT
             order_items.id AS order_item_id,
             order_items.calendar_event_id,
+            order_items.product_id,
             order_items.recurrence_number,
             order_items.quantity,
             " . pg_order_places_taken_column() . ",
@@ -19077,6 +19218,9 @@ function pg_order_event_places_move($order_id, $direction, $tickets_back = null)
     // (pg_event_tickets_return_places()): only the rest moves here, and a
     // cancel gives back no more than the lines got.
     $refunded = pg_event_tickets_refunded_units($order_id);
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/event_ticket_kinds.php');
+    $lines = pg_reservation_lines_with_places((array) $lines);
+    $asked = $lines;
     $lines = ($direction === 'give')
         ? pg_reservation_lines_to_open((array) $lines, $refunded)
         : pg_event_tickets_places_left((array) $lines, $refunded);
@@ -19086,8 +19230,11 @@ function pg_order_event_places_move($order_id, $direction, $tickets_back = null)
     $moved = array();
 
     if ($direction === 'give') {
+        // A kind with a most per date opens with its pieces.
+        $moved = pg_event_kind_dates_freed($asked);
+
         foreach (pg_order_event_places($lines, $on) as $place) {
-            if (pg_reservation_spots_write($place[0], $place[1], 'give', $place[2])) {
+            if (pg_reservation_spots_write($place[0], $place[1], 'give', $place[2]) && !in_array(array($place[0], $place[1]), $moved, true)) {
                 $moved[] = array($place[0], $place[1]);
             }
         }
@@ -19096,9 +19243,13 @@ function pg_order_event_places_move($order_id, $direction, $tickets_back = null)
     }
 
     // A restore takes line by line, as the completion did: each line keeps
-    // the places it got now, beside those its refunds gave back.
-    foreach ($lines as $line) {
+    // the places it got now, beside those its refunds gave back. From here a
+    // line's units and its refunded units are places.
+    foreach ($lines as $index => $line) {
         $order_item_id = (int) $line['order_item_id'];
+        $piece = pg_reservation_piece_places($line['places_taken'], $asked[$index]['quantity'], $line['piece_places']);
+        $line['quantity'] *= $piece;
+        $refunded[$order_item_id] = ($refunded[$order_item_id] ?? 0) * $piece;
 
         foreach (pg_order_event_places(array($line), $on) as $place) {
             if (pg_reservation_spots_write($place[0], $place[1], 'retake', $place[2], 0, $had, $order_item_id, $refunded[$order_item_id] ?? 0)) {

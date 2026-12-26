@@ -632,7 +632,7 @@ foreach ($lines as $line) {
                         erp_money_out_currency((int) ($line['withholding_amount'] ?? 0), $currency))))) . '</div>'
                     : '') . '</td>
             <td class="align-middle text-end" data-sort="' . (float) $line['quantity'] . '">' . erp_quantity_unit_html($line['quantity'], (string) $line['unit_code']) . '</td>
-            <td class="align-middle text-end" data-sort="' . (int) $line['unit_price'] . '">' . $money((int) $line['unit_price']) . '</td>
+            <td class="align-middle text-end" data-sort="' . h(erp_price_exact($line, 'unit_price')) . '">' . h(erp_price_out(erp_price_exact($line, 'unit_price'), $currency)) . '</td>
             <td class="align-middle text-end" data-sort="' . (int) $discount . '">' . (($discount > 0) ? '<span class="text-nowrap">&minus;' . $money($discount) . '</span>' : '') . $output_discount_note . '</td>
             <td class="align-middle text-end" data-sort="' . ((int) $line['line_total'] - $discount) . '">' . $money((int) $line['line_total'] - $discount) . '</td>
             <td class="align-middle text-end text-nowrap" data-sort="' . ((float) $line['tax_rate'] + (float) ($line['tax2_rate'] ?? 0)) . '">' . h(erp_percent_text($line['tax_rate']) . (((float) ($line['tax2_rate'] ?? 0) > 0) ? (' + ' . erp_percent_text($line['tax2_rate'])) : '')) . '</td>
@@ -712,8 +712,8 @@ if (function_exists('erp_stock_ready') && erp_stock_ready() && ((string) $invoic
 $output_settlements = '';
 $given_up = 0;
 $cash_rounding = 0;
-// Why allocations inside the locked books stay, once per date.
-$unsettle_locked = array();
+// Why a closed remainder of the locked books stays; an invoice has one.
+$unsettle_locked = '';
 
 if (!empty($settlements)) {
     $output_settlements = '
@@ -737,6 +737,7 @@ if (!empty($settlements)) {
     // erp_receipt.php is cash-gated: without the right the icon would only
     // lead to "Access denied", so it is left out.
     $can_open_receipt = erp_can_open_receipt();
+    $settlement_changes = erp_settlement_changes("e.invoice_id = '" . (int) $invoice_id . "'");
 
     foreach ($settlements as $settlement) {
         $is_receipt = in_array((string) $settlement['source_type'], array('collection', 'payment'), true);
@@ -752,16 +753,12 @@ if (!empty($settlements)) {
         $unsettle_label = $is_remainder ? lang('Take the closed remainder back') : lang('Remove allocation');
         $unsettle_question = $is_remainder
             ? lang('Take the closed remainder back? The invoice asks for it again and the account carries it again from today.')
-            : lang('Remove this allocation? The money stays on the account; the invoice will ask for it again.');
+            : trim(lang('Remove this allocation? The money stays on the account; the invoice will ask for it again.') . ' ' . erp_settlement_closed_note((string) $settlement['doc_date']));
 
         // It goes with its receipt's allocation, so it has no button of its own.
-        if ($can_unsettle && !$is_rounding && ((string) $settlement['source_type'] !== 'gift_card')) {
-            $settlement_locked = erp_lock_refusal((string) $settlement['doc_date']);
-            $locked_id = 'erp_unsettle_locked_' . str_replace('-', '', (string) $settlement['doc_date']);
-
-            if ($settlement_locked !== '') {
-                $unsettle_locked[$locked_id] = $settlement_locked;
-            }
+        // A closed remainder is an entry on the account, which the lock keeps.
+        if ($can_unsettle && ((int) $settlement['amount'] !== 0) && !$is_rounding && ((string) $settlement['source_type'] !== 'gift_card')) {
+            $settlement_locked = $is_remainder ? erp_lock_refusal((string) $settlement['doc_date']) : '';
 
             $output_actions .= '<form method="post" action="' . $self_action . '" class="d-inline">
                                         ' . get_token_field() . '
@@ -769,15 +766,17 @@ if (!empty($settlements)) {
                                         <input type="hidden" name="erp_action" value="unsettle" />
                                         <input type="hidden" name="settlement_id" value="' . (int) $settlement['id'] . '" />
                                         <button type="submit" class="btn btn-sm btn-outline theme-warning" title="' . h($unsettle_label) . '" aria-label="' . h($unsettle_label) . '"' . (($settlement_locked !== '')
-                                            ? ' disabled aria-describedby="' . h($locked_id) . '"'
+                                            ? ' disabled aria-describedby="erp_unsettle_locked"'
                                             : ' data-confirm-content="' . h($unsettle_question) . '"') . '><i class="bi bi-x-circle" aria-hidden="true"></i></button>
                                     </form>';
+            $unsettle_locked = ($settlement_locked !== '') ? $settlement_locked : $unsettle_locked;
         }
 
         $output_settlements .= '
                                 <tr>
                                     <td class="text-nowrap" data-sort="' . h(str_replace('-', '', (string) $settlement['doc_date'])) . '">' . h(prepare_form_data_for_output($settlement['doc_date'], 'date')) . '</td>
-                                    <td>' . h($settlement['description']) . '</td>
+                                    <td>' . h($settlement['description'])
+                                        . erp_settlement_changes_html($settlement_changes[(int) $settlement['id']] ?? array(), $money) . '</td>
                                     <td>' . h($settlement['cash_account_name']) . '</td>
                                     <td class="text-end" data-sort="' . (int) $settlement['amount'] . '">' . $money((int) $settlement['amount'])
                                         . ($is_foreign ? ' <span class="fg-secondary small">' . h(erp_money_out((int) $settlement['amount_base'])) . '</span>' : '') . '</td>
@@ -790,9 +789,9 @@ if (!empty($settlements)) {
                         </table>
                     </div>';
 
-    foreach ($unsettle_locked as $locked_id => $settlement_locked) {
+    if ($unsettle_locked !== '') {
         $output_settlements .= '
-                    <p class="small fg-secondary mt-3 mb-0" id="' . h($locked_id) . '">' . h($settlement_locked) . '</p>';
+                    <p class="small fg-secondary mt-3 mb-0" id="erp_unsettle_locked">' . h($unsettle_locked) . '</p>';
     }
 }
 
@@ -1565,6 +1564,10 @@ if (is_array($mail_result)) {
         . '<i class="bi ' . ($mail_error ? 'bi-exclamation-triangle-fill' : 'bi-check-circle-fill') . '" aria-hidden="true"></i><div class="flex-grow-1 min-w-0">' . h((string) ($mail_result['text'] ?? '')) . '</div></div>';
 }
 
+// The list of hours, on an invoice made from a channel's time.
+$hours_list = erp_hours_list_state($user, $invoice);
+$output_hours_list = ($hours_list !== null) ? erp_hours_list_card($hours_list, $invoice, $self_action) : '';
+
 $mail_invoice = function_exists('erp_mail_invoice') ? erp_mail_invoice($invoice_id) : null;
 
 if (($mail_invoice !== null) && ((string) $invoice['direction'] === 'sales') && erp_mail_ready()) {
@@ -1632,6 +1635,7 @@ if (($mail_invoice !== null) && ((string) $invoice['direction'] === 'sales') && 
                     <label class="form-label" for="mail_message">' . lang('Message') . '</label>
                     <textarea class="form-control" id="mail_message" name="mail_message" rows="3" maxlength="5000">' . h((string) $mail_defaults['message']) . '</textarea>
                     <div class="form-text"><i class="bi bi-paperclip" aria-hidden="true"></i> ' . h($mail_note) . '</div>
+                    ' . ((($hours_list['kept'] ?? null) !== null) ? '<div class="form-text"><i class="bi bi-paperclip" aria-hidden="true"></i> <a href="get_erp_invoice_pdf.php?id=' . $invoice_id . '&amp;hours=1" target="_blank" rel="noopener">' . h(lang('List of hours')) . '</a></div>' : '') . '
                     ' . ($mail_official ? '' : erp_pdf_letters_send_note($pdf_letters, $pdf_letters_url)) . '
                 </div>
                 <div class="col-12 d-flex flex-wrap gap-3 align-items-center">
@@ -1661,10 +1665,6 @@ if (($mail_invoice !== null) && ((string) $invoice['direction'] === 'sales') && 
                 </div>
             </div>';
 }
-
-// The list of hours, on an invoice made from a channel's time.
-$hours_list = erp_hours_list_state($user, $invoice);
-$output_hours_list = ($hours_list !== null) ? erp_hours_list_card($hours_list, $invoice, $self_action) : '';
 
 // Repeating: what is running from this invoice, or the form to start it.
 $output_recurring = '';
@@ -1794,6 +1794,17 @@ $output_toolbar = pg_screen_toolbar(array(
             </div>'
         : '',
 ));
+
+// The taxes by name where the document keeps names, else its one tax.
+require_once(PG_FUNCTIONS_DIR . '/includes/erp/document_taxes.php');
+$output_taxes = '';
+
+foreach (erp_document_tax_rows($invoice) ?: array(array('label' => erp_tax_label('tax'), 'amount' => (int) $invoice['tax_total'] - (int) ($invoice['tax2_total'] ?? 0))) as $row) {
+    $output_taxes .= '
+                            <div class="d-flex justify-content-between gap-3 py-1">
+                                <span class="text-break">' . h($row['label']) . '</span><b class="text-nowrap">' . $money($row['amount']) . '</b>
+                            </div>';
+}
 
 // The record this screen shows, named to the top bar's "Ask the assistant".
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/assistant_panel.php');
@@ -1953,9 +1964,7 @@ pg_page_shell([
                             <div class="d-flex justify-content-between py-1">
                                 <span>' . lang('Discount') . '</span><b>' . (((int) $invoice['discount_total'] !== 0) ? '&minus;' : '') . $money((int) $invoice['discount_total']) . '</b>
                             </div>
-                            <div class="d-flex justify-content-between py-1">
-                                <span>' . h(erp_tax_label('tax')) . '</span><b>' . $money((int) $invoice['tax_total'] - (int) ($invoice['tax2_total'] ?? 0)) . '</b>
-                            </div>' . (((int) ($invoice['tax2_total'] ?? 0) !== 0) ? '
+                            ' . $output_taxes . (((int) ($invoice['tax2_total'] ?? 0) !== 0) ? '
                             <div class="d-flex justify-content-between py-1">
                                 <span>' . h((erp_tax2_name() !== '') ? erp_tax2_name() : lang('Second tax')) . '</span><b>' . $money((int) $invoice['tax2_total']) . '</b>
                             </div>' : '') . '

@@ -424,7 +424,7 @@ $stock_read = pg_return_stock_lines($return);
 
 foreach ($return_lines as $item) {
     $output_pieces = '';
-    $contents_text = isset($stock_read[(int) $item['order_item_id']]) ? pg_return_stock_contents_text($stock_read[(int) $item['order_item_id']]) : '';
+    $contents_text = isset($stock_read[(int) $item['order_item_id']]) ? pg_return_stock_contents_text($stock_read[(int) $item['order_item_id']], true) : '';
 
     if ($contents_text !== '') {
         $output_pieces .= '<div class="small fg-secondary">' . h($contents_text) . '</div>';
@@ -711,8 +711,8 @@ if (in_array('shipped', $actions, true) || in_array('received', $actions, true))
 $output_forms .= $without_goods ? '' : $output_goods_card;
 
 if ($stock_open) {
-    $stock_refused = (bool) array_filter(array_keys($stock_lines), function ($id) use ($liveform) {
-        return $liveform->field_in_session('unfit_reason_' . $id);
+    $stock_refused = (bool) array_filter(array_keys($stock_lines), function ($id) use ($liveform, $stock_lines) {
+        return $liveform->field_in_session('unfit_reason_' . $id) || $liveform->field_in_session('kept_' . $id . '_' . key($stock_lines[$id]['parts']));
     });
     $output_forms .= pg_return_stock_card_html($stock_lines, $stock_locations, $field_value, $form_keys, $stock_refused);
 }
@@ -1044,7 +1044,7 @@ if (((int) $return['refunded_at'] > 0) && array_key_exists('refund_method', $ret
                                 <span class="col fg-secondary">' . h(lang('Refund reference')) . ':</span>
                                 <span class="col text-end text-break">' . h($refund_reference) . '</span>
                             </div>' : '')) . '
-                            ' . (((int) $return['refund_unclear'] === 1) ? '<div class="alert theme-warning small mt-3 mb-0">' . h(lang('The payment service has not confirmed this refund. If this note stays, check the refund on the service\'s screen.')) . '</div>' : '') . '
+                            ' . (((int) $return['refund_unclear'] === 1) ? '<div class="alert theme-warning small mt-3 mb-0">' . h(lang('The payment service has not confirmed this refund, and nothing was booked.')) . ' <a class="alert-link" href="view_order.php?id=' . (int) $return['order_id'] . '#refund_attempt">' . h(lang('Settle it on the order')) . '</a></div>' : '') . '
                         </div>';
     } else {
         $output_refund = '

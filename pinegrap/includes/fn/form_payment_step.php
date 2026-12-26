@@ -1216,7 +1216,7 @@ function pg_form_payment_confirmation_url($page_id, $send_to, $reference_code)
     $row = is_array($row) ? $row : array('confirmation_type' => 'message', 'confirmation_page_id' => 0);
 
     if (pg_cf_confirmation_shows_message($row['confirmation_type'], $row['confirmation_page_id'])
-        || pg_form_account_page_shut((int) $row['confirmation_page_id'])) {
+        || pg_form_account_page_shut((int) $row['confirmation_page_id'], (int) $page_id)) {
         return build_url(array(
             'url' => pg_safe_redirect_path($send_to, PATH . get_page_name($page_id)),
             'scheme' => URL_SCHEME,

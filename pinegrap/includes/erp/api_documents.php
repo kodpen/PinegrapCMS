@@ -59,6 +59,21 @@ function erp_api_line_number($value)
 }
 
 /**
+ * Refuse a mark the database has no column for yet, with the 503 the other
+ * new fields answer: left out in silence it would be lost.
+ *
+ * @param mixed  $value The on_behalf value sent
+ * @param string $table The table that would keep it
+ * @param string $field The parameter named in the refusal
+ */
+function erp_api_on_behalf_check($value, $table, $field)
+{
+    if (!empty($value) && !erp_on_behalf_ready($table)) {
+        api_fail(503, 'service_unavailable', lang('The database has to be updated first.'), $field);
+    }
+}
+
+/**
  * The lines of an invoice or a quote as sent, checked and shaped the way
  * erp_manual_lines_build() reads them.
  *
@@ -68,6 +83,10 @@ function erp_api_line_number($value)
  * them out - the rate the panel's line editor would fill in, the account's
  * zone rate for a product without its own. The figures themselves are worked
  * out by the ERP, which refuses what it would refuse from the screen.
+ *
+ * on_behalf stands on a line only when it was sent: the save keeps the stored
+ * line's mark, or takes the product's, for a line without it
+ * (erp_on_behalf_fill_lines()).
  *
  * A document whose lines are tied to a purchase order's lines takes one more
  * field per line, named by $key_field: the purchase order line's key, which
@@ -80,9 +99,9 @@ function erp_api_line_number($value)
  * @param string $key_field   The field carrying a purchase order line's key; '' for none
  * @return array
  */
-function erp_api_lines_in($raw, $account_id, $key_field = '')
+function erp_api_lines_in($raw, $account_id, $key_field = '', $direction = 'sales')
 {
-    $known = array('product_id', 'description', 'quantity', 'unit', 'unit_price', 'discount_rate', 'tax_rate', 'tax2_rate', 'withholding_code', 'withholding_rate');
+    $known = array('product_id', 'description', 'quantity', 'unit', 'unit_price', 'discount_rate', 'tax_rate', 'tax2_rate', 'withholding_code', 'withholding_rate', 'on_behalf');
 
     if ($key_field !== '') {
         $known[] = $key_field;
@@ -215,6 +234,17 @@ function erp_api_lines_in($raw, $account_id, $key_field = '')
             'source_line' => $source_line,
             'replacement' => $replacement,
         );
+
+        if ($given('on_behalf')) {
+            if (!is_bool($line['on_behalf'])) {
+                api_fail_validation(lang(array('string' => '{var:1} must be true or false.', 'vars' => $field('on_behalf'))), $field('on_behalf'));
+            }
+
+            erp_api_on_behalf_check($line['on_behalf'], 'erp_invoice_items', $field('on_behalf'));
+            $lines[$index]['on_behalf'] = $line['on_behalf'] ? 1 : 0;
+            // A marked line that is sold carries no tax, so none is asked for.
+            $lines[$index] = erp_on_behalf_line($lines[$index], $direction);
+        }
 
         if ($product_id > 0) {
             $product_ids[$product_id] = true;
@@ -433,7 +463,7 @@ function erp_api_document_check($data, $names = array())
         api_fail_validation($header['error'], erp_api_document_field($header['field'], $names));
     }
 
-    $built = erp_manual_lines_build($data['lines'] ?? array(), pg_currency_minor_step($header['header']['currency']));
+    $built = erp_manual_lines_build($data['lines'] ?? array(), pg_currency_minor_step($header['header']['currency']), $header['header']['direction']);
 
     if ($built['error'] !== '') {
         api_fail_validation(erp_api_document_line_message($built['error'], $names), erp_api_document_field($built['field'], $names));
@@ -578,7 +608,7 @@ function erp_api_invoice_draft_in($params, $kept)
     $header = erp_api_document_header($params, $kept, 'due_date', 'due_date');
 
     if ($sent('lines')) {
-        $lines = erp_api_lines_in($params['lines'], $account_id, 'purchase_order_line');
+        $lines = erp_api_lines_in($params['lines'], $account_id, 'purchase_order_line', $direction);
 
         // Only a purchase draft made from a purchase order counts its lines
         // against the order's; anywhere else a key would mean nothing.
@@ -601,6 +631,15 @@ function erp_api_invoice_draft_in($params, $kept)
     } else {
         $lines = empty($kept) ? array() : (array) db_items("SELECT * FROM erp_invoice_items
             WHERE invoice_id = '" . (int) $kept['id'] . "' ORDER BY line_no ASC, id ASC");
+    }
+
+    // Filled here as the save fills it, so a dry run comes to the same total.
+    $typed = $sent('lines') ? array_values((array) $params['lines']) : $lines;
+    $lines = erp_on_behalf_fill_lines($lines, empty($kept) ? array() : erp_on_behalf_invoice_lines((int) $kept['id']));
+    $dropped = erp_on_behalf_dropped($typed, $lines, $direction);
+
+    if (!empty($dropped)) {
+        api_answer_warnings($dropped);
     }
 
     if ($sent('supplier_invoice_date')) {
@@ -784,7 +823,7 @@ function erp_api_invoices_issue($params)
     }
 
     $rows = (array) db_items("SELECT * FROM erp_invoice_items WHERE invoice_id = '" . (int) $invoice['id'] . "' ORDER BY line_no ASC, id ASC");
-    $built = erp_manual_lines_build($rows, pg_currency_minor_step((string) $invoice['currency']));
+    $built = erp_manual_lines_build($rows, pg_currency_minor_step((string) $invoice['currency']), (string) $invoice['direction']);
 
     if ($built['error'] !== '') {
         api_fail_validation($built['error'], erp_api_document_field($built['field']));
@@ -1649,6 +1688,15 @@ function erp_api_quote_in($params, $quote)
         $lines = erp_api_lines_in($params['lines'], $account_id);
     } else {
         $lines = (isset($kept['lines']) && is_array($kept['lines'])) ? $kept['lines'] : erp_quote_lines($quote);
+    }
+
+    // Filled here as the save fills it, so a dry run comes to the same total.
+    $typed = $sent('lines') ? array_values((array) $params['lines']) : $lines;
+    $lines = erp_on_behalf_fill_lines($lines, empty($quote) ? array() : erp_quote_lines($quote));
+    $dropped = erp_on_behalf_dropped($typed, $lines);
+
+    if (!empty($dropped)) {
+        api_answer_warnings($dropped);
     }
 
     if (($header['due_date'] !== '') && ($header['due_date'] < $header['issue_date'])) {

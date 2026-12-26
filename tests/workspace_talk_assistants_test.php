@@ -79,6 +79,7 @@ function ws_message_system($channel, $line) { $GLOBALS['system'][] = $line; }
 function ws_message_touch($id) {}
 function ws_model_agent_row($id) { return db_item("SELECT * FROM ws_agents WHERE id = " . (int) $id . " AND kind = 'model'"); }
 function ws_model_agent_missing($agent) { return ''; }
+function ws_model_agent_lack($agent) { return ''; }
 $pdo->exec("CREATE TABLE user (user_id INT, user_role INT, manage_workspace INT, user_disabled_at INT DEFAULT 0, use_assistants INT DEFAULT 1);
 INSERT INTO user (user_id, user_role, manage_workspace) VALUES (1, 3, 1), (2, 3, 1), (9, 0, 1);
 CREATE TABLE config (ws_ai_enabled INT, ws_claude_enabled INT);
@@ -346,18 +347,28 @@ function test_workspace_talk_assistants_places_read_the_list()
 	}
 
 	sort($found);
-	pg_assert_same(array('dashboard/v2/cards/ai.php', 'workspace/access.php', 'workspace/assistant_talk_channel.php', 'workspace/digest.php', 'workspace/flow_draft.php'), $found);
+	pg_assert_same(array('workspace/access.php', 'workspace/assistant_talk_channel.php', 'workspace/digest.php'), $found);
 }
 
-// The answer of the test comes from the module alone: no request, setting
-// or address decides it.
+// The answer of the test comes from the kept result alone: no request,
+// constant or address decides it.
 function test_workspace_talk_assistants_test_has_no_side_door()
 {
 	$source = pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/workspace/model_test.php');
 
-	pg_assert_same(0, preg_match('/\$_(GET|POST|REQUEST|COOKIE|SERVER|SESSION|ENV)|getenv|\$GLOBALS|config/', $source));
-	pg_assert_false(ws_model_test_passed(''));
-	pg_assert_false(ws_model_test_passed('model:3', 'pictures'));
+	pg_assert_same(0, preg_match('/\$_(GET|POST|REQUEST|COOKIE|SERVER|SESSION|ENV)|getenv/', $source));
+	pg_assert_same(1, preg_match_all('/pg_config_text\(/', $source), 'one kept row');
+
+	$agent = array('provider' => 'custom', 'model' => 'm', 'door_url' => 'https://ai.example/v1');
+	$result = array('provider' => 'custom', 'model' => 'm', 'base' => 'https://ai.example/v1', 'ok' => 1);
+	pg_assert_true(ws_model_test_holds($result, $agent));
+	pg_assert_false(ws_model_test_holds(null, $agent), 'never run');
+	pg_assert_false(ws_model_test_holds(array('ok' => 0) + $result, $agent), 'not passed');
+	pg_assert_false(ws_model_test_holds(array('ok' => '1') + $result, $agent), 'only as the run wrote it');
+
+	foreach (array('provider', 'model', 'door_url') as $name) {
+		pg_assert_false(ws_model_test_holds($result, array($name => 'x') + $agent), 'a changed ' . $name);
+	}
 }
 
 // An application that was switched off or closed answers for nobody: its
@@ -368,9 +379,16 @@ function test_workspace_talk_assistants_application_not_active()
 function lang($text) { return $text; }
 function ws_model_providers() { return array('custom' => array('key' => false)); }
 function ws_model_base_problem($provider, $url) { return ''; }
-function ws_claude_app($id) { return array(1 => array('status' => 'active'), 2 => array('status' => 'disabled'), 3 => array('status' => 'revoked'))[$id] ?? null; }
-preg_match('/^function ws_model_agent_missing\(.*?^\}/ms', file_get_contents($pg_dir . '/includes/workspace/model_agents.php'), $match);
-eval($match[0]);
+function ws_model_agent_key($agent) { return ''; }
+function db_items($sql) {
+	$rows = array();
+	foreach (array(1 => 'active', 2 => 'disabled', 3 => 'revoked') as $id => $status) {
+		if (strpos($sql, 'IN (' . $id . ')') !== false) { $rows[] = array('id' => $id, 'status' => $status); }
+	}
+	return $rows;
+}
+preg_match_all('/^function ws_model_agent(?:s_read|_lack|_missing)\(.*?^\}/ms', file_get_contents($pg_dir . '/includes/workspace/model_agents.php'), $match);
+eval(implode("\n", $match[0]));
 $out = array();
 foreach (array(1, 2, 3, 4, 0) as $app) {
 	$out[] = ws_model_agent_missing(array('status' => 'active', 'provider' => 'custom', 'door_url' => 'x', 'app_id' => $app));

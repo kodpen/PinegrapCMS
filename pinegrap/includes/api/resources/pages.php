@@ -742,6 +742,24 @@ function api_page_move_target($page, $folder_id) {
 
 }
 
+// What a rehearsed delete says of the live flows that send the page as an
+// e-mail, as the panel's question before the delete does: how many there are
+// among those the key's owner may open, and the first five by name. A flow's
+// name is read with workspace:read, so a key without it is told the count.
+function api_page_mail_flows($id, $owner) {
+
+	$flows = pg_explorer_page_mail_flows_first(pg_explorer_page_mail_flows($owner, array((int)$id)));
+
+	if (!api_has_scope(api_current_scopes(), 'workspace:read')) {
+
+		$flows['names'] = array();
+
+	}
+
+	return $flows;
+
+}
+
 function api_pages_delete($params) {
 
 	$app = api_current_app();
@@ -826,7 +844,11 @@ function api_pages_delete($params) {
 
 		}
 
-		api_dry_run_stop('recycled', 'page', array('id' => $id, 'name' => api_page_name($page), 'folder_id' => ($bin_id > 0) ? $bin_id : null));
+		if (api_dry_run_requested()) {
+
+			api_dry_run_stop('recycled', 'page', array('id' => $id, 'name' => api_page_name($page), 'folder_id' => ($bin_id > 0) ? $bin_id : null, 'mail_flows' => api_page_mail_flows($id, $app['owner'])));
+
+		}
 
 		if ($bin_id <= 0) {
 
@@ -885,7 +907,11 @@ function api_pages_delete($params) {
 	// The refusals above - the home page, a system page, the folder right -
 	// are the whole of what can be checked without deleting. What the cleanup
 	// itself would refuse is not knowable until it runs.
-	api_dry_run_stop('deleted', 'page', array('id' => $id, 'name' => api_page_name($page)));
+	if (api_dry_run_requested()) {
+
+		api_dry_run_stop('deleted', 'page', array('id' => $id, 'name' => api_page_name($page), 'mail_flows' => api_page_mail_flows($id, $app['owner'])));
+
+	}
 
 	$result = pg_delete_page_record($id, array(
 		'id'           => (int)$app['owner']['id'],

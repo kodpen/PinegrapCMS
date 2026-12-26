@@ -71,3 +71,15 @@ function test_approvals_nobody_asked_is_never_approved()
 	pg_assert_same('open', ws_approval_outcome('all', array(), 1000, 0));
 	pg_assert_same('expired', ws_approval_outcome('all', array(), 2000, 1000));
 }
+
+function test_approvals_the_one_whose_answer_is_the_outcome_settled_it()
+{
+	$both = array('user:7' => 'approved', 'user:8' => 'rejected');
+
+	pg_assert_same(8, ws_approval_settled_by('rejected', $both, 7), 'the approver came to settle what the other rejected');
+	pg_assert_same(8, ws_approval_settled_by('rejected', $both, 8));
+	pg_assert_same(7, ws_approval_settled_by('approved', array('user:7' => 'approved', 'user:8' => 'approved'), 7));
+	pg_assert_same(0, ws_approval_settled_by('rejected', array('user:7' => 'approved', 'guest:3' => 'rejected'), 7), 'somebody outside rejected');
+	pg_assert_same(0, ws_approval_settled_by('approved', array('user:7' => 'approved'), 0), 'the clock, a guest or an agent');
+	pg_assert_same(7, ws_approval_settled_by('expired', array('user:7' => 'pending'), 7), 'nobody\'s answer is the outcome');
+}

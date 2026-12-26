@@ -804,8 +804,9 @@ function pg_legal_insert_before_tag($html, $block, $needle, $from = 0)
  * Give a sign-up form (the registration and membership entrance screens and
  * their designer widgets) the KVKK lines of pg_legal_kvkk_html(), in front of
  * its register button: the legacy screens' submit_register (their page also
- * holds a login form), else the first submit control after the password copy
- * (a custom layout, whose login form comes first), else a widget's first. A page that
+ * holds a login form), else the first submit control after a mark of the
+ * sign-up (a custom layout, whose login form comes first), else a widget's
+ * first. A page that
  * already has the lines, or no such button, is returned as it is.
  *
  * @param string $html
@@ -833,9 +834,15 @@ function pg_legal_kvkk_signup_html($html, array $values, $notice_url, $consent)
     }
 
     // A custom layout's buttons carry no name, and its login form comes
-    // first: the first button after the sign-up's password copy, which a
-    // login form never has, is the register button.
-    $copy = strpos($html, 'name="password_verify"');
+    // first: the register button is the first one after something a login
+    // form never has. The password copy is not there where the password is
+    // chosen after a mailed link: then the sign-up form itself, or the
+    // member number of a membership's.
+    $copy = false;
+
+    foreach (array('name="password_verify"', 'id="register-form"', 'name="member_id"') as $mark) {
+        $copy = ($copy === false) ? strpos($html, $mark) : $copy;
+    }
 
     return pg_legal_insert_before_tag($html, $block, 'type="submit"', ($copy === false) ? 0 : $copy);
 }
@@ -2139,7 +2146,9 @@ function pg_legal_withdrawal_deadline(array $windows)
  * The withdrawal deadline of an order, read from its deliveries.
  *
  * Only recipients with goods to ship count (an order of downloads or services
- * alone has no delivery to start the period). A cancelled order has none.
+ * alone has no delivery to start the period). A cancelled order has none, nor
+ * has one whose goods carry no right of withdrawal by today's marks
+ * (pg_withdrawal_line_exempt()).
  * Each delivery's window is the returns flow's (pg_return_delivery_state()),
  * so the arrival dates of its parcels count: a known delivery once every
  * parcel has arrived, and the latest arrival in the estimate while some have.
@@ -2170,6 +2179,12 @@ function pg_legal_withdrawal_of_order($order_id, $today = '')
                 WHERE (order_items.order_id = '" . $order_id . "') AND (order_items.ship_to_id = ship_tos.id))");
 
     if (!is_array($ship_tos) || empty($ship_tos)) {
+        return null;
+    }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/withdrawals.php');
+
+    if (!pg_withdrawal_sent_goods_have_right($order_id)) {
         return null;
     }
 

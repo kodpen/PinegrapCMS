@@ -32,6 +32,8 @@ if (!defined('PG_ERP_ENTRY')) {
     exit;
 }
 
+require_once(PG_FUNCTIONS_DIR . '/includes/erp/on_behalf.php');
+
 /**
  * Returns raised against an invoice, cancelled ones left out.
  *
@@ -300,7 +302,7 @@ function erp_return_build($parent_lines, $quantities, $step = null)
         }
 
         // price_step: the amounts are in whole units, the price in hundredths.
-        $line_total = erp_multiply_units((int) $parent['unit_price'], erp_decimal_units($wanted, 4), 10000 * (int) ($parent['price_step'] ?? 1));
+        $line_total = erp_price_line_total(erp_price_exact($parent, 'unit_price'), $wanted, (int) ($parent['price_step'] ?? 1));
         $discount = (int) round((int) $parent['discount_amount'] * $share);
 
         // Each piece is rounded on its own: two halves of 10.01 off both
@@ -363,7 +365,7 @@ function erp_return_build($parent_lines, $quantities, $step = null)
             unset($taxed[count($lines)]);
         }
 
-        $lines[] = array(
+        $lines[] = erp_price_fine_of($parent, 'unit_price') + array(
             'parent_line_id' => $line_id,
             'product_id' => (int) $parent['product_id'],
             'description' => $parent['description'],
@@ -381,6 +383,7 @@ function erp_return_build($parent_lines, $quantities, $step = null)
             'withholding_rate' => $withholding_rate,
             'withholding_amount' => 0,
             'line_total' => $line_total,
+            'on_behalf' => erp_on_behalf_marked($parent) ? 1 : 0,
         );
     }
 
@@ -993,6 +996,13 @@ function erp_invoice_return($data)
         return $fail($error);
     }
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/erp/document_taxes.php');
+
+    // The names of the sold lines' taxes, and what the returns before this
+    // one gave back of each.
+    $named = erp_document_tax_parts($parent_id)[$parent_id] ?? array();
+    $named_back = $named ? erp_document_tax_parts_returned($parent_id) : array();
+    $line_taxes = array();
     $line_no = 0;
 
     foreach ($built['lines'] as $line) {
@@ -1009,7 +1019,7 @@ function erp_invoice_return($data)
                 description = '" . escape($line['description']) . "',
                 quantity = '" . number_format($line['quantity'], 4, '.', '') . "',
                 unit_code = '" . escape($line['unit_code']) . "',
-                unit_price = '" . (int) $line['unit_price'] . "',
+                unit_price = '" . (int) $line['unit_price'] . "'," . erp_invoice_line_fine_price_sql($line) . "
                 discount_amount = '" . (int) $line['discount_amount'] . "',
                 tax_rate = '" . escape((string) $line['tax_rate']) . "',
                 tax_total = '" . (int) $line['tax_total'] . "'," . erp_tax2_line_sql($line) . "
@@ -1017,7 +1027,7 @@ function erp_invoice_return($data)
                 withholding_code = '" . escape($line['withholding_code']) . "',
                 withholding_rate = '" . escape(number_format($line['withholding_rate'], 3, '.', '')) . "',"
                 . (erp_invoice_lines_have_withholding() ? "
-                withholding_amount = '" . (int) $line['withholding_amount'] . "'," : "") . "
+                withholding_amount = '" . (int) $line['withholding_amount'] . "'," : "") . erp_on_behalf_sql($line) . "
                 line_total = '" . (int) $line['line_total'] . "'");
 
         if ($ok === false) {
@@ -1025,6 +1035,9 @@ function erp_invoice_return($data)
             erp_tx_rollback();
             return $fail($error);
         }
+
+        $line_taxes[(int) mysqli_insert_id(db::$con)] = erp_return_line_taxes($named[(int) $line['parent_line_id']] ?? array(),
+            $named_back[(int) $line['parent_line_id']] ?? array(), (int) $line['tax_total'], pg_currency_minor_step($currency));
 
         // The parent remembers what has come back, so the same goods cannot be
         // returned twice across two documents.
@@ -1037,6 +1050,12 @@ function erp_invoice_return($data)
             erp_tx_rollback();
             return $fail($error);
         }
+    }
+
+    if (!erp_document_tax_parts_save($return_id, $line_taxes)) {
+        $error = erp_db_error();
+        erp_tx_rollback();
+        return $fail($error);
     }
 
     // A sale coming back credits the customer; a purchase coming back debits the

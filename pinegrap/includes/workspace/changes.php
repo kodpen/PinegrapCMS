@@ -239,6 +239,8 @@ function ws_change_types()
                 'gives_tickets'           => array('bool', 0, lang('Gives tickets'), 'gives_tickets'),
                 'access_when_paid'        => array('bool', 0, lang('Open when the order is paid'), 'access_when_paid'),
                 'proof_required'          => array('bool', 0, lang('Needs a proof before it is made'), 'proof_required'),
+                'withdrawal_exempt'       => array('enum', array('', 'made_to_order', 'perishable', 'sealed_hygiene', 'sealed_media', 'mixed', 'dated', 'digital', 'service_done',
+                    'urgent_repair', 'periodical', 'market_price', 'later_drinks', 'auction'), lang('Right of withdrawal'), 'withdrawal_exempt'),
                 'primary_weight_points'   => array('int', array(0, 4294967295), lang('Primary Weight Points'), 'primary_weight_points'),
                 'secondary_weight_points' => array('int', array(0, 4294967295), lang('Secondary Weight Points'), 'secondary_weight_points'),
                 'container_required'      => array('bool', 0, lang('Container Required'), 'container_required'),
@@ -246,6 +248,7 @@ function ws_change_types()
                 'selection_type'          => array('enum', array('checkbox', 'quantity', 'donation', 'autoselect'), lang('Selection Type'), 'selection_type'),
                 'default_quantity'        => array('int', array(1, 4294967295), lang('Default Quantity'), 'default_quantity'),
                 'tax_class'               => array('enum', array('standard', 'reduced', 'zero'), lang('Rate Class'), 'tax_class'),
+                'on_behalf'               => array('bool', 0, lang('Paid on the customer\'s behalf'), 'on_behalf'),
                 // The sale settings of product_sale_fields.php, by the names of
                 // PATCH /products/{id}/sale-settings.
                 'recurring'                               => array('bool', 0, lang('Recurring Payment'), '__sale_recurring'),
@@ -287,9 +290,9 @@ function ws_change_types()
             // A code on a label, stock, the date promised to customers, what a
             // bundle holds or costs, what a purchase charges again, gives or
             // pays, and who hears of it wait for a person.
-            'tier3'    => array('barcode', 'preorder_date', 'access_when_paid', 'proof_required', 'stock_by_location', 'bundle', 'bundle_pricing', 'bundle_discount_bp', 'bundle_items',
+            'tier3'    => array('barcode', 'preorder_date', 'access_when_paid', 'proof_required', 'withdrawal_exempt', 'stock_by_location', 'bundle', 'bundle_pricing', 'bundle_discount_bp', 'bundle_items',
                 'recurring', 'recurring_schedule_editable_by_customer', 'start_days', 'number_of_payments', 'payment_period', 'gift_card',
-                'required_product_id', 'commissionable', 'commission_rate_limit', 'contact_group_id', 'order_receipt_bcc_email_address', 'email_bcc'),
+                'required_product_id', 'commissionable', 'commission_rate_limit', 'contact_group_id', 'order_receipt_bcc_email_address', 'email_bcc', 'on_behalf'),
             'guide'    => 'What a sale does beside its price: recurring needs payment_period (Monthly, Weekly, Every Two Weeks, Twice every Month, Every Four Weeks, Quarterly, Twice every Year or Yearly); start_days are the days before its first payment, a free trial; gift_card makes it a gift card worth the price paid: a new one starts without tax, and on a product already there give taxable false with it, since tax is taken when the card is spent; commission_rate_limit is a percentage; ids are 0 for none; submit_form_create_fields and submit_form_update_fields are the whole list of {form_field_id, value} for the custom form submit_form_custom_form_page_id, submit_form_update_where_field one of its field ids or reference_code. Private access, membership days and the image code are set on the product screen alone',
             'create'   => array(
                 'quantity'  => array('int', array(0, 1000000), lang('Quantity in stock'), ''),
@@ -714,6 +717,18 @@ function ws_change_types()
             ),
             'create'   => array(
                 'calendar_ids' => array('ids', 'calendar', lang('Calendars'), ''),
+            ),
+            // What a person sets as they press Apply (change_choices.php).
+            'choices'  => array(
+                'notify_reserved' => array(
+                    'form'    => 'switch',
+                    'actions' => array('update', 'delete'),
+                    'file'    => 'change_event_reserved.php',
+                    'label'   => lang('Notify the people who reserved'),
+                    'shows'   => 'ws_change_event_reserved_shows',
+                    'starts'  => 'ws_change_event_reserved_starts',
+                    'said'    => 'ws_change_event_reserved_said',
+                ),
             ),
         ),
         // A task of the workspace (tasks.php): made, or its words, its state
@@ -1543,7 +1558,7 @@ function ws_change_object_text($row)
  */
 function ws_change_erp_line_fields()
 {
-    return array('product_id', 'description', 'quantity', 'unit', 'unit_price', 'discount_rate', 'tax_rate', 'tax2_rate', 'withholding_code', 'withholding_rate');
+    return array('product_id', 'description', 'quantity', 'unit', 'unit_price', 'discount_rate', 'tax_rate', 'tax2_rate', 'withholding_code', 'withholding_rate', 'on_behalf');
 }
 
 /**
@@ -1562,7 +1577,8 @@ function ws_change_erp_line_fields()
  * @param string $label the field as a refusal names it
  * @return array|string the lines (each with every field of
  *                      ws_change_erp_line_fields(); tax_rate null where the
- *                      product gives it), or why they are refused
+ *                      product gives it; on_behalf only when it was sent),
+ *                      or why they are refused
  */
 function ws_change_erp_lines($value, $limit, $label = 'lines')
 {
@@ -1697,11 +1713,25 @@ function ws_change_erp_lines($value, $limit, $label = 'lines')
             }
         }
 
+        // A line paid on the customer's behalf carries no tax, so it needs
+        // no rate.
+        $on_behalf = $given('on_behalf') ? $line['on_behalf'] : null;
+
+        if (($on_behalf !== null) && !is_bool($on_behalf)) {
+            return lang(array('string' => '{var:1} must be true or false.', 'vars' => $where . '.on_behalf'));
+        }
+
+        if ($on_behalf) {
+            $line['tax_rate'] = $figures['tax_rate'] = 0.0;
+            $figures['tax2_rate'] = $figures['withholding_rate'] = 0.0;
+            $words['withholding_code'] = '';
+        }
+
         // The product names the line and gives its rate when they are left
         // out; a line without one names both itself.
         if ($product_id === 0) {
             foreach (array('description', 'tax_rate') as $name) {
-                if (!$given($name)) {
+                if (!$given($name) && !($on_behalf && ($name === 'tax_rate'))) {
                     return lang(array('string' => '{var:1} is required.', 'vars' => $where . '.' . $name));
                 }
             }
@@ -1718,7 +1748,7 @@ function ws_change_erp_lines($value, $limit, $label = 'lines')
             'tax2_rate'        => (float) $figures['tax2_rate'],
             'withholding_code' => strtoupper($words['withholding_code']),
             'withholding_rate' => (float) $figures['withholding_rate'],
-        );
+        ) + (($on_behalf === null) ? array() : array('on_behalf' => $on_behalf));
     }
 
     return $out;
@@ -1751,7 +1781,7 @@ function ws_change_erp_lines_from_built($built)
             'tax2_rate'        => (float) ($line['tax2_rate'] ?? 0),
             'withholding_code' => (string) ($line['withholding_code'] ?? ''),
             'withholding_rate' => (float) ($line['withholding_rate'] ?? 0),
-        );
+        ) + (empty($line['on_behalf']) ? array() : array('on_behalf' => true));
     }
 
     return $out;
@@ -1824,7 +1854,9 @@ function ws_change_erp_line_text($line, $currency = '', $tax_name = '')
         lang('Unit price') . ' ' . $price,
     );
 
-    if (($line['tax_rate'] ?? null) !== null) {
+    if (!empty($line['on_behalf'])) {
+        $parts[] = lang('Paid on the customer\'s behalf');
+    } elseif (($line['tax_rate'] ?? null) !== null) {
         $parts[] = (($tax_name !== '') ? $tax_name : lang('VAT')) . ' ' . $percent($line['tax_rate']);
     }
 
@@ -4898,6 +4930,11 @@ function ws_changes_map($viewer, $ids, $by = 'message_id')
             continue;
         }
 
+        if (ws_change_erased($row)) {
+            $out[(int) $row[$by]][] = ws_change_erased_entry($viewer, $row, $types[$type], $people, $proposer, $refs);
+            continue;
+        }
+
         require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_kind_files.php');
 
         // Many records at once (bulk.php): the rule in words, how many it
@@ -5206,6 +5243,19 @@ function ws_changes_map($viewer, $ids, $by = 'message_id')
                     : lang('This deletes the record for good. What it held stays on this card.'));
         }
 
+        // What the person chooses at the press, and what they chose. A box
+        // whose deciders are named writes for all of them: none of them sets it.
+        $choices = $sees ? ws_change_choices_load($types[$type]) : array();
+        $choices_html = '';
+        $chosen = array();
+
+        if ($choices && $pending) {
+            $offered = $may && !empty($can_post[$place]) && (((int) ($row['assist_job_id'] ?? 0) <= 0) || (ws_assist_decide_context($row) === null));
+            $choices_html = ws_change_choices_html(ws_change_choices_shown($choices, $action, (int) $row['record_id'], $values), (int) $row['id'], $offered);
+        } elseif ($choices && ($row['status'] === 'applied')) {
+            $chosen = ws_change_choices_said($choices, json_decode((string) ($row['snapshot'] ?? ''), true)['choices'] ?? null);
+        }
+
         $record_html = '';
 
         // Applied at once within the tier the channel allows the agent, or
@@ -5266,7 +5316,8 @@ function ws_changes_map($viewer, $ids, $by = 'message_id')
             'type_label'   => ($setting !== '') ? $setting : (($upkeep !== '') ? $upkeep : $types[$type]['label']),
             'icon'         => ($setting !== '') ? 'bi-gear' : '',
             'note'         => ($setting !== '') ? lang('Changes the whole site.') : ($sees ? $design['note'] : ''),
-            'alone'        => ($setting !== '') || ws_change_person_only($type, $types),
+            'alone'        => ($setting !== '') || ws_change_person_only($type, $types)
+                || in_array('tick', array_column($types[$type]['choices'] ?? array(), 'form'), true),
             'action'       => $action,
             'action_label' => $said ? '' : (($design['action'] !== '') ? $design['action'] : ($action_labels[$action] ?? '')),
             'record_html'  => $record_html,
@@ -5276,6 +5327,8 @@ function ws_changes_map($viewer, $ids, $by = 'message_id')
             'hidden'       => !$sees,
             'reason'       => $sees ? ws_plain_text($viewer, (string) $row['reason'], $refs) : '',
             'warning'      => $warning,
+            'choices_html' => $choices_html,
+            'chosen'       => $chosen,
             // Applied, no card offers an Undo (agent_tiers.php).
             'lasting'      => $pending && (ws_change_row_tier($row, $types) === WS_TIER_IRREVERSIBLE),
             'picture'      => ($pending && $sees) ? ws_picture_line_change($type, $action, (int) $row['record_id'], $values) : null,
@@ -5307,13 +5360,15 @@ function ws_changes_map($viewer, $ids, $by = 'message_id')
  * run meets the same refusals. What is checked against the record itself is
  * ws_change_apply_record_check().
  *
- * @param array $viewer
- * @param int   $change_id
+ * @param array    $viewer
+ * @param int      $change_id
+ * @param string[] $choices   what the person set as they pressed
+ *                            (change_choices.php)
  * @return array ok, error, stale, change (the row), mcp (a call of an MCP
  *               server's tool), channel (where the decision is written, null
- *               for a change proposed on a task)
+ *               for a change proposed on a task), choices (those it offers)
  */
-function ws_change_apply_check($viewer, $change_id)
+function ws_change_apply_check($viewer, $change_id, $choices = array())
 {
     $fail = function ($error) {
         return array('ok' => false, 'error' => $error, 'stale' => false, 'change' => null, 'mcp' => false, 'channel' => null);
@@ -5437,7 +5492,35 @@ function ws_change_apply_check($viewer, $change_id)
         $change['new_laid'] = true;
     }
 
-    return array('ok' => true, 'error' => '', 'stale' => false, 'change' => $change, 'mcp' => $mcp, 'channel' => $channel);
+    // A tick the change needs is asked for before the proposal is taken, so
+    // the card waits on.
+    $declared = $mcp ? array() : ws_change_choices_load($types[$type]);
+    $shown = $declared ? ws_change_choices_of_change($declared, $change) : array();
+    $missing = $shown ? ws_change_choices_missing($shown, ws_change_choices_set($shown, $choices)) : '';
+
+    if ($missing !== '') {
+        return $fail($missing);
+    }
+
+    return array('ok' => true, 'error' => '', 'stale' => false, 'change' => $change, 'mcp' => $mcp, 'channel' => $channel, 'choices' => $shown);
+}
+
+/**
+ * The choices a kind of record declares, with the functions that read them
+ * loaded; an empty list for a kind that declares none.
+ *
+ * @param array $type its entry of ws_change_types()
+ * @return array
+ */
+function ws_change_choices_load($type)
+{
+    if (empty($type['choices'])) {
+        return array();
+    }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_choices.php');
+
+    return $type['choices'];
 }
 
 /**
@@ -5571,12 +5654,16 @@ function ws_change_apply_record_check($viewer, $change)
  *                            allows the agent that proposed it
  *                            (agent_tiers.php), 'assist' by an assistant's
  *                            job as its box allows (assist_jobs.php)
+ * @param string[]    $choices the keys of the choices the person set on the
+ *                             card as they pressed (change_choices.php);
+ *                             only a person's own press gives them
  * @return array ok, error, stale, decision_id, warnings (once written: what
  *               the writer has to say beside the change, plain sentences)
  */
-function ws_change_apply($viewer, $change_id, $by_app = false)
+function ws_change_apply($viewer, $change_id, $by_app = false, $choices = array())
 {
     $by_kind = ($by_app === 'assist') ? 'assist' : ($by_app ? 'app' : '');
+    $choices = ($by_kind === '') ? $choices : array();
 
     $fail = function ($error, $stale = false) {
         return array('ok' => false, 'error' => $error, 'stale' => $stale, 'decision_id' => 0);
@@ -5590,7 +5677,7 @@ function ws_change_apply($viewer, $change_id, $by_app = false)
         return $assist;
     }
 
-    $check = ws_change_apply_check($viewer, $change_id);
+    $check = ws_change_apply_check($viewer, $change_id, $choices);
 
     if (!$check['ok']) {
         return $fail($check['error']);
@@ -5683,7 +5770,10 @@ function ws_change_apply($viewer, $change_id, $by_app = false)
 
     ws_change_open_load();
     $site = ws_change_site_before($type, $action, (int) $change['record_id']);
-    $done = ws_change_write($viewer, $type, $action, $record, $values, false);
+    $shown = $check['choices'];
+    $set = $shown ? ws_change_choices_set($shown, $choices) : array();
+    $begun = $set ? ws_change_choices_start($shown, $set, $viewer, $action, (int) $change['record_id']) : array();
+    $done = ws_change_write($viewer, $type, $action, $record, $values, false, $set);
 
     if (function_exists('ws_assist_up_in_hand')) {
         ws_assist_up_in_hand(array());
@@ -5738,6 +5828,16 @@ function ws_change_apply($viewer, $change_id, $by_app = false)
     $site = ws_change_site_after($type, $action, $record_id, $site);
     ws_change_site_keep((int) $change['id'], $site);
 
+    // What the person set at the press is done now, and kept with the change.
+    $chosen = array();
+
+    if ($shown && ($by_kind === '')) {
+        $kept = ws_change_choices_finish($shown, $set, $begun);
+        ws_change_choices_keep((int) $change['id'], $kept);
+        $chosen = ws_change_choices_said($types[$type]['choices'], $kept);
+        $warnings = array_merge($warnings, $set ? $chosen : array());
+    }
+
     if ($channel === null) {
         db("UPDATE ws_ai_changes SET status = 'applied', error = '', record_id = '" . $record_id . "',
                 decided_by = '" . (int) $viewer['id'] . "', decided_at = '" . time() . "'
@@ -5757,6 +5857,10 @@ function ws_change_apply($viewer, $change_id, $by_app = false)
     // is told it either way.
     if (($notice !== '') && $named) {
         $body .= "\n" . $notice;
+    }
+
+    if ($chosen && $named) {
+        $body .= "\n" . implode("\n", $chosen);
     }
 
     $off_sale = $named ? ws_off_sale_said(ws_off_sale_facts_after($type, $action, $record, $values, $done)) : '';
@@ -6103,9 +6207,11 @@ function ws_change_audit_target($type, $action, array $done, array $values = arr
  * @param array|null $record  as ws_change_record() read it; null for a create
  * @param array      $values  field => new value
  * @param bool       $as_job  record the lines as the job's
+ * @param string[]   $choices what a person set as they pressed Apply
+ *                            (ws_change_apply()); no other caller has any
  * @return array the writer's answer, unchanged
  */
-function ws_change_write($viewer, $type, $action, $record, $values, $as_job = false)
+function ws_change_write($viewer, $type, $action, $record, $values, $as_job = false, $choices = array())
 {
     $type = (string) $type;
     $action = (string) $action;
@@ -6126,6 +6232,18 @@ function ws_change_write($viewer, $type, $action, $record, $values, $as_job = fa
     }
 
     $id = is_array($record) ? (int) ($record['id'] ?? 0) : 0;
+
+    // A tick no person set: no road past the card writes the change.
+    $declared = ws_change_choices_load(ws_change_types()[$type] ?? array());
+
+    if ($declared && in_array('tick', array_column($declared, 'form'), true)) {
+        $missing = ws_change_choices_missing(ws_change_choices_shown($declared, $action, $id, $values), (array) $choices);
+
+        if ($missing !== '') {
+            return array('ok' => false, 'error' => $missing, 'id' => 0);
+        }
+    }
+
     $audit = function_exists('pg_audit_record') && function_exists('pg_audit_as_job');
 
     // The offer screen's loader, which the API reuses for the same line.
@@ -6660,6 +6778,9 @@ function ws_change_write_product($viewer, $action, $record, $values)
 
     db("UPDATE products SET " . implode(', ', $set) . " WHERE id = '" . (int) $record['id'] . "' LIMIT 1");
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_on_behalf.php');
+    pg_products_on_behalf_untax(array((int) $record['id']));
+
     if (!empty($reach)) {
         ws_pr_write($record, $reach);
     }
@@ -6895,10 +7016,14 @@ function ws_change_write_order($viewer, $action, $record, $values)
             // ($restore_refusal 'refunded'); nothing was written then.
             $restore_refusal = '';
             if (!pg_order_restore_cancelled((int) $record['id'], $status, $restore_refusal)) {
-                $restore_answers = array('refunded' => pg_order_restore_refunded_message(), 'busy' => pg_order_cancel_busy_message());
+                $restore_answers = array('refunded' => pg_order_restore_refunded_message(), 'busy' => pg_order_cancel_busy_message(), 'refund_unclear' => pg_order_restore_unclear_message());
 
                 return array('ok' => false, 'error' => $restore_answers[$restore_refusal] ?? lang('Only cancelled orders can be restored.'), 'id' => 0);
             }
+
+            // Its one-use key code stays with the order that used it since.
+            require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_key_code.php');
+            $notice = trim($notice . ' ' . pg_order_key_code_elsewhere_text((int) $record['id']));
         } else {
             // Only while the order still has the status it was read with: a
             // cancellation that came in between is not written over by hand.
@@ -7316,6 +7441,14 @@ function ws_change_erp_quote_fill($list)
             }
         }
 
+        // The product's mark is taken now, so the card shows the line as it
+        // will be written.
+        foreach (erp_on_behalf_fill_lines($lines) as $index => $line) {
+            if (!array_key_exists('on_behalf', $lines[$index]) && erp_on_behalf_marked($line)) {
+                $lines[$index] = erp_on_behalf_line(array('on_behalf' => true) + $line);
+            }
+        }
+
         foreach ($lines as $index => $line) {
             $product = $products[(int) $line['product_id']] ?? null;
 
@@ -7386,7 +7519,7 @@ function ws_change_erp_quote_data($values, $user_id)
             'withholding_code'    => (string) ($line['withholding_code'] ?? ''),
             'withholding_rate'    => (float) ($line['withholding_rate'] ?? 0),
             'source_line'         => '',
-        );
+        ) + (isset($line['on_behalf']) ? array('on_behalf' => empty($line['on_behalf']) ? 0 : 1) : array());
     }
 
     return array(
@@ -7477,6 +7610,10 @@ function ws_change_erp_quote_refusal($values)
         if (((float) ($line['tax2_rate'] ?? 0) > 0) && !erp_tax2_enabled()) {
             return $where . '.tax2_rate: ' . lang('The store names no second tax, so a line cannot carry one.');
         }
+
+        if (!empty($line['on_behalf']) && !erp_on_behalf_ready()) {
+            return $where . '.on_behalf: ' . lang('The database has to be updated first.');
+        }
     }
 
     $header = erp_manual_header_build($data);
@@ -7485,7 +7622,7 @@ function ws_change_erp_quote_refusal($values)
         return $header['error'];
     }
 
-    $built = erp_manual_lines_build($data['lines']);
+    $built = erp_manual_lines_build(erp_on_behalf_fill_lines($data['lines']));
 
     if ($built['error'] !== '') {
         return $built['error'];
@@ -8541,6 +8678,8 @@ function ws_change_write_calendar_event($viewer, $action, $record, $values)
         db("DELETE FROM calendar_events_calendars_xref WHERE calendar_event_id = '" . $id . "'");
         db("DELETE FROM calendar_events_calendar_event_locations_xref WHERE calendar_event_id = '" . $id . "'");
         db("DELETE FROM remaining_reservation_spots WHERE calendar_event_id = '" . $id . "'");
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/event_ticket_kinds.php');
+        pg_event_ticket_kinds_forget_event($id);
         pg_stock_notify_forget_event($id);
 
         // So do the people kept of its cancelled dates and its line in the bell.

@@ -675,25 +675,59 @@ function pg_pick_picked_toggle(array $picked, $key, $on)
 }
 
 /**
- * The pick list as the picker sees it: each line with its key and whether
- * it is ticked and its place in shelf order ('place', where an unticked
- * line goes back to), the lines still to pick in shelf order and the ticked
- * ones after them, and how many of all are ticked.
+ * The lines of a wave with their key, whether each is ticked, and whether it
+ * asks for a tick. A line with nothing in the shop asks for none: judged by
+ * what is here now ('here'), by how the picker's screen drew it, and in an
+ * All picked wave by its missing tick alone, since the wave was finished
+ * without it; goods that came in later are for the next wave.
  *
- * @param array $lines  pg_pick_list_totals() lines, in shelf order
+ * @param array $lines  pg_pick_list_totals() lines; one with 'here'
+ *                      (pg_pack_lines_with_states()) is judged by it
  * @param array $picked the wave's ticked line keys
- * @return array 'lines', 'done', 'total'
+ * @param int   $status PG_WAVE_* of the wave
+ * @param array $drawn  keys of the lines the screen drew without a box
+ * @return array the lines, each with 'key', 'picked', 'asks' and 'later'
+ *               (its goods came in after the wave was finished)
  */
-function pg_pick_list_ticked(array $lines, array $picked)
+function pg_pick_lines_asked(array $lines, array $picked, $status = PG_WAVE_OPEN, array $drawn = array())
 {
     $picked = array_flip(array_map('strval', $picked));
+    $drawn = array_flip(array_map('strval', $drawn));
+
+    foreach ($lines as $i => $line) {
+        $key = pg_pick_line_key($line['product_id'], isset($line['location_id']) ? $line['location_id'] : 0);
+        $here = !isset($line['here']) || ((int) $line['here'] > 0);
+        $finished = ((int) $status === PG_WAVE_PICKED);
+        $lines[$i]['key'] = $key;
+        $lines[$i]['picked'] = isset($picked[$key]);
+        $lines[$i]['asks'] = isset($picked[$key]) || ($here && !$finished && !isset($drawn[$key]));
+        $lines[$i]['later'] = $here && $finished && !isset($picked[$key]);
+    }
+
+    return $lines;
+}
+
+/**
+ * The pick list as the picker sees it: pg_pick_lines_asked() with each
+ * line's place in shelf order ('place', where an unticked line goes back
+ * to), the lines still to pick in shelf order and the ticked ones after
+ * them, and how many of those that ask for a tick are ticked.
+ *
+ * @param array $lines  as pg_pick_lines_asked(), in shelf order
+ * @param array $picked the wave's ticked line keys
+ * @param int   $status PG_WAVE_* of the wave
+ * @param array $drawn  keys of the lines the screen drew without a box
+ * @return array 'lines', 'done', 'total'
+ */
+function pg_pick_list_ticked(array $lines, array $picked, $status = PG_WAVE_OPEN, array $drawn = array())
+{
     $open = array();
     $done = array();
+    $total = 0;
 
-    foreach (array_values($lines) as $place => $line) {
+    foreach (array_values(pg_pick_lines_asked($lines, $picked, $status, $drawn)) as $place => $line) {
         $line['place'] = $place;
-        $line['key'] = pg_pick_line_key($line['product_id'], isset($line['location_id']) ? $line['location_id'] : 0);
-        $line['picked'] = isset($picked[$line['key']]);
+        $total += $line['asks'] ? 1 : 0;
 
         if ($line['picked']) {
             $done[] = $line;
@@ -702,7 +736,7 @@ function pg_pick_list_ticked(array $lines, array $picked)
         }
     }
 
-    return array('lines' => array_merge($open, $done), 'done' => count($done), 'total' => count($lines));
+    return array('lines' => array_merge($open, $done), 'done' => count($done), 'total' => $total);
 }
 
 /**
@@ -726,16 +760,22 @@ function pg_pick_wave_status_after($status, $done, $total)
 
 /**
  * A wave's status from the lines on its list now and its ticked keys: what
- * a tick works out, and what an order leaving the wave changes.
+ * a tick works out, and what an order leaving the wave changes. Lines that
+ * all ask for no tick leave the status as it is.
  *
  * @param int   $status PG_WAVE_*
  * @param array $lines  the wave's pick list lines
  * @param array $picked the wave's ticked line keys
+ * @param array $drawn  keys of the lines the screen drew without a box
  * @return int PG_WAVE_*
  */
-function pg_pick_wave_status_now($status, array $lines, array $picked)
+function pg_pick_wave_status_now($status, array $lines, array $picked, array $drawn = array())
 {
-    $list = pg_pick_list_ticked($lines, $picked);
+    $list = pg_pick_list_ticked($lines, $picked, $status, $drawn);
+
+    if ($lines && ($list['total'] === 0)) {
+        return (int) $status;
+    }
 
     return pg_pick_wave_status_after($status, $list['done'], $list['total']);
 }

@@ -962,6 +962,8 @@ class Pg_Sheet_Xls_Reader extends Spreadsheet_Excel_Reader
             return true;
         }
 
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/office.php');
+
         return isset($this->pg_formats[$format]) && (pg_office_xlsx_format_kind($this->pg_formats[$format]) !== '');
     }
 

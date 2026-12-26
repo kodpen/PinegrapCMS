@@ -395,7 +395,7 @@ function pg_subscription_vat_rows_sql()
 function pg_subscription_vat_asked_now(array $state, $next_charge_at)
 {
     return ($state['status'] === 'ended')
-        || ($state['checked_at'] < (int) $next_charge_at - pg_subscription_vat_window_days() * 86400);
+        || ($state['checked_at'] < pg_calendar_days_later(-pg_subscription_vat_window_days(), (int) $next_charge_at));
 }
 
 /**
@@ -585,7 +585,7 @@ function pg_subscription_vat_run($now, array $io, array $vat_io, $seconds)
     $first = array();
     $again = array();
 
-    foreach (call_user_func($vat_io['rows'], (int) $now + pg_subscription_vat_window_days() * 86400) as $row) {
+    foreach (call_user_func($vat_io['rows'], pg_calendar_days_later(pg_subscription_vat_window_days(), (int) $now)) as $row) {
         $state = pg_subscription_vat_state($row, $row['vat_detail']);
 
         // A buyer in the seller's own country, or a side outside the EU, is

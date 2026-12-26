@@ -1345,7 +1345,14 @@ function pg_seo_impact_window_days()
 //
 // Returns an empty string when there is no traffic to read, and the caller
 // then has no impact column rather than a broken query.
-function pg_seo_traffic_join($type, $id_expression)
+//
+// $whole is for a read that needs the visits of every page, as a list sorted
+// by them does: page_id + 0 there, and CONCAT() for the other records, keep
+// the servers from walking the index of the record. It hands over the visits
+// record by record, each row from another place of the table, which took from
+// 20 s to minutes where reading the table through takes one or two. Without
+// $whole MariaDB may look up the pages of a short read alone.
+function pg_seo_traffic_join($type, $id_expression, $whole = false)
 {
     if (!pg_seo_traffic_ready()) {
         return '';
@@ -1354,18 +1361,17 @@ function pg_seo_traffic_join($type, $id_expression)
     $since = pg_seo_impact_since(pg_seo_impact_window_days());
 
     if ($type == 'page') {
+        $page_id = $whole ? 'page_id + 0' : 'page_id';
+
         return
             "LEFT JOIN (
-                SELECT page_id AS entity_id, SUM(views) AS views
+                SELECT " . $page_id . " AS entity_id, SUM(views) AS views
                 FROM visitor_content_hourly
                 WHERE (stat_date >= '" . e($since) . "') AND (page_id > 0)
-                GROUP BY page_id
+                GROUP BY " . $page_id . "
             ) AS seo_traffic ON seo_traffic.entity_id = " . $id_expression;
     }
 
-    // CONCAT() keeps the servers from walking the (item_type, item_id) index:
-    // it hands over the visits product by product, each row from another place
-    // of the table, which took 20 to 40 s where reading it through takes one.
     return
         "LEFT JOIN (
             SELECT item_id AS entity_id, SUM(views) AS views
@@ -1379,7 +1385,8 @@ function pg_seo_traffic_join($type, $id_expression)
 }
 
 // The views pg_seo_traffic_join() counts, for some records alone: what a page
-// of a list needs, read through the (item_type, item_id) index.
+// of a list needs, read through the index of the record: (page_id, stat_date)
+// for pages, (item_type, item_id, stat_date, views) for the others.
 //
 // Returns id => views, without the records nobody has visited.
 function pg_seo_traffic_views($type, $ids)
@@ -1390,15 +1397,18 @@ function pg_seo_traffic_views($type, $ids)
         return array();
     }
 
+    // A page's visits are the ones made on it, whatever record it showed.
+    $page = ($type === 'page');
+    $column = $page ? 'page_id' : 'item_id';
     $views = array();
     $result = db_q(
-        'SELECT item_id, SUM(views) AS views FROM visitor_content_hourly
-        WHERE (item_type = ?) AND (item_id IN (' . implode(', ', array_fill(0, count($ids), '?')) . ')) AND (stat_date >= ?)
-        GROUP BY item_id',
-        array_merge(array((string) $type), $ids, array(pg_seo_impact_since(pg_seo_impact_window_days()))));
+        'SELECT ' . $column . ', SUM(views) AS views FROM visitor_content_hourly
+        WHERE ' . ($page ? '' : '(item_type = ?) AND ') . '(' . $column . ' IN (' . implode(', ', array_fill(0, count($ids), '?')) . ')) AND (stat_date >= ?)
+        GROUP BY ' . $column,
+        array_merge($page ? array() : array((string) $type), $ids, array(pg_seo_impact_since(pg_seo_impact_window_days()))));
 
     while ($result && ($row = mysqli_fetch_assoc($result))) {
-        $views[(int) $row['item_id']] = (int) $row['views'];
+        $views[(int) $row[$column]] = (int) $row['views'];
     }
 
     return $views;

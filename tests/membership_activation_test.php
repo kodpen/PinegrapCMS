@@ -41,13 +41,13 @@ function test_membership_activation_route()
 
 function test_membership_activation_token()
 {
-    $token = pg_membership_activation_token();
+    $token = pg_link_request_token();
 
-    pg_assert_same($token, pg_membership_activation_token_in(array('t' => $token)), 'its own token is read');
-    pg_assert_same('', pg_membership_activation_token_in(array('t' => array($token))), 'a list');
-    pg_assert_same('', pg_membership_activation_token_in(array('t' => strtoupper(str_repeat('ab', 32)))), 'upper case');
-    pg_assert_same('', pg_membership_activation_token_in(array('t' => $token . "\n")), 'a line break');
-    pg_assert_same('', pg_membership_activation_token_in(null), 'nothing');
+    pg_assert_same($token, pg_link_request_token_in(array('t' => $token)), 'its own token is read');
+    pg_assert_same('', pg_link_request_token_in(array('t' => array($token))), 'a list');
+    pg_assert_same('', pg_link_request_token_in(array('t' => strtoupper(str_repeat('ab', 32)))), 'upper case');
+    pg_assert_same('', pg_link_request_token_in(array('t' => $token . "\n")), 'a line break');
+    pg_assert_same('', pg_link_request_token_in(null), 'nothing');
 }
 
 function test_membership_activation_link_state()
@@ -150,5 +150,5 @@ function test_membership_activation_takes_the_password_boxes_out_of_a_layout()
 		. '<button>Go</button></form>';
 
 	pg_assert_same($login . '<form><div class="a"><label for="n">Number</label><input name="member_id" id="n"></div>'
-		. '<div class="c"><p>Keep</p></div><button>Go</button></form>', pg_membership_activation_form_html($html));
+		. '<div class="c"><p>Keep</p></div><button>Go</button></form>', pg_link_request_form_html($html, 'member_id'));
 }

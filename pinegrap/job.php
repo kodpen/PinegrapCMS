@@ -1577,6 +1577,9 @@ try {
 // (includes/fn/list_import_run.php): it goes a week after its last row.
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/list_import_run.php');
 pg_list_run_sweep();
+// Files that wait between two steps of an import, and the marks of erased
+// addresses beside them (includes/fn/import_erased_marks.php): a day.
+pg_import_waiting_sweep();
 } catch (Throwable $pg_job_thrown) {
     pg_job_part_failed($pg_job_thrown);
 }
@@ -1765,6 +1768,22 @@ if (pg_cron_job_is_enabled('api_webhook_job')) {
     api_webhook_dispatch(15);
 
     pg_cron_ran('api_webhook_job');
+
+}
+} catch (Throwable $pg_job_thrown) {
+    pg_job_part_failed($pg_job_thrown);
+}
+
+pg_job_part('refund_attempts');
+try {
+// Refunds whose answer from the payment service was lost: the service is asked
+// what became of them, a few every quarter of an hour. Before the parts below,
+// which read the refunds that are booked. One indexed count when none waits.
+if (pg_schema_has('order_refund_attempts')) {
+
+    require_once(dirname(__FILE__) . '/includes/fn/order_refund_attempts.php');
+
+    pg_refund_attempts_run(time());
 
 }
 } catch (Throwable $pg_job_thrown) {
@@ -2194,14 +2213,12 @@ if (
 pg_job_part('campaign_profile_switch');
 try {
 // E-mail campaign profiles turned into flows (includes/fn/campaign_profile_switch.php):
-// the update marks the conversion due in a file of data/, and each tick
-// switches the chains it can within its budget, the Workspace on or off. With
-// nothing due, or the conversion done, it is one small file read.
+// the update marks the conversion due in config_text, and each tick switches
+// the chains it can within its budget, the Workspace on or off. With nothing
+// due, or the conversion done, it is one read by the table's key.
 require_once(dirname(__FILE__) . '/includes/fn/campaign_profile_switch.php');
 
-if (is_file(pg_profile_flow_switch_file())) {
-    pg_profile_flow_switch_tick(pg_cron_time_left(20));
-}
+pg_profile_flow_switch_tick(pg_cron_time_left(20));
 } catch (Throwable $pg_job_thrown) {
     pg_job_part_failed($pg_job_thrown);
 }

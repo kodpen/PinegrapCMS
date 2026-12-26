@@ -345,6 +345,7 @@ function _coc_refund($switch, $unread, $attempt = null, array $order = array(), 
 	$dir = sys_get_temp_dir() . '/pgcocr' . getmypid();
 	@mkdir($dir . '/includes/fn', 0777, true);
 	file_put_contents($dir . '/includes/fn/refund_money_elsewhere.php', '');
+	file_put_contents($dir . '/includes/fn/order_refund_attempts.php', '<?php function pg_refund_attempt_open() { return null; }');
 	$order += array('id' => 5, 'total' => 5000, 'refunded_amount' => 0, 'payment_method' => 'Credit/Debit Card', 'transaction_id' => 'T', 'paid_at' => 900, 'uncharged' => false);
 	$file = $dir . '/run.php';
 	file_put_contents($file, "<?php\ndefine('PG_FUNCTIONS_DIR', " . var_export($dir, true) . ");\ndefine('ECOMMERCE_ORDER_CANCEL_AUTO_REFUND', " . var_export($switch, true) . ");\n"
@@ -363,6 +364,7 @@ function _coc_refund($switch, $unread, $attempt = null, array $order = array(), 
 	exec(escapeshellarg(PHP_BINARY) . ' ' . escapeshellarg($file) . ' 2>&1', $out);
 	unlink($file);
 	unlink($dir . '/includes/fn/refund_money_elsewhere.php');
+	unlink($dir . '/includes/fn/order_refund_attempts.php');
 	rmdir($dir . '/includes/fn');
 	rmdir($dir . '/includes');
 	rmdir($dir);

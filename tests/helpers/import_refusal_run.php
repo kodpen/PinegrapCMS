@@ -117,6 +117,7 @@ foreach (array(
 require_once(PG_FUNCTIONS_DIR . '/includes/authentication.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/unspaced_text.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/pasted_address.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/import_erased_marks.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/software_languages.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/contact_unasked.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/sms.php');
@@ -263,6 +264,59 @@ foreach ($live as $name => $write) {
 		pg_marketing_refused_before($asked . '@example.org', 'email', true) ? 'out' : 'in',
 	);
 }
+
+// Answers given under two keys the site had before (the older one kept from an
+// earlier reset); the names of the cases say what holds now.
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/person_marks.php');
+$kept_row = '';
+function pg_config_text($name) { return ($name === PG_PERSON_KEYS_ROW) ? ($GLOBALS['kept_row'] ?? '') : ''; }
+$old = array(pg_person_keys_with('', 'the first key', 'the second key'), 'the second key');
+$old[0] = pg_person_keys_without(pg_person_keys_with($old[0], 'the second key', ENCRYPTION_KEY), 'the second key');
+$under = function ($key, $address, $status, $source, $channel = 'email', $number = '') {
+	db_q('INSERT INTO consent_log (created_at, person_token, user_id, contact_id, channel, purpose, status, source) VALUES (?, ?, ?, ?, ?, ?, ?, ?)', array(1, ($number !== '') ? pg_privacy_number_token($number, $key) : pg_privacy_person_token($address, $key), 0, 0, $channel, 'marketing', $status, $source));
+};
+$under('the first key', 'first@reset.example', 'refused', 'unsubscribe');
+$under('the second key', 'second@reset.example', 'refused', 'complaint');
+$under('the second key', 'gone@reset.example', 'refused', 'erasure');
+$under('the second key', '', 'refused', 'erasure', 'sms', '447911004444');
+$under('the first key', '', 'refused', 'erasure', 'sms', '447911005555');
+$under('the second key', 'back@reset.example', 'refused', 'unsubscribe');
+pg_test_said('back@reset.example', 'granted', 'signup', 0);
+$under('the second key', 'file@reset.example', 'refused', 'unsubscribe');
+pg_test_said('file@reset.example', 'granted', 'import', 0);
+$under('a key nobody kept', 'lost@reset.example', 'refused', 'unsubscribe');
+$asked = function () {
+	$answers = array();
+
+	foreach (array('first', 'second', 'gone', 'back', 'file', 'lost', 'new') as $name) {
+		$answers[$name] = pg_marketing_refused_before(strtoupper($name) . '@reset.example', 'email', true) ? 'out' : 'in';
+	}
+
+	foreach (array('447911004444', '447911005555', '447911006666') as $number) {
+		$answers[$number] = pg_marketing_refused_before('', 'sms', true, $number) ? 'out' : 'in';
+	}
+
+	return $answers;
+};
+$out['key_not_kept'] = $asked();
+$kept_row = $old[0];
+$out['key_kept'] = $asked();
+
+// An import after the reset, to its end: contact, e-mail and SMS.
+$out['key_import'] = array();
+
+foreach (array('first', 'gone', 'new') as $n => $name) {
+	$made = pg_import_write_contact(array('data' => array('first_name' => 'Ada', 'email_address' => $name . '@reset.example', 'mobile_phone' => '+' . array('447911007777', '447911004444', '447911008888')[$n], 'opt_in' => true, 'sms_opt_in' => true)), array('user_id' => 1));
+	$last = db_items("SELECT channel || ' ' || status AS row FROM consent_log WHERE contact_id = '" . $made['id'] . "' ORDER BY id");
+	$out['key_import'][$name] = array(db_item("SELECT opt_in FROM contacts WHERE id = '" . $made['id'] . "'")['opt_in'] . '', array_column($last, 'row'));
+}
+
+// Staff turn an answer: compared with the one under the earlier key, written
+// under the present one.
+$from = (int) db_value('SELECT MAX(id) FROM consent_log');
+$out['key_staff'] = array(pg_consent_log_staff_many(array(array('contact_id' => 0, 'email' => 'second@reset.example')), false), pg_consent_log_staff_many(array(array('contact_id' => 0, 'email' => 'second@reset.example')), true));
+$out['key_staff'][] = array_column(db_items("SELECT person_token FROM consent_log WHERE id > " . $from), 'person_token') === array(pg_privacy_person_token('second@reset.example'));
+$kept_row = '';
 
 $out['number'] = array(pg_marketing_refused_before('', 'sms', true, '447911001111'), pg_marketing_refused_before('other@example.org', 'sms', true, '447911001111'), pg_marketing_refused_before('', 'sms', true, '447911002222'));
 $out['traced'] = (int) db_value("SELECT COUNT(*) FROM consent_log WHERE (ip != '') OR (user_agent != '')");

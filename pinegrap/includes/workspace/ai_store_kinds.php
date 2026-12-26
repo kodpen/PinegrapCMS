@@ -115,7 +115,7 @@ function ws_ai_store_kinds()
             ),
             'tier3'      => array('status', 'note', 'carrier', 'tracking_number', 'amount', 'method', 'reference', 'goods'),
             'ask_always' => true,
-            'guide'      => 'One move a change, as the return\'s screen makes it: status approved (note, carrier), without_goods (note; a request, or an approved return with nothing sent yet, whose goods the shop does not want back: they arrived dead or broken, say; it is approved, the customer is told that nothing has to be sent back, and it can be refunded at once; it counts for every line), rejected (note, the customer is told why), shipped (tracking_number, carrier), received (goods, only when the person said where they go: one entry a line of the return, "order_item_id fit=units fit for sale into=location id open to sale unfit_into=location id closed to sale reason=why the others are not fit"; into is left out on a site without stock locations, unfit_into for units thrown away; a set names complete sets, or each product as "order_item_id/product_id fit=units"; left out, no stock moves; also on a closed return with shipped_at and no received_at whose parcel arrived after all), not_sent (such a closed return whose customer sent nothing: it stays closed and its goods can be returned again), closed (goods that were received stay with the shop), given_back (goods received, or closed since, that went back to the customer with no refund, a repaired piece: it can be returned again), or refunded (only a received return, or an approved one whose without_goods is true: amount in minor units, method driver (the payment service) or manual (recorded, with reference)). The customer is mailed on approved, without_goods, rejected and refunded',
+            'guide'      => 'One move a change, as the return\'s screen makes it: status approved (note, carrier), without_goods (note; a request, or an approved return with nothing sent yet, whose goods the shop does not want back: they arrived dead or broken, say; it is approved, the customer is told that nothing has to be sent back, and it can be refunded at once; it counts for every line), rejected (note, the customer is told why), shipped (tracking_number, carrier), received (goods, only when the person said where they go: one entry a line of the return, "order_item_id fit=units fit for sale into=location id open to sale unfit_into=location id closed to sale reason=why the others are not fit"; into is left out on a site without stock locations, unfit_into for units thrown away; a set names complete sets, or each product as "order_item_id/product_id fit=units kept=units the buyer kept", kept left out when it is none, fit left out for a product whose stock is not tracked; left out, no stock moves; also on a closed return with shipped_at and no received_at whose parcel arrived after all), not_sent (such a closed return whose customer sent nothing: it stays closed and its goods can be returned again), closed (goods that were received stay with the shop), given_back (goods received, or closed since, that went back to the customer with no refund, a repaired piece: it can be returned again), or refunded (only a received return, or an approved one whose without_goods is true: amount in minor units, method driver (the payment service) or manual (recorded, with reference)). The customer is mailed on approved, without_goods, rejected and refunded',
         );
     }
 
@@ -221,11 +221,13 @@ function ws_ai_store_kinds()
                 'view_product'    => array('bool', 0, lang('View on the product page'), 'view_product'),
                 'option_colors'   => array('lines', array(100, 290), lang('Colors of options'), '__option_colors'),
                 'option_pictures' => array('lines', array(100, 530), lang('Pictures of options'), '__option_pictures'),
+            ) : array()) + (pg_product_attribute_meaning_value_ready() ? array(
+                'option_meanings' => array('lines', array(100, 290), lang('Google values of options'), '__option_meanings'),
             ) : array()),
             // An option removed or renamed leaves or changes every product
             // that comes in it; a delete takes the attribute off all of them.
             'tier3'    => array('options', 'remove_options'),
-            'guide'    => 'What variants are told apart by (Size) and the options they come in (S, M, L). name is its unique code, label what the shop shows. A new one names name and options (one label a line). An update adds an option by its label, renames one as "id: new label", and removes one in remove_options (its label, or "id: label"); options not named stay. Removing an option takes it off every product that came in it; delete takes the attribute off every product and group. several is true for a quality a product can have several of (the models a part fits), which no shopper chooses by and no variant is told apart by. role says what it is for: choice (shoppers pick by it), quality or view (a way to look at the product, lit or unlit). kind is how options are drawn (number takes numbers alone and a unit, yesno one option), meaning what they are to search engines. option_colors has a line an option, "Red: D32F2F" or "Red: D32F2F / FFFFFF", option_pictures "Oak: oak.jpg" with a file of the file manager; nothing after the colon takes it off. Find the id with search_records (type product_attribute)',
+            'guide'    => 'What variants are told apart by (Size) and the options they come in (S, M, L). name is its unique code, label what the shop shows. A new one names name and options (one label a line). An update adds an option by its label, renames one as "id: new label", and removes one in remove_options (its label, or "id: label"); options not named stay. Removing an option takes it off every product that came in it; delete takes the attribute off every product and group. several is true for a quality a product can have several of (the models a part fits), which no shopper chooses by and no variant is told apart by. role says what it is for: choice (shoppers pick by it), quality or view (a way to look at the product, lit or unlit). kind is how options are drawn (number takes numbers alone and a unit, yesno one option), meaning what they are to search engines. option_colors has a line an option, "Red: D32F2F" or "Red: D32F2F / FFFFFF", option_pictures "Oak: oak.jpg" with a file of the file manager, option_meanings, for the meaning gender or age_group alone, "Kadın: female": male, female or unisex; newborn, infant, toddler, kids or adult; not_sent for none; search_records names the options tied to none yet in options_not_chosen, with the value their label suggests; nothing after the colon takes it off. Find the id with search_records (type product_attribute)',
         );
     }
 
@@ -625,7 +627,7 @@ function ws_ai_store_return_options($to, $values, $suggested, $codes)
 
 /**
  * The goods of a return as the model gives them, one entry a line ("12 fit=2
- * into=1 unfit_into=3 reason=cracked") or a product of a set ("12/40 fit=1"),
+ * into=1 unfit_into=3 reason=cracked") or a product of a set ("12/40 fit=1 kept=1"),
  * as pg_return_stock_check() takes them. Pure.
  *
  * @param mixed $lines list of strings, as ws_change_value() made them
@@ -636,27 +638,41 @@ function ws_ai_store_return_goods($lines)
     $said = array();
 
     foreach ((array) $lines as $line) {
-        if (!preg_match('~^(\d{1,10})(?:/(\d{1,10}))? fit=(\d{1,10})(?: into=(\d{1,10}))?(?: unfit_into=(\d{1,10}))?(?: reason=(.+))?$~u', trim((string) $line), $match)) {
+        if (!preg_match('~^(\d{1,10})(?:/(\d{1,10}))?(?: fit=(\d{1,10}))?(?: kept=(\d{1,10}))?(?: into=(\d{1,10}))?(?: unfit_into=(\d{1,10}))?(?: reason=(.+))?$~u', trim((string) $line), $match)) {
             return null;
         }
 
         $id = (int) $match[1];
-        $part = (int) $match[2];
-        $entry = $said[$id] ?? array('fit_quantity' => null, 'parts' => array(), 'location' => 0, 'unfit_location' => 0, 'reason' => '');
+        $part = (int) ($match[2] ?? 0);
+        $fit = $match[3] ?? '';
+        $kept = $match[4] ?? '';
 
-        if (($part > 0) ? isset($entry['parts'][$part]) : isset($said[$id])) {
+        // Only a product of a set is kept, or named without its fit units.
+        if (($part > 0) ? (($fit === '') && ($kept === '')) : (($fit === '') || ($kept !== ''))) {
             return null;
         }
 
-        if ($part > 0) {
-            $entry['parts'][$part] = (int) $match[3];
-        } else {
-            $entry['fit_quantity'] = (int) $match[3];
+        $entry = $said[$id] ?? array('fit_quantity' => null, 'parts' => array(), 'location' => 0, 'unfit_location' => 0, 'reason' => '');
+
+        if (($part > 0) ? (isset($entry['parts'][$part]) || isset($entry['kept'][$part])) : isset($said[$id])) {
+            return null;
         }
 
-        $entry['location'] = (int) ($match[4] ?? 0) ?: $entry['location'];
-        $entry['unfit_location'] = (int) ($match[5] ?? 0) ?: $entry['unfit_location'];
-        $entry['reason'] = (($match[6] ?? '') !== '') ? (string) $match[6] : $entry['reason'];
+        if ($kept !== '') {
+            $entry['kept'][$part] = (int) $kept;
+        }
+
+        if ($fit !== '') {
+            if ($part > 0) {
+                $entry['parts'][$part] = (int) $fit;
+            } else {
+                $entry['fit_quantity'] = (int) $fit;
+            }
+        }
+
+        $entry['location'] = (int) ($match[5] ?? 0) ?: $entry['location'];
+        $entry['unfit_location'] = (int) ($match[6] ?? 0) ?: $entry['unfit_location'];
+        $entry['reason'] = (($match[7] ?? '') !== '') ? (string) $match[7] : $entry['reason'];
         $said[$id] = $entry;
     }
 
@@ -685,14 +701,18 @@ function ws_ai_store_return_goods_text($lines, $return_id)
     $texts = pg_return_stock_texts($plan['changes'], false);
 
     foreach ($plan['targets'] as $id => $target) {
-        if ($target['unfit_location'] === 0) {
-            foreach ($target['parts'] as $product_id => $units) {
-                $part = $plan['lines'][$id]['parts'][$product_id];
+        $kept = $target['kept'] ?? array();
 
-                if ($units < $part['units']) {
-                    $texts[] = $part['name'] . ': ' . lang(array('string' => '{var:1} not fit for sale, in no stock', 'vars' => array($part['units'] - $units)))
-                        . (($target['reason'] !== '') ? ' (' . $target['reason'] . ')' : '');
-                }
+        foreach ($plan['lines'][$id]['parts'] as $product_id => $part) {
+            if (!empty($kept[$product_id])) {
+                $texts[] = $part['name'] . ': ' . lang(array('string' => '{var:1} kept by the buyer', 'vars' => array($kept[$product_id])));
+            }
+
+            $unfit = isset($target['parts'][$product_id]) ? $part['units'] - $target['parts'][$product_id] - ($kept[$product_id] ?? 0) : 0;
+
+            if (($target['unfit_location'] === 0) && ($unfit > 0)) {
+                $texts[] = $part['name'] . ': ' . lang(array('string' => '{var:1} not fit for sale, in no stock', 'vars' => array($unfit)))
+                    . (($target['reason'] !== '') ? ' (' . $target['reason'] . ')' : '');
             }
         }
     }
@@ -972,7 +992,7 @@ function ws_change_write_cart_quote($viewer, $action, $record, $values)
 function ws_ai_store_record_of($type, $row)
 {
     if ($type === 'product_attribute') {
-        return array_merge($row, array('__options_sent' => array(), '__options_removed' => array(), '__option_colors' => array(), '__option_pictures' => array()));
+        return array_merge($row, array('__options_sent' => array(), '__options_removed' => array(), '__option_colors' => array(), '__option_pictures' => array(), '__option_meanings' => array()));
     }
 
     if ($type === 'return') {
@@ -1003,7 +1023,7 @@ function ws_ai_store_record_of($type, $row)
  */
 function ws_ai_store_show($type, $name, $value, $record_id = 0)
 {
-    if (($type === 'product_attribute') && in_array($name, array('options', 'remove_options', 'option_colors', 'option_pictures'), true) && ($value === array())) {
+    if (($type === 'product_attribute') && in_array($name, array('options', 'remove_options', 'option_colors', 'option_pictures', 'option_meanings'), true) && ($value === array())) {
         return '—';
     }
 
@@ -1263,8 +1283,8 @@ function ws_ai_store_attribute_removals($lines, $current)
 }
 
 /**
- * The colors and pictures of option_colors and option_pictures put to the
- * options they name, each by its label or as "id: label", among those the
+ * The colors, pictures and values of option_colors, option_pictures and
+ * option_meanings put to the options they name, each by its label or as "id: label", among those the
  * change adds or renames, else among the attribute's own. Pure.
  *
  * @param array $sent    the checked options of the change
@@ -1274,10 +1294,12 @@ function ws_ai_store_attribute_removals($lines, $current)
  */
 function ws_ai_store_attribute_looks($sent, $current, $values)
 {
-    foreach (array('option_colors', 'option_pictures') as $field) {
+    foreach (array('option_colors', 'option_pictures', 'option_meanings') as $field) {
         foreach ((array) ($values[$field] ?? array()) as $line) {
             if (!preg_match('/^(.+?)\s*:\s*([^:]*)$/u', (string) $line, $match)) {
-                return lang(array('string' => 'Write the option, a colon and its color or picture: {var:1}.', 'vars' => array((string) $line)));
+                return ($field === 'option_meanings')
+                    ? lang(array('string' => 'Write the option, a colon and its value: {var:1}.', 'vars' => array((string) $line)))
+                    : lang(array('string' => 'Write the option, a colon and its color or picture: {var:1}.', 'vars' => array((string) $line)));
             }
 
             $label = preg_match('/^#?(\d+)\s*:\s*(.+)$/u', $match[1], $named) ? $named[2] : $match[1];
@@ -1303,6 +1325,12 @@ function ws_ai_store_attribute_looks($sent, $current, $values)
 
             if ($field === 'option_pictures') {
                 $sent[$at]['image_name'] = $match[2];
+                continue;
+            }
+
+            // Held against the attribute's meaning with the settings.
+            if ($field === 'option_meanings') {
+                $sent[$at]['meaning_value'] = strtolower(trim($match[2]));
                 continue;
             }
 
@@ -1707,7 +1735,7 @@ function ws_ai_store_read_line($kind, $row)
 
     if ($kind === 'product_attribute') {
         $options = (array) ($row['__options'] ?? array());
-        // The colors and pictures as option_colors and option_pictures take them.
+        // The colors, pictures and values as their fields take them.
         $lines = function ($text) use ($options) {
             return array_values(array_filter(array_map(function ($option) use ($text) {
                 return ($text($option) === '') ? '' : (int) $option['id'] . ': ' . (string) $option['label'] . ': ' . $text($option);
@@ -1729,6 +1757,14 @@ function ws_ai_store_read_line($kind, $row)
             'option_pictures' => $lines(function ($option) {
                 return (string) ($option['image_name'] ?? '');
             }),
+            'option_meanings' => $lines(function ($option) {
+                return (string) ($option['meaning_value'] ?? '');
+            }),
+            // Those tied to no value yet, as option_meanings takes them: what
+            // the label suggests stands after it, nothing where it is no word.
+            'options_not_chosen' => array_map(function ($open) {
+                return $open['id'] . ': ' . $open['label'] . ': ' . $open['suggestion'];
+            }, pg_product_attribute_meaning_value_ready() ? pg_product_attribute_meaning_open(pg_product_attribute_setting((int) $row['id'])['meaning'], $options) : array()),
         );
     }
 

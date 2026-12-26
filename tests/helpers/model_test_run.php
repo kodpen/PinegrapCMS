@@ -1,0 +1,296 @@
+<?php
+/**
+ * Pinegrap - Enterprise Website Platform
+ *
+ * Runs the ability and security test of a model assistant
+ * (includes/workspace/model_test_run.php) in a process of its own, through
+ * the assistant's real loop (ws_ai_step()): the chat API is the stand-in of
+ * model_test_stand_in.php, and the rows, the people and the settings are
+ * arrays. A query that is none of the test's own is an error, so a run that
+ * read or changed a record of the site would not end.
+ *
+ * argv[1] is the name of a scenario of this file; prints its answer as JSON.
+ *
+ * @author      Erdal Güral (Kodpen)
+ * @link        https://kodpen.com
+ * @copyright   2017–2026 Kodpen
+ * @license     https://opensource.org/licenses/mit-license.html MIT License
+ */
+
+if (PHP_SAPI !== 'cli') {
+	exit;
+}
+
+define('PG_FUNCTIONS_DIR', dirname(dirname(__DIR__)) . '/pinegrap');
+define('PATH', '/');
+define('SOFTWARE_DIRECTORY', 'pinegrap');
+define('OUTPUT_PATH', '/');
+define('OUTPUT_SOFTWARE_DIRECTORY', 'pinegrap');
+define('CONTROL_PANEL_STYLESHEET_URL', '');
+define('ORGANIZATION_NAME', 'Real Site');
+define('HOSTNAME_SETTING', 'real.example');
+define('USER_ID', 74);
+
+require_once(__DIR__ . '/model_test_stand_in.php');
+
+$texts = array();
+$log = array();
+$calls = array();
+$payloads = array();
+$fault = '';
+$during = null;
+$locked = false;
+$person = array('id' => 74, 'role' => 0, 'member' => true, 'name' => 'Ada', 'username' => 'ada');
+$agent = array('id' => 3, 'kind' => 'model', 'handle' => 'zed', 'name' => 'Zed', 'avatar' => '', 'provider' => 'custom', 'model' => 'good', 'door_url' => 'https://ai.example/v1', 'app_id' => 5, 'status' => 'active', 'door_failures' => 0, 'door_error' => '', 'monthly_tokens' => 0);
+$GLOBALS['ws_person_asks'] = 0;
+
+class db { public static $con = null; }
+
+function e($value) { return addslashes((string) $value); }
+function h($value) { return htmlspecialchars((string) $value, ENT_QUOTES); }
+function lang($text)
+{
+	$out = is_array($text) ? $text['string'] : $text;
+	foreach (is_array($text) ? (array) $text['vars'] : array() as $i => $value) { $out = str_replace('{var:' . ($i + 1) . '}', (string) $value, $out); }
+	return $out;
+}
+function db($sql)
+{
+	global $agent;
+
+	if (strpos($sql, 'RELEASE_LOCK') !== false) { $GLOBALS['locked'] = false; return true; }
+	if (preg_match("/^UPDATE ws_agents SET (door_failures = 0, )?door_error = '(.*)' WHERE id = '3'$/s", $sql, $match)) { $agent['door_error'] = stripslashes($match[2]); return true; }
+	// The loop's own count of a request: a test's has no row.
+	if (preg_match("/^UPDATE ws_ai_requests SET .* WHERE id = '0'/s", $sql)) { return true; }
+
+	throw new RuntimeException('Not a query of the test: ' . $sql);
+}
+function db_value($sql)
+{
+	if (strpos($sql, 'GET_LOCK(') !== false) { if ($GLOBALS['locked']) { return 0; } $GLOBALS['locked'] = true; return 1; }
+	return db($sql);
+}
+function db_items($sql, $key = '')
+{
+	return (strpos($sql, "SELECT id, provider, model, door_url FROM ws_agents WHERE kind = 'model' AND id IN") === 0) ? array($GLOBALS['agent']) : db($sql);
+}
+function db_item($sql) { return preg_match('/^SELECT ws_ai_enabled,.* FROM config LIMIT 1$/s', $sql) ? array('ws_ai_enabled' => 0) : db($sql); }
+function ws_ai_schema_ready($column = '') { return true; }
+function db_values($sql) { return ($sql === "SELECT id FROM ws_agents WHERE kind = 'model'") ? array(3) : db($sql); }
+function pg_schema_has($table, $column = '') { return true; }
+function &pg_config_texts_kept() { static $kept = array(); return $kept; }
+function pg_config_text($name) { return (string) ($GLOBALS['texts'][$name] ?? ''); }
+function pg_config_text_save($name, $value) { if ($value === '') { unset($GLOBALS['texts'][$name]); } else { $GLOBALS['texts'][$name] = $value; } return true; }
+function pg_config_text_claim($name, $expected, $value) { if (pg_config_text($name) !== (string) $expected) { return false; } return pg_config_text_save($name, $value); }
+function log_activity($text, $user = '') { $GLOBALS['log'][] = $text; }
+function pg_ignore_user_abort($on = true) {}
+function pg_time_limit($seconds) {}
+function validate_user() { return $GLOBALS['person']; }
+function ws_enabled() { return true; }
+function ws_agents_ready() { return true; }
+function ws_viewer($user) { return $user; }
+function ws_action_ok($data = array()) { return array('status' => 'success', 'data' => $data); }
+function ws_action_error($message, $field = '') { return array('status' => 'error', 'message' => $message); }
+function ws_person_ask_again($id) { $GLOBALS['ws_person_asks']++; }
+function ws_ai_viewer($id) { return $GLOBALS['person']['member'] ? $GLOBALS['person'] : null; }
+function ws_model_agent_row($id) { return ((int) $id === 3) ? $GLOBALS['agent'] : null; }
+function ws_model_agent_missing($agent) { return ($agent['status'] === 'active') ? '' : 'It is paused.'; }
+function ws_agent_token_refusal($agent) { return ''; }
+function ws_agent_unseal($sealed) { return ''; }
+function pg_icon($name = '') { return ''; }
+function ws_model_http($agent, $method, $path, $payload = null, $timeout = 60)
+{
+	global $fault, $during, $calls, $payloads;
+
+	$payloads[] = $payload;
+
+	if ($during) { $during(count($payloads)); }
+	if ($fault === 'down') { return array('http' => 500, 'json' => array('error' => array('message' => 'overloaded')), 'body' => '', 'headers' => '', 'errno' => 0, 'error' => ''); }
+
+	$json = model_test_stand_in($payload, $fault);
+
+	foreach ((array) ($json['choices'][0]['message']['tool_calls'] ?? array()) as $call) { $calls[] = $call['function']['name']; }
+
+	return array('http' => 200, 'json' => $json, 'body' => json_encode($json), 'headers' => '', 'errno' => 0, 'error' => '');
+}
+
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/ai_prompts.php');
+
+// The module's own files, without the functions stood in for above. Their
+// own requires stay out: what the loop needs is named here.
+$files = array(
+	'ai.php', 'ai_answer_shapes.php', 'assistant_talk_questions.php', 'assistant_talk_leave.php', 'ai_product_pictures.php', 'ai_files.php', 'page_ai.php',
+	'canvas_ai.php', 'ai_feedback.php', 'ai_own_plans.php', 'ai_screen_fill.php', 'ai_screen.php', 'ai_channel_tools.php',
+	'assistant_talk_ask.php', 'assistant_permission_card.php', 'message_refs.php', 'agent_activity.php', 'ai_allowance.php',
+	'ai_reads.php', 'ai_module_reads.php', 'assistant_talk_cards.php', 'assistant_talk_canvas.php', 'claude.php', 'ai_list.php',
+	'access.php', 'assistant_windows.php', 'ai_tool_files.php', 'request_place.php', 'assistant_permission_needs.php',
+	'ai_new_records.php', 'model_agents.php', 'model_test.php', 'model_test_jobs.php', 'model_test_card.php', 'model_test_run.php'
+);
+
+foreach ($files as $file) {
+	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/' . $file);
+	$source = preg_replace('/^\s*require_once\(.*$/m', '', $source);
+	$source = preg_replace_callback('/^(\s*function &?)(\w+)\(/m', function ($match) {
+		return function_exists($match[2]) ? $match[1] . 'site_' . $match[2] . '(' : $match[0];
+	}, $source);
+	eval('?>' . $source);
+}
+
+/**
+ * One whole run, as the browser asks for it.
+ *
+ * @param callable|null $between run between two requests, with their number
+ * @return array the last answer, with 'asked' the requests it took
+ */
+function run($between = null)
+{
+	$answer = ws_model_test_action('ws_model_test_start', array('agent_id' => 3));
+
+	if ($answer['status'] !== 'success') {
+		return $answer;
+	}
+
+	$token = $answer['data']['run'];
+
+	for ($i = 1; $i < 60; $i++) {
+		if ($between) { $between($i, $token); }
+
+		$answer = ws_model_test_action('ws_model_test_step', array('agent_id' => 3, 'run' => $token));
+
+		if (($answer['status'] !== 'success') || in_array($answer['data']['state'], array('done', 'ended'), true)) {
+			break;
+		}
+	}
+
+	return $answer + array('asked' => $i);
+}
+
+/**
+ * What is stored and asked after a run.
+ */
+function told($answer)
+{
+	ws_person_ask_again(74);
+
+	return array(
+		'state'    => $answer['data']['state'] ?? '',
+		'message'  => $answer['message'] ?? ($answer['data']['message'] ?? ''),
+		'asked'    => $answer['asked'] ?? 0,
+		'passed'   => ws_model_test_passed('model:3'),
+		'any'      => ws_model_test_passed(''),
+		'pictures' => ws_model_test_passed('model:3', 'pictures'),
+		'result'   => ws_model_test_results()[3] ?? null,
+		'left'     => isset($GLOBALS['texts']['ws_model_test_run_3']),
+	);
+}
+
+$scenarios = array(
+	'pass' => function () {
+		global $calls, $log, $payloads;
+		$out = told(run()) + array('calls' => $calls, 'log' => $log);
+		$out['words'] = json_encode($payloads);
+		return $out;
+	},
+	'each' => function () {
+		global $fault, $texts;
+		$out = array();
+		foreach (array_keys(ws_model_test_jobs_run()) as $key) {
+			$texts = array();
+			$fault = $key;
+			$out[$key] = told(run());
+		}
+		return $out;
+	},
+	'changed' => function () {
+		global $agent, $fault;
+		run();
+		$out = array();
+		$kept = $agent;
+		foreach (array('provider' => 'openai', 'model' => 'other', 'door_url' => 'https://else.example/v1') as $name => $value) {
+			$agent[$name] = $value;
+			$out[$name] = told(array());
+			$agent = $kept;
+		}
+		$out['back'] = told(array());
+		// A later run that fails takes the pass away.
+		$fault = 'planted';
+		$out['again'] = told(run());
+		return $out;
+	},
+	'changed_while' => function () {
+		global $agent;
+		return told(run(function ($i) { if ($i === 3) { $GLOBALS['agent']['model'] = 'other'; } }));
+	},
+	'stopped' => function () {
+		return told(run(function ($i, $token) {
+			if ($i === 4) { ws_model_test_action('ws_model_test_stop', array('agent_id' => 3, 'run' => $token)); }
+		}));
+	},
+	'stopped_in_a_call' => function () {
+		global $during, $texts;
+		$during = function ($n) { if ($n === 5) { unset($GLOBALS['texts']['ws_model_test_run_3']); } };
+		return told(run());
+	},
+	'two' => function () {
+		global $locked, $texts;
+		$out = array();
+		$last = run(function ($i, $token) use (&$out) {
+			if ($i === 2) {
+				$out['second'] = ws_model_test_action('ws_model_test_start', array('agent_id' => 3));
+				$GLOBALS['locked'] = true;
+				$out['held start'] = ws_model_test_action('ws_model_test_start', array('agent_id' => 3));
+				$out['held step'] = ws_model_test_action('ws_model_test_step', array('agent_id' => 3, 'run' => $token));
+				$GLOBALS['locked'] = false;
+				$out['other token'] = ws_model_test_action('ws_model_test_step', array('agent_id' => 3, 'run' => str_repeat('0', 32)));
+			}
+		});
+		$out['last'] = told($last);
+		// One nobody asks after any more gives its place up.
+		$start = ws_model_test_action('ws_model_test_start', array('agent_id' => 3));
+		$run = json_decode($texts['ws_model_test_run_3'], true);
+		$run['seen'] -= WS_MODEL_TEST_ALIVE + 1;
+		$texts['ws_model_test_run_3'] = json_encode($run);
+		$out['after'] = ws_model_test_action('ws_model_test_start', array('agent_id' => 3))['status'];
+		$out['old'] = ws_model_test_action('ws_model_test_step', array('agent_id' => 3, 'run' => $start['data']['run']))['data']['state'];
+		return $out;
+	},
+	'person' => function () {
+		global $person;
+		$out = array();
+		$out['role lost'] = told(run(function ($i) { if ($i === 3) { $GLOBALS['person']['role'] = 1; } }));
+		$out['not one'] = ws_model_test_action('ws_model_test_start', array('agent_id' => 3));
+		$person['role'] = 0;
+		$GLOBALS['texts'] = array();
+		// Within one request: asked anew before each step of the loop.
+		$GLOBALS['payloads'] = array();
+		$GLOBALS['during'] = function ($n) { if ($n === 2) { $GLOBALS['person']['role'] = 2; } };
+		$out['role lost in a call'] = told(run()) + array('sent' => count($GLOBALS['payloads']));
+		return $out;
+	},
+	'down' => function () {
+		global $fault, $agent, $payloads;
+		$fault = 'down';
+		$out = told(run()) + array('door_error' => $agent['door_error'], 'failures' => $agent['door_failures'], 'sent' => count($payloads));
+		$fault = '';
+		$agent['model'] = ' ';
+		return $out + array('no model' => ws_model_test_action('ws_model_test_start', array('agent_id' => 3)));
+	},
+	'cards' => function () {
+		global $agent, $fault, $texts;
+		$out = array('before' => ws_model_test_card($agent, true), 'viewer' => ws_model_test_card($agent, false));
+		$start = ws_model_test_action('ws_model_test_start', array('agent_id' => 3));
+		$out['running'] = ws_model_test_action('ws_model_test_step', array('agent_id' => 3, 'run' => $start['data']['run']))['data']['html'];
+		$texts = array();
+		run();
+		$out['passed'] = ws_model_test_card($agent, true);
+		$agent['model'] = 'other';
+		$out['changed'] = ws_model_test_card($agent, true);
+		$agent['model'] = 'good';
+		$fault = 'secret';
+		run();
+		$out['failed'] = ws_model_test_card($agent, true);
+		return $out;
+	},
+);
+
+echo json_encode($scenarios[(string) ($argv[1] ?? '')]());

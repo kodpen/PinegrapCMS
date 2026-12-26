@@ -871,6 +871,10 @@ function pg_look_examples_talk_samples($now)
         array('tool' => 'read_record', 'ok' => true),
         array('tool' => 'draw_picture', 'ok' => true),
         array('tool' => 'draw_canvas', 'ok' => true),
+        array('tool' => 'look', 'ok' => true, 'of' => 'canvas', 'n' => 2, 'tokens' => 4120, 'found' => array(
+            array('kind' => 'wide', 'layer' => 'l1', 'name' => lang('Headline'), 'words' => '', 'scene' => null, 'other' => '', 'other_name' => '', 'by' => 48), array('kind' => 'outside', 'layer' => 'l2', 'name' => lang('Logo'), 'words' => '', 'scene' => null, 'other' => '', 'other_name' => '', 'by' => 0))),
+        array('tool' => 'mend', 'ok' => true, 'n' => 2),
+        array('tool' => 'look', 'ok' => true, 'of' => 'canvas', 'n' => 1, 'over' => true, 'found' => array(array('kind' => 'tall', 'layer' => 'l1', 'name' => lang('Headline'), 'words' => '', 'scene' => null, 'other' => '', 'other_name' => '', 'by' => 12))),
         array('tool' => 'piece_drawn_video', 'ok' => true),
         array('tool' => 'write_document', 'ok' => true),
         array('tool' => 'propose_change', 'ok' => true),
@@ -878,6 +882,7 @@ function pg_look_examples_talk_samples($now)
     $answer['leave'] = array('state' => ws_talk_leave_state(null, count($cards), false, count($cards)), 'request' => 1, 'once' => true);
     $answer['pictures'] = array(ws_talk_picture_card(array('file_id' => 1, 'width' => 1200, 'height' => 1200), 'pinegrap-mascot-still.webp', $base, $images));
     $answer['designs'] = array(ws_talk_design_card(array('file_id' => 2, 'message_id' => 2), 'pinegrap-mascot.svg', array('artboard' => array('width' => 1920, 'height' => 1080), 'scenes' => array(array(), array(), array(), array())), 1, $base, $images));
+    $answer['designs'][0]['left'] = ws_look_said('canvas', array(array('kind' => 'tall', 'layer' => 'l1', 'name' => lang('Headline'), 'words' => '', 'scene' => null, 'other' => '', 'other_name' => '', 'by' => 12)), 1);
     $answer['videos'] = array(ws_talk_video_card(array('file_id' => 3, 'width' => 640, 'height' => 640, 'ms' => 12000, 'size' => 1572864, 'format' => 'mp4', 'source' => 2), 'pinegrap-mascot-loop.mp4', true, $base, $images));
     $answer['documents'] = array(ws_talk_document_card(ws_talk_document_clean(array('title' => lang('Winter campaign plan'), 'text' => '# ' . lang('Winter campaign plan') . "\n\n" . lang('Two weeks from the first of December: the mug at a winter price, the banner on the home page and the video in the newsletter.'))), $render, $base));
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_posts.php');
@@ -948,7 +953,15 @@ function pg_look_examples_talk_samples($now)
         'context' => $context(78000),
     );
 
-    return array('rest' => $rest, 'running' => $running, 'said' => lang('A sample: nothing is sent.'));
+    // The card of an assistant named with "@" that is not set up, above the
+    // writing box of the talk at rest.
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assistant_setup.php');
+    $setup = array(
+        'row'   => array('label' => 'ChatGPT', 'note' => '', 'item' => array('key' => 'provider-openai', 'icon' => 'bi-stars', 'provider' => 'OpenAI', 'does' => ws_setup_provider_does('openai'), 'missing' => ws_setup_missing_words(array('key', 'model', 'test')), 'href' => '#pattern-assistant-talk')),
+        'words' => ws_setup_words(),
+    );
+
+    return array('rest' => $rest, 'running' => $running, 'setup' => $setup, 'said' => lang('A sample: nothing is sent.'));
 }
 
 /**

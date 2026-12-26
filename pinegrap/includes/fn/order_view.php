@@ -270,10 +270,13 @@ function pg_order_view_contents($order_item_id, $quantity, $stock = true)
  * @param mixed    $taken   order_items.places_taken, null for not recorded
  * @param int      $asked   the line's quantity
  * @param int|null $tickets the line's tickets, null with tickets off
+ * @param int      $places  the places a piece of its kind takes
  * @return string
  */
-function pg_order_view_places_taken_fact($taken, $asked, $tickets = null)
+function pg_order_view_places_taken_fact($taken, $asked, $tickets = null, $places = 1)
 {
+    $asked = (int) $asked * pg_reservation_piece_places($taken, $asked, $places);
+
     if (($taken === null) || ($taken === '') || ((int) $taken >= (int) $asked)) {
         return '';
     }
@@ -305,12 +308,14 @@ function pg_order_view_line_places($order_id, $order_item_id)
         $orders[$order_id] = array();
 
         if (pg_schema_has('order_items', 'places_taken')) {
+            require_once(PG_FUNCTIONS_DIR . '/includes/fn/event_ticket_kinds.php');
             $tickets = pg_event_tickets_on() ? "(SELECT COUNT(*) FROM event_tickets WHERE event_tickets.order_item_id = order_items.id)" : "NULL";
 
-            foreach ((array) db_items("SELECT order_items.id, order_items.quantity, order_items.places_taken, " . $tickets . " AS tickets
+            foreach ((array) db_items("SELECT order_items.id, order_items.calendar_event_id, order_items.product_id, order_items.quantity, order_items.places_taken, " . $tickets . " AS tickets
                 FROM order_items
-                WHERE (order_items.order_id = '" . $order_id . "') AND (order_items.places_taken < order_items.quantity)") as $line) {
-                $orders[$order_id][(int) $line['id']] = pg_order_view_places_taken_fact($line['places_taken'], $line['quantity'], $line['tickets']);
+                WHERE (order_items.order_id = '" . $order_id . "') AND (order_items.calendar_event_id > 0) AND (order_items.places_taken IS NOT NULL)") as $line) {
+                $orders[$order_id][(int) $line['id']] = pg_order_view_places_taken_fact($line['places_taken'], $line['quantity'], $line['tickets'],
+                    pg_event_ticket_piece_places($line['calendar_event_id'], $line['product_id']));
             }
         }
     }
@@ -2125,14 +2130,14 @@ function pg_order_view_counter_receipts($invoice_id, $order_id)
     }
 
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/cash_rounding.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/erp_settled.php');
 
     $receipts = (array) db_items("SELECT c.id, c.payment_method AS method, s.amount, ca.name AS till
-        FROM erp_settlements s
+        FROM " . pg_erp_settlements_sql("e.invoice_id = '" . (int) $invoice_id . "'") . " s
         INNER JOIN erp_account_transactions t ON (t.id = s.account_txn_id) AND (t.doc_type = 'collection')
         INNER JOIN erp_cash_transactions c ON c.id = t.doc_id
         LEFT JOIN erp_cash_accounts ca ON ca.id = c.cash_account_id
-        WHERE (s.invoice_id = '" . (int) $invoice_id . "')
-            AND NOT EXISTS (SELECT 1 FROM erp_cash_transactions r WHERE (r.doc_type = 'cancel') AND (r.doc_id = c.id))
+        WHERE NOT EXISTS (SELECT 1 FROM erp_cash_transactions r WHERE (r.doc_type = 'cancel') AND (r.doc_id = c.id))
         ORDER BY c.id");
     $rounded = pg_cash_rounding_of(array_column($receipts, 'id'));
 
@@ -2153,13 +2158,13 @@ function pg_order_view_counter_receipts($invoice_id, $order_id)
  */
 function pg_order_view_counter_tied_sql($order_id)
 {
-    $spent = "SELECT COALESCE(SUM(s.%s), 0) FROM erp_settlements s
-                INNER JOIN erp_account_transactions t ON (t.id = s.account_txn_id) AND (t.doc_type = 'collection')
-                WHERE t.doc_id = c.id";
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/erp_settled.php');
+
+    $spent = pg_erp_settled_receipt_sql('c.id');
 
     return "SELECT * FROM (SELECT c.id, c.payment_method AS method, ca.name AS till,
-            CASE WHEN c.currency = bill.currency THEN c.amount - (" . sprintf($spent, 'amount') . ")
-                ELSE ROUND((c.amount_base - (" . sprintf($spent, 'amount_base') . ")) / NULLIF(bill.exchange_rate, 0)) END AS amount
+            CASE WHEN c.currency = bill.currency THEN c.amount - " . pg_erp_settled_sql($spent) . "
+                ELSE ROUND((c.amount_base - " . pg_erp_settled_sql($spent, '', 'amount_base') . ") / NULLIF(bill.exchange_rate, 0)) END AS amount
         FROM erp_cash_transactions c
         INNER JOIN erp_invoices bill ON bill.id = (SELECT MAX(last_bill.id) FROM erp_invoices last_bill
             WHERE (last_bill.order_id = '" . (int) $order_id . "') AND (last_bill.direction = 'sales') AND (last_bill.doc_type = 'invoice'))

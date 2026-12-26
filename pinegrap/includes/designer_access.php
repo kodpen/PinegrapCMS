@@ -233,6 +233,272 @@ function pg_shared_component_content_editable_ids($user, array $ids = array())
 }
 
 /**
+ * The pages the editor opens for this operator: the one answer page_load
+ * gives, for every page at once.
+ *
+ * Read whole and kept for the request, so a page that is not there and one
+ * that is not theirs are looked up the same way and cost the same.
+ *
+ * @param array $user validate_user() row
+ * @return array page_id => true
+ */
+function pg_designer_pages_open($user)
+{
+    static $kept = array();
+
+    $who = (isset($user['id']) ? (int)$user['id'] : 0) . ':' . (isset($user['role']) ? (int)$user['role'] : 3);
+    if (isset($kept[$who])) return $kept[$who];
+
+    $rows = db_items(
+        "SELECT page.page_id, page.page_folder
+         FROM page
+         INNER JOIN style ON page.page_style = style.style_id
+         WHERE " . pg_page_visual_design_sql() . pg_designer_not_binned_sql());
+
+    $open    = array();
+    $folders = array();
+    foreach ((is_array($rows) ? $rows : array()) as $row) {
+        $folder = (int)$row['page_folder'];
+        // A draft is judged by the folder it goes to, so page by page.
+        if (function_exists('pg_page_is_draft') && pg_page_is_draft($folder)) {
+            $answer = pg_designer_page_access($row, $user);
+        } else {
+            if (!isset($folders[$folder])) $folders[$folder] = pg_designer_page_access($row, $user);
+            $answer = $folders[$folder];
+        }
+        if ($answer !== 'hidden') $open[(int)$row['page_id']] = true;
+    }
+
+    return $kept[$who] = $open;
+}
+
+/**
+ * Whether the editor opens this page for this operator. A designer is asked
+ * nothing: every page is theirs, as before.
+ *
+ * @param int   $page_id
+ * @param array $user validate_user() row
+ * @return bool
+ */
+function pg_designer_page_opens($page_id, $user)
+{
+    if (pg_designer_is_full($user)) return true;
+    $open = pg_designer_pages_open($user);
+    return isset($open[(int)$page_id]);
+}
+
+/**
+ * A chooser's page rows, for a content role those of the pages the editor
+ * opens for it.
+ *
+ * @param array $rows rows with page_id
+ * @param array $user validate_user() row
+ * @return array list
+ */
+function pg_designer_page_rows_open($rows, $user)
+{
+    $rows = array_values((array)$rows);
+    if (pg_designer_is_full($user)) return $rows;
+    $open = pg_designer_pages_open($user);
+    return array_values(array_filter($rows, function ($row) use ($open) {
+        return isset($row['page_id'], $open[(int)$row['page_id']]);
+    }));
+}
+
+/**
+ * What a preview may do with the page it names: 'edit' for one not saved
+ * yet, 'hidden' for one the editor does not open, else the page's own answer
+ * (pg_designer_page_access()).
+ *
+ * @param int   $page_id
+ * @param array $user validate_user() row
+ * @return string
+ */
+function pg_designer_preview_page_access($page_id, $user)
+{
+    if ((int)$page_id <= 0) return 'edit';
+    return pg_designer_page_opens($page_id, $user) ? pg_designer_page_access((int)$page_id, $user) : 'hidden';
+}
+
+/**
+ * Everything the given components hold, themselves included (pure).
+ *
+ * @param array $ids   id => true
+ * @param array $holds id => list of the ids placed in it
+ * @param array $seen  ids already known, left out of the walk
+ * @return array id => true, $seen included
+ */
+function pg_designer_components_within($ids, $holds, $seen = array())
+{
+    $queue = array_keys($ids);
+    while ($queue) {
+        $id = array_pop($queue);
+        if (isset($seen[$id])) continue;
+        $seen[$id] = true;
+        foreach (isset($holds[$id]) ? $holds[$id] : array() as $child) {
+            if (!isset($seen[$child])) $queue[] = $child;
+        }
+    }
+    return $seen;
+}
+
+/**
+ * The component ids a stored tree places (pure).
+ *
+ * @param string $json
+ * @return array id => true
+ */
+function pg_designer_components_named($json)
+{
+    // The whole digit run, so id 1 never matches a reference to 10.
+    if (!preg_match_all('/"sharedId":\s*"?(\d+)/', (string)$json, $m)) return array();
+    $ids = array();
+    foreach ($m[1] as $id) if ((int)$id > 0) $ids[(int)$id] = true;
+    return $ids;
+}
+
+/**
+ * Those of $ids this operator reads in the editor: the components on the
+ * pages it opens for them (pg_designer_pages_open()), at any depth, those a
+ * common region's tag draws there, and those opened to them
+ * (pg_shared_component_content_editable_ids()) with what they hold. Without
+ * them a page draws without its widgets. A component on no such page reads
+ * as one that does not exist. A designer reads every one.
+ *
+ * Reckoned once for all the ids asked: the pages' trees are read in slices,
+ * up to the slice that settles the last id.
+ *
+ * @param int[] $ids
+ * @param array $user validate_user() row
+ * @return int[] in the order asked
+ */
+function pg_designer_components_read($ids, $user)
+{
+    $asked = array();
+    foreach ((array)$ids as $id) if ((int)$id > 0) $asked[(int)$id] = (int)$id;
+    if (!$asked || pg_designer_is_full($user)) return array_values($asked);
+
+    $holds = array();
+    $rows  = db_items("SELECT id, tree_json FROM shared_components WHERE tree_json LIKE '%\"sharedId\"%'");
+    foreach ((is_array($rows) ? $rows : array()) as $row) {
+        $holds[(int)$row['id']] = array_keys(pg_designer_components_named($row['tree_json']));
+    }
+    unset($rows);
+
+    $read  = pg_designer_components_within(pg_shared_component_content_editable_ids($user), $holds);
+    $open  = pg_designer_pages_open($user);
+    $trees = array();
+    foreach (array_chunk(array_keys($open), 50) as $slice) {
+        if (!array_diff_key($asked, $read)) break;
+        $rows = db_items(
+            "SELECT page.page_id, " . pg_page_tree_sql_expr() . " AS tree_json
+             FROM page
+             INNER JOIN style ON page.page_style = style.style_id
+             WHERE page.page_id IN (" . implode(',', $slice) . ")");
+        foreach ((is_array($rows) ? $rows : array()) as $row) {
+            $read = pg_designer_components_within(pg_designer_components_named($row['tree_json']), $holds, $read);
+            // A page's common region node, read below with the regions' tags.
+            if (strpos((string)$row['tree_json'], '"regionName"') !== false) $trees[] = $row;
+        }
+    }
+    if (array_diff_key($asked, $read)) {
+        $drawn = db_values("SELECT id FROM shared_components WHERE category LIKE 'common\\_region:%'");
+        foreach (pg_shared_component_region_usage_read(is_array($drawn) ? $drawn : array(), $trees, 'db_items') as $sid => $places) {
+            foreach ($places as $place) {
+                if (!isset($open[(int)$place['page_id']])) continue;
+                $read = pg_designer_components_within(array((int)$sid => true), $holds, $read);
+                break;
+            }
+        }
+    }
+
+    return array_values(array_intersect_key($asked, $read));
+}
+
+/**
+ * A request's widget rows with those this operator does not read left out
+ * (pg_designer_components_read()): they draw as widgets that do not exist.
+ *
+ * @param array $lists lists of widget rows (`id`, …), one for each page asked
+ * @param array $user  validate_user() row
+ * @return array the same lists, by the same keys
+ */
+function pg_designer_widgets_read($lists, $user)
+{
+    if (pg_designer_is_full($user)) return $lists;
+    $ids = array();
+    foreach ($lists as $widgets) {
+        foreach ($widgets as $widget) if (isset($widget['id']) && is_scalar($widget['id'])) $ids[] = (int)$widget['id'];
+    }
+    $read = array_flip(pg_designer_components_read($ids, $user));
+    foreach ($lists as $key => $widgets) {
+        $lists[$key] = array_values(array_filter($widgets, function ($widget) use ($read) {
+            return isset($widget['id']) && is_scalar($widget['id']) && isset($read[(int)$widget['id']]);
+        }));
+    }
+    return $lists;
+}
+
+/**
+ * Whether a content role reads the fields of the form on this page: a form
+ * widget it reads is bound to it, or the page is open to it and holds the
+ * form itself. The same work is done for a form that is not there.
+ *
+ * @param int   $form_page_id
+ * @param array $user validate_user() row
+ * @return bool
+ */
+function pg_designer_form_read($form_page_id, $user)
+{
+    $form_page_id = (int)$form_page_id;
+    $rows  = db_items("SELECT id, system_region_config FROM shared_components WHERE system_region_config LIKE '%form_page_id%' OR system_region_config LIKE '%source_page%'");
+    $bound = array();
+    foreach ((is_array($rows) ? $rows : array()) as $row) {
+        $cfg = json_decode((string)$row['system_region_config'], true);
+        $bound[(int)$row['id']] = is_array($cfg) ? (int)pg_sw_form_widget_form_page_id($cfg) : 0;
+    }
+    foreach (pg_designer_components_read(array_keys($bound), $user) as $id) {
+        if ($form_page_id > 0 && $bound[$id] === $form_page_id) return true;
+    }
+    return $form_page_id > 0 && pg_designer_page_opens($form_page_id, $user) && _pg_cf_page_form_widgets($form_page_id) !== array();
+}
+
+/**
+ * A form's fields as a visitor of its page sees them (pure): the field's
+ * name, label and type, an information block's text and the choices typed on
+ * the field. A field for staff is left out, and so are a default value, the
+ * rules and the choices read from other records; the caller leaves out the
+ * hidden inputs (pg_cf_field_drawn_hidden()).
+ *
+ * `rss_field` and `collection_kind` are sent only where the canvas picks its
+ * own sample text by them (a title, a summary, a number).
+ *
+ * @param array $fields list_form_fields rows, `options` included
+ * @return array list
+ */
+function pg_designer_form_fields_seen($fields)
+{
+    $out = array();
+    foreach ($fields as $field) {
+        if (!empty($field['office_use_only'])) continue;
+        $kind = isset($field['collection_kind']) ? (string)$field['collection_kind'] : '';
+        $role = isset($field['rss_field']) ? (string)$field['rss_field'] : '';
+        $seen = array(
+            'id'              => $field['id'],
+            'name'            => (string)$field['name'],
+            'label'           => (string)$field['label'],
+            'type'            => (string)$field['type'],
+            'rss_field'       => in_array($role, array('title', 'description'), true) ? $role : '',
+            'collection_kind' => ($kind === 'number') ? $kind : '',
+        );
+        if ($seen['type'] === 'information') $seen['information'] = (string)$field['information'];
+        if (isset($field['options'])) $seen['options'] = in_array($kind, array('reference', 'product', 'page', 'rows'), true) ? array() : $field['options'];
+        $out[] = $seen;
+    }
+    return $out;
+}
+
+/**
  * Merge a restricted operator's submission into the stored tree.
  *
  * The submitted tree is NOT written. The stored tree is walked, and only

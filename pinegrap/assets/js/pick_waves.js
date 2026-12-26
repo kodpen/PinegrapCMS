@@ -130,6 +130,13 @@
         body.set('id', list.getAttribute('data-pg-pick-id'));
         body.set('key', row.getAttribute('data-pg-pick-key'));
         body.set('on', on ? '1' : '0');
+        // The lines this screen shows without a box: goods that came in since
+        // do not hold the wave.
+        body.set('none', Array.from(list.querySelectorAll('[data-pg-pick-row]')).filter(function (other) {
+            return !other.querySelector('[data-pg-pick-tick]');
+        }).map(function (other) {
+            return other.getAttribute('data-pg-pick-key');
+        }).join(','));
         tick.disabled = true;
 
         // Read as it leaves: the page's keeper (pg_token_retry.js) renews a

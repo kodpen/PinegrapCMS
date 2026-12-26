@@ -36,6 +36,8 @@ if (!defined('PG_ERP_ENTRY')) {
     exit;
 }
 
+require_once(PG_FUNCTIONS_DIR . '/includes/erp/on_behalf.php');
+
 /**
  * Whether the 4.93 table is there.
  *
@@ -257,6 +259,7 @@ function erp_invoice_recurring_rate_differs($line, $rates)
 /**
  * The rates of a line's product, as the invoice form fills them in when it
  * is picked (erp_product_line_rate()); a product keeps no second tax rate.
+ * A line paid on the customer's behalf carries no tax and follows no rate.
  *
  * @param array $line
  * @param int   $account_id
@@ -265,6 +268,10 @@ function erp_invoice_recurring_rate_differs($line, $rates)
  */
 function erp_invoice_recurring_product_rates($line, $account_id, $products)
 {
+    if (erp_on_behalf_marked($line)) {
+        return null;
+    }
+
     $product = $products[(int) ($line['product_id'] ?? 0)] ?? null;
 
     return is_array($product) ? array('tax_rate' => erp_product_line_rate($product, (int) $account_id)['rate']) : null;
@@ -773,7 +780,7 @@ function erp_invoice_recurrence_create_locked($invoice_id, $options, $user_id, $
     $lines = array();
     $rows = (array) db_items("SELECT * FROM erp_invoice_items WHERE invoice_id = '" . (int) $invoice['id'] . "' ORDER BY line_no ASC, id ASC");
     foreach ($rows as $row) {
-        $lines[] = array(
+        $lines[] = erp_price_fine_of($row, 'unit_price') + array(
             'product_id' => (int) $row['product_id'],
             'description' => (string) $row['description'],
             'quantity' => (float) $row['quantity'],
@@ -786,6 +793,7 @@ function erp_invoice_recurrence_create_locked($invoice_id, $options, $user_id, $
             'tax2_rate' => (float) ($row['tax2_rate'] ?? 0),
             'withholding_code' => (string) $row['withholding_code'],
             'withholding_rate' => (float) $row['withholding_rate'],
+            'on_behalf' => erp_on_behalf_marked($row) ? 1 : 0,
         );
     }
 
@@ -1121,7 +1129,9 @@ function erp_invoice_recurring_make($recurrence, $date)
         return array('success' => false, 'invoice_id' => 0, 'error' => lang('The recurrence\'s lines could not be read.'), 'log' => '', 'note' => '');
     }
 
-    $lines = (array) ($data['lines'] ?? array());
+    // The lines of the invoice that repeats: one without the on-behalf mark
+    // stays without it, whatever its product became since.
+    $lines = erp_on_behalf_as_stored((array) ($data['lines'] ?? array()));
     $ids = erp_invoice_recurring_product_ids($lines);
     $products = $ids ? erp_product_rate_rows($ids) : array();
     $unread = array();

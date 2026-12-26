@@ -21,7 +21,8 @@ if (!defined('PG_FUNCTIONS_DIR')) {
 }
 
 // The characters of JSON one tool answer may hold: ws_ai_tool_message() cuts
-// an answer at 12,000, wherever that falls, and what stood after it is lost.
+// an answer at 12,000 wherever that falls, where no shape cut it before
+// (ai_answer_shapes.php).
 define('WS_AI_ANSWER_MAX', 11500);
 
 // The largest PDF carried as a file part, and how many one request carries.
@@ -56,7 +57,9 @@ function ws_ai_file_read_as($name)
         return 'text';
     }
 
-    if (function_exists('pg_office_preview_kind') && (pg_office_preview_kind($name) !== '')) {
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/office.php');
+
+    if (pg_office_preview_kind($name) !== '') {
         return 'office';
     }
 
@@ -256,6 +259,8 @@ function ws_ai_file_office_text($read)
  */
 function ws_ai_file_office_read($path, $name)
 {
+    pg_office_load();
+
     if ((string) $path === '') {
         return array('ok' => false, 'error' => 'The file could not be read.');
     }
@@ -276,6 +281,8 @@ function ws_ai_file_office_read($path, $name)
  */
 function ws_ai_file_sheet_facts($path, $name, $read)
 {
+    pg_office_load();
+
     if (!ws_file_is_text($name) || !isset($read['csv']['delimiter'])) {
         return array();
     }
@@ -636,7 +643,8 @@ function ws_ai_file_tool_run($row, &$state, $asker, $args)
         // Handed back by a message_file change saved over the file.
         $path = ws_ai_file_path((int) $message['file_id']);
 
-        if (($path !== '') && function_exists('pg_office_version')) {
+        if ($path !== '') {
+            pg_office_load();
             $answer['version'] = pg_office_version($path);
         }
     } else {

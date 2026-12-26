@@ -126,7 +126,7 @@ foreach (array(
 	'CREATE TABLE ship_tos (id INTEGER, state, country)',
 	"INSERT INTO ship_tos VALUES (1, 'TX', 'US'), (2, '', 'DE')",
 	'CREATE TABLE order_items (id INTEGER, order_id INTEGER, ship_to_id INTEGER, product_id INTEGER, price INTEGER, quantity INTEGER, recurring_start_date, saved_for_later INTEGER DEFAULT 0,
-		tax INTEGER DEFAULT 0, tax_total INTEGER DEFAULT 0, tax_rate, tax_country)',
+		tax INTEGER DEFAULT 0, tax_total INTEGER DEFAULT 0, tax_rate, tax_country, tax_reason DEFAULT \'\')',
 	'CREATE TABLE form_data (order_item_id INTEGER, quantity_number INTEGER)',
 ) as $sql) {
 	$pdo->exec($sql);
@@ -170,14 +170,14 @@ $answer['pieces'] = $counted(function () use ($lines) {
 	return array_map(function ($id) use ($answered) { return pg_product_form_order_pieces($id, 'One Form per Quantity', 3, $answered); }, $lines);
 });
 
-$rows = function () use ($pdo) { return $pdo->query('SELECT id, tax, tax_total, tax_rate, tax_country FROM order_items ORDER BY id')->fetchAll(PDO::FETCH_NUM); };
+$rows = function () use ($pdo) { return $pdo->query('SELECT id, tax, tax_total, tax_rate, tax_country, tax_reason FROM order_items ORDER BY id')->fetchAll(PDO::FETCH_NUM); };
 $taxes = function () { update_order_item_taxes(); return null; };
 
 $answer['taxes'] = $counted($taxes) + array('rows' => $rows());
 $answer['taxes again'] = $counted($taxes) + array('rows' => $rows());
 
-// One line each differs: its quantity, the old unit tax, the rate, the country.
-foreach (array('quantity = quantity + 1', 'tax = 5', 'tax_rate = NULL', "tax_country = 'FR'", 'tax_country = NULL', 'tax_total = tax_total - 1') as $change) {
+// One line each differs: its quantity, the old unit tax, the rate, the country, the reason.
+foreach (array('quantity = quantity + 1', 'tax = 5', 'tax_rate = NULL', "tax_country = 'FR'", 'tax_country = NULL', "tax_reason = 'no_zone'", 'tax_reason = NULL', 'tax_total = tax_total - 1') as $change) {
 	$pdo->exec("UPDATE order_items SET $change WHERE id = 2");
 	$answer['changed'][$change] = $counted($taxes) + array('rows' => $rows());
 }

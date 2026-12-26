@@ -306,6 +306,11 @@ function test_page_delete_question_names_the_flows_that_mail_it()
 	pg_assert_same('', pg_explorer_page_mail_flows_text(array(), false), 'nothing to say');
 	pg_assert_contains('Shipped, Twice', pg_explorer_page_mail_flows_text(array('Shipped', 'Twice'), false));
 	pg_assert_false(strpos(pg_explorer_page_mail_flows_text(array('F1', 'F2', 'F3', 'F4', 'F5', 'F6', 'F7'), true), 'F6'), 'five names, the rest counted');
+	$bin = pg_explorer_page_mail_flows_text(array('F1', 'F2', 'F3', 'F4', 'F5', 'F6', 'F7'), 'bin');
+	pg_assert_contains('F1, F2, F3, F4, F5', $bin);
+	pg_assert_false(strpos($bin, 'F6'), 'the bin\'s question is cut alike');
+	pg_assert_true($bin !== pg_explorer_page_mail_flows_text(array('F1', 'F2', 'F3', 'F4', 'F5', 'F6', 'F7'), true), 'it speaks of the bin, not of a selection');
+	pg_assert_same(array('count' => 7, 'names' => array('F1', 'F2', 'F3', 'F4', 'F5')), pg_explorer_page_mail_flows_first(array('F1', 'F2', 'F3', 'F4', 'F5', 'F6', 'F7')));
 
 	$reader = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/explorer/handle_page_usage.php');
 	$reader = substr($reader, (int) strpos($reader, 'function pg_explorer_page_mail_flows('));

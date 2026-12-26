@@ -627,7 +627,7 @@ function ws_agent_after_send($viewer, $channel, $message_id, $body, $followed = 
         }
 
         // The hour holds only the wakes no person caused (agent_wait.php).
-        $brake = ws_agent_brake($answer ? 0 : ws_agent_chain_depth($chain), $person ? 0 : ws_agent_hour_count($value));
+        $brake = ws_agent_brake($answer ? 0 : ws_agent_chain_depth($chain), $person ? 0 : ws_agent_hour_count($value), ws_agent_hourly_max($row));
         $plan = ws_agent_wake_plan($person, $flow, $brake, !$person && !$flow && (ws_agent_wait_count($value, (int) $channel['id']) > 0));
 
         if (($plan === 'wait') || ($plan === 'join')) {
@@ -664,6 +664,13 @@ function ws_agent_after_send($viewer, $channel, $message_id, $body, $followed = 
             continue;
         }
 
+        // A model assistant that lacks its key or its application cannot
+        // answer: said now, where a request would wait a day to fail.
+        if (((string) $row['kind'] === 'model') && (ws_model_agent_lack($row) !== '')) {
+            ws_agent_unready_line($row, $channel, $by_app);
+            continue;
+        }
+
         list($pv_column, $pv_value) = pg_ai_prompt_version_insert();
 
         db("INSERT INTO ws_ai_requests (channel_id, message_id, requested_by, status, agent, mcp_task_note, created_at" . $pv_column . (($state !== '') ? ', ai_state' : '') . ")
@@ -688,6 +695,29 @@ function ws_agent_after_send($viewer, $channel, $message_id, $body, $followed = 
     }
 
     return $made;
+}
+
+/**
+ * The line under a message that asked a model assistant which is not set up:
+ * the setup card's words (assistant_setup.php). Between agents once an hour,
+ * as a braked wake's line.
+ *
+ * @param array $row     the assistant's raw row
+ * @param array $channel
+ * @param bool  $by_app  an application wrote the message
+ */
+function ws_agent_unready_line($row, $channel, $by_app)
+{
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assistant_setup.php');
+
+    $line = ws_setup_sentence($row);
+    $said = $by_app && ((int) db_value("SELECT COUNT(*) FROM ws_messages
+        WHERE channel_id = '" . (int) $channel['id'] . "' AND sender_kind = 'system' AND body = '" . e($line) . "'
+            AND created_at > '" . (time() - 3600) . "'") > 0);
+
+    if (ws_agent_brake_line_due($by_app, $said)) {
+        ws_message_system((int) $channel['id'], $line);
+    }
 }
 
 /**

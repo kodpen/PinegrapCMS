@@ -27,6 +27,8 @@ if (!defined('PG_ERP_ENTRY')) {
     exit;
 }
 
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/erp_settled.php');
+
 /**
  * Whether an order's payment has a receipt: money that stands on its invoice
  * or was recorded for the order, and did not all go back. A gift card's part
@@ -48,18 +50,15 @@ function erp_order_payment_has_receipt($order_id)
     $out = 0;
 
     if ($invoice_id > 0) {
-        $in = (int) db_value("SELECT COALESCE(SUM(s.amount_base), 0) FROM erp_settlements s
-            LEFT JOIN erp_account_transactions t ON s.account_txn_id = t.id
-            WHERE s.invoice_id = '" . $invoice_id . "' AND (t.id IS NULL OR t.doc_type NOT IN ('gift_card', 'remainder'))");
+        $in = (int) db_value("SELECT " . pg_erp_settled_sql("e.invoice_id = '" . $invoice_id . "'
+            AND NOT EXISTS (SELECT 1 FROM erp_account_transactions t WHERE t.id = e.account_txn_id AND t.doc_type IN ('gift_card', 'remainder'))", '', 'amount_base'));
     }
 
     foreach ((array) db_items("SELECT c.direction, c.amount_base FROM erp_cash_transactions c
         WHERE c.order_id = '" . $order_id . "'
           AND ((c.direction = 'in' AND c.doc_type = 'collection') OR (c.direction = 'out' AND c.doc_type = 'payment'))
           AND NOT EXISTS (SELECT 1 FROM erp_cash_transactions r WHERE r.doc_type = 'cancel' AND r.doc_id = c.id)
-          AND NOT EXISTS (SELECT 1 FROM erp_settlements s
-              INNER JOIN erp_account_transactions t ON s.account_txn_id = t.id
-              WHERE s.invoice_id = '" . $invoice_id . "' AND t.doc_type = 'collection' AND t.doc_id = c.id)") as $row) {
+          AND " . pg_erp_settled_sql("e.invoice_id = '" . $invoice_id . "' AND " . pg_erp_settled_receipt_sql('c.id')) . " = 0") as $row) {
         if ((string) $row['direction'] === 'in') {
             $in += (int) $row['amount_base'];
         } else {

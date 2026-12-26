@@ -16,13 +16,13 @@ module: membership_link, membership_activation
 ## How is a membership activated?
 - A membership is activated, and a contact's address changed by it, only through the address on file.
 - `pg_member_activate()` checks the form and hands over to `pg_membership_activation_request()` (`includes/fn/membership_activation.php`); `pg_member_activate_write()` holds the writes.
-- A link of the e-mail opens `confirm_membership.php`: a visit shows a button, only its POST acts. The password is chosen there, so the entrance screens and the membership widget draw no password boxes; those of a site's own layout are taken out (`pg_membership_activation_form_html()`).
+- A link of the e-mail opens `confirm_membership.php`: a visit shows a button, only its POST acts. The password is chosen there, so the entrance screens and the membership widget draw no password boxes; those of a site's own layout are taken out (`pg_link_request_form_html()`).
 - The e-mail carries a second link, "This was not me", which ends the request and writes the bell line `membership_refused`.
 - An address a sign-in provider vouched for counts as confirmed when it is the one on file.
 
 ## What does the entrance screen answer?
 - One sentence for every request: "If the details match, we have sent an e-mail." The work is done after the answer went out (`pg_membership_activation_send()`).
-- Errors that do not depend on the membership (an empty field, an address or username in use) are shown before it.
+- Errors that do not depend on the membership (an empty field, an address or username in use) are shown before it; while accounts are not disclosed an address in use ends with the sentence (`core/sign-up-by-link.md`).
 - Requests count per member number and per visitor address, by the sign-in throttle's limits in buckets of their own (`mact…` in `waf_rate`); at most five e-mails a day go to one contact (`mactmail`).
 
 ## Where is a request kept?

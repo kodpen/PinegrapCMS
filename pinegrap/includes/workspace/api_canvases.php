@@ -639,6 +639,7 @@ function ws_api_canvases_drawing_put($params)
     $part = ws_canvas_part_message($found['message'], 'drawing');
 
     if ($part !== null) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/api_canvas_starts.php');
         $words = ws_api_canvas_new_version($viewer, $part, $found['channel'], $params);
     } else {
         ws_api_canvas_part_check($params, lang('The canvas has a drawing now: read it again.'));

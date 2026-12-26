@@ -786,7 +786,7 @@ function erp_invoice_document_data($invoice_id, $source = null)
             // The unit as a person reads it ("kilogram" for KGM); a code the
             // list does not know is printed as it is.
             'unit_name' => function_exists('erp_waybill_unit_label') ? erp_waybill_unit_label((string) $row['unit_code']) : (string) $row['unit_code'],
-            'unit_price' => $money((int) $row['unit_price']),
+            'unit_price' => erp_price_out(erp_price_exact($row, 'unit_price'), $currency),
             'discount' => ($discount > 0) ? $money($discount) : '',
             'has_discount' => ($discount > 0),
             'base' => $money($base),
@@ -798,7 +798,21 @@ function erp_invoice_document_data($invoice_id, $source = null)
         );
     }
 
+    // The taxes by name, where the document keeps names: a row each, and the
+    // whole tax under them unless one name carries it all.
+    $tax_rows = array();
+
+    if (!is_array($source)) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/erp/document_taxes.php');
+
+        $tax_rows = erp_document_tax_rows($invoice);
+    }
+
     $totals = array(
+        'taxes' => array_map(function ($row) use ($money) {
+            return array('tax_label' => $row['label'], 'tax_amount' => $money($row['amount']));
+        }, (count($tax_rows) > 1) ? array_slice($tax_rows, 0, -1) : $tax_rows),
+        'has_one_tax' => (count($tax_rows) === 1),
         'subtotal' => $money((int) $invoice['subtotal']),
         'discount_total' => $money((int) $invoice['discount_total']),
         'shipping_total' => $money((int) $invoice['shipping_total']),

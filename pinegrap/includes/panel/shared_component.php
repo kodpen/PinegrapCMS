@@ -51,9 +51,9 @@ function pg_panel_shared_component($request, $action)
     // opened to content editors, saved by an operator it names, under the
     // page's merge (includes/designer_access.php checks both).
     $sub = isset($request['sub_action']) ? $request['sub_action'] : '';
-    $_sc_read_only = array('list', 'usage_all', 'prefetch', 'get',
-                           'list_custom_forms', 'list_form_item_view_pages', 'list_product_groups',
-                           'list_calendars', 'list_calendar_event_pages', 'list_regions');
+    $_sc_read_only = array('list', 'usage_all', 'prefetch',
+                           'list_custom_forms', 'list_form_item_view_pages',
+                           'list_calendar_event_pages', 'list_regions', 'list_form_fields');
     require_once(PG_FUNCTIONS_DIR . '/includes/designer_access.php');
     if (((int)$user['role'] > 1) && !in_array($sub, $_sc_read_only, true) && ($sub !== 'content_update')) {
         respond(array('status' => 'error', 'message' => lang('Permission denied.')));
@@ -82,6 +82,11 @@ function pg_panel_shared_component($request, $action)
                      FROM shared_components
                      ORDER BY name ASC"
             );
+            // For a content role: the components it reads.
+            if (is_array($rows) && !pg_designer_is_full($user)) {
+                $sc_read = array_flip(pg_designer_components_read(array_column($rows, 'id'), $user));
+                $rows    = array_values(array_filter($rows, function ($sc_row) use ($sc_read) { return isset($sc_read[(int)$sc_row['id']]); }));
+            }
             respond(array('status' => 'success', 'items' => _sc_content_flags($rows, $user)));
             break;
 
@@ -91,7 +96,19 @@ function pg_panel_shared_component($request, $action)
         // referencing style names. Used by the "Ortak" palette tab to show
         // a "N stilde" badge + pre-populate the delete confirmation.
         case 'usage_all':
-            respond(array('status' => 'success', 'usage' => pg_shared_component_usage(null)));
+            $sc_usage = pg_shared_component_usage(null);
+            // For a content role: the components it reads, and of the pages
+            // they are on those the editor opens for it.
+            if (!pg_designer_is_full($user)) {
+                $sc_open  = pg_designer_pages_open($user);
+                $sc_usage = array_intersect_key($sc_usage, array_flip(pg_designer_components_read(array_keys($sc_usage), $user)));
+                foreach ($sc_usage as $sc_key => $sc_places) {
+                    $sc_usage[$sc_key] = array_values(array_filter($sc_places, function ($sc_place) use ($sc_open) {
+                        return isset($sc_open[(int)$sc_place['page_id']]);
+                    }));
+                }
+            }
+            respond(array('status' => 'success', 'usage' => $sc_usage));
             break;
 
         // ── PREFETCH ─────────────────────────────────────────────────────
@@ -109,7 +126,8 @@ function pg_panel_shared_component($request, $action)
             if (empty($sc_ids)) {
                 respond(array('status' => 'success', 'items' => array()));
             }
-            $sc_ids_str = implode(',', $sc_ids);
+            $sc_ids = pg_designer_components_read($sc_ids, $user);
+            $sc_ids_str = $sc_ids ? implode(',', $sc_ids) : '0';
             $rows = db_items(
                 "SELECT id, name, tree_json, system_region_config
                      FROM shared_components
@@ -223,6 +241,10 @@ function pg_panel_shared_component($request, $action)
                     WHERE id = '$sc_id' LIMIT 1");
             pg_form_answers_keep_losses($sc_losses, $sc_keep);
             pg_audit_record('update', 'shared_components', $sc_id, $sc_before);
+            if ($sc_src_cfg !== false) {
+                // Site health reads the widgets' settings.
+                pg_system_status_forget();
+            }
             if (function_exists('pg_tr_owner_saved')) {
                 pg_tr_owner_saved('shared', $sc_id);
             }
@@ -356,6 +378,8 @@ function pg_panel_shared_component($request, $action)
                     SET system_region_config = $sc_cfg_val, updated_at = " . time() . "
                     WHERE id = '$sc_id' LIMIT 1");
             pg_audit_record('update', 'shared_components', $sc_id, $sc_before);
+            // Site health reads the widgets' settings.
+            pg_system_status_forget();
             respond(array('status' => 'success'));
             break;
 
@@ -489,6 +513,7 @@ function pg_panel_shared_component($request, $action)
                      WHERE " . pg_form_page_sql('page') . "
                      ORDER BY custom_form_pages.form_name ASC, page.page_name ASC"
             );
+            $sc_form_rows = pg_designer_page_rows_open($sc_form_rows, $user);
             // Whether this person may turn the form's "Use as a collection"
             // switch from a Form List View or Form Item View widget
             // (pg_coll_switch_allowed(), checked again by the save).
@@ -549,7 +574,7 @@ function pg_panel_shared_component($request, $action)
             foreach (pg_sw_widget_pages('form_item_view', function ($cfg) use ($sc_iv_form_id) {
                 return $sc_iv_form_id <= 0 || (int)(isset($cfg['custom_form_page_id']) ? $cfg['custom_form_page_id'] : 0) === $sc_iv_form_id;
             }) as $sc_iv_p) $sc_iv_merged[(int)$sc_iv_p['page_id']] = $sc_iv_p;
-            respond(array('status' => 'success', 'pages' => array_values($sc_iv_merged)));
+            respond(array('status' => 'success', 'pages' => pg_designer_page_rows_open($sc_iv_merged, $user)));
             break;
 
         // ── LIST REGIONS ────────────────────────────────────────────────
@@ -580,7 +605,7 @@ function pg_panel_shared_component($request, $action)
                 $sc_ce_merged[(int)$sc_ce_p['page_id']] = $sc_ce_p;
             }
             foreach (pg_sw_widget_pages('calendar_event_view') as $sc_ce_p) $sc_ce_merged[(int)$sc_ce_p['page_id']] = $sc_ce_p;
-            respond(array('status' => 'success', 'pages' => array_values($sc_ce_merged)));
+            respond(array('status' => 'success', 'pages' => pg_designer_page_rows_open($sc_ce_merged, $user)));
             break;
 
         // ── LIST PRODUCT GROUPS ─────────────────────────────────────────
@@ -914,6 +939,10 @@ function pg_panel_shared_component($request, $action)
             if ($sc_ff_pid <= 0) {
                 respond(array('status' => 'error', 'message' => lang('Pass the custom form\'s page ID as form_id or page_id.')));
             }
+            $sc_ff_full = pg_designer_is_full($user);
+            // For a content role a form it does not read has no fields. Not
+            // read as page 0: fields without a page are kept under it.
+            $sc_ff_none = !$sc_ff_full && !pg_designer_form_read($sc_ff_pid, $user);
             // rss_field names a field's role (title / description /
             // media / category), wysiwyg says whether a text area holds
             // markup, office_use_only keeps staff fields off a public
@@ -931,7 +960,7 @@ function pg_panel_shared_component($request, $action)
                      . (pg_schema_has('form_fields', 'rules') ? ", rules" : "")
                      . (pg_coll_ready() ? ", collection_kind, reference_page_id" : "") . "
                      FROM form_fields
-                     WHERE page_id = '$sc_ff_pid'
+                     WHERE page_id = '$sc_ff_pid'" . ($sc_ff_none ? " AND 1 = 0" : "") . "
                      ORDER BY sort_order ASC, id ASC"
             );
             // A pick list's, radio button's or check box's choices as
@@ -957,6 +986,10 @@ function pg_panel_shared_component($request, $action)
                 $sc_ff_row['options'] = isset($sc_ff_by_field[(int)$sc_ff_row['id']]) ? $sc_ff_by_field[(int)$sc_ff_row['id']] : array();
             }
             unset($sc_ff_row);
+            if (!$sc_ff_full) {
+                $sc_ff_rows = array_filter($sc_ff_rows, function ($sc_ff_row) use ($sc_ff_pid) { return !pg_cf_field_drawn_hidden($sc_ff_pid, $sc_ff_row); });
+                respond(array('status' => 'success', 'fields' => pg_designer_form_fields_seen($sc_ff_rows), 'search_columns' => array()));
+            }
             // The columns of the record a list's search can read beside them.
             require_once(PG_FUNCTIONS_DIR . '/includes/fn/widgets_list_search.php');
             respond(array(

@@ -44,6 +44,7 @@ function pg_privacy_export_sections()
         'two_step'           => lang('Two-step verification'),
         'identities'         => lang('Connected sign-in accounts'),
         'passkeys'           => lang('Passkeys'),
+        'email_confirmations' => lang('Sign-ups waiting for confirmation'),
         'push_subscriptions' => lang('Device notifications'),
         'site_push'          => lang('Site notifications'),
         'contact'            => lang('Contact'),
@@ -163,7 +164,8 @@ function pg_privacy_export_seed(array $input)
 
 /**
  * A Fediverse account address as comments.remote_actor holds it: an http or
- * https address without its fragment, at most 255 characters. Pure.
+ * https address without its fragment, at most 255 characters, its host
+ * lower-case as the stored rows have it. Pure.
  *
  * @param mixed $value
  * @return string '' when it is not one
@@ -181,7 +183,9 @@ function pg_privacy_normalize_actor($value)
         return '';
     }
 
-    return $value;
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/activitypub.php');
+
+    return pg_ap_address($value);
 }
 
 /**
@@ -1061,11 +1065,24 @@ function pg_privacy_export_collect(array $found, $operator_id = 0)
 
         if ($return_ids && pg_schema_has('order_return_items', 'return_id')) {
             $lines = array();
+            $parts = array();
+
+            // What came back of each set and what the person kept of it.
+            if (pg_schema_has('order_return_item_parts')) {
+                foreach ((array) db_items("SELECT order_return_item_parts.* FROM order_return_item_parts INNER JOIN order_return_items ON order_return_items.id = order_return_item_parts.return_item_id WHERE " . _pg_privacy_export_in('order_return_items.return_id', $return_ids) . " ORDER BY order_return_item_parts.id") as $row) {
+                    $parts[(int) $row['return_item_id']][] = $row;
+                }
+            }
 
             // Beside the numbers, what the person wrote on the pieces that
             // came back (includes/fn/return_pieces.php).
             foreach (pg_return_pieces_lines((array) db_items("SELECT * FROM order_return_items WHERE " . _pg_privacy_export_in('return_id', $return_ids) . " ORDER BY id")) as $row) {
                 $row['piece_answers'] = pg_return_pieces_told($row);
+
+                if (isset($parts[(int) $row['id']])) {
+                    $row['parts'] = $parts[(int) $row['id']];
+                }
+
                 unset($row['forms'], $row['texts'], $row['pieces_held']);
                 $lines[(int) $row['return_id']][] = $row;
             }
@@ -1078,6 +1095,12 @@ function pg_privacy_export_collect(array $found, $operator_id = 0)
 
     if (pg_schema_has('order_refunds', 'order_id')) {
         $sections['refunds'] = _pg_privacy_export_select("SELECT * FROM order_refunds WHERE " . _pg_privacy_export_in('order_id', $order_ids) . " ORDER BY id", $order_ids);
+    }
+
+    // The refunds asked of the payment services, without the staff and the
+    // refund's own name at the service.
+    if (pg_schema_has('order_refund_attempts', 'order_id')) {
+        $sections['refund_attempts'] = _pg_privacy_export_select("SELECT id, order_id, return_id, order_refund_id, created_at, settled_at, amount, payment_service, status, reference, message, source, details FROM order_refund_attempts WHERE " . _pg_privacy_export_in('order_id', $order_ids) . " ORDER BY id", $order_ids);
     }
 
     // The proofs of the orders' lines, without the staff who sent or approved
@@ -1307,6 +1330,16 @@ function pg_privacy_export_collect(array $found, $operator_id = 0)
         );
     }
 
+    // A sign-up that waits for the link of its e-mail, without the links.
+    if (pg_schema_has('email_confirmations')) {
+        $waiting_where = _pg_privacy_export_any(array(
+            _pg_privacy_export_in('user_id', $user_ids),
+            pg_privacy_address_where('email_confirmations', 'email', $emails, $meant),
+        ));
+
+        $sections['email_confirmations'] = _pg_privacy_export_select("SELECT id, kind, user_id, email, data, created_at, expires_at FROM email_confirmations WHERE " . $waiting_where . " ORDER BY id", ($waiting_where !== '') ? array(1) : array());
+    }
+
     $watch_where = _pg_privacy_export_any(array(
         _pg_privacy_export_in('user_id', $user_ids),
         pg_privacy_address_where('watchers', 'email_address', $emails, $meant),
@@ -1513,10 +1546,11 @@ function pg_privacy_export_collect(array $found, $operator_id = 0)
     // Consents: by token, user or contact; the token itself is a pseudonym
     // of the address and says nothing to the person.
     if (pg_consent_log_ready()) {
-        $tokens = array_values(array_filter(array_map('pg_privacy_person_token', $emails), 'strlen'));
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/person_marks.php');
+        $tokens = pg_person_marks($emails);
 
         $consent_where = _pg_privacy_export_any(array(
-            pg_privacy_address_where('consent_log', 'person_token', $tokens, is_array($meant) ? array('own' => array_values(array_filter(array_map('pg_privacy_person_token', $meant['own']), 'strlen'))) + $meant : null),
+            pg_privacy_address_where('consent_log', 'person_token', $tokens, is_array($meant) ? array('own' => pg_person_marks($meant['own'])) + $meant : null),
             _pg_privacy_export_in('user_id', $user_ids),
             _pg_privacy_export_in('contact_id', $contact_ids),
         ));

@@ -165,6 +165,11 @@ if (!$_POST) {
     // the invoices some of it still stands on after a return.
     $output_held = erp_over_allocated_account_html(erp_over_allocated_account($account_id));
 
+    // Deposits to be given back, a line of their own each currency.
+    foreach (array('sales', 'purchase') as $deposit_direction) {
+        $output_held .= erp_held_deposit_html(erp_held_deposit_rows(array($account_id), $deposit_direction), $deposit_direction);
+    }
+
     // The refunds whose money still pays one of its invoices.
     require_once(PG_FUNCTIONS_DIR . '/includes/erp/refund_elsewhere.php');
     $may_free = !$readonly && erp_can_record_receipt();
@@ -180,9 +185,18 @@ if (!$_POST) {
         $output_credit = '<div class="small mt-3 ' . ($credit_state['over'] ? 'fg-danger fw-bold' : 'fg-secondary') . '">'
             . '<i class="bi bi-speedometer2 me-1" aria-hidden="true"></i>'
             . h($credit_state['over']
-                ? lang(array('string' => 'Credit limit {var:1}, over by {var:2}', 'vars' => array(erp_money_out($credit_state['limit']), erp_money_out($credit_state['balance'] - $credit_state['limit']))))
+                ? lang(array('string' => 'Credit limit {var:1}, over by {var:2}', 'vars' => array(erp_money_out($credit_state['limit']), erp_money_out($credit_state['owed'] - $credit_state['limit']))))
                 : lang(array('string' => 'Credit limit {var:1}, {var:2} left', 'vars' => array(erp_money_out($credit_state['limit']), erp_money_out($credit_state['available'])))))
             . '</div>';
+
+        // The balance above has the deposit taken off, so it is not the debt
+        // the limit weighs: both are said side by side.
+        if ($credit_state['deposit'] > 0) {
+            $output_credit .= '<dl class="pg-kv mt-3 mb-0" id="erp_account_credit_weighed">
+                            <dt>' . lang('Owed, as the limit counts it') . '</dt><dd>' . h(erp_money_out($credit_state['owed'])) . '</dd>
+                            <dt>' . lang('Deposit held') . '</dt><dd>' . h(erp_money_out($credit_state['deposit'])) . '</dd>
+                        </dl>';
+        }
     }
 
     // What the account has run up in late payment fees this year, with the
@@ -201,10 +215,20 @@ if (!$_POST) {
     // order because each line's balance is the one before it plus this line.
     // Sorting it by any other column turns that column of figures into
     // nonsense, so the ordering is not the reader's to change.
-    $statement = erp_account_statement($account_id);
+    $statement = erp_held_deposit_statement(erp_account_statement($account_id), $account_id);
     $output_statement_rows = '';
 
     foreach ($statement['rows'] as $row) {
+        // The total owed, between the payments and the deposits.
+        if (!empty($row['heading'])) {
+            $output_statement_rows .= '
+            <tr class="fw-bold" data-pg-sort-fixed>
+                <td class="align-middle" colspan="4">' . h($row['description']) . '</td>
+                <td class="align-middle text-end">' . h(erp_money_out((int) $row['running_balance'])) . '</td>
+            </tr>';
+            continue;
+        }
+
         $is_debit = ($row['direction'] === 'debit');
 
         // The statement runs in the base currency; a movement made in another
@@ -391,6 +415,19 @@ if (!$_POST) {
                 <h2 class="card-header bg-reset border-0 pg-title-section">
                     ' . lang('Statement') . '
                 </h2>
+                <form method="get" action="get_erp_statement_pdf.php" target="_blank" class="pg-report-tools disable_shortcut erp-paper-off px-6" id="erp_statement_pdf">
+                    <input type="hidden" name="id" value="' . $account_id . '" />
+                    <span class="pg-report-field">
+                        <label class="pg-report-label" for="statement_from">' . lang('Start') . '</label>
+                        <input type="date" data-pg-date class="form-control" id="statement_from" name="from" value="" aria-describedby="statement_period_note" />
+                    </span>
+                    <span class="pg-report-field">
+                        <label class="pg-report-label" for="statement_to">' . lang('End') . '</label>
+                        <input type="date" data-pg-date class="form-control" id="statement_to" name="to" value="" aria-describedby="statement_period_note" />
+                    </span>
+                    <button type="submit" class="pg-button pg-button-quiet"><i class="bi bi-file-earmark-pdf" aria-hidden="true"></i>' . lang('PDF') . '</button>
+                    <span class="pg-report-label text-wrap" id="statement_period_note">' . lang('Leave the dates empty for every movement.') . '</span>
+                </form>
                 <div class="card-body p-0 position-relative table-responsive">
                     <table class="table table-hover align-middle mb-0" data-pg-sort>
                         <thead>
@@ -415,6 +452,7 @@ if (!$_POST) {
         </div>
     </div>
 </main>' .
+    get_date_picker_format() . pg_fields_script() .
     output_footer();
 
     $liveform->remove_form();

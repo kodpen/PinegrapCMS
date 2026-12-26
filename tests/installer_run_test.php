@@ -18,6 +18,7 @@ if (!defined('PG_TEST_RUNNER')) {
 }
 
 require_once PG_FUNCTIONS_DIR . '/includes/install/run.php';
+require_once PG_FUNCTIONS_DIR . '/includes/install/states.php';
 
 function test_installer_run_area()
 {
@@ -54,6 +55,41 @@ function test_installer_run_result_and_fault()
 	$fault = pg_install_ui_fault('Stopped <at> 2026.1.0', '<div>message</div>', '<button>Try again</button>');
 	pg_assert_contains('<b>Stopped &lt;at&gt; 2026.1.0</b><div>message</div>', $fault, 'the title escaped, the message under it');
 	pg_assert_contains('<div class="pg-install-result-actions"><button>Try again</button></div>', $fault, 'Try again under it');
+}
+
+function test_installer_result_with_steps_left_undone()
+{
+	$result = pg_install_ui_result('Done', '1 s', '', '<button>Set up</button>', array(), '', array('the table <x> is missing', 'second'));
+
+	pg_assert_contains('id="pg_install_undone"', $result, 'the page tells by the id that the run is not complete');
+	pg_assert_contains('<li>the table &lt;x&gt; is missing</li><li>second</li>', $result, 'each step says what it lacks, escaped');
+	pg_assert_contains(h(lang('The update is not finished')), $result, 'the title');
+	pg_assert_true(strpos($result, '>Done<') === false, 'nothing reads complete');
+	pg_assert_true(strpos($result, 'bi-check-lg') === false, 'no green mark');
+	pg_assert_contains('<button>Set up</button>', $result, 'the way on stays');
+	pg_assert_contains('pg-install-result', $result, 'it is a result, not a stop');
+
+	pg_assert_same('Complete', pg_install_end_title('Complete', array()));
+	pg_assert_same(lang('The update is not finished'), pg_install_end_title('Complete', array('x')));
+
+	$upgrade = pg_install_ui_upgrade_done(array('x'));
+	pg_assert_contains('id="pg_install_undone"', $upgrade, 'the upgrade screen too');
+	pg_assert_true(strpos($upgrade, lang('The upgrade is complete')) === false);
+	pg_assert_contains('{from}', pg_install_ui_upgrade_done(), 'complete as before');
+
+	$page = pg_install_ui_upgraded('1', '2', array('x'));
+	pg_assert_contains('id="pg_install_undone"', $page);
+	pg_assert_true(strpos($page, lang('The upgrade is complete')) === false);
+}
+
+function test_restore_says_emoji_may_be_lost_for_old_backups_only()
+{
+	require_once PG_FUNCTIONS_DIR . '/includes/fn/backup_restore.php';
+
+	pg_assert_true(pg_restore_may_lack_emoji('2026.4.10'));
+	pg_assert_true(pg_restore_may_lack_emoji('2021.3'));
+	pg_assert_false(pg_restore_may_lack_emoji('2026.11.0'));
+	pg_assert_false(pg_restore_may_lack_emoji(null), 'a version that could not be read says nothing');
 }
 
 function test_installer_backup_line()
