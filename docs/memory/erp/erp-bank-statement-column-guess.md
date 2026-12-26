@@ -4,7 +4,7 @@ description: How the column screen of an ERP bank statement comes with its colum
 ---
 
 ## Who chooses the columns of a bank statement? (PR #21223)
-- The person, on "Which column is which" (`erp_bank_statement.php`). The screen opens with the choices made; nothing is stored or booked before "Take the lines in". Before, every new bank account started with empty selects.
+- The person, on "Which column is which" (`erp_bank_statement.php`). The screen opens with the choices made; nothing is stored or booked before "Take the lines in".
 - The columns the bank account's last statement was taken in with come first (`erp_bank_screen_mapping()`), as long as they read a line of this file. Otherwise `erp_bank_guess()` guesses, and each guessed choice carries the "Guessed" pill until it is changed.
 - The guess lives in `includes/erp/bank_guess.php`, loaded by the screen alone, never by the ERP's `bootstrap.php`. It only reads; `tests/erp_bank_guess_test.php` holds the made-up statements.
 
@@ -31,6 +31,7 @@ description: How the column screen of an ERP bank statement comes with its colum
 
 ## What does the preview show?
 - Under the choices, the first six lines as they would be taken in and how many of the whole file are read and left out. A changed choice posts `erp_action=preview`, which writes nothing; the build and the preview share `erp_bank_line_read()`.
+- "Lines" in the Statement card leaves the heading row out, and follows "The first line is the column names" as it is ticked (#21505).
 - 3,000 lines of eight columns: guess 90 to 120 ms, check 120 to 165 ms (PHP 8.6, 2026-12-26).
 
 Related: docs/memory/erp/erp-bank-statements.md, docs/memory/erp/erp-bank-statement-lines.md
