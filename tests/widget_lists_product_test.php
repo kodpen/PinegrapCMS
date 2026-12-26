@@ -475,5 +475,10 @@ function test_widget_lists_unlink()
 	foreach (array('<a href="/x">^^u^^</a>', '<a href="/x" data-href="^^u^^">N</a>', '<abbr title="^^u^^">N</abbr>', '<p>none</p>') as $html) {
 		pg_assert_same($html, pg_sw_lists_unlink($html, $t), 'left as it is');
 	}
+	// A tag that is no whole link loses the address alone.
+	pg_assert_same('<p><a class="a" title="N">N</p>', pg_sw_lists_unlink('<p><a class="a" href="^^u^^#x" title="N">N</p>', $t), 'an <a> never closed');
+	pg_assert_same('<area alt="N"><a class="b">open <a>N</a>', pg_sw_lists_unlink('<area href=^^u^^ alt="N"><a class="b">open <a href=\'^^u^^\'>N</a>', $t));
+	pg_assert_same('<span class="list-group-item py-3">N</span>', pg_sw_lists_unlink('<a class="list-group-item list-group-item-action py-3" href="^^u^^">N</a>', $t), 'a row that no longer lights up');
+	pg_assert_same('<span class="">N</span>', pg_sw_lists_unlink('<a class="stretched-link" href="^^u^^">N</a>', $t), 'nothing lies over the card');
 	pg_assert_same('<a href="/x">1</a><span>2</span><a href="/y">3</a>', pg_sw_lists_unlink('<a href="/x">1</a><a href="^^u^^">2</a><a href="/y">3</a>', $t));
 }

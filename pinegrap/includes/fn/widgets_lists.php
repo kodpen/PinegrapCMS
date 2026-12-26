@@ -792,20 +792,32 @@ function pg_sw_lists_guard_addresses($html, $map)
 // $html (a list row's template) with every link to $token as plain text:
 // the <a> becomes a <span> with its classes and its content, without the
 // attributes that belong to a link. A link drawn as a button keeps its look,
-// switched off. For a row whose record has no page open to the visitor; any
-// other link of the row, and the same token elsewhere, stay.
+// switched off. A tag that holds the address and is no whole link (an <a>
+// a design of the site's own never closed, an <area>) loses its href alone:
+// an empty one would open the page again. For a row whose record has no page
+// open to the visitor; any other link of the row, and the same token
+// elsewhere, stay.
 function pg_sw_lists_unlink($html, $token)
 {
     if (strpos($html, $token) === false) return $html;
     $attrs = '(?:[^<>"\']|"[^"]*"|\'[^\']*\')*';
-    $out = preg_replace_callback('/<a\b(' . $attrs . ')>(.*?)<\/a\s*>/is', function ($m) use ($token) {
-        if (!preg_match('/\shref\s*=\s*(?:"[^"]*' . preg_quote($token, '/') . '|\'[^\']*' . preg_quote($token, '/') . '|' . preg_quote($token, '/') . ')/i', $m[1])) return $m[0];
+    $quoted = preg_quote($token, '/');
+    $href  = '/\shref\s*=\s*(?:"[^"]*' . $quoted . '[^"]*"|\'[^\']*' . $quoted . '[^\']*\'|' . $quoted . '[^\s"\'>]*)/i';
+    $out = preg_replace_callback('/<a\b(' . $attrs . ')>(.*?)<\/a\s*>/is', function ($m) use ($href) {
+        if (!preg_match($href, $m[1])) return $m[0];
         $button = preg_match('/\sclass\s*=\s*["\'](?:[^"\']*\s)?btn(?=[\s"\'])/i', $m[1]) === 1;
         $left = (string)preg_replace('/\s(?:href|target|rel|download|hreflang|ping|type|role|data-pg-bind)(?:\s*=\s*(?:"[^"]*"|\'[^\']*\'|[^\s"\'>]+))?(?=\s|\/|$)/i', '', $m[1]);
+        // What Bootstrap lights up under the pointer, or stretches over a card.
+        $left = (string)preg_replace('/(\sclass\s*=\s*["\'](?:[^"\']*\s)?)(?:list-group-item-action|stretched-link)(?=[\s"\'])\s*/i', '$1', $left);
         if ($button) $left = preg_replace('/(\sclass\s*=\s*["\'])/i', '$1disabled ', $left, 1) . ' aria-disabled="true"';
         return '<span' . rtrim($left, " /\n\t") . '>' . $m[2] . '</span>';
     }, $html);
-    return ($out === null) ? $html : $out;
+    if ($out === null) return $html;
+    if (strpos($out, $token) === false) return $out;
+    $rest = preg_replace_callback('/<[a-z]' . $attrs . '>/i', function ($m) use ($href) {
+        return (string)preg_replace($href, '', $m[0]);
+    }, $out);
+    return ($rest === null) ? $out : $rest;
 }
 
 // $html (a list row's template) with $token written as $drawn where it
@@ -910,8 +922,8 @@ function pg_sw_lists_expand($html, $nonce, $scope, $published, &$cut)
                 $template = ($drawn === '') ? $t['html'] : pg_sw_lists_draw_values($t['html'], '^^__attr_value^^', '^^attr_value_drawn^^');
                 if ($drawn !== '') $map['^^attr_value_drawn^^'] = $drawn;
                 // A row whose record has no page open to the visitor names the
-                // address that is not to be a link.
-                if (isset($row['unlinked'])) $template = pg_sw_lists_unlink($template, '^^' . $row['unlinked'] . '^^');
+                // address (or addresses) that are not to be a link.
+                foreach (isset($row['unlinked']) ? (array)$row['unlinked'] : array() as $name) $template = pg_sw_lists_unlink($template, '^^' . $name . '^^');
                 unset($row['unlinked']);
                 foreach (pg_sw_escape_token_values($row) + pg_sw_finish_position_values($i, $count) as $name => $value) {
                     $map['^^' . $name . '^^'] = (string)$value;

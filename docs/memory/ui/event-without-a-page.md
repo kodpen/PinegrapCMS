@@ -1,5 +1,5 @@
 ---
-name: calendar-event-without-a-page
+name: event-without-a-page
 description: A calendar on the site with no page for a single event: the event's name is text on every calendar, and Edit Calendar Event says how to give it a page and that nobody can reserve until then (#21529)
 module: calendar_pages, widgets_lists_calendar
 ---

@@ -24,7 +24,7 @@ module: widgets_lists_calendar
 - weekdays: `__weekday_name`, `__weekday_short` (the dictionary's short names, `lang('Mon')`); the widget's `week_start` orders them.
 - weeks: `__week_key`, `__week_number` (ISO week of the week's Monday).
 - days: `__day_key`, `__day_number`, `__day_date` (widget date format), `__day_weekday`, `__day_is_today`, `__day_is_outside` (a day of the neighbouring month padding a monthly grid; a weekly grid has none), `__day_event_count`, `__day_weekday_short`, `__day_long_date`, `__day_url`, `__day_is_picked` (Day with times alone). A padding day holds no events.
-- events: the event loop's own tokens (`_pg_sw_calendar_event_values()`), an event without a page as text, not a link ([[calendar-event-without-a-page]]); `tests/widget_lists_calendar_test.php` keeps the lists equal. No edit pencil.
+- events: the event loop's own tokens (`_pg_sw_calendar_event_values()`), an event without a page as text, not a link ([[event-without-a-page]]); `tests/widget_lists_calendar_test.php` keeps the lists equal. No edit pencil.
 - Today, padding days and empty days are styled by conditions on these tokens (a sibling with `show_if`), never a class; `class` cannot take a value ([[widget-attr-bindings]]).
 
 ## What does the editor offer?
