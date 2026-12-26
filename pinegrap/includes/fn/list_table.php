@@ -55,7 +55,7 @@ function pg_list_table_definitions()
         'view_submitted_forms' => array('file' => 'includes/fn/submitted_form_list.php', 'source' => 'pg_submitted_form_list_source'),
         'view_products' => array('file' => 'includes/fn/product_list.php', 'source' => 'pg_product_list_source'),
         'duplicate_products' => array('file' => 'includes/fn/duplicate_product_list.php', 'source' => 'pg_duplicate_product_list_source'),
-        'view_orders' => array('file' => 'includes/fn/order_page_list.php', 'source' => 'pg_order_page_list_source'),
+        'view_orders' => array('file' => 'includes/fn/order_list_figures.php', 'source' => 'pg_order_list_paged_source'),
         'view_orders_for_contact' => array('file' => 'includes/fn/contact_order_list.php', 'source' => 'pg_contact_order_list_source'),
         'view_gift_cards' => array('file' => 'includes/fn/gift_card_list.php', 'source' => 'pg_gift_card_list_source'),
         'view_key_codes' => array('file' => 'includes/fn/key_code_list.php', 'source' => 'pg_key_code_list_source'),
@@ -321,6 +321,11 @@ function pg_list_table_sort_columns(array $columns)
  *                    pg_list_table_page()'s answer; it then reads every
  *                    batch, and an export hands it the picked rows as the
  *                    source's 'selection'),
+ *                    'next_where' (callable: the condition as it stands,
+ *                    a selection's included => the same condition written
+ *                    for reading on from a cursor, where only a batch is
+ *                    read; not asked for the first batch, which counts,
+ *                    nor for a search),
  *                    'params_out' (the list parameters the browser sends
  *                    back with every rows request), 'edit' (quick edit:
  *                    array('url' => the screen pg_list_edit_request()
@@ -375,6 +380,7 @@ function pg_list_table_source(array $spec)
         'lazy' => (isset($spec['lazy']) && is_callable($spec['lazy'])) ? $spec['lazy'] : null,
         'all' => !empty($spec['all']),
         'page' => (isset($spec['page']) && is_callable($spec['page'])) ? $spec['page'] : null,
+        'next_where' => (isset($spec['next_where']) && is_callable($spec['next_where'])) ? $spec['next_where'] : null,
         // The line shown with no row, as HTML; '' for "No records found.".
         'empty' => (string) ($spec['empty'] ?? ''),
         'params_out' => isset($spec['params_out']) && is_array($spec['params_out']) ? $spec['params_out'] : array(),
@@ -968,6 +974,10 @@ function pg_list_table_page(array $source, array $terms, $cursor = null, $batch 
 
         list($total, $newest) = $count;
     } else {
+        if (($source['next_where'] ?? null) && ($search['sql'] === '')) {
+            $where = call_user_func($source['next_where'], $where);
+        }
+
         $keyset = pg_list_table_keyset_where($source, $after);
         $where .= ' AND ' . $keyset['sql'];
         $params = array_merge($params, $keyset['params']);
@@ -1620,7 +1630,9 @@ function pg_list_table_html(array $source, array $page, $label, $actions = '')
         . ' data-pg-list-params="' . h((string) json_encode((object) $source['params_out'], $json)) . '"'
         . ' data-pg-list-sort="' . h(pg_list_sort_value($source['levels'])) . '"'
         . ' data-pg-list-next="' . h((string) $page['next']) . '"'
-        . ' data-pg-list-total="' . (int) $page['total'] . '"'
+        // Empty while the rows are not counted: the screen says it later
+        // ('pg-list-table:counted' of assets/js/pg_list_table.js).
+        . ' data-pg-list-total="' . (($page['total'] === null) ? '' : (int) $page['total']) . '"'
         // The server's clock, so a whole-list selection's moment is read on it.
         . ' data-pg-list-now="' . (int) ($page['counted'] ?? time()) . '"'
         . (!empty($page['newest']) ? ' data-pg-list-newest="' . (int) $page['newest'] . '"' : '')
