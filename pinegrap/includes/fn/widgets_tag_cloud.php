@@ -273,7 +273,7 @@ function pg_tcw_merge_keywords(array $counts, array $lists, $limit = 25)
 function pg_tcw_widget_search_page($name)
 {
     $name = trim((string)$name);
-    if ($name === '' || !function_exists('pg_sw_widget_page_index')) return null;
+    if ($name === '') return null;
     $page = db_item("SELECT page_id, page_name FROM page WHERE page_name = '" . e($name) . "'"
         . pg_tcw_on_site_page_sql(pg_page_off_site_folder_ids()) . " LIMIT 1");
     if (!is_array($page)) return null;

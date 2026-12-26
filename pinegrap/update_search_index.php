@@ -1766,7 +1766,12 @@ $files = (($search_index_state['stage'] !== 'files') || $search_index_stopped ||
     ORDER BY files.id ASC");
 
 // The files the folder view pages list, whoever may open them.
-$listed_file_names = $files ? pg_fv_listed_file_names() : array();
+$listed_file_names = array();
+
+if ($files) {
+    pg_widget_load('folder_view');
+    $listed_file_names = pg_fv_listed_file_names();
+}
 
 // A delta run reads the documents moved or changed since their row; each has
 // a row, so its links are not asked again.
