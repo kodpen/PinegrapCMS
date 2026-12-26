@@ -7828,8 +7828,9 @@ function ws_api_person_brief_ref($person)
 function ws_api_change_field_present($type, $name, $field, $action, $item, $record_id = 0)
 {
     // Only an update of a field with a column, or a deletion, has a value
-    // the record held; a deletion has nothing it would get.
-    $from = ((($action === 'update') && ($field[3] !== '')) || ($action === 'delete'));
+    // the record held; a deletion has nothing it would get. A step on a
+    // record its chain has yet to make knows no old value.
+    $from = ((($action === 'update') && ($field[3] !== '') && isset($item['from'])) || ($action === 'delete'));
 
     return array(
         'name'       => $name,

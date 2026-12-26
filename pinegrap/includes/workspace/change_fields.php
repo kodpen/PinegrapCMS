@@ -369,7 +369,7 @@ function ws_change_card_told($type, $action, $list, $record_id = 0)
         $row = array('field' => ws_change_field_called($type, $name), 'label' => (string) $field[2]);
 
         // A step on a record its chain has yet to make knows no old value.
-        if (($action === 'update') && ($field[3] !== '') && (($item['from'] ?? null) !== null)) {
+        if (($action === 'update') && ($field[3] !== '') && isset($item['from'])) {
             $row['from'] = ws_change_show($type, $name, $item['from'] ?? '', WS_CHANGE_TOLD_VALUE, (int) $record_id);
         }
 

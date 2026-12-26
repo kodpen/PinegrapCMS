@@ -214,7 +214,11 @@ $made = array(
 	array("type" => "product", "action" => "create", "fields" => array("product_name" => "Shirt", "order" => 7)),
 	array("type" => "product", "action" => "update", "id" => "step:1", "fields" => array("full_description" => "Text")),
 );
-return array($tool($named)[0], $GLOBALS["asked"], $tool($made)[0]);');
+take("api_resources", array("ws_api_change_field_present"));
+$price = array("money", 0, "Unit Price", "price");
+return array($tool($named)[0], $GLOBALS["asked"], $tool($made)[0],
+	ws_api_change_field_present("product", "price", $price, "update", array("name" => "price", "from" => null, "to" => 5))["from_shown"],
+	ws_api_change_field_present("product", "price", $price, "update", array("name" => "price", "from" => 0, "to" => 5))["from_shown"]);');
 
 	if ($ran === null) {
 		return;
@@ -227,6 +231,10 @@ return array($tool($named)[0], $GLOBALS["asked"], $tool($made)[0]);');
 	pg_assert_contains('name each field by its label', $ran['out'][0]['words'] ?? '');
 	pg_assert_same(array('title', 'short_description'), $ran['out'][1], 'the checks of a step ask by the key, as those of a single change');
 	pg_assert_same(array(array('field' => 'full_description', 'label' => 'Full Description', 'to' => 'Text')), $ran['out'][2]['card'][1]['fields'] ?? null, 'a record not made yet has no old value');
+	pg_assert_same(array(null, '0'), array_slice($ran['out'], 3), 'nor has it over the API, where it read as nought');
+	require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bootstrap.php');
+	require_once(__DIR__ . '/helpers/source_reader.php');
+	pg_assert_contains("isset(\$item['from'])) || (\$action === 'delete') ? ws_change_show(", pg_test_function_source('ws_changes_map'), 'nor on its card');
 }
 
 // A card told in a later turn, or read back: a step of a chain is a row like
@@ -235,6 +243,8 @@ function test_workspace_change_chain_field_names_a_card_told_later()
 {
 	$ran = pg_test_chain_names('
 function ws_talk_cut($text, $most, $flat = false) { return $text; }
+// No field of the scene is an amount.
+function ws_ai_money_card($type, $fields) { return $fields; }
 take("ai_cards", array("ws_ai_card_view", "ws_ai_card_change_whole"));
 take("assistant_talk_told", array("ws_talk_card"));
 define("WS_AI_CARD_TEXT_MAX", 20000);

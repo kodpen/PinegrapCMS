@@ -5342,7 +5342,8 @@ function ws_changes_map($viewer, $ids, $by = 'message_id')
             $entry = array(
                 'name'  => $name,
                 'label' => $field[2],
-                'from'  => (($action === 'update') && ($field[3] !== '')) || ($action === 'delete') ? ws_change_show($type, $name, $item['from'] ?? '', 300, (int) $row['record_id']) : '',
+                // A step on a record its chain has yet to make knows no old value.
+                'from'  => (($action === 'update') && ($field[3] !== '') && isset($item['from'])) || ($action === 'delete') ? ws_change_show($type, $name, $item['from'] ?? '', 300, (int) $row['record_id']) : '',
                 'to'    => ($action === 'delete') ? '' : ws_change_item_show($type, $item, 300, (int) $row['record_id']),
                 'html'  => '',
             );
