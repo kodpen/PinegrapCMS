@@ -28,7 +28,7 @@ description: Tables and columns 2026.11.0 adds in one PR (#21213) before the job
 | table `order_return_item_parts`; its `kept_amount`; `order_item_components.unit_price` | polls 552; 553 | the return of a set by its parts |
 
 ## What does a job do when it lands?
-- It drops its own step, its `baseline.sql` lines and its entry in `install/index.php`, all here already, and takes its row out of this table and of `left-out-install-notes.md`.
+- It drops its own step, its `baseline.sql` lines and its entry in `install/index.php`, all here already, and takes its row out of this table. Its note stays in `left-out-install-notes.md` for the last step before the version is cut.
 - A new table's place in the erasure, the export and the retention comes with the job that writes the first row.
 - `orders.tax_number`: the orders already there are filled by #20880's own step; until then the column is empty and the card is read.
 

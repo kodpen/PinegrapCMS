@@ -379,28 +379,28 @@ function upgrade_to_2026_11_0() {
 	upgrade_2026_11_0_form_gives_waiting();     // 11.0.390
 	upgrade_2026_11_0_attribute_kinds();        // 11.0.391
 	upgrade_2026_11_0_exact_columns_put_back(); // 11.0.392
-	upgrade_2026_11_0_held_deposit();           // 11.0.901
-	upgrade_2026_11_0_settlement_change_day();  // 11.0.902
-	upgrade_2026_11_0_erp_receipt_numbers();    // 11.0.903
-	upgrade_2026_11_0_erp_fine_prices();        // 11.0.904
-	upgrade_2026_11_0_till_bank_codes();        // 11.0.905
-	upgrade_2026_11_0_on_behalf();              // 11.0.906
-	upgrade_2026_11_0_product_quantity_scope(); // 11.0.907
-	upgrade_2026_11_0_event_ticket_kinds();     // 11.0.908
-	upgrade_2026_11_0_order_withdrawals();      // 11.0.909
-	upgrade_2026_11_0_email_confirmations();    // 11.0.910
-	upgrade_2026_11_0_order_exchanges();        // 11.0.911
-	upgrade_2026_11_0_order_key_code();         // 11.0.912
-	upgrade_2026_11_0_forms_made_by_order();    // 11.0.913
-	upgrade_2026_11_0_order_own_tax_number();   // 11.0.914
-	upgrade_2026_11_0_invoice_tax_parts();      // 11.0.915
-	upgrade_2026_11_0_ws_agent_hourly_max();    // 11.0.916
-	upgrade_2026_11_0_order_line_tax_reason();  // 11.0.917
-	upgrade_2026_11_0_refund_attempts();        // 11.0.918
-	upgrade_2026_11_0_attribute_option_meaning(); // 11.0.919
-	upgrade_2026_11_0_component_unit_price();   // 11.0.920
-	upgrade_2026_11_0_return_item_parts();      // 11.0.921
-	upgrade_2026_11_0_list_reader_indexes();    // 11.0.922
+	upgrade_2026_11_0_held_deposit();           // 11.0.394
+	upgrade_2026_11_0_settlement_change_day();  // 11.0.395
+	upgrade_2026_11_0_erp_receipt_numbers();    // 11.0.396
+	upgrade_2026_11_0_erp_fine_prices();        // 11.0.397
+	upgrade_2026_11_0_till_bank_codes();        // 11.0.398
+	upgrade_2026_11_0_on_behalf();              // 11.0.399
+	upgrade_2026_11_0_product_quantity_scope(); // 11.0.400
+	upgrade_2026_11_0_event_ticket_kinds();     // 11.0.401
+	upgrade_2026_11_0_order_withdrawals();      // 11.0.402
+	upgrade_2026_11_0_email_confirmations();    // 11.0.403
+	upgrade_2026_11_0_order_exchanges();        // 11.0.404
+	upgrade_2026_11_0_order_key_code();         // 11.0.405
+	upgrade_2026_11_0_forms_made_by_order();    // 11.0.406
+	upgrade_2026_11_0_order_own_tax_number();   // 11.0.407
+	upgrade_2026_11_0_invoice_tax_parts();      // 11.0.408
+	upgrade_2026_11_0_ws_agent_hourly_max();    // 11.0.409
+	upgrade_2026_11_0_order_line_tax_reason();  // 11.0.410
+	upgrade_2026_11_0_refund_attempts();        // 11.0.411
+	upgrade_2026_11_0_attribute_option_meaning(); // 11.0.412
+	upgrade_2026_11_0_component_unit_price();   // 11.0.413
+	upgrade_2026_11_0_return_item_parts();      // 11.0.414
+	upgrade_2026_11_0_list_reader_indexes();    // 11.0.415
 
 }
 
@@ -13815,7 +13815,7 @@ function upgrade_2026_11_0_text_columns_as_new() {
 
 }
 
-// 11.0.901 - Money held as a deposit: erp_account_transactions.held_deposit.
+// 11.0.394 - Money held as a deposit: erp_account_transactions.held_deposit.
 // 0 is ordinary money, as every movement there is reads until somebody marks
 // it; 1 is a receipt or a payment that is to be given back, 2 the movement
 // that closes one (includes/erp/held_deposit.php). Nothing guesses which older
@@ -13826,7 +13826,7 @@ function upgrade_2026_11_0_held_deposit() {
 
 }
 
-// 11.0.902 - The day an allocation of a closed period was changed:
+// 11.0.395 - The day an allocation of a closed period was changed:
 // erp_settlements.changed_on, DATE, the zero date on the allocation itself.
 // What is taken back or added after the period closed is a row of its own on
 // the first open day, so the unique key takes the day in. The new key is
@@ -13855,7 +13855,7 @@ function upgrade_2026_11_0_settlement_change_day() {
 
 }
 
-// 11.0.903 - The number a receipt and a payment take from the document series:
+// 11.0.396 - The number a receipt and a payment take from the document series:
 // series, issue_year and full_number on erp_cash_transactions, typed as
 // erp_invoices has them. The count stays in erp_document_series, whose
 // doc_kind knows collection and payment since the table was made. A movement
@@ -13886,7 +13886,7 @@ function upgrade_2026_11_0_erp_receipt_numbers() {
 
 }
 
-// 11.0.904 - ERP unit prices and stock costs finer than a hundredth:
+// 11.0.397 - ERP unit prices and stock costs finer than a hundredth:
 // erp_invoice_items.unit_price_fine, erp_account_prices.price_fine,
 // erp_product_costs.avg_cost_fine and last_cost_fine and
 // erp_stock_moves.unit_cost_fine. Each holds the whole price in millionths
@@ -13927,7 +13927,7 @@ function upgrade_2026_11_0_erp_fine_prices() {
 
 }
 
-// 11.0.905 - What a bank account of a country without the IBAN is paid to with:
+// 11.0.398 - What a bank account of a country without the IBAN is paid to with:
 // erp_cash_accounts.swift_code (the BIC, 8 or 11 letters and digits) and
 // erp_cash_accounts.routing_code (the bank's local code as written: routing
 // number, BSB, IFSC). The account number itself stands in the column iban.
@@ -13939,7 +13939,7 @@ function upgrade_2026_11_0_till_bank_codes() {
 
 }
 
-// 11.0.906 - What the store pays for its customer and passes on without
+// 11.0.399 - What the store pays for its customer and passes on without
 // earning on it (a fee, a duty, a charge): on_behalf on an invoice line, a
 // product, an expense and an expense category, whose value a new expense
 // takes (includes/erp/on_behalf.php). Nothing already there is marked. The
@@ -13966,7 +13966,7 @@ function upgrade_2026_11_0_on_behalf() {
 
 }
 
-// 11.0.907 - What a product's maximum quantity counts:
+// 11.0.400 - What a product's maximum quantity counts:
 // products.maximum_quantity_scope, 0 one order as before, 1 the customer's
 // earlier orders too, and products.maximum_quantity_days, the days they are
 // counted over, 0 for all time.
@@ -13995,7 +13995,7 @@ function upgrade_2026_11_0_product_quantity_scope() {
 
 }
 
-// 11.0.908 - The ticket kinds of a calendar event
+// 11.0.401 - The ticket kinds of a calendar event
 // (includes/fn/event_ticket_kinds.php). calendar_event_products: the products
 // an event sells, in sort_order; places is how many places of the date one
 // piece takes (0 for a child in arms), max_per_date the most pieces of the
@@ -14021,7 +14021,7 @@ function upgrade_2026_11_0_event_ticket_kinds() {
 
 }
 
-// 11.0.909 - The online right of withdrawal (includes/fn/withdrawals.php).
+// 11.0.402 - The online right of withdrawal (includes/fn/withdrawals.php).
 // order_withdrawals holds one row a statement a buyer made, kept unchanged as
 // evidence: whole says that it is about the whole order, status is received,
 // handled or refused, source where it came from, language the one the buyer
@@ -14082,7 +14082,7 @@ function upgrade_2026_11_0_order_withdrawals() {
 
 }
 
-// 11.0.910 - A request that waits until its e-mail address is confirmed
+// 11.0.403 - A request that waits until its e-mail address is confirmed
 // (email_confirmations; includes/fn/email_confirmation.php), at most 24
 // hours: a sign-up on a site that does not say whether an address has an
 // account. kind says what waits, user_id the account that asks, 0 for a
@@ -14111,7 +14111,7 @@ function upgrade_2026_11_0_email_confirmations() {
 
 }
 
-// 11.0.911 - What a buyer wants for a returned line, and which order an order
+// 11.0.404 - What a buyer wants for a returned line, and which order an order
 // follows. order_return_items.exchange_product_id is the variant wished for
 // instead (0 = money back; includes/fn/return_exchange.php),
 // order_returns.exchange_order_id the order that sends it.
@@ -14155,7 +14155,7 @@ function upgrade_2026_11_0_order_exchanges() {
 
 }
 
-// 11.0.912 - The key code an order was placed with: orders.key_code, as wide
+// 11.0.405 - The key code an order was placed with: orders.key_code, as wide
 // as key_codes.code and compared like it, without regard to case. Orders placed
 // before the step keep '', and nothing is guessed for them.
 function upgrade_2026_11_0_order_key_code() {
@@ -14176,7 +14176,7 @@ function upgrade_2026_11_0_order_key_code() {
 
 }
 
-// 11.0.913 - The order line that made a form record
+// 11.0.406 - The order line that made a form record
 // (includes/fn/order_made_forms.php): order_items.id, written when the order
 // completes. 0 for a record no order made and for every record there is: the
 // line of an older one is not known, and none is guessed. forms.order_id is
@@ -14188,7 +14188,7 @@ function upgrade_2026_11_0_forms_made_by_order() {
 
 }
 
-// 11.0.914 - An order keeps the tax number and the tax office it was placed
+// 11.0.407 - An order keeps the tax number and the tax office it was placed
 // with: orders.tax_number and tax_office, as wide as the contact card's.
 // orders.vat_id, the id VIES confirmed, is another thing and stays. No row is
 // written here: '' reads the contact card, as before.
@@ -14217,7 +14217,7 @@ function upgrade_2026_11_0_order_own_tax_number() {
 
 }
 
-// 11.0.915 - The named taxes of an ERP document's lines
+// 11.0.408 - The named taxes of an ERP document's lines
 // (includes/erp/document_taxes.php): a line's tax by name, as the order it was
 // made from was charged; amount in hundredths, as the document's own figures.
 // An order's shipping and other charges are lines of the invoice, so every row
@@ -14240,7 +14240,7 @@ function upgrade_2026_11_0_invoice_tax_parts() {
 
 }
 
-// 11.0.916 - How many times an agent may be woken in an hour
+// 11.0.409 - How many times an agent may be woken in an hour
 // (includes/workspace/agents.php, ws_agent_hourly_max()): typed on the
 // agent's form, 1 to 999. Every agent there keeps the 30 that held for all.
 function upgrade_2026_11_0_ws_agent_hourly_max() {
@@ -14257,7 +14257,7 @@ function upgrade_2026_11_0_ws_agent_hourly_max() {
 
 }
 
-// 11.0.917 - Why an order line was sold without tax: order_items.tax_reason, a
+// 11.0.410 - Why an order line was sold without tax: order_items.tax_reason, a
 // short code of pg_order_tax_reasons() (includes/fn/order_tax_reason.php)
 // written with the line's tax and rate. '' says nothing: the line is taxed, or
 // older than this step; no stored line is filled, because an order does not
@@ -14282,7 +14282,7 @@ function upgrade_2026_11_0_order_line_tax_reason() {
 
 }
 
-// 11.0.918 - The attempts to refund an order through its payment service
+// 11.0.411 - The attempts to refund an order through its payment service
 // (includes/fn/order_refund_attempts.php). order_refund_attempts: one row a
 // request, committed before the service is asked. status is asked, done,
 // refused, unclear or checked; amount is in minor units of the order's
@@ -14317,7 +14317,7 @@ function upgrade_2026_11_0_refund_attempts() {
 
 }
 
-// 11.0.919 - Which of the values a shopping feed knows an attribute's option is:
+// 11.0.412 - Which of the values a shopping feed knows an attribute's option is:
 // product_attribute_options.meaning_value, for an attribute whose meaning is
 // gender or age group. '' falls back to the option's label, as before.
 function upgrade_2026_11_0_attribute_option_meaning() {
@@ -14326,7 +14326,7 @@ function upgrade_2026_11_0_attribute_option_meaning() {
 
 }
 
-// 11.0.920 - What a part of a set cost by itself when the set was sold:
+// 11.0.413 - What a part of a set cost by itself when the set was sold:
 // order_item_components.unit_price, typed as unit_cost beside it. 0 says it was
 // not kept, as for every set sold before the step; none is filled.
 function upgrade_2026_11_0_component_unit_price() {
@@ -14341,7 +14341,7 @@ function upgrade_2026_11_0_component_unit_price() {
 
 }
 
-// 11.0.921 - The parts of a set that came back on a return:
+// 11.0.414 - The parts of a set that came back on a return:
 // order_return_item_parts, one row a part of a returned line. quantity is the
 // part's units that the returned sets held when they were sold, kept_quantity
 // those the buyer keeps, kept_amount what is held back for them, in minor units
@@ -14363,7 +14363,7 @@ function upgrade_2026_11_0_return_item_parts() {
 
 }
 
-// 11.0.922 - Seven indexes for lists and counts that read a whole table.
+// 11.0.415 - Seven indexes for lists and counts that read a whole table.
 // visitor_content_hourly.idx_item_date_views answers the views of one kind of
 // content over some days from the index alone; idx_item is its first two
 // columns, so it goes, and only once the longer index is there: a run cut off

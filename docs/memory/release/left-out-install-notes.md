@@ -1,6 +1,6 @@
 ---
 name: left-out-install-notes
-description: Update screen notes the schema batch of 2026.11.0 (#21213) left out because their feature was not there yet; each comes back with its job, at the latest before the version is cut
+description: Update screen notes the schema batch of 2026.11.0 (#21213) left out because their feature was not there yet; they come back in one last step before the version is cut
 ---
 
 ## Which notes were left out?
@@ -22,7 +22,8 @@ description: Update screen notes the schema batch of 2026.11.0 (#21213) left out
 - #21172: "Orders: a refund is written down before the payment service is asked, so none is sent twice after a lost answer. The refunds you already have stay as they are."
 
 ## Who brings them back?
-- The job puts its note into its step when it lands and removes its line here. What is still here when the version is cut: the note goes back if the feature is in, else the line and its column go.
+- One last step before the version is cut writes the notes of the features that are in. A job keeps no step for its note alone.
+- A feature that is not in by then: its line here goes, and its column goes (`columns-ahead-schema-batch.md`).
 - #20880 keeps its note with the step that fills the older orders. #20642, #20801, the attribute option's column and the parts of a returned set had none.
 
 Related: docs/memory/release/columns-ahead-schema-batch.md
