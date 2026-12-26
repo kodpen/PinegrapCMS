@@ -808,9 +808,10 @@ function pg_seo_record_row($id)
  * in one query.
  *
  * @param array $ids  submitted form ids
+ * @param bool $fresh  only of records not changed since (pg_seo_record_stale())
  * @return array  id => score
  */
-function pg_seo_record_scores(array $ids)
+function pg_seo_record_scores(array $ids, $fresh = false)
 {
     $ids = array_values(array_unique(array_filter(array_map('intval', $ids), function ($id) {
         return $id > 0;
@@ -826,7 +827,9 @@ function pg_seo_record_scores(array $ids)
         foreach ((array) db_items(
             "SELECT submitted_form_id, seo_score
             FROM seo_record
-            WHERE (submitted_form_id IN (" . implode(',', $chunk) . ")) AND (seo_checked_at > 0)") as $row) {
+            WHERE (submitted_form_id IN (" . implode(',', $chunk) . ")) AND (seo_checked_at > 0)" . ($fresh
+                ? " AND (seo_struct_current = 1) AND EXISTS (SELECT 1 FROM forms WHERE (forms.id = seo_record.submitted_form_id) AND (forms.last_modified_timestamp < seo_record.seo_struct_checked_at))"
+                : '')) as $row) {
             $scores[(int) $row['submitted_form_id']] = (int) $row['seo_score'];
         }
     }

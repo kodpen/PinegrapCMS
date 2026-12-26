@@ -1630,7 +1630,7 @@ function api_form_submissions_for($owner, $params) {
 
 	require_once(PG_FUNCTIONS_DIR . '/includes/fn/seo_record.php');
 
-	$seo_scores = pg_seo_record_scores($ids);
+	$seo_scores = pg_seo_record_scores($ids, true);
 
 	$tickets = pg_order_made_states($ids);
 
@@ -1741,7 +1741,7 @@ function api_form_submission_owned($form_id, $submission_id, $owner) {
 
 	require_once(PG_FUNCTIONS_DIR . '/includes/fn/seo_record.php');
 
-	$seo_scores = pg_seo_record_scores(array((int)$row['id']));
+	$seo_scores = pg_seo_record_scores(array((int)$row['id']), true);
 
 	$row['seo_score'] = isset($seo_scores[(int)$row['id']]) ? $seo_scores[(int)$row['id']] : null;
 
