@@ -586,7 +586,8 @@ function pg_rec_edit_title($record, $fields)
 function pg_rec_edit_rights($user, $record)
 {
     $may = pg_rec_edit_may($user, ((int) ($user['role'] ?? 3) <= 2) || check_edit_access((int) $record['folder_id']));
-    $approval_on = function_exists('pg_content_proposals_on') && pg_content_proposals_on();
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/content_proposals.php');
+    $approval_on = pg_content_proposals_on();
 
     return array('may' => $may, 'waits' => $may && pg_rec_edit_waits($user, $approval_on));
 }

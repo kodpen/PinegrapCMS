@@ -190,7 +190,6 @@ require_once(PG_FUNCTIONS_DIR . '/includes/fn/doc_head.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/picture_translation.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/picture_drawing.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/svg_sanitize.php');
-require_once(PG_FUNCTIONS_DIR . '/includes/fn/parasut.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/update.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/vendor_api.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/events.php');
