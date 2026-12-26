@@ -4036,6 +4036,13 @@ body.workspace #header .pg-searchbar-kbd {
 #header .pg-lic-badge .bi::before {
   display: block;
 }
+/* On the bar the gem sits on the avatar's rim, above the initials: two wide
+   letters nearly fill the 28px, so it goes up rather than out, where the
+   name stands. The 34px avatar of a phone has a place of its own below. */
+.software-container:not(.pg-bar-in-drawer) #header .pg-lic-badge {
+  top: -10px;
+  right: -6px;
+}
 
 /* ══ Breadcrumb bar ═══════════════════════════════════════════════════════
    Part of the chrome rather than of the content column, so it spans the full
@@ -11752,8 +11759,9 @@ html[data-bs-theme="dark"] .pg-next {
   }
 }
 
-/* Below md the account button is the avatar alone in a 44px circle, the
-   size of the bar's other icon buttons: no name, no chevron (#13273). The
+/* Below md the account button is the avatar itself, 34px in the 44px place
+   of the bar's other icon buttons: no name, no chevron (#13273) and, like
+   them, no ground at rest; hover, focus and the open menu show theirs. The
    24px it gives back keep the mascot on the bar down to 320px, where the
    menu button, the mascot and the right hand cluster take the row exactly.
    The button keeps its title and opens the same menu. The bar's controls in
@@ -11764,6 +11772,22 @@ html[data-bs-theme="dark"] .pg-next {
     width: var(--pg-tap);
     height: var(--pg-tap);
     padding: 0;
+    --bs-btn-bg: transparent;
+    --bs-btn-hover-bg: var(--pg-tint-hover);
+    --bs-btn-active-bg: var(--pg-tint-hover);
+  }
+
+  .software-container:not(.pg-bar-in-drawer) #header .pg-acctbtn:focus-visible {
+    background-color: var(--pg-tint-hover);
+  }
+
+  .software-container:not(.pg-bar-in-drawer) #header .pg-acctbtn .pg-avatar {
+    --bs-avatar-size: 34px;
+  }
+
+  .software-container:not(.pg-bar-in-drawer) #header .pg-acctbtn .pg-lic-badge {
+    top: -7px;
+    right: -5px;
   }
 
   .software-container:not(.pg-bar-in-drawer) #header .pg-acctbtn .pg-chev {

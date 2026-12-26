@@ -10,7 +10,7 @@ description: Account button of the panel top bar on a phone: the 34px avatar is 
 - The rules are `.software-container:not(.pg-bar-in-drawer) #header …` in a `@media (max-width: 767.98px)` block of `assets/css/backend.src.css`, so the full button in the main menu's drawer is not touched.
 
 ## Where does the licence gem sit?
-- `.pg-lic-badge` (16px, a 2px ring; markup in `includes/fn/output.php`) sits on the avatar's upper rim, clear of the initials: top -7px, right -5px on the 34px avatar; top -9px, right -6px on the 28px one from 768px up. In the drawer it keeps -3px, -3px.
+- `.pg-lic-badge` (16px, a 2px ring; markup in `includes/fn/output.php`) sits on the avatar's upper rim, clear of the initials: top -7px, right -5px on the 34px avatar; top -10px, right -6px on the 28px one from 768px up. In the drawer it keeps -3px, -3px.
 - Up rather than out: wide letters ("MW") nearly fill the avatar's width, and to the right stands the name.
 - At -3px, -3px gem and ring reached 6px into the letters at every width.
 
