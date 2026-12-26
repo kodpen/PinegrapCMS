@@ -220,7 +220,7 @@ function api_app_guide_body_html($guide, $prefix, $skip = array()) {
 		$clients .= '
 				<details class="api-client">
 					<summary id="' . $id . '_label">' . h($client['name']) . '</summary>
-					' . (($client['who'] !== '') ? '<p class="pg-text-2 mb-1"><b>' . lang('Who can add it:') . '</b> ' . h($client['who']) . '</p>' : '')
+					' . (($client['who'] !== '') ? '<p class="mb-1"><b>' . lang('Who can add it:') . '</b> ' . h($client['who']) . '</p>' : '')
 					. $steps
 					. (($client['snippet'] !== '') ? '<div class="api-snippet mb-1">' . api_app_value_box($id, $client['snippet'], $id . '_label') . '</div>' : '')
 					. (($client['help'] !== '') ? '<p class="mb-1"><a href="' . h($client['help']) . '" target="_blank" rel="noopener">' . lang('The app\'s own help page') . '</a></p>' : '') . '
