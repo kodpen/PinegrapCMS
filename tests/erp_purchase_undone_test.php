@@ -466,6 +466,7 @@ function test_erp_cancelled_return_puts_the_average_back()
 		'a stock count' => array(array('count', 1, 33)),
 		'both' => array(array('sell', 7, array(70 => array(1, 1))), array('count', 1, 2)),
 		'a purchase cancelled in between' => array(array('buy', 4, array(40 => array(1, 7, 350000))), array('cancel', 4)),
+		'one that was sold from before it was cancelled' => array(array('buy', 4, array(40 => array(1, 7, 350000))), array('sell', 7, array(70 => array(1, 5))), array('cancel', 4)),
 		'another return cancelled in between' => array(array('give back', 8, array(10 => 4)), array('cancel', 8)),
 	) as $case => $between) {
 		foreach (array(0, 1) as $setting) {
