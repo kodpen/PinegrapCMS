@@ -2,11 +2,13 @@
 /**
  * Pinegrap - Enterprise Website Platform
  *
- * Tests for the two channel questions of the assistants' reading tools
- * (includes/workspace/ai.php): may whoever answers be asked in this channel
- * (ws_ai_loop_channel_allowed()), and may what another channel holds go
- * into the answer (ws_ai_loop_channel_told()). The product's own functions
- * run here over channels kept in an array; only what they read from the
+ * Tests for what an assistant's answer may draw on: the place it is written
+ * in and what every reader of that place may read (ws_answer_draws_on(),
+ * access.php), beside the two questions about the assistant itself
+ * (includes/workspace/ai.php): may it be asked in this channel
+ * (ws_ai_loop_channel_allowed()), and may it tell what a channel holds
+ * (ws_ai_loop_channel_told()). The product's own functions run
+ * here over channels kept in an array; only what they read from the
  * database is stood in for.
  *
  * @author      Erdal Güral (Kodpen)
@@ -26,6 +28,7 @@ if (!defined('PG_API_PANEL')) {
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bootstrap.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/api.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/report_ai.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/answer_readers.php');
 require_once(__DIR__ . '/helpers/source_reader.php');
 
 // The gates in a namespace of their own, over the stood-in rows below.
@@ -43,9 +46,15 @@ function workspace_ai_channel_told_load()
 		. 'function ws_talk_assistant_on($value) { return true; }'
 		. 'function ws_thread_parent_channel($channel) { return workspace_ai_channel_told_channels()[$channel["parent"]]; }'
 		. 'function ws_agent_reach_row($channel, $agent_id) { return $channel["rows"][$agent_id] ?? null; }'
-		. 'function workspace_ai_channel_told_channels() { return \workspace_ai_channel_told_channels(); }';
+		. 'function workspace_ai_channel_told_channels() { return \workspace_ai_channel_told_channels(); }'
+		. 'function ws_channel($id) { foreach (workspace_ai_channel_told_channels() as $channel) { if ($channel["id"] === (int) $id) { return $channel; } } return null; }'
+		. 'function ws_channel_membership($channel, $person) { return array(1); }'
+		. 'function ws_talk_can_read($rights, $channel) { return true; }'
+		. 'function ws_direct_can_read($rights, $channel) { return true; }'
+		. 'function ws_task_assignee_ids($task) { return array(); }';
 
-	foreach (array('ws_ai_channel_allowed', 'ws_ai_loop_channel_allowed', 'ws_ai_loop_channel_told', 'ws_model_channel_allowed', 'ws_model_channel_verdict', 'ws_report_ai_channel_passes') as $function) {
+	foreach (array('ws_ai_channel_allowed', 'ws_ai_loop_channel_allowed', 'ws_ai_loop_channel_told', 'ws_model_channel_allowed', 'ws_model_channel_verdict', 'ws_report_ai_channel_passes',
+		'ws_answer_draws_on', 'ws_viewer_answers_others', 'ws_can_read_channel', 'ws_can_see_task', 'ws_search_ai_task_reached') as $function) {
 		$source .= "\n" . pg_test_function_source($function);
 	}
 
@@ -71,7 +80,36 @@ function workspace_ai_channel_told_channels()
 		'own_talk'       => array('id' => 11, 'kind' => 'assistant', 'assistant' => 'model:7'),
 		'other_talk'     => array('id' => 12, 'kind' => 'assistant', 'assistant' => 'model:8'),
 		'ai_talk'        => array('id' => 13, 'kind' => 'assistant', 'assistant' => 'ai'),
+		'direct'         => array('id' => 14, 'kind' => 'direct'),
+		'mailbox'        => array('id' => 15, 'kind' => 'mailbox'),
 	);
+}
+
+// The person who asked, who reads every channel above, answered in a place
+// as ws_ai_asker() gives them; null for a person on their own.
+function workspace_ai_channel_told_asker($place, $outsider = false, $task = 0)
+{
+	$channels = workspace_ai_channel_told_channels();
+	$channel = ($place === '') ? array('id' => 0, 'kind' => '') : $channels[$place];
+	$told = ($channel['kind'] === 'thread') ? $channels[$channel['parent']] : $channel;
+
+	return array('id' => 5, 'role' => 3, 'member' => true, 'board' => false, 'answers_in' => array('alone' => $channel['kind'] === 'assistant',
+		'channel' => $channel['id'], 'told' => $told['id'], 'outsider' => $outsider, 'task' => $task));
+}
+
+// The channels the person may read for an answer in this place, by name.
+function workspace_ai_channel_told_read($asker)
+{
+	workspace_ai_channel_told_load();
+	$open = array();
+
+	foreach (workspace_ai_channel_told_channels() as $name => $channel) {
+		if (ws_ai_channel_told_test\ws_can_read_channel($asker, $channel)) {
+			$open[] = $name;
+		}
+	}
+
+	return $open;
 }
 
 // The channels a gate lets through, by name.
@@ -107,40 +145,126 @@ function test_workspace_ai_channel_told_pinegrap_ai_unchanged()
 {
 	$open = array('public', 'public_alone', 'private_ai', 'private_both', 'switched_off', 'ai_talk');
 
-	foreach (array('ws_ai_channel_allowed', 'ws_ai_loop_channel_allowed', 'ws_report_ai_channel_passes', 'ws_ai_loop_channel_told') as $gate) {
+	foreach (array('ws_ai_channel_allowed', 'ws_ai_loop_channel_allowed', 'ws_report_ai_channel_passes') as $gate) {
 		pg_assert_same($open, workspace_ai_channel_told_open($gate, null), $gate);
 	}
 
-	pg_assert_same($open, workspace_ai_channel_told_open('ws_ai_loop_channel_told', null, array(3)), 'asked in a channel closed to it: still not told');
+	pg_assert_same($open, workspace_ai_channel_told_open('ws_ai_loop_channel_told', null, array(workspace_ai_channel_told_asker('ai_talk'))), 'in the person\'s own talk as before');
 }
 
-// Another channel's words are read by whoever reads the answer: told only
-// where the channel is open to Pinegrap AI too. The request's own channel is
-// told by the assistant's own rule.
+// The rule itself: the place and the public channels, whoever asks.
+function test_workspace_ai_channel_told_readers()
+{
+	$public = array('public', 'public_alone', 'closed', 'closed_thread', 'switched_off');
+	$all = array_keys(workspace_ai_channel_told_channels());
+
+	pg_assert_same($all, workspace_ai_channel_told_read(array('id' => 5, 'role' => 3, 'member' => true)), 'a person who asks no assistant');
+	pg_assert_same($all, workspace_ai_channel_told_read(workspace_ai_channel_told_asker('ai_talk')), 'their own talk: nothing narrower');
+	pg_assert_same($public, workspace_ai_channel_told_read(workspace_ai_channel_told_asker('public')), 'a public channel');
+	pg_assert_same($public, workspace_ai_channel_told_read(workspace_ai_channel_told_asker('')), 'a shared note, a task in no channel');
+
+	$private = array('public', 'public_alone', 'private_model', 'closed', 'closed_thread', 'private_thread', 'switched_off');
+	pg_assert_same($private, workspace_ai_channel_told_read(workspace_ai_channel_told_asker('private_model')), 'a private channel: itself, its discussions, the public ones');
+	pg_assert_same($private, workspace_ai_channel_told_read(workspace_ai_channel_told_asker('private_thread')), 'its discussion reads as the channel');
+
+	pg_assert_same(array('public'), workspace_ai_channel_told_read(workspace_ai_channel_told_asker('public', true)), 'a guest reads too: the place alone');
+	pg_assert_same(array('private_model', 'private_thread'), workspace_ai_channel_told_read(workspace_ai_channel_told_asker('private_thread', true)), 'a discussion of such a channel: the two');
+}
+
+// What the assistant may tell: the rule above and its own gates.
 function test_workspace_ai_channel_told_other_channels()
 {
-	$model = array('id' => 7);
+	$told = function ($place, $running = array('id' => 7)) {
+		return workspace_ai_channel_told_open('ws_ai_loop_channel_told', $running, array(workspace_ai_channel_told_asker($place)));
+	};
 
-	pg_assert_same(array('public', 'private_both'), workspace_ai_channel_told_open('ws_ai_loop_channel_told', $model), 'no channel of its own');
-	pg_assert_same(array('public', 'private_both'), workspace_ai_channel_told_open('ws_ai_loop_channel_told', $model, array(1)), 'asked in a public channel: a private one opened to it alone stays there');
-	pg_assert_same(array('public', 'private_model', 'private_both'), workspace_ai_channel_told_open('ws_ai_loop_channel_told', $model, array(3)), 'asked in that channel');
-	pg_assert_same(array('public', 'private_both', 'own_talk'), workspace_ai_channel_told_open('ws_ai_loop_channel_told', $model, array(11)), 'asked in its own talk');
-	pg_assert_same(array('public', 'private_both'), workspace_ai_channel_told_open('ws_ai_loop_channel_told', $model, array(6)), 'a channel closed on purpose is not told in itself either');
+	pg_assert_same(array('public'), $told('public'), 'a model assistant in a public channel');
+	pg_assert_same(array('public', 'private_model'), $told('private_model'), 'in a private one opened to it');
+	pg_assert_same(array('public', 'private_both', 'own_talk'), $told('own_talk'), 'in its own talk, that talk too');
+	pg_assert_same(array('public'), $told('closed'), 'a channel closed on purpose is not told in itself either');
+	pg_assert_same(array('public', 'public_alone', 'switched_off'), $told('public', null), 'Pinegrap AI in a public channel');
+	pg_assert_same(array('public', 'public_alone', 'private_both', 'switched_off'), $told('private_both', null), 'Pinegrap AI in a private one');
+	pg_assert_same(array('public', 'public_alone', 'private_ai', 'private_both', 'switched_off', 'ai_talk'), workspace_ai_channel_told_open('ws_ai_loop_channel_told', null, array(array('id' => 5))), 'no answer is written: an application keeps its person\'s reach');
 }
 
-// The pair is written once, and the tools that take a channel or a message
-// by its number ask about the channel they were asked in.
+// A task is given alike by its number and by a search: by its channel, and
+// one in no channel to the person alone; the task a request is written on
+// always.
+function test_workspace_ai_channel_told_tasks()
+{
+	workspace_ai_channel_told_load();
+	$tasks = array('none' => 0);
+
+	foreach (workspace_ai_channel_told_channels() as $name => $channel) {
+		$tasks[$name] = $channel['id'];
+	}
+
+	$given = function ($asker, $running) use ($tasks) {
+		$GLOBALS['wact_running'] = $running;
+		$out = array();
+
+		foreach ($tasks as $name => $channel_id) {
+			if (ws_ai_channel_told_test\ws_search_ai_task_reached($asker, array('id' => 100 + $channel_id, 'channel_id' => $channel_id, 'creator_id' => 5, 'department_id' => 0))) {
+				$out[] = $name;
+			}
+		}
+
+		unset($GLOBALS['wact_running']);
+
+		return $out;
+	};
+
+	pg_assert_same(array('none', 'public', 'public_alone', 'private_ai', 'private_both', 'switched_off', 'ai_talk'), $given(workspace_ai_channel_told_asker('ai_talk'), null), 'Pinegrap AI, the own talk: not a channel closed on purpose nor one nobody opened');
+	pg_assert_same(array('public', 'public_alone', 'switched_off'), $given(workspace_ai_channel_told_asker('public'), null), 'in a public channel');
+	pg_assert_same(array('none', 'public', 'private_both', 'own_talk'), $given(workspace_ai_channel_told_asker('own_talk'), array('id' => 7)), 'a model assistant');
+	pg_assert_same(array('none', 'public', 'public_alone', 'switched_off'), $given(workspace_ai_channel_told_asker('', false, 100), null), 'written on a task in no channel: that task');
+
+	foreach (array('ws_ai_record_present', 'ws_ai_tk_read') as $function) {
+		pg_assert_contains('ws_search_ai_task_reached($asker, ', pg_test_function_source($function), $function);
+	}
+
+	$run = pg_test_function_source('ws_ai_tool_run');
+	pg_assert_same(3, substr_count($run, 'ws_search_ai_task_reached($asker, '), 'read_task, a search by a word, a note on a task');
+	pg_assert_false(strpos($run, 'ws_can_see_task(') !== false, 'no task by the person\'s right alone');
+}
+
+// Every reading for a request is made by its asker with the place on them.
 function test_workspace_ai_channel_told_one_place()
 {
 	foreach (glob(PG_FUNCTIONS_DIR . '/includes/workspace/*_ai.php') as $file) {
 		pg_assert_false((bool) preg_match('/^(?! \*).*ws_ai_channel_allowed\(/m', (string) file_get_contents($file)), basename($file) . ' asks through the loop\'s gates');
 	}
 
-	foreach (array('ws_ai_module_reads_memory', 'ws_ai_bk_read') as $function) {
-		pg_assert_contains("!ws_ai_loop_channel_told(\$channel, (int) (\$here['id'] ?? 0))", pg_test_function_source($function), $function);
-	}
+	// The tool runner puts it on after its refusals, before the first tool.
+	$run = pg_test_function_source('ws_ai_tool_run');
+	$placed = strpos($run, '$asker = ws_ai_asker($row, $asker);');
+	pg_assert_true(($placed !== false) && ($placed < strpos($run, 'ws_ai_note_made_run(')) && ($placed < strpos($run, 'ws_ai_channel_tool_run(')), 'the place before any tool of the site');
+	pg_assert_same(array('id' => 5), ws_ai_asker(array('id' => 0), array('id' => 5)), 'no stored request, no answer: no place');
 
-	pg_assert_contains("(int) (ws_report_ai_request_channel(\$row)['id'] ?? 0)", pg_test_function_source('ws_ai_file_tool_run'));
-	pg_assert_same(3, preg_match_all('/ws_ai_image_can_open\(\$asker, \$(?:candidate|file), \$asked_in\)/', (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/ai_images.php')), 'pictures too');
-	pg_assert_contains('ws_search_ai_channel_reached($asker, $channel, $asked_in)', pg_test_function_source('ws_ai_file_channel_reached'));
+	foreach (array('ws_ai_start', 'ws_ai_propose_bulk', 'ws_ai_images_messages', 'ws_assist_reading_run') as $function) {
+		$source = pg_test_function_source($function);
+		pg_assert_contains('ws_ai_asker($row', $source, $function);
+		pg_assert_false(strpos($source, '$asker = ws_ai_viewer(') !== false, $function . ' takes no asker without a place');
+	}
+}
+
+// The model hears that something may be left out, never that it was, and
+// only where others read; the way to the talk while there can be one.
+function test_workspace_ai_channel_told_rule()
+{
+	$source = pg_test_function_source('ws_ai_answer_readers_rule');
+	pg_assert_contains('if (!ws_viewer_answers_others($asker)) {', $source);
+	pg_assert_contains('Something may have been left out', $source);
+	pg_assert_contains("ws_talk_assistant_on(\$agent)", $source);
+	pg_assert_contains('ws_ai_answer_readers_rule($row, $asker)', pg_test_function_source('ws_ai_system_prompt'));
+	pg_assert_false(ws_viewer_answers_others(array('id' => 5)), 'a person');
+	pg_assert_false(ws_viewer_answers_others(workspace_ai_channel_told_asker('own_talk')), 'their own talk');
+	pg_assert_true(ws_viewer_answers_others(workspace_ai_channel_told_asker('public')));
+}
+
+// A line left out of an answer others read is not out of the person's reach:
+// the inbox does not mark it read.
+function test_workspace_ai_channel_told_inbox_stays_unread()
+{
+	pg_assert_contains('if (!empty($hidden) && !ws_viewer_answers_others($viewer)) {', pg_test_function_source('ws_inbox_visible_rows'));
 }

@@ -1,6 +1,6 @@
 ---
 name: model-assistant-reads-the-site
-description: The two channel questions of the reading tools (ws_ai_loop_channel_allowed(), ws_ai_loop_channel_told()): where a model assistant reads the site, and why another channel's words stay narrower (#21631)
+description: The two channel questions of the reading tools (ws_ai_loop_channel_allowed(), ws_ai_loop_channel_told()): where a model assistant reads the site and what it tells of another channel (#21631)
 ---
 
 ## Which question does a reading tool ask about the channel of its request?
@@ -8,10 +8,7 @@ description: The two channel questions of the reading tools (ws_ai_loop_channel_
 - A channel closed to Pinegrap AI on purpose, its discussions, a guest's room and another assistant's talk stay closed to a model assistant by that rule alone (`ws_model_channel_verdict()`), so no tool asks Pinegrap AI's gate beside it.
 
 ## Which question is asked before another channel's words go into an answer?
-- `ws_ai_loop_channel_told($channel, $asked_in)`. The request's own channel: the rule above. Any other: open to Pinegrap AI and to the assistant that answers.
-- Why narrower: the answer is read by people who may not read that channel. With the first rule alone a model assistant asked in a public channel read out the memory and the board of a private channel opened to it alone (tried 2026-12-26).
-- Asked by search_messages, a task found by a filter, notes and Data rows, mail, flow runs, what waits, `read_module`'s memory, board_parts, decisions and my_day, `read_file` and pictures. For Pinegrap AI the two questions are one rule.
-- `$asked_in` is given by memory, board_parts, `read_file`, `view_image`, the request's pictures and a drawn canvas's look. The others know no request: a model assistant does not search its own talk or a private channel opened to it alone; it reads those with `read_talk` and `read_channel`.
+- `ws_ai_loop_channel_told($channel, $asker)`: the answer may draw on it (`assistant-answer-readers.md`) and the assistant may tell it: the request's own channel by the rule above, any other only while it is open to Pinegrap AI too. For Pinegrap AI the two are one rule.
 
 ## What did it fix? (#21631)
 - In its own talk and in a private channel opened to it alone a model assistant answered that reports, records and posts "are not read for a channel closed to the assistant", said a file attached there could not be read, and was not shown a picture attached there. The tools asked `ws_ai_channel_allowed()` beside its own rule.

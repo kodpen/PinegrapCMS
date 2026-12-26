@@ -16,6 +16,8 @@
  *   pg_withdrawal_check()           a statement read and checked, unwritten
  *   pg_withdrawal_create()          a statement written with its lines
  *   pg_withdrawals_of_order()       the statements of an order
+ *   pg_withdrawal_pieces_left()     its pieces that no return took up yet
+ *   pg_withdrawal_settle()          a statement handled or refused, once
  *
  * The period is the legal one alone, never the shop's own longer one. Goods
  * that are sent read the day the buyer is shown
@@ -547,9 +549,12 @@ function pg_withdrawal_order_state($order_id, $today = '')
  * @param bool $with_refunds false leaves out the pieces the order screen
  *                           refunded by lines, for a caller that counts them
  *                           itself (pg_return_held())
+ * @param int  $except       a statement whose own pieces are left out: a
+ *                           return is being opened from it, and only what its
+ *                           returns took already counts
  * @return array order line id => pieces
  */
-function pg_withdrawal_taken_of_order($order_id, $with_refunds = true)
+function pg_withdrawal_taken_of_order($order_id, $with_refunds = true, $except = 0)
 {
     if (((int) $order_id <= 0) || !pg_withdrawals_ready()) {
         return array();
@@ -564,7 +569,7 @@ function pg_withdrawal_taken_of_order($order_id, $with_refunds = true)
                 order_withdrawals.status
             FROM order_withdrawals
             INNER JOIN order_withdrawal_items ON order_withdrawal_items.withdrawal_id = order_withdrawals.id
-            WHERE order_withdrawals.order_id = '" . (int) $order_id . "'"),
+            WHERE (order_withdrawals.order_id = '" . (int) $order_id . "')" . (((int) $except > 0) ? " AND (order_withdrawals.id != '" . (int) $except . "')" : "")),
         (array) db_items(
             "SELECT
                 order_returns.withdrawal_id,
@@ -1119,6 +1124,80 @@ function pg_withdrawal_returns_of_order($order_id)
     }
 
     return $returns;
+}
+
+/**
+ * The pieces of a statement waiting for staff that no return opened from it
+ * holds. A statement that was handled or refused has none, so no return is
+ * opened from it any more.
+ *
+ * @param int $id
+ * @return array order line id => pieces, 0 for a line whose return is open
+ */
+function pg_withdrawal_pieces_left($id)
+{
+    $statement = pg_withdrawal_load($id);
+
+    if (!$statement || ((string) $statement['status'] !== 'received')) {
+        return array();
+    }
+
+    $left = $statement['lines'];
+
+    foreach ((array) db_items(
+        "SELECT order_returns.status, order_returns.shipped_at, order_returns.received_at, order_returns.refunded_at,
+            order_return_items.order_item_id, order_return_items.quantity
+        FROM order_returns
+        INNER JOIN order_return_items ON order_return_items.return_id = order_returns.id
+        WHERE order_returns.withdrawal_id = '" . (int) $id . "' AND order_returns.order_id = '" . (int) $statement['order_id'] . "'") as $row) {
+        if (isset($left[(int) $row['order_item_id']]) && pg_return_holds_goods($row)) {
+            $left[(int) $row['order_item_id']] = max(0, $left[(int) $row['order_item_id']] - (int) $row['quantity']);
+        }
+    }
+
+    return $left;
+}
+
+/**
+ * The lines a return opened from a statement may take: at most the pieces the
+ * statement names and no return of it holds.
+ *
+ * @param array $lines pg_return_order_lines()'s, read without the statement
+ * @param int   $id
+ * @return array the same lines, returnable cut
+ */
+function pg_withdrawal_return_lines(array $lines, $id)
+{
+    $left = pg_withdrawal_pieces_left($id);
+
+    foreach ($lines as $item_id => $line) {
+        $lines[$item_id]['returnable'] = min((int) $line['returnable'], $left[$item_id] ?? 0);
+    }
+
+    return $lines;
+}
+
+/**
+ * Takes a statement that waits for staff to its end, once: of two people who
+ * answer it at one moment the second changes nothing.
+ *
+ * @param int    $id
+ * @param string $status  handled or refused
+ * @param int    $user_id who answers, 0 for nobody
+ * @param string $note    staff's words
+ * @param int    $now
+ * @return bool this call answered it
+ */
+function pg_withdrawal_settle($id, $status, $user_id, $note, $now)
+{
+    if (!in_array((string) $status, array('handled', 'refused'), true)) {
+        return false;
+    }
+
+    return (bool) db_q(
+        "UPDATE order_withdrawals SET status = ?, handled_at = ?, handled_by = ?, staff_note = ?, updated_at = ? WHERE (id = ?) AND (status = 'received')",
+        array((string) $status, (int) $now, max(0, (int) $user_id), (string) $note, (int) $now, (int) $id))
+        && ((int) mysqli_affected_rows(db::$con) === 1);
 }
 
 /**
