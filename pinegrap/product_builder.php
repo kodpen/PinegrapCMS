@@ -1285,6 +1285,12 @@ function pg_pb_common_from_post($metric = null)
         $common['tax_class'] = pg_product_tax_class_parse($_POST['tax_class']);
     }
 
+    // Paid on the customer's behalf (products.on_behalf): the write of a
+    // marked product sets its tax to none (pg_products_on_behalf_untax).
+    if (pg_schema_has('products', 'on_behalf')) {
+        $common['on_behalf'] = $switch('on_behalf');
+    }
+
     // Pre-order (products.preorder, preorder_date): turning it on turns the
     // back order on with it, the path that sells before the stock arrives.
     // pg_pb_validate_product_post() refused a pre-order with no usable date.
@@ -4430,6 +4436,60 @@ function pg_pb_render_switch($props)
 
 
 /**
+ * The switch of a product paid on the customer's behalf, beside its tax
+ * fields. While it is on "Taxable" is off and its rate and class are not
+ * posted; turned off again before the save, the screen shows what they held.
+ * The save of a marked product stores no tax
+ * (pg_products_on_behalf_untax), so a later unmark brings nothing back,
+ * which is what the sentence under the switch says.
+ *
+ * @return string
+ */
+function pg_pb_render_on_behalf_row()
+{
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_on_behalf.php');
+
+    $form_values = pg_pb_form_values();
+    $marked = !empty($form_values['on_behalf']);
+
+    return pg_pb_render_switch_row(
+        pg_pb_render_switch(array(
+            'id'    => 'on_behalf',
+            'name'  => 'on_behalf',
+            'label' => lang('Paid on the customer\'s behalf'),
+            'help'  => lang('Money you pay for the customer and pass on without earning on it, such as a court fee or a customs duty.')
+                . '<span id="on_behalf_note"' . ($marked ? '' : ' hidden') . '> ' . h(pg_product_on_behalf_note(array('on_behalf' => 1), false)) . '</span>',
+        )) . '
+        <script>
+        (function () {
+            var mark = document.getElementById("on_behalf");
+            var taxable = document.getElementById("taxable");
+            var note = document.getElementById("on_behalf_note");
+            var wasOn = false;
+            var apply = function () {
+                note.hidden = !mark.checked;
+                if (mark.checked === taxable.disabled) {
+                    return;
+                }
+                if (mark.checked) {
+                    wasOn = taxable.checked;
+                }
+                taxable.disabled = mark.checked;
+                taxable.checked = mark.checked ? false : wasOn;
+                document.querySelectorAll("#tax_rate, #tax_class").forEach(function (box) {
+                    box.disabled = mark.checked;
+                });
+                // Opens or shuts the panel of the rate.
+                taxable.dispatchEvent(new Event("change", { bubbles: true }));
+            };
+            mark.addEventListener("change", apply);
+            apply();
+        })();
+        </script>');
+}
+
+
+/**
  * Edit Product's head under the breadcrumb (Design examples, "Record head"):
  * the cover picture, the Product Name, the Enabled and stock pills, the
  * grey line (SKU with a copy button, the price, the first parent group, the
@@ -6089,6 +6149,9 @@ function pg_pb_render_product_screen($values = array(), $context = array())
             </div>';
     }
 
+    // The mark of money paid on the customer's behalf (products.on_behalf).
+    $output_on_behalf_row = pg_schema_has('products', 'on_behalf') ? pg_pb_render_on_behalf_row() : '';
+
     // What the money boxes, the Enabled switch, the groups and the pictures
     // opened with, so the save leaves alone what nobody changed here
     // (pg_pb_drop_unchanged_columns(), pg_pb_keep_unmoved_links()).
@@ -6785,6 +6848,7 @@ function pg_pb_render_product_screen($values = array(), $context = array())
                                                         <div class="form-text" id="tax_rate_help">' . $output_tax_rate_help . '</div>
                                                     </div>' . $output_tax_class_field,
                                             )) .
+                                            $output_on_behalf_row .
                                             $output_compare_at_price .
                                             // Recurring lives here rather than in a card of its own:
                                             // it changes what the variant rows offer, so it has to be
