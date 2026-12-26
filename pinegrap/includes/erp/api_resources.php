@@ -968,6 +968,8 @@ function erp_api_accounts_reconciliation($params)
 
     $balance = erp_reconciliation_balance($account_id, $options['as_of']);
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/erp/reconciliation_sums.php');
+
     api_ok(erp_api_reconciliation_present(
         erp_api_document_present(erp_reconciliation_file_name($account_id, $options['as_of']) . '.pdf', 'application/pdf', $pdf),
         $options['as_of'],
