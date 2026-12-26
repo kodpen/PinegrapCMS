@@ -4959,7 +4959,7 @@ function ws_scheduled_do($viewer, $row, $action, $context = array())
                 $data = is_array($action['data'] ?? null) ? $action['data'] : array();
                 $marketing = !empty($action['marketing']);
                 $body = ws_flow_mail_in_language($action, function () use ($page, $data) {
-                    return (string) get_page_content((int) $page['page_id'], '', '', 'preview', true, $data);
+                    return (string) get_page_content((int) $page['page_id'], '', '', 'preview', true, array('email_sent' => true) + (array) $data);
                 });
                 $format = 'html';
 

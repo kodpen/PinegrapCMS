@@ -498,7 +498,7 @@ if (!isset($_POST['submit'])) {
             list($subject, $body) = pg_outside_mail_lang($affiliate, function () use ($next_page_id) {
                 if ($next_page_id) {
                     require_once(dirname(__FILE__) . '/get_page_content.php');
-                    $body = get_page_content($next_page_id, $system_content = '', $extra_system_content = '', $mode = 'preview', $email = true);
+                    $body = get_page_content($next_page_id, $system_content = '', $extra_system_content = '', $mode = 'preview', $email = true, array('email_sent' => true));
                 } else {
                     $body = pg_consent_without_notice(function () {
                         return get_affiliate_sign_up_confirmation_screen(true);

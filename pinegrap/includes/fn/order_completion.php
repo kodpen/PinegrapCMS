@@ -2295,7 +2295,7 @@ function pg_order_complete_receipt($order_id, $order_number, array $receipt, $cu
             // draws the order with its order view widget, which is told the
             // order here (there is no ?order_id= in an e-mail).
             $body = get_page_content($receipt['page_id'] ?? '', $system_content = '', $extra_system_content = '', $mode = 'preview', $email = true,
-                array('order_id' => $order_id));
+                array('email_sent' => true, 'order_id' => $order_id));
 
             // The receipt reads in the language the order was placed in.
             if (function_exists('pg_tr_email')) {
@@ -3890,7 +3890,7 @@ function pg_order_complete_line_gift_cards(array $line, $order_id, $created_user
             require_once(PG_FUNCTIONS_DIR . '/get_page_content.php');
 
             // Get html for page.
-            $body = pg_tr_email(pg_mail_decode_merge_fields(get_page_content($line['gift_card_email_page_id'], $system_content = '', $extra_system_content = '', $mode = 'preview', $email = true)));
+            $body = pg_tr_email(pg_mail_decode_merge_fields(get_page_content($line['gift_card_email_page_id'], $system_content = '', $extra_system_content = '', $mode = 'preview', $email = true, array('email_sent' => true))));
             
             // A base tag and whole addresses for links and pictures.
             $body = pg_mail_page_absolute_links($body, URL_SCHEME . HOSTNAME_SETTING);
@@ -4661,7 +4661,7 @@ function pg_order_complete_line_form_create(array $line, array $order, array $va
                 } else {
                     require_once(PG_FUNCTIONS_DIR . '/get_page_content.php');
 
-                    $body = pg_tr_email(get_page_content($custom_form_page['submitter_email_page_id'], '', '', 'preview', true, array('form_id' => $submitted_form_id)));
+                    $body = pg_tr_email(get_page_content($custom_form_page['submitter_email_page_id'], '', '', 'preview', true, array('email_sent' => true, 'form_id' => $submitted_form_id)));
 
                     // Bare link fields only: the body already holds the submitted values.
                     $body = pg_cf_fill_mail_link_tokens($body, $mail_link_values, 'html');
@@ -4706,7 +4706,7 @@ function pg_order_complete_line_form_create(array $line, array $order, array $va
             } else {
                 require_once(PG_FUNCTIONS_DIR . '/get_page_content.php');
 
-                $body = get_page_content($custom_form_page['administrator_email_page_id'], '', '', 'preview', true, array('form_id' => $submitted_form_id));
+                $body = get_page_content($custom_form_page['administrator_email_page_id'], '', '', 'preview', true, array('email_sent' => true, 'form_id' => $submitted_form_id));
                 $body = pg_cf_fill_mail_link_tokens($body, array(), 'html');
             }
 
@@ -5049,7 +5049,7 @@ function pg_order_complete_line_email_page(array $line, $billing_email_address, 
     require_once(PG_FUNCTIONS_DIR . '/get_page_content.php');
 
     // In the language of the order, before the customer's own values go in.
-    $body = pg_tr_email(pg_mail_decode_merge_fields(get_page_content($page_id, '', '', 'preview', true)));
+    $body = pg_tr_email(pg_mail_decode_merge_fields(get_page_content($page_id, '', '', 'preview', true, array('email_sent' => true))));
 
     // Order-level variables, inside and outside the quantity rows.
     $body = replace_variables(array(
@@ -5595,7 +5595,7 @@ function pg_order_complete_rewards($user_id, $contact_id, $reward_points, $order
 
         // In the order's or the page's language, else the site's.
         list($subject, $body) = pg_site_lang(function () {
-            $body = pg_tr_email(get_page_content(ECOMMERCE_REWARD_PROGRAM_EMAIL_PAGE_ID, '', '', 'preview', true));
+            $body = pg_tr_email(get_page_content(ECOMMERCE_REWARD_PROGRAM_EMAIL_PAGE_ID, '', '', 'preview', true, array('email_sent' => true)));
 
             return array(pg_tr_text(ECOMMERCE_REWARD_PROGRAM_EMAIL_SUBJECT), $body);
         }, true);

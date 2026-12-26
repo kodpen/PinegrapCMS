@@ -96,6 +96,24 @@ function pg_page_for_visitor($page_id, $page_type, $signing_up = false)
 }
 
 /**
+ * Whether this visitor may see another page inside the page that is drawn: a
+ * classic System region that names a page asks that page's right to view. The
+ * page a region draws for itself is not asked, its address was. An e-mail
+ * being sent goes to its recipient, not to whoever makes the request, so it is
+ * not asked either. The folder's access type decides, archived or not.
+ *
+ * @param int  $folder_id the named page's folder
+ * @param bool $sent      true while an e-mail is drawn to be sent: its sender
+ *                        gives get_page_content() the dynamic property
+ *                        'email_sent', never anything of the request
+ * @return bool
+ */
+function pg_region_page_shown($folder_id, $sent = false)
+{
+    return $sent || (check_view_access($folder_id) == true);
+}
+
+/**
  * The one answer for a page pg_page_for_visitor() does not give.
  *
  * @return void

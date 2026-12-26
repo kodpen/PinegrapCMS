@@ -771,9 +771,9 @@ function send_comment_email_to_custom_form_submitter($comment_id)
             // own layout and the markup above is then left out (widgets_comments.php). Any other e-mail page is drawn
             // as before, with the markup in its System region.
             if (pg_comments_page_has_widget($comments_submitter_email_page_id)) {
-                $body = get_page_content($comments_submitter_email_page_id, $system_content = '', $extra_system_content, $mode = 'preview', $email = true, array('comment_id' => (int) $comment_id));
+                $body = get_page_content($comments_submitter_email_page_id, $system_content = '', $extra_system_content, $mode = 'preview', $email = true, array('email_sent' => true, 'comment_id' => (int) $comment_id));
             } else {
-                $body = get_page_content($comments_submitter_email_page_id, $system_content = '', $extra_system_content, $mode = 'preview', $email = true);
+                $body = get_page_content($comments_submitter_email_page_id, $system_content = '', $extra_system_content, $mode = 'preview', $email = true, array('email_sent' => true));
             }
 
             return $body;
@@ -967,9 +967,9 @@ function send_comment_email_to_watchers($comment_id)
             // own layout and the markup above is then left out (widgets_comments.php). Any other e-mail page is drawn
             // as before, with the markup in its System region.
             if (pg_comments_page_has_widget($comments_watcher_email_page_id)) {
-                $body = get_page_content($comments_watcher_email_page_id, $system_content = '', $extra_system_content, $mode = 'preview', $email = true, array('comment_id' => (int) $comment_id));
+                $body = get_page_content($comments_watcher_email_page_id, $system_content = '', $extra_system_content, $mode = 'preview', $email = true, array('email_sent' => true, 'comment_id' => (int) $comment_id));
             } else {
-                $body = get_page_content($comments_watcher_email_page_id, $system_content = '', $extra_system_content, $mode = 'preview', $email = true);
+                $body = get_page_content($comments_watcher_email_page_id, $system_content = '', $extra_system_content, $mode = 'preview', $email = true, array('email_sent' => true));
             }
 
             return $body;
@@ -1866,7 +1866,7 @@ function pg_auto_campaigns_write($properties)
         } else {
             require_once(PG_FUNCTIONS_DIR . '/get_page_content.php');
             // Get html for page.
-            $body = pg_mail_decode_merge_fields(get_page_content($email_campaign_profile['page_id'], $system_content = '', $extra_system_content = '', $mode = 'preview', $email = true, $data));
+            $body = pg_mail_decode_merge_fields(get_page_content($email_campaign_profile['page_id'], $system_content = '', $extra_system_content = '', $mode = 'preview', $email = true, array('email_sent' => true) + (array) $data));
             // A link made with the editor's Link button to a field holding a whole address (^^review_url^^, ^^tracking_url^^, ...) was stored with http:// in front of it.
             $body = pg_mail_merge_address_hrefs($body);
             $body = pg_auto_campaign_page_translated($body);
@@ -3644,7 +3644,7 @@ function pg_send_custom_form_notifications($custom_form_page_id, $form_id, $cont
 
                 require_once(PG_FUNCTIONS_DIR . '/get_page_content.php');
 
-                $body = get_page_content($custom_form['submitter_email_page_id'], $system_content = '', $extra_system_content = '', $mode = 'preview', $email = true, array('form_id' => $form_id));
+                $body = get_page_content($custom_form['submitter_email_page_id'], $system_content = '', $extra_system_content = '', $mode = 'preview', $email = true, array('email_sent' => true, 'form_id' => $form_id));
 
                 if ((int) $contact_id > 0) {
                     $body = pg_tr_email($body);
@@ -3742,7 +3742,7 @@ function pg_send_custom_form_notifications($custom_form_page_id, $form_id, $cont
 
                 require_once(PG_FUNCTIONS_DIR . '/get_page_content.php');
 
-                $body = get_page_content($custom_form['administrator_email_page_id'], $system_content = '', $extra_system_content = '', $mode = 'preview', $email = true, array('form_id' => $form_id));
+                $body = get_page_content($custom_form['administrator_email_page_id'], $system_content = '', $extra_system_content = '', $mode = 'preview', $email = true, array('email_sent' => true, 'form_id' => $form_id));
                 $body = pg_cf_fill_mail_link_tokens($body, array(), 'html');
 
             }

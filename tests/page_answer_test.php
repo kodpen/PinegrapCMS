@@ -38,6 +38,22 @@ function _page_answer_run($who)
 	return $results[$who];
 }
 
+// The product's PHP files that call $name, path => source.
+function _page_answer_files_calling($name)
+{
+	$found = array();
+
+	foreach (new RecursiveIteratorIterator(new RecursiveDirectoryIterator(PG_FUNCTIONS_DIR, FilesystemIterator::SKIP_DOTS)) as $file) {
+		$path = str_replace('\\', '/', $file->getPathname());
+
+		if (($file->getExtension() === 'php') && (strpos($path, '/data/') === false) && (strpos($source = (string) file_get_contents($path), $name) !== false)) {
+			$found[substr($path, strlen(PG_FUNCTIONS_DIR) + 1)] = $source;
+		}
+	}
+
+	return $found;
+}
+
 function _page_answer_source($path)
 {
 	return (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/' . $path);
@@ -126,6 +142,58 @@ function test_page_answer_not_found_is_a_404()
 function test_page_answer_the_page_asks_the_same_reader()
 {
 	pg_assert_contains('if (pg_page_put_away($folder_id, $folder_archived))', _page_answer_source('get_page.php'));
+}
+
+// A System region that names another page: the folders whose pages it draws.
+function test_region_right_is_the_named_pages_own()
+{
+	foreach (array(
+		'guest'        => array(1, 6),
+		'chosen-guest' => array(1, 5, 6),
+		'member'       => array(1, 2, 5, 6),
+		'member-in'    => array(1, 2, 3, 4, 5, 6),
+		'manager'      => array(1, 2, 3, 4, 5, 6, 90, 91),
+	) as $who => $folders) {
+		$run = _page_answer_run($who);
+
+		pg_assert_same($folders, array_keys(array_filter($run['region'])), $who . ': registration 2, private 3, membership 4, guest 5, the bin 90 and a public folder in it 91');
+		pg_assert_same($run['region'], $run['cart region'], $who . ': the cart of a named page is priced only when the region draws it');
+		pg_assert_same(array(), array_diff_key($run['region sent'], array_filter($run['region sent'])), $who . ': an e-mail being sent draws its regions');
+	}
+}
+
+function test_region_right_is_asked_before_the_named_page_runs()
+{
+	$source = _page_answer_source('get_page_content.php');
+	$ask = strpos($source, "if (!pg_region_page_shown(\$system_region_properties['page_folder'], \$email && !empty(\$dynamic_properties['email_sent']))) {\n                    \$content = pg_system_region_fill(\$content, \$system_page_name, '');\n                    continue;");
+
+	pg_assert_true($ask !== false, 'asked, and nothing is drawn for a refusal');
+	pg_assert_same(1, substr_count($source, 'pg_region_page_shown('), 'in one place');
+	pg_assert_true($ask > strpos($source, 'WHERE page_name = ?"'), 'of the page the region names');
+	pg_assert_true($ask > strpos($source, "if (\$system_region_properties['page_id'] != \$page_id) {"), 'not of the page itself');
+	pg_assert_true($ask < strpos($source, "\$edit_access = false;"), 'before the edit buttons');
+	pg_assert_true($ask < strpos($source, "\$system_region_properties['system_region_header'];"), 'before its header');
+}
+
+// Every call that draws an e-mail to be sent says so itself, and no other one:
+// the page's address, whatever is added to it, does not.
+function test_region_right_every_sender_says_so()
+{
+	$senders = 0;
+
+	foreach (_page_answer_files_calling('get_page_content(') as $path => $source) {
+		preg_match_all('/get_page_content(\((?:[^()]++|(?1))*\))/', $source, $calls);
+
+		foreach ($calls[1] as $call) {
+			$sends = preg_match("/('preview',\s*true|\\\$email = true)\s*[,)]/", $call) === 1;
+			$senders += $sends ? 1 : 0;
+
+			pg_assert_same($sends, strpos($call, "array('email_sent' => true") !== false, $path . ': ' . $call);
+		}
+	}
+
+	pg_assert_true($senders >= 23, 'the senders are found');
+	pg_assert_contains("return get_page_content(\$page_id, '', '', \$view_page_mode, \$email_mode, array() , \$toolbar, \$device_type);", _page_answer_source('get_page.php'));
 }
 
 function test_page_answer_catalog_menu_keeps_the_language()

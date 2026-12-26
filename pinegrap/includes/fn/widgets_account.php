@@ -3479,7 +3479,7 @@ function pg_account_email_drawn($role, $page_id, $ctx, $subject, $fallback)
 function pg_account_email_body($page_id, $ctx)
 {
     require_once(PG_FUNCTIONS_DIR . '/get_page_content.php');
-    $body = get_page_content((int)$page_id, '', '', 'preview', true, array('account_email' => $ctx));
+    $body = get_page_content((int)$page_id, '', '', 'preview', true, array('email_sent' => true, 'account_email' => $ctx));
     return function_exists('pg_tr_email') ? pg_tr_email($body) : $body;
 }
 
