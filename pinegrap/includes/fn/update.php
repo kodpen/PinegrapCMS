@@ -6126,7 +6126,9 @@ function pg_update_backup_work_folders()
 /**
  * Dump one unit of the database into $file: one table, or with $table ''
  * the views and triggers alone (every table left out). The parts are joined
- * into sql.sql when the archive is packed.
+ * into sql.sql when the archive is packed. That last part is dumped after the
+ * tables and ends with the file's closing line (pg_backup_dump_closing()); a
+ * table dropped since the backup began left an empty part and is not counted.
  *
  * @param string $file
  * @param string $table
@@ -6149,6 +6151,21 @@ function pg_update_backup_dump_unit($file, $table, array $tables)
     try {
         $dump = new \Ifsnop\Mysqldump\Mysqldump('mysql:host=' . DB_HOST . ';dbname=' . DB_DATABASE, DB_USERNAME, DB_PASSWORD, $settings);
         $dump->start($file);
+
+        if ($table === '') {
+            $dumped = 0;
+
+            for ($i = 0; $i < count($tables); $i++) {
+                clearstatcache(true, dirname($file) . '/' . $i . '.sql');
+                $dumped += ((int) @filesize(dirname($file) . '/' . $i . '.sql') > 0) ? 1 : 0;
+            }
+
+            $closing = pg_backup_dump_closing($dumped);
+
+            if (@file_put_contents($file, $closing, FILE_APPEND) !== strlen($closing)) {
+                throw new \Exception(lang(array('string' => '{var:1} could not be written to disk.', 'vars' => array(basename($file)))));
+            }
+        }
     } catch (\Exception $e) {
         @unlink($file);
         throw $e;
