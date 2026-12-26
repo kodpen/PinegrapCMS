@@ -1922,6 +1922,7 @@
     "Look for it on that service's own screen. If it is there, choose the same lines or amount and press \"{var:1}\": nothing is sent again, and the rest is done as with any refund.": "İadeyi o hizmetin kendi ekranında arayın. Oradaysa aynı satırları ya da tutarı seçip \"{var:1}\" düğmesine basın: yeniden hiçbir şey gönderilmez, gerisi her iadedeki gibi yapılır.",
     "Look for the refund on the payment service's own screen. If it is there, press \"{var:1}\" on the order, choose the same lines or amount and press \"{var:2}\": nothing is sent again.": "İadeyi ödeme hizmetinin kendi ekranında arayın. Oradaysa siparişte \"{var:1}\" düğmesine basın, aynı satırları ya da tutarı seçin ve \"{var:2}\" düğmesine basın: yeniden hiçbir şey gönderilmez.",
     "Look in this section": "Bu bölümde ara",
+    "Look into the late parcel of {{record_title}}": "{{record_title}} için geciken gönderiyi araştır",
     "Look into the request in the records it names; nothing is gathered for this kind.": "Başvuruyu andığı kayıtlarda inceleyin; bu tür için bir şey toplanmaz.",
     "Look me up": "Beni bul",
     "Look on this page": "Bu sayfada ara",

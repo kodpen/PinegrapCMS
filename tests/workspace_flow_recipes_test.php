@@ -184,6 +184,6 @@ function test_workspace_flow_recipes_dimmed_nowhere_else()
 {
 	$catalogue = ws_flow_quick_test_catalogue(array('site' => workspace_flow_recipes_test_site(array('mail' => false))));
 
-	pg_assert_same(array('task_and_tell'), array_column(ws_flow_quick_recipes_for($catalogue, 'event:order.created'), 'key'));
+	pg_assert_same(array('big_order', 'task_and_tell'), array_column(ws_flow_quick_recipes_for($catalogue, 'event:order.created'), 'key'));
 	pg_assert_same(array(), pg_messages_send_recipes($catalogue['recipes'], $catalogue['starts']), 'Automatic sends');
 }

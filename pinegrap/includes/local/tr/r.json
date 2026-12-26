@@ -1301,6 +1301,7 @@
     "Remind me later": "Sonra hatırlat",
     "Remind on every repeat": "Her tekrarda hatırlat",
     "Remind the customer": "Müşteriye hatırlat",
+    "Remind the customer to order again": "Müşteriye yeniden sipariş zamanını hatırlat",
     "Reminder": "Hatırlatma",
     "Reminder after {var:1} day(s), at most {var:2} time(s)": "{var:1} gün sonra hatırlatma, en çok {var:2} kez",
     "Reminder e-mail to the customer": "Müşteriye hatırlatma e-postası",

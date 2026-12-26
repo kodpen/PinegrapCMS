@@ -253,7 +253,7 @@ function test_workspace_flow_quick_recipes_build()
 
 	pg_assert_true(in_array('thank_order', $for_order, true));
 	pg_assert_false(in_array('ask_review', $for_order, true), 'a review is asked after the delivery');
-	pg_assert_same(array('ask_review', 'task_and_tell'), array_column(ws_flow_quick_recipes_for($catalogue, 'event:order.delivered'), 'key'));
+	pg_assert_same(array('ask_review', 'after_delivery', 'task_and_tell'), array_column(ws_flow_quick_recipes_for($catalogue, 'event:order.delivered'), 'key'));
 	pg_assert_true(in_array('task_and_tell', $for_order, true), 'a recipe for any record');
 	pg_assert_false(in_array('form_reply', $for_order, true));
 

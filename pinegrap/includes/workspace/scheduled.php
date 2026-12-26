@@ -1383,6 +1383,22 @@ function ws_scheduled_money_refusal($label, $typed)
 }
 
 /**
+ * The delivery problem kinds a rule of shipment.problem and
+ * shipment.problem_resolved may be narrowed to (pg_delivery_tower_kinds()).
+ *
+ * @return array kind => label
+ */
+function ws_events_problem_kinds()
+{
+    return array(
+        'stuck'           => lang('Stuck in transit'),
+        'not_handed_over' => lang('Not handed over'),
+        'problem'         => lang('Delivery problem'),
+        'returned'        => lang('Returned'),
+    );
+}
+
+/**
  * One rule.
  *
  * @param array $viewer
@@ -1534,7 +1550,7 @@ function ws_scheduled_rule_input($viewer, $rule)
                 'task_status' => ws_task_statuses(),
                 'outcome'     => function_exists('ws_events_approval_outcomes') ? ws_events_approval_outcomes() : array(),
                 'transport'   => function_exists('ws_mail_transport_labels') ? ws_mail_transport_labels() : array(),
-                'problem_kind' => function_exists('ws_events_problem_kinds') ? ws_events_problem_kinds() : array(),
+                'problem_kind' => ws_events_problem_kinds(),
                 'rhythm_stage' => function_exists('ws_events_rhythm_stages') ? ws_events_rhythm_stages() : array(),
             );
 

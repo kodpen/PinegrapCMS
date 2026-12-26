@@ -1818,6 +1818,7 @@
     "Only when I am mentioned": "Yalnızca anıldığımda",
     "Only when a run fails": "Yalnız bir çalıştırma başarısız olunca",
     "Only when a submitted form is updated": "Yalnızca gönderilmiş bir form güncellendiğinde",
+    "Only when the contact of the form has agreed to marketing e-mail.": "Yalnızca formun kişisi ticari e-postaya izin verdiyse.",
     "Only when the message cannot be queued; a message WhatsApp reports as failed later sends no e-mail.": "Yalnızca mesaj kuyruğa eklenemediğinde; WhatsApp sonradan başarısız bildirirse e-posta gitmez.",
     "Only when the whole amount goes back, which cancels the order.": "Yalnızca tutarın tamamı geri verilince; sipariş o zaman iptal edilir.",
     "Only when there is a value": "Yalnız değer varsa",

@@ -356,6 +356,24 @@ function ws_flow_form_sources()
 }
 
 /**
+ * What an application's decision can be, as application.decided says it
+ * (pg_application_decision_key(), none for none made): each value with the
+ * words the flow editor shows for it. Pure.
+ *
+ * @return array value => label
+ */
+function ws_flow_application_decisions()
+{
+    return array(
+        'none'       => lang('No decision'),
+        'accepted'   => lang('Accepted'),
+        'rejected'   => lang('Rejected'),
+        'waitlisted' => lang('Waitlisted'),
+        'declined'   => lang('Declined the place'),
+    );
+}
+
+/**
  * What each event's payload gives {{trigger.<field>}} beside its name and
  * record: the single values the code that announces it always sends
  * (pg_announce(), ws_event()); a list (a task's assignees, a delivery's
@@ -397,7 +415,7 @@ function ws_flow_event_outputs()
     // A delivery problem (pg_delivery_tower_event_payload()); usual_days may
     // be a fraction or empty, so it is offered as text.
     $problem = array($order, $value('order_type', 'text', lang('Order type')), $value('number', 'text', lang('Tracking number')),
-        $value('carrier', 'text', lang('Carrier')), $value('kind', 'text', lang('Kind of problem')), $value('province', 'text', lang('Province')),
+        $value('carrier', 'text', lang('Carrier')), $value('kind', 'text', lang('Kind of problem')) + array('values' => ws_events_problem_kinds()), $value('province', 'text', lang('Province')),
         $value('days_in_transit', 'number', lang('Days in transit')), $value('usual_days', 'text', lang('Usual days')));
     // Customer rhythm (pg_customer_rhythm_event_payload()); the amounts in
     // minor units are not offered.
@@ -474,7 +492,7 @@ function ws_flow_event_outputs()
         'application.scored'     => array($value('reference_code', 'text', lang('Reference code')), $value('program_name', 'text', lang('Programme')), $value('category', 'text', lang('Category')),
             $value('round', 'number', lang('Round')), $value('total', 'number', lang('Weighted total')), $value('score_raw', 'number', lang('Mean')), $value('reviews_sent', 'number', lang('Reviews sent'))),
         'application.decided'    => array($value('reference_code', 'text', lang('Reference code')), $value('program_name', 'text', lang('Programme')), $value('category', 'text', lang('Category')),
-            $value('round', 'number', lang('Round')), $value('decision', 'text', lang('Decision')), $value('previous_decision', 'text', lang('Previous decision')), $value('score_raw', 'number', lang('Mean'))),
+            $value('round', 'number', lang('Round')), $value('decision', 'text', lang('Decision')) + array('values' => ws_flow_application_decisions()), $value('previous_decision', 'text', lang('Previous decision')) + array('values' => ws_flow_application_decisions()), $value('score_raw', 'number', lang('Mean'))),
         'contact_group.joined'   => array($value('contact_id', 'number', lang('Contact')), $value('group_id', 'number', lang('Contact group')), $value('group_name', 'text', lang('The name of the contact group'))),
         'user.created'           => array($value('username', 'text', lang('Username')), $value('email', 'text', lang('E-mail')), $value('role', 'text', lang('Role'))),
         'customer.consent_changed' => array($value('consent_channel', 'text', lang('Channel')), $value('consent_purpose', 'text', lang('Purpose')), $value('consent_status', 'text', lang('Status')), $value('consent_source', 'text', lang('Source'))),
