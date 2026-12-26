@@ -32,7 +32,8 @@ require_once(PG_FUNCTIONS_DIR . '/includes/fn/classic_style_design.php');
  * the code holds PHP. A tag inside a comment, a script, a style, a text
  * area or the title is text there, as pg_di_classic_placeholders() reads
  * it; the comments block marker counts as a region. PHP is looked for
- * everywhere: the page is evaluated as PHP whatever element holds it.
+ * everywhere: the page is evaluated as PHP whatever element holds it. A
+ * cache helper call the move resolves (pg_legacy_own_files_code()) is none.
  *
  * Pure: no query.
  *
@@ -45,7 +46,7 @@ function pg_ltd_style_tags($style_code)
     static $types = array('pregion' => 'page', 'system' => 'system', 'cregion' => 'common', 'dregion' => 'dynamic',
                           'menu' => 'menu', 'menu_sequence' => 'menu_sequence', 'login' => 'login', 'ad' => 'ad',
                           'cart' => 'cart', 'tcloud' => 'tag_cloud', 'mobile_switch' => 'mobile_switch', 'pdf' => 'pdf');
-    $code = (string)$style_code;
+    $code = pg_legacy_own_files_code($style_code);
     $out = array('regions' => array(), 'php' => (bool)preg_match('/<\?(?:php\b|=|\s)/i', $code));
 
     $parts = preg_split('~(<!--(?!pg-comments-block-->).*?-->|<(?:script|style|textarea|title)\b[^>]*>.*?</(?:script|style|textarea|title)\s*>)~is',
@@ -77,7 +78,7 @@ function pg_ltd_style_tags($style_code)
  * document order: each <link> whose rel names a stylesheet, by its href, and
  * each <script> with a src. A tag inside a comment (a conditional comment
  * too), a script or a style block is text there, as the HTML importer reads
- * the code. {path} and {software_directory} are filled the way a design's
+ * the code (pg_legacy_own_files()). {path} and {software_directory} are filled the way a design's
  * linked row is filled (pg_designer_resolve_output_placeholders()), so
  * "{path}x.css" and "/x.css" are one file; each address counts once, where
  * it first stands. Inline <style> and <script> blocks are not listed.
@@ -92,29 +93,10 @@ function pg_ltd_style_tags($style_code)
 function pg_ltd_style_refs($style_code, $path, $software_directory)
 {
     $out = array('css' => array(), 'js' => array());
-    $code = preg_replace('~<!--.*?-->~s', '', (string)$style_code);
-    $attr = function ($attrs, $name) {
-        if (!preg_match('~\s' . $name . '\s*=\s*(?:"([^"]*)"|\'([^\']*)\'|([^\s"\'>]+))~i', ' ' . $attrs, $m)) return null;
-        $value = (string)$m[1];
-        if (isset($m[2]) && $m[2] !== '') $value = $m[2];
-        if (isset($m[3]) && $m[3] !== '') $value = $m[3];
-        return html_entity_decode($value, ENT_QUOTES | ENT_HTML5, 'UTF-8');
-    };
-    preg_match_all('~<script\b([^>]*)>.*?</script\s*>|<style\b[^>]*>.*?</style\s*>|<link\b([^>]*)>~is', (string)$code, $hits, PREG_SET_ORDER);
-    foreach ($hits as $hit) {
-        if (isset($hit[2]) && $hit[2] !== '') {
-            $rel = $attr($hit[2], 'rel');
-            if ($rel === null || stripos($rel, 'stylesheet') === false) continue;
-            $kind = 'css';
-            $address = $attr($hit[2], 'href');
-        } elseif (isset($hit[1]) && stripos($hit[0], '<script') === 0) {
-            $kind = 'js';
-            $address = $attr($hit[1], 'src');
-        } else {
-            continue;
-        }
-        $address = trim(pg_designer_resolve_output_placeholders(trim((string)$address), (string)$path, (string)$software_directory));
-        if ($address !== '' && !in_array($address, $out[$kind], true)) $out[$kind][] = $address;
+    foreach (pg_legacy_own_files($style_code)['files'] as $f) {
+        if ($f['late']) continue;
+        $address = trim(pg_designer_resolve_output_placeholders($f['address'], (string)$path, (string)$software_directory));
+        if ($address !== '' && !in_array($address, $out[$f['kind']], true)) $out[$f['kind']][] = $address;
     }
     return $out;
 }

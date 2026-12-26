@@ -31,6 +31,7 @@ if (!defined('PG_FUNCTIONS_DIR')) {
 
 require_once(PG_FUNCTIONS_DIR . '/includes/designer_import.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/legacy_design_theme.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/legacy_own_files.php');
 
 /**
  * Why a style row cannot be opened in the visual designer, or '' when it
@@ -67,6 +68,9 @@ function pg_classic_style_refusal($row, $tree_ready = true)
  * A classic style's code read as the frame of its pages. The theme's own
  * framework files ({path}bootstrap.css, jquery) are kept: the theme is not
  * written for the designer's Bootstrap 5, so the design is a custom one.
+ * The site's own files are kept by their address, one written with the cache
+ * helper too (pg_legacy_own_files_code()); a file only other PHP prints is
+ * not, as that PHP decides when the page loads it.
  *
  * Pure: no query, no file.
  *
@@ -89,8 +93,14 @@ function pg_classic_style_frame($style_code, $lookup = null)
     $ctx->keep_framework = true;
     $ctx->bare_img       = true;
     if ($lookup !== null) $ctx->region_lookup = $lookup;
+    $style_code = pg_legacy_own_files_code($style_code);
+    $outside_php = html_entity_decode(pg_legacy_own_files_mask($style_code)['code'], ENT_QUOTES | ENT_HTML5, 'UTF-8');
+    $ctx->site_address = function ($url) use ($outside_php) {
+        if (pg_di_is_absolute($url) && strpos($url, '<?') === false) return $url;
+        return strpos($outside_php, $url) !== false ? pg_legacy_own_files_address($url) : null;
+    };
 
-    $res = pg_designer_import_html((string)$style_code, 'style.html', $ctx);
+    $res = pg_designer_import_html($style_code, 'style.html', $ctx);
     $tree = is_array($res['tree']) ? $res['tree'] : pg_di_root(array());
     $props = (isset($tree['props']) && is_array($tree['props'])) ? $tree['props'] : array();
 
