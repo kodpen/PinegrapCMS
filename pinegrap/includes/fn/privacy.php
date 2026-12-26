@@ -1338,12 +1338,14 @@ function pg_privacy_erase_tables()
         )),
         // What a Fediverse account sent goes whole, as a block or a Delete
         // of the account removes it (_pg_privacy_erase_apply_remote_comments()).
-        'remote_comments' => array('last' => 2, 'table' => 'comments', 'find' => array('remote_actor' => 'actors'), 'action' => 'delete', 'fields' => array()),
+        // Found by the ids written down when the erasure begins, as the
+        // account's address is not kept.
+        'remote_comments' => array('last' => 2, 'table' => 'comments', 'find' => array('id' => 'remote_comment_ids'), 'action' => 'delete', 'fields' => array()),
         // A Fediverse account that only follows the site or liked and
         // boosted its posts has no comment: its follower row and reactions
         // are found by themselves, or the erasure would leave them.
-        'ap_followers' => array('find' => array('actor_id' => 'actors'), 'action' => 'delete', 'fields' => array()),
-        'ap_reactions' => array('find' => array('actor_id' => 'actors'), 'action' => 'delete', 'fields' => array()),
+        'ap_followers' => array('find' => array('id' => 'ap_follower_ids'), 'action' => 'delete', 'fields' => array()),
+        'ap_reactions' => array('find' => array('id' => 'ap_reaction_ids'), 'action' => 'delete', 'fields' => array()),
         // Not the refusals an erasure itself wrote (pg_consent_log_erasure()):
         // they hold nothing but the token.
         'consent_log' => array('find' => array('person_token' => 'tokens', 'user_id' => 'user_ids', 'contact_id' => 'contact_ids'), 'action' => 'anonymise', 'fields' => array(
@@ -1409,7 +1411,9 @@ function pg_privacy_erase_tables()
         // The trail's lines about the person: the field list's columns are
         // replaced inside before_json and after_json
         // (_pg_privacy_erase_apply_audit_log()); who did what and when stays.
-        'audit_log' => array('last' => 1, 'find' => array('id' => 'audit_ids'), 'action' => 'anonymise', 'fields' => array(
+        // After the sections that replace a name only these lines still hold
+        // (pg_privacy_person_names()).
+        'audit_log' => array('last' => 2, 'find' => array('id' => 'audit_ids'), 'action' => 'anonymise', 'fields' => array(
             'label' => '',
         )),
         // Every run of a flow about the person stays without its names and
@@ -2045,6 +2049,25 @@ function pg_privacy_erase_order_ids(array $scope)
 }
 
 /**
+ * The records of Fediverse accounts, by their ids: a finished erasure finds
+ * them without the accounts' addresses.
+ *
+ * @param string[] $actors
+ * @return array  remote_comment_ids, ap_follower_ids, ap_reaction_ids
+ */
+function pg_privacy_fediverse_ids(array $actors)
+{
+    $ids = array();
+
+    foreach (array('remote_comment_ids' => array('comments', 'remote_actor'), 'ap_follower_ids' => array('ap_followers', 'actor_id'), 'ap_reaction_ids' => array('ap_reactions', 'actor_id')) as $key => $of) {
+        $where = $actors ? _pg_privacy_export_in($of[1], $actors) : '';
+        $ids[$key] = (($where !== '') && pg_schema_has($of[0], $of[1])) ? _pg_privacy_export_ids(db_values("SELECT id FROM " . $of[0] . " WHERE " . $where)) : array();
+    }
+
+    return $ids;
+}
+
+/**
  * Everything an erasure works on: the person as pg_privacy_export_find()
  * puts them together, their person tokens and mobile numbers, and the ids
  * of the records tied to them. ERP accounts are the person's only when
@@ -2069,7 +2092,9 @@ function pg_privacy_erase_order_ids(array $scope)
  *                (pg_privacy_wtable_form_tables()), application_entry_ids,
  *                feedback_hashes, volunteer_ids, ad_conversion_ids,
  *                customer_keys, bounce_keys, document_mail_ids,
- *                erp_audit_ids (filled by pg_privacy_erase())
+ *                remote_comment_ids, ap_follower_ids, ap_reaction_ids
+ *                (pg_privacy_fediverse_ids()), erp_audit_ids and request_ids
+ *                (filled by pg_privacy_erase())
  */
 function pg_privacy_erase_scope(array $found, $listed = false)
 {
@@ -2123,6 +2148,8 @@ function pg_privacy_erase_scope(array $found, $listed = false)
         'bounce_keys'      => function_exists('pg_mail_bounce_spellings_of') ? pg_mail_bounce_spellings_of($plain) : $plain,
         'plain_emails'     => $plain,
     );
+
+    $scope = pg_privacy_fediverse_ids($person['actors'] ?? array()) + $scope;
 
     if (is_array($meant)) {
         $scope['own'] = array('emails' => $meant['own'], 'tokens' => pg_person_marks($meant['own']), 'phones' => array(), 'feedback_hashes' => array());
@@ -3748,17 +3775,15 @@ function _pg_privacy_erase_apply_volunteer_signups($where, array $fields, array 
 
 /**
  * A Fediverse account's comments go the way a block or a Delete of the
- * account takes them (pg_ap_forget_actor()): with their notifications and
- * the records' counters rebuilt, and with the account's follower row and
- * likes and boosts, the rest of what the site keeps about it.
+ * account takes them (pg_ap_remove_comments()): with their notifications and
+ * the records' counters rebuilt. The account's follower row and its likes and
+ * boosts have entries of their own.
  */
 function _pg_privacy_erase_apply_remote_comments($where, array $fields, array $scope, $name)
 {
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/activitypub_moderation.php');
 
-    foreach ((array) $scope['actors'] as $actor) {
-        pg_ap_forget_actor((string) $actor);
-    }
+    pg_ap_remove_comments($where, array());
 }
 
 /**

@@ -43,6 +43,9 @@ function privacy_erase_test_scope()
 		'emails'           => array('ali@example.com'),
 		'plain_emails'     => array('ali@example.com'),
 		'actors'           => array('https://mastodon.example/users/ali'),
+		'remote_comment_ids' => array(43),
+		'ap_follower_ids'  => array(44),
+		'ap_reaction_ids'  => array(45),
 		'tokens'           => array(str_repeat('a', 64)),
 		'phones'           => array('905321234567'),
 		'order_ids'        => array(30, 31),
@@ -305,9 +308,9 @@ function test_privacy_erase_find_columns_are_pinned()
 			'prototype_comments' => $user,
 			'prototype_verdicts' => array('link_id' => 'prototype_link_ids'),
 			'prototype_link_approvers' => array('approver_email' => 'emails'),
-			'remote_comments' => array('remote_actor' => 'actors'),
-			'ap_followers' => array('actor_id' => 'actors'),
-			'ap_reactions' => array('actor_id' => 'actors'),
+			'remote_comments' => array('id' => 'remote_comment_ids'),
+			'ap_followers' => array('id' => 'ap_follower_ids'),
+			'ap_reactions' => array('id' => 'ap_reaction_ids'),
 			'consent_log' => array('person_token' => 'tokens', 'user_id' => 'user_ids', 'contact_id' => 'contact_ids'),
 			'ws_approval_guests' => array('email' => 'emails'),
 			'ws_events' => array('contact_id' => 'contact_ids'),
@@ -423,6 +426,34 @@ function test_privacy_erase_tables_are_consistent()
 
 	foreach (pg_privacy_erase_tables() as $key => $spec) {
 		pg_assert_true(!isset($spec['table']) || (is_string($spec['table']) && ($spec['table'] !== $key)), $key . ' table');
+	}
+}
+
+// A continued erasure has the kept ids and tokens. Whatever else an entry
+// finds by is read anew from the contact, the account, the orders or the
+// address asked again, so such an entry runs before those go.
+function test_privacy_erase_continues_from_what_is_kept()
+{
+	$scope = privacy_erase_test_scope();
+	$kept = array_merge(array('tokens'), array_keys(pg_privacy_erase_scope_ids($scope)));
+	$again = array('emails', 'plain_emails', 'phones', 'customer_keys', 'feedback_hashes', 'bounce_keys', 'public_addresses');
+	$anew = array();
+
+	foreach (pg_privacy_erase_tables() as $key => $spec) {
+		$other = array_diff(array_values($spec['find']), $kept);
+		pg_assert_same(array(), array_values(array_diff($other, $again)), $key . ': finds by something the state does not keep');
+
+		if ($other && ((int) ($spec['last'] ?? 0) >= 3)) {
+			$anew[$key] = array_values(array_intersect($spec['find'], pg_privacy_erase_lone_ids()));
+		}
+	}
+
+	// It runs after the contact and the account: its ids are written down.
+	pg_assert_same(array('privacy_requests' => array('request_ids')), $anew);
+	pg_assert_contains("\$scope['request_ids'] = pg_privacy_erase_request_ids(\$scope);", pg_test_function_source('pg_privacy_erase'));
+
+	foreach (pg_privacy_erase_lone_ids() as $list) {
+		pg_assert_true(in_array($list, $kept, true), $list . ' is kept');
 	}
 }
 

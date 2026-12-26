@@ -253,6 +253,20 @@ function test_privacy_erase_scope_keeps_the_ids()
 	pg_assert_same(array('user_ids' => array(), 'copied' => array('site_log' => array(), 'import_reports' => array()), 'wtable_form_rows' => array(), 'meant' => null), $empty, 'nobody, with the same keys');
 }
 
+function test_privacy_erase_fediverse_account_is_said()
+{
+	pg_tr_hold_language('en', function () {
+		$said = function (array $state, array $actors = array()) {
+			return pg_privacy_erase_fediverse_text(pg_privacy_erase_work($state), $actors);
+		};
+		$own = 'erase it by its own address';
+		pg_assert_contains($own, $said(array('id' => 'a')), 'a state from before the list was kept');
+		pg_assert_contains('after the erasure began', $said(array('id' => 'a', 'fediverse' => 'listed')));
+		pg_assert_same(array('', '', '', '', ''), array($said(array()), $said(array('id' => 'a', 'fediverse' => 'none')), $said(array('id' => 'a', 'request' => 3)),
+			$said(array('id' => 'a'), array('https://social.example/users/dora')), $said(array('id' => 'a', 'fediverse' => 'listed'), array('https://social.example/users/dora'))));
+	});
+}
+
 function test_privacy_erase_unfinished_is_said()
 {
 	pg_tr_hold_language('en', function () {

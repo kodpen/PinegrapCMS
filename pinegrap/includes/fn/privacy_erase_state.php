@@ -41,10 +41,12 @@ if (!defined('PG_FUNCTIONS_DIR')) {
  *                   (a partial audit line is written), whole, siblings (the
  *                   person's other erasure requests, answered together),
  *                   names_left (pg_privacy_names_left() of every run), gifts
- *                   (pg_privacy_gift_kept()); and of
+ *                   (pg_privacy_gift_kept()), fediverse (listed: the ids
+ *                   hold the records of a Fediverse account; none: no
+ *                   account was given; '': not known); and of
  *                   this run alone cannot (entries the dry run saw fail),
  *                   tried (entries it has called),
- *                   steps (entry => callable, run before the person's
+ *                   steps (pg_privacy_erase_steps(), run before the person's
  *                   contact and account go), answer (callable or null, run
  *                   before the person's requests lose their address), kept
  *                   (callable or null, run once the answer has gone)
@@ -55,7 +57,7 @@ function pg_privacy_erase_work(array $kept = array())
 
     foreach (array('id' => '', 'request' => 0, 'at' => 0, 'by' => 0, 'tokens' => array(), 'contact_ids' => array(), 'user_ids' => array(), 'choice' => array(), 'language' => '',
         'ids' => array(), 'done' => array(), 'part' => array(), 'owed' => array(), 'failed' => array(), 'roots' => false, 'sending' => false, 'mailed' => false, 'unsent' => false, 'told' => false,
-        'whole' => false, 'siblings' => array(), 'names_left' => array(), 'gifts' => array()) as $key => $empty) {
+        'whole' => false, 'siblings' => array(), 'names_left' => array(), 'gifts' => array(), 'fediverse' => '') as $key => $empty) {
         $value = array_key_exists($key, $kept) ? $kept[$key] : $empty;
         $work->$key = (gettype($value) === gettype($empty)) ? $value : $empty;
     }
@@ -182,7 +184,11 @@ function pg_privacy_erase_goes($work, $mark)
         $work->steps = array();
 
         foreach ($steps as $step) {
-            pg_privacy_erase_guard($work, $step[0], $step[1]);
+            if ($mark < $step[2]) {
+                $work->steps[] = $step;
+            } else {
+                pg_privacy_erase_guard($work, $step[0], $step[1]);
+            }
         }
     }
 
@@ -224,21 +230,27 @@ function pg_privacy_erase_goes($work, $mark)
  *
  * @param array    $scope
  * @param string[] $marks  the marks the audit line keeps
- * @return array[]  the entry a step belongs to, its callable
+ * @return array[]  the entry a step belongs to, its callable, the mark it
+ *                  runs before
  */
 function pg_privacy_erase_steps(array $scope, array $marks)
 {
+    $queue = function () use ($scope) {
+        _pg_privacy_erase_apply_webhook_queue('', array(), $scope, '');
+    };
+
     return array(
-        array('webhook_queue', function () use ($scope) {
-            _pg_privacy_erase_apply_webhook_queue('', array(), $scope, '');
-        }),
+        array('webhook_queue', $queue, 1),
         array('privacy_requests', function () use ($scope) {
             _pg_privacy_erase_unproven_requests($scope);
-        }),
+        }, 1),
         array('consent_log', function () use ($scope, $marks) {
             require_once(PG_FUNCTIONS_DIR . '/includes/fn/consent_staff.php');
             pg_consent_log_erasure($scope, $marks);
-        }),
+        }, 1),
+        // Once more while the contact still says who is meant: one stopped
+        // after it has gone could not look for them.
+        array('webhook_queue', $queue, 3),
     );
 }
 
@@ -392,6 +404,32 @@ function pg_privacy_erase_scope_ids(array $scope)
 }
 
 /**
+ * The lists of ids nothing else finds again: what led to them is not kept,
+ * or has gone before their section runs. Pure.
+ *
+ * @return string[]  scope keys
+ */
+function pg_privacy_erase_lone_ids()
+{
+    return array('remote_comment_ids', 'ap_follower_ids', 'ap_reaction_ids', 'request_ids');
+}
+
+/**
+ * The person's privacy requests by their ids: their section runs last, when
+ * the contact, the account and the address that lead to them have gone.
+ *
+ * @param array $scope  see pg_privacy_erase_scope()
+ * @return int[]
+ */
+function pg_privacy_erase_request_ids(array $scope)
+{
+    $where = pg_privacy_erase_where(pg_privacy_erase_tables()['privacy_requests']['find'], $scope, 'privacy_requests');
+
+    return (($where !== '') && pg_schema_has('privacy_requests', 'received_at'))
+        ? _pg_privacy_export_ids(db_values("SELECT id FROM privacy_requests WHERE " . $where . " ORDER BY id")) : (array) $scope['request_ids'];
+}
+
+/**
  * A scope with the ids an earlier run of the same erasure had found, so
  * that a record whose finder is gone is still found. Pure.
  *
@@ -422,8 +460,8 @@ function pg_privacy_erase_scope_kept(array $scope, $work)
 /**
  * Keep an erasure's state. One that is not kept yet (no id) is a dry run's
  * or a retention rule's and writes nothing. What does not fit is left out:
- * first the links of the names left, then the ids, as the marks still keep
- * the person findable.
+ * first the links of the names left, then the ids of records the marks still
+ * keep findable, the others last.
  *
  * @param stdClass $work
  */
@@ -435,7 +473,7 @@ function pg_privacy_erase_keep($work)
 
     $kept = array();
 
-    foreach (array('request', 'at', 'by', 'tokens', 'contact_ids', 'user_ids', 'choice', 'language', 'done', 'part', 'owed', 'failed', 'roots', 'sending', 'mailed', 'unsent', 'told', 'whole', 'siblings', 'names_left', 'gifts', 'ids') as $key) {
+    foreach (array('request', 'at', 'by', 'tokens', 'contact_ids', 'user_ids', 'choice', 'language', 'done', 'part', 'owed', 'failed', 'roots', 'sending', 'mailed', 'unsent', 'told', 'whole', 'siblings', 'names_left', 'gifts', 'fediverse', 'ids') as $key) {
         $kept[$key] = $work->$key;
     }
 
@@ -454,7 +492,12 @@ function pg_privacy_erase_keep($work)
     }
 
     if (strlen($json) > 60000) {
-        $json = (string) json_encode(array('ids' => array()) + $kept);
+        $kept['ids'] = array_intersect_key($kept['ids'], array_flip(pg_privacy_erase_lone_ids()));
+        $json = (string) json_encode($kept);
+    }
+
+    if (strlen($json) > 60000) {
+        $json = (string) json_encode(array('ids' => array(), 'fediverse' => ($work->fediverse === 'none') ? 'none' : '') + $kept);
     }
 
     pg_config_text_save('privacy_erase_' . $work->id, $json);
@@ -674,6 +717,12 @@ function pg_privacy_erase_needs_address($work, array $tokens)
  */
 function pg_privacy_erase_start($work, array $scope, array $input, $by, $request)
 {
+    // An account given only when a known list is finished joins it; one whose
+    // list is not known stays so.
+    if (($work->id === '') || ($work->fediverse !== '')) {
+        $work->fediverse = (!empty($scope['actors']) || ($work->fediverse === 'listed')) ? 'listed' : 'none';
+    }
+
     if ($work->id === '') {
         $work->id = bin2hex(random_bytes(8));
         $work->at = time();
@@ -753,6 +802,28 @@ function pg_privacy_erase_section_names(array $keys)
     return implode(', ', array_unique(array_map(function ($key) use ($labels) {
         return (string) ($labels[$key] ?? $key);
     }, $keys)));
+}
+
+/**
+ * What finishing an erasure does not reach of a Fediverse account, whose
+ * address is not kept. Pure.
+ *
+ * @param stdClass $work
+ * @param string[] $actors  the accounts typed now: their records are read anew
+ * @return string  '' when nothing is to be said
+ */
+function pg_privacy_erase_fediverse_text($work, array $actors)
+{
+    // The state of one begun from a request names no account.
+    if (($work->id === '') || ($work->request > 0) || $actors) {
+        return '';
+    }
+
+    if ($work->fediverse === 'listed') {
+        return lang('What the person\'s Fediverse account sent after the erasure began is not in it.');
+    }
+
+    return ($work->fediverse === '') ? lang('If a Fediverse account was given when the erasure began, erase it by its own address too.') : '';
 }
 
 /**
@@ -1084,8 +1155,10 @@ function pg_privacy_erase(array $input, array $operator, $apply = false, $let_th
     // The request that asks for this erasure is the person's, whatever
     // contact it was tied to.
     if (is_array($scope['meant']) && ((int) $let_through > 0)) {
-        $scope['request_ids'] = array((int) $let_through);
+        $scope['request_ids'] = array_values(array_unique(array_merge((array) $scope['request_ids'], array((int) $let_through))));
     }
+
+    $scope['request_ids'] = pg_privacy_erase_request_ids($scope);
 
     $result['requests'] = pg_privacy_erase_open_requests($scope, $let_through);
 
