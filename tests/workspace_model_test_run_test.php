@@ -146,6 +146,9 @@ function test_workspace_model_test_run_counts_its_tokens()
 	$says = 'the test still runs, and what it spends is counted over it.';
 	pg_assert_same(5, $got['before'], 'an earlier test of the month is in the total');
 	pg_assert_contains($says, $got['card'], 'the card says the limit is reached');
+	pg_assert_same(array(3 => array('limit' => 1, 'tokens' => 45), 4 => array('limit' => 0, 'tokens' => 0)), $got['months'], 'all assistants\' figures, requests and tests together');
+	pg_assert_same(2, $got['reads'], 'whatever their number');
+	pg_assert_false(strpos($got['under'], $says) !== false, 'the card goes by the figures handed to it');
 	pg_assert_true($got['whole']['passed'], 'the limit refuses no test');
 	pg_assert_true($got['whole']['month'] > 5, 'its tokens are counted');
 	pg_assert_same(0, $got['last month'], 'another month\'s are not');

@@ -74,6 +74,10 @@ function db_value($sql)
 }
 function db_items($sql, $key = '')
 {
+	$GLOBALS['reads'][] = $sql;
+	if (strpos($sql, "SELECT id, token_limit FROM ws_agents WHERE kind = 'model'") === 0) { return array(array('id' => 3, 'token_limit' => $GLOBALS['agent']['token_limit'])); }
+	if (strpos($sql, 'SELECT agent, SUM(tokens_in + tokens_out) AS tokens FROM ws_ai_requests') === 0) { return array(array('agent' => 'model:3', 'tokens' => 40)); }
+
 	return (strpos($sql, "SELECT id, provider, model, door_url FROM ws_agents WHERE kind = 'model' AND id IN") === 0) ? array($GLOBALS['agent']) : db($sql);
 }
 function db_item($sql) { return preg_match('/^SELECT ws_ai_enabled,.* FROM config LIMIT 1$/s', $sql) ? array('ws_ai_enabled' => 0) : db($sql); }
@@ -81,6 +85,7 @@ function ws_ai_schema_ready($column = '') { return true; }
 function db_values($sql) { return ($sql === "SELECT id FROM ws_agents WHERE kind = 'model'") ? array(3) : db($sql); }
 function pg_schema_has($table, $column = '') { return true; }
 function &pg_config_texts_kept() { static $kept = array(); return $kept; }
+function pg_config_text_ahead($names) { }
 function pg_config_text($name) { return (string) ($GLOBALS['texts'][$name] ?? ''); }
 function pg_config_text_save($name, $value) { if ($value === '') { unset($GLOBALS['texts'][$name]); } else { $GLOBALS['texts'][$name] = $value; } return true; }
 function pg_config_text_claim($name, $expected, $value) { if (pg_config_text($name) !== (string) $expected) { return false; } return pg_config_text_save($name, $value); }
@@ -284,6 +289,11 @@ $scenarios = array(
 		$agent['token_limit'] = 1;
 		$texts['ws_model_test_spent_3'] = json_encode(array('month' => ws_agent_month_start(time()), 'tokens' => 5));
 		$out = array('before' => ws_agent_month_tokens(3), 'card' => ws_model_test_card($agent, true));
+		// Read for a pane of all assistants: the same figures, in as many reads.
+		$GLOBALS['reads'] = array();
+		$out['months'] = ws_model_test_months(array(array('id' => 3, 'kind' => 'model'), array('id' => 4, 'kind' => 'model'), array('id' => 5, 'kind' => 'app')));
+		$out['reads'] = count($GLOBALS['reads']);
+		$out['under'] = ws_model_test_card(array('month' => array('limit' => 100, 'tokens' => 45)) + $agent, true);
 		$out['whole'] = told(run()) + array('month' => ws_agent_month_tokens(3), 'answers' => count($GLOBALS['payloads']));
 		// Cut short: what was answered until then is counted.
 		$texts['ws_model_test_spent_3'] = json_encode(array('month' => ws_agent_month_start(time()) - 86400, 'tokens' => 900000));
