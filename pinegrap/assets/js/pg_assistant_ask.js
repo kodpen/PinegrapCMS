@@ -14,8 +14,9 @@
  * of its own (tests/assistant_ask_cards_test.php walks the register).
  *
  * Used by pg_assistant_cards.js (change, design, setting, flow, task, leave,
- * bulk), pg_assistant_permission.js, pg_assistant_feedback.js and
- * pg_assistant_fill.js (values waiting to be written into the form). What a
+ * bulk), pg_assistant_permission.js, pg_assistant_feedback.js,
+ * pg_assistant_fill.js (values waiting to be written into the form) and
+ * pg_assistant_setup.js (a named assistant that is not set up). What a
  * button does, and what is drawn anew after it, stays with them.
  *
  * @author      Erdal Güral (Kodpen)
@@ -26,13 +27,14 @@
 (function () {
     "use strict";
 
-    // Two bundles carry this file, the panel's assistant and the Studio's:
-    // a page with both keeps the first, and the cards opened in it.
+    // More than one bundle carries this file (the panel's assistant, the
+    // Studio's, the Workspace's): a page with two keeps the first, and the
+    // cards opened in it.
     if (window.pgAssistantAsk) {
         return;
     }
 
-    var KINDS = ["change", "design", "setting", "flow", "task", "leave", "permission", "bulk", "feedback", "fill"];
+    var KINDS = ["change", "design", "setting", "flow", "task", "leave", "permission", "bulk", "feedback", "fill", "setup"];
     var RANKS = ["yes", "other", "no"];
 
     // The classes of the panel's and the Workspace's cards; a window with a

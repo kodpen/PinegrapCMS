@@ -1300,6 +1300,7 @@ function get_page_content($page_id, $system_content = '', $extra_system_content 
         if ($mode == 'edit') {
             // The image editor's loader, for the edit buttons on the pictures
             // (includes/fn/content.php, frontend.src.js).
+            pg_picture_load();
             $output_edit_region_code .= pg_image_editor_includes();
             $output_edit_region_code .=
                 '<link rel="stylesheet" type="text/css" href="' . OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/assets/lib/Jquery/ui/jquery-ui.theme.' . ENVIRONMENT_SUFFIX . '.css" />
@@ -4337,6 +4338,8 @@ function get_page_content($page_id, $system_content = '', $extra_system_content 
                 // shown record's form editor, and the comments this browser
                 // session added.
                 $comments_viewer = pg_comments_viewer($edit_access, ($comments_page_type == 'form item view') ? array('form_editor_user_id' => $form_editor_user_id, 'form_editor_username' => $form_editor_username) : null, $comments_for_search_index);
+                // A record that left other pages is shown with their threads.
+                $comments_viewer = pg_comments_viewer_left($comments_viewer, $system_region_properties['page_id'], $comments_record, pg_comment_own_session());
                 $form_editor = $comments_viewer['form_editor'];
 
                 // The comments this visitor reads, a product's review thread
@@ -4347,8 +4350,18 @@ function get_page_content($page_id, $system_content = '', $extra_system_content 
                 // the count is of all of them. $comments, the page's comments
                 // switch above, holds the rows from here on as it always has,
                 // so a second blank <system> region of the page draws no
-                // comments.
-                $comments_read = pg_comments_rows($system_region_properties['page_id'], $comments_thread, $comments_viewer, array('featured' => 'filter', 'view' => $_GET['comments'] ?? null));
+                // comments. A thread of more than PG_COMMENTS_BLOCK_PAGE
+                // comments is read one page at a time (?comments_page=, else
+                // the page that holds ?comment=, else the newest); the search
+                // index reads it whole, as it does the comments widget.
+                $comments_part_asked = (defined('UPDATE_SEARCH_INDEX') && (UPDATE_SEARCH_INDEX === true)) ? array() : array(
+                    'size' => PG_COMMENTS_BLOCK_PAGE,
+                    'page' => pg_comments_widget_page_param($_GET['comments_page'] ?? null),
+                    'comment' => pg_comment_parent_posted_id($_GET['comment'] ?? null),
+                );
+                $comments_read = pg_comments_rows($system_region_properties['page_id'], $comments_thread, $comments_viewer, array('featured' => 'filter', 'view' => $_GET['comments'] ?? null, 'part' => $comments_part_asked));
+                $comments_part = $comments_read['part'] ?? null;
+                $comments_in_parts = !empty($comments_read['in_parts']);
                 $number_of_comments = $comments_read['count'];
                 $featured_comments_exist = $comments_read['has_featured'];
                 $featured = $comments_read['featured_view'];
@@ -4375,9 +4388,9 @@ function get_page_content($page_id, $system_content = '', $extra_system_content 
                         lang('Featured ') .
                         h(get_comment_label(array(
                             'label' => $system_region_properties['comments_label'],
-                            'number' => count($comments))));
+                            'number' => $comments_part ? $comments_part['total'] : count($comments))));
                         // Same address with comments=all; the rest of the query is kept.
-                        $output_switch_url = h(pg_comment_view_switch_url(get_request_uri(), 'all') . '#software_comments');
+                        $output_switch_url = h(pg_comment_view_switch_url(get_request_uri(), 'all', $comments_in_parts) . '#software_comments');
                         $output_switch = '<a href="' . $output_switch_url . '" class="show_all">' . lang('Show All') . ' (' . pg_format_number($number_of_comments, 0) . ')</a> &nbsp; &nbsp; ';
 						
 
@@ -4394,7 +4407,7 @@ function get_page_content($page_id, $system_content = '', $extra_system_content 
                         // If there are featured comments, then output switch for that.
                         if ($featured_comments_exist == true) {
                             // Same address without the comments parameter.
-                            $output_switch_url = h(pg_comment_view_switch_url(get_request_uri(), '') . '#software_comments');
+                            $output_switch_url = h(pg_comment_view_switch_url(get_request_uri(), '', $comments_in_parts) . '#software_comments');
                             $output_switch = '<a href="' . $output_switch_url . '" class="show_featured">' . lang('Show Featured') . '</a> &nbsp; &nbsp; ';
 							
                            
@@ -4429,12 +4442,17 @@ function get_page_content($page_id, $system_content = '', $extra_system_content 
                             </div>';
                     }
                     
-                    $count = 0;
+                    // A comment keeps the number it has in the whole thread.
+                    $count = $comments_part ? $comments_part['before'] : 0;
                     
                     // loop through all comments in order to prepare to output them
                     foreach ($comments as $comment) {
                         // increment the counter
                         $count++;
+
+                        // Who edits a comment written on a page the record
+                        // left is asked of that page.
+                        $comment_edit_access = !empty(pg_comments_viewer_on($comments_viewer, $comment['page_id'] ?? 0)['staff']);
 
                         $output_edit_container_start = '';
                         $output_edit_container_start = '';
@@ -4447,7 +4465,7 @@ function get_page_content($page_id, $system_content = '', $extra_system_content 
 
                         // If the visitor has edit access to this page and edit mode is on,
                         // then output grids.
-                        if (($edit_access) && ($mode == 'edit') && !$cm_bs) {
+                        if (($comment_edit_access) && ($mode == 'edit') && !$cm_bs) {
                             $output_edit_container_start = '<div class="edit_mode" style="position: relative; outline: 1px dashed #4780C5;"><a href="' . OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/edit_comment.php?id=' . $comment['id'] . '&send_to=' . h(urlencode(get_request_uri())) . '" class="software_pinegrap_inline_edit_button page" title="' . lang('Comment') . ': #' . pg_format_number($count, 0) . '">' . $edit_label . '</a><div style="padding: 2em 0 0 0">';
                             $output_edit_container_end = '</div></div>';
                         }
@@ -4457,7 +4475,7 @@ function get_page_content($page_id, $system_content = '', $extra_system_content 
                         // then output published status.
                         if (
                             ($comment['published'] == '0')
-                            && ($edit_access || $form_editor)
+                            && ($comment_edit_access || $form_editor)
                         ) {
 
                             $output_published_notices .= lang('Not Published');
@@ -4513,7 +4531,7 @@ function get_page_content($page_id, $system_content = '', $extra_system_content 
                         $output_submitter_name = '';
                         
                         // if the visitor has edit access to this page and there is a username for the user that submitted this comment, then prepare to output the username next to name
-                        if (($edit_access == TRUE) && ($comment['username'] != '')) {
+                        if (($comment_edit_access == TRUE) && ($comment['username'] != '')) {
                             $submitter_name = '';
                             
                             // if the username is the same as the display name, then get the user's full name from their contact record
@@ -4646,7 +4664,7 @@ function get_page_content($page_id, $system_content = '', $extra_system_content 
 						    $cm_comment =
 						        '<div class="comment card mb-3' . $output_featured_class . ($output_featured_class !== '' ? ' border-primary' : '') . '">
 						            <a id="c-' . $comment['id'] . '" name="software_comment_' . $comment['id'] . '"></a>
-						            <div class="card-body' . (($edit_access && function_exists('pg_sw_add_edit_chip')) ? ' ps-5' : '') . '">
+						            <div class="card-body' . (($comment_edit_access && function_exists('pg_sw_add_edit_chip')) ? ' ps-5' : '') . '">
 						                ' . ($output_published_notices !== '' ? '<div class="notice small text-danger mb-2">' . $output_published_notices . '</div>' : '') . '
 						                ' . ($output_comment_rating !== '' ? str_replace('class="rating"', 'class="rating text-warning mb-1"', $output_comment_rating) : '') . '
 						                <div class="name_line d-flex flex-wrap align-items-center gap-1 pe-4">
@@ -4664,7 +4682,7 @@ function get_page_content($page_id, $system_content = '', $extra_system_content 
 						            </a>
 						        </div>';
 						    // The pencil for an editor of this page, without an edit mode.
-						    if ($edit_access && function_exists('pg_sw_add_edit_chip') && pg_sw_edit_chips_on()) {
+						    if ($comment_edit_access && function_exists('pg_sw_add_edit_chip') && pg_sw_edit_chips_on()) {
 						        $cm_comment = pg_sw_add_edit_chip($cm_comment, OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/edit_comment.php?id=' . (int)$comment['id'] . '&send_to=' . urlencode(get_request_uri()), lang('Edit the comment'), 'page');
 						    }
 						    $output_comments .= $cm_comment;
@@ -4690,6 +4708,12 @@ function get_page_content($page_id, $system_content = '', $extra_system_content 
                             </div>
                             ' . $output_edit_container_end;
 						}
+                    }
+
+                    // The way to the rest of a long thread, in the view shown.
+                    // An e-mail has no address of its own to lead to.
+                    if ($comments_part && !$email) {
+                        $output_comments .= pg_comments_part_links_html($comments_part, $cm_bs, pg_comment_view_switch_url(get_request_uri(), ($featured_comments_exist && !$featured) ? 'all' : '', true));
                     }
                 }
                 
@@ -4742,11 +4766,18 @@ function get_page_content($page_id, $system_content = '', $extra_system_content 
                                 || " . pg_viewer_email_match_sql('email_address', pg_proven_email_address(USER_ID, USER_EMAIL_ADDRESS)) . "
                             )
                             AND (page_id = '" . escape($system_region_properties['page_id']) . "')$sql_where_watchers";
-                    $result = mysqli_query(db::$con, $query) or output_error('Query failed.');
-                    
-                    // if the user is already a watcher, then remember that
-                    if (mysqli_num_rows($result) > 0) {
-                        $visitor_is_a_watcher = true;
+                    // Of a record, a watcher of a page it left counts too.
+                    if ($comments_record !== null) {
+                        require_once(PG_FUNCTIONS_DIR . '/includes/fn/comment_record_threads.php');
+                        $visitor_is_a_watcher = pg_comment_record_watches($system_region_properties['page_id'], $comments_record['form'],
+                            "(user_id = '" . USER_ID . "') || " . pg_viewer_email_match_sql('email_address', pg_proven_email_address(USER_ID, USER_EMAIL_ADDRESS)));
+                    } else {
+                        $result = mysqli_query(db::$con, $query) or output_error('Query failed.');
+
+                        // if the user is already a watcher, then remember that
+                        if (mysqli_num_rows($result) > 0) {
+                            $visitor_is_a_watcher = true;
+                        }
                     }
                 }
                 
@@ -5249,9 +5280,14 @@ function get_page_content($page_id, $system_content = '', $extra_system_content 
                         "SELECT COUNT(id) as number_of_watchers
                         FROM watchers
                         WHERE page_id = '" . escape($system_region_properties['page_id']) . "'$sql_where_watchers";
-                    $result = mysqli_query(db::$con, $query) or output_error('Query failed.');
-                    $row = mysqli_fetch_assoc($result);
-                    $number_of_watchers = $row['number_of_watchers'];
+                    if ($comments_record !== null) {
+                        require_once(PG_FUNCTIONS_DIR . '/includes/fn/comment_record_threads.php');
+                        $number_of_watchers = pg_comment_record_watcher_count($system_region_properties['page_id'], $comments_record['form'], pg_comment_own_session());
+                    } else {
+                        $result = mysqli_query(db::$con, $query) or output_error('Query failed.');
+                        $row = mysqli_fetch_assoc($result);
+                        $number_of_watchers = $row['number_of_watchers'];
+                    }
 
                     // If this page is a form item view and there is a form editor,
                     // then check if visitor has access to view form editor in watcher list
@@ -5376,8 +5412,12 @@ function get_page_content($page_id, $system_content = '', $extra_system_content 
                                 AND (watchers.item_id = ?)
                                 AND (watchers.item_type = ?)
                             ORDER BY watchers.id ASC";
-                        $result = db_q($query, array((string) $system_region_properties['page_id'], (string) $item_id, (string) $item_type)) or output_error('Query failed.');
-                        $watchers = mysqli_fetch_items($result);
+                        if ($comments_record !== null) {
+                            $watchers = pg_comment_record_watchers_listed($system_region_properties['page_id'], $comments_record['form']);
+                        } else {
+                            $result = db_q($query, array((string) $system_region_properties['page_id'], (string) $item_id, (string) $item_type)) or output_error('Query failed.');
+                            $watchers = mysqli_fetch_items($result);
+                        }
 
                         // Loop through the watchers in order to output a list of them.
                         foreach ($watchers as $watcher) {
@@ -5541,7 +5581,7 @@ function get_page_content($page_id, $system_content = '', $extra_system_content 
                 $_comments_html = '
                     <div class="software_comments' . ($cm_bs ? ' pg-comments' : '') . '">
                         ' . $output_comments . '
-                        <script>software.init_share_comment({comment_label: \'' . escape_javascript($comment_label) . '\'})</script>
+                        <script>software.init_share_comment({comment_label: \'' . escape_javascript($comment_label) . '\'' . ($comments_in_parts ? ', in_parts: true' : '') . '})</script>
                         ' . $output_allow_new_comments_form . '
                         ' . $output_disallow_new_comment_message . '
                         ' . $output_comment_form . '

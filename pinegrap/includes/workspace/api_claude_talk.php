@@ -153,6 +153,7 @@ function ws_claude_talk_tools_told($request_id, $studio = false)
 
     return 'A document the person asks for (a report, a letter, a list, a plan) goes under your answer as its own card with ' . $base . '/document (title, text in Markdown): say in one short sentence what you wrote and do not repeat its text. '
         . 'The steps you took for the answer go in its work list with ' . $base . '/work (steps of kind read, search, report or proposal); a report step with its key (and page_id, from and to for the page report) gives the answer a button that opens that report\'s screen. A screen you link and a record you tag get their buttons without a step.'
+        . ' What is drafted, scheduled or waiting for approval and the person may open is read with GET /workspace/claude/requests/' . (int) $request_id . '/drafts?kind=<posts, form_submissions, invoices or content_changes>, only when they ask about it; never tell it as live.'
         . ws_claude_feedback_told($request_id, ws_ai_feedback_shown());
 }
 

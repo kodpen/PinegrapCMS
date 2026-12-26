@@ -461,6 +461,7 @@ function test_outside_mail_language_every_sender_says_whose()
 		'includes/erp/quotes.php:erp_quote_mail_send' => true,
 		'includes/erp/mail.php:erp_mail_invoice_send' => true,
 		'includes/erp/purchase_orders.php:erp_purchase_order_mail_send' => true,
+		'includes/erp/receipt_paper.php:erp_receipt_mail_send' => true,
 		'includes/erp/reconciliation.php:erp_reconciliation_send' => true,
 		// Somebody's own words, or a message already built; lang() words a log line or a screen.
 		'send_email_campaign.php' => true,

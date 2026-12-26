@@ -382,6 +382,7 @@ switch ($action) {
         // Rendered by the same function that drew the chips already on screen,
         // and ticked — the operator added this option in order to use it.
         $option['html'] = pg_pb_render_option_chip($option, TRUE, $kind);
+        $option['text'] = pg_product_attribute_value_text($kind, $option['label']);
 
         pg_paa_respond($option);
 

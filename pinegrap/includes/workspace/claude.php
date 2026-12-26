@@ -2342,7 +2342,8 @@ Work through the queue:
           name and is not on sale unless enabled is true. A deleted one goes to the
           Recycle Bin.
         stock (update): quantity (the new count)
-        order (update, ship): status (incomplete|complete|exported|cancelled), notes,
+        order (update, ship): status (incomplete|complete|exported|cancelled), notes
+          (the buyer's), staff_note (the staff's own, never the buyer's),
           cancellation_reason (with cancelled only), cancel_booking (with
           cancelled only: whether the booking whose deposit the order is goes
           with it; true when left out), po_number, custom_field_1,
@@ -2368,14 +2369,22 @@ Work through the queue:
           state, postcode, country_code (two letters), currency (three letters),
           tax_number, tax_office, payment_days, credit_limit (minor units),
           invoice_email, invoice_mail, overdue_notify_days, overdue_notify_customer,
-          status (active|passive), notes. A new one also takes kind
-          (customer|supplier|both) and is_person, and needs title.
+          status (active|passive), notes, contact_id (a list of the one contact
+          it stands for), discount_rate (0-100, such as 12.5),
+          price_account_id (a list of the one account whose prices it uses);
+          an empty list clears either. A new one also takes kind
+          (customer|supplier|both) and is_person, and needs title or
+          contact_id, whose card fills what is left out. A contact has one
+          account.
         erp_quote (create, invoice): a sales quote, never a cart quote. account_id (a list
           of one active current account, not a supplier alone), issue_date and
           valid_until (YYYY-MM-DD; today and 30 days later when left out),
           currency (three letters; the store's when left out), notes, lines (a
           list of objects as POST /erp/quotes takes them: product_id,
-          description, quantity, unit, unit_price in minor units, discount_rate,
+          description, quantity, unit, unit_price in minor units or
+          unit_price_exact, the price as text with a point and at most four
+          decimals ("0.085"), for one finer than a minor unit (both only for
+          the same price), discount_rate,
           tax_rate, tax2_rate, withholding_code, withholding_rate, on_behalf
           (true: paid on the customer's behalf and passed on, without tax); a
           line with a product_id takes the product's name, VAT rate and

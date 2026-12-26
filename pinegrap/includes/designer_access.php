@@ -288,6 +288,24 @@ function pg_designer_page_opens($page_id, $user)
 }
 
 /**
+ * A chooser's page rows, for a content role those of the pages the editor
+ * opens for it.
+ *
+ * @param array $rows rows with page_id
+ * @param array $user validate_user() row
+ * @return array list
+ */
+function pg_designer_page_rows_open($rows, $user)
+{
+    $rows = array_values((array)$rows);
+    if (pg_designer_is_full($user)) return $rows;
+    $open = pg_designer_pages_open($user);
+    return array_values(array_filter($rows, function ($row) use ($open) {
+        return isset($row['page_id'], $open[(int)$row['page_id']]);
+    }));
+}
+
+/**
  * What a preview may do with the page it names: 'edit' for one not saved
  * yet, 'hidden' for one the editor does not open, else the page's own answer
  * (pg_designer_page_access()).
@@ -419,6 +437,65 @@ function pg_designer_widgets_read($lists, $user)
         }));
     }
     return $lists;
+}
+
+/**
+ * Whether a content role reads the fields of the form on this page: a form
+ * widget it reads is bound to it, or the page is open to it and holds the
+ * form itself. The same work is done for a form that is not there.
+ *
+ * @param int   $form_page_id
+ * @param array $user validate_user() row
+ * @return bool
+ */
+function pg_designer_form_read($form_page_id, $user)
+{
+    $form_page_id = (int)$form_page_id;
+    $rows  = db_items("SELECT id, system_region_config FROM shared_components WHERE system_region_config LIKE '%form_page_id%' OR system_region_config LIKE '%source_page%'");
+    $bound = array();
+    foreach ((is_array($rows) ? $rows : array()) as $row) {
+        $cfg = json_decode((string)$row['system_region_config'], true);
+        $bound[(int)$row['id']] = is_array($cfg) ? (int)pg_sw_form_widget_form_page_id($cfg) : 0;
+    }
+    foreach (pg_designer_components_read(array_keys($bound), $user) as $id) {
+        if ($form_page_id > 0 && $bound[$id] === $form_page_id) return true;
+    }
+    return $form_page_id > 0 && pg_designer_page_opens($form_page_id, $user) && _pg_cf_page_form_widgets($form_page_id) !== array();
+}
+
+/**
+ * A form's fields as a visitor of its page sees them (pure): the field's
+ * name, label and type, an information block's text and the choices typed on
+ * the field. A field for staff is left out, and so are a default value, the
+ * rules and the choices read from other records; the caller leaves out the
+ * hidden inputs (pg_cf_field_drawn_hidden()).
+ *
+ * `rss_field` and `collection_kind` are sent only where the canvas picks its
+ * own sample text by them (a title, a summary, a number).
+ *
+ * @param array $fields list_form_fields rows, `options` included
+ * @return array list
+ */
+function pg_designer_form_fields_seen($fields)
+{
+    $out = array();
+    foreach ($fields as $field) {
+        if (!empty($field['office_use_only'])) continue;
+        $kind = isset($field['collection_kind']) ? (string)$field['collection_kind'] : '';
+        $role = isset($field['rss_field']) ? (string)$field['rss_field'] : '';
+        $seen = array(
+            'id'              => $field['id'],
+            'name'            => (string)$field['name'],
+            'label'           => (string)$field['label'],
+            'type'            => (string)$field['type'],
+            'rss_field'       => in_array($role, array('title', 'description'), true) ? $role : '',
+            'collection_kind' => ($kind === 'number') ? $kind : '',
+        );
+        if ($seen['type'] === 'information') $seen['information'] = (string)$field['information'];
+        if (isset($field['options'])) $seen['options'] = in_array($kind, array('reference', 'product', 'page', 'rows'), true) ? array() : $field['options'];
+        $out[] = $seen;
+    }
+    return $out;
 }
 
 /**

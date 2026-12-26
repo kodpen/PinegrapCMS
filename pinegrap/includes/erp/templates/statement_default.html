@@ -1,0 +1,133 @@
+<!DOCTYPE html>
+<!--
+  Pinegrap ERP - an account's statement (includes/erp/statement_pdf.php).
+
+  Rendered by the invoice template's engine from erp_statement_pdf_data(), in
+  the account's language. The table's head is repeated on each page by the
+  renderer, and a movement is never cut in two.
+-->
+<html lang="{{language}}">
+<head>
+<meta charset="utf-8">
+<title>{{label.title}} - {{account.title}}</title>
+<style>
+    @page { size: {{paper}} portrait; margin: 14mm 14mm 18mm 14mm; }
+    body { font-family: "DejaVu Sans", sans-serif; font-size: 9.5pt; color: #222; margin: 0; }
+    table { border-collapse: collapse; width: 100%; }
+    td, th { vertical-align: top; }
+    .head td { padding: 0; }
+    .logo { max-height: 60px; max-width: 200px; margin-bottom: 6px; }
+    .seller { font-size: 9pt; line-height: 1.35; }
+    .seller .name { font-size: 12pt; font-weight: bold; margin-bottom: 3px; }
+    .doc { text-align: right; }
+    .doc .title { font-size: 15pt; font-weight: bold; letter-spacing: 1px; color: #333; }
+    .doc table { width: auto; margin-left: auto; margin-top: 6px; }
+    .doc td { padding: 2px 0 2px 12px; font-size: 9pt; white-space: nowrap; }
+    .doc td.k { color: #666; }
+    .doc td.v { font-weight: bold; text-align: right; }
+    .rule { border-top: 2px solid #333; margin: 12px 0; }
+    .party { font-size: 9.5pt; line-height: 1.4; }
+    .party .label { font-size: 8pt; color: #666; letter-spacing: 1px; margin-bottom: 3px; }
+    .party .name { font-weight: bold; font-size: 11pt; }
+    .said { font-size: 10pt; line-height: 1.5; margin: 14px 0 0 0; }
+    .lines { margin-top: 14px; }
+    .lines th { background: #efefef; border-bottom: 1px solid #999; padding: 6px 5px; font-size: 8.5pt; text-align: left; }
+    .lines td { border-bottom: 1px solid #ddd; padding: 4px 5px; font-size: 8.5pt; }
+    .lines .n { text-align: right; white-space: nowrap; }
+    .lines .d { white-space: nowrap; }
+    .lines .t { overflow-wrap: anywhere; }
+    .lines .c { text-align: center; }
+    .lines tr { page-break-inside: avoid; }
+    .lines tr.sum td { font-weight: bold; background: #f7f7f7; border-bottom: 1px solid #999; }
+    .note { font-size: 8pt; color: #666; margin-top: 4px; }
+    .foot { position: fixed; bottom: -8mm; left: 0; right: 0; font-size: 7.5pt; color: #777; border-top: 1px solid #ccc; padding-top: 4px; }
+    .foot td { padding: 0; }
+    .foot .page:after { content: counter(page); }
+    .foot td.r { text-align: right; }
+</style>
+</head>
+<body>
+
+<table class="head">
+    <tr>
+        <td style="width:58%">
+            <div class="seller">
+                {{#seller.logo_data_uri}}<img class="logo" src="{{seller.logo_data_uri}}" alt=""><br>{{/seller.logo_data_uri}}
+                <div class="name">{{seller.title}}</div>
+                {{#seller.address_lines}}{{text}}<br>{{/seller.address_lines}}
+                {{#seller.vkn}}{{label.tax_id}}: <b>{{seller.vkn}}</b>{{/seller.vkn}}
+                {{#seller.tax_office}} &nbsp;{{label.tax_office}}: <b>{{seller.tax_office}}</b>{{/seller.tax_office}}
+                {{#seller.web_address}}<br>{{seller.web_address}}{{/seller.web_address}}
+            </div>
+        </td>
+        <td class="doc">
+            <div class="title">{{label.title}}</div>
+            <table>
+                <tr><td class="k">{{label.period}}</td><td class="v">{{statement.period}}</td></tr>
+                <tr><td class="k">{{label.currency}}</td><td class="v">{{statement.currency}}</td></tr>
+            </table>
+        </td>
+    </tr>
+</table>
+
+<div class="rule"></div>
+
+<div class="party">
+    <div class="label">{{label.to}}</div>
+    <div class="name">{{account.title}}</div>
+    {{#account.address_lines}}{{text}}<br>{{/account.address_lines}}
+    {{#account.tax_number}}{{label.account_tax_id}}: <b>{{account.tax_number}}</b>{{/account.tax_number}}
+    {{#account.tax_office}} &nbsp;{{label.tax_office}}: <b>{{account.tax_office}}</b>{{/account.tax_office}}
+</div>
+
+<table class="lines">
+    <thead>
+        <tr>
+            <th class="d" style="width:16%">{{label.date}}</th>
+            <th style="width:20%">{{label.number}}</th>
+            <th>{{label.description}}</th>
+            <th class="n" style="width:13%">{{label.debit}}</th>
+            <th class="n" style="width:13%">{{label.credit}}</th>
+            <th class="n" style="width:14%">{{label.balance}}</th>
+        </tr>
+    </thead>
+    <tbody>
+        <tr class="sum">
+            <td colspan="5">{{label.opening_balance}}</td>
+            <td class="n">{{statement.opening_balance}}</td>
+        </tr>
+        {{#movements}}
+        <tr>
+            <td class="d">{{date}}</td>
+            <td class="t">{{number}}</td>
+            <td class="t">{{description}}</td>
+            <td class="n">{{debit}}</td>
+            <td class="n">{{credit}}</td>
+            <td class="n">{{balance}}</td>
+        </tr>
+        {{/movements}}
+        {{^statement.has_movements}}
+        <tr><td colspan="6" class="c">{{label.no_movements}}</td></tr>
+        {{/statement.has_movements}}
+        <tr class="sum">
+            <td colspan="5">{{label.closing_balance}}</td>
+            <td class="n">{{statement.closing_balance}}</td>
+        </tr>
+    </tbody>
+</table>
+{{#statement.folded_sentence}}<div class="note">{{statement.folded_sentence}}</div>{{/statement.folded_sentence}}
+{{#statement.others_sentence}}<div class="note">{{statement.others_sentence}}</div>{{/statement.others_sentence}}
+
+<div class="said">{{statement.sentence}}</div>
+
+<div class="foot">
+    <table>
+        <tr>
+            <td>{{seller.title}} &nbsp;&middot;&nbsp; {{label.title}} &nbsp;&middot;&nbsp; {{account.title}}</td>
+            <td class="r">{{label.generated_at}}: {{generated_at}} &nbsp;&middot;&nbsp; <span class="page">{{label.page}} </span></td>
+        </tr>
+    </table>
+</div>
+
+</body>
+</html>

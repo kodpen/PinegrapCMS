@@ -89,6 +89,7 @@ function pg_consent_log_staff_many(array $people, $answer, array $options = arra
 {
     $source = $options['source'] ?? pg_consent_staff_source();
     $of_token = array();
+    $marked = array();
 
     if (($source === '') || !pg_consent_log_ready()) {
         return 0;
@@ -99,17 +100,24 @@ function pg_consent_log_staff_many(array $people, $answer, array $options = arra
 
         if ($token !== '') {
             $of_token += array($token => $person);
+            $marked += array($token => (string) $person['email']);
         }
     }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/person_marks.php');
 
     $written = 0;
 
     foreach (array_chunk($of_token, 500, true) as $chunk) {
         $contact_ids = array_filter(array_map('intval', array_column($chunk, 'contact_id')));
         $rows = array();
+        $emails = array_intersect_key($marked, $chunk);
+        $of_mark = array_map(function ($email) use ($emails) {
+            return (string) array_search($email, $emails, true);
+        }, pg_person_marks_of($emails));
 
         // Two statements, each by its own index.
-        foreach (array('person_token' => array_keys($chunk), 'contact_id' => $contact_ids) as $column => $values) {
+        foreach (array('person_token' => array_keys($of_mark), 'contact_id' => $contact_ids) as $column => $values) {
             $found = $values ? db_items(
                 "SELECT id, created_at, person_token, contact_id, channel, purpose, status, source
                 FROM consent_log
@@ -119,6 +127,8 @@ function pg_consent_log_staff_many(array $people, $answer, array $options = arra
                     AND ((purpose = 'marketing') OR (purpose LIKE 'group:%'))") : array();
 
             foreach (is_array($found) ? $found : array() as $row) {
+                // An answer under an earlier key is the address's as well.
+                $row['person_token'] = $of_mark[$row['person_token']] ?? $row['person_token'];
                 $rows['person_token:' . $row['person_token']][(int) $row['id']] = $row;
                 $rows['contact_id:' . (int) $row['contact_id']][(int) $row['id']] = $row;
             }

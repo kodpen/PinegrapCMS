@@ -24,9 +24,8 @@ description: A page that becomes free in the Page Design Studio is read again be
 - The save's answer names it without its draft state, or not at all (`_pgSaveRefused()`). It is treated as a page held back from the save: baseline, automatic record and the "saved by" line stay, the browser asks before leaving.
 - A save that fails as a whole (no line, signed out, 413, 502) never took the answer in, so it always kept all three.
 
-## What is not covered?
-- Shared components and the design's own files have no lock and no base: the last save wins. Tried for the design's stylesheets: one changed elsewhere while a designer's window is open goes back at that window's next Publish.
-- Two windows of one person share one automatic record per page; the later edit overwrites it. The snapshot does not.
+## And the design's settings and shared components?
+- They have no lock, but a base: `design-base-version.md`. The snapshot holds of them only what the window changed.
 
 ## Which frames of the Studio run no scripts?
 - Compare, the other widths beside the canvas, the Prototype view's pictures, a component in Clean up. Each carries `data-pg-still` on `<html>`, or `assets/css/themes/base.css` opens every folded part as for a visitor without scripts (#21192).

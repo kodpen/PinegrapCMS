@@ -40,7 +40,7 @@ function ws_canvas_ai_tool_names()
 
 /**
  * The longest svg layer markup a read gives the model: the tool answer is
- * cut at 12000 characters as a whole.
+ * held to 12,000 characters as a whole (ai_answer_shapes.php).
  *
  * @return int
  */
@@ -150,7 +150,9 @@ function ws_canvas_ai_offered($row, $asker, $app = null)
         return false;
     }
 
-    if (!function_exists('pg_file_versions_ready') || !pg_file_versions_ready()) {
+    pg_picture_load();
+
+    if (!pg_file_versions_ready()) {
         return false;
     }
 
@@ -242,6 +244,9 @@ function ws_canvas_ai_target($channel, $id)
 
     $file_id = (int) $message['file_id'];
     $doc = ($file_id > 0) ? ws_canvas_open_doc($file_id) : null;
+
+    pg_picture_load();
+
     $newest = $doc ? pg_file_versions_newest($file_id) : null;
 
     if (!$doc || !$newest) {
@@ -264,6 +269,9 @@ function ws_canvas_ai_read($message, $doc)
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/api_canvas.php');
 
     $file_id = (int) $message['file_id'];
+
+    pg_picture_load();
+
     $versions = pg_file_versions_rows($file_id);
     $agents = array();
 
@@ -353,6 +361,8 @@ function ws_canvas_ai_tool_run($row, &$state, $name, $args, $asker, $app = null,
     // canvas without one (canvas_ai_design3d.php).
     $three = null;
     $placing = 0;
+
+    pg_picture_load();
 
     if ($name === 'draw_canvas') {
         $chart = ws_canvas_ai_chart($args['chart'] ?? null);

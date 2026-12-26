@@ -19,7 +19,7 @@ description: What the assistant job of a flow box reads beside records: files, p
 
 ## When does the model get these tools?
 - By the words of the instruction (`ws_assist_reading_groups()`) or by `load_tools`. The words are narrower than the windows': "blog" or "page" speaks of the records a job reads anyway, and with the windows' words nearly every job would start with all of them.
-- First step of a job: 11,310 characters before, 11,312 after (about 5,140 tokens at 2.2 characters each; JSON characters as in `workspace-ai-step-size.md`, 2026-12-26). Every reading tool at once is about 28,000 characters.
+- First step of a job: 11,310 characters before, 11,312 after (about 5,140 tokens at 2.2 characters each; JSON characters as in `workspace-ai-step-size.md`, 2026-12-26). Every reading tool at once is about 28,000 characters; the five making tools (`-made.md`) add 89 as names in `load_tools` and about 20,300 when loaded.
 - A kind whose area is Off is left out of the tool's list; a tool with no kind left is not offered.
 
 ## What does the job record show?

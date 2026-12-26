@@ -632,7 +632,7 @@ foreach ($lines as $line) {
                         erp_money_out_currency((int) ($line['withholding_amount'] ?? 0), $currency))))) . '</div>'
                     : '') . '</td>
             <td class="align-middle text-end" data-sort="' . (float) $line['quantity'] . '">' . erp_quantity_unit_html($line['quantity'], (string) $line['unit_code']) . '</td>
-            <td class="align-middle text-end" data-sort="' . (int) $line['unit_price'] . '">' . $money((int) $line['unit_price']) . '</td>
+            <td class="align-middle text-end" data-sort="' . h(erp_price_exact($line, 'unit_price')) . '">' . h(erp_price_out(erp_price_exact($line, 'unit_price'), $currency)) . '</td>
             <td class="align-middle text-end" data-sort="' . (int) $discount . '">' . (($discount > 0) ? '<span class="text-nowrap">&minus;' . $money($discount) . '</span>' : '') . $output_discount_note . '</td>
             <td class="align-middle text-end" data-sort="' . ((int) $line['line_total'] - $discount) . '">' . $money((int) $line['line_total'] - $discount) . '</td>
             <td class="align-middle text-end text-nowrap" data-sort="' . ((float) $line['tax_rate'] + (float) ($line['tax2_rate'] ?? 0)) . '">' . h(erp_percent_text($line['tax_rate']) . (((float) ($line['tax2_rate'] ?? 0) > 0) ? (' + ' . erp_percent_text($line['tax2_rate'])) : '')) . '</td>
@@ -666,7 +666,7 @@ if (function_exists('erp_stock_ready') && erp_stock_ready() && ((string) $invoic
                             <td class="align-middle text-break" style="min-width:10rem">' . h($product_name) . ((trim((string) $move['product_sku']) !== '') ? '<div class="small fg-secondary font-monospace">' . h($move['product_sku']) . '</div>' : '') . '</td>
                             <td class="align-middle">' . h($stock_kinds[(string) $move['kind']] ?? (string) $move['kind']) . '</td>
                             <td class="align-middle">' . h(erp_stock_effect_text($move)) . '</td>
-                            <td class="align-middle text-end text-nowrap" data-sort="' . (int) $move['unit_cost'] . '">' . h($cost_texts['unit']) . '</td>
+                            <td class="align-middle text-end text-nowrap" data-sort="' . erp_stock_cost_millionths($move, 'unit_cost') . '">' . h($cost_texts['unit']) . '</td>
                             <td class="align-middle text-end text-nowrap" data-sort="' . (int) $move['cost_total'] . '">' . h($cost_texts['total']) . '</td>
                         </tr>';
     }
@@ -1635,7 +1635,7 @@ if (($mail_invoice !== null) && ((string) $invoice['direction'] === 'sales') && 
                     <label class="form-label" for="mail_message">' . lang('Message') . '</label>
                     <textarea class="form-control" id="mail_message" name="mail_message" rows="3" maxlength="5000">' . h((string) $mail_defaults['message']) . '</textarea>
                     <div class="form-text"><i class="bi bi-paperclip" aria-hidden="true"></i> ' . h($mail_note) . '</div>
-                    ' . ((($hours_list['kept'] ?? null) !== null) ? '<div class="form-text"><i class="bi bi-paperclip" aria-hidden="true"></i> <a href="get_erp_invoice_pdf.php?id=' . $invoice_id . '&amp;hours=1" target="_blank" rel="noopener">' . h(lang('List of hours')) . '</a></div>' : '') . '
+                    ' . ((erp_hours_list_goes($invoice_id) !== null) ? '<div class="form-text"><i class="bi bi-paperclip" aria-hidden="true"></i> <a href="get_erp_invoice_pdf.php?id=' . $invoice_id . '&amp;hours=1" target="_blank" rel="noopener">' . h(lang('List of hours')) . '</a></div>' : '') . '
                     ' . ($mail_official ? '' : erp_pdf_letters_send_note($pdf_letters, $pdf_letters_url)) . '
                 </div>
                 <div class="col-12 d-flex flex-wrap gap-3 align-items-center">

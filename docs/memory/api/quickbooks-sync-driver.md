@@ -16,7 +16,7 @@ module: accounting_sync_quickbooks
 - A currency the company lacks: QuickBooks' 400, the row fails with its words.
 
 ## How are lines and tax given?
-- Lines are SalesItemLineDetail, amount without tax (`line_total - discount_amount`); a quantity not dividing the amount goes as 1, "n × " before the description.
+- Lines are SalesItemLineDetail, amount without tax (`line_total - discount_amount`); a quantity not dividing the amount goes as 1, "n × " before the description; 0.085: `erp/erp-fine-unit-price-services.md`.
 - US company (`quickbooks_tax_us()`): TaxCodeRef TAX on a taxed line, NON otherwise, `TxnTaxDetail.TotalTax` the site's total, no GlobalTaxCalculation.
 - Elsewhere: TaxCodeRef the code matched on the Connections page (unmatched: waits 15 minutes), GlobalTaxCalculation TaxExcluded, and one TaxLine per rate (TaxRateRef, TaxPercent, NetAmountTaxable, the site's tax) when every code has a single sales rate; else QuickBooks works it out. A code's rate is read once a run.
 
@@ -33,4 +33,4 @@ module: accounting_sync_quickbooks
 - Calls 120 ms apart, at most 400 a minute a run; past that a call answers 429, the pass stops. A 429 waits Retry-After, a minute at least. `pg_accounting_sync_quickbooks_pause()`.
 
 ## What was not tried live?
-- No Intuit sandbox call (`quickbooks-service-facts.md`): the PrimaryEmailAddr query, US TotalTax without TxnTaxCodeRef, CreditMemo delete. Tests: `accounting_sync_quickbooks_test.php`, `quickbooks_hunt_test.php`.
+- Nothing was (`quickbooks-service-facts.md`): the PrimaryEmailAddr query, US TotalTax without TxnTaxCodeRef, CreditMemo delete. Tests: `accounting_sync_quickbooks_test.php`, `quickbooks_hunt_test.php`.

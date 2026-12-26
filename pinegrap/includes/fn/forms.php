@@ -3307,15 +3307,21 @@ function get_page_type_name($page_type)
  */
 function pg_explorer_page_type_name($page_type)
 {
+    // Kept for the request: a long listing asks for every page.
+    static $kept = array();
+
     $page_type = (string) $page_type;
 
     if (($page_type === '') || ($page_type === 'standard')) {
         return '';
     }
 
-    $name = get_page_type_name($page_type);
+    if (!isset($kept[$page_type])) {
+        $name = get_page_type_name($page_type);
+        $kept[$page_type] = ($name !== null) ? $name : $page_type;
+    }
 
-    return ($name !== null) ? $name : $page_type;
+    return $kept[$page_type];
 }
 /**
  * The stored name of a currency the store lists, '' for a blank code or a
@@ -4430,6 +4436,23 @@ function pg_forms_request_problem($request)
     return '';
 }
 
+/**
+ * The SQL of a record's number of views, for a query over `forms`: those on
+ * every page of the form added up, since a record that moves to another page
+ * is counted there from 0 (#19424). NULL for a record nobody opened.
+ *
+ * submitted_form_info has no unique key: two rows of one page and record are
+ * both raised by each view, so each counts for its share. Pure.
+ *
+ * @return string
+ */
+function pg_record_views_sql()
+{
+    return "(SELECT ROUND(SUM(pg_seen.number_of_views / (SELECT COUNT(*) FROM submitted_form_info AS pg_twin
+            WHERE pg_twin.submitted_form_id = pg_seen.submitted_form_id AND pg_twin.page_id = pg_seen.page_id)))
+        FROM submitted_form_info AS pg_seen WHERE pg_seen.submitted_form_id = forms.id)";
+}
+
 function get_standard_fields_for_view()
 {
     $standard_fields = array(
@@ -4496,7 +4519,7 @@ function get_standard_fields_for_view()
         array(
             'name' => lang('Number of Views'),
             'value' => 'number_of_views',
-            'sql_name' => 'submitted_form_info.number_of_views',
+            'sql_name' => pg_record_views_sql(),
             'type' => ''
         ),
         array(
@@ -4626,6 +4649,21 @@ function pg_form_list_view_order_sql($order_by)
 function pg_form_list_view_complete_sql($viewer_filtered)
 {
     return $viewer_filtered ? '' : ' AND (forms.complete = 1)';
+}
+
+// The condition that leaves the records of cancelled orders and of tickets
+// given back out of a classic form list view, its RSS feed and its sitemap
+// entries, as out of a designed list (pg_sw_form_list_attendees_sql()). The
+// page type has no setting that lists them.
+function pg_form_list_view_attendees_sql($custom_form_page_id)
+{
+    if ((int) $custom_form_page_id <= 0) {
+        return '';
+    }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_made_state.php');
+
+    return pg_order_made_attendees_sql(array((int) $custom_form_page_id));
 }
 
 // The standard fields a classic form list view may sort and filter by, the

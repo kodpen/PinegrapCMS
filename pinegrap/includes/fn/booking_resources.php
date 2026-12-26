@@ -8,8 +8,8 @@
  * booking_resources holds the rooms and devices, booking_service_resources
  * the needs of a service: its resources in groups (need_group), one of each
  * group is needed and any one of a group is enough. booking_resource_uses is
- * what a booking took, kept after it ends or is cancelled. No other file
- * reads the three tables.
+ * what a booking took, kept after it ends or is cancelled; how it is written
+ * is in booking_resource_take.php. No third file names the three tables.
  *
  * A resource is busy as a staff member is (bookings.php): by the live
  * bookings that took it, with the larger buffer of the two, and on its days
@@ -40,6 +40,130 @@ function pg_booking_resources_ready()
         && pg_schema_has('booking_resources', 'exceptions')
         && pg_schema_has('booking_service_resources', 'need_group')
         && pg_schema_has('booking_resource_uses', 'resource_id');
+}
+
+/**
+ * A column for the reads of booking_services: needs_resources, 1 for a
+ * service that needs a room or device. It comes with the service's own row,
+ * so a service without needs costs no query (pg_booking_takes_resources()).
+ *
+ * @return string SQL, after the last column of the list
+ */
+function pg_booking_service_needs_sql()
+{
+    return ', ' . (pg_booking_resources_ready()
+        ? 'EXISTS (SELECT 1 FROM booking_service_resources WHERE booking_service_resources.service_id = booking_services.id)'
+        : '0') . ' AS needs_resources';
+}
+
+/**
+ * The condition that a row of bookings takes resources: its service needs
+ * some now, or the booking has some of a need taken off the service since.
+ *
+ * @return string SQL
+ */
+function pg_booking_row_takes_sql()
+{
+    return pg_booking_resources_ready()
+        ? '(EXISTS (SELECT 1 FROM booking_service_resources WHERE booking_service_resources.service_id = bookings.service_id)'
+            . ' OR EXISTS (SELECT 1 FROM booking_resource_uses WHERE booking_resource_uses.booking_id = bookings.id))'
+        : '0';
+}
+
+/**
+ * The statement that deletes bookings with what they took.
+ *
+ * @param string $where condition on bookings
+ * @return string SQL
+ */
+function pg_booking_delete_sql($where)
+{
+    return pg_booking_resources_ready()
+        ? 'DELETE bookings, booking_resource_uses FROM bookings LEFT JOIN booking_resource_uses ON booking_resource_uses.booking_id = bookings.id WHERE ' . $where
+        : 'DELETE FROM bookings WHERE ' . $where;
+}
+
+/**
+ * Deletes what bookings took that are gone, for a delete in batches, whose
+ * LIMIT a statement over two tables may not have. They are read first: a
+ * delete over the join would lock every row of the table meanwhile.
+ *
+ * @return void
+ */
+function pg_booking_resource_uses_gone()
+{
+    if (!pg_booking_resources_ready()) {
+        return;
+    }
+
+    $ids = db_values('SELECT DISTINCT booking_resource_uses.booking_id FROM booking_resource_uses LEFT JOIN bookings ON bookings.id = booking_resource_uses.booking_id WHERE bookings.id IS NULL');
+
+    foreach (array_chunk((array) $ids, 500) as $chunk) {
+        db_q('DELETE FROM booking_resource_uses WHERE booking_id IN (' . implode(',', array_map('intval', $chunk)) . ')');
+    }
+}
+
+/**
+ * Writes an existing booking. One that takes no resources is written by the
+ * first call alone: its UPDATE carries the condition that the row takes none,
+ * so no query is spent on asking. Only when that matched no row is it asked
+ * whether resources were why, and the booking written with them.
+ *
+ * @param int      $booking_id
+ * @param callable $write  function ($and): runs the UPDATE with $and at the
+ *                         end of its WHERE; answers 'ok', 'changed' for no
+ *                         row matched, 'taken' or 'error'
+ * @param callable $locked function ($write): runs $write inside the
+ *                         resources' locks (booking_resource_take.php)
+ * @return string $write's answer, or 'taken' when a resource is not free
+ */
+function pg_booking_row_write($booking_id, $write, $locked)
+{
+    if (!pg_booking_resources_ready()) {
+        return $write('');
+    }
+
+    $answer = $write(' AND NOT ' . pg_booking_row_takes_sql());
+
+    if (($answer !== 'changed')
+        || ((int) db_value("SELECT COUNT(*) FROM bookings WHERE id = '" . (int) $booking_id . "' AND " . pg_booking_row_takes_sql()) !== 1)) {
+        return $answer;
+    }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/booking_resource_take.php');
+
+    return $locked(function () use ($write) {
+        return $write('');
+    });
+}
+
+/**
+ * A service with its needs and when their resources are busy, for
+ * pg_booking_slots().
+ *
+ * @param array $service
+ * @param int   $from
+ * @param int   $until
+ * @param int   $now
+ * @param int   $except a booking id whose own resources are not busy
+ * @return array the service with needs and needs_busy, as it was without needs
+ */
+function pg_booking_service_with_needs($service, $from, $until, $now, $except = 0)
+{
+    $needs = pg_booking_service_needs(array((int) $service['id']));
+
+    if (!$needs) {
+        return $service;
+    }
+
+    $service['needs'] = $needs[(int) $service['id']];
+    $ids = array_values(array_unique(array_merge(...array_values($service['needs']))));
+    $resources = array_filter(pg_booking_resources(), function ($resource) use ($ids) {
+        return in_array((int) $resource['id'], $ids, true);
+    });
+    $service['needs_busy'] = pg_booking_resource_busy($resources, pg_booking_resource_rows($ids, $from, $until, $service, $except), $now, new DateTimeZone(date_default_timezone_get()));
+
+    return $service;
 }
 
 /**
@@ -286,4 +410,33 @@ function pg_booking_resource_uses($booking_ids)
     }
 
     return $uses;
+}
+
+/**
+ * Rows of bookings with the names of what they took that customers are told
+ * (customer_sees), for a person's data.
+ *
+ * @param array $rows
+ * @return array the rows; one that took something named has resources, the
+ *               names after each other
+ */
+function pg_booking_rows_with_resources($rows)
+{
+    $uses = pg_booking_resource_uses(array_column($rows, 'id'));
+
+    foreach ($rows as $key => $row) {
+        $names = array();
+
+        foreach ($uses[(int) $row['id']] ?? array() as $use) {
+            if ($use['customer_sees'] === 1) {
+                $names[] = $use['name'];
+            }
+        }
+
+        if ($names) {
+            $rows[$key]['resources'] = implode(', ', $names);
+        }
+    }
+
+    return $rows;
 }

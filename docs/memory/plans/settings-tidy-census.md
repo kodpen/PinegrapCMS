@@ -13,7 +13,6 @@ description: Survey of the Site Settings categories (owner 2026-11-21: tidy ever
 
 ## Which settings are still spread?
 - Each waits for the architect; no plan takes it yet. The values, their readers and the ways to join them are in the file named.
-- The location database's note and button, in Firewall and HTTPS › Countries and in Languages and Translation › Automatic Language Redirect: `settings-tidy-census-open-lines.md`. Recommended: one row in Visitors and privacy, both cards lead to it.
 - Deleting many at once, in Accounts and sign-in, and Bulk changes, in Assistants and agents: `settings-tidy-census-open-lines.md`. Recommended: both switches in one row, each with its own value.
 
 ## What became of the scan's Updates and maintenance line?

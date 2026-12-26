@@ -15,7 +15,8 @@ description: "Rules of a running request of an assistant: no opened inspection i
 - `ws_flow_advance()` carries each box and each look at a waiting box inside `ws_request_carry()`: a start by hand, "Try again", a form's start and the open screens' `ws_tick` all go through it.
 - What decides a start is carried too: `ws_scheduled_run()` in `ws_tick`, and `ws_scheduled_execute()` under "Run now" (`actions.php`, `flow_anchors.php`). A new caller on a screen does the same.
 - `ws_person_key()` has a key of its own while a step is carried, so an answer the page kept is not the run's, nor the other way round.
-- The canvas's own reading (a draft's check, "Try this box") is the person's page.
+- Architect (2026-12-26): a flow's run reads what its owner may read without an inspection, and the check at publishing (`ws_flow_publish_check()`) and "Try this box" (`ws_flow_box_try()`, every trial) ask the same, in the run's own sentence. The run chosen for a trial is read as the person's page reads it.
+- `ws_tick` carries task reminders and overdue notices too.
 
 ## What about whoever shared a record?
 - Architect (2026-12-26): a share is the right of whoever received it, given while the sharer was on the staff. A request reads a shared flow or table as its asker's screen does: a disabled sharer's stay open, since disabling can be undone and the team goes on reading them.

@@ -22,7 +22,9 @@ if (!defined('PG_FUNCTIONS_DIR')) {
  * without is of a form whose quiz was not passed and whose e-mail question got
  * a yes. A submission counts when it was sent within the link's lifetime, is
  * complete, was not held back at the send, holds no "no" to the form's own
- * question and is not one staff typed in or asked the confirmation for. Pure.
+ * question, is not one staff typed in or asked the confirmation for and owes no
+ * fee: an unpaid one's campaigns start at its payment, which is when a paid
+ * one counts as sent. Pure.
  *
  * @param array $submissions pg_form_submitted_mail_submissions()
  * @param int   $group_id    the link's group, 0 for a link without one
@@ -38,7 +40,7 @@ function pg_form_submitted_mail_due(array $submissions, $group_id, $now)
             ? ((int) $sent['group_id'] === (int) $group_id)
             : (((int) $sent['group_id'] > 0) && !$sent['quiz_passed'] && ($sent['answer'] === 'yes') && !$sent['group_left']);
 
-        if (!$own_link || !$sent['double_opt_in'] || !$sent['complete'] || $sent['held'] || $sent['by_staff']
+        if (!$own_link || !$sent['double_opt_in'] || !$sent['complete'] || $sent['held'] || $sent['by_staff'] || !empty($sent['unpaid'])
             || ($sent['answer'] === 'no') || ((int) $sent['sent_at'] < ((int) $now - pg_fs_ttl()))) {
             continue;
         }
@@ -100,19 +102,23 @@ function pg_form_submitted_mail_submissions($contact_id)
 {
     $contact_id = (int) $contact_id;
     $submissions = array();
+    $fee = pg_form_payment_ready();
+    // A record paid since counts from its payment.
+    $counts_from = $fee ? 'GREATEST(forms.submitted_timestamp, forms.paid_at)' : 'forms.submitted_timestamp';
 
     foreach ((array) db_items(
-        "SELECT forms.id, forms.page_id, forms.reference_code, forms.submitted_timestamp, forms.complete, forms.quiz_score,
+        "SELECT " . $counts_from . " AS counts_from, " . ($fee ? '((forms.order_id > 0) AND (forms.paid_at = 0))' : '0') . " AS unpaid,
+            forms.id, forms.page_id, forms.reference_code, forms.submitted_timestamp, forms.complete, forms.quiz_score,
             forms.ip_address, forms.user_id, user.user_contact,
             custom_form_pages.double_opt_in, custom_form_pages.contact_group_id, custom_form_pages.quiz, custom_form_pages.quiz_pass_percentage
         FROM forms
         INNER JOIN custom_form_pages ON custom_form_pages.page_id = forms.page_id
         LEFT JOIN user ON user.user_id = forms.user_id
         WHERE (forms.contact_id = '" . $contact_id . "')
-            AND (forms.submitted_timestamp >= '" . (time() - pg_fs_ttl()) . "')
+            AND (" . $counts_from . " >= '" . (time() - pg_fs_ttl()) . "')
             AND (custom_form_pages.double_opt_in = 1)
             AND (custom_form_pages.contact_group_id > 0)
-        ORDER BY forms.submitted_timestamp DESC, forms.id DESC") as $row) {
+        ORDER BY counts_from DESC, forms.id DESC") as $row) {
         $id = (int) $row['id'];
         $kept = pg_audit_ready() ? (array) db_values(
             "SELECT action FROM audit_log
@@ -122,7 +128,8 @@ function pg_form_submitted_mail_submissions($contact_id)
 
         $submissions[] = array(
             'page_id'       => (int) $row['page_id'],
-            'sent_at'       => (int) $row['submitted_timestamp'],
+            'sent_at'       => (int) $row['counts_from'],
+            'unpaid'        => ((int) $row['unpaid'] === 1),
             'complete'      => ((int) $row['complete'] === 1),
             'double_opt_in' => ((int) $row['double_opt_in'] === 1),
             'group_id'      => (int) $row['contact_group_id'],

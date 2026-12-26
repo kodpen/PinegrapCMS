@@ -312,10 +312,19 @@ function pg_comment_like_facts($comment_id)
             && ((int) $thread['item_id'] === (int) $comment['item_id']);
     }
 
+    // A comment on a page its record left is read, and liked, on the page
+    // that shows the record now.
+    $read_on = $facts['may_read'] ? (int) $comment['page_id'] : pg_comment_read_elsewhere_with($comment);
+
+    if (!$facts['may_read'] && ($read_on > 0)) {
+        $facts['may_read'] = true;
+        $page = db_item("SELECT page_folder, page_type, comments FROM page WHERE page_id = '" . $read_on . "'");
+    }
+
     if ($facts['may_read'] && ((string) $page['comments'] === '1')) {
         $facts['likes_on'] = pg_comment_likes_page_decision(
-            pg_comment_likes_page_widgets((int) $comment['page_id']),
-            pg_comments_page_facts((int) $comment['page_id'])['blocks'],
+            pg_comment_likes_page_widgets($read_on),
+            pg_comments_page_facts($read_on)['blocks'],
             $page['page_type']);
     }
 

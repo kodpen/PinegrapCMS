@@ -37,7 +37,7 @@ function workspace_change_choices_test_run($action, $call, $extra = '')
 {
 	$code = '';
 
-	foreach (array('ws_change_apply_check', 'ws_change_choices_load', 'ws_change_apply', 'ws_change_notice_lines', 'ws_change_told_job', 'ws_change_write') as $name) {
+	foreach (array('ws_change_apply_check', 'ws_change_choices_load', 'ws_change_apply', 'ws_change_notice_lines', 'ws_change_told_job', 'ws_change_card_only', 'ws_change_write') as $name) {
 		$code .= workspace_change_choices_test_body($name) . "\n";
 	}
 
@@ -69,6 +69,8 @@ function thing_said($set, $facts) { return $set ? 'Told: ' . $facts['told'] : 'N
 function ws_change_write_thing($viewer, $action, $record, $values) { $GLOBALS['did'][] = 'write'; return array('ok' => empty($GLOBALS['fails']), 'error' => 'no', 'id' => 7); }
 function ws_change_allowed($viewer, $type, $id) { return true; }
 function ws_change_person_only($type, $types = null) { return false; }
+function ws_change_row_asks_always($change, $types = null) { return false; }
+function ws_agent_undo_asked($change, $types = null) { return false; }
 function ws_change_erp_readonly_refusal($viewer, $type) { return ''; }
 function ws_channel($id) { return array('id' => $id); }
 function ws_can_post_channel($viewer, $channel) { return true; }

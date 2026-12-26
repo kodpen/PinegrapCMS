@@ -21,6 +21,7 @@ module: job_parts
 
 ## What does the site log line say?
 - "Query failed." with MySQL's error number, and the file and line that asked (`pg_job_thrown_place()`), not `core.php`, where every failed query is thrown. MySQL's own text can hold a value of a row, so it stays in the server's error log.
+- The number is named only when there is one (`pg_job_errno_note()`). A part that closed its own connection has none: PHP 8 throws there, PHP 7 answers nothing with a warning, and the line ended in an empty "(MySQL )".
 - The job's own answer (the cron mail, the page of a run by hand) names the part too, on every run: `pg_job_part_answer()`.
 - System Status shows no stop point for it: the run reached its end.
 

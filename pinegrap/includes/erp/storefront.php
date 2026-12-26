@@ -64,11 +64,49 @@ function erp_storefront_document_state($doc_type, $open, $days, $paid, $returned
     return ((int) $paid > 0) ? 'partial' : 'open';
 }
 
+// What the shop does with an account's own price finer than a hundredth
+// (0.085), which it cannot charge: 'nearest' charges the nearest hundredth
+// (0.09), 'down' the one below (0.08), and 'none' leaves the price out, so the
+// list price or the campaign stands. The ERP's lines keep the exact price.
+if (!defined('ERP_SHOP_FINE_PRICE')) {
+    define('ERP_SHOP_FINE_PRICE', 'nearest');
+}
+
+/**
+ * An account's own price for a product as the shop charges it: whole
+ * hundredths, by ERP_SHOP_FINE_PRICE where the price is finer. Never 0 for a
+ * price that is not: 0.004 is charged as 0.01, and is not "no price". Pure.
+ *
+ * @param array  $terms  price and, where the site has it, price_fine
+ * @param string $rule   ERP_SHOP_FINE_PRICE
+ * @return int|null  Kurus, or null for no own price
+ */
+function erp_storefront_own_price($terms, $rule = ERP_SHOP_FINE_PRICE)
+{
+    if (!erp_account_terms_own_price($terms)) {
+        return null;
+    }
+
+    $exact = erp_price_exact($terms, 'price');
+
+    if (!erp_price_is_fine($exact)) {
+        return (int) $terms['price'];
+    }
+
+    if ($rule === 'none') {
+        return null;
+    }
+
+    $parts = erp_price_parts($exact);
+
+    return max(1, ($rule === 'down') ? (int) ($parts['whole'] . substr($parts['fraction'], 0, 2)) : (int) $terms['price']);
+}
+
 /**
  * The price an account's terms put on a product: its own price for the
- * product, or the list price less the account's discount (the per-product
- * discount, else the account-wide one, as erp_account_price_terms() gives
- * it). An own price wins over a discount on the same row, as in the line
+ * product (erp_storefront_own_price()), or the list price less the account's
+ * discount (the per-product discount, else the account-wide one, as
+ * erp_account_price_terms() gives it). An own price wins over a discount on the same row, as in the line
  * editor.
  *
  * @param int|float  $list_price  products.price (kurus)
@@ -81,8 +119,10 @@ function erp_storefront_account_price($list_price, $terms)
         return null;
     }
 
-    if ((int) ($terms['price'] ?? 0) > 0) {
-        return (int) $terms['price'];
+    $own = erp_storefront_own_price($terms);
+
+    if ($own !== null) {
+        return $own;
     }
 
     $rate = min(100.0, (float) ($terms['discount_rate'] ?? 0));
@@ -136,7 +176,11 @@ function erp_storefront_price($list_price, $terms, $offer_price = null)
  * left above a lowered list price is not written on the line; when they win,
  * the campaign is, as the two never stack. A product without terms comes
  * back as it is. Weighed in the main currency, which all three figures are
- * in. A purchase line reads neither. Pure.
+ * in. A purchase line reads neither.
+ *
+ * An own price finer than a hundredth is weighed and written as it is, not as
+ * the shop rounds it: 0.085 is lower than a list price of 0.09. The line
+ * editor fills the box with price_exact, its text. Pure.
  *
  * @param array $product  price (kurus), account_terms, offer (its rate, or null)
  * @return array  The same product
@@ -154,8 +198,17 @@ function erp_storefront_line_product($product)
         ? ($list - erp_apply_rate($list, (float) $product['offer']['rate']))
         : null;
 
-    if (erp_storefront_price($list, $terms, $offer)['source'] === 'account') {
+    $exact = erp_price_exact($terms, 'price');
+    $wins = erp_price_is_fine($exact)
+        ? (((float) $exact * 100) < (($offer === null) ? $list : $offer))
+        : (erp_storefront_price($list, $terms, $offer)['source'] === 'account');
+
+    if ($wins) {
         $product['offer'] = null;
+
+        if (erp_price_is_fine($exact)) {
+            $product['account_terms']['price_exact'] = $exact;
+        }
     } else {
         $product['account_terms'] = null;
     }
@@ -170,20 +223,23 @@ function erp_storefront_line_product($product)
  * document in the main currency. Pure.
  *
  * @param array|null $product  null for a line without a product
- * @return array  unit_price (kurus), discount_rate, offer_id, offer_discount_rate
+ * @return array  unit_price (kurus), discount_rate, offer_id,
+ *                offer_discount_rate and, for an own price finer than a
+ *                hundredth, unit_price_fine (erp_price_pair())
  */
 function erp_storefront_line_figures($product)
 {
     $terms = is_array($product['account_terms'] ?? null) ? $product['account_terms'] : null;
     $offer = (($terms === null) && is_array($product['offer'] ?? null)) ? $product['offer'] : null;
-    $own = ($terms !== null) ? (int) $terms['price'] : 0;
+    $own = ($terms !== null) && erp_account_terms_own_price($terms);
+    $pair = $own ? erp_price_pair(erp_price_exact($terms, 'price')) : array('price' => (int) ($product['price'] ?? 0), 'fine' => 0);
 
     return array(
-        'unit_price' => ($own > 0) ? $own : (int) ($product['price'] ?? 0),
-        'discount_rate' => (($terms !== null) && ($own <= 0)) ? (float) $terms['discount_rate'] : 0.0,
+        'unit_price' => (int) $pair['price'],
+        'discount_rate' => (($terms !== null) && !$own) ? (float) $terms['discount_rate'] : 0.0,
         'offer_id' => ($offer !== null) ? (int) $offer['id'] : 0,
         'offer_discount_rate' => ($offer !== null) ? (float) $offer['rate'] : 0.0,
-    );
+    ) + (((int) $pair['fine'] !== 0) ? array('unit_price_fine' => (int) $pair['fine']) : array());
 }
 
 /**

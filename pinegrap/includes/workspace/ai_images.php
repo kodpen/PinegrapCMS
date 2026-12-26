@@ -361,8 +361,8 @@ function ws_ai_image_data_url($path)
  * Whether the model behind Pinegrap AI reads pictures: what the gateway's
  * licence answer said last (its ai.vision), yes while it has said nothing.
  * A model assistant running the same loop (model_agents.php) is sent
- * pictures only while its test says it reads them (model_test.php): its own
- * API may drop the parts, and it would answer as if it had seen them.
+ * pictures only while its test says it reads them (model_test.php): a model
+ * without eyes refuses the request or answers as if it had seen them.
  *
  * @return bool
  */

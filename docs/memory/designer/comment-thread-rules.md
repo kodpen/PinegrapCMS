@@ -1,6 +1,6 @@
 ---
 name: comment-thread-rules
-description: Comment rules the classic comments block shares with the widget (pg_comments_settings, _allow_new, _viewer, _rows, _thread_order); its HTML stays byte for byte, its quirks kept
+description: Comment rules the classic comments block shares with the widget (pg_comments_settings, _allow_new, _viewer, _rows, _thread_order); its HTML stays byte for byte up to 200 comments, its quirks kept
 module: comments
 ---
 
@@ -14,7 +14,7 @@ module: comments
 - The block skips a page a comments widget drew in its pass (`pg_comments_widget_drawn()`).
 
 ## Why is the SQL text kept as it was?
-- Rows are sorted by `created_timestamp` alone: comments of one second come in the server's order for that statement; a tie-break or an extra column may change it.
+- Rows are sorted by `created_timestamp` alone: comments of one second come in the server's order; a tie-break may change it. Above 200 comments the block has pages and a tie-break ([[comments-block-pages]]).
 
 ## Which quirks of the block are kept on purpose?
 - A page that shows no item (not catalog, catalog detail, calendar event view or a record page) reads every comment on the page, whatever its item.
@@ -26,7 +26,7 @@ module: comments
 
 ## How was it checked?
 - `tests/comment_thread_rules_test.php`: every helper against a frozen copy of the block's old code (statements and decisions) for signed out, member with a pending comment, staff, form editor, featured, scheduled, failed post and search index; the thread order; the wiring of both files.
-- Sandbox, MariaDB, PHP 8.3 (2026-10-24), CAPTCHA off: classic standard, form item view, catalog detail, calendar event view pages and a designed record page (record widget and block, built in SQL), two comments of one second; anonymous, member, admin; default, featured (unset, `featured`, `all`), closed, own pending, failed post; 103 responses. Masked `cmp`, old vs new files: all identical. Masked (two runs of the old files differ there): CSRF tokens, form stamps, "just now", the toolbar's edit age, the picker's clock. Posts alike: closed record refused, an event opened by its row taken on a closed page.
+- Sandbox, MariaDB, PHP 8.3 (2026-10-24), CAPTCHA off: classic standard, form item view, catalog detail, calendar event view pages and a designed record page (record widget and block, built in SQL), two comments of one second; anonymous, member, admin; default, featured (unset, `featured`, `all`), closed, own pending, failed post; 103 responses. Masked `cmp`, old vs new files: all identical. Posts alike: closed record refused, an event opened by its row taken on a closed page.
 
 ## What keeps its own copy?
 - `add_comment.php`'s viewer for the parent check, `allow_or_disallow_new_comments.php`, `add_or_remove_watcher.php`, the block's watcher queries and its item pick.

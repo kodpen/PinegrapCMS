@@ -289,13 +289,18 @@ function erp_api_routes()
         'quantity' => 'number',
         'unit' => 'string',
         'unit_price' => 'integer',
+        'unit_price_exact' => 'string',
         'discount_rate' => 'number',
         'tax_rate' => 'number',
         'tax2_rate' => 'number',
         'withholding_code' => 'string',
         'withholding_rate' => 'number',
         'on_behalf' => 'boolean',
-    ), 'description' => 'The lines, in order. unit_price is required: minor units of the document currency, before tax and discount. quantity is a decimal number written with a point (1.5), 1 when left out, and is priced at the four decimal places it is stored with (1.33335 is 1.3334). discount_rate, tax_rate, tax2_rate and withholding_rate are percentages (20 for 20%). product_id ties the line to a product, whose name and tax rate fill description and tax_rate when they are left out; without a product both are required. unit is the UN/ECE unit code, C62 (piece) when left out. withholding_code is the VAT withholding code (601 and the like); a code on the list carries its own share, withholding_rate is read only for one that is not. tax2_rate only where the store names a second tax. on_behalf: a fee, a duty or a charge the store pays for its customer and passes on without earning on it. A sales line so marked carries no tax, and any rate sent with it is taken off and named in warnings; a purchase line keeps the tax its supplier charged, which never counts as deductible. Left out, a line already on the document keeps its mark and a new one takes its product\'s. Totals cannot be sent: the answer carries them.');
+    ), 'description' => 'The lines, in order. The price is required, before tax and discount: unit_price in whole minor units of the document currency, unit_price_exact the price itself as text, at most four decimals ("0.085"), or both for the same price. unit_price alone, equal to the one the line already gives, keeps the line\'s exact price; any other value is a new price. quantity is a decimal number written with a point (1.5), 1 when left out, and is priced at the four decimal places it is stored with (1.33335 is 1.3334). discount_rate, tax_rate, tax2_rate and withholding_rate are percentages (20 for 20%). product_id ties the line to a product, whose name and tax rate fill description and tax_rate when they are left out; without a product both are required. unit is the UN/ECE unit code, C62 (piece) when left out. withholding_code is the VAT withholding code (601 and the like); a code on the list carries its own share, withholding_rate is read only for one that is not. tax2_rate only where the store names a second tax. on_behalf: a fee, a duty or a charge the store pays for its customer and passes on without earning on it. A sales line so marked carries no tax, and any rate sent with it is taken off and named in warnings; a purchase line keeps the tax its supplier charged, which never counts as deductible. Left out, a line already on the document keeps its mark and a new one takes its product\'s. Totals cannot be sent: the answer carries them.');
+
+    // How a line sent back is matched to the document's, for its exact price
+    // (erp_line_prices_keep()).
+    $line_prices = 'A line gives unit_price, 9, and unit_price_exact, 0.085: lines read and sent back with either cost the same. To make a line of 0.085 cost 0.09 send unit_price_exact 0.09. A line sent with unit_price alone is matched to the document\'s by the purchase order line it names, else by its product and description, wherever it stands in the list. One whose description changed is matched by its product or, without a product, by its place; any other is a new line. Of several such lines at different exact prices, the quantity tells them apart, then their order when as many are sent as there are; where neither does, the call answers 422 and asks for unit_price_exact.';
 
     // The same lines, tied to a purchase order's lines: an invoice draft made
     // from an order names the order line each of its lines delivers, and an
@@ -322,7 +327,7 @@ function erp_api_routes()
             'returns' => array('list' => 'ErpAccount'),
             'summary' => 'List ERP accounts',
             'description' => 'Customer and supplier cards with their live balance. balance is in the store currency, positive when the account owes the store (a receivable) and negative when the store owes it. Pass tax_number or contact_id to find one card before creating another; pass updated_since to fetch only what changed.',
-            'details' => 'email is the address the account is written to. contact_email is the one its linked customer has now, null without a customer and for a key that may not read that customer (customers:read). The two are not kept equal: to take the customer\'s over, send it as email in the account\'s update. A change of the customer\'s address does not move updated_at.',
+            'details' => 'email is the address the account is written to. contact_email is the one its linked customer has now, null without a customer and for a key that may not read that customer (customers:read). The two are not kept equal: to take the customer\'s over, send it as email in the account\'s update. A change of the customer\'s address does not move updated_at. statement_url is the account\'s statement as a PDF, in the account\'s language: a panel address that opens for a signed-in person who may read accounts, not with an API key. Add &from= and &to= (YYYY-MM-DD) to it for a period.',
             'params' => array_merge(array(
                 array('name' => 'search', 'in' => 'query', 'type' => 'string', 'max_length' => 190, 'description' => 'Matches the title, the tax number or the e-mail address.'),
                 array('name' => 'kind', 'in' => 'query', 'type' => 'enum', 'values' => array('customer', 'supplier', 'both'), 'description' => 'customer and supplier each include cards marked both.'),
@@ -342,7 +347,7 @@ function erp_api_routes()
             'handler' => 'erp_api_accounts_get',
             'returns' => 'ErpAccount',
             'summary' => 'One ERP account',
-            'details' => 'contact_email is the address of the linked customer, null without one and for a key that may not read that customer (customers:read).',
+            'details' => 'contact_email is the address of the linked customer, null without one and for a key that may not read that customer (customers:read). statement_url is the account\'s statement as a PDF, in the account\'s language: a panel address that opens for a signed-in person who may read accounts, not with an API key. Add &from= and &to= (YYYY-MM-DD) to it for a period.',
             'params' => array(
                 array('name' => 'id', 'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true),
             ),
@@ -373,7 +378,7 @@ function erp_api_routes()
             'handler' => 'erp_api_account_prices_list',
             'returns' => array('list' => 'ErpAccountPrice'),
             'summary' => 'An account\'s own prices',
-            'description' => 'The products an account buys at a price or a discount of its own, by product id. price (null for none) wins over discount_rate; net_price is what the account pays. All are in minor units of the store currency, never the account\'s, and on the same tax basis as the catalogue price. Every other product is sold to it at the account\'s discount_rate off (GET /erp/accounts/{id}). While that account has a price_account_id, these rows are kept but not used: read the other account\'s.',
+            'description' => 'The products an account buys at a price or a discount of its own, by product id. price (rounded) and price_exact ("0.085"), null for none, win over discount_rate; net_price is what the shop charges. All are in minor units of the store currency, never the account\'s, and on the same tax basis as the catalogue price. Other products are sold at the account\'s discount_rate off (GET /erp/accounts/{id}). While that account has a price_account_id, these rows are kept but not used: read the other account\'s.',
             'params' => array_merge(array(
                 array('name' => 'id', 'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true),
                 array('name' => 'product_id', 'in' => 'query', 'type' => 'int', 'min' => 1, 'description' => 'Only this product\'s row, if it has one.'),
@@ -395,8 +400,9 @@ function erp_api_routes()
                 array('name' => 'prices', 'in' => 'body', 'type' => 'list', 'max_items' => 500, 'required' => true, 'of' => array(
                     'product_id' => 'integer',
                     'price' => 'integer',
+                    'price_exact' => 'string',
                     'discount_rate' => 'number',
-                ), 'description' => 'One or more of {product_id, price, discount_rate}; each product once, with a price, a discount or both (the price wins). price is in minor units of the store currency, 1 to 2147483647; discount_rate is a percentage off the list price, up to 100, kept to three decimal places.'),
+                ), 'description' => 'One or more of {product_id, price, price_exact, discount_rate}; each product once, with a price, a discount or both (the price wins). price is in minor units of the store currency, 1 to 2147483647, price_exact the price itself as text, at most four decimals ("0.085"), or both for the same price. price alone, equal to the one the account already has, keeps its exact price; any other value is a new price. discount_rate is a percentage off the list price, up to 100, kept to three decimal places.'),
             ),
         ),
 
@@ -614,6 +620,7 @@ function erp_api_routes()
             'status' => 201,
             'summary' => 'Write an invoice draft',
             'description' => 'Saves a sales or purchase invoice as a draft, the way the panel\'s invoice form does: no number is taken, nothing is posted to the account, stock and the books are untouched until POST /erp/invoices/{id}/issue. The ERP works out every line\'s discount, tax and withholding and the totals; they come back in the answer. A draft in another currency may be saved without a rate: the rate recorded for its date is used, or the one of the day it is issued. Send an Idempotency-Key so a retried call does not write two drafts.',
+            'details' => 'A line gives unit_price, 9, and unit_price_exact, 0.085. On a new document unit_price alone is the whole price, so copy a line from another document with its unit_price_exact.',
             'params' => array(
                 array('name' => 'direction', 'in' => 'body', 'type' => 'enum', 'values' => array('sales', 'purchase'), 'description' => 'sales when left out. A purchase is a supplier\'s bill typed in.'),
                 array('name' => 'account_id', 'in' => 'body', 'type' => 'int', 'min' => 1, 'required' => true, 'description' => 'The customer or supplier card, see /erp/accounts.'),
@@ -639,6 +646,7 @@ function erp_api_routes()
             'returns' => 'ErpInvoice',
             'summary' => 'Change an invoice draft',
             'description' => 'Changes only the fields sent; lines, when sent, replace every line of the draft. Only a draft can be changed: an issued invoice answers 409 invoice_not_draft and is corrected with a return. The totals are worked out again from the lines. PATCH is accepted beside POST.',
+            'details' => $line_prices,
             'params' => array(
                 array('name' => 'id', 'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true),
                 array('name' => 'direction', 'in' => 'body', 'type' => 'enum', 'values' => array('sales', 'purchase')),
@@ -795,9 +803,10 @@ function erp_api_routes()
             'scope' => 'erp:write',
             'handler' => 'erp_api_invoices_email',
             'dry_run' => true,
-            'returns' => array('invoice_id' => 'integer', 'to' => 'string[]', 'official' => 'boolean'),
+            'returns' => array('invoice_id' => 'integer', 'to' => 'string[]', 'official' => 'boolean', 'attachments' => 'string[]'),
             'summary' => 'E-mail an invoice',
-            'description' => 'Sends an issued sales invoice or return to the customer with its PDF attached - the official copy once GİB has accepted the e-document - from the store\'s address, and records it with the invoice the way the panel does. An e-mail cannot be called back: try it with X-Dry-Run first. A draft, a cancelled document or a purchase invoice answers 409 invoice_not_sendable. A send the mail server refuses answers 503 and is recorded as failed. warnings names the parts whose letters (Japanese, Thai) the PDF shows as empty boxes.',
+            'description' => 'Sends an issued sales invoice or return to the customer with its PDF attached - the official copy once GİB has accepted the e-document - from the store\'s address, and records it with the invoice the way the panel does. Its list of hours goes along. An e-mail cannot be called back: try it with X-Dry-Run first; detail.attachments names the files. A draft, a cancelled document or a purchase invoice answers 409 invoice_not_sendable. A send the mail server refuses answers 503 and is recorded as failed.',
+            'details' => 'attachments holds the file names as the recipient sees them: the invoice\'s own file and, when one goes with it, the list of hours; the rehearsal names those that would go, the answer of a send those that went. A list of hours that cannot be read answers 503 in both. warnings names the parts whose letters (Japanese, Thai) the PDF shows as empty boxes.',
             'params' => array(
                 array('name' => 'id', 'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true),
                 array('name' => 'to', 'in' => 'body', 'type' => 'string', 'max_length' => 500, 'description' => 'Addresses, separated by commas. The account\'s invoice address, or its main address, when left out.'),
@@ -1404,6 +1413,7 @@ function erp_api_routes()
             'status' => 201,
             'summary' => 'Write a quote',
             'description' => 'Writes a priced offer to a customer, the way the panel\'s quote form does: it takes the next number of the quote series and is open until valid_until. A quote moves no money, no stock and no tax. The ERP works out every line\'s discount, tax and withholding and the totals; they come back in the answer. Announced as erp.quote.created. Send an Idempotency-Key so a retried call does not write two quotes.',
+            'details' => 'A line gives unit_price, 9, and unit_price_exact, 0.085. On a new document unit_price alone is the whole price, so copy a line from another document with its unit_price_exact.',
             'params' => array(
                 array('name' => 'account_id', 'in' => 'body', 'type' => 'int', 'min' => 1, 'required' => true, 'description' => 'The customer card, see /erp/accounts.'),
                 array('name' => 'issue_date', 'in' => 'body', 'type' => 'datetime', 'description' => 'The quote date. Today when left out.'),
@@ -1426,6 +1436,7 @@ function erp_api_routes()
             'returns' => 'ErpQuote',
             'summary' => 'Change an open quote',
             'description' => 'Changes only the fields sent; lines, when sent, replace every line. The number stays. Only an open quote can be changed, an expired one included: any other answers 409 quote_not_open - open it again with POST /erp/quotes/{id}/status first, or write a new one. A signed quote that is changed reads as changed since signing. PATCH is accepted beside POST.',
+            'details' => $line_prices,
             'params' => array(
                 array('name' => 'id', 'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true),
                 array('name' => 'account_id', 'in' => 'body', 'type' => 'int', 'min' => 1),
@@ -1528,12 +1539,12 @@ function erp_api_routes()
             'status' => 201,
             'summary' => 'Save a sales quote template',
             'description' => 'Keeps quote lines under a name, the way the quote screen\'s "Save as template" does. A template keeps its lines and the currency their prices are in, never an account, dates or notes; empty lines are dropped. A template of the same name in the same scope (the owner\'s own for personal) is written over and answers 200; a new one answers 201. personal is seen and changed by the owner alone; site is seen by everyone with the ERP right and changed by anyone who may write quotes.',
-            'details' => 'Announced as erp.quote_template.saved.',
+            'details' => 'Announced as erp.quote_template.saved. ' . $line_prices,
             'params' => array(
                 array('name' => 'name', 'in' => 'body', 'type' => 'string', 'max_length' => 100, 'required' => true, 'description' => 'Matched to an existing template ignoring letter case (Turkish İ/I/ı/i) and extra spaces; other letters count (ş is not s). When it writes over one, the answer and the event carry that template\'s stored name.'),
                 array('name' => 'scope', 'in' => 'body', 'type' => 'enum', 'values' => array('personal', 'site'), 'required' => true, 'description' => 'personal: only the owner sees it. site: everyone with the ERP right.'),
                 array('name' => 'currency', 'in' => 'body', 'type' => 'string', 'max_length' => 3, 'description' => 'The currency the unit prices are in, a code the store has. The quote screen fills the prices only into a quote of this currency and leaves them empty in another one. Left out, the template names none: its prices fill as they are and a quote outside the store currency asks for them to be checked.'),
-                array_merge($lines, array('required' => true, 'description' => 'The lines, in order, as POST /erp/quotes takes them. unit_price is minor units of the quote currency, before tax and discount. Nothing is worked out or priced until the lines are sent to a quote; at least one line with a product or a description is required.')),
+                array_merge($lines, array('required' => true, 'description' => 'The lines, in order, as POST /erp/quotes takes them. unit_price and unit_price_exact are in the quote currency, before tax and discount, 0 when both are left out; a template written over keeps the exact price of its lines as a quote does. Nothing is worked out or priced until the lines are sent to a quote; at least one line with a product or a description is required.')),
             ),
         ),
 
@@ -1629,6 +1640,7 @@ function erp_api_routes()
             'status' => 201,
             'summary' => 'Write a purchase order',
             'description' => 'Writes an order to a supplier, the way the panel\'s purchase order form does: it takes the next number of the purchase order series and is open until it is sent. A purchase order moves no money, no stock and no tax. The ERP works out every line\'s discount, tax and withholding and the totals; they come back in the answer, and every line is given a key of its own (lines[].key). Announced as erp.purchase_order.created. Send an Idempotency-Key so a retried call does not write two orders.',
+            'details' => 'A line gives unit_price, 9, and unit_price_exact, 0.085. On a new document unit_price alone is the whole price, so copy a line from another document with its unit_price_exact.',
             'params' => array(
                 array('name' => 'account_id', 'in' => 'body', 'type' => 'int', 'min' => 1, 'required' => true, 'description' => 'The supplier card, see /erp/accounts.'),
                 array('name' => 'issue_date', 'in' => 'body', 'type' => 'datetime', 'description' => 'The order date. Today when left out.'),
@@ -1651,6 +1663,7 @@ function erp_api_routes()
             'returns' => 'ErpPurchaseOrder',
             'summary' => 'Change a purchase order',
             'description' => 'Changes only the fields sent; lines, when sent, replace every line: send each line that stays with its key. The number stays. Only an open or sent order can be changed; one whose goods have started to come in, one received in full and a cancelled one answer 409 purchase_order_not_editable. PATCH is accepted beside POST. Announced as erp.purchase_order.changed.',
+            'details' => $line_prices,
             'params' => array(
                 array('name' => 'id', 'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true),
                 array('name' => 'account_id', 'in' => 'body', 'type' => 'int', 'min' => 1),
@@ -1996,7 +2009,7 @@ function erp_api_routes()
             'returns' => 'ErpVatReport',
             'summary' => 'The VAT report of a period',
             'description' => 'The tax of a period\'s sales less sales returns (calculated), of purchases less returns to suppliers plus the deductible tax on expenses (deductible), and the difference: the panel\'s tax report figures. By document kind, rate, withholding code and month, in the store currency; drafts and cancelled documents count for nothing (cancelled counts them). Name a month, or from and to; the current month when neither is sent; at most two years.',
-            'details' => 'The same figures as the accountant\'s pack. A rates line with at_import true is the VAT of the expenses that are all tax (tax_only), paid at customs; its net is 0. The tax of purchase lines paid on the customer\'s behalf (on_behalf) is not deductible: it is in no rates line and in neither vat nor tax2, but in on_behalf_tax of its kind, so net, vat, tax2 and on_behalf_tax less withholding make the total.',
+            'details' => 'The same figures as the accountant\'s pack. A rates line with at_import true is the VAT of the expenses that are all tax (tax_only), paid at customs; its net is 0. The tax of purchase lines paid on the customer\'s behalf (on_behalf) is not deductible: it is in no rates line and in neither vat nor tax2, but in on_behalf_tax of its kind, so net, vat, tax2 and on_behalf_tax less withholding make the total. tax_names holds the sales side, returns taken off, by the name each invoice keeps for its taxes (GST, QST), with one line whose name and rate are null for tax without a name; its tax adds up to calculated and tax2_calculated, and it is empty when no tax of the period has a name.',
             'params' => array(
                 array('name' => 'month', 'in' => 'query', 'type' => 'string', 'max_length' => 7, 'description' => 'YYYY-MM.'),
                 array('name' => 'from', 'in' => 'query', 'type' => 'datetime', 'description' => 'The first day of the period, with to.'),
@@ -2013,7 +2026,7 @@ function erp_api_routes()
             'returns' => 'ErpProfitReport',
             'summary' => 'Profit and loss of a period',
             'description' => 'The panel\'s profit report: sales (issued sales invoices less returns issued in the period), cost of goods (from the stock moves; a line with no move at today\'s average cost, in cogs_estimated), goods_lost, purchase invoice costs without a product, expenses, the realised exchange difference (exchange_difference, a loss below 0), and what is left, by month, product and account. In the store currency without VAT. Margins are percentages, null without revenue. Name a month, or from and to; the current month when neither is sent; at most two years.',
-            'details' => 'Rows are listed highest profit first. Not the accountant\'s books. goods_lost is goods gone without a sale, at today\'s average cost, below 0 when more was found than lost. goods_lost_parts splits it: units of returns not fit for sale (returns), less returns_in_cogs, whose cost no return invoice has taken back and cogs still holds; units refunded without coming back (without_goods), less without_goods_in_cogs the same way; the differences of applied stock counts; shelves counted at a short pick. gross and net are after goods_lost; product and account rows leave it out. uncosted_lines are lines of goods with no cost known, their profit overstated; zero_cost_lines are lines of services and digital products (neither shipped nor stock tracked) without a cost, counted as costing 0.',
+            'details' => 'Rows are listed highest profit first. Not the accountant\'s books. goods_lost is goods gone without a sale, at today\'s average cost, below 0 when more was found than lost. goods_lost_parts splits it: units of returns not fit for sale (returns), less returns_in_cogs, whose cost no return invoice has taken back and cogs still holds; units refunded without coming back (without_goods), less without_goods_in_cogs the same way; the differences of applied stock counts; shelves counted at a short pick. gross and net are after goods_lost; product and account rows leave it out. uncosted_lines are lines of goods with no cost known, their profit overstated; zero_cost_lines are lines of services and digital products (neither shipped nor stock tracked) without a cost, counted as costing 0. on_behalf is what was paid on the customer\'s behalf, in none of the other figures: invoiced, paid_on with its tax, and still_to_pay_on, below 0 when more was paid than invoiced.',
             'params' => array(
                 array('name' => 'month', 'in' => 'query', 'type' => 'string', 'max_length' => 7, 'description' => 'YYYY-MM.'),
                 array('name' => 'from', 'in' => 'query', 'type' => 'datetime', 'description' => 'The first day of the period, with to.'),

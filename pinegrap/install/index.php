@@ -76,6 +76,12 @@ if (!defined('SET_ERROR_REPORTING') or SET_ERROR_REPORTING) {
 
 pg_ini_set('max_execution_time', '9999');
 pg_ini_set('default_charset', 'utf-8');
+
+// The key given for a backup is read by the restore alone. The form keeps every posted field in
+// the session, so it is taken out before anything reads the post.
+$install_site_key_post = array_intersect_key($_POST, array('backup_site_key' => ''));
+unset($_POST['backup_site_key'], $_REQUEST['backup_site_key']);
+
 define('VERSION', true);
 // Turn off mysqli error reporting, because we will handle errors manually.
 mysqli_report(MYSQLI_REPORT_OFF);
@@ -1036,7 +1042,7 @@ function start_install_progress_file() {
 }
 
 // Writes everything that has happened so far into that file.
-function write_install_progress_file($done = false) {
+function write_install_progress_file($done = false, $undone = array()) {
 
 	global $install_progress_file, $install_log, $install_expected_steps, $install_progress_running, $install_progress_error, $install_progress_restore_id;
 
@@ -1072,6 +1078,8 @@ function write_install_progress_file($done = false) {
 	$progress = array(
 		'steps' => $steps,
 		'done' => $done,
+		// the result a screen draws whose answer was cut, when steps could not do their work
+		'undone' => $undone ? pg_install_ui_cut_done($undone) : '',
 		'running' => (string) $install_progress_running,
 		'error' => $install_progress_error,
 		'notes' => function_exists('install_notes') ? install_notes() : array(),
@@ -2105,7 +2113,7 @@ if (pg_restore_continuation_refused($_POST, $install_locked) == true) {
 		@file_put_contents($install_progress_file, $install_cut_progress, LOCK_EX);
 
 		print '
-		<div id="pg_stream_result">' . pg_install_ui_cut_done() . '</div>
+		<div id="pg_stream_result">' . pg_install_progress_result($install_cut_progress) . '</div>
 		<script>pg_install_stream_complete();</script>' . get_footer();
 
 		exit();
@@ -2691,6 +2699,15 @@ if ((!isset($_POST['submit'])) && ($automated_upgrade == false)) {
 
 	$output_backup_source = pg_install_ui_backup_rows($install_backup_rows, $install_backup_selected);
 
+	// A server whose config.php has no key of its own takes the one of the backup's site.
+	if ((count($install_backup_rows) > 0) && (pg_encryption_key_own() === '')) {
+
+		require_once(PG_FUNCTIONS_DIR . '/includes/fn/site_key_check.php');
+
+		$output_backup_source .= pg_site_key_field_html($install_backup_selected !== '');
+
+	}
+
 	$output_source_warning = '';
 
 	if ((count($install_starter_sites) == 0) && (count($install_backups) == 0)) {
@@ -2890,6 +2907,12 @@ if ((!isset($_POST['submit'])) && ($automated_upgrade == false)) {
 		}
 
 		if ($liveform->check_field_error('install_country') == true) {
+
+			$install_error_step = 1;
+
+		}
+
+		if ($liveform->check_field_error('backup_site_key') == true) {
 
 			$install_error_step = 1;
 
@@ -3187,6 +3210,8 @@ if ((!isset($_POST['submit'])) && ($automated_upgrade == false)) {
 			var panel = $(".pg-step-panel[data-panel=5]");
 			if (panel.length === 0) { return; }
 			panel.addClass("pg-install-running");
+			// what the try before this one answered must not stand above the answer of this one
+			$("#content > .pg-install-column > [role=alert]").remove();
 			$(".pg-install-top-language").addClass("d-none");
 			panel.find(".pg-install-lead").removeClass("d-none");
 			panel.find(".pg-install-heading").text("' . escape_javascript(lang('The installation is running')) . '");
@@ -3196,7 +3221,7 @@ if ((!isset($_POST['submit'])) && ($automated_upgrade == false)) {
 		function pg_install_run_heading(stopped) {
 			var panel = $(".pg-step-panel[data-panel=5].pg-install-running");
 			if (panel.length === 0) { return; }
-			panel.find(".pg-install-heading").text(stopped ? "' . escape_javascript(lang('The installation was stopped.')) . '" : "' . escape_javascript(lang('Congratulations, the installation is complete!')) . '");
+			panel.find(".pg-install-heading").text(stopped ? "' . escape_javascript(lang('The installation was stopped.')) . '" : (document.getElementById("pg_install_undone") ? "' . escape_javascript(lang('The update is not finished')) . '" : "' . escape_javascript(lang('Congratulations, the installation is complete!')) . '"));
 			panel.find(".pg-install-lead").addClass("d-none");
 		}
 
@@ -3286,7 +3311,7 @@ if ((!isset($_POST['submit'])) && ($automated_upgrade == false)) {
 					}
 					holder.addClass("d-none").empty();
 					done.removeClass("d-none");
-					pg_install_say_now("' . escape_javascript(lang('The installation is complete')) . '");
+					pg_install_say_now(document.getElementById("pg_install_undone") ? "' . escape_javascript(lang('The update is not finished')) . '" : "' . escape_javascript(lang('The installation is complete')) . '");
 					return;
 				}
 				var message = "' . escape_javascript(lang('The design template could not be installed.')) . '";
@@ -3342,7 +3367,7 @@ if ((!isset($_POST['submit'])) && ($automated_upgrade == false)) {
 				if (answer.error) {
 					pg_install_stream_error(answer.error);
 				} else if (answer.done === true) {
-					pg_install_stream_done("' . escape_javascript(lang('The installation is complete')) . '");
+					pg_install_stream_done(answer.undone ? "' . escape_javascript(lang('The update is not finished')) . '" : "' . escape_javascript(lang('The installation is complete')) . '");
 					if (pg_install_poll_timer) { clearInterval(pg_install_poll_timer); }
 				}
 				if (after) { after(answer); }
@@ -3557,11 +3582,12 @@ if ((!isset($_POST['submit'])) && ($automated_upgrade == false)) {
 				$.each(answer.owed || [], function(index, line) {
 					pg_upgrade_add_line(line[0], line[1], line[2]);
 				});
-				pg_upgrade_add_line("' . escape_javascript(lang('The upgrade is complete')) . '", pg_upgrade_to, "ok");
-				pg_install_stream_done("' . escape_javascript(lang('The upgrade is complete')) . '");
+				var end = answer.undone ? "' . escape_javascript(lang('The update is not finished')) . '" : "' . escape_javascript(lang('The upgrade is complete')) . '";
+				pg_upgrade_add_line(end, pg_upgrade_to, answer.undone ? "warning" : "ok");
+				pg_install_stream_done(end);
 				var count = "' . escape_javascript(lang('{var:1} versions were applied')) . '".replace("{var:1}", pg_upgrade_applied);
 				if (pg_upgrade_applied === 0) { count = "' . escape_javascript(lang('the versions were applied by the other run')) . '"; }
-				var success = pg_upgrade_success_html.replace("{from}", $("<span>").text(pg_upgrade_from).html()).replace("{to}", $("<span>").text(pg_upgrade_to).html()).replace("{count}", count);
+				var success = (answer.undone || pg_upgrade_success_html).replace("{from}", $("<span>").text(pg_upgrade_from).html()).replace("{to}", $("<span>").text(pg_upgrade_to).html()).replace("{count}", count);
 				if (answer.design_key) {
 					var holder = document.createElement("div");
 					holder.id = "pg_design_apply";
@@ -3647,7 +3673,7 @@ if ((!isset($_POST['submit'])) && ($automated_upgrade == false)) {
 				// The server finished the run all the same: its end came from the progress file,
 				// without the result of the answer, which is drawn here with the way on.
 				if ((answer) && (answer.done === true) && (!answer.error) && ($("#pg_run_result").children().length === 0)) {
-					pg_install_stream_complete(pg_install_cut_done_html);
+					pg_install_stream_complete(answer.undone || pg_install_cut_done_html);
 					return;
 				}
 				if (pg_install_finished !== false) { return; }
@@ -4263,6 +4289,7 @@ if ((!isset($_POST['submit'])) && ($automated_upgrade == false)) {
 			$(element).addClass("selected");
 			$(element).find(".pg-choice-input").prop("checked", true);
 			$("#pg_site_name_row").toggleClass("d-none", source !== "starter");
+			$("#pg_backup_key_row").toggleClass("d-none", source !== "backup");
 			if (source === "starter") {
 				$("#install_from_folder").val($(element).attr("data-folder"));
 			} else if (source === "backup") {
@@ -4775,7 +4802,7 @@ else {
 
 		if ($automated_upgrade == false) {
 
-			add_install_step(lang('The upgrade is complete'), $software_version);
+			add_install_step(pg_install_end_title(lang('The upgrade is complete'), $upgrade_result['undone']), $software_version, $upgrade_result['undone'] ? 'warning' : 'ok');
 
 		}
 
@@ -4783,11 +4810,11 @@ else {
 		// started it is still there and only needs the outcome.
 		if ($install_streaming == true) {
 
-			finish_install_stream();
+			finish_install_stream(lang('The installation is complete'), $upgrade_result['undone']);
 
 			print '
 			<div id="pg_stream_result">
-				' . str_replace(array('{from}', '{to}', '{count}'), array(h($database_version), h($software_version), h(lang(array('string' => '{var:1} versions were applied', 'vars' => $upgrade_applied_count)))), pg_install_ui_upgrade_done()) . '
+				' . str_replace(array('{from}', '{to}', '{count}'), array(h($database_version), h($software_version), h(lang(array('string' => '{var:1} versions were applied', 'vars' => $upgrade_applied_count)))), pg_install_ui_upgrade_done($upgrade_result['undone'])) . '
 				' . $output_install_owed_apply . '
 			</div>
 			<script>pg_install_stream_complete();</script>' . get_footer();
@@ -4803,7 +4830,11 @@ else {
 		// summary that reads well in a cron log.
 		if ($automated_upgrade == true) {
 
-			if ($automated_upgrade_via == 'session') {
+			if (($automated_upgrade_via == 'session') && ($upgrade_result['undone'])) {
+
+				print get_header() . pg_install_ui_page($software_version, pg_install_ui_upgraded($database_version, $software_version, $upgrade_result['undone'])) . get_footer();
+
+			} else if ($automated_upgrade_via == 'session') {
 
 				header('Location: ../welcome.php');
 
@@ -4815,6 +4846,12 @@ else {
 
 				print 'ok: ' . $database_version . ' -> ' . $software_version . ' (' . count($upgrade_result['applied']) . ' versions applied)' . "\n";
 
+				foreach ($upgrade_result['undone'] as $install_undone_text) {
+
+					print 'not finished, run the update again: ' . $install_undone_text . "\n";
+
+				}
+
 			}
 
 			// else this is not being run from an automated upgrade, so display full confirmation HTML
@@ -4822,7 +4859,7 @@ else {
 		}
 		else {
 
-			print get_header() . pg_install_ui_page($software_version, pg_install_ui_upgraded($database_version, $software_version)) . get_footer();
+			print get_header() . pg_install_ui_page($software_version, pg_install_ui_upgraded($database_version, $software_version, $upgrade_result['undone'])) . get_footer();
 
 			
 
@@ -5739,6 +5776,42 @@ else {
 
 		}
 
+		// The key the backup's stored values need, while the loaded tables still wait beside the
+		// site; again when only config.php is missing, as that request brings the key anew.
+		$install_site_key = '';
+
+		if (($install_new_site_language === '') && (in_array($install_restore['phase'], array('loaded', 'swapped'), true))) {
+
+			require_once(PG_FUNCTIONS_DIR . '/includes/fn/site_key_check.php');
+
+			$install_site_key = pg_site_key_posted($install_site_key_post, pg_encryption_key_own());
+
+			$install_site_key_prefix = ($install_restore['phase'] === 'loaded') ? pg_restore_prefix_new() : '';
+
+			$install_site_key_verdict = pg_site_key_of_tables($install_site_key_prefix, pg_restore_tables($install_site_key_prefix), ($install_site_key !== '') ? $install_site_key : pg_encryption_key_own());
+
+			$install_site_key_refusal = pg_site_key_refusal($install_site_key, $install_site_key_verdict);
+
+			if ($install_site_key_refusal !== '') {
+
+				$install_restore_save();
+
+				$liveform->mark_error('backup_site_key', h($install_site_key_refusal) . (($install_restore['phase'] === 'loaded') ? '<br>' . lang('The site was not changed. The loaded backup waits beside it, so trying again goes on from here.') : ''));
+
+				return_to_form();
+
+			}
+
+			$install_restore['key_missing'] = pg_site_key_missing($install_site_key, pg_encryption_key_own(), $install_site_key_verdict);
+
+			if (($install_site_key !== '') && ($install_site_key_verdict === 'unknown') && ($install_restore['phase'] === 'loaded')) {
+
+				add_install_step(lang('The encryption key could not be checked'), lang('The backup was taken by a version that wrote nothing to check a key with. The key you gave is used; sign in and look whether the stored passwords and keys can be read.'), 'warning');
+
+			}
+
+		}
+
 		// A request cut after the rename left the rest to this one: the tables of an earlier
 		// site go first, then the site is set up as it was going to be.
 		$install_swapped_before = ($install_restore['phase'] === 'swapped');
@@ -5773,7 +5846,7 @@ else {
 
 		} else if (($install_restore['phase'] == 'loaded') && (empty($install_restore['dump_announced'])) && (pg_install_writes_new_site_state($install_new_site_language) == false)) {
 
-			add_install_step(lang('The backup was taken by a version that did not write how many tables it holds'), lang(array('string' => '{var:1} tables', 'vars' => count($install_restore['tables']))), 'warning');
+			add_install_step(lang('The backup was taken by a version that did not write how many tables it holds'), lang(array('string' => '{var:1} tables', 'vars' => count($install_restore['tables']))) . (pg_restore_may_lack_emoji(pg_restore_loaded_version()) ? ' · ' . lang('Emoji in its texts may have been lost: a backup of version 2026.4.10 or older may hold a question mark in their place.') : ''), 'warning');
 
 		}
 
@@ -6336,7 +6409,9 @@ else {
 		// or a closing tag in it is written as the installer used it to connect,
 		// and the command-line installation (includes/install_cli.php) writes
 		// the same file from the same fields. A restore keeps the site's key
-		// (pg_install_encryption_key()).
+		// (pg_install_encryption_key()), or takes the one given for the backup.
+		$install_encryption_key = pg_install_encryption_key($install_new_site_language, defined('ENCRYPTION_KEY') ? ENCRYPTION_KEY : '', ($install_site_key !== '') ? $install_site_key : generate_encryption_key());
+
 		$config_data = pg_config_install_content(function ($field) use ($liveform, $install_new_site_language) {
 
 			// A new site sends its campaigns and automatic e-mails from the first day.
@@ -6348,7 +6423,7 @@ else {
 
 			return $liveform->get_field_value($field);
 
-		}, pg_install_encryption_key($install_new_site_language, defined('ENCRYPTION_KEY') ? ENCRYPTION_KEY : '', generate_encryption_key()));
+		}, $install_encryption_key);
 
 		// A host whose own certificate store cannot verify HTTPS gets the
 		// bundled root list (data/cacert.pem) as the CURL_CA_BUNDLE override,
@@ -6390,6 +6465,12 @@ else {
 			$liveform->mark_error('', pg_encryption_key_install_help());
 
 			return_to_form();
+
+		}
+
+		if (!defined('ENCRYPTION_KEY')) {
+
+			define('ENCRYPTION_KEY', $install_encryption_key);
 
 		}
 
@@ -6527,6 +6608,14 @@ else {
 
 		}
 
+		// This request still holds the shipped key config.php had when it began; the versions and
+		// the last steps run in the next one, which reads the key just written.
+		if (($install_cli == false) && ($install_new_site_language === '') && (ENCRYPTION_KEY !== $install_encryption_key)) {
+
+			$install_restore_continue();
+
+		}
+
 		$install_versions_continue = false;
 
 		install_versions:
@@ -6659,7 +6748,11 @@ else {
 
 		}
 
-		add_install_step(lang('The installation is complete'), $software_version);
+		// Steps of the versions that could not do their work, also those a request before this
+		// one left (install_undone()).
+		$install_undone = install_undone_texts();
+
+		add_install_step(pg_install_end_title(lang('The installation is complete'), $install_undone), $software_version, $install_undone ? 'warning' : 'ok');
 
 		log_activity(lang('The software was installed'), $liveform->get_field_value('admin_username'));
 
@@ -6854,6 +6947,14 @@ http://' . $_SERVER['HTTP_HOST'] . PATH . SOFTWARE_DIRECTORY . '/';
 
 		}
 
+		if (!empty($install_restore['key_missing'])) {
+
+			require_once(PG_FUNCTIONS_DIR . '/includes/fn/site_key_check.php');
+
+			$install_result_moved = array_merge($install_result_moved, array_map('h', pg_site_key_missing_lines()));
+
+		}
+
 		// One success block on both copies: the figures, the administrator, "Set up your site"
 		// first, then the notes on e-mail and on the stored database login.
 		$output_install_result = pg_install_ui_result(
@@ -6865,14 +6966,15 @@ http://' . $_SERVER['HTTP_HOST'] . PATH . SOFTWARE_DIRECTORY . '/';
 				$install_result_email,
 				lang('Your database login information has been stored in the config.php file in the software directory. If you need to change the database login information in the future, you will need to update the config.php file.')
 			)),
-			$install_result_copy
+			$install_result_copy,
+			$install_undone
 		);
 
 		// When the installation was streamed we answer with a short result instead of a whole page,
 		// because the wizard is still on screen and only needs the outcome.
 		if ($install_streaming == true) {
 
-			finish_install_stream();
+			finish_install_stream(lang('The installation is complete'), $install_undone);
 
 			$output_install_design_apply = '';
 
@@ -6906,7 +7008,7 @@ http://' . $_SERVER['HTTP_HOST'] . PATH . SOFTWARE_DIRECTORY . '/';
 			' . pg_install_ui_top($software_version, array(), '', false) . '
 			<div class="pg-install-column">
 				<section class="pg-step-panel" aria-labelledby="pg_result_heading">
-					<h1 class="pg-install-heading" id="pg_result_heading">' . h(lang('Congratulations, the installation is complete!')) . '</h1>
+					<h1 class="pg-install-heading" id="pg_result_heading">' . h(pg_install_end_title(lang('Congratulations, the installation is complete!'), $install_undone)) . '</h1>
 					<p class="pg-install-lead">' . h(lang(array('string' => 'Pinegrap {var:1} is installed and your administrator account is ready.', 'vars' => $software_version))) . '</p>
 					' . pg_install_first_sign_in_form(OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/install/?install_action=first_sign_in') . '
 					' . $output_install_result . '
@@ -7150,11 +7252,11 @@ function output_install_upgrade_failure($upgrade_result, $database_version, $aut
 }
 
 // Closes the page that was opened above.
-function finish_install_stream() {
+function finish_install_stream($title, $undone = array()) {
 
-	write_install_progress_file(true);
+	write_install_progress_file(true, $undone);
 
-	print '<script>pg_install_stream_done(' . json_encode(lang('The installation is complete')) . ');</script>';
+	print '<script>pg_install_stream_done(' . json_encode(pg_install_end_title($title, $undone)) . ');</script>';
 
 	flush_install_stream();
 
@@ -7569,7 +7671,8 @@ function output_install_upgrade_step($versions) {
 		'version' => $version_now,
 		'remaining' => $remaining,
 		'owed' => ($owed === null) ? array() : $owed['lines'],
-		'design_key' => ($owed === null) ? '' : $owed['design_key']
+		'design_key' => ($owed === null) ? '' : $owed['design_key'],
+		'undone' => (($result['done'] == true) && ($result['undone'])) ? pg_install_ui_upgrade_done($result['undone']) : ''
 	));
 
 	exit();

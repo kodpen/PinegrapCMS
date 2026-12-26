@@ -36,7 +36,7 @@ if (!function_exists('api_time')) {
 function _api_content_review_test_branches($filter, $user_id = 7, $role = 0)
 {
 	return pg_content_review_list_branches($filter, pg_content_review_list_condition($filter, '2026-11-16', $user_id, $role), array(
-		'bin' => array(9), 'records' => true, 'has_tree' => "'0'", 'checked_at' => "'0'", 'traffic' => '', 'views' => 'NULL',
+		'bin' => array(9), 'records' => true, 'has_tree' => "'0'", 'checked_at' => "'0'",
 	));
 }
 

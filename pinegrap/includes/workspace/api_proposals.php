@@ -66,6 +66,9 @@ function ws_api_changes_param($applier, $required = false, $scheduled = false, $
 
     $param['description'] .= ' A product also takes on_behalf: true for a fee or duty the store pays for its customer and passes on without earning on it; the product is then set to no tax and stays so while the mark is on.';
 
+    // An ERP account's contact, discount and prices (change_erp_account.php).
+    $param['description'] .= ' An erp_account also takes contact_id (a list of the one contact it stands for; needs the contacts:read scope), discount_rate (a percentage from 0 to 100, such as 12.5) and price_account_id (a list of the one account whose prices and discount it uses instead of its own); an empty list unlinks the contact or gives the account its own prices back. A new one may name contact_id in place of title: what is left out is filled from the contact\'s card. A contact has one account, so update that one when there is one.';
+
     // Several new records of one list, and a change that belongs to one of
     // them (change_new.php).
     $param['description'] .= ' Each create of the list is a new record of its own. new: a name for it within this list (one word, such as a), so that a later change of the list may name it as "new:a" in a field that takes record ids (task_note with task_id "new:a", product_ids ["new:a"]); such a change waits until that record is made, and closes when it is not.';

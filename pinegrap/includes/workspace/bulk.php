@@ -211,7 +211,7 @@ function ws_bulk_create_rows($type, $rows, $definition = null)
         return $fail(lang('Invalid request.'));
     }
 
-    $allowed = ws_change_fields_for($definition, 'create');
+    $allowed = ws_change_fields_off_card($definition, 'create');
     $required = $definition['required'] ?? array();
     $out = array();
     $seen = array();
@@ -553,7 +553,7 @@ function ws_bulk_input($asker, $bulk, $for_proposal = false)
         // A text written by the model may fill more than one field at once
         // (a title and its meta description).
         $names = array_values(array_filter(array_map('trim', explode(',', (string) ($bulk['field'] ?? '')))));
-        $allowed = ws_change_fields_for($types[$type], 'update');
+        $allowed = ws_change_fields_off_card($types[$type], 'update');
 
         if (empty($names) || (($operation !== 'generate') && (count($names) > 1)) || (count($names) > 3)) {
             return $fail(lang('field names the field to change (up to three, separated by commas, for generate).'));

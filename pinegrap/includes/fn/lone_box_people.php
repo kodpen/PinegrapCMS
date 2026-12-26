@@ -314,15 +314,14 @@ function pg_lone_box_people(array $user, array $fields, array $rows, $after = 0,
 function pg_lone_box_said(array $addresses)
 {
     $said = array();
-    $of_token = array();
     $of_contact = array();
 
     foreach ($addresses as $address) {
         $said[$address] = array('subscribed' => false, 'no' => false, 'iys_no' => false, 'answer' => null, 'blocked' => false);
-        $of_token[pg_privacy_person_token($address)] = $address;
     }
 
-    unset($of_token['']);
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/person_marks.php');
+    $of_token = pg_person_marks_of($addresses);
 
     if (!$said) {
         return $said;

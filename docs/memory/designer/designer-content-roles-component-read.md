@@ -9,9 +9,15 @@ description: What a content role reads in the Page Design Studio: what belongs t
 - A component on no such page is "not there", with the same answer as an id that does not exist.
 - A component's places (`usage_all`) are the pages the person may open, and the count is of those.
 
+## What does a content role read of a form?
+- On the canvas a content role reads of a form what a visitor of its page sees (`list_form_fields`): name, label, type, an information block's text, the choices typed on the field. Not a field for staff, a hidden input, a default value, the rules, or choices read from other records, which show the general sample.
+- Only a form a component it reads is bound to, or the one on a page it opens (`pg_designer_form_read()`); `pg_designer_form_fields_seen()` names what goes out, so a new column stays in until it is added there.
+- Without it the canvas showed the general sample text where a designer sees the form's own.
+
 ## Which functions answer it?
 - `pg_designer_pages_open($user)`: every page `page_load` opens, read once a request; `pg_designer_page_opens($id, $user)` for one. No second reading of folders beside it.
 - `pg_designer_components_read($ids, $user)`: those of the ids the person reads, reckoned once for all of them; `pg_designer_widgets_read()` for the widget rows of a request.
+- `pg_designer_page_rows_open($rows, $user)`: a chooser's page rows, cut to the pages that open.
 - A new call that takes a page or component id asks one of these. Both are in `includes/designer_access.php`.
 
 ## Why is a missing page looked up like any other?

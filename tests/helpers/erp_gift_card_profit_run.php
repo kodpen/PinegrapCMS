@@ -7,7 +7,8 @@
  * tables they read, in a PHP of its own so its stubs meet no other test's
  * functions. Prints one JSON object for tests/erp_profit_gift_card_test.php,
  * tests/erp_profit_exchange_difference_test.php,
- * tests/erp_profit_goods_lost_test.php and tests/erp_profit_unsent_units_test.php.
+ * tests/erp_profit_goods_lost_test.php, tests/erp_profit_unsent_units_test.php
+ * and tests/erp_on_behalf_reports_test.php.
  *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
@@ -71,8 +72,8 @@ $tables = array(
     'erp_invoice_items' => 'id INTEGER PRIMARY KEY, invoice_id INTEGER, line_no INTEGER DEFAULT 1, product_id INTEGER DEFAULT 0, description DEFAULT \'\', quantity REAL DEFAULT 1,'
         . ' line_total INTEGER DEFAULT 0, discount_amount INTEGER DEFAULT 0, parent_line_id INTEGER DEFAULT 0,'
         . ' tax_rate REAL DEFAULT 0, tax_total INTEGER DEFAULT 0, withholding_code DEFAULT \'\', withholding_rate REAL DEFAULT 0',
-    'erp_stock_moves' => 'id INTEGER PRIMARY KEY, invoice_id INTEGER, line_id INTEGER, product_id INTEGER, kind, quantity REAL DEFAULT 1, cost_total INTEGER',
-    'erp_product_costs' => 'product_id INTEGER PRIMARY KEY, avg_cost INTEGER, last_cost INTEGER DEFAULT 0, updated_at INTEGER DEFAULT 0',
+    'erp_stock_moves' => 'id INTEGER PRIMARY KEY, invoice_id INTEGER, line_id INTEGER, product_id INTEGER, kind, quantity REAL DEFAULT 1, cost_total INTEGER, unit_cost INTEGER DEFAULT 0, unit_cost_fine INTEGER DEFAULT 0',
+    'erp_product_costs' => 'product_id INTEGER PRIMARY KEY, avg_cost INTEGER, avg_cost_fine INTEGER DEFAULT 0, last_cost INTEGER DEFAULT 0, updated_at INTEGER DEFAULT 0',
     'order_returns' => 'id INTEGER PRIMARY KEY, order_id INTEGER, status DEFAULT \'received\', received_at INTEGER, refunded_at INTEGER DEFAULT 0, closed_at INTEGER DEFAULT 0',
     'order_return_items' => 'id INTEGER PRIMARY KEY, return_id INTEGER, order_item_id INTEGER, quantity INTEGER, fit_quantity INTEGER DEFAULT NULL, fit_location_id INTEGER DEFAULT 0',
     'erp_stock_counts' => 'id INTEGER PRIMARY KEY, title DEFAULT \'\', status DEFAULT \'applied\', applied_at INTEGER',
@@ -85,6 +86,21 @@ $tables = array(
     'erp_order_profit' => 'order_id INTEGER PRIMARY KEY, order_date INTEGER, channel, revenue INTEGER, cost_product INTEGER, cost_payment INTEGER, cost_marketplace INTEGER,'
         . ' cost_shipping INTEGER, cost_other INTEGER, net INTEGER, margin, state, basis DEFAULT \'\', stale INTEGER DEFAULT 0, computed_at',
 );
+
+// A site that has the mark "Paid on the customer's behalf", and expenses.
+if (isset($shop['marked'])) {
+    $tables['products'] .= ', on_behalf INTEGER DEFAULT 0';
+    $tables['orders'] .= ', prices_include_tax INTEGER DEFAULT 0';
+    $tables['erp_accounts'] .= ', tax_number DEFAULT \'\', tax_office DEFAULT \'\', country_code DEFAULT \'\'';
+    $tables['erp_invoices'] .= ', order_id INTEGER DEFAULT 0, full_number DEFAULT \'\', edoc_kind DEFAULT \'\', gib_number DEFAULT \'\', gib_uuid DEFAULT \'\','
+        . ' supplier_invoice_no DEFAULT \'\', supplier_invoice_date DEFAULT \'\', account_tax_number DEFAULT \'\', account_tax_office DEFAULT \'\', account_country_code DEFAULT \'\'';
+    $tables['erp_invoice_items'] .= ', on_behalf INTEGER DEFAULT 0, tax2_rate REAL DEFAULT 0, tax2_amount INTEGER DEFAULT 0, withholding_amount INTEGER DEFAULT 0';
+    $tables['erp_expense_categories'] = 'id INTEGER PRIMARY KEY, name, code DEFAULT \'\', on_behalf INTEGER DEFAULT 0';
+    $tables['erp_cash_accounts'] = 'id INTEGER PRIMARY KEY, name DEFAULT \'\'';
+    $tables['erp_expenses'] = 'id INTEGER PRIMARY KEY, category_id INTEGER DEFAULT 1, status DEFAULT \'paid\', expense_date, due_date DEFAULT \'0000-00-00\','
+        . ' cash_account_id INTEGER DEFAULT 0, account_id INTEGER DEFAULT 0, document_no DEFAULT \'\', currency DEFAULT \'TRY\', supplier DEFAULT \'\', supplier_tax_number DEFAULT \'\','
+        . ' description DEFAULT \'\', tax_deductible INTEGER DEFAULT 1, tax_rate REAL DEFAULT 0, net_base INTEGER, tax_base INTEGER DEFAULT 0, total_base INTEGER, on_behalf INTEGER DEFAULT 0';
+}
 
 foreach ($tables as $name => $columns) {
     $pdo->exec('CREATE TABLE ' . $name . ' (' . $columns . ')');
@@ -131,7 +147,7 @@ if (!isset($shop['lost'])) {
     function pg_orders_units_to_send(array $order_ids, $now = null) { return array(); }
 }
 function erp_stock_ready() { return true; }
-function erp_stock_cost($product_id) { return db_item("SELECT avg_cost, last_cost FROM erp_product_costs WHERE product_id = '" . (int) $product_id . "'") ?: array('avg_cost' => 0, 'last_cost' => 0); }
+function erp_stock_cost($product_id) { return db_item("SELECT avg_cost, avg_cost_fine, last_cost FROM erp_product_costs WHERE product_id = '" . (int) $product_id . "'") ?: array('avg_cost' => 0, 'last_cost' => 0); }
 function pg_returns_ready() { return pg_schema_has('order_returns'); }
 function api_money($amount) { return (int) $amount; }
 function erp_tax_label($key = '') { return 'Tax'; }
@@ -142,6 +158,11 @@ function erp_remainder_profit(&$totals, &$months, $from, $to) {}
 
 foreach (array('fn/ecommerce', 'fn/tax_inside', 'fn/xlsx_write', 'fn/order_discount_donation', 'fn/bundles', 'fn/stock_sales', 'fn/stock_locations', 'fn/store_credit_points', 'fn/shipping', 'erp/money', 'erp/stock_counts', 'erp/export', 'erp/fx', 'erp/order_bridge', 'erp/accountant', 'erp/vat_report', 'erp/cash_rounding', 'erp/profit', 'erp/order_profit', 'erp/profitability', 'erp/order_profit_view', 'erp/api_reports') as $file) {
     require_once(PG_FUNCTIONS_DIR . '/includes/' . $file . '.php');
+}
+
+if (isset($shop['marked'])) {
+    require_once(PG_FUNCTIONS_DIR . '/includes/erp/rules.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/erp/expenses.php');
 }
 
 $out = array('run' => erp_order_profit_run(function () { return 60; }));
@@ -209,6 +230,49 @@ if (isset($shop['lost'])) {
 
     $out['returns_screen'] = pg_return_goods_figures(strtotime($shop['lost'][0] . ' 00:00:00'), true, '', strtotime($shop['lost'][1] . ' 23:59:59'))['lost'];
     $out['api'] = erp_api_profit_report_present($report, 50);
+}
+
+// What the marked lines and expenses leave in each report of the year.
+if (isset($shop['marked'])) {
+    $report = erp_profit_report('2026-01-01', '2026-12-31', array('orders' => true));
+    $vat = erp_vat_report('2026-01-01', '2026-12-31');
+    $rates = function ($rows) {
+        return array_map(function ($row) {
+            return array($row['key'], (float) $row['rate'], (int) $row['net'], (int) $row['tax_amount']);
+        }, array_values((array) $rows));
+    };
+    $profitability = erp_profitability_report('2026-01-01', '2026-12-31');
+    $out['marked'] = array(
+        'totals' => array_intersect_key($report['totals'], array_flip(array('revenue', 'cogs', 'purchase_costs', 'expenses', 'net'))),
+        'set' => $report['on_behalf'] ?? null,
+        'expenses' => array_column($report['expenses']['categories'], 'cost', 'name'),
+        'vat' => array('rates' => $rates($vat['rates']), 'on_behalf' => $rates($vat['on_behalf'] ?? array()),
+            'expense_tax' => $vat['kinds']['expense']['on_behalf_tax'] ?? null, 'purchase_tax' => $vat['kinds']['purchase']['on_behalf_tax'] ?? null,
+            'withheld' => (int) $vat['kinds']['sales']['withholding'], 'totals' => $vat['totals']),
+        'profitability' => $profitability['on_behalf'] ?? null,
+        'refund' => array_column(db_items("SELECT source_ref, amount FROM erp_order_costs WHERE kind = 'refund'"), 'amount', 'source_ref'),
+    );
+}
+
+// An order's Profit card, and a product's margin beside its order's profit.
+if (!empty($shop['card'])) {
+    // The time the row was worked out is no part of what is compared.
+    if (!function_exists('get_absolute_time')) {
+        function get_absolute_time() { return ''; }
+    }
+
+    if (!function_exists('h')) {
+        function h($text) { return htmlspecialchars((string) $text, ENT_NOQUOTES); }
+    }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_view.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_insights.php');
+    $out['card'] = trim((string) preg_replace('/\s+/', ' ', strip_tags(str_replace('<', ' <', erp_order_profit_card($shop['card'], 'complete')))));
+    $out['margins'] = array();
+
+    foreach (array_column($shop['products'], 'id') as $id) {
+        $out['margins'][$id] = pg_product_insights_margin($id, array('start' => 0));
+    }
 }
 
 $out['order'] = array();
