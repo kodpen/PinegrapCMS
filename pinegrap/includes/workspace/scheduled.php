@@ -2261,9 +2261,12 @@ function ws_scheduled_action_input($viewer, $action, $channel_id = 0, $self_id =
                 $allowed = ws_change_fields_for($types[$record_type], 'update');
 
                 // Who goes on seeing a submitted form is a person's answer,
-                // given with the address they change. The staff's note holds
-                // people's words, which a run would write over unread.
-                unset($allowed['remove_sender'], $allowed['staff_note']);
+                // given with the address they change.
+                unset($allowed['remove_sender']);
+
+                // The staff's note of an order holds people's words, which a
+                // run would write over unread.
+                unset($allowed['staff_note']);
 
                 foreach ((array) ($action['fields'] ?? array()) as $name => $value) {
                     $name = (string) $name;
