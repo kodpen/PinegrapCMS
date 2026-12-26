@@ -185,6 +185,7 @@ function test_update_parts_make_the_package()
 
 	$second = update_parts_test_call($t, $first['state'], $server);
 	pg_assert_false($second['done']);
+	clearstatcache(true, $t['path']);
 	pg_assert_same(10000, filesize($t['path']));
 	pg_assert_same(10000 / $t['pin']['size'], $second['part']);
 	pg_assert_contains(convert_bytes_to_string(10000, 1), $second['message']);
@@ -260,6 +261,7 @@ function test_update_parts_of_two_packages_are_never_joined()
 		unset($server['take']);
 		$next = update_parts_test_call($t, $state, $server);
 		pg_assert_true($next['whole'], $name);
+		clearstatcache(true, $t['path']);
 		pg_assert_same(10000, filesize($t['path']), $name . ': nothing of the other one was written');
 
 		$last = update_parts_test_call($t, $next['state'], $server);
@@ -322,6 +324,7 @@ function test_update_parts_keep_what_came()
 	pg_assert_true($answer['keep']);
 	pg_assert_contains('10000', $answer['message']);
 	pg_assert_contains('/install/', $answer['message']);
+	clearstatcache(true, $t['path']);
 	pg_assert_same(10000, filesize($t['path']));
 
 	unset($server['take']);
