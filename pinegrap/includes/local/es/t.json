@@ -2096,7 +2096,7 @@
     "The PDF library is not installed.": "La biblioteca de PDF no está instalada.",
     "The PDF summary could not be made on this server. The JSON file holds the same record.": "No se pudo crear el resumen en PDF en este servidor. El archivo JSON contiene el mismo registro.",
     "The PHP DOM extension is not available, so the HTML structure cannot be analyzed.": "La extensión DOM de PHP no está disponible, por lo que no se puede analizar la estructura HTML.",
-    "The PHP DOM extension is not enabled. Please enable it for the SEO structure analysis job.": "La extensión DOM de PHP no está activada. Actívela para el trabajo de análisis de la estructura SEO.",
+    "The PHP DOM extension is not enabled. Please enable it for the HTML structure job.": "La extensión DOM de PHP no está activada. Actívela para el trabajo Estructura HTML.",
     "The PHP cURL extension is not enabled.": "La extensión cURL de PHP no está activada.",
     "The PHP extension pdo_mysql is not available, so the database cannot be backed up.": "La extensión pdo_mysql de PHP no está disponible, por lo que no se puede hacer la copia de seguridad de la base de datos.",
     "The PHP of this region reads {var:1} without setting it. A PHP block runs on its own: a value the page set before is not there.": "El PHP de esta región lee {var:1} sin definirlo. Un bloque PHP se ejecuta por su cuenta: un valor que la página definió antes no está ahí.",

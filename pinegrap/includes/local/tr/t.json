@@ -2162,7 +2162,7 @@
     "The PDF library is not installed.": "PDF kütüphanesi kurulu değil.",
     "The PDF summary could not be made on this server. The JSON file holds the same record.": "PDF özeti bu sunucuda oluşturulamadı. Aynı kayıt JSON dosyasında var.",
     "The PHP DOM extension is not available, so the HTML structure cannot be analyzed.": "PHP DOM eklentisi bulunmadığı için HTML yapısı denetlenemiyor.",
-    "The PHP DOM extension is not enabled. Please enable it for the SEO structure analysis job.": "PHP DOM eklentisi etkin değil. SEO yapı inceleme görevi için lütfen etkinleştirin.",
+    "The PHP DOM extension is not enabled. Please enable it for the HTML structure job.": "PHP DOM eklentisi etkin değil. HTML yapısı görevi için lütfen etkinleştirin.",
     "The PHP cURL extension is not enabled.": "PHP cURL eklentisi etkin değil.",
     "The PHP extension pdo_mysql is not available, so the database cannot be backed up.": "PHP'nin pdo_mysql eklentisi yok, bu yüzden veritabanı yedeklenemiyor.",
     "The PHP of this region reads {var:1} without setting it. A PHP block runs on its own: a value the page set before is not there.": "Bu bölgenin PHP kodu {var:1} değişkenini atamadan okuyor. Bir PHP bloğu kendi başına çalışır: sayfanın daha önce atadığı bir değer orada yoktur.",
