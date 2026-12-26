@@ -55,11 +55,12 @@ if ($filter === 'cancelled') {
     $where[] = "w.status <> 'cancelled' AND i.id IS NOT NULL AND i.status = 'draft'";
 } elseif ($filter === 'open') {
     $where[] = "w.status <> 'cancelled' AND (i.id IS NULL OR i.status = 'cancelled')
-        AND NOT (o.id IS NOT NULL AND (" . erp_order_outside_sql('o') . ' OR ' . erp_order_before_books_sql('o') . '))';
+        AND NOT (o.id IS NOT NULL AND (" . erp_order_outside_sql('o') . ' OR ' . erp_order_sent_again_sql('o') . ' OR ' . erp_order_before_books_sql('o') . '))';
 }
 
 $waybills = (array) db_items("SELECT w.*, a.title AS live_account_title, o.order_number, o.id AS order_exists, o.order_date,
         " . (erp_invoiced_outside_ready() ? 'o.erp_invoiced_outside' : '0') . " AS erp_invoiced_outside,
+        " . (pg_schema_has('orders', 'follows_kind') ? 'o.follows_kind' : "''") . " AS follows_kind,
         i.full_number AS invoice_number, i.status AS invoice_status,
         (SELECT COUNT(*) FROM erp_waybill_items l WHERE l.waybill_id = w.id) AS line_count
     FROM erp_waybills w
@@ -103,7 +104,8 @@ foreach ($waybills as $waybill) {
         $kept_out = erp_order_kept_out($waybill, $books_start_time);
         $output_state = ($kept_out === 'invoiced_outside')
             ? pg_pill(lang('Invoiced outside Pinegrap'))
-            : (($kept_out === 'before_books') ? pg_pill(lang('Before the books start')) : pg_pill(lang('Not yet invoiced'), 'primary'));
+            : (($kept_out === 'before_books') ? pg_pill(lang('Before the books start'))
+                : (($kept_out === 'sent_again') ? pg_pill(lang('Sent again: waits for no invoice')) : pg_pill(lang('Not yet invoiced'), 'primary')));
     }
 
     $output_invoice = '';

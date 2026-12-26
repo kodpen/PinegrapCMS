@@ -3716,6 +3716,7 @@
     "{var:1}: there is no country with the code {var:2}.": "{var:1}: {var:2} kodlu bir ülke yok.",
     "{var:1}: there is no state {var:2} in the country {var:3}.": "{var:1}: {var:3} ülkesinde {var:2} bölgesi yok.",
     "{var:1}: there is no stock location {var:2}.": "{var:1}: {var:2} numaralı bir stok konumu yok.",
+    "{var:1}: tick which pieces are sent again, as many as the quantity ({var:2}).": "{var:1}: hangi parçaların yeniden gönderileceğini adet kadar ({var:2}) işaretleyin.",
     "{var:1}: tick which pieces come back, as many as you return ({var:2}).": "{var:1}: hangi parçaların iade edildiğini, iade ettiğiniz adet kadar ({var:2}) işaretleyin.",
     "{var:1}: units not fit for sale can only go to a location closed to sale.": "{var:1}: satılamaz adetler yalnızca satışa kapalı bir konuma girebilir.",
     "{var:1}: unknown field {var:2}.": "{var:1}: bilinmeyen alan {var:2}.",

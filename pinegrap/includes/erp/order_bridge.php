@@ -1802,7 +1802,7 @@ function erp_order_invoice_take_waybill($order_id, $invoice_id)
  *                                    (erp_order_tax_number_difference())
  * @return string  '' to invoice it now; otherwise the reason it is left alone:
  *                 off | trigger | status | counter_sale | marketplace |
- *                 invoiced | invoiced_outside | before_books |
+ *                 invoiced | invoiced_outside | sent_again | before_books |
  *                 cancelled_before | below_minimum | no_tax_number | unpaid |
  *                 tax_number_differs
  */

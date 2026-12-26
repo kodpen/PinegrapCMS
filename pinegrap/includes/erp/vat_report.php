@@ -759,7 +759,8 @@ function erp_vat_uninvoiced_orders($from, $to)
     // refund gave its share of the tax back.
     $tax = erp_profit_order_left_sql('COALESCE(orders.tax, 0)', pg_schema_has('orders', 'refunded_amount'));
     $row = db_item("SELECT COUNT(*) AS count, COALESCE(SUM(" . pg_order_base_sql($tax) . "), 0) AS tax
-        FROM orders WHERE " . erp_profit_orders_where($from, $to) . " AND NOT " . erp_order_outside_sql('orders'));
+        FROM orders WHERE " . erp_profit_orders_where($from, $to) . " AND NOT " . erp_order_outside_sql('orders')
+        . ' AND NOT ' . erp_order_sent_again_sql('orders'));
     $outside = erp_orders_kept_out_period('outside', $from, $to, $tax);
     $before = erp_orders_kept_out_period('before', $from, $to, $tax);
 

@@ -101,7 +101,7 @@ function erp_auto_receipts_of_order($order_id)
  * @param array $order       orders row
  * @param int   $books_start erp_books_start_time(), 0 for none
  * @return string status, counter_sale, marketplace, account, unpaid,
- *                invoiced_outside, before_books, no_method or ''
+ *                invoiced_outside, sent_again, before_books, no_method or ''
  */
 function erp_auto_receipt_left_reason(array $order, $books_start = 0)
 {
