@@ -1605,6 +1605,8 @@
     "Check that {var:1} answers": "Vérifie que {var:1} répond",
     "Check the address": "Vérifier l’adresse",
     "Check the connection and try again.": "Vérifiez la connexion et réessayez.",
+    "Check the connection details in the data/config.php file on the server, and whether the database was deleted or renamed. Then try again.": "Vérifiez les données de connexion dans le fichier data/config.php sur le serveur, et si la base de données a été supprimée ou renommée. Puis réessayez.",
+    "Check the connection details in the data/config.php file on the server: the password of the database user may have been changed. Then try again.": "Vérifiez les données de connexion dans le fichier data/config.php sur le serveur : le mot de passe de l’utilisateur de la base de données a peut-être été changé. Puis réessayez.",
     "Check the date and time of this server; if they are right, ask the mail provider when the certificate starts to be valid.": "Vérifiez la date et l’heure de ce serveur ; si elles sont justes, demandez au fournisseur de messagerie quand le certificat commence à être valide.",
     "Check the domain": "Vérifier le domaine",
     "Check the fields marked in red.": "Vérifiez les champs marqués en rouge.",
