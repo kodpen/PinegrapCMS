@@ -161,9 +161,54 @@ function erp_profit_goods_lost_sales(array $order_ids, $orders)
             GROUP BY i.parent_invoice_id, COALESCE(c.product_id, sold.product_id)") as $row) {
             $found['taken'][(int) $row['parent_invoice_id']][(int) $row['product_id']] = (int) round((float) $row['units']);
         }
+
+        if (!$components || !erp_stock_ready()) {
+            continue;
+        }
+
+        foreach (erp_profit_goods_lost_kept($invoices) as $invoice_id => $kept) {
+            foreach ($kept as $product_id => $units) {
+                $found['taken'][$invoice_id][$product_id] = max(0, ($found['taken'][$invoice_id][$product_id] ?? 0) - $units);
+            }
+        }
     }
 
     return $found;
+}
+
+/**
+ * The units of returned sets the buyer kept, by the return invoices of these
+ * invoices: what the sale's own move sent out for the returned sets, less what
+ * the return's moves took back. A return line without any move was issued
+ * before stock was kept and says nothing.
+ *
+ * @param int[] $invoices sales invoice ids, not empty
+ * @return array sales invoice id => product id => units
+ */
+function erp_profit_goods_lost_kept(array $invoices)
+{
+    $kept = array();
+
+    foreach ((array) db_items("SELECT i.parent_invoice_id, sale.product_id,
+            SUM(sale.quantity * back.quantity / sold.quantity
+                - COALESCE((SELECT SUM(m.quantity) FROM erp_stock_moves m
+                    WHERE m.line_id = back.id AND m.kind = 'sales_return' AND m.product_id = sale.product_id), 0)) AS units
+        FROM erp_invoices i
+        INNER JOIN erp_invoice_items back ON back.invoice_id = i.id
+        INNER JOIN erp_invoice_items sold ON sold.id = back.parent_line_id AND sold.quantity > 0
+        INNER JOIN erp_stock_moves sale ON sale.line_id = sold.id AND sale.kind = 'sale'
+        WHERE i.parent_invoice_id IN (" . implode(',', array_map('intval', $invoices)) . ") AND i.doc_type = 'return' AND i.status NOT IN ('draft', 'cancelled')
+            AND EXISTS (SELECT 1 FROM erp_invoice_item_components c WHERE c.line_id = sold.id)
+            AND EXISTS (SELECT 1 FROM erp_stock_moves r WHERE r.line_id = back.id AND r.kind = 'sales_return')
+        GROUP BY i.parent_invoice_id, sale.product_id") as $row) {
+        $units = (int) round((float) $row['units']);
+
+        if ($units > 0) {
+            $kept[(int) $row['parent_invoice_id']][(int) $row['product_id']] = $units;
+        }
+    }
+
+    return $kept;
 }
 
 /**

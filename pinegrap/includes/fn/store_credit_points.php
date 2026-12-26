@@ -1161,6 +1161,27 @@ function pg_credit_points_orders_counted(array $order_ids, $except_return_id = 0
 }
 
 /**
+ * The points of these units, without those of the parts of a set the buyer
+ * kept. Pure.
+ *
+ * @param array $lines  pg_credit_points_order_lines()
+ * @param array $units  order item id => units
+ * @param array $shares order item id => the part of the units' price that was kept, 0 to 1
+ * @return int
+ */
+function pg_credit_points_without_kept(array $lines, array $units, array $shares)
+{
+    $points = pg_credit_points_of_lines($lines, $units, true);
+
+    foreach (array_intersect_key($shares, $units) as $item_id => $share) {
+        $of_line = pg_credit_points_of_lines($lines, array($item_id => $units[$item_id]), true);
+        $points -= (int) round($of_line * min(1, max(0, (float) $share)));
+    }
+
+    return $points;
+}
+
+/**
  * A refund of some of an order's lines (a return, the order screen's refund
  * by lines) takes back those lines' reward points, each unit once
  * (pg_credit_points_units_to_take()): a return recorded as refunded with 0
@@ -1171,7 +1192,9 @@ function pg_credit_points_orders_counted(array $order_ids, $except_return_id = 0
  * @param int        $order_id
  * @param array      $quantities  order item id => quantity refunded
  * @param array|null $return      the return being refunded: id, amount
- *                                (minor units); null for the order screen
+ *                                (minor units); the points of what the buyer
+ *                                kept of a returned set stay; null for the
+ *                                order screen
  * @return array  pg_credit_points_take_back()'s
  */
 function pg_credit_points_lines_refunded($order_id, array $quantities, $return = null)
@@ -1198,7 +1221,14 @@ function pg_credit_points_lines_refunded($order_id, array $quantities, $return =
 
     $lines = pg_credit_points_order_lines($order['id']);
     $before = pg_credit_points_lines_counted($order['id'], is_array($return) ? (int) ($return['id'] ?? 0) : 0);
-    $points = pg_credit_points_of_lines($lines, pg_credit_points_units_to_take($lines, $before, $add), true);
+    $shares = array();
+
+    if (is_array($return)) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/returns_kept.php');
+        $shares = pg_return_kept_shares($order['id'], (int) ($return['id'] ?? 0));
+    }
+
+    $points = pg_credit_points_without_kept($lines, pg_credit_points_units_to_take($lines, $before, $add), $shares);
 
     return pg_credit_points_take_back($user_id, $points, pg_order_log_number($order));
 }

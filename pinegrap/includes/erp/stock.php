@@ -713,10 +713,13 @@ function erp_stock_split_by_cost($total, $components)
  * @param float $returned         the quantity returned
  * @param float $returned_before  the line's quantity already returned by
  *                                returns still standing
+ * @param array $kept             product id => units of a returned set the buyer
+ *                                kept: they come off this return's move with
+ *                                their part of its cost
  * @return array  list of product_id, kind, direction, quantity, cost_total,
  *                stock_wanted, purchase_side
  */
-function erp_stock_return_moves($parent_moves, $parent_quantity, $returned, $returned_before = 0.0)
+function erp_stock_return_moves($parent_moves, $parent_quantity, $returned, $returned_before = 0.0, array $kept = array())
 {
     $parent_quantity = (float) $parent_quantity;
     $returned = (float) $returned;
@@ -738,6 +741,17 @@ function erp_stock_return_moves($parent_moves, $parent_quantity, $returned, $ret
         $purchase = ((string) $parent['kind'] === 'purchase');
         $quantity = round(round((float) $parent['quantity'] * $share_after, 4) - round((float) $parent['quantity'] * $share_before, 4), 4);
         $cost = (int) round((int) $parent['cost_total'] * $share_after) - (int) round((int) $parent['cost_total'] * $share_before);
+        $left_out = min($quantity, max(0, (float) ($kept[(int) $parent['product_id']] ?? 0)));
+
+        if (($left_out > 0) && ($quantity > 0)) {
+            $cost -= (int) round($cost * $left_out / $quantity);
+            $kept[(int) $parent['product_id']] -= $left_out;
+            $quantity = round($quantity - $left_out, 4);
+
+            if ($quantity <= 0) {
+                continue;
+            }
+        }
 
         $out[] = array(
             'product_id' => (int) $parent['product_id'],
@@ -968,11 +982,13 @@ function erp_stock_incomplete_orders_mark(array $product_ids)
  * made no move (issued before stock was kept) makes none when it comes back.
  * Runs inside the caller's transaction.
  *
- * @param int $return_id
- * @param int $created_by
+ * @param int   $return_id
+ * @param int   $created_by
+ * @param array $kept       invoice line id => product id => units of the
+ *                          returned sets the buyer kept
  * @return bool  false on a database error
  */
-function erp_stock_post_return($return_id, $created_by = 0)
+function erp_stock_post_return($return_id, $created_by = 0, array $kept = array())
 {
     if (!erp_stock_ready()) {
         return true;
@@ -1006,7 +1022,7 @@ function erp_stock_post_return($return_id, $created_by = 0)
                   WHERE m.line_id = i.id AND m.kind IN ('purchase_return', 'sales_return')
                     AND NOT EXISTS (SELECT 1 FROM erp_stock_moves r WHERE r.reverses_id = m.id))");
 
-        foreach (erp_stock_return_moves($parents, $parent_quantity, (float) $line['quantity'], $returned_before) as $move) {
+        foreach (erp_stock_return_moves($parents, $parent_quantity, (float) $line['quantity'], $returned_before, $kept[(int) $line['parent_line_id']] ?? array()) as $move) {
             $ok = erp_stock_record(array_merge($move, array(
                 'invoice_id' => (int) $return['id'],
                 'line_id' => (int) $line['id'],

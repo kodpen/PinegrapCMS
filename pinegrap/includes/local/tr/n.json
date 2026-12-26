@@ -2471,6 +2471,7 @@
     "No missing addresses were recorded in the last 90 days.": "Son 90 günde bulunamayan adres kaydedilmedi.",
     "No money is left to free on this invoice.": "Bu faturada serbest bırakılacak para kalmadı.",
     "No money of this refund is left on that invoice.": "O faturada bu iadenin parası kalmadı.",
+    "No money was given back: the buyer kept every part of the returned sets.": "Para iadesi yapılmadı: alıcı iade ettiği setlerin bütün parçalarını kendinde tuttu.",
     "No money was given back: the order stands on the customer's account, and the return invoice takes the goods off it.": "Para iadesi yapılmadı: sipariş müşterinin cari hesabında duruyor, iade faturası ürünleri hesaptan düşer.",
     "No money was given back: the payment of this order had not arrived.": "Para iadesi yapılmadı: bu siparişin ödemesi gelmemişti.",
     "No money was taken": "Para alınmadı",

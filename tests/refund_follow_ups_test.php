@@ -134,7 +134,7 @@ function test_refund_follow_ups_leave_the_same_access_by_both_ways()
 // The return invoice opens next with the same lines, from both screens.
 function test_refund_follow_ups_hand_off_the_return_invoice()
 {
-	foreach (array('view_return.php' => "erp_return_hand_off_keep((int) \$erp['invoice_id'], \$erp['quantities'])",
+	foreach (array('view_return.php' => "erp_return_hand_off_keep((int) \$erp['invoice_id'], \$erp['quantities'], (int) \$return['id'])",
 		'view_order.php' => "erp_return_hand_off_keep((int) \$refund_done['source']['invoice_id'], \$refund_done['by_lines']['quantities'])") as $screen => $call) {
 		pg_assert_contains($call, (string) file_get_contents(PG_FUNCTIONS_DIR . '/' . $screen));
 	}

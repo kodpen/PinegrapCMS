@@ -114,16 +114,34 @@ if (!$_POST) {
         }
     }
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/erp/return_kept.php');
+
+    $chosen = array();
+
+    foreach ($lines as $line) {
+        $chosen[(int) $line['id']] = erp_quantity_in((string) $liveform->get_field_value('qty_' . (int) $line['id']));
+    }
+
+    // The parts of returned sets the buyer kept come off the document: said
+    // beside the line, by the quantities the form opens with.
+    $kept = erp_return_kept_lines($invoice, $lines, $chosen, erp_return_hand_off_return($invoice_id, $refund_key));
+    $kept_names = $kept ? pg_return_kept_names(array_merge(...array_map('array_keys', array_column($kept, 'parts')))) : array();
     $output_lines = '';
 
     foreach ($lines as $line) {
         $returned = (float) $line['returned_qty'];
+        $output_kept = '';
+
+        foreach ($kept[(int) $line['id']]['parts'] ?? array() as $product_id => $part) {
+            $output_kept .= '<div class="small fg-secondary">' . h(lang(array('string' => 'less {var:1} × {var:2} kept: {var:3}',
+                'vars' => array($part['units'], $kept_names[$product_id], erp_money_out_currency($part['amount'], (string) $invoice['currency']))))) . '</div>';
+        }
 
         $output_lines .= '
             <tr>
                 <td class="align-middle fg-secondary d-none sm:d-table-cell">' . (int) $line['line_no'] . '</td>
                 <td class="align-middle">' . h($line['description'])
-                    . (($returned > 0) ? '<div class="small fg-warning sm:d-none">' . lang('Already Returned') . ': ' . h(erp_quantity_text($returned)) . '</div>' : '') . '</td>
+                    . (($returned > 0) ? '<div class="small fg-warning sm:d-none">' . lang('Already Returned') . ': ' . h(erp_quantity_text($returned)) . '</div>' : '') . $output_kept . '</td>
                 <td class="align-middle text-end text-nowrap">' . erp_quantity_unit_html($line['quantity'], (string) $line['unit_code']) . '</td>
                 <td class="align-middle text-end text-nowrap d-none sm:d-table-cell ' . (($returned > 0) ? 'fg-warning' : 'fg-secondary') . '">' . h(erp_quantity_text($returned)) . '</td>
                 <td class="align-middle text-end text-nowrap d-none sm:d-table-cell">' . h(erp_money_out_currency((int) $line['unit_price'], (string) $invoice['currency'])) . '</td>
@@ -291,6 +309,7 @@ if (!$_POST) {
     $result = erp_invoice_return(array(
         'invoice_id' => $invoice_id,
         'quantities' => $quantities,
+        'return_id' => erp_return_hand_off_return($invoice_id, $refund_key),
         'issue_date' => ($issue_date !== '') ? prepare_form_data_for_input($issue_date, 'date') : date('Y-m-d'),
         'created_by' => (int) $user['id'],
     ));
