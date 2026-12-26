@@ -63,21 +63,21 @@ function workspace_agent_door_set_test_unchanged($answer, $what)
 	pg_assert_same(array(array(), array(), array()), array($answer['sql'], $answer['lines'], $answer['log']), $what . ': nothing saved or told');
 }
 
-// Closed for every agent while the site has no exam, and after a failed one.
-function test_workspace_agent_door_set_needs_the_exam()
+// Closed for every agent until the test is given, and after a failed one.
+function test_workspace_agent_door_set_needs_the_security_test()
 {
-	pg_assert_false(ws_agent_door_may_set(array('id' => 7)), 'no exam on the site: no agent may');
+	pg_assert_false(ws_agent_security_test_holds(array('id' => 7)), 'no agent holds it yet');
 
-	foreach (array('no exam' => null, 'not passed' => false, 'an answer that is not true' => 1) as $what => $exam) {
+	foreach (array('the product\'s own answer' => null, 'not passed' => false) as $what => $holds) {
 		foreach (array(workspace_agent_door_set_test_push(), array('door' => 'poll')) as $params) {
-			$answer = workspace_agent_door_set_test_call(array('params' => $params, 'exam' => $exam));
-			pg_assert_same(array(403, 'exam_required'), array($answer['status'], $answer['body']['code']), $what);
+			$answer = workspace_agent_door_set_test_call(array('params' => $params, 'holds' => $holds));
+			pg_assert_same(array(403, 'security_test_required'), array($answer['status'], $answer['body']['code']), $what);
 			pg_assert_same(array(array(), 0), array($answer['sent'], $answer['counted']), $what . ': no knock, not counted');
 			workspace_agent_door_set_test_unchanged($answer, $what);
 		}
 	}
 
-	$answer = workspace_agent_door_set_test_call(array('params' => array('door' => 'poll'), 'exam' => true));
+	$answer = workspace_agent_door_set_test_call(array('params' => array('door' => 'poll'), 'holds' => true));
 	pg_assert_same(200, $answer['status'], 'passed: it may');
 }
 
@@ -117,7 +117,7 @@ function test_workspace_agent_door_set_body()
 function test_workspace_agent_door_set_address_inside_the_network()
 {
 	foreach (array('127.0.0.1', '10.0.0.5', '192.168.1.4', '172.16.0.9', '169.254.169.254', '100.100.100.200', '0.0.0.0', '[::1]', '[::ffff:127.0.0.1]', '[fe80::1]') as $host) {
-		$answer = workspace_agent_door_set_test_call(array('exam' => true, 'params' => workspace_agent_door_set_test_push(array('address' => 'https://' . $host . '/knock'))));
+		$answer = workspace_agent_door_set_test_call(array('holds' => true, 'params' => workspace_agent_door_set_test_push(array('address' => 'https://' . $host . '/knock'))));
 		pg_assert_same(array(422, 'validation_failed', 'address', array()), array($answer['status'], $answer['body']['code'], $answer['body']['field'], $answer['sent']), $host);
 		workspace_agent_door_set_test_unchanged($answer, $host);
 	}
@@ -127,7 +127,7 @@ function test_workspace_agent_door_set_address_inside_the_network()
 function test_workspace_agent_door_set_trial_request()
 {
 	$token = workspace_agent_door_set_test_token();
-	$answer = workspace_agent_door_set_test_call(array('exam' => true, 'params' => workspace_agent_door_set_test_push()));
+	$answer = workspace_agent_door_set_test_call(array('holds' => true, 'params' => workspace_agent_door_set_test_push()));
 
 	pg_assert_same(array(200, 1), array($answer['status'], count($answer['sent'])), 'one knock');
 	$sent = $answer['sent'][0];
@@ -149,7 +149,7 @@ function test_workspace_agent_door_set_trial_request()
 
 function test_workspace_agent_door_set_saves_an_answered_push()
 {
-	$answer = workspace_agent_door_set_test_call(array('exam' => true, 'params' => workspace_agent_door_set_test_push(), 'answer' => array('status' => 200, 'body' => 'fine')));
+	$answer = workspace_agent_door_set_test_call(array('holds' => true, 'params' => workspace_agent_door_set_test_push(), 'answer' => array('status' => 200, 'body' => 'fine')));
 
 	pg_assert_same(array('door' => 'webhook', 'address_host' => '93.184.215.14', 'failures' => 0, 'error' => ''), array_diff_key($answer['body'], array('last_knock' => 0)));
 	pg_assert_same(array_keys(ws_api_agent_door_set_schema()), array_keys($answer['body']), 'what the route says it returns');
@@ -178,7 +178,7 @@ function test_workspace_agent_door_set_failed_trial()
 	);
 
 	foreach ($cases as $what => $case) {
-		$answer = workspace_agent_door_set_test_call(array('exam' => true, 'params' => workspace_agent_door_set_test_push(), 'answer' => $case[0]));
+		$answer = workspace_agent_door_set_test_call(array('holds' => true, 'params' => workspace_agent_door_set_test_push(), 'answer' => $case[0]));
 		pg_assert_same(array(422, 'door_not_answered', $case[1]), array($answer['status'], $answer['body']['code'], $answer['body']['http_status']), $what);
 		pg_assert_contains($case[2], $answer['body']['message'], $what);
 		pg_assert_true(strpos(json_encode($answer['body']), 'SECRET-WORDS') === false, $what . ': not the receiver\'s words');
@@ -191,7 +191,7 @@ function test_workspace_agent_door_set_failed_trial()
 function test_workspace_agent_door_set_changed_meanwhile()
 {
 	foreach (array(null, array('door_url' => 'https://other.example/x', 'door_kind' => 'push'), array('door_secret_sealed' => 'new:iv')) as $moved) {
-		$answer = workspace_agent_door_set_test_call(array('exam' => true, 'params' => workspace_agent_door_set_test_push(), 'moved' => $moved));
+		$answer = workspace_agent_door_set_test_call(array('holds' => true, 'params' => workspace_agent_door_set_test_push(), 'moved' => $moved));
 		pg_assert_same(array(409, 'changed_meanwhile'), array($answer['status'], $answer['body']['code']));
 		workspace_agent_door_set_test_unchanged($answer, 'moved');
 	}
@@ -200,20 +200,20 @@ function test_workspace_agent_door_set_changed_meanwhile()
 function test_workspace_agent_door_set_poll()
 {
 	$push = array('door_kind' => 'push', 'door_url' => AGENT_DOOR_SET_TEST_URL, 'door_secret_sealed' => 'sealed64:iv', 'door_failures' => 3, 'door_error' => 'x');
-	$answer = workspace_agent_door_set_test_call(array('exam' => true, 'params' => array('door' => 'poll'), 'agent' => $push));
+	$answer = workspace_agent_door_set_test_call(array('holds' => true, 'params' => array('door' => 'poll'), 'agent' => $push));
 
 	pg_assert_same(array(200, 'poll', '', array()), array($answer['status'], $answer['body']['door'], $answer['body']['address_host'], $answer['sent']), 'no trial');
 	pg_assert_contains("door_kind = 'poll', door_url = ''", $answer['sql'][0]);
 	pg_assert_contains('door_secret_sealed = NULL', $answer['sql'][0], 'the token is cleared');
 	pg_assert_same('The agent @helper set its own door: it now reads its requests itself.', $answer['lines'][0][1]);
 
-	$again = workspace_agent_door_set_test_call(array('exam' => true, 'params' => workspace_agent_door_set_test_push(), 'agent' => $push));
+	$again = workspace_agent_door_set_test_call(array('holds' => true, 'params' => workspace_agent_door_set_test_push(), 'agent' => $push));
 	pg_assert_same(array(1, 0, 1), array(count($again['sql']), count($again['lines']), count($again['log'])), 'a new token alone writes no line in the channels');
 }
 
 function test_workspace_agent_door_set_rehearsal()
 {
-	$answer = workspace_agent_door_set_test_call(array('exam' => true, 'dry_run' => true, 'params' => workspace_agent_door_set_test_push()));
+	$answer = workspace_agent_door_set_test_call(array('holds' => true, 'dry_run' => true, 'params' => workspace_agent_door_set_test_push()));
 
 	pg_assert_same(array(200, 'set', 'webhook'), array($answer['status'], $answer['body']['would'], $answer['body']['detail']['door']));
 	pg_assert_same(array(array(), 0), array($answer['sent'], $answer['counted']), 'sends nothing, counts nothing');
@@ -222,11 +222,11 @@ function test_workspace_agent_door_set_rehearsal()
 
 function test_workspace_agent_door_set_hourly_limit()
 {
-	$last = workspace_agent_door_set_test_call(array('exam' => true, 'params' => array('door' => 'poll'), 'hits' => WS_AGENT_DOOR_SETS_PER_HOUR - 1));
+	$last = workspace_agent_door_set_test_call(array('holds' => true, 'params' => array('door' => 'poll'), 'hits' => WS_AGENT_DOOR_SETS_PER_HOUR - 1));
 	pg_assert_same(200, $last['status'], 'the last one of the hour');
 
 	foreach (array(false, true) as $dry_run) {
-		$answer = workspace_agent_door_set_test_call(array('exam' => true, 'params' => workspace_agent_door_set_test_push(), 'hits' => WS_AGENT_DOOR_SETS_PER_HOUR, 'dry_run' => $dry_run));
+		$answer = workspace_agent_door_set_test_call(array('holds' => true, 'params' => workspace_agent_door_set_test_push(), 'hits' => WS_AGENT_DOOR_SETS_PER_HOUR, 'dry_run' => $dry_run));
 		pg_assert_same(array(429, 'rate_limited', array()), array($answer['status'], $answer['body']['code'], $answer['sent']));
 		pg_assert_true((int) $answer['headers']['Retry-After'] > 0, 'says when to come back');
 	}
@@ -244,6 +244,56 @@ function test_workspace_agent_door_set_later_knocks()
 	pg_assert_contains('inside this network', ws_agent_door_call_outcome(array('errno' => 0, 'status' => 0, 'error' => 'That address is inside this network and is not called.', 'body' => ''))['error'], 'the refusal is told, not HTTP 0');
 }
 
+// A refused knock opens no connection: nothing reaches a listener that waits
+// at the very address.
+function test_workspace_agent_door_set_refused_knock_opens_no_connection()
+{
+	$server = stream_socket_server('tcp://127.0.0.1:0');
+	$url = 'https://' . stream_socket_get_name($server, false) . '/knock';
+	$answer = ws_agent_door_call($url, '{}', array());
+	$read = array($server);
+	$write = $except = null;
+
+	pg_assert_same(array(0, ''), array($answer['status'], $answer['body']));
+	pg_assert_contains(lang('That address is inside this network and is not called.'), $answer['error']);
+	pg_assert_same(0, stream_select($read, $write, $except, 0, 200000), 'nobody connected');
+	fclose($server);
+}
+
+// A door saved before the address was checked: the knock writes its sentence
+// on the agent's row and touches nothing else, so the request stays queued for
+// a poll, and the agent reads the sentence in its own door.
+function test_workspace_agent_door_set_door_from_before_the_check()
+{
+	$sentence = 'That address is inside this network and is not called.';
+	$old = array('door_kind' => 'push', 'door_url' => 'https://10.0.0.5/knock', 'door_secret_sealed' => 'sealed64:iv');
+	$answer = workspace_agent_door_set_test_call(array('knock' => 41, 'agent' => $old, 'answer' => array('status' => 0, 'error' => $sentence)));
+
+	pg_assert_same(false, $answer['body'], 'not heard');
+	pg_assert_same(1, count($answer['sql']), 'one statement: the request is not touched');
+	pg_assert_contains('UPDATE ws_agents SET door_failures = door_failures + 1', $answer['sql'][0]);
+	pg_assert_contains($sentence, $answer['sql'][0]);
+
+	$row = $old + array('kind' => 'app', 'door_failures' => 1, 'door_error' => $sentence, 'door_last_knock' => 5);
+	pg_assert_same($sentence, ws_agent_door_guide_present($row, 'https://shop.example')['error'], 'its own reading says why');
+}
+
+// The person's form refuses such an address with the same sentence; one that
+// was stored before is left, so the agent can still be paused.
+function test_workspace_agent_door_set_form_refuses_an_address_inside()
+{
+	$inside = array('door_kind' => 'push', 'door_url' => 'https://192.168.1.4/knock');
+
+	pg_assert_same(lang('That address is inside this network and is not called.'), ws_agents_settings_address_problem($inside, null), 'a new agent');
+	pg_assert_true(ws_agents_settings_address_problem($inside, array('door_kind' => 'push', 'door_url' => AGENT_DOOR_SET_TEST_URL)) !== '', 'a changed address');
+	pg_assert_same('', ws_agents_settings_address_problem($inside, $inside), 'the stored one');
+	pg_assert_same('', ws_agents_settings_address_problem(array('door_kind' => 'poll', 'door_url' => ''), $inside), 'a poll door');
+	pg_assert_same('', ws_agents_settings_address_problem(array('door_url' => AGENT_DOOR_SET_TEST_URL) + $inside, null), 'a public one');
+
+	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/agents_settings.php');
+	pg_assert_contains("return \$fail(\$address_problem, 'door_url');", $source, 'the save asks it');
+}
+
 function test_workspace_agent_door_set_route()
 {
 	$route = ws_agent_door_api_routes()[1];
@@ -256,21 +306,22 @@ function test_workspace_agent_door_set_route()
 }
 
 // The guide says what holds for the reader: the person's form and the one
-// sentence about the exam, or how the agent does it itself.
+// sentence about the security test, or how the agent does it itself.
 function test_workspace_agent_door_set_guide()
 {
 	$base = 'https://shop.example/pinegrap/integration.php';
 	$closed = ws_agent_door_guide_text($base);
 	$open = ws_agent_door_guide_text($base, true);
 
-	pg_assert_contains('exam_required', $closed);
+	pg_assert_contains('security_test_required', $closed);
 	pg_assert_contains('"Push token"', $closed);
 	pg_assert_true(strpos($closed, '--data-binary') === false, 'no way to do what is refused');
 	pg_assert_contains('--data-binary @- "' . $base . '/workspace/agent-door"', $open);
 	pg_assert_contains('{"door":"poll"}', $open);
-	pg_assert_true(strpos($open, 'exam_required') === false);
+	pg_assert_true(strpos($open, 'security_test_required') === false);
 
 	foreach (array($closed, $open) as $text) {
+		pg_assert_contains('only inside its own network uses the poll door', $text);
 		pg_assert_contains('workspace.agent_door_check', $text, 'the trial knock');
 	}
 }

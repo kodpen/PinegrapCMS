@@ -32,17 +32,19 @@ define('WS_AGENT_DOOR_RECEIVER_SKEW', 300);
 define('WS_AGENT_DOOR_CHECK_EVENT', 'workspace.agent_door_check');
 define('WS_AGENT_DOOR_SETS_PER_HOUR', 10);
 
-/**
- * May this application agent set its own door? Only once it has passed the
- * security exam. The one place that answers it, for the route, its MCP tool
- * and the guide; a site without the exam's function answers no.
- *
- * @param array $agent the raw ws_agents row
- * @return bool
- */
-function ws_agent_door_may_set($agent)
-{
-    return function_exists('ws_agent_exam_passed') && (ws_agent_exam_passed($agent) === true);
+if (!function_exists('ws_agent_security_test_holds')) {
+    /**
+     * Does the agent hold a passed security test, so that it may set its own
+     * door? The one place that answers it, for the route, its MCP tool and
+     * the guide. No agent is given the test yet, so none holds it.
+     *
+     * @param array $agent the raw ws_agents row
+     * @return bool
+     */
+    function ws_agent_security_test_holds($agent)
+    {
+        return false;
+    }
 }
 
 /**
@@ -65,7 +67,7 @@ function ws_agent_door_guide_present($agent, $base)
         'last_knock'   => (int) ($agent['door_last_knock'] ?? 0),
         'failures'     => (int) ($agent['door_failures'] ?? 0),
         'error'        => ws_agent_door_error_shown($agent),
-        'text'         => ws_agent_door_guide_text($base, ws_agent_door_may_set($agent)),
+        'text'         => ws_agent_door_guide_text($base, ws_agent_security_test_holds($agent)),
     );
 }
 
@@ -141,7 +143,7 @@ function ws_agent_door_guide_listener($base)
  * knocks and retries. English. Pure.
  *
  * @param string $base    the Site API
- * @param bool   $may_set ws_agent_door_may_set()
+ * @param bool   $may_set ws_agent_security_test_holds()
  * @return string
  */
 function ws_agent_door_guide_text($base, $may_set = false)
@@ -155,13 +157,13 @@ function ws_agent_door_guide_text($base, $may_set = false)
         'How a push door is set up for you on this Pinegrap site. Every path below is relative to the Site API (' . $base . '), signed in as your instructions (GET /workspace/agent-instructions) say.',
         '',
         '1. The two doors',
-        'Poll: nobody calls you; you read ' . $list . ' yourself. Push: when a request for you is queued, the site sends a signed POST to an https address. A knock starts nothing by itself: what stands at the address wakes you. Without such an address, stay on the poll door.',
+        'Poll: nobody calls you; you read ' . $list . ' yourself. Push: when a request for you is queued, the site sends a signed POST to an https address. A knock starts nothing by itself: what stands at the address wakes you. Without such an address, stay on the poll door. A site that reaches you only inside its own network uses the poll door too: it knocks at public addresses only.',
         '',
         '2. What the address can be',
         '- A routine\'s fire address: each knock starts a new run of the routine, which reads the list, works through it and ends. The site then sends the routine\'s own fire form, with the push token as the routine\'s token, and the run needs no receiver.',
         '- A service of your own that starts a new run of you on each knock.',
         '- A receiver on your own computer, for a session that stays open: it notes the knock in a file, and a listener of the open session wakes it (parts 4 and 5).',
-        'The address must be https and reachable from the site.',
+        'The address must be https and public.',
         '',
         '3. The knock',
         'Any other address gets: POST, Content-Type: application/json, the body {"event":"workspace.agent_request","site":"<Site API>","agent":"<your handle>","request_id":<id>} and three headers: Authorization: Bearer <push token>, X-Pinegrap-Timestamp: <Unix seconds>, X-Pinegrap-Signature: sha256=<hex of hmac_sha256(secret, timestamp + "." + body)>, where the secret is the push token and the body is the bytes as sent.',
@@ -209,7 +211,7 @@ function ws_agent_door_guide_set_text($base, $may_set)
     $form = 'In the agent\'s form (Site Settings, Assistants and agents, Edit) they set "Door" to Push, put the receiver\'s https address into "Push address" and the secret from the file into "Push token", and save. Tell them the address and the file\'s path, never the secret.';
 
     if (!$may_set) {
-        return $form . "\n" . 'You cannot set the door yourself yet: POST /workspace/agent-door answers 403 exam_required until you have passed this site\'s security exam.';
+        return $form . "\n" . 'You cannot set the door yourself yet: POST /workspace/agent-door answers 403 security_test_required until you have passed this site\'s security test.';
     }
 
     return implode("\n", array(

@@ -6,10 +6,10 @@
  * against stand-ins for the database, the API's answers and the network:
  * pg_curl_run() notes what it is sent and gives the answer of the input. A
  * process of its own, because the test runner has the real functions.
- * Usage: php agent_door_set_run.php < json: params, exam (null: the site has
- * no exam; true or false: what it answers), answer (pg_curl_run()'s fields),
+ * Usage: php agent_door_set_run.php < json: params, holds (whether
+ * the agent holds the security test; missing: the product's own answer), answer (pg_curl_run()'s fields),
  * agent (fields over the default row), dry_run, hits (changes made this
- * hour), moved (the row read again after the trial, null for a gone agent)
+ * hour), knock (a request id: knocks the agent's door instead), moved (the row read again after the trial, null for a gone agent)
  *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
@@ -173,10 +173,10 @@ function pg_curl_run($method, $url, $options)
 	return (array) ($pg_ds_input['answer'] ?? array()) + array('status' => 204, 'errno' => 0, 'error' => '', 'body' => '');
 }
 
-if (isset($pg_ds_input['exam'])) {
-	function ws_agent_exam_passed($agent)
+if (isset($pg_ds_input['holds'])) {
+	function ws_agent_security_test_holds($agent)
 	{
-		return $GLOBALS['pg_ds_input']['exam'];
+		return $GLOBALS['pg_ds_input']['holds'];
 	}
 }
 
@@ -185,6 +185,10 @@ define('WS_MODEL_HOLD_MAX', 3600);
 require(PG_FUNCTIONS_DIR . '/includes/workspace/agents.php');
 require(PG_FUNCTIONS_DIR . '/includes/workspace/agent_queue.php');
 require(PG_FUNCTIONS_DIR . '/includes/workspace/api_agent_door.php');
+
+if (isset($pg_ds_input['knock'])) {
+	pg_ds_end(200, ws_agent_knock($pg_ds_agent, $pg_ds_input['knock']));
+}
 
 ws_api_agent_door_set($pg_ds_input['params']);
 pg_ds_end(0, 'no answer');

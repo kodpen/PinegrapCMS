@@ -26,5 +26,5 @@ description: The agents' request queue: wake rules make one ws_ai_requests row p
 - A model agent's request is answered by the site (`model-assistants.md`); the screen and `ws_api_assistants_carry_on()` carry it on as Pinegrap AI's (`models` in the ask's result).
 
 ## What did the live trial show? (dev, 2026-11-10)
-- `@mimar` (poll door): a picked mention and a typed one each made one queued row; no knock; `/wake`'s system line woke nothing.
+- `@mimar` (poll door): picked or typed, a mention made one queued row; no knock; `/wake`'s system line woke nothing.
 - Routes with the agent's own key: `agent-key-trial.md`; a real knock: `agent-door-knock-trial.md`; how an agent shows: `agent-shown.md`.

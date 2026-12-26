@@ -109,6 +109,31 @@ function ws_agents_settings_input($source)
 }
 
 /**
+ * Why a form's push address is refused: no knock is ever sent to an address
+ * inside the site's own network (ws_agent_door_call()). Asked only of a new
+ * address, so an agent whose stored one is refused can still be paused or
+ * renamed; its row says why it is not knocked.
+ *
+ * @param array      $values  door_kind, door_url as they would be saved
+ * @param array|null $current ws_agent_shape(), null for a new agent
+ * @return string '' when it may be saved
+ */
+function ws_agents_settings_address_problem($values, $current)
+{
+    $url = trim((string) $values['door_url']);
+
+    if (((string) $values['door_kind'] !== 'push')
+        || ($current && ((string) $current['door_kind'] === 'push') && (trim((string) $current['door_url']) === $url))) {
+        return '';
+    }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/api/outbound/http.php');
+    $address = api_http_check_url($url);
+
+    return $address['ok'] ? '' : lang((string) $address['error']);
+}
+
+/**
  * Checks an agent's form before anything is written: the registry's rules
  * (ws_agent_save_check()), the secrets sealed, a model's key and its
  * monthly token limit, an application agent's context window size.
@@ -169,6 +194,12 @@ function ws_agents_settings_check($viewer, $id, $input)
         $field = (string) $check['field'];
 
         return $fail($check['error'], (($field === 'door_url') && ($check['values']['kind'] === 'model')) ? 'base' : $field);
+    }
+
+    $address_problem = ($check['values']['kind'] === 'app') ? ws_agents_settings_address_problem($check['values'], $current) : '';
+
+    if ($address_problem !== '') {
+        return $fail($address_problem, 'door_url');
     }
 
     // Secrets are written, never shown: left empty, the stored one stays.
