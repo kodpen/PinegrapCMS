@@ -1831,6 +1831,7 @@
     "It is closed to sale, so nobody buys these units today either. Once it is off it takes no transfers.": "Burası satışa kapalı, bu adetleri şu anda da kimse satın alamıyor. Kapatıldıktan sonra buraya transfer de yapılamaz.",
     "It is drawn on {var:1}'s screen and appears here when it is done. If {var:1} closed it, the drawing goes on when they open this channel again, within a day.": "{var:1} adlı kişinin ekranında çiziliyor, bitince burada görünür. Ekranı kapattıysa bir gün içinde bu kanalı yeniden açtığında çizim sürer.",
     "It is drawn on {var:1}'s screen and appears here when it is done. If {var:1} closed it, the drawing goes on when they open this task again, within a day.": "{var:1} adlı kişinin ekranında çiziliyor, bitince burada görünür. Ekranı kapattıysa bir gün içinde bu görevi yeniden açtığında çizim sürer.",
+    "It is drawn once more when the invoice is issued and stays as it is from then on.": "Fatura kesilirken bir kez daha hazırlanır ve ondan sonra değişmez.",
     "It is faded by a mask.": "Bir maskeyle soluklaştırılmış.",
     "It is faulty": "Ürün kusurlu ya da arızalı",
     "It is for sale again: the product's stock went from {var:1} to {var:2}.": "Yeniden satışta: ürünün stoku {var:1} iken {var:2} oldu.",

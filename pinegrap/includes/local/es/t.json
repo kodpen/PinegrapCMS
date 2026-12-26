@@ -10629,7 +10629,6 @@
     "The two versions print the same HTML.": "Las dos versiones imprimen el mismo HTML.",
     "The type cannot change once the column is made.": "El tipo no se puede cambiar una vez creada la columna.",
     "The type is chosen once.": "El tipo se elige una sola vez.",
-    "The unbilled billable time between the two days, one line per task, the hours as the quantity. The draft is not issued.": "El tiempo facturable sin facturar entre los dos días, una línea por tarea, con las horas como cantidad. El borrador no se emite.",
     "The underground city of Derinkuyu": "La ciudad subterránea de Derinkuyu",
     "The unfinished restore of the backup {var:1} was discarded.": "Se descartó la restauración sin terminar de la copia de seguridad {var:1}.",
     "The unit in the heading \"{var:1}\" is not known, so the file was not imported. Name a weight in kg, g, lb or oz and a length, width or height in cm, mm or in, as in Weight (kg) or Length (cm).": "No se conoce la unidad del encabezado \"{var:1}\", así que el archivo no se importó. Indique un peso en kg, g, lb u oz y un largo, ancho o alto en cm, mm o in, como en Peso (kg) o Largo (cm).",

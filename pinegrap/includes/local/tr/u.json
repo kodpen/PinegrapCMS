@@ -722,6 +722,7 @@
     "Used in {var} places": "{var} yerde kullanılıyor",
     "Used in:": "Kullanıldığı yer:",
     "Used on": "Kullanıldığı yer",
+    "Used on this draft alone. An empty box takes the hourly rate above.": "Yalnız bu taslakta kullanılır. Boş bırakılan kutu yukarıdaki saatlik ücreti alır.",
     "Used on: ": "Kullanıldığı sayfalar: ",
     "Used only when the rate is being set.": "Yalnızca oran ayarlanırken kullanılır.",
     "Used only when the resize button is pressed; the plain optimize button never resizes.": "Yalnızca yeniden boyutlandır düğmesine basıldığında kullanılır; düz optimize düğmesi hiçbir zaman boyut değiştirmez.",

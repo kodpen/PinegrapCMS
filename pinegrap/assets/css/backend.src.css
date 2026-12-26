@@ -37271,6 +37271,10 @@ a.ws-tag-card-head:focus-visible span {
     font-variant-numeric: tabular-nums;
     white-space: nowrap;
 }
+.ws-task-time-row .ws-task-time-rate {
+    flex: 0 0 6rem;
+    width: 6rem;
+}
 .ws-task-time-total {
     text-align: end;
     font-size: .8rem;
