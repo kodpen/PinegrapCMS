@@ -21,6 +21,7 @@ if (!defined('PG_FUNCTIONS_DIR')) {
 }
 
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/agent_instructions.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/agent_door_guide.php');
 
 /**
  * The push door guide's route, merged into ws_api_routes().
@@ -61,8 +62,6 @@ function ws_api_agent_door_schema()
 function ws_api_agent_door($params)
 {
     $agent = ws_api_agent_caller();
-
-    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/agent_door_guide.php');
 
     api_ok(ws_agent_door_guide_present($agent, ws_claude_api_base()));
 }

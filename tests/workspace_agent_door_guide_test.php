@@ -29,7 +29,6 @@ if (!defined('PG_INIT_LOADED')) {
 }
 
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/api.php');
-require_once(PG_FUNCTIONS_DIR . '/includes/workspace/agent_door_guide.php');
 
 function workspace_agent_door_guide_test_base()
 {

@@ -23,7 +23,7 @@ require_once __DIR__ . '/helpers/file_loads.php';
 function workspace_files_apart_load_test_apart()
 {
 	return array(
-		'agent_door_guide', 'agents_settings', 'app_commands', 'assist_trial', 'briefing', 'bulk_sources',
+		'agents_settings', 'app_commands', 'assist_trial', 'briefing', 'bulk_sources',
 		'calendar', 'calendar_feed', 'calendar_sync', 'channel_activity', 'channel_activity_repo',
 		'channel_board_rules', 'command_registry', 'commands', 'conversation_timeline', 'customer_history',
 		'flow_catalogue', 'flow_quick', 'flow_templates', 'github_links', 'home', 'ical_zone', 'mail_add',

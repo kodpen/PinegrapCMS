@@ -1001,8 +1001,6 @@ function ws_settings_agent_drawer($agent, $viewer, $apps, $counts, $form, $in_di
     $head = '<div class="ws-agset-drawer-head">' . ws_agents_settings_face_html($agent) . '<div class="ws-agset-main">'
         . (($role !== '') ? '<div class="ws-agset-name"><span class="pg-pill pg-tone-violet">' . h($role) . '</span></div>' : '')
         . '<div class="pg-text-meta">' . h(ws_agents_settings_summary($agent)) . '</div></div></div>';
-    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/agent_door_guide.php');
-
     $body = $head
         . '<section class="ws-agset-section"><h4 class="pg-group-label">' . h(lang('Now')) . '</h4>' . ws_agents_settings_facts_html($agent, $requests, $now) . $error . '</section>'
         . (($activity !== '') ? '<section class="ws-agset-section"><h4 class="pg-group-label">' . h(lang('Requests')) . '</h4>' . $activity . '</section>' : '')

@@ -1,6 +1,6 @@
 ---
 name: workspace-files-apart
-description: 41 files of the Workspace that bootstrap.php does not load (mail settings, calendars, flow templates, typed commands, table import …): how a caller gets one, which files stay in and why, what it saved
+description: 40 files of the Workspace that bootstrap.php does not load (mail settings, calendars, flow templates, typed commands, table import …): how a caller gets one, which files stay in and why, what it saved
 ---
 
 ## Which files does bootstrap.php leave to their callers?
@@ -9,7 +9,7 @@ description: 41 files of the Workspace that bootstrap.php does not load (mail se
 - Flows: `flow_templates`, `flow_quick`, `flow_catalogue`, `wtable_flow`, `scheduled_convert`, `assist_trial`, `channel_board_rules`.
 - Commands and search: `commands` (brings `command_registry`, `person_status_command`), `app_commands`, `palette`, `bulk_sources`.
 - Tables: `wtable_import`, `wtable_choices` (brings `wtable_retype_flows`, `wtable_retype_widgets`).
-- Others: `customer_history`, `conversation_timeline`, `channel_activity`, `channel_activity_repo`, `github_links`, `agents_settings`, `agent_door_guide`.
+- Others: `customer_history`, `conversation_timeline`, `channel_activity`, `channel_activity_repo`, `github_links`, `agents_settings`.
 - The list as code: `tests/workspace_files_apart_load_test.php`. The assistant's files are apart too: `workspace-assistant-load.md`.
 
 ## How does a caller get one?
