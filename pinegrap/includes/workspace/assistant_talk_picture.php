@@ -194,6 +194,8 @@ function ws_talk_picture_draw($asker, $row, $args)
         return array('error' => $made['error']);
     }
 
+    pg_picture_load();
+
     // Drawn here where this server draws every part, a font file its words
     // lack fetched first; else a blank of its size, marked pending for a
     // browser to draw.
@@ -539,7 +541,9 @@ function ws_talk_picture_copy($file, $folder, $user)
     $source = function_exists('pg_file_local_copy') ? pg_file_local_copy((int) $file['id']) : '';
     $bytes = (($source !== '') && is_file($source)) ? @file_get_contents($source) : false;
 
-    if (($bytes === false) || !function_exists('pg_image_editor_canvas_file_add')) {
+    pg_picture_load();
+
+    if ($bytes === false) {
         return '';
     }
 
@@ -555,9 +559,9 @@ function ws_talk_picture_copy($file, $folder, $user)
 
     // The layers go with it: the copy opens in the Artifact Canvas as the
     // original does.
-    $doc = function_exists('pg_image_editor_canvas_open_doc') ? pg_image_editor_canvas_open_doc((int) $file['id']) : null;
+    $doc = pg_image_editor_canvas_open_doc((int) $file['id']);
 
-    if ($doc && function_exists('pg_image_editor_canvas_keep')) {
+    if ($doc) {
         pg_image_editor_canvas_keep($id, $doc, (int) $user['id'], 'agent', true);
     }
 

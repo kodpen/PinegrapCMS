@@ -23,6 +23,8 @@
 include('init.php');
 include_once('liveform.class.php');
 
+pg_picture_load();
+
 $user = validate_user();
 
 // This screen serves two areas out of one shell.  view_product_groups.php sets

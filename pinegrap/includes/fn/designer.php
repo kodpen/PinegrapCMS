@@ -4664,7 +4664,8 @@ function pg_designer_save_page($style_id, $page, $user, $dry_run = false)
     // The Design Canvas pictures the page's own code shows wait to be drawn
     // in the other languages, and their texts go to the same engines
     // (includes/fn/picture_translation.php).
-    if (function_exists('pg_picture_tr_page_saved') && $multi_ready && $page_id > 0 && $tree_code !== '') {
+    if ($multi_ready && $page_id > 0 && $tree_code !== '') {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/picture_translation.php');
         pg_picture_tr_page_saved(pg_designer_resolve_output_placeholders($tree_code, (string)PATH), (int)($user['id'] ?? 0));
     }
 

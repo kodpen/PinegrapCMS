@@ -79,6 +79,8 @@ function ws_canvas_drawings_settle($doc, $folder_id, $user_id)
 
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/canvas_photos.php');
 
+    pg_picture_load();
+
     return pg_drawing_3d_settle($doc, function ($bytes, $type, $name) use ($folder_id, $user_id) {
         return pg_image_editor_keep_picture($bytes, ($type === 'image/png') ? 'png' : 'webp', (int) $folder_id, array('id' => (int) $user_id), ws_canvas_photo_file_stem($name, lang('3D drawing')));
     }) > 0;
@@ -97,6 +99,8 @@ function ws_canvas_drawings_settle($doc, $folder_id, $user_id)
  */
 function ws_canvas_draw_now($message)
 {
+    pg_picture_load();
+
     try {
         $file_id = (int) ($message['file_id'] ?? 0);
 

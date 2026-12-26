@@ -32,6 +32,8 @@ if (!defined('PG_FUNCTIONS_DIR')) {
  */
 function ws_canvas_is_doc($doc)
 {
+    pg_picture_load();
+
     return pg_image_editor_canvas_is_doc($doc);
 }
 
@@ -45,6 +47,8 @@ function ws_canvas_is_doc($doc)
  */
 function ws_canvas_doc_json($doc)
 {
+    pg_picture_load();
+
     return pg_image_editor_canvas_doc_json($doc);
 }
 
@@ -83,6 +87,8 @@ function ws_canvas_picture($request)
     if (!ws_canvas_is_doc($doc)) {
         return $refused;
     }
+
+    pg_picture_load();
 
     $check = pg_image_edit_validate($doc);
 
@@ -182,6 +188,8 @@ function ws_canvas_pictures_point($doc, $saved)
  */
 function ws_canvas_pictures_keep($file_id, $doc, $pictures, $user_id)
 {
+    pg_picture_load();
+
     $list = pg_image_editor_picture_list($pictures);
     $folder = $list ? (int) db_value("SELECT folder FROM files WHERE id = '" . (int) $file_id . "'") : 0;
 
@@ -311,6 +319,9 @@ function ws_canvas_keep($file_id, $doc, $user_id, $pictures = null, $turns = nul
     $saved = ws_canvas_pictures_keep($file_id, $doc, $pictures, $user_id);
     $views = ($turns !== null) ? array('turns' => (object) ws_canvas_turns_keep($file_id, $doc, $turns, $user_id)) : array();
     $why = '';
+
+    pg_picture_load();
+
     pg_image_editor_canvas_keep($file_id, $doc, $user_id, 'new', false, 0, $why);
 
     return ws_canvas_kept_answer($saved, $why) + $views;
@@ -353,6 +364,8 @@ function ws_canvas_turns_keep($file_id, $doc, $turns, $user_id)
  */
 function ws_canvas_kept_answer($pictures, $why)
 {
+    pg_picture_load();
+
     return array(
         'kept'     => ((string) $why === ''),
         'why'      => (string) $why,
@@ -370,6 +383,8 @@ function ws_canvas_kept_answer($pictures, $why)
  */
 function ws_canvas_open_doc($file_id)
 {
+    pg_picture_load();
+
     return pg_image_editor_canvas_open_doc($file_id);
 }
 
@@ -481,7 +496,13 @@ function ws_canvas_card_states($file_ids)
     })));
     $states = array();
 
-    if (empty($ids) || !pg_file_versions_ready()) {
+    if (empty($ids)) {
+        return $states;
+    }
+
+    pg_picture_load();
+
+    if (!pg_file_versions_ready()) {
         return $states;
     }
 
@@ -560,7 +581,13 @@ function ws_canvas_message_states($file_ids)
     })));
     $states = array();
 
-    if (empty($ids) || !pg_file_versions_ready()) {
+    if (empty($ids)) {
+        return $states;
+    }
+
+    pg_picture_load();
+
+    if (!pg_file_versions_ready()) {
         return $states;
     }
 
@@ -650,6 +677,8 @@ function ws_canvas_undo($viewer, $message, $version, $check_only = false)
         return $refuse($checked['ok'] ? lang('You can only change your own messages.') : $checked['error'], 403);
     }
 
+    pg_picture_load();
+
     if (!pg_file_versions_ready()) {
         return $refuse(lang('The database has to be updated first.'), 503);
     }
@@ -730,6 +759,8 @@ function ws_canvas_picture_take($viewer, $message, $channel, $version, $picture)
     if (!ws_can_post_channel($viewer, $channel)) {
         return $refuse(lang('You cannot post in that channel.'), 403);
     }
+
+    pg_picture_load();
 
     if (!pg_file_versions_ready()) {
         return $refuse(lang('The database has to be updated first.'), 503);

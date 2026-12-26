@@ -114,6 +114,8 @@ function pg_image_draw_state($write = null)
 {
     $path = PG_FUNCTIONS_DIR . '/data/temp/image_draw.json';
 
+    pg_picture_load();
+
     if (is_array($write)) {
         if (!is_dir(dirname($path))) {
             @mkdir(dirname($path), 0755, true);
@@ -455,6 +457,8 @@ function pg_image_draw_font_file($font, $weight, $italic)
 {
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/image_text_weights.php');
 
+    pg_picture_load();
+
     $face = (is_string($font) && (strncmp($font, 'g:', 2) === 0)) ? pg_image_editor_font_face(substr($font, 2), $weight, $italic) : null;
 
     if (!$face || ($face['family'] === '') || !in_array($face['weight'], $face['italic'] ? array(400, 700) : pg_image_text_weights(), true)) {
@@ -502,6 +506,8 @@ function pg_image_draw_font_read($path)
     for ($i = 0, $count = min(64, pg_image_draw_u16($bytes, 4)); $i < $count; $i++) {
         $tables[substr($bytes, 12 + 16 * $i, 4)] = pg_image_draw_u32($bytes, 12 + 16 * $i + 8);
     }
+
+    pg_picture_load();
 
     if (!pg_image_editor_font_bytes_ok($bytes) || !isset($tables['head'], $tables['hhea'], $tables['hmtx'], $tables['cmap'], $tables['OS/2'])) {
         return $read[$path] = null;
@@ -991,7 +997,9 @@ function pg_image_draw_plan($doc, $can, $picture = null, $until = 0.0, $data = n
  */
 function pg_image_draw_data_item($item, $data, $read)
 {
-    $strings = function_exists('pg_image_editor_strings_data') ? pg_image_editor_strings_data() : array();
+    pg_picture_load();
+
+    $strings = pg_image_editor_strings_data();
     $words = array('empty' => $strings['dataEmpty'] ?? 'No rows to show.', 'refused' => $strings['dataRefused'] ?? 'You cannot read this table.',
         'more' => $strings['dataMore'] ?? '%d more rows', 'count' => $strings['dataCount'] ?? 'Count', 'other' => $strings['dataOther'] ?? 'Other');
     $drawn = pg_image_draw_data_layer_marks($data, $item['w'], $item['h'], $read, $words);

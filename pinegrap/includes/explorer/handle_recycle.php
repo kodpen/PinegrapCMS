@@ -880,6 +880,8 @@ function pg_explorer_handle_recycle_restore($type, $request, $user)
     // Asked before anything moves: a file put back is judged where it lies.
     $unread = pg_explorer_bin_unread($restore_items, $user, $folder_map);
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/picture_translation.php');
+
     foreach ($restore_items as $item) {
 
         // Set only for a page whose style stays in the bin; every other

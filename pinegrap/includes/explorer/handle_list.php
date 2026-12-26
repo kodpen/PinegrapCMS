@@ -170,6 +170,8 @@ function pg_explorer_handle_list_all_files($type, $request, $user, $folders_that
     $files = array();
     $all_pages = array();
 
+    pg_picture_load();
+
     if ($pages_only) {
 
         require_once(PG_FUNCTIONS_DIR . '/seo.php');
@@ -362,6 +364,8 @@ function pg_explorer_handle_list($type, $request, $user, $folders_that_user_has_
     $pages = array();
     $files = array();
     $current_visible = (($folder_id > 0) && pg_explorer_folder_visible($folder_id, $folders_that_user_has_access_to));
+
+    pg_picture_load();
 
     if ($current_visible) {
 

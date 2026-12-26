@@ -5729,6 +5729,8 @@ function ws_ai_tools($row)
         }
     }
 
+    pg_picture_load();
+
     // A request from the Visual Page Editor: its page, and what load_tools
     // brings of the talk's (assistant_studio_records.php); one for the whole
     // site also has the tools that find the places.

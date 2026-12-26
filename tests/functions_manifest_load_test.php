@@ -34,6 +34,12 @@ function functions_manifest_load_test_out()
 		'office_sheets', 'office_format', 'office_size', 'office_docx_format',
 		'office_docx_kind', 'office_docx_paragraphs', 'office_docx_link',
 		'office_docx_table', 'office_docx_picture', 'office_new',
+		// Loaded together by pg_picture_load() (includes/fn/picture_load.php);
+		// image_editor.php requires the drawings, the report and the push broker.
+		'image_editor', 'image_editor_data', 'image_editor_design', 'image_editor_drop',
+		'image_editor_unkept', 'image_editor_words', 'picture_translation', 'picture_drawing',
+		'drawing_3d', 'drawing_3d_layer', 'drawing_3d_things', 'problem_report',
+		'problem_report_send', 'push_broker',
 	);
 }
 

@@ -199,8 +199,8 @@ function test_picture_translation_store_hooks()
 // The module is loaded with the rest and carries the gate.
 function test_picture_translation_module_loaded()
 {
-	$manifest = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/functions.php');
-	pg_assert_contains("/includes/fn/picture_translation.php'", $manifest, 'listed in the manifest');
+	$family = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/picture_load.php');
+	pg_assert_contains("/includes/fn/picture_translation.php'", $family, 'loaded with the picture files');
 	pg_assert_true(function_exists('pg_picture_tr_saved'), 'loaded');
 }
 

@@ -1500,6 +1500,8 @@ function pg_tr_catalog_owner_segments($owner_type, $owner_id = 0)
     $where = $conditions ? ' WHERE ' . implode(' AND ', $conditions) : '';
     $offset = 0;
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/picture_translation.php');
+
     do {
         $rows = db_items("SELECT id, " . implode(', ', $fields) . " FROM $table$where ORDER BY id LIMIT $offset, 1000");
         $rows = is_array($rows) ? $rows : array();

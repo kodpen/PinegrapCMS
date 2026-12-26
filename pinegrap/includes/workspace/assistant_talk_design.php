@@ -98,6 +98,8 @@ function ws_talk_design_pending($row, $message, $user_id)
         return;
     }
 
+    pg_picture_load();
+
     $newest = pg_file_versions_newest((int) $message['file_id']);
     $doc = $newest ? json_decode((string) $newest['doc_json'], true) : null;
 
@@ -274,6 +276,8 @@ function ws_talk_design_cards($files)
     foreach ((array) db_items("SELECT id, name FROM files WHERE id IN (" . implode(',', $ids) . ")") as $row) {
         $names[(int) $row['id']] = (string) $row['name'];
     }
+
+    pg_picture_load();
 
     foreach ($ids as $id) {
         $newest = isset($names[$id]) ? pg_file_versions_newest($id) : null;
@@ -488,6 +492,9 @@ function ws_talk_download($viewer, $request)
     }
 
     $reach = ws_talk_design_reach($viewer, (int) ($request['file_id'] ?? 0));
+
+    pg_picture_load();
+
     $newest = $reach ? pg_file_versions_newest((int) $reach[0]['file_id']) : null;
     $doc = $newest ? json_decode((string) $newest['doc_json']) : null;
 
