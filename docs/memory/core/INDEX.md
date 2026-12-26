@@ -125,6 +125,7 @@
 - contact-delete-refusals.md: A contact a user account holds (user.user_contact) or an ERP account is linked to is not deleted, on the contact screens, by a Workspace change or the API (#5267)
 - contact-group-form-hunt.md: Bug hunt of the contact group form (Create/Edit Contact Group, 2026-12-08): the description cut at its line breaks and the references a deleted group left fixed, what read clean, what was left [decision: decisions-made-product-226.md]
 - contact-group-joined-once.md: The "joined a group" campaign profile mails an address once when the person has several contacts (a file imported again, a form of somebody on file); who still gets the mail, what flows hear
+- contact-group-rights-read-once.md: A User's rights on contact groups are read once, not once a group: which functions ask, how long the reading is used, what drops it, queries before and after a screen
 - contact-groups-opt-in-hunt.md: Bug hunt of contact groups and e-mail opt-in (2026-12-13): Import Users keeps lists an address left, a group's delete releases campaign profiles and offer conditions; what read clean, what was left [decision: decisions-made-product-226.md]
 - contact-holders-flow-runs.md: A contact merged, erased or deleted while a Workspace flow run waits: the run follows to the contact that stays; an erased person's runs are cancelled and emptied (#19189) [decision: here]
 - contact-holders.md: pg_contact_holders(): the one list of every place a contact id is kept, shared by merge_contacts() and the erasure; what the merge does with each, the ERP refusal, the drift test [decision: decisions-made-product-11.md]
@@ -225,6 +226,7 @@
 - erasure-imports.md: What a personal data erasure does with content imports: the source keys of the person's rows, the uploaded file, and what a new upload of the same file says [decision] [decision: here]
 - erasure-order-texts.md: A personal data erasure and an order's cancellation reason, PO number, return and refund notes, EU VAT number (mark, readers, copies) and the watchers of order lines [decision] [decision: here]
 - erasure-own-notes-profile.md: What a personal data erasure does with the account's Workspace profile and own notes: which notes go, which stay, their files, groups and lock, the dry run and the export [decision: here]
+- erasure-retention-mysql8-trial.md: Trial of erasure, data export, nightly retention, the contacts rule and marketing answers after a key reset on MySQL 8.0 and MariaDB 10.11: what stood, speeds, how to seed, what is left
 - erasure-sent-copies.md: A personal data erasure takes the person's phone number out of the notes of key codes, and their address off the reconciliation letters sent; what stays [decision] [decision: here]
 - erasure-waiting-imports.md: An import that waits or runs at a personal data erasure leaves the person's rows out: the mark beside its file, who reads it, the order of the erasure, what is said [decision] [decision: here]
 - erasure-workspace-copies.md: What a personal data erasure empties in the Workspace: proposed changes, the decision line under a card, assistants' job records [decision: here]
