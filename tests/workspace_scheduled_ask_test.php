@@ -164,3 +164,19 @@ function test_scheduled_ask_is_a_person_s_to_answer()
 	// Nothing that is sent names the action a request belongs to.
 	pg_assert_same(false, strpos(pg_test_function_source('ws_approval_create'), "'scheduled"));
 }
+
+// An action with a completing step, its own or a follow-up, is told from every
+// other: the conversion into a flow leaves it as it is.
+function test_scheduled_ask_tells_a_completing_step()
+{
+	require_once PG_FUNCTIONS_DIR . '/includes/workspace/scheduled.php';
+
+	$change = function ($complete) {
+		return array('type' => 'change', 'record' => 'form', 'action' => 'update', 'id' => 4, 'fields' => array('complete' => $complete));
+	};
+
+	pg_assert_true(ws_scheduled_completes_any(array('action' => $change(true))));
+	pg_assert_true(ws_scheduled_completes_any(array('action' => array('type' => 'post'), 'follow' => array(array('on' => 'done', 'do' => $change(true))))));
+	pg_assert_false(ws_scheduled_completes_any(array('action' => $change(false), 'follow' => array(array('on' => 'done', 'do' => array('type' => 'post'))))), 'back to incomplete is converted');
+	pg_assert_false(ws_scheduled_completes_any(array()));
+}

@@ -4955,11 +4955,27 @@ function ws_scheduled_do_or_ask($viewer, $row, $action, $context, $place, $appro
  */
 function ws_scheduled_waits($row)
 {
+    if (!ws_scheduled_completes_any($row)) {
+        return false;
+    }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/scheduled_ask.php');
+
+    return ws_scheduled_asked_open($row['id']) !== null;
+}
+
+/**
+ * Whether a step of the action, its own or a follow-up, completes a
+ * submitted form. Pure.
+ *
+ * @param array $row
+ * @return bool
+ */
+function ws_scheduled_completes_any($row)
+{
     foreach (array_merge(array((array) ($row['action'] ?? array())), array_column((array) ($row['follow'] ?? array()), 'do')) as $action) {
         if (ws_scheduled_completes_form($action)) {
-            require_once(PG_FUNCTIONS_DIR . '/includes/workspace/scheduled_ask.php');
-
-            return ws_scheduled_asked_open($row['id']) !== null;
+            return true;
         }
     }
 

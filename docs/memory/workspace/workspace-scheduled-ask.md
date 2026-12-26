@@ -6,6 +6,7 @@ description: A scheduled action whose step completes a submitted form leaves one
 ## What does a scheduled action do at its hour when its step completes a submission?
 - It writes nothing: a change that writes to people is asked of a person. It leaves one approval request in its channel for the person who set it up, the only approver (`ws_scheduled_ask()`, `includes/workspace/scheduled_ask.php`, #21399). Before, it failed every hour with the refusal.
 - Such an action is refused at the save, so only those kept from before ask.
+- It is not converted into a flow (`ws_scheduled_convert_drawing()`): its box would have no channel to ask in and fail every hour. It stays under "Not converted" in Flows; Edit says why and offers Duplicate.
 - While the request waits, later hours add none; the run's line says "its earlier request still waits for an answer, so none was added".
 - The run that asks is `skipped`, its follow-ups wait for the press, and the channel gets no "was skipped" line: the request is the news.
 

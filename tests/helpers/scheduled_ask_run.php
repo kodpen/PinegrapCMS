@@ -148,7 +148,7 @@ function ws_scheduled_execute($id, $by_hand = false, $context = array())
 	return ($status === 'done') ? 'ran' : $status;
 }
 
-foreach (array('scheduled' => array('ws_scheduled_do_or_ask', 'ws_scheduled_completes_form', 'ws_scheduled_waits'), 'steps' => array('ws_step_change_asked_words')) as $ask_file => $ask_functions) {
+foreach (array('scheduled' => array('ws_scheduled_do_or_ask', 'ws_scheduled_completes_form', 'ws_scheduled_completes_any', 'ws_scheduled_waits'), 'steps' => array('ws_step_change_asked_words')) as $ask_file => $ask_functions) {
 	$ask_source = str_replace("\r\n", "\n", (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/' . $ask_file . '.php'));
 
 	foreach ($ask_functions as $ask_function) {
