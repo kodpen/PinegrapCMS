@@ -2495,7 +2495,13 @@ function install_backup_database($database_version) {
 
 	if ((!is_dir($path)) && (!@mkdir($path, 0755, true))) {
 
-		$result['error'] = lang(array('string' => 'The folder {var:1} could not be created under data/backups.', 'vars' => $folder));
+		require_once(PG_FUNCTIONS_DIR . '/includes/fn/backup_full_disk.php');
+
+		pg_backup_full_disk_look(dirname($path));
+
+		$full = pg_backup_full_disk_text(pg_backup_needed_bytes(null, false), lang('The backup was not made and nothing half-made was kept.'));
+
+		$result['error'] = ($full !== '') ? $full : lang(array('string' => 'The folder {var:1} could not be created under data/backups.', 'vars' => $folder));
 
 		return $result;
 
@@ -2518,13 +2524,17 @@ function install_backup_database($database_version) {
 
 	} catch (\Throwable $e) {
 
-		$result['error'] = $e->getMessage();
-
 		@unlink($path . '/sql.sql');
 
 		@unlink($path . '/.htaccess');
 
 		@rmdir($path);
+
+		require_once(PG_FUNCTIONS_DIR . '/includes/fn/backup_full_disk.php');
+
+		$full = pg_backup_full_disk_text(pg_backup_needed_bytes(null, false), lang('The backup was not made and nothing half-made was kept.'));
+
+		$result['error'] = ($full !== '') ? $full : $e->getMessage();
 
 		return $result;
 

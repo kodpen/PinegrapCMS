@@ -3555,7 +3555,7 @@ CREATE TABLE `form_fields` (
   `multiple` tinyint(4) NOT NULL DEFAULT 0,
   `spacing_above` tinyint(4) NOT NULL DEFAULT 0,
   `spacing_below` tinyint(4) NOT NULL DEFAULT 0,
-  `contact_field` enum('','salutation','first_name','last_name','suffix','nickname','company','title','department','office_location','business_address_1','business_address_2','business_city','business_state','business_country','business_zip_code','business_phone','business_fax','home_address_1','home_address_2','home_city','home_state','home_country','home_zip_code','home_phone','home_fax','mobile_phone','email_address','website','lead_source','opt_in','description','affiliate_name','image') DEFAULT NULL,
+  `contact_field` varchar(32) DEFAULT NULL,
   `user` int(10) unsigned NOT NULL DEFAULT 0,
   `timestamp` int(10) unsigned NOT NULL DEFAULT 0,
   `upload_folder_id` int(10) unsigned NOT NULL DEFAULT 0,
@@ -7698,8 +7698,11 @@ CREATE TABLE `ws_channel_eras` (
   `started_at` int(10) unsigned NOT NULL DEFAULT 0,
   `ended_at` int(10) unsigned NOT NULL DEFAULT 0,
   `cleared_by` int(10) unsigned NOT NULL DEFAULT 0,
+  `continues_id` int(10) unsigned NOT NULL DEFAULT 0,
+  `pinned_at` int(10) unsigned NOT NULL DEFAULT 0,
   PRIMARY KEY (`id`),
-  KEY `idx_channel` (`channel_id`,`number`)
+  KEY `idx_channel` (`channel_id`,`number`),
+  KEY `idx_continues` (`continues_id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 CREATE TABLE `ws_channel_group_access` (
   `group_id` int(10) unsigned NOT NULL,
@@ -7841,6 +7844,7 @@ CREATE TABLE `ws_channels` (
   `assistant` varchar(16) NOT NULL DEFAULT '',
   `assistant_compact_tokens` int(10) unsigned NOT NULL DEFAULT 0,
   `assistant_compact_after` int(10) unsigned NOT NULL DEFAULT 0,
+  `era_continues` int(10) unsigned NOT NULL DEFAULT 0,
   PRIMARY KEY (`id`),
   KEY `idx_kind` (`kind`,`archived_at`,`last_message_at`),
   KEY `idx_contact` (`contact_id`),

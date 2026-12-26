@@ -524,6 +524,10 @@ if (!$_POST) {
         }
     }
 
+    // The order whose line made the record, for who may open orders.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_made_forms.php');
+    $made_by_order = pg_order_made_forms_order($id, $user);
+
     // The sender's address was over its limit for the day, so the form's
     // e-mails did not go (pg_cf_address_limit_outcome()).
     $address_limit_note = $submitted_forms_manager ? pg_cf_address_limit_note($id, $reference_code) : '';
@@ -661,6 +665,7 @@ if (!$_POST) {
                                 . pg_coll_rows_parent_row(pg_coll_rows_parent_of($custom_form_page_id, $reference_code))
                                 . pg_submitted_form_contact_row($contact_id, $contact_name, pg_can_open_contact($user, $contact_id))
                                 . $output_quiz_score_row
+                                . (($made_by_order !== '') ? pg_submitted_form_status_row(lang('Made by order'), $made_by_order) : '')
                                 . $output_payment
                                 . (($address_limit_note !== '') ? pg_submitted_form_status_row(lang('Automatic e-mails'), h($address_limit_note)) : '')
                                 . pg_submitted_form_status_row(lang('Submitted Date'), get_relative_time(array('timestamp' => $submitted_timestamp)) . $submitted_username)

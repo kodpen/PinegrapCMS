@@ -47,6 +47,7 @@ if (!defined('PG_API_ENTRY') && !defined('PG_API_PANEL')) {
 require_once(dirname(dirname(__FILE__)) . '/list_order.php');
 require_once(dirname(__FILE__) . '/form_record_view.php');
 require_once(dirname(__FILE__) . '/form_reply.php');
+require_once(dirname(dirname(dirname(__FILE__))) . '/fn/order_made_forms.php');
 
 // The condition that keeps a query to the forms an owner may open, on the
 // column that holds the form's page id; empty from the manager role up, which
@@ -738,6 +739,8 @@ function api_form_submission_present($row, $values) {
 
 	$preview = api_form_submission_preview(isset($row['record_url']) ? $row['record_url'] : null, !empty($row['record_visible']), $row['id']);
 
+	$made_by = pg_order_made_forms_api_record($row, api_current_scopes());
+
 	return array(
 		'id'                => (int)$row['id'],
 		'form_id'           => (int)$row['page_id'],
@@ -762,6 +765,10 @@ function api_form_submission_present($row, $values) {
 		// cancelled; fee_ended tells that from a fee still waited for.
 		'paid'              => ($state === 'none') ? null : ($state === 'paid'),
 		'fee_ended'         => in_array($state, array('refunded', 'cancelled'), true) ? $state : null,
+		// The order whose line made the record when it completed, not the one
+		// that pays the form's fee (order_number).
+		'made_by_order_id'      => $made_by['made_by_order_id'],
+		'made_by_order_item_id' => $made_by['made_by_order_item_id'],
 		// Where the record is read on the site (api_form_submission_url()),
 		// set by the handler beside the row; null when no page shows it.
 		'url'               => isset($row['record_url']) ? (string)$row['record_url'] : null,
@@ -1667,7 +1674,7 @@ function api_form_submission_select() {
 				" . api_form_submission_quiz_sql() . " AS quiz,
 				forms.order_id, forms.paid_at, orders.order_number,
 				" . pg_form_payment_ended_sql('forms') . " AS fee_ended,
-				" . pg_form_answered_sql('forms') . " AS answered
+				" . pg_form_answered_sql('forms') . " AS answered" . pg_order_made_forms_api_select() . "
 			FROM forms
 			LEFT JOIN orders ON orders.id = forms.order_id";
 
@@ -1676,7 +1683,7 @@ function api_form_submission_select() {
 	return "SELECT forms.id, forms.page_id, forms.reference_code, forms.address_name, forms.complete,
 			forms.contact_id, forms.quiz_score, forms.submitted_timestamp, forms.last_modified_timestamp,
 			" . api_form_submission_quiz_sql() . " AS quiz,
-			" . pg_form_answered_sql('forms') . " AS answered
+			" . pg_form_answered_sql('forms') . " AS answered" . pg_order_made_forms_api_select() . "
 		FROM forms";
 
 }
@@ -3990,6 +3997,8 @@ function api_form_submission_schema() {
 		'order_number'      => 'string?',
 		'paid'              => 'boolean?',
 		'fee_ended'         => 'string?',
+		'made_by_order_id'      => 'integer?',
+		'made_by_order_item_id' => 'integer?',
 		'url'               => 'string?',
 		'visible'           => 'boolean',
 		'preview_url'       => 'string',
