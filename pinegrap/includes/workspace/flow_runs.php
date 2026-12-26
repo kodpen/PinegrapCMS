@@ -4606,6 +4606,39 @@ function ws_flow_cancel_result($effect, $name)
 }
 
 /**
+ * Why the person may do nothing of this run again, whichever box it is about:
+ * only the flow's owner may, for a run of their own time whose person was not
+ * erased.
+ *
+ * @param array      $viewer
+ * @param array|null $flow
+ * @param array      $run
+ * @return array|null ws_flow_refusal(); null when they may
+ */
+function ws_flow_run_mend_refusal($viewer, $flow, $run)
+{
+    if (ws_flow_run_access($viewer, $flow, $run) === '') {
+        return ws_flow_refusal(lang('That run could not be found.'), 404);
+    }
+
+    if (!ws_flow_share_manager($viewer, $flow)) {
+        return ws_flow_refusal(lang('Only the owner of the flow can try a box again or skip it.'), 403);
+    }
+
+    if (ws_flow_run_before_owner($flow, $run)) {
+        return ws_flow_refusal(lang('This run belongs to an earlier owner of the flow, so nothing of it is done again.'));
+    }
+
+    // Emptied with the person it was about (includes/fn/privacy_flows.php):
+    // its boxes would work with nobody's name and values.
+    if (!empty(ws_flow_run_context($run)['erased'])) {
+        return ws_flow_refusal(lang('The person this run was about was erased, so nothing of it is done again.'));
+    }
+
+    return null;
+}
+
+/**
  * Whether the person may try a failed box of the run again or skip it: the
  * checks of ws_flow_step_mend(), made on their own so that the API's dry run
  * meets the same refusals. Only the flow's owner may: a box tried again runs
@@ -4623,24 +4656,10 @@ function ws_flow_step_mend_check($viewer, $run, $node_id)
         return ws_flow_refusal(lang('The database has to be updated first.'), 503);
     }
 
-    $flow = ws_flow($run['flow_id']);
+    $refusal = ws_flow_run_mend_refusal($viewer, ws_flow($run['flow_id']), $run);
 
-    if (ws_flow_run_access($viewer, $flow, $run) === '') {
-        return ws_flow_refusal(lang('That run could not be found.'), 404);
-    }
-
-    if (!ws_flow_share_manager($viewer, $flow)) {
-        return ws_flow_refusal(lang('Only the owner of the flow can try a box again or skip it.'), 403);
-    }
-
-    if (ws_flow_run_before_owner($flow, $run)) {
-        return ws_flow_refusal(lang('This run belongs to an earlier owner of the flow, so nothing of it is done again.'));
-    }
-
-    // Emptied with the person it was about (includes/fn/privacy_flows.php):
-    // its boxes would work with nobody's name and values.
-    if (!empty(ws_flow_run_context($run)['erased'])) {
-        return ws_flow_refusal(lang('The person this run was about was erased, so nothing of it is done again.'));
+    if ($refusal) {
+        return $refusal;
     }
 
     $rows = ws_flow_run_steps($run['id']);

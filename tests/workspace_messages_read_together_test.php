@@ -279,7 +279,8 @@ foreach (array(2, 3, 4, 5, 99) as $id) { ws_question_reads($id, 2, $held); }
 $out['held'] = count(preg_grep('/ws_profiles|FROM user /', $asked));
 
 // Of three approvals a box of a flow waits on one.
-table('ws_flow_run_steps', 'id run_id', 'node_id status wait_event wait_key');
+table('ws_flow_run_steps', 'id run_id pass', 'node_id status wait_event wait_key');
+table('ws_flow_runs', 'id version_id');
 put('ws_flow_run_steps', array('id' => 1, 'run_id' => 4, 'status' => 'waiting', 'wait_event' => WS_FLOW_APPROVAL_WAIT, 'wait_key' => ws_flow_approval_key(12)));
 ws_approval_answers_asked(array(11, 12, 13), $waited);
 $out['waited'] = $waited;
