@@ -15,7 +15,7 @@ module: page_bulk
 - One page alone still goes to the bin there without a question when no live flow sends it; when one does, the selection's window opens, with the typed word as for any page (`ui/explorer-bin-confirm-word.md`). When the server cannot answer, nothing is deleted.
 
 ## How many queries?
-- One for the pages of the selection and one for the live flows, however many pages (`pg_explorer_delete_mail_flows()`); a basic user's folders are read once. A selection of files alone asks nothing.
+- One for the pages of the selection and one for the live flows, however many pages (`pg_explorer_delete_mail_flows()`); the folder rights of a basic user are read once a request. Only pages whose folder the person may edit are asked about. A selection of files alone asks nothing.
 
 ## Which flows?
 - `pg_explorer_page_mail_flows()` (`includes/explorer/handle_page_usage.php`): live, a Send an e-mail box of the published graph holds the page's id, and the person may open the flow (`ws_flow_access()`), as "Where used" lists them. A flow the person may not open is not named.
