@@ -2463,10 +2463,6 @@ function ws_api_flow_runs_start($params)
         $channel_id = ($channel_id > 0) ? $channel_id : (int) $flow['channel_id'];
         $refusal = ws_flow_agent_start_refusal(ws_flow_start_agent_tier($channel_id, (int) $agent['app_id']), ws_flow_graph_tier($checked['graph']), (string) $agent['handle']);
 
-        if (($refusal === '') && ws_flow_graph_asks($checked['graph'])) {
-            $refusal = lang('This flow puts a product on sale or takes it off, or switches an offer: a person starts it.');
-        }
-
         if ($refusal !== '') {
             api_fail(403, 'forbidden', $refusal);
         }

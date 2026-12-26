@@ -4,7 +4,7 @@ description: The change box of a role-3 member's flow (R3 #3438, decided in #334
 ---
 
 ## When does a change box propose?
-- `ws_flow_change_asks($builder)` (pure): true for `member`, asked with the owner as they stand now, so a staff-built flow whose owner is role 3 proposes too, never writes directly. Staff change boxes write as before.
+- `ws_flow_change_asks($builder)` (pure): true for `member`, asked with the owner as they stand now, so a staff-built flow whose owner is role 3 proposes too, never writes directly. Staff change boxes write as before, but for the two fields of `sale-flags-ask-a-person.md`, which may take the same way.
 
 ## Which settings and checks?
 - Config gains `channel_id` and `closes_in` (as the approval box); `ws_step_action()` leaves them out of the scheduled step. `ws_step_check()` adds `ws_step_change_ask_check()` for a member: the channel and `ws_approval_input()` with the owner as only approver.

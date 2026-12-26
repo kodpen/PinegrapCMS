@@ -335,13 +335,12 @@ function test_sale_flags_ask_card()
 	pg_assert_contains("'words'        => \$asks ? ws_change_asks_words() : null", $map);
 
 	// Many records at once: the same two answers.
-	pg_assert_contains("'words'        => (\$pending && ws_change_row_asks_always(\$row, \$types)) ? ws_change_asks_words() : null", $map);
+	pg_assert_same(2, substr_count($map, "'words'        => \$asks ? ws_change_asks_words() : null"), 'a record card and a bulk card');
 	$many = ws_talk_change_card(array('action' => 'bulk', 'count' => 3, 'bulk' => array('total' => 3)) + $entry + array('words' => ws_change_asks_words()), '');
 	pg_assert_same(array('Allow', 'No'), array($many['yes'], $many['no']));
 }
 
-// A flow whose box holds such a change is started by a person, however deep
-// the box is; one that a person built keeps its own value.
+// Whether a flow holds such a change, however deep the box is.
 function test_sale_flags_ask_a_flow_with_such_a_box()
 {
 	$types = ws_change_types();
@@ -357,7 +356,7 @@ function test_sale_flags_ask_a_flow_with_such_a_box()
 
 	pg_assert_false(ws_flow_graph_asks($graph(array('record' => 'product', 'action' => 'update', 'id' => 7, 'fields' => array('short_description' => 'Cup'))), $types));
 	pg_assert_false(ws_flow_graph_asks($graph(array('record' => 'product', 'action' => 'delete', 'id' => 7)), $types), 'a deletion is held by its tier');
-	pg_assert_contains('ws_flow_graph_asks($checked[\'graph\'])', pg_test_function_source('ws_api_flow_runs_start'));
+	pg_assert_false(strpos(pg_test_function_source('ws_api_flow_runs_start'), 'ws_flow_graph_asks') !== false, 'the start is not refused: the box asks');
 
 	// Flow 1 starts flow 2 and the scheduled action 5, which starts 6.
 	$box = array('type' => 'change', 'record' => 'offer', 'action' => 'update', 'fields' => array('status' => 'disabled'));
@@ -414,4 +413,151 @@ function test_sale_flags_ask_the_site_api()
 
 	// An application's key and an OAuth connection do not answer the card.
 	pg_assert_contains('ws_change_row_asks_always($change)', pg_test_function_source('ws_api_proposal_decision_gate'));
+}
+
+// A graph of boxes, by id: kind and settings.
+function sale_flags_ask_test_graph($boxes)
+{
+	$nodes = array();
+
+	foreach ($boxes as $id => $box) {
+		$nodes[] = array('id' => $id, 'kind' => $box[0], 'config' => $box[1] ?? array());
+	}
+
+	return array('nodes' => $nodes, 'edges' => array());
+}
+
+// Where the number of the record a box changes comes from: a person's typing
+// and the run's own event are known, all else asks.
+function test_sale_flags_ask_by_where_the_record_number_comes_from()
+{
+	$graph = sale_flags_ask_test_graph(array(
+		'start'  => array('event'),
+		'ai'     => array('ai', array('prompt' => 'Which?')),
+		'agent'  => array('agent', array('prompt' => 'Which?')),
+		'help'   => array('assist', array('instruction' => 'Which?')),
+		'post'   => array('write_post', array('prompt' => 'Write')),
+		'tool'   => array('mcp', array('arguments' => '{}')),
+		'hook'   => array('webhook', array('text' => '')),
+		'sheet'  => array('row_get', array('row' => '4')),
+		'typed'  => array('constants', array('rows' => array(array('key' => 'product', 'type' => 'number', 'value' => '7')))),
+		'read'   => array('record_get', array('record' => 'product', 'id' => '{{trigger.record_id}}')),
+		'readai' => array('record_get', array('record' => 'product', 'id' => '{{node.ai.answer}}')),
+		'find'   => array('records_find', array('record' => 'product', 'where' => '[{"field":"brand","value":"Kod"}]')),
+		'findai' => array('records_find', array('record' => 'product', 'where' => '[{"field":"brand","value":"{{node.ai.answer}}"}]')),
+		'each'   => array('for_each', array('mode' => 'list', 'list' => '{{node.find.list}}', 'fields' => array('record_id', 'mpn'))),
+		'eachai' => array('for_each', array('mode' => 'list', 'list' => '{{node.findai.list}}', 'fields' => array('record_id'))),
+		'sum'    => array('value', array('rule' => 'join', 'a' => '{{node.typed.product}}', 'b' => '')),
+		'sumai'  => array('value', array('rule' => 'join', 'a' => '1', 'b' => '{{node.agent.answer}}')),
+		'loop'   => array('value', array('rule' => 'join', 'a' => '{{node.loop.value}}', 'b' => '')),
+		'done'   => array('change', array('record' => 'product', 'id' => '{{node.each.record_id}}')),
+	));
+
+	foreach (array(7, '7', '{{trigger.record_id}}', '{{trigger.record_id|5}}', '{{node.typed.product}}', '{{node.read.record_id}}', '{{node.each.record_id}}', '{{node.sum.value}}', '{{node.done.record_id}}') as $known) {
+		pg_assert_true(ws_flow_change_id_known($graph, $known), (string) $known);
+	}
+
+	foreach (array('{{node.ai.answer}}', '{{node.agent.answer}}', '{{node.help.record_id}}', '{{node.post.post_id}}', '{{node.tool.result}}', '{{node.hook.body}}', '{{node.sheet.cell_3}}',
+		'{{node.readai.record_id}}', '{{node.eachai.record_id}}', '{{node.sumai.value}}', '{{node.loop.value}}', '{{node.gone.record_id}}', '{{node.read.custom_field_1}}', '{{node.each.mpn}}',
+		'{{trigger.task_field_4}}', '{{var.product}}', '{{source_result}}', '{{product}}', '', null, array()) as $asks) {
+		pg_assert_false(ws_flow_change_id_known($graph, $asks), json_encode($asks));
+	}
+
+	// Any other start may bring what an assistant wrote.
+	foreach (array('manual', 'web', 'mention', 'row', 'schedule') as $start) {
+		pg_assert_false(ws_flow_change_id_known(sale_flags_ask_test_graph(array('start' => array($start))), '{{trigger.record_id}}'), $start);
+	}
+}
+
+// Who started the run, and which boxes it matters to.
+function test_sale_flags_ask_when_an_application_agent_started_the_run()
+{
+	pg_assert_false(ws_flow_run_by_agent(array()), 'a person, an event');
+	pg_assert_false(ws_flow_run_by_agent(array('app_id' => 4, 'agent' => false)), 'the key of an ordinary application');
+	pg_assert_true(ws_flow_run_by_agent(array('app_id' => 4, 'agent' => true)));
+	pg_assert_true(ws_flow_run_by_agent(array('app_id' => 4)), 'a run from before the mark: it cannot be told');
+
+	pg_assert_contains("\$context['agent'] = ws_flow_run_agent_app(\$app_id);", pg_test_function_source('ws_flow_run_start'));
+	pg_assert_contains("\$context['agent'] = ws_flow_run_by_agent(\$source_context);", pg_test_function_source('ws_flow_chain_start'), 'a run it starts carries it on');
+
+	$types = ws_change_types();
+	$graph = sale_flags_ask_test_graph(array('start' => array('manual'), 'ai' => array('ai')));
+
+	foreach (sale_flags_ask_test_fields() as $one) {
+		foreach (array($one[2], $one[3]) as $value) {
+			$box = function ($id, $more = array()) use ($one, $value) {
+				return array('id' => 'c', 'kind' => 'change', 'config' => array('record' => $one[0], 'action' => 'update', 'id' => $id, 'fields' => array($one[1] => $value) + $more));
+			};
+
+			pg_assert_false(ws_flow_box_asks_person($graph, $box(7), false, $types), 'typed by a person, in a run no agent started');
+			pg_assert_true(ws_flow_box_asks_person($graph, $box(7), true, $types));
+			pg_assert_true(ws_flow_box_asks_person($graph, $box('{{node.ai.answer}}'), false, $types));
+			pg_assert_true(ws_flow_box_asks_person($graph, $box('{{node.ai.answer}}', array('short_description' => 'x')), false, $types), 'beside another field');
+		}
+	}
+
+	$other = array('id' => 'c', 'kind' => 'change', 'config' => array('record' => 'product', 'action' => 'update', 'id' => '{{node.ai.answer}}', 'fields' => array('short_description' => 'x')));
+	pg_assert_false(ws_flow_box_asks_person($graph, $other, true, $types), 'any other field is written as today');
+	pg_assert_false(ws_flow_box_asks_person($graph, array('id' => 'p', 'kind' => 'post', 'config' => array()), true, $types));
+}
+
+// The box asks where it can and writes nothing where it cannot.
+function test_sale_flags_ask_a_flow_box_asks_in_its_channel()
+{
+	$run = pg_test_function_source('ws_step_run');
+	$ask = strpos($run, 'ws_step_person_check(');
+	pg_assert_true(($ask !== false) && ($ask < strpos($run, 'ws_flow_retry_wait(')) && ($ask < strpos($run, 'ws_scheduled_do($owner')), 'before anything is written');
+	pg_assert_contains('ws_step_person_check(', pg_test_function_source('ws_flow_box_try'));
+
+	$code = 'namespace PgTestSaleStep; function ws_channel($id) { return ((int) $id === 4 || (int) $id === 9) ? array("id" => (int) $id, "name" => "c" . $id) : null; }'
+		. 'function ws_change_types() { return \ws_change_types(); }'
+		. 'function ws_flow_action_asks($id, $types, $seen) { return $id === 5; }'
+		. 'function ws_step_change_ask_check($viewer, $config, $action) { return array("ok" => true, "error" => "", "action" => array("asks" => true, "channel_id" => $config["channel_id"]) + $action); }'
+		. pg_test_function_source('ws_step_person_check');
+	eval($code);
+
+	$graph = sale_flags_ask_test_graph(array('start' => array('manual'), 'ai' => array('ai')));
+	$box = function ($id, $channel = 0) {
+		return array('id' => 'c', 'kind' => 'change', 'config' => array('record' => 'product', 'action' => 'update', 'id' => $id, 'fields' => array('enabled' => '1'), 'channel_id' => $channel));
+	};
+	$check = array('ok' => true, 'error' => '', 'action' => array('record' => 'product', 'id' => 7));
+	$owner = array('id' => 1);
+
+	pg_assert_same($check, \PgTestSaleStep\ws_step_person_check($check, $owner, $graph, $box(7), false, 4), 'a typed number is written as today');
+	pg_assert_same(4, \PgTestSaleStep\ws_step_person_check($check, $owner, $graph, $box('{{node.ai.answer}}'), false, 4)['action']['channel_id'], 'the channel of the run');
+	pg_assert_same(9, \PgTestSaleStep\ws_step_person_check($check, $owner, $graph, $box(7, 9), true, 4)['action']['channel_id'], 'the box\'s own first');
+
+	foreach (array(0, 77) as $none) {
+		$refused = \PgTestSaleStep\ws_step_person_check($check, $owner, $graph, $box(7), true, $none);
+		pg_assert_false($refused['ok'], 'no channel, nothing written');
+		pg_assert_contains('home channel', $refused['error']);
+	}
+
+	$asked = array('action' => array('asks' => true, 'channel_id' => 2)) + $check;
+	pg_assert_same($asked, \PgTestSaleStep\ws_step_person_check($asked, $owner, $graph, $box(7), true, 4), 'a member\'s box asks already');
+	$failed = array('ok' => false, 'error' => 'gone', 'action' => null);
+	pg_assert_same($failed, \PgTestSaleStep\ws_step_person_check($failed, $owner, $graph, $box(7), true, 4));
+
+	// A scheduled action has nobody to ask.
+	$start = function ($target) { return array('id' => 's', 'kind' => 'start_action', 'config' => array('target_id' => $target)); };
+	pg_assert_false(\PgTestSaleStep\ws_step_person_check($check, $owner, $graph, $start(5), true, 4)['ok']);
+	pg_assert_true(\PgTestSaleStep\ws_step_person_check($check, $owner, $graph, $start(5), false, 4)['ok']);
+	pg_assert_true(\PgTestSaleStep\ws_step_person_check($check, $owner, $graph, $start(6), true, 4)['ok']);
+}
+
+// A bulk change has no Undo after a person's Allow, and its card says so.
+function test_sale_flags_ask_a_bulk_card_says_it_stays()
+{
+	pg_assert_contains("'note'         => \$asks ? lang('This cannot be undone.') : ''", pg_test_function_source('ws_changes_map'));
+}
+
+// What is written is the record the person allowed, whatever a value names by then.
+function test_sale_flags_ask_a_flow_box_writes_the_record_it_asked_about()
+{
+	pg_assert_contains("'call'        => array('id' => (int) \$action['id'])", pg_test_function_source('ws_step_change_ask'));
+
+	$node = array('config' => array('id' => '{{node.ai.answer}}', 'record' => 'product'));
+	$step = array('result' => json_encode(array('text' => 'x', 'data' => array('call' => array('id' => 12)))));
+	pg_assert_same(12, ws_step_change_config_now(array(), $step, $node, array(), array())['id']);
+	pg_assert_same(7, ws_step_change_config_now(array(), $step, array('config' => array('id' => 7)), array(), array())['id'], 'a typed number stays');
 }

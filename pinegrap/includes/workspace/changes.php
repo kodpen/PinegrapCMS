@@ -4960,6 +4960,7 @@ function ws_changes_map($viewer, $ids, $by = 'message_id')
             // (bulk_variant_sets.php).
             $sets = ws_bulk_sets_is($spec);
             $may = $asker && $sees && ws_change_allowed($viewer, $type, 0);
+            $asks = $pending && ws_change_row_asks_always($row, $types);
             $items = array();
 
             foreach ($sees ? $bulk['sample'] : array() as $sample) {
@@ -4982,7 +4983,9 @@ function ws_changes_map($viewer, $ids, $by = 'message_id')
                 'reason'       => $sees ? ws_plain_text($viewer, (string) $row['reason'], $refs) : '',
                 'warning'      => '',
                 // Asked every time: the card's two answers.
-                'words'        => ($pending && ws_change_row_asks_always($row, $types)) ? ws_change_asks_words() : null,
+                'words'        => $asks ? ws_change_asks_words() : null,
+                // Allowed by a person, it has no Undo (ws_agent_undo_asked()).
+                'note'         => $asks ? lang('This cannot be undone.') : '',
                 'picture'      => ($pending && $sees) ? ws_picture_line_bulk($spec, $viewer) : null,
                 'off_sale'     => $sees ? ws_off_sale_line_bulk($spec, $row, $viewer) : null,
                 'bulk'         => array(

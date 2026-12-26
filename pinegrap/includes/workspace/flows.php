@@ -2959,6 +2959,8 @@ function ws_flow_publish_check($viewer, $flow, $data = array())
 
         if (!empty(ws_flow_kinds()[$node['kind']]['step'])) {
             $step = ws_step_check($viewer, $node['kind'], $node['config'], ws_flow_starts_on_join($graph));
+            // One that waits for a person needs a channel to ask in.
+            $step = ws_step_person_check($step, $viewer, $graph, $node, false, (int) ($flow['channel_id'] ?? 0));
 
             if (!$step['ok']) {
                 $refuse($node, lang(array('string' => 'The box {var:1}: {var:2}', 'vars' => array(($names[(string) $node['id']] ?? ws_flow_box_name($node)), $step['error']))));
