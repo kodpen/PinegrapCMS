@@ -150,19 +150,19 @@ function test_erp_waybill_list_state_is_the_one_the_row_shows()
 	require_once(PG_FUNCTIONS_DIR . '/includes/erp/waybills.php');
 	require_once(PG_FUNCTIONS_DIR . '/includes/erp/books_start.php');
 
-	$facts = array('start' => 1000, 'outside' => true);
-	$state = pg_erp_waybill_list_state_sql(erp_order_outside_sql('o', $facts), erp_order_before_books_sql('o', $facts));
+	$facts = array('start' => 1000, 'outside' => true, 'resent' => true);
+	$state = pg_erp_waybill_list_state_sql(erp_order_outside_sql('o', $facts), erp_order_before_books_sql('o', $facts), erp_order_sent_again_sql('o', $facts));
 	$db = pg_test_sqlite();
-	$shown = array('none' => 'open', 'draft' => 'drafted', 'invoiced' => 'invoiced', '' => 'open', 'invoiced_outside' => 'outside', 'before_books' => 'before');
+	$shown = array('none' => 'open', 'draft' => 'drafted', 'invoiced' => 'invoiced', '' => 'open', 'invoiced_outside' => 'outside', 'before_books' => 'before', 'sent_again' => 'sent_again');
 
 	foreach (array('issued', 'cancelled') as $status) {
 		foreach (array(null, 'draft', 'issued', 'paid', 'cancelled') as $invoice) {
-			foreach (array(null, array(0, 2000), array(1, 2000), array(0, 500), array(1, 500)) as $order) {
+			foreach (array(null, array(0, 2000), array(1, 2000), array(0, 500), array(1, 500), array(0, 2000, 'resend_lost'), array(1, 2000, 'resend_lost'), array(0, 500, 'resend_lost'), array(0, 2000, 'exchange')) as $order) {
 				$sql = 'SELECT ' . $state . ' FROM (SELECT ' . $db->quote($status) . ' AS status) w'
 					. ' LEFT JOIN (SELECT 7 AS id, ' . $db->quote((string) $invoice) . ' AS status) i ON ' . (($invoice === null) ? '1 = 0' : '1 = 1')
-					. ' LEFT JOIN (SELECT 9 AS id, ' . (int) ($order[0] ?? 0) . ' AS erp_invoiced_outside, ' . (int) ($order[1] ?? 0) . ' AS order_date) o ON ' . (($order === null) ? '1 = 0' : '1 = 1');
+					. ' LEFT JOIN (SELECT 9 AS id, ' . (int) ($order[0] ?? 0) . ' AS erp_invoiced_outside, ' . (int) ($order[1] ?? 0) . ' AS order_date, ' . $db->quote((string) ($order[2] ?? '')) . ' AS follows_kind) o ON ' . (($order === null) ? '1 = 0' : '1 = 1');
 				$result = $db->query($sql);
-				$row = array('invoice_id' => ($invoice === null) ? 0 : 7, 'invoice_status' => $invoice, 'erp_invoiced_outside' => $order[0] ?? null, 'order_date' => $order[1] ?? null);
+				$row = array('invoice_id' => ($invoice === null) ? 0 : 7, 'invoice_status' => $invoice, 'erp_invoiced_outside' => $order[0] ?? null, 'order_date' => $order[1] ?? null, 'follows_kind' => $order[2] ?? null);
 				$drawn = erp_waybill_invoice_state($row);
 				$expected = ($status === 'cancelled') ? 'cancelled' : $shown[($drawn === 'none') ? erp_order_kept_out($row, 1000) : $drawn];
 
@@ -178,7 +178,7 @@ function test_erp_waybill_list_search_finds_what_the_cells_show()
 
 	pg_assert_contains("DATE_FORMAT(w.issue_date, '" . ((DATE_FORMAT === 'month_day') ? '%c/%e/%Y' : '%e/%c/%Y') . "') LIKE '%9/26/2026%'", three_paged_lists_where($search, '9/26/2026'), 'a day as printed');
 	pg_assert_false(strpos(three_paged_lists_where($search, 'Acme'), 'DATE_FORMAT') !== false, 'no day is written out for a word');
-	pg_assert_contains("IN ('open', 'drafted', 'invoiced', 'outside')", three_paged_lists_where($search, 'invoice'), 'a part of the status words');
+	pg_assert_contains("IN ('open', 'drafted', 'invoiced', 'outside', 'sent_again')", three_paged_lists_where($search, 'invoice'), 'a part of the status words');
 	pg_assert_contains("LIKE '%12%'", three_paged_lists_where($search, '12'), 'a count of lines');
 	pg_assert_same('', pg_erp_waybill_list_count_term('IRS2026'), 'a number is no count');
 }
