@@ -6992,6 +6992,7 @@ function ws_change_write_order($viewer, $action, $record, $values)
             return array('ok' => false, 'error' => (($outcome['code'] ?? '') === 'proof_waits') ? (string) $outcome['message'] : lang('The tracking numbers could not be saved.'), 'id' => 0);
         }
 
+        $notice = trim($notice . "\n" . pg_units_left_saved_text($outcome['units_added']));
         $kept = ws_change_order_tracking_kept((array) ($record['__tracking_numbers'] ?? array()), (array) $values['tracking_numbers'], ws_change_order_tracking($record['id']));
 
         if ($kept) {

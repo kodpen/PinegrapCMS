@@ -220,21 +220,168 @@ function pg_units_parcel_label_lines(array $lines, array $short)
 }
 
 /**
- * Whether a parcel of the address left the shop (pg_shipment_left_shop()), one
+ * The parcels of an address that left the shop (pg_shipment_left_shop()), one
  * recorded on no address of the order among them.
  *
  * @param int  $ship_to_id
  * @param bool $labels a bought label that has not moved counts too: for a
  *                     save that records the arrival of what it is on
- * @return bool
+ * @return array shipping_tracking_numbers.id => when its label was bought
+ *               (unix time), 0 for a number somebody reported
  */
-function pg_units_address_left($ship_to_id, $labels = false)
+function pg_units_parcels_left($ship_to_id, $labels = false)
 {
-    return (bool) db_value("SELECT parcel.id FROM shipping_tracking_numbers AS parcel
+    $bought = pg_shipment_rows_ready() ? "(CASE WHEN parcel.source = 'carrier' THEN parcel.created_at ELSE 0 END)" : '0';
+
+    return array_map('intval', array_column((array) db_items("SELECT parcel.id, " . $bought . " AS bought FROM shipping_tracking_numbers AS parcel
         INNER JOIN ship_tos ON ship_tos.order_id = parcel.order_id
         WHERE (ship_tos.id = '" . (int) $ship_to_id . "') AND (parcel.ship_to_id IN (0, ship_tos.id))
-            AND " . ($labels ? "TRIM(parcel.number) <> ''" : pg_shipment_left_shop_sql('parcel')) . "
-        LIMIT 1");
+            AND " . ($labels ? "TRIM(parcel.number) <> ''" : pg_shipment_left_shop_sql('parcel'))), 'bought', 'id'));
+}
+
+/**
+ * Records what a parcel that just left carried. The first of an address:
+ * pg_units_left_record(). A further one, or one after a mark without a number:
+ * what the shop holds and has not sent of the lines the software counted
+ * itself. A number put in the place of another is no further parcel.
+ *
+ * @param int   $order_id
+ * @param int   $ship_to_id
+ * @param array $before pg_units_parcels_left() before the write
+ * @param array $after  and after it
+ * @return array order_items.id => units a further parcel added
+ */
+function pg_units_left_new($order_id, $ship_to_id, array $before, array $after)
+{
+    $new = array_diff_key($after, $before);
+
+    if (!$new || (count($after) <= count($before))) {
+        return array();
+    }
+
+    $first = $before ? array() : pg_units_left_record($order_id, $ship_to_id);
+
+    // A label bought before a line was counted is on the box counted then.
+    $bought = in_array(0, $new, true) ? 0 : max($new);
+    $marks = array_diff_key(pg_units_left_marks($order_id, $ship_to_id), $first);
+    $marks = array_filter($marks, function ($mark) use ($bought) {
+        return ($bought === 0) || ($bought > $mark['at']);
+    });
+
+    if (!$marks || !db_value("SELECT id FROM orders WHERE (id = '" . (int) $order_id . "') AND (status IN ('complete', 'exported'))")) {
+        return array();
+    }
+
+    $short = pg_units_parcel_short($ship_to_id);
+    $units = pg_orders_units_to_send(array((int) $order_id))[(int) $order_id] ?? array();
+    $added = array();
+
+    foreach ($marks as $id => $mark) {
+        // What the parcel's pack counted of the line goes here once a parcel
+        // has a pack of its own.
+        $carries = (int) ($short[$id] ?? $units[$id]['to_send'] ?? 0);
+
+        if ($carries > 0) {
+            $added[$id] = $carries;
+        }
+    }
+
+    $written = pg_units_left_write($order_id, array_map(function ($id) use ($marks, $added) {
+        return $marks[$id]['units'] + $added[$id];
+    }, array_combine(array_keys($added), array_keys($added))), true, true);
+
+    return array_intersect_key($added, $written);
+}
+
+/**
+ * The lines of an address whose shipped quantity was last written by the
+ * software (pg_units_left_write()), by the audit trail. One a person typed or
+ * a report counted whole is not among them, nor any once the trail is gone.
+ *
+ * @param int $order_id
+ * @param int $ship_to_id 0 for every address of the order
+ * @return array order_items.id => units (the quantity now), before (the one it
+ *               raised, null for a first count), at (unix time)
+ */
+function pg_units_left_marks($order_id, $ship_to_id = 0)
+{
+    if (!pg_audit_ready()) {
+        return array();
+    }
+
+    $last = array();
+
+    foreach ((array) db_items("SELECT created_at, before_json, after_json FROM audit_log
+        WHERE (entity_type = 'order') AND (entity_id = '" . (int) $order_id . "') AND (after_json LIKE '%shipped_quantity.%')
+        ORDER BY id") as $row) {
+        $after = (array) json_decode((string) $row['after_json'], true);
+        $before = (array) json_decode((string) $row['before_json'], true);
+
+        foreach ($after as $field => $value) {
+            if (preg_match('/^shipped_quantity\.(\d+) /', (string) $field, $line)) {
+                $was = (string) ($before[$field] ?? '');
+                $last[(int) $line[1]] = !array_key_exists('note', $after) ? null
+                    : array('units' => (int) $value, 'before' => ($was === '') ? null : (int) $was, 'at' => (int) $row['created_at']);
+            }
+        }
+    }
+
+    $last = array_filter($last);
+
+    if (!$last) {
+        return array();
+    }
+
+    $stored = array_column((array) db_items("SELECT id, shipped_quantity FROM order_items
+        WHERE (order_id = '" . (int) $order_id . "') AND (show_shipped_quantity = 1)"
+        . (((int) $ship_to_id > 0) ? " AND (ship_to_id = '" . (int) $ship_to_id . "')" : '')), 'shipped_quantity', 'id');
+
+    return array_filter($last, function ($mark, $id) use ($stored) {
+        return isset($stored[$id]) && ((int) $stored[$id] === $mark['units']);
+    }, ARRAY_FILTER_USE_BOTH);
+}
+
+/**
+ * The sentence beside a line a further parcel raised, with the way back for a
+ * number that was a spare part's. Plain text.
+ *
+ * @param array|null $mark pg_units_left_marks() of the line
+ * @return string '' when there is nothing to say
+ */
+function pg_units_left_added_text($mark)
+{
+    if (!$mark || ($mark['before'] === null)) {
+        return '';
+    }
+
+    $added = $mark['units'] - $mark['before'];
+
+    return lang(array(
+        'string' => ($added === 1)
+            ? '{var:1} unit was counted as shipped with the last parcel. If it carried something else, type {var:2} in the Shipped box.'
+            : '{var:1} units were counted as shipped with the last parcel. If it carried something else, type {var:2} in the Shipped box.',
+        'vars'   => array(pg_format_number($added, 0), pg_format_number($mark['before'], 0)),
+    ));
+}
+
+/**
+ * The sentence of a save whose number was a further parcel's, plain text.
+ *
+ * @param int $units pg_units_left_new(), added up
+ * @return string '' for none
+ */
+function pg_units_left_saved_text($units)
+{
+    if ((int) $units <= 0) {
+        return '';
+    }
+
+    return lang(array(
+        'string' => ((int) $units === 1)
+            ? '{var:1} unit was counted as shipped with the new tracking number.'
+            : '{var:1} units were counted as shipped with the new tracking number.',
+        'vars'   => array(pg_format_number((int) $units, 0)),
+    ));
 }
 
 /**
@@ -293,9 +440,9 @@ function pg_units_waiting_text($units)
  * Writes what the first parcel of an address carried, as the shipped quantity
  * of each line the shop held only a part of. A line with a quantity keeps it.
  *
- * The caller asks pg_units_address_left() before its own write and calls this
- * once that write made the parcel leave, never for a later parcel: by then
- * the units that came in meanwhile stand on the line too.
+ * Called by pg_units_left_new() once a write made the first parcel leave,
+ * never for a later one: by then the units that came in meanwhile stand on
+ * the line too.
  *
  * @param int $order_id
  * @param int $ship_to_id
@@ -315,9 +462,10 @@ function pg_units_left_record($order_id, $ship_to_id)
  * @param array $units    order_items.id => the line's shipped quantity
  * @param bool  $raise    a line that has a quantity takes a higher one: a
  *                        door that sends what came in since
+ * @param bool  $further  a further parcel's: the lines may be whole now
  * @return array order_items.id => units written
  */
-function pg_units_left_write($order_id, array $units, $raise = false)
+function pg_units_left_write($order_id, array $units, $raise = false, $further = false)
 {
     $written = array();
     $before = array();
@@ -353,7 +501,9 @@ function pg_units_left_write($order_id, array $units, $raise = false)
 
     $order_number = (string) db_value("SELECT order_number FROM orders WHERE id = '" . (int) $order_id . "'");
     $why = pg_log_lang(array(
-        'string' => 'Order {var:1}: the parcel left while the shop held only a part of the goods, so the software recorded as shipped only what the parcel carried ({var:2}).',
+        'string' => $further
+            ? 'Order {var:1}: a further parcel left, so the software recorded as shipped what the shop held and had not sent yet ({var:2}).'
+            : 'Order {var:1}: the parcel left while the shop held only a part of the goods, so the software recorded as shipped only what the parcel carried ({var:2}).',
         'vars'   => array($order_number, implode(', ', $told)),
     ));
 

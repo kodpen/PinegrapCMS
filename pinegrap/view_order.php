@@ -962,6 +962,8 @@ if (!$_POST) {
     // in a field still saves, never marks the first card shipped (the
     // browser presses the form's first submit button).
     $ship_mark_shown = false;
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/units_left.php');
+    $units_left_marks = ($status === 'cancelled') ? array() : pg_units_left_marks($id);
     $ship_mark_address = ((string) $contact_id !== '')
         ? (string) db_value("SELECT email_address FROM contacts WHERE id = '" . e($contact_id) . "'")
         : '';
@@ -1781,6 +1783,8 @@ if (!$_POST) {
                 // line with no address goes into the card after the shipments.
                 // A cancelled order's put-back lowered stock_taken, so its
                 // "Taken from stock" note would read as oversold: none there.
+                $units_added_text = pg_units_left_added_text($units_left_marks[(int) $order_item_id] ?? null);
+
                 $output_line_row = pg_order_view_line(array(
                     'name_html' => $output_product_name . ($line_states[(int) $order_item_id] ?? ''),
                     'image_html' => $output_image,
@@ -1801,7 +1805,7 @@ if (!$_POST) {
                     'amount_html' => (int) $quantity . ' × ' . $order_amount($product_price),
                     'shipped_html' => pg_order_view_line_shipped($output_shipped_quantity_field, $quantity),
                     'total_html' => $order_amount($product_total),
-                    'parts_html' => $output_gift_cards . $output_forms . pg_order_proof_block($id, $order_item_id, pg_order_proof_line_name($order_item)),
+                    'parts_html' => (($units_added_text !== '') ? '<p class="form-text fg-secondary mb-2 pg-print-none" data-pg-units-added><i class="bi bi-truck me-1" aria-hidden="true"></i>' . h($units_added_text) . '</p>' : '') . $output_gift_cards . $output_forms . pg_order_proof_block($id, $order_item_id, pg_order_proof_line_name($order_item)),
                 ));
 
                 if ((int) $ship_tos[$key]['ship_to_id'] > 0) {
@@ -4082,7 +4086,8 @@ if (!$_POST) {
         // if the user is going to be sent to the view orders screen, then prepare notice
         if (basename((string) parse_url($target, PHP_URL_PATH)) === 'view_orders.php') {
             $liveform_view_orders = new liveform('view_orders');
-            $liveform_view_orders->add_notice(lang('The order has been saved.'));
+            $save_added = pg_units_left_saved_text($response['units_added']);
+            $liveform_view_orders->add_notice(lang('The order has been saved.') . (($save_added !== '') ? ' ' . h($save_added) : ''));
         }
         
         header('Location: ' . URL_SCHEME . HOSTNAME . $target);

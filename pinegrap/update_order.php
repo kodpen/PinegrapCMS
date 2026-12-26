@@ -166,9 +166,9 @@ function update_order($request, $locked = false) {
         // starts nothing the sale's shipment starts once.
         $recipient['sent_later'] = pg_shipment_later_read($recipient['id']);
 
-        // Whether a parcel had left before this save: only the first one that
-        // does is written on lines the shop holds a part of.
-        $recipient['left_before'] = pg_units_address_left($recipient['id']);
+        // The parcels that had left before this save: one that leaves now is
+        // written on lines the shop holds a part of.
+        $recipient['left_before'] = pg_units_parcels_left($recipient['id']);
 
         // What the address held before this save, to tell a correction by.
         $stored_ship_date = (string) $recipient['ship_date'];
@@ -424,11 +424,11 @@ function update_order($request, $locked = false) {
     // the shop holds of a line, after the quantities typed in this save and on
     // an audit line of its own. A file, the API and ShipWorks count the lines
     // themselves.
+    $units_added = 0;
+
     foreach (($source === 'panel') ? $order['recipients'] : array() as $left_recipient) {
-        if (!$left_recipient['left_before']
-            && pg_units_address_left($left_recipient['id'], isset($deliveries[$left_recipient['id']]))) {
-            pg_units_left_record($order['id'], $left_recipient['id']);
-        }
+        $units_added += array_sum(pg_units_left_new($order['id'], $left_recipient['id'], $left_recipient['left_before'],
+            pg_units_parcels_left($left_recipient['id'], isset($deliveries[$left_recipient['id']]))));
     }
 
     // A shipment or delivery entered by mistake and taken back: what waits to
@@ -580,5 +580,7 @@ function update_order($request, $locked = false) {
 
     return array(
         'status' => 'success',
+        // Units a further parcel's number counted (pg_units_left_new()).
+        'units_added' => $units_added,
         'order' => $order);
 }

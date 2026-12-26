@@ -1815,15 +1815,6 @@ function api_orders_ship($params) {
 
 	}
 
-	// A bought label that left with a part of a line counts as reported, as the
-	// tracking number file does it: named again once the rest came in, it must
-	// not count units that are not in its box.
-	if ($plan['waiting_lines'] && is_array($outcome) && (($outcome['status'] ?? '') === 'success')) {
-
-		pg_shipment_label_reported((int)$recipient['id'], api_orders_ship_labels($numbers, pg_shipping_sent_parcels((int)$recipient['id'])), 'api');
-
-	}
-
 	pg_order_ship_mark_unlock($id);
 
 	pg_order_proof_ship_release((int)$recipient['id'], '');
@@ -1976,26 +1967,6 @@ function api_orders_ship_waiting_lines($items) {
 	}
 
 	return $lines;
-
-}
-
-// The bought labels among the numbers sent, as the address has them. Pure.
-function api_orders_ship_labels($numbers, $stored) {
-
-	$named = array_fill_keys(array_map('pg_shipment_number_key', $numbers), true);
-	$labels = array();
-
-	foreach ($stored as $parcel) {
-
-		if (isset($named[pg_shipment_number_key($parcel['number'])]) && !pg_order_ship_mark_told(array($parcel))) {
-
-			$labels[] = $parcel['number'];
-
-		}
-
-	}
-
-	return $labels;
 
 }
 

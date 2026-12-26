@@ -612,7 +612,8 @@ function pg_shipping_held_line($item, $ordered, $units)
  * @param  array      $numbers every number the address has once the report is
  *                             written; none counts nothing
  * @param  array      $stored  the address's parcels before it: number,
- *                             source, created_at
+ *                             source, created_at, counted (a label older
+ *                             than what the software counted of a line)
  * @param  array|null $pack    pg_shipping_sent_pack(), or null
  * @return array as pg_shipping_full_items()
  */
@@ -654,6 +655,8 @@ function pg_shipping_sent_items($items, $numbers, $stored, $pack)
             // A bought label leaves the shop only now. After a short pack its
             // box may be the one counted already: the boxes above decide.
             $label = isset($by_key[$key]) && !pg_order_ship_mark_told(array($by_key[$key]));
+            // One bought before a line was counted is on the box counted then.
+            $label = $label && empty($by_key[$key]['counted']);
             $added = $added || !isset($by_key[$key]) || ($label && ($short_at === 0));
         }
 
@@ -934,7 +937,14 @@ function pg_shipping_sent_items_read($order_id, $ship_to_id, $numbers)
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/units_left.php');
     $items = pg_units_held_lines(pg_shipping_sent_lines_parts(pg_pack_items_refunded($items, $ship_to_id)), $ship_to_id);
 
-    return pg_shipping_sent_items($items, $numbers, pg_shipping_sent_parcels($ship_to_id), pg_shipping_sent_pack($ship_to_id));
+    $parcels = pg_shipping_sent_parcels($ship_to_id);
+    $marks = $parcels ? array_column(pg_units_left_marks($order_id, $ship_to_id), 'at') : array();
+
+    foreach ($marks ? $parcels : array() as $i => $parcel) {
+        $parcels[$i]['counted'] = (int) $parcel['created_at'] <= max($marks);
+    }
+
+    return pg_shipping_sent_items($items, $numbers, $parcels, pg_shipping_sent_pack($ship_to_id));
 }
 
 /**

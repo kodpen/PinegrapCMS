@@ -82,11 +82,11 @@ function test_shipped_doors_file_and_api_count_a_parcel()
 	pg_assert_same(array(array('id' => 7, 'shipped_quantity' => 60)), pg_shipping_sent_items(array(shipped_doors_line(36, null)), array('A1', 'B2'), $a, null), 'the parcel of the rest');
 	pg_assert_same(array(array('id' => 7, 'shipped_quantity' => 0)), pg_shipping_sent_items(array(shipped_doors_line(0, null)), array('A1'), $a, null), 'a 0 recorded is a count');
 
-	// A bought label counts as reported once it left with a part, so named
-	// again it is no parcel of the rest; one bought for the rest is.
-	$label = shipped_doors_parcel('L 1', 'carrier');
-	pg_assert_same(array('L 1'), api_orders_ship_labels(array('l1', 'A1'), array($label, shipped_doors_parcel('A1'), shipped_doors_parcel('L2', 'carrier'))));
-	pg_assert_same(60, pg_shipping_sent_items(array(shipped_doors_line(36, null)), array('L1', 'A1'), array($label, $a[0]), null)[0]['shipped_quantity']);
+	// A bought label on the box counted already is no parcel of the rest; one
+	// bought since is.
+	$label = shipped_doors_parcel('L1', 'carrier');
+	pg_assert_same(36, pg_shipping_sent_items(array(shipped_doors_line(36, null)), array('L1'), array($label + array('counted' => true)), null)[0]['shipped_quantity']);
+	pg_assert_same(60, pg_shipping_sent_items(array(shipped_doors_line(36, null)), array('L1'), array($label), null)[0]['shipped_quantity']);
 
 	// A pack closed short for the units that are not here says the same.
 	$pack = array('short' => true, 'short_at' => 500, 'scanned' => 36, 'missing' => array(4 => 24));
