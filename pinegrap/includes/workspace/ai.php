@@ -1695,8 +1695,8 @@ function ws_ai_test_site($row = array(), $set = null)
 /**
  * How many calls of the model a request has: an assistant's job its own
  * number, a list's for each record (assist_jobs.php), any other
- * WS_AI_MAX_STEPS; the rounds of look and mend come on top
- * (ai_look_rounds.php).
+ * WS_AI_MAX_STEPS; the rounds of look and mend (ai_look_rounds.php) and the
+ * calls of its side reads (ai_side_read.php) come on top.
  *
  * @param array $row
  * @param array $state
