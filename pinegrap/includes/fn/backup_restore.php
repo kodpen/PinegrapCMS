@@ -377,10 +377,12 @@ function pg_restore_folder_names($path)
  * @param string $source the folder in the backup
  * @param string $stage  pg_restore_stage_path()
  * @param string $target the site's folder
+ * @param array  $keep   names the site keeps, as the backup's are cut short
+ *                       or missing (pg_backup_file_list_kept())
  * @return array error (when nothing could be done), copied (files in place),
  *               failed (names that could not be put in place)
  */
-function pg_restore_place_folder($source, $stage, $target)
+function pg_restore_place_folder($source, $stage, $target, array $keep = array())
 {
     $answer = array('error' => '', 'copied' => 0, 'failed' => array());
 
@@ -399,7 +401,7 @@ function pg_restore_place_folder($source, $stage, $target)
 
         $moved = !$staged || is_dir($old) || @mkdir($old, 0755);
 
-        foreach ($names as $name) {
+        foreach (array_diff($names, $keep) as $name) {
             if (!$staged) {
                 @unlink($target . '/' . $name);
             } elseif ($moved) {
@@ -416,18 +418,18 @@ function pg_restore_place_folder($source, $stage, $target)
 
     if (!$staged) {
 
-        $answer['failed'] = pg_backup_copy_folder($source, $target);
+        $answer['failed'] = pg_backup_copy_folder($source, $target, $keep);
 
     } else {
 
-        foreach ((array) pg_restore_folder_names($moving) as $name) {
+        foreach (array_diff((array) pg_restore_folder_names($moving), $keep) as $name) {
             if (!@rename($moving . '/' . $name, $target . '/' . $name)) {
                 $answer['failed'][] = $name;
             }
         }
 
         // One that went missing while it waited comes from the backup again.
-        foreach (($source !== $stage) ? (array) pg_restore_folder_names($source) : array() as $name) {
+        foreach (($source !== $stage) ? array_diff((array) pg_restore_folder_names($source), $keep) : array() as $name) {
             if (!in_array($name, $answer['failed'], true) && !file_exists($target . '/' . $name) && !pg_restore_copy_whole($source . '/' . $name, $target . '/' . $name)) {
                 $answer['failed'][] = $name;
             }
@@ -435,6 +437,14 @@ function pg_restore_place_folder($source, $stage, $target)
     }
 
     $answer['copied'] = count((array) pg_restore_folder_names($target));
+
+    // What the site keeps and the backup lacks must not stand in for a file
+    // that is still to come.
+    foreach ($keep as $name) {
+        if (!is_file(($staged ? $moving : $source) . '/' . $name) && is_file($target . '/' . $name)) {
+            $answer['copied']--;
+        }
+    }
 
     return $answer;
 }
@@ -628,8 +638,8 @@ function pg_restore_archive_root(array $names)
  * sql.sql sits at the top of the archive (the automatic backup, an archive
  * the Backup Manager downloads) or in one folder (a backup folder zipped by
  * hand), the way the installation screen's upload takes it. The restore
- * extracts sql.sql and the files directly under files/ and layouts/ next to
- * it, which is what the installation copies; everything else is left in the
+ * extracts sql.sql, the list of the files and the files directly under files/
+ * and layouts/ next to it, which is what the installation copies; everything else is left in the
  * archive, and so is a name that could point outside the working folder.
  *
  * @param string $path
@@ -694,7 +704,7 @@ function pg_restore_archive_read($path)
                 continue;
             }
 
-        } elseif ($name !== 'sql.sql') {
+        } elseif (($name !== 'sql.sql') && ($name !== PG_BACKUP_FILE_LIST)) {
             continue;
         }
 
@@ -2590,8 +2600,8 @@ function pg_restore_count_rows($table)
 /**
  * The files the site has and the backup names in its database, but does not
  * bring in its folder: a folder that was only partly copied. The restore
- * would delete them. A file that is there but was cut short cannot be told
- * from a whole one, as nothing in a folder backup records its size.
+ * would delete them. A file that was cut short is found by the backup's list
+ * of names and sizes, when it has one (pg_backup_file_list_damage()).
  *
  * No database access.
  *
@@ -2644,8 +2654,9 @@ function pg_restore_loaded_column($sql)
 /**
  * What the person has to see before the loaded tables replace the site's:
  * null when nothing has to be asked, as for every whole backup of the
- * software. Asked when the end of the dump could not be known, and when the
- * backup's folder lacks files its own database names.
+ * software. Asked when the end of the dump could not be known, when the
+ * backup's folder lacks files its own database names, and when files are
+ * shorter than the backup's list says, are missing, or the list is cut.
  *
  * @param array  $state         phase 'loaded'
  * @param array  $system_tables every table the software creates
@@ -2655,7 +2666,9 @@ function pg_restore_loaded_column($sql)
  * @return array|null folder, bytes (of sql.sql), whole, version, lost and
  *               newer (table => rows of the site's tables the backup lacks:
  *               the ones it should have, and the ones a later version made),
- *               last (table, rows in the backup and on the site) and files
+ *               last (table, rows in the backup and on the site), files,
+ *               damage (pg_backup_file_list_damage()) and site (whether the
+ *               database holds a site)
  */
 function pg_restore_report(array &$state, array $system_tables, $accepted, $files_path, $layouts_path)
 {
@@ -2663,14 +2676,26 @@ function pg_restore_report(array &$state, array $system_tables, $accepted, $file
         $state['accepted'] = true;
     }
 
-    if (($state['phase'] !== 'loaded') || !empty($state['accepted']) || pg_restore_is_baseline($state['folder'])) {
+    if (($state['phase'] !== 'loaded') || pg_restore_is_baseline($state['folder'])) {
+        return null;
+    }
+
+    $content = pg_restore_content_path($state);
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/backup_file_list.php');
+
+    // Kept with the restore: once the files are placed, neither side is as it was.
+    $state['damage'] = pg_backup_file_list_damage($content, array('files' => $files_path, 'layouts' => $layouts_path));
+
+    if (!empty($state['accepted'])) {
         return null;
     }
 
     $live = pg_restore_tables('');
+    $site = (bool) array_intersect(array('config', 'user', 'page'), $live);
 
     // An empty database has nothing to lose.
-    if (!array_intersect(array('config', 'user', 'page'), $live)) {
+    if (!$site && ($state['damage'] === null)) {
         return null;
     }
 
@@ -2682,26 +2707,27 @@ function pg_restore_report(array &$state, array $system_tables, $accepted, $file
         return null;
     }
 
-    $content = pg_restore_content_path($state);
-
-    $files = array_merge(
-        pg_restore_files_missing(pg_restore_loaded_column('SELECT name FROM `' . $new . 'files`'), $content . '/files', $files_path),
-        pg_restore_files_missing(pg_restore_loaded_column("SELECT CONCAT(page_id, '.php') FROM `" . $new . 'page` WHERE layout_modified = 1'), $content . '/layouts', $layouts_path)
+    // What the list names stays on the site; only the rest would be deleted.
+    $files = !$site ? array() : array_merge(
+        array_diff(pg_restore_files_missing(pg_restore_loaded_column('SELECT name FROM `' . $new . 'files`'), $content . '/files', $files_path), pg_backup_file_list_kept($state['damage'], 'files')),
+        array_diff(pg_restore_files_missing(pg_restore_loaded_column("SELECT CONCAT(page_id, '.php') FROM `" . $new . 'page` WHERE layout_modified = 1'), $content . '/layouts', $layouts_path), pg_backup_file_list_kept($state['damage'], 'layouts'))
     );
 
-    if (!empty($state['dump_whole']) && !$files) {
+    if (!empty($state['dump_whole']) && !$files && ($state['damage'] === null)) {
         return null;
     }
 
     $report = array(
         'folder' => $state['folder'],
         'bytes' => (float) @filesize($content . '/sql.sql'),
-        'whole' => !empty($state['dump_whole']),
+        'whole' => !empty($state['dump_whole']) || !$site,
         'version' => (string) pg_restore_loaded_version(),
         'lost' => array(),
         'newer' => array(),
         'last' => null,
         'files' => $files,
+        'damage' => $state['damage'],
+        'site' => $site,
     );
 
     if ($report['whole']) {

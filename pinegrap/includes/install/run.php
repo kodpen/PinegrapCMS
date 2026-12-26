@@ -157,8 +157,8 @@ function pg_install_ui_fault($title, $body, $actions)
 }
 
 // The question before a restore replaces the site, when the end of the
-// backup's dump could not be known or its folder lacks files: what the backup
-// does not bring ($report, pg_restore_report()), then stopping as the primary
+// backup's dump could not be known, its folder lacks files or its list names
+// longer ones: what the backup does not bring ($report, pg_restore_report()), then stopping as the primary
 // action. Stop drops what was loaded; going on posts the form again with the
 // id of this restore ($id) as the answer.
 function pg_install_ui_restore_question($report, $id)
@@ -170,6 +170,16 @@ function pg_install_ui_restore_question($report, $id)
     };
 
     $body = '';
+    $damage = isset($report['damage']) ? $report['damage'] : null;
+    $site = !isset($report['site']) || $report['site'];
+
+    if (($damage !== null) && $damage['files']) {
+        $body .= '<div class="small mt-1">' . h(lang(array('string' => '{var:1} files of the backup are cut short or missing: they are not as its own list says. Copy the backup folder to this server again to have them whole.', 'vars' => count($damage['files'])))) . '</div>';
+    }
+
+    if (($damage !== null) && $damage['cut']) {
+        $body .= '<div class="small mt-1">' . h(lang('The list of the backup\'s files is cut off, so other files may be cut short or missing too. Copy the backup folder to this server again.')) . '</div>';
+    }
 
     if ($report['whole'] == false) {
         $body .= '<div class="small mt-1">' . h(lang(array('string' => 'The database file (sql.sql) of {var:1} does not say where it ends. Another program may have written it, or its end was lost while it was copied. To be sure, compare its size with the original: the file here has {var:2} bytes.', 'vars' => array($report['folder'], number_format($report['bytes'], 0, '.', ' '))))) . '</div>';
@@ -183,9 +193,28 @@ function pg_install_ui_restore_question($report, $id)
         $body .= '<div class="small mt-1">' . h(lang('Emoji in its texts may have been lost: a backup of version 2026.4.10 or older may hold a question mark in their place.')) . '</div>';
     }
 
-    $body .= '<div class="small mt-1">' . h(lang('Nothing of the site has been changed yet.')) . '</div>';
+    $body .= '<div class="small mt-1">' . h($site ? lang('Nothing of the site has been changed yet.') : lang('Nothing has been put in place yet.')) . '</div>';
 
     $lists = '';
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/backup_file_list.php');
+
+    foreach (pg_backup_file_list_lines($damage, false) as $line) {
+
+        if (!$line[1]) {
+            continue;
+        }
+
+        $rows = '';
+
+        foreach (array_slice($line[1], 0, 200) as $name) {
+            $rows .= pg_install_ui_upgrade_row('bi-exclamation-triangle-fill', 'warning', pg_backup_file_list_names(array($name), 1), '', '');
+        }
+
+        $lists .= '<div><b>' . h($line[0]) . '</b>'
+            . '<ul class="pg-install-check-list pg-install-run-list" tabindex="0">' . $rows . '</ul>'
+            . ((count($line[1]) > 200) ? '<p class="pg-field-help m-0">' . h(lang(array('string' => 'and {var:1} more', 'vars' => count($line[1]) - 200))) . '</p>' : '') . '</div>';
+    }
 
     if ($report['whole'] == false) {
 
@@ -238,11 +267,11 @@ function pg_install_ui_restore_question($report, $id)
     return '<div class="pg-install-fault" id="pg_restore_question">'
         . '<div class="alert theme-warning d-flex gap-3 align-items-start mb-0" role="alert">'
         . '<i class="bi bi-exclamation-triangle-fill" aria-hidden="true"></i>'
-        . '<div class="flex-grow-1 text-break"><b>' . h(lang('This backup may not be whole. Do you want to restore it?')) . '</b>' . $body . '</div>'
+        . '<div class="flex-grow-1 text-break"><b>' . h(($damage !== null) ? lang('This backup is not whole. Do you want to restore it?') : lang('This backup may not be whole. Do you want to restore it?')) . '</b>' . $body . '</div>'
         . '</div>'
         . $lists
         . pg_install_ui_result_actions(
-            '<button type="submit" form="install_form" formtarget="_self" formnovalidate class="pg-button pg-button-fill" name="install_action" value="restore_discard"><i class="bi bi-x-lg" aria-hidden="true"></i>' . h(lang('Stop and keep the site')) . '</button>',
+            '<button type="submit" form="install_form" formtarget="_self" formnovalidate class="pg-button pg-button-fill" name="install_action" value="restore_discard"><i class="bi bi-x-lg" aria-hidden="true"></i>' . h($site ? lang('Stop and keep the site') : lang('Stop')) . '</button>',
             '<button type="button" class="pg-button pg-button-danger" onclick="' . h($go_on) . '">' . h(lang('Restore it anyway')) . '</button>'
         )
         . '</div>';
