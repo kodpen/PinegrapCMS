@@ -16487,6 +16487,10 @@ body.workspace_channels .software-content:not(:has(.ws-home)) > #footer {
 .ws-agset-section > .alert {
   margin-top: 12px;
 }
+/* The link beside a new agent's Kind stands level with its field. */
+.ws-agset-start {
+  align-self: end;
+}
 /* The ability test's card (model_test_card.php). */
 .ws-agset-test {
   display: grid;

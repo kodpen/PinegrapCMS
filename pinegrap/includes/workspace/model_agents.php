@@ -73,10 +73,13 @@ define('WS_MODEL_ANTHROPIC_CACHE_CHARS', 4);
  * row is then called there, whatever its model; absent: the API of the
  * call), forced (false where
  * tool_choice "required" is refused), parallel (it takes
- * parallel_tool_calls; false also where its pages do not name it).
+ * parallel_tool_calls; false also where its pages do not name it), list
+ * (the path of its model list where it is not /models, '' where the names
+ * are the customer's own).
  *
  * The names people type for it (names), a sentence for a name that is no
- * provider of its own (name_notes), and terms (what the provider does with
+ * provider of its own (name_notes), the name of its assistant where people
+ * know that one better (known), and terms (what the provider does with
  * what is sent) with terms_url. Pure.
  *
  * @return array[] by provider id
@@ -96,6 +99,8 @@ function ws_model_providers()
         ),
         'anthropic' => array(
             'name' => 'Anthropic', 'base' => 'https://api.anthropic.com/v1', 'api' => 'anthropic', 'key' => true, 'header' => 'x-api-key', 'http' => false,
+            // Its list comes twenty at a time unless more are asked for.
+            'list' => '/models?limit=1000',
             'tokens' => 'max_tokens', 'model_hint' => 'a model name from Anthropic\'s model list', 'hint_lang' => true,
             // The newest models refuse a forced choice.
             'tools' => true, 'pictures' => array('url', 'data'), 'forced' => false, 'parallel' => true,
@@ -104,7 +109,7 @@ function ws_model_providers()
             'terms_url' => 'https://privacy.claude.com/en/articles/7996866-how-long-do-you-store-my-organization-s-data',
         ),
         'azure' => array(
-            'name' => 'Azure OpenAI', 'base' => '', 'base_example' => 'https://your-resource.openai.azure.com/openai/v1', 'key' => true, 'header' => 'api-key', 'http' => false,
+            'name' => 'Azure OpenAI', 'base' => '', 'base_example' => 'https://your-resource.openai.azure.com/openai/v1', 'key' => true, 'header' => 'api-key', 'http' => false, 'list' => '',
             'tokens' => 'max_completion_tokens', 'model_hint' => 'your deployment name', 'hint_lang' => true,
             'tools' => true, 'pictures' => array('url', 'data'), 'forced' => true, 'parallel' => true,
             'names' => array('Azure', 'Azure OpenAI', 'Copilot', 'Microsoft Copilot', 'Microsoft 365 Copilot'),
@@ -134,7 +139,7 @@ function ws_model_providers()
             'name' => 'Mistral', 'base' => 'https://api.mistral.ai/v1', 'key' => true, 'header' => 'bearer', 'http' => false,
             'tokens' => 'max_tokens', 'model_hint' => 'mistral-medium-latest',
             'tools' => true, 'pictures' => array('url', 'data'), 'forced' => true, 'parallel' => true,
-            'names' => array('Mistral', 'Mistral AI', 'Le Chat', 'Mistral Vibe'),
+            'names' => array('Mistral', 'Mistral AI', 'Le Chat', 'Mistral Vibe'), 'known' => 'Le Chat',
             'terms' => 'In its free mode Mistral may use what is sent to train its models; you can opt out there and on pay-as-you-go.',
             'terms_url' => 'https://help.mistral.ai/en/articles/347617-do-you-use-my-user-data-to-train-your-artificial-intelligence-models',
         ),
@@ -142,7 +147,7 @@ function ws_model_providers()
             'name' => 'OpenAI', 'base' => 'https://api.openai.com/v1', 'key' => true, 'header' => 'bearer', 'http' => false,
             'tokens' => 'max_completion_tokens', 'model_hint' => 'gpt-5.4-mini',
             'tools' => true, 'pictures' => array('url', 'data'), 'tools_api' => 'responses', 'forced' => true, 'parallel' => true,
-            'names' => array('OpenAI', 'ChatGPT', 'GPT'),
+            'names' => array('OpenAI', 'ChatGPT', 'GPT'), 'known' => 'ChatGPT',
             'terms' => 'OpenAI does not train on what is sent through its API unless you opt in, and keeps it up to 30 days for abuse monitoring.',
             'terms_url' => 'https://openai.com/enterprise-privacy/',
         ),
@@ -176,7 +181,7 @@ function ws_model_providers()
             // Nothing is known of the server: it is called as any chat API,
             // and gets a picture in the one form a local server takes.
             'tools' => true, 'pictures' => array('data'), 'forced' => true, 'parallel' => false,
-            'names' => array('Ollama', 'LM Studio', 'vLLM'),
+            'names' => array('Ollama', 'LM Studio', 'vLLM'), 'known' => 'Ollama, LM Studio',
             'terms' => 'What is sent goes to the address given here: its own terms apply, the site knows nothing more of them.',
             'terms_url' => '',
         ),
@@ -1438,7 +1443,7 @@ function ws_model_agent_missing($agent)
     $app = ((int) $agent['app_id'] > 0) ? ws_claude_app((int) $agent['app_id']) : null;
 
     if (!$app) {
-        return lang('It has no application to write through: choose one on its card.');
+        return lang('It has no application to write through: open it in Site Settings and save it, and one is made.');
     }
 
     if ((string) ($app['status'] ?? '') !== 'active') {

@@ -172,8 +172,10 @@ function ws_model_test_is_run($run, $token, $user_id)
 
 /**
  * What keeps a test from running now, or from going on: the assistant
- * cannot be called, its monthly tokens are spent, or it is set otherwise
- * than when the run began.
+ * cannot be called, or it is set otherwise than when the run began. Its
+ * monthly token limit does not: a person starts a test, and an assistant
+ * that cannot be tested cannot work. What a test spends is counted in the
+ * month all the same (ws_model_test_spend()).
  *
  * @param array|null $agent the raw row
  * @param array|null $run
@@ -193,9 +195,7 @@ function ws_model_test_refusal($agent, $run = null)
         return lang(array('string' => '{var:1} has no model to answer with.', 'vars' => (string) $agent['name']));
     }
 
-    $missing = ws_model_agent_missing($agent);
-
-    return ($missing !== '') ? $missing : ws_agent_token_refusal($agent);
+    return ws_model_agent_missing($agent);
 }
 
 /**
@@ -461,6 +461,33 @@ function ws_model_test_step_ends($row)
 }
 
 /**
+ * Counts what one answer of a test spent in the assistant's month, as it
+ * comes: a test cut short or failed has counted what it spent until then.
+ * Called under the assistant's test lock.
+ *
+ * @param int   $id
+ * @param mixed $json the provider's answer
+ */
+function ws_model_test_spend($id, $json)
+{
+    $usage = ws_ai_usage_tokens($json);
+    $spent = (int) $usage['in'] + (int) $usage['out'];
+
+    if ($spent <= 0) {
+        return;
+    }
+
+    $name = 'ws_model_test_spent_' . (int) $id;
+    $month = ws_agent_month_start(time());
+    $text = json_encode(array('month' => $month, 'tokens' => ws_agent_test_tokens(pg_config_text($name), $month) + $spent));
+
+    if (pg_config_text_save($name, $text)) {
+        $kept = &pg_config_texts_kept();
+        $kept[$name] = $text;
+    }
+}
+
+/**
  * ws_ai_response_problem() for a test: a failed call is the run's to try
  * again and holds none of the assistant's requests back. The words the
  * model wrote are kept as it wrote them, before the loop puts any right.
@@ -472,6 +499,7 @@ function ws_model_test_step_ends($row)
 function ws_model_test_problem($agent, $response)
 {
     $now = &ws_model_test_now();
+    ws_model_test_spend((int) $agent['id'], $response['json'] ?? null);
     $problem = ws_model_response_problem($agent, $response, false);
 
     if ($problem === 'error') {

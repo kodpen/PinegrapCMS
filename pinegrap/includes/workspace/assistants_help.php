@@ -122,8 +122,13 @@ function ws_assistants_guide_steps($key)
                     'link'  => $access,
                 ),
                 array(
-                    'title' => lang('Add the agent'),
-                    'text'  => lang('Press Add an agent, choose Works through an application or Runs on a model, and give it a handle.')
+                    'title' => lang('Runs on a model'),
+                    'text'  => lang('Press Add an assistant, choose the provider, connect its key in Connections and choose a model. The application it writes through is made with it.')
+                        . ' ' . lang('Then run its test: once it passes, the assistant window opens for it too.'),
+                ),
+                array(
+                    'title' => lang('Works through an application'),
+                    'text'  => lang('Press Add an agent, choose its application and give it a handle.')
                         . ' ' . lang('An application agent waits on its queue or is knocked at an address: poll suits a session that stays open; push starts a new run on each knock.'),
                 ),
                 array(

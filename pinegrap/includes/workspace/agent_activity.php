@@ -787,8 +787,8 @@ function ws_agent_token_limit_save($agent_id, $limit)
 }
 
 /**
- * A model assistant's tokens in the calendar month so far, over its
- * requests made since the month began.
+ * A model assistant's tokens in the calendar month so far: over its
+ * requests made since the month began, and its tests' own.
  *
  * @param int $agent_id
  * @return int
@@ -800,7 +800,23 @@ function ws_agent_month_tokens($agent_id)
     }
 
     return (int) db_value("SELECT COALESCE(SUM(tokens_in + tokens_out), 0) FROM ws_ai_requests
-        WHERE agent = 'model:" . (int) $agent_id . "' AND created_at >= '" . ws_agent_month_start(time()) . "'");
+        WHERE agent = 'model:" . (int) $agent_id . "' AND created_at >= '" . ws_agent_month_start(time()) . "'")
+        + ws_agent_test_tokens(pg_config_text('ws_model_test_spent_' . (int) $agent_id), ws_agent_month_start(time()));
+}
+
+/**
+ * The tokens a model assistant's ability tests spent in a month, out of
+ * what ws_model_test_spend() keeps; 0 for another month's. Pure.
+ *
+ * @param string $kept        the config_text row
+ * @param int    $month_start ws_agent_month_start()
+ * @return int
+ */
+function ws_agent_test_tokens($kept, $month_start)
+{
+    $spent = ($kept === '') ? null : json_decode($kept, true);
+
+    return (is_array($spent) && ((int) ($spent['month'] ?? 0) === (int) $month_start)) ? max(0, (int) ($spent['tokens'] ?? 0)) : 0;
 }
 
 /**
