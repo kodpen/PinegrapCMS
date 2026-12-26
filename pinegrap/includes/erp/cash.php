@@ -24,6 +24,7 @@ if (!defined('PG_ERP_ENTRY')) {
 }
 
 require_once(PG_FUNCTIONS_DIR . '/includes/erp/account_copy.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/erp/receipt_numbers.php');
 
 /**
  * The members of erp_cash_transactions.payment_method, in the order the

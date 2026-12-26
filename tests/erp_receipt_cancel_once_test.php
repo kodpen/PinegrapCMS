@@ -110,8 +110,6 @@ function db_value($sql)
 	throw new Exception('unexpected db_value: ' . $sql);
 }
 
-require $pg_dir . '/includes/erp/receipt_numbers.php';
-
 function db_items($sql) { throw new Exception('unexpected db_items: ' . $sql); }
 
 class db { public static $con = null; }

@@ -46,7 +46,7 @@ $pdo->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
 $GLOBALS['pdo'] = $pdo;
 $GLOBALS['order'] = array();
 $GLOBALS['fail'] = '';
-$pdo->exec("CREATE TABLE erp_accounts (id INTEGER PRIMARY KEY, title)");
+$pdo->exec("CREATE TABLE erp_accounts (id INTEGER PRIMARY KEY, title, tax_number)");
 $pdo->exec("CREATE TABLE erp_cash_accounts (id INTEGER PRIMARY KEY, name, currency, is_active DEFAULT 1, kind DEFAULT 'bank', balance INTEGER DEFAULT 0, opening_balance INTEGER DEFAULT 0, updated_at)");
 $pdo->exec("CREATE TABLE erp_cash_transactions (id INTEGER PRIMARY KEY, cash_account_id INTEGER, doc_date, direction, amount INTEGER, currency, exchange_rate, exchange_rate_date, exchange_rate_source, amount_base INTEGER, account_id INTEGER, doc_type, doc_id INTEGER, payment_method, transfer_pair_id INTEGER DEFAULT 0, description, created_by, created_at, order_id INTEGER DEFAULT 0"
 	. ($columns ? ", series DEFAULT '', issue_year INTEGER DEFAULT 0, full_number DEFAULT ''" : '') . ")");
@@ -72,7 +72,7 @@ function erp_query($sql)
 function escape($value) { return str_replace("'", "''", (string) $value); }
 function lang($text) { if (!is_array($text)) { return (string) $text; } $out = $text['string']; foreach ((array) ($text['vars'] ?? array()) as $i => $v) { $out = str_replace('{var:' . ($i + 1) . '}', $v, $out); } return $out; }
 function prepare_form_data_for_output($value, $type = '') { return (string) $value; }
-function waf_table_has_column($table, $column) { return ($table !== 'erp_cash_transactions') || $GLOBALS['columns']; }
+function waf_table_has_column($table, $column) { return ($table !== 'erp_cash_transactions') || ($GLOBALS['columns'] && in_array($column, array('series', 'issue_year', 'full_number'), true)); }
 function erp_number_style() { return $GLOBALS['style']; }
 function erp_base_currency() { return 'TRY'; }
 function erp_rate_text($rate) { return (string) $rate; }
