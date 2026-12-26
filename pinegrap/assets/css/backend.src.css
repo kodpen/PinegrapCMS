@@ -32756,6 +32756,9 @@ html[data-bs-theme="dark"] .ws-fd-tone-text-2 { --ws-fd-tone: #f0c060; }
   color: var(--pg-warning-fg-emphasis);
   overflow-wrap: anywhere;
 }
+.ws-change-choice {
+  margin-top: .35rem;
+}
 .ws-change-action {
   flex: none;
   padding: .05rem .45rem;

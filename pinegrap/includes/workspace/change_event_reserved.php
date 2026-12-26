@@ -3,9 +3,10 @@
  * Pinegrap - Enterprise Website Platform
  *
  * Workspace - a proposed change that deletes or moves a calendar event
- * others have reserved: the places its card names, in the words the event
- * screen (edit_calendar_event.php) uses for the same act. Loaded by the
- * functions of changes.php that meet such a change.
+ * others have reserved: the places its card names and the person's choice to
+ * tell those who reserved, in the words and through the functions the event
+ * screen (edit_calendar_event.php) uses for the same act. The choice
+ * 'notify_reserved' of the kind calendar_event (change_choices.php).
  *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
@@ -45,28 +46,68 @@ function ws_change_event_reserved_touched($action, $record, $values)
 }
 
 /**
- * How many reserved places on dates still to come a waiting change touches.
+ * The sentences of a waiting change that touches reserved places, while the
+ * people are not told and while they are; null when nobody has reserved.
  *
  * @param string $action
  * @param int    $event_id
  * @param array  $values field => new value
- * @return int
+ * @return array|null off, on
  */
-function ws_change_event_reserved_places($action, $event_id, $values)
+function ws_change_event_reserved_shows($action, $event_id, $values)
 {
     $record = db_item("SELECT id, start_time, end_time, all_day, location FROM calendar_events WHERE id = '" . (int) $event_id . "'");
+    $places = ws_change_event_reserved_touched($action, $record, $values) ? pg_calendar_event_places_reserved($event_id) : 0;
 
-    return ws_change_event_reserved_touched($action, $record, $values) ? pg_calendar_event_places_reserved($event_id) : 0;
+    if ($places <= 0) {
+        return null;
+    }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/calendar_event_text.php');
+
+    return array('off' => pg_calendar_event_reserved_text($places), 'on' => pg_calendar_event_reserved_text($places, true, pg_calendar_event_texts_on()));
 }
 
 /**
- * A card's warning with the reserved places after what it says already. Pure.
+ * "Notify the people who reserved", set: reads who they are and what they
+ * know of the event, and tells them once the change is written.
  *
- * @param string $warning
- * @param int    $places
+ * @param array  $viewer
+ * @param string $action
+ * @param int    $event_id
+ * @return callable answers how many were told, texted, wait and failed
+ */
+function ws_change_event_reserved_starts($viewer, $action, $event_id)
+{
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/calendar_event_notice.php');
+
+    $before = pg_calendar_event_notice_before($event_id, true);
+
+    return function () use ($before, $viewer) {
+        $sent = pg_calendar_event_notice_send($before, ws_change_event_saver($viewer)['username']);
+
+        // Counts alone: those who are left are named to nobody here.
+        return array_map('intval', array_intersect_key($sent, array('people' => 1, 'told' => 1, 'texted' => 1, 'waiting' => 1, 'failed' => 1)));
+    };
+}
+
+/**
+ * What came of the choice, in the event screen's words. Names nobody.
+ *
+ * @param bool  $set
+ * @param array $facts ws_change_event_reserved_starts()
  * @return string
  */
-function ws_change_event_reserved_said($warning, $places)
+function ws_change_event_reserved_said($set, $facts)
 {
-    return trim($warning . ' ' . pg_calendar_event_reserved_text($places));
+    if (!$set) {
+        return lang('The people who reserved were not told.');
+    }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/calendar_event_notice.php');
+
+    $words = pg_calendar_event_notice_words(0, true, true, $facts + array('people' => 0, 'told' => 0, 'texted' => 0, 'waiting' => 0, 'failed' => 0));
+    $lines = array_merge($words['notices'], $words['warnings']);
+
+    return $lines ? implode(' ', $lines) : lang('None of the people who reserved had to be told.');
 }

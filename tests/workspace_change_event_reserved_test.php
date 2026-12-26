@@ -17,7 +17,7 @@ if (!defined('PG_TEST_RUNNER')) {
 }
 
 require_once(__DIR__ . '/helpers/source_reader.php');
-require_once(PG_FUNCTIONS_DIR . '/includes/fn/calendar_event_changed.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/calendar_event_notice.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_event_reserved.php');
 
 function workspace_change_event_reserved_test_record()
@@ -46,21 +46,31 @@ function test_workspace_change_event_reserved_any_other_change_touches_nobody()
 	pg_assert_false(ws_change_event_reserved_touched('delete', null, array()), 'an event that is gone');
 }
 
-function test_workspace_change_event_reserved_card_says_it_in_the_screens_words()
-{
-	$said = 'This deletes the record for good.';
-
-	pg_assert_same($said . ' ' . pg_calendar_event_reserved_text(3), ws_change_event_reserved_said($said, 3), 'after what the card says already');
-	pg_assert_same(pg_calendar_event_reserved_text(3), ws_change_event_reserved_said('', 3), 'alone');
-	pg_assert_same($said, ws_change_event_reserved_said($said, 0), 'nobody reserved');
-}
-
-function test_workspace_change_event_reserved_card_reads_it_while_it_waits()
+// The kind's declaration, as changes.php writes it.
+function test_workspace_change_event_reserved_is_a_switch_of_the_kind()
 {
 	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/workspace/changes.php');
-	$start = strpos($source, 'function ws_changes_map(');
-	$body = substr($source, $start, strpos($source, "\n}\n", $start) - $start);
+	$start = strpos($source, "'notify_reserved' => array(");
+	pg_assert_true($start !== false, 'declared');
+	$choice = substr($source, $start, strpos($source, "\n                ),", $start) - $start);
 
-	pg_assert_contains("if (\$sees && \$pending && (\$type === 'calendar_event') && (\$action !== 'create')) {", $body, 'a waiting card, to who may read the event');
-	pg_assert_contains('ws_change_event_reserved_said($warning, ws_change_event_reserved_places($action, (int) $row[\'record_id\'], $values))', $body, 'on the warning every card draws');
+	pg_assert_contains("'form'    => 'switch'", $choice, 'starts off, and the change runs without it');
+	pg_assert_contains("array('update', 'delete')", $choice);
+	pg_assert_contains("lang('Notify the people who reserved')", $choice, 'the event screen\'s own words');
+
+	foreach (array('shows', 'starts', 'said') as $part) {
+		pg_assert_true(function_exists('ws_change_event_reserved_' . $part), $part);
+		pg_assert_contains("'ws_change_event_reserved_" . $part . "'", $choice);
+	}
+}
+
+function test_workspace_change_event_reserved_decision_counts_and_names_nobody()
+{
+	pg_assert_same(lang('The people who reserved were not told.'), ws_change_event_reserved_said(false, array()));
+
+	$facts = array('people' => 5, 'told' => 3, 'texted' => 0, 'waiting' => 0, 'failed' => 2);
+	$words = pg_calendar_event_notice_words(0, true, true, $facts);
+	pg_assert_same(implode(' ', array_merge($words['notices'], $words['warnings'])), ws_change_event_reserved_said(true, $facts), 'in the event screen\'s words');
+	pg_assert_contains('3', ws_change_event_reserved_said(true, $facts));
+	pg_assert_same(lang('None of the people who reserved had to be told.'), ws_change_event_reserved_said(true, array()), 'nobody had to be told');
 }
