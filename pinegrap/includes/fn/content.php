@@ -4190,6 +4190,10 @@ function get_items_user_can_edit($item_type, $user_id)
             $sql_table = 'users_contact_groups_xref';
             $sql_columns = 'contact_group_id';
             break;
+        case 'calendars':
+            $sql_table = 'users_calendars_xref';
+            $sql_columns = 'calendar_id';
+            break;
         case 'menus':
             $sql_table = 'users_menus_xref';
             $sql_columns = 'menu_id';
