@@ -28,6 +28,7 @@ module: checkout_opt_in
 ## Tried?
 - Sandbox (MariaDB), orders placed on Billing Information and Express Order, classic and designed, box untouched, ticked and unticked, by a proven, an unproven, a never asked buyer and a guest. The pages opened in Turkish and English.
 - The designed Express Order has no visibility flag for the e-mail box, so it draws it over a stored yes too, ticked.
+- The SMS box with a Turkish (`0532…`) and a US number (`+1212…`, `212…` with the country US): ticked and unticked are written on both designed pages. A signed-in buyer's answer is not written where the page has no "update my contact" box (asked, poll 570).
 
 Tests: `tests/email_answers_unproven_test.php` (what is written), `tests/checkout_billing_email_opt_out_test.php` (the screens and handlers).
 
