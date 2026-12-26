@@ -622,12 +622,14 @@ function ws_model_test_keep($agent, $run)
         $kept = &pg_config_texts_kept();
         unset($kept['ws_model_tests']);
         $before = pg_config_text('ws_model_tests');
-        unset($kept['ws_model_tests']);
 
         $all = array_intersect_key(ws_model_test_results($before), array_flip($there));
         $all[(int) $agent['id']] = $result;
 
-        if (pg_config_text_claim('ws_model_tests', $before, (string) json_encode((object) $all, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE))) {
+        $text = (string) json_encode((object) $all, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
+
+        if (pg_config_text_claim('ws_model_tests', $before, $text)) {
+            $kept['ws_model_tests'] = $text;
             log_activity(lang(array('string' => 'the ability test of the agent @{var:1} was run', 'vars' => $agent['handle'])), $_SESSION['sessionusername'] ?? '');
 
             return true;
