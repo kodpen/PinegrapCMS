@@ -1,0 +1,256 @@
+<?php
+/**
+ * Pinegrap - Enterprise Website Platform
+ *
+ * Tests for a long list in a side read
+ * (includes/workspace/ai_side_read_list.php): every row is handed out once
+ * with the fields asked for, the notes outlive the rows, the site counts and
+ * says which part was looked at, and the same records are not read twice.
+ *
+ * @author      Erdal Güral (Kodpen)
+ * @link        https://kodpen.com
+ * @copyright   2017–2026 Kodpen
+ * @license     https://opensource.org/licenses/mit-license.html MIT License
+ */
+
+if (!defined('PG_TEST_RUNNER')) {
+	exit;
+}
+
+if (!defined('PG_API_PANEL')) {
+	define('PG_API_PANEL', true);
+}
+
+if (!class_exists('db')) {
+	eval('class db { public static $con; }');
+}
+
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/api.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_tool_files.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_side_read_list.php');
+
+// A site of so many products: its list in pages, its record with a text.
+function side_read_site($count, &$calls, $slid = false)
+{
+	return function ($name, $args) use ($count, &$calls, $slid) {
+		$calls[] = $name . ' ' . ($args['cursor'] ?? ($args['id'] ?? ''));
+
+		if ($name === 'read_record') {
+			return array('tag' => '<#product:' . $args['id'] . '>', 'fields' => array('name' => 'P' . $args['id'], 'full_description' => '<p>Text of <b>' . $args['id'] . '</b></p>' . str_repeat('long ', 200)));
+		}
+
+		$from = (int) ($args['cursor'] ?? 0);
+		$rows = array();
+
+		// A row that was added meanwhile pushes the last one to the next page.
+		for ($i = $from - (($slid && $from) ? 1 : 0); $i < min($count, $from + $args['limit']); $i++) {
+			$rows[] = array('id' => $i + 1, 'name' => 'P' . ($i + 1), 'price' => '$1.50', 'price_minor' => 150, 'stock' => array('quantity' => $i, 'note' => ''), 'empty' => null);
+		}
+
+		$next = $from + $args['limit'];
+
+		return array('read' => array('data' => $rows, 'next_cursor' => ($next < $count) ? (string) $next : '')) + ($from ? array() : array('total' => $count));
+	};
+}
+
+function test_a_list_first_tells_its_fields()
+{
+	$aside = array('messages' => array());
+	$calls = array();
+	$told = ws_side_read_list_open(side_read_site(123, $calls), $aside, array(), 'read_site', array('kind' => 'products'), time() + 60);
+	pg_assert_same(array('id', 'name', 'price', 'stock.quantity'), array_keys($told['fields']), 'an amount once, in words');
+	pg_assert_same(array('stock.note', 'empty'), $told['never_filled']);
+	pg_assert_contains('full_description', $told['more_fields'], 'what only the record has');
+	pg_assert_same('123', $told['in_all']);
+	pg_assert_true(!isset($aside['list']), 'nothing is on the way yet');
+
+	$told = ws_side_read_list_open(side_read_site(123, $calls), $aside, array(), 'read_site', array('kind' => 'products', 'fields' => array('name', 'colour')), time() + 60);
+	pg_assert_same('colour', $told['no_such_field']);
+
+	// A list that fits is given at once and counted.
+	$told = ws_side_read_list_open(side_read_site(9, $calls), $aside, array(), 'read_site', array('kind' => 'products'), time() + 60);
+	pg_assert_same(9, count($told['rows']));
+	pg_assert_same(9, count($aside['read']['products']));
+}
+
+function test_every_row_is_handed_out_once_and_counted()
+{
+	foreach (array(false, true) as $slid) {
+		$aside = array('messages' => array('system', 'question'));
+		$calls = array();
+		$seen = array();
+		$read = side_read_site(123, $calls, $slid);
+		$told = ws_side_read_list_open($read, $aside, array(), 'read_site', array('kind' => 'products', 'fields' => array('quantity')), time() + 60);
+		pg_assert_same(array('id' => '1', 'is' => 'P1', 'stock.quantity' => 0), $told['rows'][0], 'the id, the name and the field, by its last name');
+
+		for ($turn = 0; isset($told['rows']) && ($turn < 9); $turn++) {
+			ws_side_read_table_at($aside);
+			$aside['messages'][] = array('role' => 'tool', 'content' => json_encode($told));
+			pg_assert_true(count($told['rows']) <= WS_SIDE_READ_ROWS);
+			$seen = array_merge($seen, array_column($told['rows'], 'id'));
+			$told = ws_side_read_noted($read, $aside, array('found' => array(array('id' => $told['rows'][1]['id'], 'note' => 'odd'))), 5, time() + 60);
+		}
+
+		pg_assert_same(range(1, 123), array_map('intval', $seen));
+		pg_assert_same('All 123 products were looked at.', $told['done']);
+		pg_assert_same(2, count($aside['found']));
+		pg_assert_same(123, count($aside['read']['products']));
+		pg_assert_same('Put away: 75 rows. Your notes on them are kept.', $aside['messages'][2]['content']);
+	}
+}
+
+function test_a_list_ends_at_its_limit_its_time_or_when_enough_is_known()
+{
+	$calls = array();
+	$read = side_read_site(500, $calls);
+	$open = function ($args) use ($read, &$aside) {
+		$aside = array('messages' => array());
+
+		return ws_side_read_list_open($read, $aside, array(), 'read_site', $args + array('kind' => 'products', 'fields' => 'name'), time() + 60);
+	};
+
+	pg_assert_same(50, count($open(array('limit' => 50))['rows']));
+	pg_assert_same('The 50 products asked for were looked at.', ws_side_read_noted($read, $aside, array('found' => array()), 5, time() + 60)['done']);
+
+	$told = $open(array('skip' => 60));
+	pg_assert_same('61', $told['rows'][0]['id'], 'the rows passed over');
+	pg_assert_same('Only a part was looked at: numbers 61 to 135 of 500 products.', ws_side_read_noted($read, $aside, array('found' => array()), 1, time() + 60)['done'], 'one call is kept for the summary');
+
+	$open(array());
+	pg_assert_contains('75 of 500 products, as the rest could not change the answer', ws_side_read_noted($read, $aside, array('found' => array(), 'enough' => true), 5, time() + 60)['done']);
+
+	// Rows handed out and never noted do not count as looked at.
+	$open(array());
+	$list = $aside['list'];
+	ws_side_read_list_close($aside, $list);
+	pg_assert_true(empty($aside['read']));
+	pg_assert_same(0, $aside['lists'][0]['looked']);
+
+	// So neither does the end of the list, where the last rows were on the table.
+	$aside = array('messages' => array());
+	$short = side_read_site(123, $calls);
+	ws_side_read_list_open($short, $aside, array(), 'read_site', array('kind' => 'products', 'fields' => array('name')), time() + 60);
+	ws_side_read_noted($short, $aside, array('found' => array()), 5, time() + 60);
+	pg_assert_same('all', $aside['list']['end']);
+	ws_side_read_list_close($aside, $aside['list']);
+	pg_assert_same('Only a part was looked at: 75 of 123 products.', ws_side_read_looked($aside['lists'][0]));
+	pg_assert_same(false, $aside['lists'][0]['whole']);
+
+	// A page that fails ends the list with what was read.
+	$aside = array('messages' => array());
+	$fails = function ($name, $args) use ($read) {
+		return isset($args['cursor']) ? array('error' => 'It failed.') : $read($name, $args);
+	};
+	pg_assert_same(50, count(ws_side_read_list_open($fails, $aside, array(), 'read_site', array('kind' => 'products', 'fields' => array('name')), time() + 60)['rows']));
+	pg_assert_same('Only a part was looked at: 50 of 500 products, as the next could not be read (It failed.).', ws_side_read_noted($fails, $aside, array('found' => array()), 5, time() + 60)['done']);
+
+	pg_assert_same(array('error' => 'No.'), ws_side_read_list_open(function () {
+		return array('error' => 'No.');
+	}, $aside, array(), 'read_module', array('kind' => 'invoices'), time() + 60));
+	pg_assert_same(array('read' => array('link' => 'x')), ws_side_read_list_open(function () {
+		return array('read' => array('link' => 'x'));
+	}, $aside, array(), 'read_module', array('kind' => 'meeting_link'), time() + 60), 'a kind that is no list');
+}
+
+function test_a_long_text_is_cut_and_said_to_be()
+{
+	$calls = array();
+	$aside = array('messages' => array());
+	$told = ws_side_read_list_open(side_read_site(60, $calls), $aside, array(), 'read_site', array('kind' => 'products', 'fields' => array('full_description')), time() + 60);
+	pg_assert_contains('Text of 1 long', $told['rows'][0]['full_description'], 'no markup');
+	pg_assert_contains('…[cut, 1009 characters in all]', $told['rows'][0]['full_description']);
+	pg_assert_same('[pictures: 1]', ws_side_read_cell('<p><img src="a.png"></p>'));
+	pg_assert_same('5 < 6 & 7', ws_side_read_cell('<i>5 &lt; 6 &amp; 7</i>'));
+	pg_assert_same('[{"name":"A"}]', ws_side_read_cell(array(array('name' => 'A', 'code' => ''))));
+	pg_assert_same(false, ws_side_read_cell(false));
+}
+
+function test_a_note_counts_only_for_a_record_that_was_shown()
+{
+	$calls = array();
+	$read = side_read_site(60, $calls);
+	$aside = array('messages' => array());
+	ws_side_read_list_open($read, $aside, array(), 'read_site', array('kind' => 'products', 'fields' => array('name')), time() + 60);
+
+	// Written in the same turn as the read, before a row was seen.
+	pg_assert_same(0, ws_side_read_noted($read, $aside, array('found' => array(array('id' => 1, 'note' => 'x'))), 5, time() + 60, true)['kept']);
+	pg_assert_true(isset($aside['list']), 'the rows stay');
+
+	$told = ws_side_read_noted($read, $aside, array('found' => array(array('id' => 1, 'note' => 'one'), array('id' => '<#product:2>', 'note' => 'two'), array('id' => 'P3', 'note' => 'three'), array('id' => 999, 'note' => 'made up'), 'x')), 5, time() + 60);
+	pg_assert_same(3, $told['kept']);
+	pg_assert_same('999, ?', $told['not_among_the_rows_shown']);
+	pg_assert_same(array('products:1', 'products:2', 'products:3'), array_keys($aside['found']));
+
+	// Records read one by one, before the conversation is folded.
+	$aside = array('messages' => array(array('content' => 's'), array('content' => 'q'), array('content' => 'rows')), 'read' => array('pages' => array('7')));
+	pg_assert_same(1, ws_side_read_noted($read, $aside, array('found' => array(array('id' => '7', 'note' => 'no title')), 'remarks' => 'All are in English.'), 5, time() + 60)['kept']);
+	$folded = ws_side_read_folded($aside);
+	pg_assert_same(3, count($folded['messages']));
+	pg_assert_contains('- 7: no title', $folded['messages'][2]['content']);
+	pg_assert_contains('All are in English.', $folded['messages'][2]['content']);
+}
+
+function test_the_same_records_are_not_read_twice()
+{
+	$calls = array();
+	$read = side_read_site(500, $calls);
+	$done = function ($list) {
+		return array(array('question' => 'q', 'told' => 'The first result.', 'lists' => array($list + array('key' => 'read_site{"kind":"products"}', 'from' => 0))));
+	};
+	$args = array('kind' => 'products', 'fields' => array('name'));
+	$aside = array('messages' => array());
+	pg_assert_same(array('same' => 'The first result.'), ws_side_read_list_open($read, $aside, $done(array('looked' => 500, 'whole' => true)), 'read_site', $args, time() + 60));
+	pg_assert_same(array('same' => 'The first result.'), ws_side_read_list_open($read, $aside, $done(array('looked' => 100, 'whole' => false)), 'read_site', $args + array('limit' => 50), time() + 60));
+
+	$told = ws_side_read_list_open($read, $aside, $done(array('looked' => 100, 'whole' => false)), 'read_site', $args, time() + 60);
+	pg_assert_same('101', $told['rows'][0]['id'], 'it goes on behind the ones looked at');
+
+	$aside = array('messages' => array());
+	pg_assert_true(isset(ws_side_read_list_open($read, $aside, $done(array('looked' => 500, 'whole' => true)), 'read_site', $args + array('state' => 'draft'), time() + 60)['rows']), 'another list is another list');
+
+	$state = array('asides_done' => $done(array('looked' => 500, 'whole' => true)));
+	pg_assert_same(array('read_already' => 'The first result.'), ws_side_read_open(array(), $state, array('question' => 'q')));
+}
+
+function test_the_result_says_the_counts_the_part_and_the_rest()
+{
+	$found = array();
+
+	for ($i = 1; $i <= 400; $i++) {
+		$found[] = array('id' => (string) $i, 'is' => 'P' . $i, 'note' => 'no description');
+	}
+
+	$list = array('kind' => 'products', 'from' => 0, 'looked' => 450, 'total' => 500, 'want' => 0, 'end' => 'turns', 'whole' => false);
+	$told = ws_side_read_told('Many lack a text.', '', array('products' => 450), false, array('lists' => array($list), 'found' => $found));
+	pg_assert_contains('450 products read. 400 noted. Only a part was looked at: 450 of 500 products.', $told);
+	pg_assert_contains('Say in the first words of your answer which part that is, and offer the rest: a new side read that passes over the first 450.', $told);
+	pg_assert_contains('- 1 (P1): no description', $told);
+	pg_assert_true((bool) preg_match('/(\d+) of the 400 noted did not fit here/', $told, $part));
+	pg_assert_same(400 - substr_count($told, '): no description'), (int) $part[1]);
+	pg_assert_true(mb_strlen($told) < WS_SIDE_READ_SUMMARY + 1200);
+
+	$told = ws_side_read_told('', 'the model did not answer', array('products' => 450), false, array('lists' => array($list), 'found' => array_slice($found, 0, 2)));
+	pg_assert_contains('did not finish: the model did not answer', $told);
+	pg_assert_contains('- 2 (P2): no description', $told, 'what was noted is not lost');
+}
+
+function test_the_reader_has_no_cursor_and_its_own_note_tool()
+{
+	$tools = ws_side_read_reader_tools(array(array('type' => 'function', 'function' => array('name' => 'read_site', 'parameters' => array('type' => 'object', 'properties' => array('kind' => array(), 'cursor' => array(), 'limit' => array()))))));
+	pg_assert_same(array('kind', 'limit', 'fields', 'skip'), array_keys($tools[0]['function']['parameters']['properties']));
+	pg_assert_same('note_found', $tools[1]['function']['name']);
+	pg_assert_true(!in_array('note_found', ws_ai_tool_names(), true), 'the request has no such tool');
+
+	// Only the reader's row asks for whole pages, and only a counting route is asked to count.
+	$query = array();
+	$run = function ($asked) use (&$query) {
+		$query = $asked;
+
+		return array('status' => 200, 'body' => array('page' => array('total' => 7)));
+	};
+	pg_assert_same(7, ws_side_read_whole($run, array('limit' => 50), array(array('name' => 'include_count')))['total']);
+	pg_assert_same(array('limit' => 50, 'include_count' => '1'), $query);
+	ws_side_read_whole($run, array('limit' => 50, 'cursor' => 'x'), array(array('name' => 'include_count')));
+	pg_assert_same(array('limit' => 50, 'cursor' => 'x'), $query);
+}

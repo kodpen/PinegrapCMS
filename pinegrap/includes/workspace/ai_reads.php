@@ -572,7 +572,7 @@ function ws_ai_reads_read($row, $asker, $args)
         return ws_ai_money_run(ws_report_ai_route_run($route, $query, api_effective_scopes($granted, $owner)), $key);
     };
     $run = $drafts ? ws_ai_draft_reads_run($run, $key, (array) $args, $asker) : $run;
-    $done = ($id > 0) ? call_user_func($run, array()) : ws_ai_reads_run_fit($run, ws_ai_reads_query($kind, (array) $args));
+    $done = ($id > 0) ? call_user_func($run, array()) : (empty($row['whole_rows']) ? ws_ai_reads_run_fit($run, ws_ai_reads_query($kind, (array) $args)) : ws_side_read_whole($run, ws_ai_reads_query($kind, (array) $args), (array) ($route['params'] ?? array())));
 
     if ($done['status'] === 404) {
         return array('error' => 'There is no ' . $key . ' record ' . $id . '.');
@@ -598,6 +598,7 @@ function ws_ai_reads_read($row, $asker, $args)
     }
 
     return array('kind' => $key, 'read' => ws_ai_reads_answer($key, (array) $done['body'], $left_out))
+        + (isset($done['total']) ? array('total' => $done['total']) : array())
         + (($drafts || empty($args['drafts'])) ? array() : array('drafts_note' => WS_AI_DRAFT_READS_ELSEWHERE));
 }
 
