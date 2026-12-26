@@ -254,7 +254,7 @@ function pg_preview_as_record_sql($source, $pick, $args)
             if ((int)$cid > 0) $ids[(int)$cid] = (int)$cid;
         }
         if (!$ids) return '';
-        $sql = "SELECT DISTINCT calendar_events.id, calendar_events.name, calendar_events.start_date_and_time FROM calendar_events"
+        $sql = "SELECT DISTINCT calendar_events.id, calendar_events.name, calendar_events.start_time FROM calendar_events"
              . " INNER JOIN calendar_events_calendars_xref ON calendar_events_calendars_xref.calendar_event_id = calendar_events.id"
              . " WHERE calendar_events.published = '1'"
              . " AND calendar_events_calendars_xref.calendar_id IN (" . implode(',', $ids) . ")";
@@ -262,9 +262,9 @@ function pg_preview_as_record_sql($source, $pick, $args)
             $now = (isset($args['now']) && preg_match('/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}$/', (string)$args['now']))
                 ? (string)$args['now'] : date('Y-m-d H:i:s');
             // The next event to come; when none is to come, the latest.
-            return $sql . " ORDER BY (calendar_events.start_date_and_time >= '" . $now . "') DESC,"
-                 . " IF(calendar_events.start_date_and_time >= '" . $now . "', calendar_events.start_date_and_time, NULL) ASC,"
-                 . " calendar_events.start_date_and_time DESC LIMIT 1";
+            return $sql . " ORDER BY (calendar_events.start_time >= '" . $now . "') DESC,"
+                 . " IF(calendar_events.start_time >= '" . $now . "', calendar_events.start_time, NULL) ASC,"
+                 . " calendar_events.start_time DESC LIMIT 1";
         }
         if ($pick === 'chosen') return $sql . " AND calendar_events.id = '" . $id . "' LIMIT 1";
         if ($pick === 'longest') {
@@ -272,7 +272,7 @@ function pg_preview_as_record_sql($source, $pick, $args)
         }
         if ($pick === 'search') {
             return $sql . " AND calendar_events.name LIKE '" . $like . "'"
-                 . " ORDER BY calendar_events.start_date_and_time DESC LIMIT " . $limit;
+                 . " ORDER BY calendar_events.start_time DESC LIMIT " . $limit;
         }
         return '';
     }
@@ -374,7 +374,7 @@ function pg_preview_as_record_search($cfg, $page_id, $q, $user)
         } elseif ($source === 'product') {
             $label = (string)$r['name'];
         } else {
-            $ts    = strtotime((string)$r['start_date_and_time']);
+            $ts    = strtotime((string)$r['start_time']);
             $label = (string)$r['name'] . ($ts ? ' (' . date('Y-m-d', $ts) . ')' : '');
         }
         $rows[] = array('id' => $id, 'label' => mb_substr($label, 0, 120, 'UTF-8'));
