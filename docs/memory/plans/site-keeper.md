@@ -1,13 +1,13 @@
 ---
 name: site-keeper
-description: Plan (owner 2026-12-27): the Site keeper, one assistant a site that does daily duties unattended after one permission, wakes itself and reports by e-mail; steps SK1-SK16
+description: Plan (owner 2026-12-27): the Site keeper, one assistant a site that does daily duties unattended after one permission, wakes itself and reports by e-mail; steps SK1-SK17
 priority: 8
 ---
 
 ## What is asked?
 - Owner (2026-12-27, `workflow/decisions-made-product-409.md`): "bugün birçok pinegrap sitesi çalışıyor ancak gündelik işlerini üstlenecek bir personel yok… adını Site bekçisi kurulursa verilen talimatlara göre kendisini set edip görevleri için uyanıp siteyi yönetebilsin". It follows the site's state, publishes blog posts, follows orders, and tells the owner by e-mail when something unusual happens.
 - The panel calls it "Site keeper" (Turkish "Site bekçisi"). It is Pinegrap AI or any connected assistant.
-- Files: permission `site-keeper-permission.md`; wakes, allowance, report `site-keeper-runs.md`; tools, articles, notebook `site-keeper-abilities.md`; a lean context `site-keeper-context.md`; habits `site-keeper-care.md`; oversight `site-keeper-oversight.md`; next year `site-keeper-ahead.md`; screens `site-keeper-screen.md`; steps `site-keeper-steps.md`.
+- Files: permission `site-keeper-permission.md`; wakes, allowance, report `site-keeper-runs.md`; tools, articles, notebook `site-keeper-abilities.md`; a lean context `site-keeper-context.md`; habits `site-keeper-care.md`; oversight `site-keeper-oversight.md`; edges `site-keeper-edges.md`; next year `site-keeper-ahead.md`; screens `site-keeper-screen.md`; steps `site-keeper-steps.md`.
 
 ## What did the owner fix?
 - One keeper a site, never two.
