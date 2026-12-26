@@ -241,6 +241,7 @@ function ws_claude_summary_text($id) { return 'Write the summary.'; }
 function ws_edit_hold_site_refusal($row, $fresh, $now) { return ''; }
 function ws_ai_request_row($id) { return db_item("SELECT * FROM ws_ai_requests WHERE id = $id"); }
 function ws_ai_app() { return array('id' => 5, 'owner_user_id' => 2); }
+function ws_ai_test_site($row = array(), $set = null) { return false; }
 function ws_ai_owner() { return ws_ai_viewer(2); }
 function ws_ai_loop_channel_allowed($channel) { return true; }
 function ws_assistant_writer($owner, $asker, $channel) { return $owner; }
