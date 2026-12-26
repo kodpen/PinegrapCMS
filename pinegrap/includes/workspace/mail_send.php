@@ -1355,6 +1355,22 @@ function ws_mail_send_badge_html($item)
 }
 
 /**
+ * The subjects of the mails sent as these messages, found through the item
+ * each message names (ws_mail_message_write()).
+ *
+ * @param int[] $message_ids
+ * @return string[] message id => subject
+ */
+function ws_mail_unsent_subjects($message_ids)
+{
+    $message_ids = ws_rows_ahead_ids($message_ids);
+
+    return $message_ids ? array_column((array) db_items("SELECT m.id, i.subject FROM ws_messages m
+        INNER JOIN ws_mail_items i ON i.id = m.sender_id AND i.message_id = m.id AND i.direction = 'out'
+        WHERE m.id IN (" . implode(',', $message_ids) . ") AND m.sender_kind = 'mail'"), 'subject', 'id') : array();
+}
+
+/**
  * An inbox line about a mail that could not leave (mail_unsent): its
  * subject is the body, the line opens the mail, in its channel or on the
  * E-mails screen when its mailbox is kept in no channel.
@@ -1367,9 +1383,9 @@ function ws_mail_send_badge_html($item)
  */
 function ws_mail_unsent_describe($row, $channel_name, $base, $channel = null)
 {
-    $subject = ((int) $row['message_id'] > 0)
-        ? (string) db_value("SELECT subject FROM ws_mail_items WHERE message_id = '" . (int) $row['message_id'] . "' AND direction = 'out' ORDER BY id DESC LIMIT 1")
-        : '';
+    $message_id = (int) $row['message_id'];
+    $subject = ($message_id > 0) ? ws_row_ahead('mail_unsent', $message_id) : '';
+    $subject = (string) (($subject === false) ? (ws_mail_unsent_subjects(array($message_id))[$message_id] ?? '') : $subject);
 
     return array(
         'title' => lang(array('string' => 'Your e-mail in {var:1} could not be sent', 'vars' => $channel_name)),

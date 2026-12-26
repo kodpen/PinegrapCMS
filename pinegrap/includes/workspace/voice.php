@@ -3346,7 +3346,10 @@ function ws_voice_transcript_of($row)
         return '';
     }
 
-    return (string) (ws_voice_transcripts(array($row))[(int) $row['file_id']] ?? '');
+    // A deleted message's recording says nothing, read ahead or not.
+    $words = ((int) ($row['deleted_at'] ?? 0) === 0) ? ws_row_ahead('voice_words', $row['file_id']) : '';
+
+    return (string) (($words !== false) ? $words : (ws_voice_transcripts(array($row))[(int) $row['file_id']] ?? ''));
 }
 
 /**

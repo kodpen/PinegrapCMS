@@ -624,7 +624,7 @@ function api_orders_refund_record($params) {
 
 	}
 
-	foreach (array('lines', 'refunded_was', 'notify', 'message', 'confirm_unclear', 'cancel_booking') as $field) {
+	foreach (array('lines', 'refunded_was', 'notify', 'message', 'cancel_booking') as $field) {
 
 		if (isset($params[$field])) {
 
@@ -726,6 +726,13 @@ function api_orders_refund_record($params) {
 		if (($done['code'] ?? '') === 'money_elsewhere') {
 
 			api_fail(409, 'refund_money_elsewhere', $done['error'], 'confirm_money_elsewhere');
+
+		}
+
+		// Another refund of the order waits for a clear answer.
+		if (($done['code'] ?? '') === 'refund_unclear') {
+
+			api_fail(409, 'refund_unclear', $done['error'], null, null, (int)$done['attempt']);
 
 		}
 
@@ -899,7 +906,7 @@ function api_order_refund_service_refuse($plan, $currency) {
 
 	if ($plan['code'] === 'refund_unclear') {
 
-		api_fail(409, 'refund_unclear', $plan['error'], 'confirm_unclear');
+		api_fail(409, 'refund_unclear', $plan['error'], null, null, (int)$plan['attempt']['id']);
 
 	}
 
@@ -938,6 +945,7 @@ function api_order_refund_service_present($plan, $currency, $held, $sent, $uncle
 		'lines'             => $lines,
 		'return_invoice_id' => (is_array($plan['by_lines']) && ($plan['source']['source'] === 'invoice')) ? (int)$plan['source']['invoice_id'] : null,
 		'unclear'           => (bool)$unclear,
+		'attempt_id'        => ($unclear && isset($plan['attempt']['id'])) ? (int)$plan['attempt']['id'] : null,
 		'message'           => ($message !== '') ? $message : null
 	);
 
@@ -1018,7 +1026,9 @@ function api_orders_refund_service($params) {
 		'user'            => $app['owner'],
 		'refunded_was'    => (int)$params['refunded_was'],
 		'money_elsewhere' => !empty($params['confirm_money_elsewhere']),
-		'unclear_looked'  => !empty($params['confirm_unclear'])
+		'source'          => 'api',
+		'mail'            => $mail,
+		'cancel_booking'  => $cancel_booking
 	);
 
 	$owed = api_order_refund_owed($row);
@@ -1074,12 +1084,13 @@ function api_orders_refund_service($params) {
 
 	if ($done['unclear']) {
 
-		// As on the screen nothing is booked, for nobody knows. Answered 200,
+		// As on the screen nothing is booked before the attempt is settled,
+		// for nobody knows. Answered 200,
 		// so that an Idempotency-Key keeps this answer: an error would give
 		// the key back, and the same call would send the money again.
 		$message = trim($done['error'] . ' ' . lang(array(
-			'string' => 'The money may have been sent all the same. Nothing was recorded on the order: look for the refund on {var:1}\'s own screen before asking again.',
-			'vars'   => array($service))) . ' ' . pg_order_refund_unclear_hint());
+			'string' => 'The money may have been sent all the same. Nothing was recorded on the order: refund attempt {var:2} through {var:1} has to be settled on the order\'s screen, and no other refund of the order is sent before.',
+			'vars'   => array($service, (int)($done['attempt']['id'] ?? 0)))));
 
 	} else {
 
@@ -1197,6 +1208,7 @@ function api_order_refund_service_schema() {
 		'lines'             => array(array('line_id' => 'integer', 'description' => 'string', 'quantity' => 'number', 'amount' => 'integer')),
 		'return_invoice_id' => 'integer?',
 		'unclear'           => 'boolean',
+		'attempt_id'        => 'integer?',
 		'message'           => 'string?'
 	);
 

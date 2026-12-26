@@ -346,18 +346,28 @@ function test_workspace_talk_assistants_places_read_the_list()
 	}
 
 	sort($found);
-	pg_assert_same(array('dashboard/v2/cards/ai.php', 'workspace/access.php', 'workspace/assistant_talk_channel.php', 'workspace/digest.php', 'workspace/flow_draft.php'), $found);
+	pg_assert_same(array('workspace/access.php', 'workspace/assistant_talk_channel.php', 'workspace/digest.php'), $found);
 }
 
-// The answer of the test comes from the module alone: no request, setting
-// or address decides it.
+// The answer of the test comes from the kept result alone: no request,
+// constant or address decides it.
 function test_workspace_talk_assistants_test_has_no_side_door()
 {
 	$source = pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/workspace/model_test.php');
 
-	pg_assert_same(0, preg_match('/\$_(GET|POST|REQUEST|COOKIE|SERVER|SESSION|ENV)|getenv|\$GLOBALS|config/', $source));
-	pg_assert_false(ws_model_test_passed(''));
-	pg_assert_false(ws_model_test_passed('model:3', 'pictures'));
+	pg_assert_same(0, preg_match('/\$_(GET|POST|REQUEST|COOKIE|SERVER|SESSION|ENV)|getenv/', $source));
+	pg_assert_same(1, preg_match_all('/pg_config_text\(/', $source), 'one kept row');
+
+	$agent = array('provider' => 'custom', 'model' => 'm', 'door_url' => 'https://ai.example/v1');
+	$result = array('provider' => 'custom', 'model' => 'm', 'base' => 'https://ai.example/v1', 'ok' => 1);
+	pg_assert_true(ws_model_test_holds($result, $agent));
+	pg_assert_false(ws_model_test_holds(null, $agent), 'never run');
+	pg_assert_false(ws_model_test_holds(array('ok' => 0) + $result, $agent), 'not passed');
+	pg_assert_false(ws_model_test_holds(array('ok' => '1') + $result, $agent), 'only as the run wrote it');
+
+	foreach (array('provider', 'model', 'door_url') as $name) {
+		pg_assert_false(ws_model_test_holds($result, array($name => 'x') + $agent), 'a changed ' . $name);
+	}
 }
 
 // An application that was switched off or closed answers for nobody: its

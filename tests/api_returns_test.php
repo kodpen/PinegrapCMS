@@ -425,7 +425,8 @@ function test_api_returns_write_functions_answer_a_code()
 	}
 
 	pg_assert_same(7, substr_count($move, ', $log_user);'), 'each log line of a move, its stock\'s among them');
-	pg_assert_same(7, substr_count($refund, ', $log_user);'), 'each log line of a refund');
+	pg_assert_same(4, substr_count($refund, ', $log_user);'), 'each log line of asking for a refund');
+	pg_assert_same(4, substr_count(api_returns_test_body('includes/fn/returns.php', 'pg_return_refund_book'), ', $log_user);'), 'and of booking it');
 }
 
 // The goods' stock: receive may carry it, stock needs it and a return whose
@@ -436,6 +437,17 @@ function test_api_returns_goods_into_stock()
 	$read = api_return_goods_read(array(array('order_item_id' => 50, 'fit_quantity' => 2, 'fit_location_id' => 1, 'unfit_location_id' => 3, 'unfit_reason' => 'cracked')));
 
 	pg_assert_same(array(50 => array('fit_quantity' => 2, 'parts' => array(), 'location' => 1, 'unfit_location' => 3, 'reason' => 'cracked')), $read['said']);
+	$set = function ($part) {
+		return api_return_goods_read(array(array('order_item_id' => 51, 'parts' => array(array('product_id' => 72) + $part))));
+	};
+	pg_assert_same(array(72 => 1), $set(array('fit_quantity' => 2, 'kept_quantity' => 1))['said'][51]['kept']);
+	pg_assert_same(array(array(), array(72 => 0)), array_values(array_intersect_key($set(array('kept_quantity' => '0'))['said'][51], array('parts' => 1, 'kept' => 1))), 'a part without stock');
+	pg_assert_true(!isset($set(array('fit_quantity' => 2))['said'][51]['kept']), 'left out is not said');
+
+	foreach (array(array(), array('kept_quantity' => '1.000'), array('kept_quantity' => -1), array('kept_quantity' => array(1)), array('fit_quantity' => 1, 'kept_quantity' => 0.5)) as $part) {
+		pg_assert_same(false, $set($part)['ok']);
+	}
+
 	pg_assert_same(array(72 => 3), api_return_goods_read(array(array('order_item_id' => 51, 'parts' => array(array('product_id' => 72, 'fit_quantity' => 3)))))['said'][51]['parts']);
 
 	foreach (array(array(array('fit_quantity' => 1)), array(array('order_item_id' => 50), array('order_item_id' => 50)), array(array('order_item_id' => 50, 'fit_quantity' => 1.5)), array('x'), array(array('order_item_id' => 51, 'parts' => array(array('product_id' => 72))))) as $items) {

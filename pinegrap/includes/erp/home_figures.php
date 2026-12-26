@@ -23,6 +23,8 @@ if (!defined('PG_ERP_ENTRY')) {
     exit;
 }
 
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/erp_settled.php');
+
 /**
  * The smallest unit of the home currency in stored hundredths: 100 for yen,
  * 1 for a currency with decimals.
@@ -228,8 +230,8 @@ function erp_home_allocation_read($invoice_id, $amount, $rate, $txn_id = 0)
 
     $returned = db_item("SELECT COALESCE(SUM(grand_total), 0) AS amount, COALESCE(SUM(grand_total_base), 0) AS base FROM erp_invoices
         WHERE parent_invoice_id = '" . $invoice_id . "' AND doc_type = 'return' AND status <> 'cancelled'");
-    $allocations = array_map('intval', array_column((array) db_items("SELECT amount FROM erp_settlements
-        WHERE invoice_id = '" . $invoice_id . "' AND account_txn_id <> '" . (int) $txn_id . "'"), 'amount'));
+    $allocations = array_map('intval', array_column((array) db_items("SELECT s.amount FROM "
+        . pg_erp_settlements_sql("e.invoice_id = '" . $invoice_id . "' AND e.account_txn_id <> '" . (int) $txn_id . "'") . " s"), 'amount'));
     $invoice['grand_total'] = (int) $invoice['grand_total'] - (int) ($returned['amount'] ?? 0);
     $invoice['grand_total_base'] = (int) $invoice['grand_total_base'] - (int) ($returned['base'] ?? 0);
 

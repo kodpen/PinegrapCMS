@@ -224,6 +224,7 @@ function pg_privacy_address_owners()
         // A counter sale keeps the cashier in user_id.
         'orders'                => array('email' => 'billing_email_address', 'contact' => 'contact_id', 'user' => pg_schema_has('orders', 'type') ? "IF(type = 'local', 0, user_id)" : 'user_id', 'name' => array('billing_first_name', 'billing_last_name')),
         'bookings'              => array('email' => 'email', 'user' => 'user_id', 'name' => array('name')),
+        'order_withdrawals'     => array('email' => 'email', 'user' => 'user_id', 'name' => array('name')),
         'waiting_tickets'       => array('email' => 'email', 'contact' => 'contact_id', 'name' => array('name')),
         'erp_accounts'          => array('email' => 'email', 'contact' => 'contact_id', 'name' => array('title')),
         'chat_conversations'    => array('email' => 'party_email', 'user' => 'initiator_user_id', 'name' => array('party_name')),

@@ -27,7 +27,14 @@ require_once __DIR__ . '/helpers/file_loads.php';
 // loaded on the way it stands on, not only in another branch.
 function functions_manifest_load_test_out()
 {
-	return array('parasut');
+	return array(
+		'parasut',
+		// Loaded together by pg_office_load() (includes/fn/office_load.php).
+		'office', 'office_pptx_design', 'office_edit', 'office_formula', 'office_shift',
+		'office_sheets', 'office_format', 'office_size', 'office_docx_format',
+		'office_docx_kind', 'office_docx_paragraphs', 'office_docx_link',
+		'office_docx_table', 'office_docx_picture', 'office_new',
+	);
 }
 
 // Where a module is there by a way a reading of the lines does not follow, or
@@ -91,8 +98,10 @@ function functions_manifest_load_test_known()
 		'includes/fn/privacy.php pg_privacy_erase_tables() -> privacy_own_notes.php',
 		'includes/fn/privacy.php pg_privacy_erase_tables() -> privacy_own_tables.php',
 		'includes/fn/privacy.php pg_privacy_erase_tables() -> privacy_public_addresses.php',
+		'includes/fn/privacy.php pg_privacy_erase_tables() -> privacy_waiting_imports.php',
 		'includes/fn/privacy.php pg_privacy_erase_tables() -> record_import_erase.php',
 		'includes/fn/privacy.php pg_privacy_erase_where() -> privacy_numbers.php',
+		'includes/fn/privacy_inventory.php pg_privacy_inventory() -> import_erased_marks.php',
 		'includes/fn/privacy_inventory.php pg_privacy_inventory() -> list_import_run_erase.php',
 		'includes/fn/privacy_inventory.php pg_privacy_inventory() -> privacy_imports.php',
 		'includes/fn/privacy_inventory.php pg_privacy_inventory() -> record_import_erase.php',

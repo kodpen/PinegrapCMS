@@ -41,9 +41,11 @@ function api_product_field_kinds() {
 		'custom_field_3'          => 'text',
 		'custom_field_4'          => 'text',
 		'tax_class'               => 'text',
+		'on_behalf'               => 'switch',
 		'vat_exemption_code'      => 'text',
 		'access_when_paid'        => 'switch',
 		'proof_required'          => 'switch',
+		'withdrawal_exempt'       => 'text',
 		'slug'                    => 'text',
 		'market_prices'           => 'prices'
 	);
@@ -60,10 +62,10 @@ function api_product_field_defaults() {
 		'extra_shipping_cost' => 0, 'primary_weight_points' => 0, 'secondary_weight_points' => 0,
 		'container_required' => 0, 'preparation_time' => 0, 'backorder' => 0, 'bundle_backorder' => 0,
 		'out_of_stock_message' => '', 'selection_type' => 'checkbox', 'default_quantity' => 1,
-		'minimum_quantity' => 0, 'maximum_quantity' => 0, 'reward_points' => 0, 'order_receipt_message' => '',
+		'on_behalf' => 0, 'minimum_quantity' => 0, 'maximum_quantity' => 0, 'reward_points' => 0, 'order_receipt_message' => '',
 		'custom_field_1' => '', 'custom_field_2' => '', 'custom_field_3' => '', 'custom_field_4' => '',
 		'tax_class' => 'standard', 'vat_exemption_code' => '', 'access_when_paid' => 1, 'address_name' => '', 'market_prices' => array(),
-		'proof_required' => 0
+		'proof_required' => 0, 'withdrawal_exempt' => ''
 	);
 
 }
@@ -80,9 +82,11 @@ function api_product_fields_select() {
 			products.order_receipt_message, products.custom_field_1, products.custom_field_2,
 			products.custom_field_3, products.custom_field_4, products.address_name,
 			" . (pg_schema_has('products', 'tax_class') ? "products.tax_class," : "'standard' AS tax_class,") . "
+			" . (pg_schema_has('products', 'on_behalf') ? "products.on_behalf," : "0 AS on_behalf,") . "
 			" . (pg_schema_has('products', 'vat_exemption_code') ? "products.vat_exemption_code," : "'' AS vat_exemption_code,") . "
 			" . (pg_schema_has('products', 'access_when_paid') ? "products.access_when_paid," : "0 AS access_when_paid,") . "
-			" . (pg_schema_has('products', 'proof_required') ? "products.proof_required," : "0 AS proof_required,");
+			" . (pg_schema_has('products', 'proof_required') ? "products.proof_required," : "0 AS proof_required,") . "
+			" . (pg_schema_has('products', 'withdrawal_exempt') ? "products.withdrawal_exempt," : "'' AS withdrawal_exempt,");
 
 }
 
@@ -114,9 +118,11 @@ function api_product_fields_present($row, $market_prices = array()) {
 		'custom_field_3'          => (string)$row['custom_field_3'],
 		'custom_field_4'          => (string)$row['custom_field_4'],
 		'tax_class'               => (string)$row['tax_class'],
+		'on_behalf'               => ((int)$row['on_behalf'] === 1),
 		'vat_exemption_code'      => ((string)$row['vat_exemption_code'] !== '') ? (string)$row['vat_exemption_code'] : null,
 		'access_when_paid'        => ((int)$row['access_when_paid'] === 1),
 		'proof_required'          => ((int)$row['proof_required'] === 1),
+		'withdrawal_exempt'       => ((string)$row['withdrawal_exempt'] !== '') ? (string)$row['withdrawal_exempt'] : null,
 		'market_prices'           => api_product_market_prices_object($market_prices)
 	);
 
@@ -145,9 +151,11 @@ function api_product_fields_schema() {
 		'custom_field_3'          => 'string',
 		'custom_field_4'          => 'string',
 		'tax_class'               => 'string',
+		'on_behalf'               => 'boolean',
 		'vat_exemption_code'      => 'string?',
 		'access_when_paid'        => 'boolean',
 		'proof_required'          => 'boolean',
+		'withdrawal_exempt'       => 'string?',
 		'market_prices'           => 'object'
 	);
 
@@ -205,9 +213,9 @@ function api_product_field_refusal($field, $message, $status = 422, $code = 'val
 //
 // $site: shipping (bool), labels (1..4 => custom field label), tax_class
 // (whether the screen draws it), vat_ready, access_ready,
-// proof_ready, country (two letters), markets
+// proof_ready, withdrawal_ready, country (two letters), markets
 // (id => row with currency_code), bundle_backorder (whether the column is
-// there), component (whether a bundle holds the product), slug_taken
+// there), on_behalf_ready, component (whether a bundle holds the product), slug_taken
 // (callable: slug => bool).
 //
 // Answers 'columns' (column => value), 'market_prices' (market id => minor
@@ -309,9 +317,16 @@ function api_product_fields_read($params, $stored, $site) {
 
 			}
 
-		} elseif (in_array($field, array('tax_class', 'vat_exemption_code', 'access_when_paid', 'proof_required', 'slug'), true) || (($field === 'inventory') && $bundle)) {
+		} elseif (in_array($field, array('tax_class', 'vat_exemption_code', 'access_when_paid', 'proof_required', 'withdrawal_exempt', 'slug'), true) || (($field === 'inventory') && $bundle)) {
 
 			// Unchanged: the column may be missing, or is a cache.
+			continue;
+
+		}
+
+		// Unchanged, and the table may have no column for it yet.
+		if (($field === 'on_behalf') && ($value === $was)) {
+
 			continue;
 
 		}
@@ -392,6 +407,10 @@ function api_product_field_problem($field, $value, $params, $stored, $site, $bun
 
 			return preg_match('/^[A-Za-z0-9.\/-]+\z/', $value) ? null : api_product_field_refusal($field, lang('The VAT exemption code may hold only letters, digits, dots, slashes and hyphens.'));
 
+		case 'on_behalf':
+
+			return !empty($site['on_behalf_ready']) ? null : api_product_field_refusal($field, lang('The database has to be updated first.'), 503, 'service_unavailable');
+
 		case 'access_when_paid':
 
 			return $site['access_ready'] ? null : api_product_field_refusal($field, lang('The database has to be updated first.'), 503, 'service_unavailable');
@@ -399,6 +418,21 @@ function api_product_field_problem($field, $value, $params, $stored, $site, $bun
 		case 'proof_required':
 
 			return !empty($site['proof_ready']) ? null : api_product_field_refusal($field, lang('The database has to be updated first.'), 503, 'service_unavailable');
+
+		case 'withdrawal_exempt':
+
+			if (empty($site['withdrawal_ready'])) {
+
+				return api_product_field_refusal($field, lang('The database has to be updated first.'), 503, 'service_unavailable');
+
+			}
+
+			require_once(PG_FUNCTIONS_DIR . '/includes/fn/withdrawals.php');
+
+			return (pg_withdrawal_exempt_code($value) === $value) ? null : api_product_field_refusal($field, lang(array(
+				'string' => '{var:1} takes one of {var:2}, or nothing for a product that has the right of withdrawal.',
+				'vars'   => array($field, implode(', ', array_keys(pg_withdrawal_exempt_reasons())))
+			)));
 
 		case 'inventory':
 
@@ -581,9 +615,11 @@ function api_product_fields_site($id = 0) {
 		'shipping'         => (defined('ECOMMERCE_SHIPPING') && (ECOMMERCE_SHIPPING == true)),
 		'labels'           => pg_pb_custom_product_field_labels(),
 		'tax_class'        => pg_product_tax_class_drawn(),
+		'on_behalf_ready'  => pg_schema_has('products', 'on_behalf'),
 		'vat_ready'        => pg_schema_has('products', 'vat_exemption_code'),
 		'access_ready'     => pg_schema_has('products', 'access_when_paid'),
 		'proof_ready'      => pg_schema_has('products', 'proof_required'),
+		'withdrawal_ready' => pg_schema_has('products', 'withdrawal_exempt'),
 		'country'          => pg_erp_store_country(),
 		'markets'          => pg_market_prices_ready() ? pg_market_list() : array(),
 		'bundle_backorder' => pg_bundle_backorder_ready(),

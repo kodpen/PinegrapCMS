@@ -142,6 +142,7 @@ function test_product_builder_field_names_unchanged()
 		'private_folder',
 		'product_form',
 		'proof_required',
+		'withdrawal_exempt',
 		'recurring',
 		'recurring_profile_disabled_email',
 		'recurring_profile_disabled_email_page_id',

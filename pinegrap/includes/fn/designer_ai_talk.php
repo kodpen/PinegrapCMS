@@ -156,14 +156,14 @@ function pg_design_ai_tab_answer($row, $text)
         return 0;
     }
 
-    $config = ((string) $row['agent'] === 'ai') ? ws_ai_config() : ws_claude_config();
+    $app = pg_design_ai_app((string) $row['agent']);
     $writer = ws_talk_answer_writer(ws_ai_viewer((int) $row['requested_by']), $channel);
 
-    if (!$writer || ((int) ($config['app_id'] ?? 0) <= 0)) {
+    if (!$writer || !$app) {
         return 0;
     }
 
-    $sent = ws_talk_answer_send($writer, $channel, $row, (string) $text, array('app_id' => (int) $config['app_id']));
+    $sent = ws_talk_answer_send($writer, $channel, $row, (string) $text, array('app_id' => (int) $app['id']));
 
     if (!$sent['ok']) {
         return 0;
@@ -634,5 +634,5 @@ function pg_design_ai_tab_told($row)
     $channel = (((int) ($row['channel_id'] ?? 0) > 0) && function_exists('ws_talk_told_parts')) ? ws_channel((int) $row['channel_id']) : null;
     $asker = ws_channel_is_assistant_talk($channel) ? ws_ai_viewer((int) $row['requested_by']) : null;
 
-    return $asker ? ws_talk_told_parts($asker, $channel, $row, ((string) $row['agent'] !== 'ai')) : array();
+    return $asker ? ws_talk_told_parts($asker, $channel, $row, ((string) $row['agent'] === 'claude')) : array();
 }

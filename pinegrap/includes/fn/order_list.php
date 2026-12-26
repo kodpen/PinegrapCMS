@@ -1722,21 +1722,25 @@ function pg_order_list_quick_counts_sql($base_sql, $today, $paid_known, $status_
 /**
  * The query behind the main menu's Orders count: the orders the quick filter
  * "To ship" keeps over every period and every other filter, with the order
- * date of the oldest of them (n, oldest).
+ * date of the oldest of them and how many were placed before a moment (n,
+ * oldest, older).
  *
  * It starts at the lines, not at the orders: few lines of an old shop are
  * unsent, and only their orders are read. The LEFT JOIN keeps that order; a
- * line without its order counts nothing.
+ * line without its order counts nothing. The older ones are told apart in the
+ * figure: a date in the WHERE makes the server start at the orders.
  *
  * @param string $today        Y-m-d
  * @param bool   $paid_known   whether orders.paid_at exists
  * @param bool   $status_ready whether the parcel status column exists
  * @param bool|null $refunds_known as for pg_order_list_quick_sql()
+ * @param int    $since        Unix time the older ones were placed before
  * @return string
  */
-function pg_order_to_ship_menu_sql($today, $paid_known, $status_ready, $refunds_known = null)
+function pg_order_to_ship_menu_sql($today, $paid_known, $status_ready, $refunds_known = null, $since = 0)
 {
-    return "SELECT COUNT(DISTINCT orders.id) AS n, MIN(orders.order_date) AS oldest
+    return "SELECT COUNT(DISTINCT orders.id) AS n, MIN(orders.order_date) AS oldest,
+            COUNT(DISTINCT CASE WHEN orders.order_date < " . (int) $since . " THEN orders.id END) AS older
         FROM order_items AS a
         LEFT JOIN orders ON orders.id = a.order_id
         WHERE " . pg_order_list_quick_sql('to_ship_line', $today, $paid_known, $status_ready, null, null, null, $refunds_known);
@@ -1814,12 +1818,13 @@ function pg_order_to_ship_menu_url($oldest, $now)
 }
 
 /**
- * The main menu's Orders count: the orders to ship and the date of the
- * oldest. The count reads every order line and the menu is drawn on every
- * panel page, so one request a minute works it out for the whole site
- * (pg_menu_count_kept()).
+ * The main menu's Orders count: the orders to ship, the date of the oldest
+ * and, for the dashboard's quiet line (pg_older_orders_line()), how many are
+ * from before the shipping lane's window. The count reads every order line and
+ * the menu is drawn on every panel page, so one request a minute works it out
+ * for the whole site (pg_menu_count_kept()).
  *
- * @return array array('count' => int, 'oldest' => int Unix time or 0)
+ * @return array array('count' => int, 'oldest' => int Unix time or 0, 'older' => int)
  */
 function pg_order_to_ship_menu_count()
 {
@@ -1829,9 +1834,13 @@ function pg_order_to_ship_menu_count()
         require_once(PG_FUNCTIONS_DIR . '/includes/fn/menu_counts.php');
 
         $result = pg_menu_count_kept('to_ship', function () {
-            $row = pg_menu_count_row(pg_order_to_ship_menu_sql(date('Y-m-d'), pg_schema_has('orders', 'paid_at'), pg_shipment_rows_ready()));
+            require_once(PG_FUNCTIONS_DIR . '/includes/dashboard/widgets.php');
+            require_once(PG_FUNCTIONS_DIR . '/includes/dashboard/widgets/widget_9.php');
 
-            return ($row === null) ? null : array('count' => (int) $row['n'], 'oldest' => (int) $row['oldest']);
+            $since = pg_dashboard_ops_shipping_scope()['since'];
+            $row = pg_menu_count_row(pg_order_to_ship_menu_sql(date('Y-m-d'), pg_schema_has('orders', 'paid_at'), pg_shipment_rows_ready(), null, $since));
+
+            return ($row === null) ? null : array('count' => (int) $row['n'], 'oldest' => (int) $row['oldest'], 'older' => (int) $row['older']);
         });
     }
 
