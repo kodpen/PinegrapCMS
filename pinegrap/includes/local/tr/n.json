@@ -3947,6 +3947,7 @@
     "Not sent from {var:1}: {var:2}": "{var:1} adresinden gönderilmedi: {var:2}",
     "Not sent to an address": "Bir adrese gönderilmedi",
     "Not sent yet": "Henüz gönderilmedi",
+    "Not sent yet, so there is nothing to come back. Do not send these goods; refund them on the order's screen, or cancel the order when the buyer keeps nothing of it.": "Henüz gönderilmedi, geri gelecek bir şey yok. Bu ürünleri göndermeyin; sipariş ekranından iade edin ya da alıcıya siparişten hiçbir şey kalmıyorsa siparişi iptal edin.",
     "Not sent yet: the recipient is kept": "Henüz gönderilmedi: alıcı korunur",
     "Not sent. It is switched on under {var:1}.": "Gönderilmiyor. {var:1} altında açılır.",
     "Not sent. The e-mail is back in its form as a draft.": "Gönderilmedi. E-posta taslak olarak formuna döndü.",

@@ -610,6 +610,7 @@ function test_privacy_erase_audit_fields_are_pinned()
 			'user'         => array('user_username' => '{name}', 'user_email' => '{token}', 'user_password_hint' => '', 'user_google_id' => ''),
 			'order'        => $tables['orders']['fields'] + $tables['order_vat_ids']['fields'] + array('line_answers' => ''),
 			'order_return' => $tables['order_returns']['fields'],
+			'order_withdrawal' => $tables['order_withdrawals']['fields'],
 			'contact'      => pg_privacy_erase_audit_fields()['contact'],
 			'person'       => array(),
 			'application_entry' => array(),

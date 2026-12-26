@@ -81,6 +81,7 @@ function db($sql)
 
 function delivery_told_run_affected() { return $GLOBALS['affected']; }
 
+function pg_shop_off_delivery_changed() {}
 function pg_schema_has($table, $column = '')
 {
 	return !in_array($table, array('order_returns', 'order_packs', 'order_item_components'), true) && !(($column === 'delivered_told_at') && !empty($GLOBALS['input']['before_upgrade']));

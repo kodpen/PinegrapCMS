@@ -123,11 +123,14 @@ function pg_return_unpaid_text()
  * @param int      $order_id
  * @param int|null $ship_to_id one delivery, 0 for the lines without one,
  *                             null for every line
+ * @param int      $withdrawal_id the buyer's statement of withdrawal a return
+ *                             is being opened from, 0 for none: its pieces
+ *                             are then the most a line can give
  * @return array order item id => line
  */
-function pg_return_staff_lines($order_id, $ship_to_id = null)
+function pg_return_staff_lines($order_id, $ship_to_id = null, $withdrawal_id = 0)
 {
-    $lines = pg_return_order_lines($order_id, (int) $ship_to_id, true);
+    $lines = pg_return_order_lines($order_id, (int) $ship_to_id, true, $withdrawal_id);
     $bare = array();
 
     foreach ($lines as $id => $line) {
@@ -144,7 +147,14 @@ function pg_return_staff_lines($order_id, $ship_to_id = null)
         $lines = array_diff_key($lines, $bare);
     }
 
-    return pg_return_tickets_lines($lines);
+    $lines = pg_return_tickets_lines($lines);
+
+    if ((int) $withdrawal_id > 0) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/withdrawals.php');
+        $lines = pg_withdrawal_return_lines($lines, $withdrawal_id);
+    }
+
+    return $lines;
 }
 
 /**

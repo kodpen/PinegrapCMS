@@ -3094,6 +3094,7 @@ function pg_privacy_erase_audit_fields()
         // View Order (pg_order_line_answers_audit()).
         'order'        => $tables['orders']['fields'] + $tables['order_vat_ids']['fields'] + array('line_answers' => ''),
         'order_return' => $tables['order_returns']['fields'],
+        'order_withdrawal' => $tables['order_withdrawals']['fields'],
         'contact'      => array(
             'salutation'         => '',
             'first_name'         => '{name}',

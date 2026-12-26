@@ -322,24 +322,25 @@ function pg_notification_visible($notification, $rights)
 	}
 
 	// A customer's return request, or their word that the goods are on their
-	// way back: for whoever manages the orders (includes/fn/returns.php).
+	// way back: for whoever manages the orders (includes/fn/returns.php), as
+	// is a buyer's online withdrawal (includes/fn/withdrawal_staff.php).
 	// An order sold beyond the stock (pg_stock_oversold_warn()) reaches whoever
 	// the out_stock line reaches, and so does an order whose folder access
 	// or membership found no account to go to (pg_order_access_notify()), or
 	// whose gift cards a person has to send (pg_order_gift_cards_held_notify()),
 	// or a line of which needs a proof (pg_order_proof_notify_staff()).
-	if (($action == 'new_order') || ($action == 'out_stock') || ($action == 'oversold') || ($action == 'order_return') || ($action == 'access_waits') || ($action == 'gift_cards_wait') || ($action == 'customer_quantity') || ($action == 'order_proof') || ($action == 'subscription_no_card')) {
+	if (($action == 'new_order') || ($action == 'out_stock') || ($action == 'oversold') || ($action == 'order_return') || ($action == 'order_withdrawal') || ($action == 'access_waits') || ($action == 'gift_cards_wait') || ($action == 'customer_quantity') || ($action == 'order_proof') || ($action == 'subscription_no_card')) {
 
 		// An API caller's rights also say whether its scopes hold
 		// orders:read (api_notifications_rights()); the panel's and the
 		// push sender's carry no such key.
-		if ((($action == 'new_order') || ($action == 'order_return') || ($action == 'oversold') || ($action == 'access_waits') || ($action == 'gift_cards_wait') || ($action == 'customer_quantity') || ($action == 'order_proof') || ($action == 'subscription_no_card'))
+		if ((($action == 'new_order') || ($action == 'order_return') || ($action == 'order_withdrawal') || ($action == 'oversold') || ($action == 'access_waits') || ($action == 'gift_cards_wait') || ($action == 'customer_quantity') || ($action == 'order_proof') || ($action == 'subscription_no_card'))
 			&& isset($rights['orders_read']) && !$rights['orders_read']) {
 			return false;
 		}
 
 		// While the shop is off the lines about what it still owes stay.
-		$parts = array('order_return' => 'returns', 'subscription_no_card' => 'subscriptions', 'new_order' => 'orders', 'access_waits' => 'orders', 'gift_cards_wait' => 'orders');
+		$parts = array('order_return' => 'returns', 'order_withdrawal' => 'returns', 'subscription_no_card' => 'subscriptions', 'new_order' => 'orders', 'access_waits' => 'orders', 'gift_cards_wait' => 'orders');
 
 		return $rights['manage_ecommerce'] && (isset($parts[$action]) ? pg_shop_part_open($parts[$action]) : (ECOMMERCE === true));
 	}
@@ -1023,6 +1024,32 @@ function pg_notification_display($notification, $reader_role = null)
 		$display['url']     = ((int) ($notification['form_id'] ?? 0) > 0)
 			? 'view_return.php?id=' . (int) $notification['form_id']
 			: 'view_order.php?id=' . (int) $notification['order_id'];
+		$display['icon']    = 'assets/images/notification-order.png';
+		$display['badge']   = 'assets/images/notification-order-badge.png';
+		$display['action']  = $action;
+
+	} elseif ($action == 'order_withdrawal') {
+
+		// title is the order number, order_total what happened (stated;
+		// waits_3 and waits_10 from the general job) and form_id the statement
+		// (pg_withdrawal_notify()).
+		$number = h($notification['title']);
+		switch ((string) ($notification['order_total'] ?? '')) {
+			case 'waits_3':
+				$display['title'] = lang('A withdrawal has waited for your answer for 3 days.');
+				$display['short'] = lang(array('string' => 'Withdrawal waits #{var:1}', 'vars' => array($number)));
+				break;
+			case 'waits_10':
+				$display['title'] = lang('A withdrawal has waited for your answer for 10 days. The money is due 14 days after it.');
+				$display['short'] = lang(array('string' => 'Withdrawal waits #{var:1}', 'vars' => array($number)));
+				break;
+			default:
+				$display['title'] = lang('A buyer withdrew from an order.');
+				$display['short'] = lang(array('string' => 'Withdrawal #{var:1}', 'vars' => array($number)));
+		}
+		$display['details'] = lang('Order Number') . ': #' . $number;
+		$display['brief']   = $display['title'];
+		$display['url']     = 'view_withdrawal.php?id=' . (int) $notification['form_id'];
 		$display['icon']    = 'assets/images/notification-order.png';
 		$display['badge']   = 'assets/images/notification-order-badge.png';
 		$display['action']  = $action;
@@ -2234,7 +2261,7 @@ function pg_notification_module($action)
 {
 	$action = (string) $action;
 
-	if (in_array($action, array('new_order', 'order_return', 'out_stock', 'oversold', 'access_waits', 'gift_cards_wait', 'customer_quantity', 'order_proof', 'subscription_no_card', 'booking_refused', 'booking_customer', 'whatsapp_message'), true)) {
+	if (in_array($action, array('new_order', 'order_return', 'out_stock', 'oversold', 'order_withdrawal', 'access_waits', 'gift_cards_wait', 'customer_quantity', 'order_proof', 'subscription_no_card', 'booking_refused', 'booking_customer', 'whatsapp_message'), true)) {
 		return 'shop';
 	}
 

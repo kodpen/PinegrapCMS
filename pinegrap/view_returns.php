@@ -69,6 +69,15 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     go(PATH . SOFTWARE_DIRECTORY . '/view_returns.php');
 }
 
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/withdrawal_panel.php');
+
+// The tab "Withdrawals": what buyers stated online
+// (includes/fn/withdrawal_panel.php).
+if ((($_GET['tab'] ?? '') === 'withdrawals') && pg_withdrawal_panel_shown()) {
+    echo pg_withdrawal_list_screen($user, is_string($_GET['status'] ?? null) ? $_GET['status'] : 'received');
+    exit();
+}
+
 // The status filter is kept for the session, like the order list's.
 if (isset($_GET['status']) && is_string($_GET['status'])) {
     $_SESSION['software']['ecommerce']['view_returns']['status'] = $_GET['status'];
@@ -203,6 +212,7 @@ echo
             ' . $output_customer_switch . '
             ' . pg_screen_toolbar(array(
                 'primary' => $ready ? array('label' => lang('Record a Return'), 'url' => 'add_return.php', 'icon' => 'bi-plus-lg') : '',
+                'secondary' => pg_withdrawal_tabs_html(false),
                 'search'  => array(
                     pg_list_table_search_box('view_returns'),
                     pg_filter_select('status', pg_return_filter_options(pg_return_status_counts()), $filter, array('label' => lang('Status'), 'action' => 'view_returns.php', 'id' => 'status')),

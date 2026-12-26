@@ -1982,6 +1982,16 @@ pg_withdrawal_receipts_run(time());
     pg_job_part_failed($pg_job_thrown);
 }
 
+pg_job_part('withdrawal_reminders');
+try {
+// The statements of withdrawal nobody answered ring the bell at 3 and at 10
+// days (includes/fn/withdrawal_staff.php).
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/withdrawal_staff.php');
+pg_withdrawals_remind(time());
+} catch (Throwable $pg_job_thrown) {
+    pg_job_part_failed($pg_job_thrown);
+}
+
 pg_job_part('mail_queue');
 try {
 // Queued e-mail (includes/fn/mail_queue.php): password resets, order receipts,

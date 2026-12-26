@@ -2832,7 +2832,15 @@ if (!$_POST) {
                                 <button type="submit" name="submit_cancel_order" value="cancel" class="pg-button pg-button-danger">' . lang('Cancel Order') . '</button>
                             </div>
                     </form>
-            </dialog>';
+            </dialog>
+            <script>
+                // A statement of withdrawal leads here to cancel its order.
+                window.addEventListener("load", function () {
+                    if (location.hash === "#order-cancel-modal") {
+                        pgUI.dialog.show(document.getElementById("order-cancel-modal"));
+                    }
+                });
+            </script>';
     }
 
 

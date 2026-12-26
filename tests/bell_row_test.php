@@ -57,6 +57,7 @@ function test_bell_row_module_of_every_known_action()
 	$expected = array(
 		'new_order'        => 'shop',
 		'order_return'     => 'shop',
+		'order_withdrawal' => 'shop',
 		'out_stock'        => 'shop',
 		'oversold'         => 'shop',
 		'access_waits'     => 'shop',

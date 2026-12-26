@@ -70,6 +70,8 @@ function test_shop_owed_each_part_opens_by_what_it_holds()
 		pg_assert_false(in_array($part, $said['refused'], true), $part . ' is not refused');
 	}
 
+	pg_assert_same(array('returns'), shop_owed_test_open(shop_owed_test_run(array('order_withdrawals' => array('received')))), 'a buyer\'s online withdrawal opens the returns');
+
 	foreach (array('exported', 'cancelled') as $status) {
 		pg_assert_same(array('orders'), shop_owed_test_open(shop_owed_test_run(array('orders' => array($status)))), $status);
 	}
