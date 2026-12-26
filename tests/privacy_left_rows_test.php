@@ -256,3 +256,31 @@ function test_privacy_webhook_queue_and_the_sender()
 	pg_assert_true(strpos($erase, 'pg_privacy_erase_run($scope, true)') < strpos($erase, "_pg_privacy_erase_apply_webhook_queue('', array(), \$scope, '')"), 'once more after the records');
 	pg_assert_true(in_array('webhook_queue', pg_privacy_rules_never_entries(), true), 'no retention rule reaches it');
 }
+
+// The uploaded file of an import still in use stays, listed with the day it
+// goes by itself.
+function test_privacy_left_import_files_in_use()
+{
+	$day = 86400;
+	$made = strtotime('2026-12-01 12:00:00');
+	$out = privacy_copied_texts_test_run(array(
+		'scope'  => array('import_running_ids' => array(3), 'import_waiting_ids' => array(1, 2)),
+		'tables' => array('imports' => array(
+			array('id' => 1, 'status' => 'dry_run', 'report' => '', 'created_at' => $made, 'started_at' => 0),
+			array('id' => 2, 'status' => 'uploaded', 'report' => '', 'created_at' => $made + $day, 'started_at' => 0),
+			array('id' => 3, 'status' => 'running', 'report' => '', 'created_at' => $made, 'started_at' => $made),
+			array('id' => 4, 'status' => 'done', 'report' => '', 'created_at' => $made, 'started_at' => $made),
+		)),
+	));
+	$waiting = $out['left1']['import_files_waiting'];
+	$running = $out['left1']['import_files_running'];
+
+	pg_assert_same(array(array(1, 2), $made + 8 * $day), array(array_map('intval', $waiting['ids']), intval($waiting['goes'])), 'not started: a week after the last upload');
+	pg_assert_same(array(3), array_map('intval', $running['ids']), 'the one that runs');
+	pg_assert_true(abs(intval($running['goes']) - time() - 30 * $day) < 60, 'thirty days after an end today');
+	pg_assert_contains('The file of an import is deleted 30 days after the import ends', $out['html1'], 'said as what it is');
+	pg_assert_contains('import.php?id=3', $out['html1'], 'with a link');
+
+	require_once(PG_FUNCTIONS_DIR . '/includes/fn/importers.php');
+	pg_assert_same(array(PG_IMPORT_UNDO_DAYS * $day, PG_IMPORT_UNSTARTED_DAYS * $day), array(PG_PRIVACY_IMPORT_FILE_KEEP, PG_PRIVACY_IMPORT_WAIT_KEEP), 'the importer\'s own periods');
+}

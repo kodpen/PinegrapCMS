@@ -233,6 +233,7 @@
 - catalog-group-writer.md: The one product group writer pg_catalog_group_create(): who calls it, the row, SEO score, product_group.created once, the API query helpers, screens that keep their own code
 - catalog-manager-hunt.md: Bug hunt of the Catalog Manager write paths (2026-12-05, PR #13647): paste and its Undo, membership removal, Publish, restore; six faults fixed, one issue opened, what read clean
 - catalog-page-hunt.md: Legacy Catalog page hunt (get_catalog.php, catalog_detail.php): donation price in the list, mobile and unknown-group warnings, oversold product added
+- catalog-pages-query-count.md: Queries, CPU and time of the Catalog, product and Search Results pages with 1, 45 and 2,000 groups; what a list, the group menu and the simple search read together, and what still grows
 - catalog-restore-announced.md: A product, variant or product group restored from the Catalog Manager's Recycle Bin moves its timestamp and announces product.updated or product_group.updated; the only way back out of the bin
 - catalog-restore-parent.md: Where a product group restored from the Catalog Manager's Recycle Bin goes: its parent, or the root group when the parent is gone or in the bin; the bin's list and the answer say it from one function [decision: decisions-made-product-292.md]
 - catalog-search-term.md: Which search term a legacy catalog page uses (Clear button, page query, general ?query=, custom layouts) and why its RSS link asks the same helper
@@ -258,6 +259,7 @@
 - checkout-requested-arrival-date.md: Requested arrival date at checkout: which one a visitor may post, how the designed checkout refills and bounds the custom date box, where an unusable date is reported
 - checkout-required-by-country.md: The star and the required mark of the state and the zip code follow the address's country on every designed address form; a star written into a label's words stays
 - checkout-state-list.md: The checkout's state as a text box and a pick list (_eo_fit_state_lists(), #6146), one state script per address (data-pg-sa-for)
+- checkout-steps-query-count.md: Queries, CPU and time of the shipping method step, the order preview, the receipt and View Order with 1 and 45 lines; what is asked once for the order, when a line's tax is written, what still grows
 - checkout-terms-checkbox.md: When submit_order.php asks for the terms checkbox (terms, agree_terms): a page with a Terms Page that drew it; the express order leaves its own terms row out while Legal documents are on [decision: here]
 - checkout-terms-return-period.md: The return sentence of the checkout's default Order Terms names the shop's own return period when the page is drawn: which of the two numbers, what it says without one, the token, texts kept [decision: decisions-made-product-374.md]
 - city-run-hunt.md: Bug hunt of a city run from sign-up to results (2026-12-24, #20108): many places in one order, results imported from a CSV or a workbook and listed on the site; fixed, read clean, left
@@ -310,6 +312,7 @@
 - course-blocks.md: The course blocks on the site: pg_course.js, course_action.php (view and the "Mark as done" press), the checks in order, quiz score, rates
 - course-certificate.md: The course certificate (certificate.php): the member's printable page, the public code check and its rate, refusals in order, and the course.completed event for webhooks and flows (#10487)
 - course-changed-half-way-hunt.md: Bug hunt (2026-12-23) of a course changed while its students are half-way: lessons added, removed, re-ordered, unpublished, another quiz or product; what was fixed, read clean, left
+- course-classroom-page-choice.md: Which pages the "Classroom page" list of Edit Course offers: the private folder's pages without those an e-mail is drawn from; a chosen one stays
 - course-enrolment-day.md: A course's enrolment day: the earlier of the first counting order granting the course folder (or a parent) and the member's first progress row; kept when the product changes [decision: decisions-made-product-261.md, decisions-made-product-34.md]
 - course-gate.md: The course gate in get_page.php: a lesson not open yet sends the member to the classroom page with a one-time notice; the "Courses" switch reader; the first-open row [decision: here]
 - course-learners.md: The course's learners list (edit_course.php view=learners): who is listed (grants on the folder or a parent), the "n of m" count over the counted lessons, CSV, Reset progress
@@ -329,6 +332,7 @@
 - currency-names-display.md: Stored currency names shown through pg_currency_label() in the panel language; the currency list's rate with the panel's separators (#4430)
 - currency-rate-eight-decimals.md: currencies.exchange_rate is DECIMAL(18,8) from 2026.11.0 (#16195): eight-decimal rounders, the largest rate 9,999,999,999, how the list shows a rate; stored rates are not rewritten [decision: here]
 - customer-accounts-addresses-hunt.md: Bug hunt area 37, the shop customer's account (2026-11-24): address book, order history ownership, guest orders, erasure; what was fixed, the issue opened, what read clean [decision: decisions-made-product-109.md]
+- customer-and-shipping-reports-speed.md: Speed of the Customers Report, the Shipping Report and Returns on a shop with a million orders: which reads were heavy, how they are read, the figures on MySQL 8.4 and MariaDB, what stays slow
 - customer-back-after-years-hunt.md: Bug hunt (2026-12-23) of a customer back after two years: old cart, saved lines, addresses, orders and gift cards in a shop that changed; what was fixed, what read clean
 - customer-cancel-nothing-given.md: Until when a customer may cancel their own order: only while nothing of it was handed over, used or begun; the reason codes, who asks the one function, who does not [decision: decisions-made-product-364.md, decisions-made-product-370.md]
 - customer-cancel-refund-sentence.md: When the customer's cancel form, the cancellation e-mail and the staff notice speak of a refund by hand: payment money by what the cancel decides, card money by its own sentence
@@ -350,7 +354,7 @@
 - customer-value-one-customer.md: Customers Report: a customer who orders without an e-mail address and gives one later is counted once; which address such an order joins, two addresses, merged contacts [decision: here]
 - customer-value-report-screen.md: Customers Report screen (view_customer_report.php, Reports menu): periods, tiles, months, cohorts, groups, top customers, who sees names, states before data (#10020)
 - customer-value-report.md: Customers Report (customer value: repeat purchase, value per customer, cohorts, customer groups) as built: its parts, the decisions that bind it, what was left out, each feature U1-U15 with its PR [decision: here]
-- customer-value-summary.md: Customer value summary (config_text customer_values): what counts, the customer key, the rebuild in the general job, the summary shape, the 200k-order measurement (#9995)
+- customer-value-summary.md: Customer value summary (config_text customer_values): what counts, the customer key, the rebuild in the general job, the summary shape, the measurements
 - dealer-buys-hunt.md: Bug hunt of a dealer who buys at their own prices (2026-12-23, PR #18739): pages, cart, offers, markets, order and invoice; what was fixed, read clean and left
 - dealer-season-hunt.md: Bug hunt of a maker who opens the new season for forty dealers (2026-12-23): four faults on the account's price list and the papers, what was read clean, what was left
 - delivered-date-orders-filter.md: All Orders advanced filters' Date Type "Delivered Date" (orders with a parcel delivered in the period) and the dashboard Pipeline card's Delivered box that opens it with the same count [decision: here]
@@ -666,7 +670,7 @@
 - order-cancel-reason-language.md: The reason printed in a cancelled order's e-mail: a sentence of the software's own is said in the buyer's language, a typed one stays as typed, the order's record keeps the panel's
 - order-cancel-refunded-payment.md: What a cancellation does to the payment (pg_order_cancel_payment_plan()): refunded in full or in part, bank transfer received or not, the wording, the log order number (PR #1222, #974, #4298, #4299)
 - order-cancel-shipping-gate.md: Who the shipping gate blocks on order cancel (customer only), why ship_date is ignored, USER_MANAGE_ECOMMERCE check, validate_user id key.
-- order-cancel-stock.md: A cancel's stock put-back and a restore's take again: $put_stock_back and its default, the callers, the cancel box's switch, the list's confirms, Restore, the API, Paraşüt [decision: decisions-made-product-141.md, decisions-made-product-370.md, decisions-made-schema-62.md]
+- order-cancel-stock.md: A cancel's stock put-back and a restore's take again: the units not sent by default, the sent ones when asked, the callers, the box's two switches, the list's confirms, Restore, the API, Paraşüt [decision: decisions-made-product-141.md, decisions-made-product-370.md, decisions-made-product-386.md, decisions-made-schema-62.md]
 - order-cancel-subscriptions.md: Cancelling the first order of a running subscription cancels the subscription too: the cancel window's switch, every caller's default, a move that could not be made, restore, the return screen
 - order-cancellation-config.md: The customer's cancel switch on Site Settings, the other cancel defines, cancel_order.php, order_view cancel tokens and flags, cancel and refund columns, e-mail and driver refund gates [decision: decisions-made-schema-110.md]
 - order-cancellation-flow.md: process_order_cancellation as the only cancel path, admin cancel UI rules (no form in table rows), enum spelling cancelled, the one restore path, what the API status moves call. [decision: decisions-made-product-267.md]
@@ -770,7 +774,7 @@
 - order-returns-customer.md: Customer side of returns in My Account's order view: the switch, __returns / __return_form and flags, order_return.php, messages, mail, bell, the block for older layouts, the hourly limit [decision: decisions-made-schema-110.md]
 - order-returns-events.md: The order.return.* webhooks (requested, approved, received, refunded): payload, where each is announced and why refunded is not from the move, what is not announced, the Workspace trigger
 - order-returns-full-commission.md: A return's refund that gives back the last of an order's money voids its pending and payable affiliate commissions as a cancellation does (#18838); what counts as the last, what moves nothing [decision: decisions-made-product-15.md, decisions-made-product-314.md]
-- order-returns-goods-into-stock.md: Goods received of a return: per line the units fit for sale and the stock location that takes them, the unfit ones to a location closed to sale, what is moved once and put right later [decision: here]
+- order-returns-goods-into-stock.md: Goods received of a return: per line the units fit for sale and the stock location that takes them, the unfit ones to a location closed to sale, what is moved once and put right later [decision: decisions-made-product-386.md]
 - order-returns-hunt.md: Bug hunt of order returns and refunds (2026-12-11): the fault fixed, the issue opened, what read clean
 - order-returns-only-what-was-sent.md: How many of a line a customer may ask back while the order goes in parts: at most what was sent, less returns and refunds by lines; what staff are told instead; where nothing is recorded
 - order-returns-panel.md: Panel side of returns: list and bulk approve, one return's moves, pg_return_staff_move() (audit, log, mail), decision mails, suggested return carrier and code
@@ -941,6 +945,8 @@
 - produce-wholesaler-hunt.md: Bug hunt of a fruit and vegetable wholesaler who sells by the box to restaurants and grocers (2026-12-25, #20422): nightly prices, repeat orders, buying, short picks, credits, the season's end [decision: decisions-made-product-351.md]
 - product-access-grants-hunt.md: Bug hunt of what a sold product opens for its buyer (2026-12-22): membership days, private folder access, contact group; the eight faults fixed, what read clean, what was left [decision: decisions-made-product-281.md, decisions-made-product-283.md, decisions-made-product-34.md]
 - product-attribute-kinds-model.md: The model of a product attribute's kind, use (choice, quality, view) and meaning: the functions of product_attribute_kinds.php, what is refused, an option's color, picture and amount
+- product-attribute-kinds-screens-panel.md: The panel screens of an attribute's kind and use: the Product Attributes list's columns, Create / Edit Product Attribute's cards, an option drawn small, the color field, what a save leaves alone
+- product-attribute-meaning-goes-out.md: An attribute's meaning (colour, size, gender) in the product data, the Google rows and push, a marketplace's first match and the importers; what Google takes, read at its pages
 - product-attribute-no-thanks.md: The 'No Thanks' option (no_value) on the product page: offered where a product of the group lacks the attribute, classic page and designer catalog detail widget
 - product-attribute-options-save.md: How the product attribute create/edit screens clean, check and save options, and what removing one resets
 - product-attribute-several-goes-out.md: What leaves the shop of a product with several options of a marked attribute: API rows, Workspace changes, feeds, pack and pick sheets, assistant facts and screen fill, marketplace listings
@@ -973,6 +979,7 @@
 - product-export-hunt.md: Bug hunt of the product export (export_products_f.php, 2026-12-06): three faults fixed in the workbook and the submit form columns, two bug issues, what read clean [decision: decisions-made-product-178.md]
 - product-feed-decisions.md: Product feed decisions (plan approved 2026-10-19; PRs #561, #571, #572, #576, #577): search-only eligibility, catalog scope, no UCP manifest, fields not sent, GET /store/feeds
 - product-feed-google-xml.md: The fourth product feed format, google_xml (PR #10133): Google Merchant Center's RSS 2.0 file from the google_tsv rows, one XML escape helper, streamed like the others, content type, card switch
+- product-feed-seller.md: Product feeds, Seller name and Seller website left empty in Site Settings: the build uses the organization's name and the site's address, a typed value wins, what the boxes show
 - product-feed-serving.md: How product feeds are kept, built, served and watched (PR #571): config.product_feeds (11.0.4), tokens, product_feed_job.php, feed.php, WAF exemption, status tile
 - product-feed-streaming.md: How the daily product feed build streams a large catalog to data/feeds/ chunk by chunk (writer open/add/close, CSV/TSV work file), why, and the out-of-memory symptom it fixed (PR #1056)
 - product-feeds-hunt.md: Bug hunt of the product feeds (2026-11-29): restricted GTINs and stopped builds' work files fixed, what was read clean, what is left (VAT, variant attributes)
@@ -998,7 +1005,7 @@
 - product-import-keywords-form-values.md: Import Products, Update Existing Products on: tag cloud keywords come back when the file puts a product on sale again; an sfc_ or sfu_ column writes only its own submit form value (#18824, #18825)
 - product-import-prices.md: Product import price cells (price, extra shipping, compare-at): one reader for spreadsheet numbers and typed figures; a row that is not an amount is named (#749, PR #1262)
 - product-import-row-refusals.md: Product import rows left out and why each list says so (too large, not whole, not a number, in the Recycle Bin); an update finds its product by id (PR #4917)
-- product-import-saved-numbers.md: Import Products and a GTIN, MPN or code a spreadsheet shortened (issue #18001): a product on file keeps its number, a new one is left empty (8,69053E+12); the result names both
+- product-import-saved-numbers.md: What Import Products does with values a spreadsheet changed: a shortened GTIN, MPN or code keeps the stored one, a changed product ID or a price made a date (Ara.50) leaves the row out
 - product-insights-bundle-pieces.md: Edit Product's Performance card says how many pieces of the product went out inside bundles ("Also sold in bundles: N"), beside its own sales; what N counts, when the line stands
 - product-insights-card.md: Edit Product's head and Performance card (#11138): the stored row behind the head, View on site's page, the card's period control, the body the product_insights action draws, the Figure grid recipe
 - product-insights-hunt.md: Bug hunt of Edit Product's Performance card and Carts and interest (2026-12-17): revenue in charged currencies, conversion over 100%, the till's open sale as a cart; what read clean, what is left
@@ -1116,6 +1123,7 @@
 - shipment-counts-lines.md: Which order lines a reported parcel counts as sent (tracking number file, POST /orders/{id}/shipment): what a pack closed "Short" left out stays unsent, a later parcel counts the rest
 - shipment-event-parcel-link.md: Which parcel an order.shipped event's tracking_url opens (the one announced, whoever announces it) and why order.delivered keeps the address's first link
 - shipment-label-api.md: Carrier labels in the external API (2026.11.0, PR #3220): POST /orders/{id}/shipments/label with a dry run, labels per shipment in GET /orders/{id}, the document route, the create check split
+- shipment-label-asked-row.md: The shipment_labels row written before a carrier label service is asked (state asked): what fills it in, what takes it away, who may ask again while it stands, and which readers leave it out
 - shipment-label-auto.md: Automatic carrier label once an order is paid (2026.11.0, #8432): per-driver switch, the general job's run, its limits, the failed row on the order screen and in the API [decision: decisions-made-product-39.md]
 - shipment-label-bulk-create.md: Create Labels on the orders list: which addresses a run takes, the 20-call cap, refusals before the service, the notices (2026.11.0, #3972)
 - shipment-label-bulk.md: Bulk carrier labels from the orders list (create, one merged PDF, one .zpl), Cancel Label and return labels on the order, and the PDF merger they use (2026.11.0, PR #3137) [decision: decisions-made-product-3.md]
@@ -1158,6 +1166,7 @@
 - shipworks-order-feed.md: ShipWorks feed (getcount, getorders): which orders it sends (complete, exported, never cancelled), the exported mark's Audit trail line, no order status sent (#9138, #9142)
 - shop-closed-periods.md: Closed periods of a seasonal shop (config_text shop_closed_periods, #20703): how days are counted around them, what customer rhythm does in and after one, what Sales watch and Stock Planning can read [decision: decisions-made-product-374.md]
 - shop-closes-down-hunt.md: Bug hunt of a shop that closes for good (2026-12-25): what goes on after Commerce is switched off and where the switch says so, the card data sweep; what read clean, what was left
+- shop-country.md: The shop's country: Organization Country in General, taken by an empty "Merchant Country (2-letter code)" in SEO; the ERP's own (the Countries list's default) and the lines that name the difference [decision: here]
 - shop-off-automatic-messages.md: Shop off: Site Settings leaves the order, shipping, stock and cash on delivery events out of the SMS and WhatsApp messages cards and a save keeps their settings; the kept mark of WhatsApp
 - shop-off-campaign-profile-import.md: Shop off: Import Campaign Profiles takes a row whose profile keeps its stored order action (#18019); a new profile or a change to an order action is still refused
 - shop-off-classic-pages.md: Shop switched off: classic order pages draw nothing and their endpoints refuse (pg_shop_off()); what still works for a placed order or a started payment
@@ -1175,6 +1184,7 @@
 - shop-search-name-first.md: The order of the shop's own search (Catalog widget, classic catalog page): the typed text in the name comes before the text elsewhere; which name is read, what wins over it
 - short-link-binned-destination.md: A short link whose page or file is in the Recycle Bin (list, CSV, redirect), and a name held by a short link in the bin (the form's message)
 - short-link-designed-product-page.md: Which pages a short link to a product or product group may open (old catalog types, designed pages with the Catalog or Catalog Detail widget), the save check, the note when none fits
+- short-link-list-paging.md: The Short Links list is read by the server 100 rows at a time (list_table_rows): its source, what the search finds in SQL, how each column sorts, what still covers every link
 - short-link-recycle-bin.md: How short links treat a product, product group, page or file in the Recycle Bin (lists, save checks on every entry point), where a deleted short link goes, and posted lists on the short link screens.
 - sign-in-half-way-hunt.md: A guest who signs in or registers half way: what the session keeps, when the cart joins the account and is priced for it, whose draft a form in steps shows
 - site-units-hunt.md: Bug hunt of 2026-12-02 on the site's Units choice (UN1, UN2): what it fixed (the product lists' Weight and Dim cells and quick edit) and what read clean
@@ -1316,7 +1326,7 @@
 - tiktok-shop-search-products.md: How the TikTok Shop connector reads Search Products by seller SKU: every page by next_page_token up to ten, why (a deleted product keeps its SKUs), who uses it
 - tiktok-shop-shipment.md: TikTok Shop parcel reported with Ship Package (self_shipment): the package's delivery option, its shipping provider matched from the parcel's carrier, the refusals and their reasons
 - tiktok-shop-stock-price.md: TikTok Shop stock and price through the queue: SKU ids looked up by seller SKU, Update Inventory and Update Price one product a call, paced by 429 and Retry-After
-- to-ship-count-speed.md: Why the To ship count of the main menu and the quick filter counts of All Orders are cheap over 100,000 orders: which rows the SQL reads, in which order, and what keeps the answer equal to the pills
+- to-ship-count-speed.md: How the To ship count and the quick filter counts of All Orders are read over a million orders: which rows, in which order, the figures, why it still takes seconds and why no index helps
 - tr-district-carriers.md: What sends and writes ship_tos.district (#3654): the four Turkish carrier drivers (district first, city fallback), the needs-district hook, the n11 and Trendyol imports [decision: decisions-made-product-12.md]
 - tr-district-plate-code.md: ship_tos.district and states.plate_code (step 11.0.134, decision #3569): the district as free text, the plate fill by province name, the readiness probe, what reads them so far [decision: here]
 - tr-place-list.md: The Turkish place list (includes/geo/places/TR.json, 81 provinces, 973 districts): lookup, the city box suggester, the spelling written at save, the order screen's note for an unlisted district [decision: decisions-made-product-17.md]
@@ -1343,7 +1353,7 @@
 - two-tabs-orders-export.md: Commerce > Orders in two browser tabs: Export, the summary, the links and the filters go on from the filters their own tab shows (list_tab); an export whose filters are no longer known is refused
 - typed-price-one-reading.md: Every box a shop price is typed in reads it through pg_amount_typed_figure() and refuses a third decimal (0.085, 1.085 on a point site): the doors, the refusal, files, /price, what is no price [decision: here]
 - typed-whole-amounts.md: Panel forms refuse a typed fraction in a currency without decimals (JPY, KRW, CLP, VND), naming it; an old stored one still saves; import, bulk price changes and variant rules round
-- units-to-send.md: The one reader of what has left the shop and what is still to send, per order line: pg_units_to_send(), pg_orders_units_to_send(); what counts as sent, refunded before sending, not known [decision: here]
+- units-to-send.md: The one reader of what has left the shop and what is still to send, per order line: pg_units_to_send(), pg_orders_units_to_send(); what counts as sent, refunded before sending, not known
 - user-delete-store-credit.md: Deleting a user account voids its open store credit (note "Account deleted", audit revoke) and releases the closed cards; a card that lost the void race stays bound (#9016) [decision: decisions-made-product-27.md, decisions-made-product-52.md]
 - variant-price-rules.md: How variant prices are computed from attribute price rules (base, multiplier, delta), the fixed order and rounding, the top a rule price may reach, the single compute function and its JS preview twin.
 - variant-set-api-rows.md: POST /product-groups/variant-sets holds its variant rows against each other (#12556): every row names each attribute, no two rows share options

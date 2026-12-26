@@ -6,7 +6,7 @@ module: comment_list_edit
 
 ## Which cells change?
 - Every value `edit_comment.php` changes (`pg_comment_quick_edit_columns()`): Name, Message (`textarea`, required as on the screen; the cell shows the first 84 characters, the field the whole text), Published, Featured, At a Scheduled Time (typed in the site's date and time format), Cancel if Added First, Rating (None, 1–5; a new column, sortable). Text: Submitted, Go To Comment. The store's reply and a question's answer are several lines and not on the list. `tests/comment_list_edit_test.php` fails for a new column that is neither.
-- Per row (`pg_comment_quick_row_fields()`): Cancel if Added First only while the comment is scheduled, Rating only while its page rates comments and the comment is no product question or answer (`pg_comment_form_rates()`, shared with the screen's stars), as the screen draws them; the write refuses the others.
+- Per row (`pg_comment_quick_row_fields()`): "Cancel on a new comment" only while the comment is scheduled, Rating only while its page rates comments and the comment is no product question or answer (`pg_comment_form_rates()`, shared with the screen's stars), as the screen draws them; the write refuses the others.
 
 ## How do Published and the schedule map to the screen's publish choice?
 - `pg_comment_quick_form_values()` starts from the stored choice (`pg_comment_form_publish_state()`: published / schedule / not_published). Published Yes publishes now (the schedule is cleared); No takes a published comment off the site and leaves a scheduled one scheduled. A date schedules (Cancel starts on, as the screen's switch, unless it was already scheduled); an empty date takes a scheduled comment off the schedule, unpublished.

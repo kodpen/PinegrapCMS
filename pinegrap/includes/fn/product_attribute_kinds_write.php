@@ -197,6 +197,34 @@ function pg_product_attribute_pictured_products($attribute_id, $read = 'db_items
     return $rows ? (int) $rows[0]['products'] : 0;
 }
 
+/**
+ * Takes a view's pictures off the products: the rows that hold one go, the
+ * products and the files stay. It makes room for
+ * pg_product_attribute_change_refusal() to let the view go.
+ *
+ * @param int $attribute_id
+ * @return array|null null when done, else a problem as
+ *                    pg_product_attribute_settings_save() answers
+ */
+function pg_product_attribute_pictures_take_off($attribute_id)
+{
+    if (!pg_product_attribute_several_lock()) {
+        return array('status' => 'in_use', 'field' => '', 'text' => lang('Another change to the attributes of the shop is being saved. Please try again in a moment.'));
+    }
+
+    try {
+        // Another person may have made it a choice or a quality meanwhile,
+        // whose products are told apart by these rows.
+        $setting = pg_product_attribute_settings(true)[(int) $attribute_id] ?? null;
+        $done = ($setting !== null) && ($setting['role'] === PG_ATTRIBUTE_ROLE_VIEW)
+            && db_q("DELETE FROM products_attributes_xref WHERE (attribute_id = ?) AND (image_name <> '')", array((int) $attribute_id));
+    } finally {
+        pg_product_attribute_several_unlock();
+    }
+
+    return $done ? null : array('status' => 'in_use', 'field' => '', 'text' => lang('The record could not be saved.'));
+}
+
 /* ------------------------------------------------------------------ *
  * The options
  * ------------------------------------------------------------------ */

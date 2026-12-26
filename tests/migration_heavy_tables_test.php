@@ -65,3 +65,16 @@ function test_migration_heavy_tables_2026_11_0_keeps_its_earlier_tables()
 		pg_assert_true(in_array($table, $heavy, true), 'the preflight still warns about ' . $table . ' for 2026.11.0');
 	}
 }
+
+// The step that gives columns their character set back copies a table whole.
+function test_migration_heavy_tables_2026_11_0_lists_the_growing_tables_with_exact_columns()
+{
+	require_once(PG_FUNCTIONS_DIR . '/includes/fn/exact_columns.php');
+
+	$heavy = migration_heavy_tables_test_list('2026.11.0');
+
+	foreach (array('user', 'seo_search_daily', 'page_click_daily', 'lead_browsers', 'erp_order_profit', 'ws_reactions') as $table) {
+		pg_assert_true(array_key_exists($table, pg_exact_columns()), $table . ' has columns of its own');
+		pg_assert_true(in_array($table, $heavy, true), 'the preflight warns about ' . $table . ' for 2026.11.0');
+	}
+}

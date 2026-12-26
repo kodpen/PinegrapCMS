@@ -45,6 +45,52 @@ function pg_catalog_search_best(array $items)
 }
 
 /**
+ * What a list of catalog items asks for each of them, read together: the
+ * address names, and the groups and products get_price_range() reads for a
+ * product group.
+ *
+ * @param array $items rows with type ('product group' or 'product') and id
+ * @return array addresses (type => id => address name) and groups
+ *               (_pg_sw_search_groups_read())
+ */
+function pg_catalog_items_read(array $items)
+{
+    $read = array('addresses' => array(), 'groups' => array('groups' => array(), 'products' => array()));
+    $ids = array('product group' => array(), 'product' => array());
+
+    foreach ($items as $item) {
+        $ids[($item['type'] === 'product group') ? 'product group' : 'product'][(int) $item['id']] = true;
+    }
+
+    foreach (array('product group' => 'product_groups', 'product' => 'products') as $type => $table) {
+        foreach (array_chunk(array_keys($ids[$type]), 1000) as $chunk) {
+            foreach ((array) db_items("SELECT id, address_name FROM $table WHERE id IN (" . implode(',', $chunk) . ')') as $row) {
+                $read['addresses'][$type][(int) $row['id']] = (string) $row['address_name'];
+            }
+        }
+    }
+
+    if ($ids['product group']) {
+        $read['groups'] = _pg_sw_search_groups_read(array_keys($ids['product group']));
+    }
+
+    return $read;
+}
+
+/**
+ * The address name of an item of the list. A deleted item has none, as in
+ * get_catalog_item_address_name_from_id(). Pure.
+ *
+ * @param array $read pg_catalog_items_read()
+ * @param array $item its row
+ * @return string
+ */
+function pg_catalog_items_address(array $read, array $item)
+{
+    return $read['addresses'][($item['type'] === 'product group') ? 'product group' : 'product'][(int) $item['id']] ?? '';
+}
+
+/**
  * The sentence of a search page that prints only the best matches.
  *
  * @param int    $shown how many results the page prints
