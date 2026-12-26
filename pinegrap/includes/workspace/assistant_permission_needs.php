@@ -69,7 +69,7 @@ function ws_ai_permission_tool_register()
             'draw_canvas', 'read_canvas', 'edit_canvas', 'make_live_page', 'read_live_page', 'edit_live_page',
             'pin_message', 'unpin_message', 'react_message', 'post_message', 'edit_message', 'delete_message', 'set_channel_summary', 'set_channel_topic', 'send_voice_message'),
         'none'    => array('answer', 'fail', 'load_tools', 'read_talk', 'read_card', 'find_screen', 'look_at_screen', 'fill_screen', 'change_canvas', 'find_photos', 'read_3d_guide', 'draw_3d',
-            'read_my_plans', 'read_ai_allowance', 'draft_feedback', 'match_product_pictures', 'draw_picture', 'make_video', 'write_document'),
+            'read_my_plans', 'read_ai_allowance', 'draft_feedback', 'match_product_pictures', 'draw_picture', 'make_video', 'write_document', 'ask_person'),
     );
 }
 
@@ -110,10 +110,7 @@ function ws_ai_permission_reach($row, $asker)
 
     $reach = array('records' => array(), 'reports' => array(), 'page' => array());
 
-    // A request of the Studio has its page's tools alone.
-    if (((int) ($row['page_id'] ?? 0) > 0) && ws_design_ai() && pg_design_ai_is_design_request($row)) {
-        return $read[$key] = $reach;
-    }
+    $studio = ((int) ($row['page_id'] ?? 0) > 0) && ws_design_ai() && pg_design_ai_is_design_request($row);
 
     foreach (array_keys(ws_ref_types($asker)) as $type) {
         $reach['records'][$type] = ws_ai_type_scope($type);
@@ -138,6 +135,14 @@ function ws_ai_permission_reach($row, $asker)
 
     foreach (ws_report_ai_keys_for($person, ws_report_ai_erp_on()) as $report) {
         $reach['reports'][$report] = (string) $catalogue[$report]['scope'];
+    }
+
+    // The Studio reads its page's figures alone, and its page tools ask for
+    // their permission before a request is taken (pg_design_ai_agents()).
+    if ($studio) {
+        $reach['reports'] = array_intersect_key($reach['reports'], array('page' => 1));
+
+        return $read[$key] = $reach;
     }
 
     // On a task and in a note a page's proposal needs the asker's talk.
@@ -572,6 +577,8 @@ function ws_flow_boxes_question($boxes, $homes)
  */
 function ws_ai_permission_flow_stop($asker, $boxes, $asks = true)
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/assistant_permission.php');
+
     $app = ws_ai_app();
 
     // Not set up is no permission: the draft's note says it.
@@ -619,6 +626,8 @@ function ws_ai_permission_flow_stop($asker, $boxes, $asks = true)
  */
 function ws_ai_permission_posts_scope($asker)
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/assistant_permission.php');
+
     pg_assistant_permission_load();
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_posts.php');
     ws_report_ai_api_load();

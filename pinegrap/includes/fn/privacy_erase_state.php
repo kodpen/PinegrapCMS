@@ -9,7 +9,8 @@
  * whole. Of the person only ids and person tokens are kept, no name and no
  * address.
  *
- * Loaded by includes/fn/privacy.php.
+ * Loaded by the functions that erase, or that read what is left of an
+ * erasure, each with its own require_once: no other request needs it.
  *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
@@ -821,4 +822,375 @@ function pg_privacy_erase_left_card(array $works)
                 <div class="card-body"><div class="pg-look-rows">' . $rows . '</div></div>
             </div>'
         : '';
+}
+
+/**
+ * Count what erasing a person does to each table, and do it when $apply.
+ * A table or a find column the site does not have yet is passed over, and
+ * only the replaced columns it has are written. Each entry runs on its own:
+ * one that fails is noted in the scope's 'work' and does not stop those
+ * beside it, only the marked ones (pg_privacy_erase_goes()). The dry run
+ * calls the same sections over no row, so one that cannot run is seen
+ * before anything is erased.
+ *
+ * @param array      $scope  see pg_privacy_erase_scope(); work
+ *                           (pg_privacy_erase_work()) when the caller reads
+ *                           what failed or goes on with an earlier run
+ * @param bool       $apply  false for the dry run
+ * @param array|null $only   the entries to run (a retention rule's), null for all
+ * @return array  key => action, rows (the rows found and not counted by an
+ *                earlier run), for the entries with rows only
+ */
+function pg_privacy_erase_run(array $scope, $apply, $only = null)
+{
+    $name = lang('Deleted customer');
+    $result = array();
+    $work = $scope['work'] ?? pg_privacy_erase_work();
+
+    // One entry: its rows counted, and written over.
+    $section = function ($key, array $spec) use ($scope, $apply, $name, $work, &$result) {
+        if (isset($spec['files'])) {
+            require_once(PG_FUNCTIONS_DIR . '/includes/fn/record_import_erase.php');
+            require_once(PG_FUNCTIONS_DIR . '/includes/fn/list_import_run_erase.php');
+            require_once(PG_FUNCTIONS_DIR . '/includes/fn/privacy_public_addresses.php');
+            require_once(PG_FUNCTIONS_DIR . '/includes/fn/privacy_imports.php');
+
+            // Called with nothing to find too: an erasure ends the previews
+            // that wait, whose new lines name no record.
+            $files = function ($apply) use ($spec, $scope) {
+                return (int) pg_privacy_erase_sure(function () use ($spec, $scope, $apply) {
+                    return $spec['files']((array) ($scope[reset($spec['find'])] ?? array()), $apply);
+                });
+            };
+
+            if ($apply) {
+                pg_privacy_erase_begin($work, $key, $files(false));
+            }
+
+            $rows = $files($apply);
+
+            $rows = $apply ? pg_privacy_erase_settle_section($work, $key, $spec, $rows) : pg_privacy_erase_new_rows($work, $key, $spec, $rows);
+
+            if ($rows > 0) {
+                $result[$key] = array('action' => $spec['action'], 'rows' => $rows);
+            }
+
+            return;
+        }
+
+        $table = isset($spec['table']) ? $spec['table'] : $key;
+
+        if (!pg_schema_has($table)) {
+            return;
+        }
+
+        $spec['find'] = array_filter($spec['find'], function ($column) use ($table) {
+            return pg_schema_has($table, $column);
+        }, ARRAY_FILTER_USE_KEY);
+
+        $spec['fields'] = array_filter($spec['fields'], function ($column) use ($table) {
+            return pg_schema_has($table, $column);
+        }, ARRAY_FILTER_USE_KEY);
+
+        $where = pg_privacy_erase_where($spec['find'], $scope, $table);
+
+        // An entry may narrow the rows its find columns match.
+        if (($where !== '') && isset($spec['where'])) {
+            $where = '(' . $where . ') AND ' . $spec['where'];
+        }
+
+        if (($where === '') || (($spec['action'] === 'anonymise') && !$spec['fields'])) {
+            return;
+        }
+
+        $rows = (int) db_value("SELECT COUNT(*) FROM `" . $table . "` WHERE " . $where);
+
+        // Nothing found. A section an earlier run stopped inside runs all
+        // the same: its rows may be gone, and what hangs on them not.
+        if (($rows === 0) && empty($work->part[$key])) {
+            return;
+        }
+
+        $write = function ($where, array $scope) use ($key, $spec, $table, $name) {
+            $hook = '_pg_privacy_erase_apply_' . $key;
+
+            if (function_exists($hook)) {
+                $hook($where, $spec['fields'], $scope, $name);
+            } else {
+                _pg_privacy_erase_write($table, $where, $spec['fields'], $name);
+            }
+        };
+
+        if ($apply) {
+            pg_privacy_erase_begin($work, $key, $rows);
+            pg_privacy_erase_sure(function () use ($write, $where, $scope) {
+                $write($where, $scope);
+            });
+            $rows = pg_privacy_erase_settle_section($work, $key, $spec, $rows);
+        } else {
+            $rows = pg_privacy_erase_new_rows($work, $key, $spec, $rows);
+            pg_privacy_erase_try($work, $key, function () use ($write, $where, $scope) {
+                $write('(' . $where . ') AND (1 = 0)', pg_privacy_erase_empty_scope($scope));
+            });
+        }
+
+        if ($rows > 0) {
+            $result[$key] = array('action' => $spec['action'], 'rows' => $rows);
+        }
+    };
+
+    foreach (pg_privacy_erase_order(pg_privacy_erase_tables()) as $key => $spec) {
+        if (is_array($only) && !in_array($key, $only, true)) {
+            continue;
+        }
+
+        if ($apply && !pg_privacy_erase_goes($work, (int) ($spec['last'] ?? 0))) {
+            break;
+        }
+
+        pg_privacy_erase_guard($work, $key, function () use ($section, $key, $spec) {
+            $section($key, $spec);
+        }, $apply);
+    }
+
+    // A dry run leaves a whole one whole: only its request is still open.
+    $work->whole = $apply ? !$work->failed : $work->whole;
+
+    // The pages kept drawn still show what was just replaced.
+    if ($apply && $result && function_exists('pg_page_cache_mark_dirty')) {
+        pg_page_cache_mark_dirty();
+    }
+
+    // An erasure answers every row no audit line says yet, those of a run
+    // that ended before its line too.
+    return ($apply && ($work->id !== '')) ? $work->owed : $result;
+}
+
+/**
+ * Erase a person, or count what erasing them would do. Who may erase whom is
+ * the export's rule (pg_privacy_export_allowed()); nobody erases their own
+ * account. An erasure writes one audit line with the person token and the
+ * counts, and no line per row: a row's before side would keep what was
+ * just erased.
+ *
+ * A person with an open privacy request is not erased: the request is
+ * answered or refused first (status 'request', with the requests found); an
+ * erasure request erases through its own answer, the one let through. Nor
+ * is a person whose information answer's download link still works and has
+ * not been downloaded (status 'link', with those requests): the erasure
+ * would delete the file the person was just sent.
+ *
+ * An erasure whose sections did not all succeed is not done (status
+ * 'unfinished'): what is left is kept (includes/fn/privacy_erase_state.php),
+ * and the same call goes on with it. Its audit line says partial, and a
+ * second line comes when it is whole, each with its own rows. The caller
+ * takes the erasures' turn first (pg_privacy_erase_turn()).
+ *
+ * @param array $input        see pg_privacy_export_find(); unfinished (the id
+ *                            of the erasure to finish), answer (a callable
+ *                            that sends the answer of the request let
+ *                            through, asked once the person's data is gone
+ *                            and before the request's address goes) and
+ *                            language (that answer's)
+ * @param array $operator     role, id
+ * @param bool  $apply        false for the dry run
+ * @param int   $let_through  the id of the request that asks for this
+ *                            erasure, 0 for none
+ * @return array  status (empty | refused | self | choose | request |
+ *                link | not_found | address (finishing needs the person's
+ *                address typed again) | unfinished | ok), work
+ *                (pg_privacy_erase_work(), with an id when an erasure of
+ *                this person is not finished), found, left (records left out as
+ *                they name nobody), tables (see pg_privacy_erase_run()),
+ *                wtables (the Data table rows linked to the submissions, see
+ *                pg_privacy_wtable_form_tables()), threads (see
+ *                pg_privacy_kept_threads()), bookings (those still to come,
+ *                pg_privacy_erase_coming_bookings()), coming (what else is
+ *                still to come for them, pg_privacy_coming()), unsure_forms (the
+ *                submissions of an account that is or was staff, left as
+ *                they are, pg_privacy_unsure_forms()),
+ *                requests (the open ones that hold the erasure), links (see
+ *                pg_privacy_erase_live_links()), erp_audit_left (the ERP
+ *                audit trail lines that keep a shared address), names_left
+ *                (pg_privacy_names_left()), scope (what it was read with),
+ *                gifts (pg_privacy_gifts(); with refused in it nothing was
+ *                erased)
+ */
+function pg_privacy_erase(array $input, array $operator, $apply = false, $let_through = 0)
+{
+    $left_works = pg_privacy_erase_left_works();
+    $begun = $left_works[(string) ($input['unfinished'] ?? '')] ?? pg_privacy_erase_left_of_request($let_through, $left_works);
+
+    // Who was meant is known from the first time.
+    if (($begun !== null) && !is_array($input['people'] ?? null) && !empty($begun->choice)) {
+        $input = $begun->choice + $input;
+    }
+
+    $found = pg_privacy_export_find($input);
+    $tokens = array_values(array_filter(array_map('pg_privacy_person_token', $found['person']['emails']), 'strlen'));
+    $work = pg_privacy_erase_left_match($left_works, $found, $tokens, ($begun !== null) ? $begun->id : '') ?? pg_privacy_erase_work();
+    $result = array('status' => 'ok', 'work' => $work, 'found' => $found, 'tables' => array(), 'wtables' => array(), 'threads' => array(), 'bookings' => array(), 'coming' => array(), 'unsure_forms' => array());
+
+    // The checks also cover the accounts that hold one of the person's
+    // addresses without being tied to them (a contact opened by id that has an
+    // administrator's address): their orders, consents and mail would go.
+    // Those accounts are checked, not erased.
+    $users = $found['users'];
+
+    if ($found['person']['emails']) {
+        $users += _pg_privacy_export_users(_pg_privacy_export_in('user_email', $found['person']['emails']));
+    }
+
+    if ($work->user_ids) {
+        $users += _pg_privacy_export_users(_pg_privacy_export_in('user_id', $work->user_ids));
+    }
+
+    if (pg_privacy_export_is_empty($found['person']) && ($work->id === '')) {
+        $result['status'] = 'empty';
+    } elseif (!pg_privacy_export_allowed($operator['role'] ?? 3, $operator['id'] ?? 0, $users)) {
+        $result['status'] = 'refused';
+    } elseif (isset($users[(int) ($operator['id'] ?? 0)])) {
+        $result['status'] = 'self';
+    }
+
+    // Several people share the address and nobody is ticked.
+    if (($result['status'] === 'ok') && !empty($found['choose'])) {
+        $result['status'] = 'choose';
+    } elseif (($result['status'] === 'ok') && pg_privacy_erase_needs_address($work, $tokens)) {
+        $result['status'] = 'address';
+    }
+
+    if ($result['status'] !== 'ok') {
+        return $result;
+    }
+
+    $scope = pg_privacy_erase_scope_kept(pg_privacy_erase_scope($found), $work);
+    $scope['work'] = $work;
+
+    // The request that asks for this erasure is the person's, whatever
+    // contact it was tied to.
+    if (is_array($scope['meant']) && ((int) $let_through > 0)) {
+        $scope['request_ids'] = array((int) $let_through);
+    }
+
+    $result['requests'] = pg_privacy_erase_open_requests($scope, $let_through);
+
+    // One begun from another request that is still open is finished there:
+    // its answer was written there.
+    if (($work->request > 0) && ($work->request !== (int) $let_through)) {
+        $asked = db_items("SELECT id, kind, status, received_at, due_at FROM privacy_requests WHERE (id = '" . $work->request . "') AND (status = 'open')");
+        $result['requests'] = array_merge($asked, array_values(array_filter($result['requests'], function ($open) use ($work) {
+            return (int) $open['id'] !== $work->request;
+        })));
+        $work->request = $asked ? $work->request : 0;
+    }
+
+    if ($result['requests']) {
+        $result['status'] = 'request';
+
+        return $result;
+    }
+
+    // The copy of their data the person was just sent waits to be taken:
+    // erasing now would withdraw its link.
+    $result['links'] = pg_privacy_erase_live_links($scope);
+
+    if ($result['links']) {
+        $result['status'] = 'link';
+
+        return $result;
+    }
+
+    // Read here and not with the scope, which the export and the retention
+    // rules build too: it looks through the whole trail.
+    $trail = _pg_privacy_erase_erp_audit_changes($scope, lang('Deleted customer'));
+    $scope['erp_audit_ids'] = array_keys($trail['changes']);
+    $scope = pg_privacy_copied_scope($scope, $found, $trail);
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/privacy_imports.php');
+    $scope = pg_privacy_import_scope($scope);
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/privacy_sent_copies.php');
+    $scope = pg_privacy_sent_copies_scope($scope);
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/privacy_order_texts.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/privacy_vat_ids.php');
+    $scope = pg_privacy_vat_scope($scope);
+    $scope['line_watcher_ids'] = pg_privacy_line_watcher_ids(array_merge(pg_email_spellings($scope['plain_emails']), $scope['usernames']));
+
+    // So is what the flows hold of them.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/privacy_flows.php');
+    $scope = pg_privacy_flow_scope($scope);
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/privacy_webhook_queue.php');
+    $scope = pg_privacy_webhook_scope($scope);
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/privacy_public_addresses.php');
+    // These lists too: a flow run that was emptied names nobody any more.
+    $scope = pg_privacy_erase_scope_kept($scope, $work);
+    $scope['public_addresses'] = pg_privacy_public_addresses($scope);
+    $result['coming'] = pg_privacy_coming($scope['public_addresses'], $scope, time());
+    $result['erp_audit_left'] = $trail['left'];
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/privacy_names_left.php');
+    $result['names_left'] = pg_privacy_erase_names_left($work->names_left, pg_privacy_names_left($scope));
+    // Other people's orders that went to them; a tick that is none of these
+    // stops the erasure before anything is written.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/privacy_gift_recipients.php');
+    $result['gifts'] = pg_privacy_gifts($scope, $found, (array) ($input['gift_recipients'] ?? array()));
+    $apply = $apply && !$result['gifts']['refused'];
+    $result['scope'] = $scope;
+    $result['wtables'] = $scope['wtable_form_rows'];
+    $result['threads'] = $scope['threads'];
+    $result['bookings'] = pg_privacy_erase_coming_bookings($scope, time());
+    $result['unsure_forms'] = pg_privacy_unsure_forms($scope);
+    $result['tables'] = pg_privacy_erase_run($scope, false);
+    $result['left'] = pg_privacy_address_left();
+    $marks = is_array($scope['meant']) ? pg_privacy_address_marks($scope['emails'], $scope['meant']['own'], pg_privacy_address_left_by()) : array();
+
+    // The records of a shared number, left out without their tick: the line
+    // counts them, the screens say them beside the tick.
+    $left = $result['left'];
+
+    if (!empty($found['number']['left']) && !$found['number']['ticked']) {
+        $left += $found['number']['left'];
+        $marks = array_merge($marks, array_values(array_filter(array_map('pg_privacy_number_token', $found['number']['only']), 'strlen')));
+    }
+
+    $work->steps = pg_privacy_erase_steps($scope, $marks);
+
+    if ($apply && ($result['tables'] || $work->cannot || ($work->id !== ''))) {
+        // Done and said already, or said to be left and still so: no second
+        // line of the same.
+        $closing = $work->whole && !$work->owed;
+        $told = $work->told;
+        pg_privacy_erase_start($work, $scope, array('names_left' => $result['names_left'], 'gifts' => pg_privacy_gift_kept($work->gifts, $result['gifts'])) + $input, (int) ($operator['id'] ?? 0), $let_through);
+    }
+
+    if (!$result['tables'] && !$work->cannot && ($work->id === '')) {
+        $result['status'] = 'not_found';
+    } elseif ($apply) {
+        pg_privacy_erase_guard($work, 'ship_tos', function () use ($work) {
+            pg_privacy_gift_write(pg_privacy_gift_kept_ids($work->gifts, 'chosen'), true, lang('Deleted customer'));
+            $work->gifts = pg_privacy_gift_kept_mark($work->gifts, 'chosen', 'replaced');
+        });
+        $result['tables'] = pg_privacy_erase_run($scope, true);
+        pg_privacy_erase_guard($work, 'webhook_queue', function () use ($scope) {
+            _pg_privacy_erase_apply_webhook_queue('', array(), $scope, '');
+        });
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/lone_box_people.php');
+        pg_lone_box_forget($scope);
+
+        // The line and the state that says it is written, together.
+        db_q("START TRANSACTION");
+
+        if ($result['tables'] || !($work->whole ? $closing : $told)) {
+            pg_audit('erase', 'person', 0, array(), pg_privacy_erase_audit_entry($scope, $result['tables'], $left, $marks, pg_privacy_names_left_entry($result['names_left']) + pg_privacy_gift_entry($work->gifts)), '');
+            $work->gifts = pg_privacy_gift_kept_mark($work->gifts, 'replaced', 'told');
+        }
+
+        pg_privacy_erase_close($work);
+        db_q("COMMIT");
+        $result['gifts'] = pg_privacy_gift_result($work->gifts, $result['gifts']);
+    }
+
+    if ($apply && ($result['status'] === 'ok')) {
+        $result['status'] = $work->whole ? 'ok' : 'unfinished';
+    }
+
+    return $result;
 }

@@ -4,7 +4,7 @@ description: privacy_erase.php (#1706): erasing one person after a dry run; whos
 ---
 
 ## What is it?
-- `privacy_erase.php` (manager+, Contacts menu, contact screen): one person erased, found like the export (`pg_privacy_export_find()`). A dry run first, then a tick. Engine `pg_privacy_erase()` (`includes/fn/privacy.php`).
+- `privacy_erase.php` (manager+, Contacts menu, contact screen): one person erased, found like the export (`pg_privacy_export_find()`). A dry run first, then a tick. Engine `pg_privacy_erase()` (`privacy_erase_state.php`).
 
 ## Where is the field list?
 - `pg_privacy_erase_tables()`, one entry per table (`table` names it when the key differs) in run order: `find` (column => scope list, OR), `action` (`delete` | `anonymise`), `fields`. `{name}` becomes `lang('Deleted customer')`, `{token}` the person token of its address; an empty comment name shows as "Anonymous".

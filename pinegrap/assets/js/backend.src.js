@@ -12840,8 +12840,11 @@ function pgConfirmFocusAction(variant) {
         });
 
         // Required marker on associated label
+        // aria-required is for a box a form can hide: the server refuses it
+        // blank, and a hidden required box would hold back the whole form.
         var requiredFields = root.querySelectorAll(
-            'input[required], select[required], textarea[required]'
+            'input[required], select[required], textarea[required], '
+            + 'input[aria-required="true"], select[aria-required="true"], textarea[aria-required="true"]'
         );
         requiredFields.forEach(function (field) {
             // A radio's label names one option, not the question: a marker
@@ -14214,6 +14217,7 @@ var pgSettingsModal = (function () {
     var heldSet = null;         // and the membership question, asked often
     var gesture = 0;            // when a person last did something in here
     var gestureControl = null;  // and which control they did it to
+    var gestureLeft = null;     // the control a press just moved on from, until it loses the focus
     var gestureKey = false;     // and whether it was a key rather than a press
     var gestureWriter = false;  // and whether it landed on a widget that writes fields
     var typed = new Set();      // controls a trusted beforeinput reached (typing, paste)
@@ -14694,15 +14698,29 @@ var pgSettingsModal = (function () {
         // field and then dispatch a keydown of its own before it writes the
         // saved user name; a script's event carries isTrusted false, and
         // counting it handed the fill the operator's ownership.
+        //
+        // What changed before the hand moves on is judged by where it was:
+        // an input mask (the subscription key) writes the typed characters
+        // itself and stops the key, so no beforeinput tells of them, and a
+        // box left sooner than review() runs lost its last ones. It also
+        // keeps a fill from passing for the next key's or press's work.
+        var land = function (control, key) {
+            if (control !== gestureControl) {
+                patrol();
+                gestureLeft = gestureControl;
+            }
+            gesture = Date.now();
+            gestureControl = control;
+            gestureKey = key;
+            gestureWriter = pgSettingsFill.writes(control);
+        };
+
         document.addEventListener('pointerdown', function (event) {
             if (!event.isTrusted) {
                 return;
             }
             unlatch(event.target);
-            gesture = Date.now();
-            gestureControl = controlOf(event.target);
-            gestureKey = false;
-            gestureWriter = pgSettingsFill.writes(gestureControl);
+            land(controlOf(event.target), false);
             review();
         }, true);
 
@@ -14711,10 +14729,7 @@ var pgSettingsModal = (function () {
                 return;
             }
             unlatch(event.target);
-            gesture = Date.now();
-            gestureControl = controlOf(event.target);
-            gestureKey = true;
-            gestureWriter = pgSettingsFill.writes(gestureControl);
+            land(controlOf(event.target), true);
 
             // Enter, Tab and the editor's own keys change a code field with
             // no beforeinput: the key itself marks the pane (review() still
@@ -14775,6 +14790,19 @@ var pgSettingsModal = (function () {
             if (control !== gestureControl) {
                 gestureControl = null;
             }
+        }, true);
+
+        // Before the next field takes the focus, and before a password
+        // manager hears that it did. A mask tidies its box as it is left,
+        // after the press that moved on.
+        document.addEventListener('focusout', function (event) {
+            var control = controlOf(event.target);
+
+            if (control && ((control === gestureControl) || (control === gestureLeft))) {
+                patrol(control);
+            }
+
+            gestureLeft = null;
         }, true);
 
         $(el).on('paste drop', function (event) {
@@ -15453,9 +15481,11 @@ var pgSettingsModal = (function () {
      * picker), which write into a field a moment after the click that ran
      * them.
      *
+     * @param {Element} [on] the control judged as the one the hand is on;
+     *     none: the one the last gesture landed on
      * @return number how many were put back
      */
-    function sweep() {
+    function sweep(on) {
 
         if (!held) {
             return 0;
@@ -15463,7 +15493,7 @@ var pgSettingsModal = (function () {
 
         var hand = {
             age: gesture ? (Date.now() - gesture) : Infinity,
-            landed: gestureControl,
+            landed: on || gestureControl,
             writer: gestureWriter,
             typed: false
         };
@@ -15583,7 +15613,7 @@ var pgSettingsModal = (function () {
     }
 
 
-    function patrol() {
+    function patrol(on) {
 
         // Not standing down while a gesture is fresh: a "Generate" that
         // writes a moment after its click raises no event, and only this
@@ -15592,7 +15622,7 @@ var pgSettingsModal = (function () {
             return;
         }
 
-        if (!sweep()) {
+        if (!sweep(on)) {
             return;
         }
 
@@ -16285,6 +16315,7 @@ window.pgCodeEditorReady = function (markup, done) {
         // landing a moment after the paint must not borrow it.
         gesture = 0;
         gestureControl = null;
+        gestureLeft = null;
         gestureKey = false;
         gestureWriter = false;
         typed.clear();
@@ -16366,12 +16397,14 @@ window.pgCodeEditorReady = function (markup, done) {
         // three times is still on screen, and this is the last moment it can be
         // stopped: it is not the operator's value and it must not become the
         // site's. Their own edits were adopted as they were made, so they are
-        // what is being held by now and nothing here touches them.
+        // what is being held by now and nothing here touches them; the box
+        // they are still in may be ahead of review() (Enter, Ctrl+S).
         if (held) {
 
             for (var g = 0; g < held.length; g++) {
 
-                if (held[g][2] && held[g][0].form && (valueOf(held[g][0]) !== held[g][1])) {
+                if (held[g][2] && held[g][0].form && (valueOf(held[g][0]) !== held[g][1])
+                    && !pgSettingsFill.owns(held[g][0], { age: Infinity, landed: gestureControl, writer: false, typed: typed.has(held[g][0]) })) {
                     putBack(held[g]);
                 }
             }
@@ -16893,23 +16926,14 @@ window.pgCodeEditorReady = function (markup, done) {
             section = section || shift[1] || '';
         }
 
-        // A field that moved to another category: an address naming the old
-        // one opens the new. A card's own id is left alone, its old category
-        // may still hold a row that leads on.
-        var went = (key && section && !/^(?:pg(?:set|sub)|ws)-/.test(String(section)) && anchors[String(section)])
-            ? String(anchors[String(section)]).split('|') : null;
-
-        if (went && known(went[0])) {
-            key = went[0];
-        }
-
-        // A card that moved to another category opens there, for a reader who
-        // may open that one.
+        // A card or a field that moved to another category opens there, for a
+        // reader who may open that one. A field keeps its own id, so jump()
+        // lands on it, or on the card when the field itself is gone.
         var gone = (section && anchors[String(section)]) ? String(anchors[String(section)]).split('|') : null;
 
         if (gone && (gone[0] !== String(key || '')) && known(gone[0])) {
             key = gone[0];
-            section = gone[1] || '';
+            section = /^(?:pg(?:set|sub)|ws)-/.test(String(section)) ? (gone[1] || '') : section;
         }
 
         if (section) {
@@ -17821,6 +17845,7 @@ window.pgSettingsRestore = function (form, data) {
     var heldSet = null;
     var gesture = 0;            // when a person last did something
     var landed = null;          // the control it landed on, while it keeps the focus
+    var left = null;            // the control a press just moved on from, until it loses the focus
     var writer = false;         // whether it landed on a widget that writes fields
     var typed = new Set();      // controls a trusted beforeinput reached
     var filled = [];            // the names of the fields put back
@@ -17871,13 +17896,15 @@ window.pgSettingsRestore = function (form, data) {
         return !!(form && target && (target.form === form));
     }
 
-    function sweep() {
+    // The control judged as the one the hand is on: the one given, else the
+    // one the last gesture landed on.
+    function sweep(on) {
 
         if (!held) {
             return 0;
         }
 
-        var hand = { age: gesture ? (Date.now() - gesture) : Infinity, landed: landed, writer: writer, typed: false };
+        var hand = { age: gesture ? (Date.now() - gesture) : Infinity, landed: on || landed, writer: writer, typed: false };
         var putback = 0;
 
         for (var i = 0; i < held.length; i++) {
@@ -17970,8 +17997,21 @@ window.pgSettingsRestore = function (form, data) {
             }
 
             pgSettingsFill.unlatch(event.target);
+
+            // What changed before the hand moves on is judged by where it
+            // was. An input mask writes the typed characters itself and stops
+            // the key, so no beforeinput tells of them, and a box left sooner
+            // than review() runs lost its last ones (2500 stored as 25). It
+            // also keeps a fill from passing for the next key's work.
+            var control = pgSettingsFill.controlOf(event.target);
+
+            if (control !== landed) {
+                sweep();
+                left = landed;
+            }
+
             gesture = Date.now();
-            landed = pgSettingsFill.controlOf(event.target);
+            landed = control;
             writer = pgSettingsFill.writes(landed);
             gestureKey = key;
             review();
@@ -17995,6 +18035,20 @@ window.pgSettingsRestore = function (form, data) {
             if (control !== landed) {
                 landed = null;
             }
+        }, true);
+
+        // Before the next field takes the focus, and before a password
+        // manager hears that it did. A mask tidies its box as it is left
+        // ("12." becomes 12), after the press that moved on.
+        document.addEventListener('focusout', function (event) {
+
+            var control = pgSettingsFill.controlOf(event.target);
+
+            if (control && ((control === landed) || (control === left))) {
+                sweep(control);
+            }
+
+            left = null;
         }, true);
 
         document.addEventListener('beforeinput', function (event) {
@@ -18028,7 +18082,8 @@ window.pgSettingsRestore = function (form, data) {
         }, 600);
 
         // The last moment: a value a manager wrote back after being put back
-        // is not posted. The operator's own edits were adopted as made.
+        // is not posted. The operator's own edits were adopted as made, but
+        // for the box they are still in: Enter sends the form before review().
         form.addEventListener('submit', function () {
 
             if (!held) {
@@ -18036,7 +18091,8 @@ window.pgSettingsRestore = function (form, data) {
             }
 
             for (var g = 0; g < held.length; g++) {
-                if (held[g][2] && (valueOf(held[g][0]) !== held[g][1])) {
+                if (held[g][2] && (valueOf(held[g][0]) !== held[g][1])
+                    && !pgSettingsFill.owns(held[g][0], { age: Infinity, landed: landed, writer: false, typed: typed.has(held[g][0]) })) {
                     putBack(held[g]);
                 }
             }

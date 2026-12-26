@@ -22,6 +22,7 @@ require_once(PG_FUNCTIONS_DIR . '/includes/fn/privacy_retention.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/custom_form.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/lone_box_people.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/lone_box_people_screen.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/privacy_erase_state.php');
 
 function _lone_box_why(array $facts, $at = 1000)
 {

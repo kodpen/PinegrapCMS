@@ -35,3 +35,6 @@ module: privacy, privacy_erase_state
 - `tests/privacy_erase_unfinished_test.php`: every entry made to fail in turn, then finished (`tests/helpers/privacy_erase_unfinished_run.php`); the process ended at 15 points and finished by the next, compared with an erasure in one go.
 
 Related: docs/memory/core/personal-data-erasure.md, docs/memory/core/privacy-request-holds-erasure.md, docs/memory/core/privacy-request-answer.md, docs/memory/core/privacy-retention-rules.md
+
+## Where is the code loaded?
+- `includes/fn/privacy_erase_state.php` holds `pg_privacy_erase()`, `pg_privacy_erase_run()` and what they keep; `functions.php` does not load it. Each function or screen that calls into it has its own `require_once`; `test_privacy_erase_every_caller_loads_it` fails without one. `privacy.php` keeps the tables, the scope and each table's own step.

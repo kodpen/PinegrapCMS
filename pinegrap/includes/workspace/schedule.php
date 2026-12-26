@@ -1918,9 +1918,11 @@ function ws_board($viewer, $from, $days = 7, $department_id = 0, $only_me = fals
         $user_ids = array((int) $viewer['id']);
     }
 
+    ws_capacities_ahead($user_ids);
     $agent_rule = ($agent_channels === null) ? null : ws_tasks_agent_rule(ws_tasks_agent_channels(), $agent_channels);
     $grid = ws_plan_grid_told($viewer, ws_plan_grid($user_ids, $from, $to, null, 0, true, $agent_rule));
     $people = ws_people($user_ids);
+    $departments = ws_users_department_ids($user_ids);
     $day_list = array();
 
     foreach (ws_days($from, $to) as $date) {
@@ -1960,7 +1962,7 @@ function ws_board($viewer, $from, $days = 7, $department_id = 0, $only_me = fals
             'capacity'    => ws_capacity($user_id),
             'unscheduled' => $grid[$user_id]['unscheduled'],
             'cells'       => $cells,
-            'departments' => ws_user_department_ids($user_id),
+            'departments' => $departments[$user_id] ?? array(),
             'time'        => (($spent !== null) && ws_task_time_ready()) ? array(
                 'planned'       => $planned,
                 'planned_label' => ws_minutes_label($planned),

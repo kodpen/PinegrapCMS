@@ -510,6 +510,8 @@ function pg_lone_box_aside(array $user, array $fields)
  */
 function pg_lone_box_forget(array $scope)
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/privacy_erase_state.php');
+
     pg_privacy_erase_guard($scope['work'] ?? pg_privacy_erase_work(), 'consent_log', function () use ($scope) {
         _pg_lone_box_forget($scope);
     });

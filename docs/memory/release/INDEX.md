@@ -24,6 +24,7 @@
 - schema-probe-workspace.md: The Workspace's readiness checks ask pg_schema_has() and pg_schema_column_type() (cached ENUM/type answer); a test keeps information_schema and SHOW COLUMNS out of includes/workspace/
 - source-archives.md: What GitHub's "Source code" ZIP/tar.gz of a release holds, and the export-ignore list that sets it [decision: here]
 - stale-migration-file-protection.md: Why a stale migration file survived a zip upload (0555 folders) and the protection layers: permission scan, update screen, status card, repair, extraction. [decision: decisions-made-access.md]
+- update-package-size.md: The update package's size (#21109): it stays as the vendor's tool builds it, what a 2026.4.10 site with 128M of memory does with it, which sources the software reads, figures of a smaller package [decision: here]
 - updated-site-shape.md: An updated site and a new installation end in one schema: which two text columns differed, why TEXT NOT NULL has no default, the CI check that compares both starters with the baseline
 - upgrade-automation-and-testing.md: Cron/automated upgrade entry points (AUTOMATED_UPGRADE_SECRET), admin-session behavior, and where the upgrade system test protocol lives.
 - upgrade-bridge-rule.md: Upgrade bridge rule: code lands before the schema, so login, install lock and initialize_user() must run on the previous schema; gate and mandatory test. [decision: decisions-made-schema-12.md]

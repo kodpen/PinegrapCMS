@@ -1907,7 +1907,12 @@
         var out = assistOutline.apply(this, arguments), layers = byId(doc.layers), room = RECIPES, drawings = {};
 
         (X.config().drawing3d ? out.layers : []).forEach(function (told) {
-            var d = drawing3dOn(layers[told.id]) ? layers[told.id].drawing3d : null, one = d ? { scene: d.scene, items: d.items || {}, free: d.free || {}, beside: d.beside || {} } : null;
+            var d = drawing3dOn(layers[told.id]) ? layers[told.id].drawing3d : null, one = d ? { scene: (d.loop && d.loop.move) ? M.drawing3dLoopScene(d) : d.scene, items: d.items || {}, free: d.free || {}, beside: d.beside || {} } : null;
+
+            // Of a loop: whether it is made or still to come.
+            if (d && d.loop && (d.loop.of === d.id) && (d.loop.want || d.loop.made)) {
+                one.loop = d.loop.want ? 'awaited' : 'made';
+            }
 
             if (one && ((room -= weight(one)) >= 0)) {
                 drawings[told.id] = one;
@@ -1917,6 +1922,40 @@
         if (Object.keys(drawings).length) {
             out.drawings = drawings;
         }
+
+        return out;
+    };
+
+    // The steps of an answer that take a 3D drawing away and add another,
+    // in either order: the number of its swap for each step from the first
+    // of the two to the last, 0 for any other. One Undo then brings the old
+    // drawing back, and never shows the canvas without one.
+    M.assistSwaps = function (doc, ops) {
+        var out = ops.map(function () { return 0; }), had = byId(drawing3dLayers(doc)), gone = [], come = [], n = 0;
+
+        ops.forEach(function (op, i) {
+            if (op && (op.op === 'remove') && had[op.layer]) {
+                gone.push(i);
+            } else if (op && (op.op === 'add') && (op.type === 'drawing3d')) {
+                come.push(i);
+            }
+        });
+        gone.forEach(function (at, k) {
+            var i, from, to;
+
+            if (come[k] === undefined) {
+                return;
+            }
+
+            from = Math.min(at, come[k]);
+            to = Math.max(at, come[k]);
+            // Two swaps that cross are one.
+            n += (out[from] === 0) ? 1 : 0;
+
+            for (i = from; i <= to; i++) {
+                out[i] = n;
+            }
+        });
 
         return out;
     };

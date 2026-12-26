@@ -17,6 +17,8 @@ if (!defined('PG_FUNCTIONS_DIR')) {
     exit;
 }
 
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_line_title.php');
+
 // The lines of a placed order to order again: the shopper's own ones (an
 // offer puts its gifts into the new cart itself). Each keeps the calendar
 // event date it reserved a place on; without it the shopper would pay for the
@@ -31,7 +33,7 @@ function pg_order_reorder_lines($order_id)
             products.id AS product_id,
             products.enabled,
             products.selection_type,
-            products.short_description,
+            " . pg_order_line_title_sql() . " AS short_description,
             products.inventory,
             " . pg_stock_web_sql('products') . " AS inventory_quantity,
             products.backorder,
@@ -45,7 +47,7 @@ function pg_order_reorder_lines($order_id)
                 FROM order_items AS same_line
                 INNER JOIN products AS same ON same.id = same_line.product_id
                 WHERE same_line.order_id = order_items.order_id
-                    AND same.short_description = products.short_description) AS same_name,
+                    AND " . pg_order_line_title_sql('same_line', 'same') . " = " . pg_order_line_title_sql() . ") AS same_name,
             IFNULL(ship_tos.ship_to_name, '') AS ship_to_name
         FROM order_items
         LEFT JOIN products ON products.id = order_items.product_id

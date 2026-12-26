@@ -955,6 +955,7 @@ function _render_system_widget_account_profile($tree_json, $widget_id, $cfg = ar
     pg_sa_state_list_fit($tree, 'business_state');
     $place = _pg_acct_states();
     pg_sa_address_labels($tree, 'business_', $values['business_country']);
+    pg_address_phone_errors_tree_mark($tree, $lf);
     pg_bi_fit_tax_number($tree, (string)pg_erp_store_country());
     $fill = $values;
     unset($fill['business_state']);
@@ -1355,6 +1356,7 @@ function _render_system_widget_address_book($tree_json, $widget_id, $cfg = array
     pg_sa_state_list_fit($tree, 'state');
     $place = _pg_acct_states();
     pg_sa_address_labels($tree, '', $values['country']);
+    pg_address_phone_errors_tree_mark($tree, $lf);
     // A long address leaves no room for its buttons on a phone.
     pg_sw_fit_rows($tree, array('__recipient_edit_url', '__recipient_remove_url'));
     $fill = $values;
@@ -2476,7 +2478,8 @@ function _pg_my_account_extras($logged_in, $cfg = array())
             isset($_SESSION['software']['token']) ? (string)$_SESSION['software']['token'] : '');
         $out['sections']['subscriptions'] = pg_subscription_customer_view_html($out['subscriptions']);
         $out['flags']['has_subscriptions'] = !empty($out['subscriptions']);
-        $newest('subscriptions', count($out['subscriptions']), pg_subscription_customer_count($viewer['id'], count($out['subscriptions'])));
+        list($listed, $total) = pg_subscription_customer_over_count($viewer['id'], $out['subscriptions']);
+        $newest('subscriptions', $listed, $total);
     }
     if (($viewer['id'] > 0) && pg_shop_part_open('orders')) {
         // Orders that hold event tickets, each with its signed tickets link.
@@ -2553,6 +2556,16 @@ function pg_acct_bought_access_html($rows)
                . '<span class="text-body-secondary small">' . h(pg_order_access_bought_until($row)) . '</span></div>';
     }
     return $html . '</div></div>';
+}
+
+// Puts the member's store credit (pg_credit_account_section_html()) under the
+// orders of a My Account tree that names it nowhere, with a heading; the
+// saved tree is not written. A tree with a place of its own, a member with no
+// credit and no points to convert, and a page header's greeting are left alone.
+function pg_acct_place_store_credit(&$tree, $html)
+{
+    if ($html === '' || !is_array($tree) || strpos((string)json_encode($tree), 'store_credit') !== false) return false;
+    return pg_acct_place_bought_access($tree, '<div class="mb-5"><h2 class="h5 mb-3">' . h(lang('Store credit')) . '</h2>' . $html . '</div>');
 }
 
 /**

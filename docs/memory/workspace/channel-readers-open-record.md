@@ -31,7 +31,7 @@ description: Whether every reader of a channel could open the record a change is
 - Those no visitor reads there: `ws_change_decision_off_site()` (search keywords, folder, page style, publishing times, review date, a file's description). A record's translated texts are its answers.
 
 ## How many queries does it take?
-- The readers one, the place one or two, however many records: `ws_bulk_finish()` asks once with `ids`. Many records of a folder or of calendars are asked together (`ws_change_opened()`); of another kind narrowed for the user role (contacts, contact groups), a channel with such a reader is told the fields alone.
+- The readers one, the place one or two, however many records: `ws_bulk_finish()` asks once with `ids`. Many records of one kind are asked together (`ws_change_opened()`), of folders, calendars, contact groups and campaigns alike.
 
 ## Where is it tested?
 - `tests/workspace_change_open_test.php`, over SQLite tables.

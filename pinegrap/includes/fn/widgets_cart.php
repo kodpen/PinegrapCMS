@@ -1106,6 +1106,12 @@ function _render_system_widget_shopping_cart($tree_json, $widget_id, $cfg = arra
     pg_cart_add_shipping_row($tree_decoded);
     $_pg_cart_names_shipping = pg_sw_placed($tree_decoded, '__cart_shipping');
 
+    // What a subscription charges after today, above the Checkout button of
+    // a layout that places the notice nowhere.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/renewal_words.php');
+    pg_renewal_place($tree_decoded);
+    $_pg_cart_renewals = '';
+
     // A classic layout lists the rows in two tables: the second place is
     // drawn row by row with the first.
     $_cart_extra_tpl = array();
@@ -1265,7 +1271,7 @@ function _render_system_widget_shopping_cart($tree_json, $widget_id, $cfg = arra
         $tax_cents = 0;
         $_pg_include = 0;
         $_pg_tax_lines = db_items(
-            "SELECT oi.price, oi.quantity, oi.tax_total, oi.recurring_start_date,
+            "SELECT oi.id AS item_id, oi.price, oi.quantity, oi.tax_total, oi.recurring_start_date,
                     oi.ship_to_id, p.taxable, p.tax_rate, p.recurring, p.start AS start_days, p.selection_type"
              . (pg_schema_has('products', 'tax_class') ? ", p.tax_class" : "")
              . (pg_schema_has('order_items', 'tax_rate') ? ", oi.tax_rate AS charged_rate" : "") . "
@@ -1297,6 +1303,15 @@ function _render_system_widget_shopping_cart($tree_json, $widget_id, $cfg = arra
             $tax_cents = pg_cart_estimate_tax($_pg_tax_lines, ...$_pg_estimate);
             require_once(PG_FUNCTIONS_DIR . '/includes/fn/tax_parts_lines.php');
             $_pg_named_taxes = pg_cart_tax_lines($order_id, $_pg_tax_lines, $tax_cents, $_pg_estimate);
+
+            // The amounts charged again, with the tax this page counts.
+            if (array_filter(array_column($_pg_tax_lines, 'recurring'))) {
+                $_pg_line_taxes = array();
+                foreach (pg_cart_estimate_line_taxes($_pg_tax_lines, $_pg_def_rate, $_pg_estimate[2], $_pg_estimate[3], $_pg_estimate[4], $_pg_include) as $_k => $_line_tax) {
+                    $_pg_line_taxes[(int)$_pg_tax_lines[$_k]['item_id']] = $_line_tax;
+                }
+                $_pg_cart_renewals = pg_renewal_notice_html(pg_renewal_order_lines($order_id, $_pg_line_taxes));
+            }
         }
 
         // Surcharge — never computed in cart phase; checkout step adds it
@@ -2131,8 +2146,7 @@ function _render_system_widget_shopping_cart($tree_json, $widget_id, $cfg = arra
             // quantity is > 0 and <= threshold. Empty tokens collapse via the
             // standard preg_replace cleanup line below — designer who doesn't
             // place the token sees no change.
-            $_low_thresh = (defined('ECOMMERCE_LOW_STOCK_THRESHOLD') && (int)ECOMMERCE_LOW_STOCK_THRESHOLD > 0)
-                ? (int)ECOMMERCE_LOW_STOCK_THRESHOLD : 0;
+            $_low_thresh = pg_product_stock_threshold();
             $_inv_tracked = (int)(isset($item['inventory']) ? $item['inventory'] : 0);
             $_inv_qty     = (int)(isset($item['inventory_quantity']) ? $item['inventory_quantity'] : 0);
             $_inv_backord = (int)(isset($item['backorder']) ? $item['backorder'] : 0);
@@ -2427,6 +2441,9 @@ function _render_system_widget_shopping_cart($tree_json, $widget_id, $cfg = arra
         '__cart_today_total'           => $_recurring_cents > 0 ? $fmt_money($_today_cents) : '',
         '__cart_recurring_total'       => $_recurring_cents > 0 ? $fmt_money($_recurring_cents) : '',
         '__has_recurring_items'        => $_recurring_cents > 0 ? '1' : '',
+        // A sentence per subscription: what is charged after today, how much
+        // and how often. Empty when nothing is.
+        '__renewal_notice'             => $_pg_cart_renewals,
         '__applied_offers_count'       => (string)$applied_offers_count,
 
         // Saved-cart link alert: same UX as Express Order. Visitor sees a
@@ -3777,6 +3794,11 @@ function _render_system_widget_express_order($tree_json, $widget_id, $cfg = arra
     $tax_cents      = $_eo_totals['tax'];
     $ship_cents     = $_eo_totals['shipping'];
     $gc_disc_cents  = $_eo_totals['gift_card_discount'];
+    // What of it is the customer's store credit, named apart in the totals.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/credit_in_totals.php');
+    $_eo_gift_cards = pg_credit_applied_cards($order_id);
+    $_eo_gift_kinds = pg_credit_applied_kinds($_eo_gift_cards);
+    $_eo_gift_parts = pg_credit_discount_split($_eo_gift_cards, $gc_disc_cents);
     $total_cents    = $_eo_totals['total'];
 
     // The surcharge is added by submit_order.php only when the visitor pays
@@ -3944,10 +3966,17 @@ function _render_system_widget_express_order($tree_json, $widget_id, $cfg = arra
         $_eo_fmt, $needs_shipping, array(
             'tax'       => defined('ECOMMERCE_TAX') && ECOMMERCE_TAX === true,
             'gift_card' => $_eo_live_rows['has_gift_card'],
+            'gift_kinds' => $_eo_gift_kinds,
+            'gift_parts' => $_eo_gift_parts,
             'surcharge' => $_eo_live_rows['has_surcharge'],
         ),
         $_eo_tax_html
     );
+
+    // What a subscription charges after today, above Complete Order.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/renewal_words.php');
+    $_eo_renewals = array_filter(array_column($items, 'recurring'))
+        ? pg_renewal_live_html(pg_renewal_notice_html(pg_renewal_order_lines($order_id))) : '';
 
     // ── Terms row ────────────────────────────────────────────────────────────
     // The terms page is read as submit_order.php reads it.
@@ -4044,6 +4073,7 @@ function _render_system_widget_express_order($tree_json, $widget_id, $cfg = arra
                    'shipping_drawn' => $_eo_shipping_drawn,
                    'shipping'       => $ship_cents,
                    'total'          => $total_with_surcharge_cents,
+                   'gift_card_rows' => $_eo_gift_cards,
                ) + $_eo_totals)
                . _pg_qty_stepper_inline_js()
                . _pg_eo_modal_relocate_inline_js()
@@ -4273,6 +4303,14 @@ function _render_system_widget_express_order($tree_json, $widget_id, $cfg = arra
         ));
         // A row's own flags stay for the row pass.
         $_eo_row_flag_names = array_keys(pg_cart_row_flags(array()));
+        // The gift card line names the store credit that pays it; where plain
+        // cards pay too, each has a line.
+        $_eo_gift_split = pg_credit_name_line($tree_decoded_for_eo, '__cart_gift_card_discount', '__cart_store_credit',
+            $_eo_gift_kinds['credit'] > 0, $_eo_gift_kinds['cards'] > 0);
+        $_eo_vis_ctx['has_store_credit_line'] = $_eo_gift_parts['credit'] > 0;
+        $_eo_vis_ctx['has_gift_card_line'] = $_eo_gift_parts['cards'] > 0;
+        $_eo_live_rows['has_store_credit_line'] = $_eo_live_rows['has_gift_card'] && $_eo_gift_kinds['credit'] > 0;
+        $_eo_live_rows['has_gift_card_line'] = $_eo_live_rows['has_gift_card'] && $_eo_gift_kinds['cards'] > 0;
         _eo_keep_live_rows($tree_decoded_for_eo, $_eo_vis_ctx, $_eo_live_rows);
         // A layout saved without the gift card code box or the store credit
         // box gets it here.
@@ -4285,6 +4323,7 @@ function _render_system_widget_express_order($tree_json, $widget_id, $cfg = arra
         }
         if ($_eo_adds_gift_box) pg_eo_add_gift_card_box($tree_decoded_for_eo);
         if ($_eo_adds_credit) pg_eo_add_store_credit($tree_decoded_for_eo);
+        pg_renewal_place($tree_decoded_for_eo);
         // The boxes the widget adds by itself where the design shows none are
         // marked, so the finish pass finds these copies (pg_sw_box_settle()).
         _eo_apply_section_bindings($tree_decoded_for_eo, array(
@@ -4503,7 +4542,8 @@ function _render_system_widget_express_order($tree_json, $widget_id, $cfg = arra
             'tax_html'                   => $_eo_tax_html,
             'shipping_cents'             => $ship_cents,
             'discount_cents'             => $discount_cents,
-            'gift_card_discount_cents'   => $gc_disc_cents,
+            'gift_card_discount_cents'   => $_eo_gift_split ? $_eo_gift_parts['cards'] : $gc_disc_cents,
+            'store_credit_cents'         => $_eo_gift_parts['credit'],
             'surcharge_cents'            => $surcharge_cents,
             'total_cents'                => $total_cents,
             'total_with_surcharge_cents' => $total_with_surcharge_cents,
@@ -4523,6 +4563,7 @@ function _render_system_widget_express_order($tree_json, $widget_id, $cfg = arra
         // A classic layout's words and values.
         $static_vars += array(
             '^^__currency_code^^'               => h($_eo_currency_code),
+            '^^__renewal_notice^^'              => $_eo_renewals,
             '^^__shopping_cart_label^^'         => h($_eo_word('cart_section_label', 'shopping_cart_label', lang('cart'))),
             '^^__update_button_label^^'         => h($_eo_word('update_button_label', 'update_button_label', lang('Update'))),
             '^^__purchase_now_button_label^^'   => h($_eo_word('purchase_button_label', 'purchase_now_button_label', lang('Place Order'))),
@@ -4651,6 +4692,7 @@ function _render_system_widget_express_order($tree_json, $widget_id, $cfg = arra
         .     '<section class="pg-eo-section pg-eo-totals position-lg-sticky" style="top:1rem">'
         .       '<h2 class="h4 mb-3">' . h(lang('Order summary')) . '</h2>'
         .       $totals_html
+        .       $_eo_renewals
         .       $buttons_html
         .     '</section>'
         .   '</div>'
@@ -4696,6 +4738,17 @@ if (!class_exists('pg_liveform_snapshot')) {
         public function check_field_error($field)
         {
             return !empty($this->fields[$field]['error']);
+        }
+
+        // Every failed field, as liveform::field_error_texts() gives them:
+        // '' for one marked without a message.
+        public function field_error_texts()
+        {
+            $errors = $this->field_errors();
+            foreach ($this->fields as $field => $f) {
+                if (is_array($f) && !empty($f['error']) && !isset($errors[$field])) $errors[$field] = '';
+            }
+            return $errors;
         }
 
         // Each failed field's message as text: field name => message.
@@ -4970,7 +5023,7 @@ function _pg_render_cart_item_recurring_schedule($row, $lf, $form_attr)
 
     $html = '<fieldset class="pg-cart-recurring-set border rounded p-3 mb-3" data-pg-recurring-item="' . $s['item_id'] . '">'
           . '<legend class="float-none w-auto px-2 fs-6 fw-semibold">' . h(lang('Payment Schedule')) . '</legend>'
-          . $field($names['period'], lang('Frequency'),
+          . $field($names['period'], (lang(array('string' => 'Frequency (of payments)', 'if_known' => true)) ?? lang('Frequency')),
                 '<select class="form-select' . $invalid('period') . '" required' . $form_attr
               . ' id="' . h($names['period']) . '" name="' . h($names['period']) . '">' . $s['options_html'] . '</select>', true)
           . $field($names['payments'], lang('Number of Payments'),

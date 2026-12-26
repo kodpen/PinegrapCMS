@@ -635,6 +635,8 @@ function pg_privacy_address_cell_ids(array $cell_ids, $meant)
  */
 function pg_privacy_address_names(array $emails)
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/privacy_erase_state.php');
+
     $names = array();
     $rows = array();
 

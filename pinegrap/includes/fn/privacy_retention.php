@@ -172,7 +172,8 @@ function pg_privacy_retention_due()
  * channel and purpose. Newer is the order pg_consent_log_current() reads
  * the answer in force by: time, then id, since a line may be written with
  * an earlier time than one already stored (an IYS pull stamps IYS's own
- * time). The newest line of each stays. Pure.
+ * time). The newest line of each stays, and a request that waits for its
+ * confirmation ends no answer. Pure.
  *
  * @param int $cutoff
  * @param int $batch
@@ -191,6 +192,7 @@ function pg_consent_log_trim_query($cutoff, $batch)
                 AND (n.contact_id = c.contact_id)
                 AND (n.channel = c.channel)
                 AND (n.purpose = c.purpose)
+                AND ((n.status <> 'pending') OR (c.status = 'pending'))
                 AND ((n.created_at > c.created_at) OR ((n.created_at = c.created_at) AND (n.id > c.id)))
             )
         )
@@ -1471,6 +1473,8 @@ function _pg_privacy_rule_scope(array $lists)
  */
 function pg_privacy_rule_one($key, $id, $cutoff, $now, $apply, $work = null)
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/privacy_erase_state.php');
+
     $work = ($work !== null) ? $work : pg_privacy_erase_work();
     $id = (int) $id;
     $input = array();
@@ -1657,6 +1661,8 @@ function pg_privacy_rule_wtables_line(array $deleted)
  */
 function pg_privacy_rule_failed_line($key, array $failed, $rows)
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/privacy_erase_state.php');
+
     $labels = pg_privacy_erase_labels();
 
     return lang(array('string' => 'general job left {var:1} records past their period unfinished (retention rule: {var:2}); the next pass goes on with them. Sections that could not be erased: {var:3}', 'vars' => array(
@@ -1681,6 +1687,8 @@ function pg_privacy_rule_failed_line($key, array $failed, $rows)
  */
 function pg_privacy_rule_dry_run($key, $rule = null, $now = null)
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/privacy_erase_state.php');
+
     $now = ($now === null) ? time() : (int) $now;
     $limits = pg_privacy_rules_interval_limits();
     $rule = is_array($rule) ? $rule : (pg_privacy_rules()[$key] ?? array('period' => null));
@@ -1789,6 +1797,8 @@ function pg_privacy_rules_due($now = null)
  */
 function pg_privacy_rules_run($seconds = 5, $now = null)
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/privacy_erase_state.php');
+
     $now = ($now === null) ? time() : (int) $now;
     $deadline = microtime(true) + max(1, (int) $seconds);
     $limits = pg_privacy_rules_interval_limits();

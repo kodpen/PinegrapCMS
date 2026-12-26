@@ -17,7 +17,7 @@ module: courses_admin
 - The seeded courses hold every problem the screen names, so Courses cost more than the census found (#20884, #20886). While the site has no drafts folder 287 of the 741 were one question, `SELECT draft_folder_id`; with one, 483 → 54.
 
 ## What is read once a list?
-- Courses, `pg_course_list()`: the lessons (`pg_course_lessons_of()`), the learners (`pg_course_member_counts()`), the folders, the pages' folders and drafts (`pg_course_problem_reads()`, handed to `pg_course_read_problems()`; without it that function reads its own course, as Edit Course does). The names of the pages a problem names: `pg_course_lesson_names()`.
+- Courses, `pg_course_list()`: the lessons (`pg_course_lessons_of()`), the folders a product opens (`pg_course_folders_with_product()`, one query more since #20940), the learners (`pg_course_member_counts()`), the folders, the pages' folders and drafts (`pg_course_problem_reads()`, handed to `pg_course_read_problems()`; without it that function reads its own course, as Edit Course does). The names of the pages a problem names: `pg_course_lesson_names()`.
 - `pg_course_draft_homes()` asks for the drafts folder once, not for each page: `pg_page_draft_folder_id()` keeps only a folder it found.
 - Shipping methods: `pg_shipping_method_list_zones_of($ids)`; `pg_shipping_method_list_zones($id)` asks it for one, so quick edit answers the same.
 - Supplier feeds: `pg_supplier_feed_last_runs()`; each feed's newest run is looked up on the key (`feed_id`, `started_at`), the pull history is not read through. Edit Supplier Feed keeps `pg_supplier_feed_last_run()`.

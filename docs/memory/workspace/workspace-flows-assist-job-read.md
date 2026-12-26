@@ -19,6 +19,7 @@ description: GET /workspace/assist-jobs/{id}, an assistant box's job read (state
 - By `ws_assist_api_items_as_read()` (`assist_names.php`, loaded by its callers), before the log and the questions are written: the title kept on the item only where the reader may open the record at that moment (`ws_refs_resolve()`; a comment with its page), else "A record"; a record that is gone reads the same.
 - Architect (2026-12-25): the job's token reads as the person the job runs for (`actor_id`), with their access at the moment of the answer. Any other application is given kind and number without the record's scope (`workspace-app-record-names.md`); a person reads by their own access.
 - Architect (2026-12-25): the panel reads the title the same way, with the reader's access at the moment it is drawn: the run view (`ws_assist_records_of_run()`), the work card (`ws_assist_cards_map()`), a trial (`ws_assist_trial_read()`) and the records read in "See the difference" (`ws_assist_lines_as_read()`, since a log line keeps a title too). A new place that says a job's title asks it.
+- What was asked, answered and noted of a record is given only to a reader who opens it, the job's summary to one who opens them all (`ws_assist_card_closed()`, the same reader as the names).
 - The records are read in sets, for all cards of a page and all passes of a run together: a job of 43 records asks as many queries as one of three (`tests/workspace_answers_record_names_test.php`).
 
 ## What else names the job?

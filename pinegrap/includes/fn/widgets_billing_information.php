@@ -368,6 +368,7 @@ function _render_system_widget_billing_information($tree_json, $widget_id, $cfg 
     );
     if ($referral) $selects['referral_source'] = array_merge(array(array('', '')), $referral);
     pg_sa_address_labels($tree, 'billing_', $values['billing_country']);
+    pg_address_phone_errors_tree_mark($tree, $lf);
     _pg_acct_fill_values($tree, $fill, $selects);
     _pg_sa_state_controls($tree, $values['billing_state'],
         isset($states[$values['billing_country']]) ? $states[$values['billing_country']] : array(), 'billing_state');

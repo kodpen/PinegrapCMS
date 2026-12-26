@@ -22,6 +22,9 @@ if (!defined('PG_FUNCTIONS_DIR')) {
 // The list table driver is not loaded with every screen.
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/list_table.php');
 
+// What is left of an erasure stands on the row of its request.
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/privacy_erase_state.php');
+
 $requests_labels = pg_privacy_request_labels();
 $requests_operator = array('role' => (int) $user['role'], 'id' => (int) $user['id']);
 $requests_now = time();

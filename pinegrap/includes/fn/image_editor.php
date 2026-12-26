@@ -9682,6 +9682,17 @@ function pg_image_editor_strings_frames()
         'frameRemove'       => lang('Remove picture'),
         'frameError'        => lang('The picture could not be put in the frame.'),
         'frameFor'          => lang('Pick a picture to fill the frame.'),
+        // Asked before a save or an export that would show an empty frame.
+        'framesEmptyOne'     => lang('One picture frame is still empty'),
+        'framesEmptyMany'    => lang('{n} picture frames are still empty'),
+        'framesEmptyNote'    => lang('An empty frame comes out as a grey shape with the words “{words}”.'),
+        'framesEmptyWhere'   => lang('On: {list}'),
+        'framesEmptyMore'    => lang('and {n} more'),
+        'framesEmptyShow'    => lang('Go to the first one'),
+        'framesEmptyShowOne' => lang('Go to the frame'),
+        'framesEmptyDrop'    => lang('Take the empty ones out'),
+        'framesEmptyDropOne' => lang('Take it out'),
+        'framesEmptyKeep'    => lang('Go on as it is'),
     );
 }
 

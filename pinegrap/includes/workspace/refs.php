@@ -2516,9 +2516,9 @@ function ws_refs_resolve($viewer, $tokens)
     if (!empty($ids['booking'])) {
         $rows = array();
         $scope = false;
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/booking_agenda.php');
 
         if (function_exists('pg_booking_ready') && pg_booking_ready()) {
-            require_once(PG_FUNCTIONS_DIR . '/includes/fn/booking_agenda.php');
             $scope = pg_booking_agenda_user_scope(array('id' => (int) $viewer['id'], 'role' => (int) $viewer['role']));
             $rows = (array) db_items("SELECT b.id, b.staff_id, b.name, b.start_at, b.status, s.name AS service_name
                 FROM bookings b

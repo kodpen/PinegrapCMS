@@ -19,6 +19,7 @@ if (!defined('PG_TEST_RUNNER')) {
 require_once(__DIR__ . '/helpers/source_reader.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/privacy_requests.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/privacy_retention.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/privacy_erase_state.php');
 
 function _privacy_erase_unfinished_run()
 {
@@ -91,6 +92,13 @@ function test_privacy_erase_finders_carry_the_mark()
 	}
 
 	foreach (pg_privacy_erase_tables() as $key => $spec) {
+		// These rows are another record's, and only the lists in form_data
+		// say so: their link to the person is cut before the lists go.
+		if ($key === 'shared_rows') {
+			pg_assert_same(array(0, 1), array((int) ($spec['last'] ?? 0), (int) (pg_privacy_erase_tables()['form_data']['last'] ?? 0)), 'cut before the lists go');
+			continue;
+		}
+
 		if (in_array($spec['table'] ?? $key, $read, true)) {
 			pg_assert_true((int) ($spec['last'] ?? 0) > 0, $key . ': the scope finds the person by its table, so it carries \'last\'');
 			$checked[] = $key;
@@ -185,7 +193,8 @@ function test_privacy_erase_retention_rule_leaves_its_row()
 	// Every rule's own row carries the mark.
 	foreach (pg_privacy_rules_catalogue() as $key => $rule) {
 		foreach (pg_privacy_erase_tables() as $entry => $spec) {
-			if (($spec['table'] ?? $entry) === $rule['table']) {
+			// No rule runs shared_rows on its own row: it is another record's.
+			if (($entry !== 'shared_rows') && (($spec['table'] ?? $entry) === $rule['table'])) {
 				pg_assert_true(!empty($spec['last']), $key . ': ' . $entry);
 			}
 		}
@@ -385,4 +394,65 @@ function test_privacy_erase_request_is_answered_when_whole()
 	$before('$close($request', 'pg_privacy_erase_forget(', 'forgotten once closed');
 	pg_assert_contains("return 'begun';", $send, 'one under way is not refused');
 	pg_assert_contains('pg_privacy_erase_turn()', (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/privacy_erase.php'), 'nor over another from the erase screen');
+}
+
+// The functions and screens of pinegrap/ that call a function of
+// includes/fn/privacy_erase_state.php, each with whether it loads the file
+// itself: array('file function' => bool).
+function _privacy_erase_unfinished_callers()
+{
+	$file = 'privacy_erase_state.php';
+	preg_match_all('/^function (\w+)/m', (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/' . $file), $names);
+	$names = array_flip($names[1]);
+	$callers = array();
+
+	foreach (new RecursiveIteratorIterator(new RecursiveDirectoryIterator(PG_FUNCTIONS_DIR, FilesystemIterator::SKIP_DOTS)) as $path) {
+		$path = (string) $path;
+
+		if ((substr($path, -4) !== '.php') || (basename($path) === $file) || (strpos($source = (string) file_get_contents($path), 'pg_privacy_erase') === false)) {
+			continue;
+		}
+
+		$in = '';
+		$depth = 0;
+		$calls = array();
+		$loads = array();
+		$tokens = token_get_all($source);
+
+		foreach ($tokens as $i => $token) {
+			if (($token === '{') || (is_array($token) && in_array($token[0], array(T_CURLY_OPEN, T_DOLLAR_OPEN_CURLY_BRACES), true))) {
+				$depth++;
+			} elseif ($token === '}') {
+				$in = (--$depth === 0) ? '' : $in;
+			} elseif (is_array($token) && ($token[0] === T_FUNCTION) && ($depth === 0) && is_array($tokens[$i + 2]) && ($tokens[$i + 2][0] === T_STRING)) {
+				$in = $tokens[$i + 2][1];
+			} elseif (is_array($token) && in_array($token[0], array(T_STRING, T_CONSTANT_ENCAPSED_STRING), true)) {
+				// A callback is named in a string.
+				$calls += isset($names[trim($token[1], '\'"')]) ? array($in => true) : array();
+				$loads += (strpos($token[1], '/' . $file) !== false) ? array($in => true) : array();
+			}
+		}
+
+		foreach (array_keys($calls) as $caller) {
+			$callers[str_replace('\\', '/', substr($path, strlen(PG_FUNCTIONS_DIR) + 1)) . ' ' . $caller] = isset($loads[$caller]) || isset($loads['']);
+		}
+	}
+
+	return $callers;
+}
+
+// No general load brings the file (tests/request_memory_limit_test.php), so
+// whoever calls into it loads it: the screens, the general job's retention
+// rules, the Site API's list and a second press alike.
+function test_privacy_erase_every_caller_loads_it()
+{
+	$callers = _privacy_erase_unfinished_callers();
+
+	pg_assert_same(array(), array_keys(array_filter($callers, function ($loads) {
+		return !$loads;
+	})), 'each has its own require_once');
+
+	foreach (array('privacy_erase.php ', 'includes/privacy_centre_requests.php ', 'includes/api/resources/privacy.php api_privacy_requests_list', 'includes/fn/privacy_retention.php pg_privacy_rules_run', 'includes/fn/privacy_retention.php pg_privacy_rule_one', 'includes/fn/privacy_requests.php pg_privacy_request_send', 'includes/fn/lone_box_people.php pg_lone_box_forget') as $caller) {
+		pg_assert_true(isset($callers[$caller]), $caller . ' is among them');
+	}
 }

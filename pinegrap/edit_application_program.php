@@ -7,7 +7,7 @@
  * and the Set-up tab: period, categories, eligibility, rounds and criteria,
  * blind review and decision e-mails; and the Reviewers tab: the people who
  * score the entries, the run that gives the entries out to them and the
- * conflicts they declared; and the Entries tab: the current round's entries
+ * conflicts they declared; and the Applications tab: the current round's entries
  * ranked per category with their combined scores, the shortlist cut,
  * settling an entry that needs consensus, letting a not eligible entry in,
  * and moving the shortlist into the next round; and the Decisions tab:
@@ -52,7 +52,7 @@ $ap_category = is_string($_POST['category'] ?? $_GET['category'] ?? null) ? mb_s
 $ap_list = OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/view_application_programs.php';
 $ap_filter = $_POST['filter'] ?? $_GET['filter'] ?? '';
 $ap_filter = in_array($ap_filter, array('round', 'all'), true) ? $ap_filter : 'shortlist';
-// The search and the page of the Entries and Decisions tabs.
+// The search and the page of the Applications and Decisions tabs.
 $ap_query = $_POST['query'] ?? $_GET['query'] ?? '';
 $ap_query = is_string($ap_query) ? trim(mb_substr($ap_query, 0, 200)) : '';
 $ap_page = pg_list_page_number($_POST['page'] ?? $_GET['page'] ?? 1);
@@ -71,7 +71,7 @@ if (($ap_program !== null) && !isset($ap_forms[$ap_program['page_id']])) {
 $ap_report_round = (int) ($_GET['round'] ?? 0);
 $ap_report_round = ($ap_program !== null) ? ((($ap_report_round >= 1) && ($ap_report_round <= max(1, $ap_program['round']))) ? $ap_report_round : max(1, $ap_program['round'])) : 1;
 
-// The report as an Excel workbook: Reviewers, Scores and Entries.
+// The report as an Excel workbook: Reviewers, Scores and Applications.
 if (($ap_view === 'report') && (($_GET['export'] ?? '') === 'xlsx')) {
     $ap_sheets = pg_application_report_sheets(pg_application_report($ap_program, $ap_report_round), pg_application_category_choices($ap_program));
     $ap_path = tempnam(sys_get_temp_dir(), 'pga');
@@ -144,15 +144,15 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         if ($ap_changed > 0) {
             $liveform->add_notice(h(lang(array('string' => '{var:1} decisions were recorded. Their e-mails go when you send them.', 'vars' => array($ap_changed)))));
         } elseif ($ap_overtaken === 0) {
-            $liveform->add_error(h(lang('No decision changed. Tick entries first; a declined place cannot be given back.')));
+            $liveform->add_error(h(lang('No decision changed. Tick applications first; a declined place cannot be given back.')));
         }
 
         if ($ap_overtaken > 0) {
-            $liveform->add_error(h(lang(array('string' => 'Entries left as they are, because their decision was changed after you opened this page: {var:1}. Look at them and decide again.', 'vars' => array($ap_overtaken)))));
+            $liveform->add_error(h(lang(array('string' => 'Applications left as they are, because their decision was changed after you opened this page: {var:1}. Look at them and decide again.', 'vars' => array($ap_overtaken)))));
         }
 
         if ($ap_called) {
-            $liveform->add_notice(h(lang(array('string' => '{var:1} entries were called from the waitlist and are accepted.', 'vars' => array(count($ap_called))))));
+            $liveform->add_notice(h(lang(array('string' => '{var:1} applications were called from the waitlist and are accepted.', 'vars' => array(count($ap_called))))));
         }
 
         go($ap_back);
@@ -192,7 +192,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         if ($ap_cut === false) {
             $liveform->add_error(h(lang('Write a cut-off score from 1 to 10, or a top number from 1.')));
         } else {
-            $liveform->add_notice(h(lang(array('string' => 'The cut was applied: {var:1} entries are shortlisted.', 'vars' => array(pg_application_cut_apply($ap_program, $ap_cut))))));
+            $liveform->add_notice(h(lang(array('string' => 'The cut was applied: {var:1} applications are shortlisted.', 'vars' => array(pg_application_cut_apply($ap_program, $ap_cut))))));
         }
 
         go($ap_back);
@@ -200,9 +200,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
     if (isset($_POST['submit_settle'])) {
         if (pg_application_consensus_settle($ap_program, (int) ($_POST['entry_id'] ?? 0), is_string($_POST['note'] ?? null) ? $_POST['note'] : '')) {
-            $liveform->add_notice(h(lang('The entry was settled. Your note is kept in its history.')));
+            $liveform->add_notice(h(lang('The application was settled. Your note is kept in its history.')));
         } else {
-            $liveform->add_error(h(lang('Write a note to settle the entry.')));
+            $liveform->add_error(h(lang('Write a note to settle the application.')));
         }
 
         go($ap_back);
@@ -213,9 +213,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $ap_entry_note = $ap_entry ? json_decode((string) $ap_entry[0]['eligibility_note'], true) : null;
 
         if ($ap_entry && pg_application_entry_override(array('note' => is_array($ap_entry_note) ? $ap_entry_note : array()) + $ap_entry[0], is_string($_POST['note'] ?? null) ? $_POST['note'] : '', (int) $user['id'])) {
-            $liveform->add_notice(h(lang('The entry was let in. Give out entries to share it with the reviewers.')));
+            $liveform->add_notice(h(lang('The application was let in. Give out applications to share it with the reviewers.')));
         } else {
-            $liveform->add_error(h(lang('Write a note to let the entry in.')));
+            $liveform->add_error(h(lang('Write a note to let the application in.')));
         }
 
         go($ap_back);
@@ -225,11 +225,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $ap_moved = pg_application_next_round($ap_program);
 
         if ($ap_moved > 0) {
-            $liveform->add_notice(h(lang(array('string' => '{var:1} shortlisted entries moved to round {var:2}. Give out entries to share them with the round\'s reviewers.', 'vars' => array($ap_moved, $ap_program['round'] + 1)))));
+            $liveform->add_notice(h(lang(array('string' => '{var:1} shortlisted applications moved to round {var:2}. Give out applications to share them with the round\'s reviewers.', 'vars' => array($ap_moved, $ap_program['round'] + 1)))));
             go($ap_self . '?id=' . $ap_id . '&view=reviewers');
         }
 
-        $liveform->add_error(h(lang('The shortlist cannot move on: close the programme, set up the next round and shortlist entries with no decision or on the waitlist first.')));
+        $liveform->add_error(h(lang('The shortlist cannot move on: close the programme, set up the next round and shortlist applications with no decision or on the waitlist first.')));
         go($ap_back);
     }
 
@@ -244,7 +244,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $ap_reviewer_id = pg_application_reviewer_add($ap_program, $ap_reviewer['user_id'], $ap_reviewer['name'], $ap_reviewer['email'], $ap_reviewer['categories']);
 
         if ($ap_reviewer_id) {
-            $liveform->add_notice(h(lang('The reviewer was added. Give out entries to share the entries with them.')));
+            $liveform->add_notice(h(lang('The reviewer was added. Give out applications to share the applications with them.')));
 
             // An outside juror gets their link at once; it opens their
             // entries as soon as they are given out.
@@ -276,7 +276,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
     if (isset($_POST['submit_reviewer_remove'])) {
         if (pg_application_reviewer_remove($ap_program, (int) $_POST['submit_reviewer_remove'])) {
-            $liveform->add_notice(h(lang('The reviewer was removed. Give out entries to pass their open entries to others.')));
+            $liveform->add_notice(h(lang('The reviewer was removed. Give out applications to pass their open applications to others.')));
         }
 
         go($ap_back);
@@ -284,10 +284,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
     if (isset($_POST['submit_assign'])) {
         $ap_plan = pg_application_assignment_run($ap_program);
-        $liveform->add_notice(h(lang(array('string' => 'Entries given out: {var:1} new reviews.', 'vars' => array(count($ap_plan['inserts']))))));
+        $liveform->add_notice(h(lang(array('string' => 'Applications given out: {var:1} new reviews.', 'vars' => array(count($ap_plan['inserts']))))));
 
         if ($ap_plan['short']) {
-            $liveform->add_error(h(lang(array('string' => '{var:1} entries still lack reviewers: add reviewers to their category.', 'vars' => array(count($ap_plan['short']))))));
+            $liveform->add_error(h(lang(array('string' => '{var:1} applications still lack reviewers: add reviewers to their category.', 'vars' => array(count($ap_plan['short']))))));
         }
 
         go($ap_back);
@@ -302,7 +302,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         }
 
         $ap_list_form = new liveform('view_application_programs');
-        $ap_list_form->add_error(h(lang('Only a draft with no entries can be deleted.')));
+        $ap_list_form->add_error(h(lang('Only a draft with no applications can be deleted.')));
         go($ap_list);
     }
 
@@ -327,7 +327,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $liveform->add_error(h(lang('Another programme on this form is open. Close it first.')));
         } else {
             pg_application_program_set_status($ap_program, 1);
-            $liveform->add_notice(h(lang('The programme is open for entries.')));
+            $liveform->add_notice(h(lang('The programme is open for applications.')));
         }
 
         go($ap_back);
@@ -336,7 +336,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     if (isset($_POST['submit_close'])) {
         if ($ap_program['status'] === 1) {
             pg_application_program_set_status($ap_program, 2);
-            $liveform->add_notice(h(lang('The programme is closed: the form takes no new entries.')));
+            $liveform->add_notice(h(lang('The programme is closed: the form takes no new applications.')));
         } else {
             $liveform->add_error(h(lang('The programme is not open.')));
         }
@@ -437,7 +437,7 @@ $ap_card = function ($key, $title, $line, $missing, $body) {
 // 1. Period.
 $ap_period_line = (($ap_values['opens_at'] > 0) || ($ap_values['closes_at'] > 0))
     ? lang(array('string' => 'Opens {var:1}, closes {var:2}.', 'vars' => array(($ap_values['opens_at'] > 0) ? get_absolute_time(array('timestamp' => $ap_values['opens_at'], 'format' => 'plain_text')) : lang('when opened'), ($ap_values['closes_at'] > 0) ? get_absolute_time(array('timestamp' => $ap_values['closes_at'], 'format' => 'plain_text')) : lang('not set'))))
-    : lang('No period yet: set when entries open and close.');
+    : lang('No period yet: set when applications open and close.');
 $ap_period = $ap_card('period', lang('Period'), $ap_period_line, ($ap_values['closes_at'] > 0) ? '' : $ap_not_set, '<div class="row gy-5">'
     . '<div class="col-12 md:col-6"><label class="pg-field-label" for="aprog_opens">' . h(lang('Opens')) . '</label><input type="text" maxlength="22" data-pg-datetime class="pg-input" id="aprog_opens" name="opens" value="' . $ap_date($ap_values['opens_at']) . '"></div>'
     . '<div class="col-12 md:col-6"><label class="pg-field-label" for="aprog_closes">' . h(lang('Closes')) . '</label><input type="text" maxlength="22" data-pg-datetime class="pg-input" id="aprog_closes" name="closes" value="' . $ap_date($ap_values['closes_at']) . '"></div>'
@@ -448,8 +448,8 @@ $ap_period = $ap_card('period', lang('Period'), $ap_period_line, ($ap_values['cl
 // 2. Categories.
 $ap_choice_types = array('pick list', 'radio button', 'check box');
 $ap_categories = $ap_card('categories', lang('Categories'), ($ap_values['category_field'] !== '')
-    ? lang(array('string' => 'Entries are grouped by the answer to "{var:1}".', 'vars' => array($ap_label($ap_values['category_field']))))
-    : lang('No categories: every entry is in one pool.'), '', '<label class="pg-field-label" for="aprog_category">' . h(lang('Choice field')) . '</label>'
+    ? lang(array('string' => 'Applications are grouped by the answer to "{var:1}".', 'vars' => array($ap_label($ap_values['category_field']))))
+    : lang('No categories: every application is in one pool.'), '', '<label class="pg-field-label" for="aprog_category">' . h(lang('Choice field')) . '</label>'
     . '<select class="pg-input" id="aprog_category" name="category_field"><option value="">' . h(lang('No categories')) . '</option>' . $ap_field_options($ap_values['category_field'], $ap_choice_types) . '</select>');
 
 // 3. Eligibility: a rule a row.
@@ -476,8 +476,8 @@ foreach ($ap_values['eligibility'] as $rule) {
 }
 
 $ap_eligibility = $ap_card('eligibility', lang('Eligibility'), $ap_values['eligibility']
-    ? lang(array('string' => '{var:1} rules. An entry that fails one is marked not eligible and gets no reviewers; it is still saved.', 'vars' => array(count($ap_values['eligibility']))))
-    : lang('No rules: every entry is eligible.'), '', '<div class="pg-card-inner mb-3" data-pg-ap-list="rule">' . $ap_rules . '</div>'
+    ? lang(array('string' => '{var:1} rules. An application that fails one is marked not eligible and gets no reviewers; it is still saved.', 'vars' => array(count($ap_values['eligibility']))))
+    : lang('No rules: every application is eligible.'), '', '<div class="pg-card-inner mb-3" data-pg-ap-list="rule">' . $ap_rules . '</div>'
     . '<template data-pg-ap-template="rule">' . $ap_rule_row(array()) . '</template>'
     . '<button type="button" class="pg-button pg-button-quiet pg-button-sm" data-pg-ap-add="rule"><span class="bi bi-plus-lg" aria-hidden="true"></span>' . h(lang('Add a rule')) . '</button>');
 
@@ -512,10 +512,10 @@ $ap_round_card = function ($r, array $round) use ($ap_criterion_row, $ap_date) {
         . '<button type="button" class="pg-button pg-button-quiet pg-button-sm" data-pg-ap-copy>' . h(lang('Copy from a template')) . '</button>'
         . (is_int($r) ? '<button type="submit" class="pg-button pg-button-quiet pg-button-sm" name="submit_template" value="' . $r . '">' . h(lang('Save as a template')) . '</button>' : '')
         . '</div><div class="row gy-5">'
-        . '<div class="col-12 md:col-6"><label class="pg-field-label" for="aprog_reviewers_' . $r . '">' . h(lang('Reviewers per entry')) . '</label><input type="number" class="pg-input" min="1" max="10" id="aprog_reviewers_' . $r . '" name="rounds[' . $r . '][reviewers]" value="' . (int) $round['reviewers'] . '"></div>'
+        . '<div class="col-12 md:col-6"><label class="pg-field-label" for="aprog_reviewers_' . $r . '">' . h(lang('Reviewers per application')) . '</label><input type="number" class="pg-input" min="1" max="10" id="aprog_reviewers_' . $r . '" name="rounds[' . $r . '][reviewers]" value="' . (int) $round['reviewers'] . '"></div>'
         . '<div class="col-12 md:col-6"><label class="pg-field-label" for="aprog_ends_' . $r . '">' . h(lang('Round ends')) . '</label><input type="text" maxlength="22" data-pg-datetime class="pg-input" id="aprog_ends_' . $r . '" name="rounds[' . $r . '][ends]" value="' . $ap_date((int) $round['ends_at']) . '"></div>'
         . '<div class="col-12 md:col-6"><label class="pg-field-label" for="aprog_spread_' . $r . '">' . h(lang('Needs consensus above')) . '</label><input type="text" inputmode="decimal" maxlength="4" class="pg-input" id="aprog_spread_' . $r . '" name="rounds[' . $r . '][spread]" value="' . h(isset($round['spread']) ? (string) $round['spread'] : '') . '" aria-describedby="aprog_spread_help_' . $r . '">'
-        . '<div class="pg-field-help" id="aprog_spread_help_' . $r . '">' . h(lang('Points between the highest and lowest score of an entry; empty: never.')) . '</div></div>'
+        . '<div class="pg-field-help" id="aprog_spread_help_' . $r . '">' . h(lang('Points between the highest and lowest score of an application; empty: never.')) . '</div></div>'
         . '<div class="col-12 md:col-6"><label class="pg-field-label" for="aprog_rank_' . $r . '">' . h(lang('Rank by')) . '</label><select class="pg-input" id="aprog_rank_' . $r . '" name="rounds[' . $r . '][rank_by]" aria-describedby="aprog_rank_help_' . $r . '">'
         . '<option value="raw">' . h(lang('Mean')) . '</option><option value="corrected"' . ((($round['rank_by'] ?? '') === 'corrected') ? ' selected' : '') . '>' . h(lang('Corrected mean')) . '</option></select>'
         . '<div class="pg-field-help" id="aprog_rank_help_' . $r . '">' . h(lang('The corrected mean evens out strict and generous reviewers, from their fifth review.')) . '</div></div>'
@@ -532,7 +532,7 @@ $ap_templates = array_map(function ($template) {
     return array('name' => $template['name'], 'criteria' => $template['criteria']);
 }, pg_application_templates());
 $ap_rounds_html = $ap_card('rounds', lang('Rounds and criteria'), $ap_criteria_ok
-    ? lang(array('string' => '{var:1} rounds; each entry is scored 1 to 10 on every criterion.', 'vars' => array(count($ap_values['rounds']))))
+    ? lang(array('string' => '{var:1} rounds; each application is scored 1 to 10 on every criterion.', 'vars' => array(count($ap_values['rounds']))))
     : lang('Each round needs criteria whose weights add up to 100.'), $ap_criteria_ok ? '' : $ap_not_set, '<div data-pg-ap-list="round" data-pg-ap-templates="' . h(json_encode($ap_templates, JSON_UNESCAPED_UNICODE)) . '">' . $ap_round_cards . '</div>'
     . '<template data-pg-ap-template="round">' . $ap_round_card('__R__', array('criteria' => array(), 'reviewers' => 2, 'ends_at' => 0)) . '</template>'
     . '<button type="button" class="pg-button pg-button-quiet pg-button-sm" data-pg-ap-add="round"><span class="bi bi-plus-lg" aria-hidden="true"></span>' . h(lang('Add a round')) . '</button>');
@@ -544,7 +544,7 @@ foreach ($ap_fields as $name => $field) {
     $ap_blind_boxes .= '<span class="d-inline-flex align-items-center gap-2 me-4"><input type="checkbox" class="pg-checkbox" id="aprog_blind_' . $field['id'] . '" name="blind_fields[]" value="' . h($name) . '"' . (in_array($name, $ap_values['blind_fields'], true) ? ' checked' : '') . '><label class="pg-text-2" for="aprog_blind_' . $field['id'] . '">' . h($ap_label($name)) . '</label></span>';
 }
 
-$ap_blind = $ap_card('blind', lang('Blind review'), $ap_values['blind'] ? lang('On: reviewers do not see who applied.') : lang('Off: reviewers see the whole entry.'), '',
+$ap_blind = $ap_card('blind', lang('Blind review'), $ap_values['blind'] ? lang('On: reviewers do not see who applied.') : lang('Off: reviewers see the whole application.'), '',
     '<div class="d-flex align-items-center gap-3 mb-4"><input type="checkbox" class="pg-switch" id="aprog_blind" name="blind" value="1"' . ($ap_values['blind'] ? ' checked' : '') . '><label class="pg-text-2" for="aprog_blind">' . h(lang('Hide who applied from reviewers')) . '</label></div>'
     . '<div class="pg-field-label">' . h(lang('Also hide these fields')) . '</div><div class="mb-3">' . $ap_blind_boxes . '</div>'
     . '<div class="pg-field-help">' . h(lang('The name, e-mail, reference code and contact fields are always hidden. Uploaded files show as uploaded: blind review covers fields only.')) . '</div>');
@@ -569,23 +569,23 @@ $ap_mails = $ap_card('mails', lang('Decision e-mails'), ($ap_written === 3)
     ? lang('All three are written. They go only when you send them, after a preview.')
     : lang(array('string' => '{var:1} of 3 written. They go only when you send them, after a preview.', 'vars' => array($ap_written))), ($ap_written === 3) ? '' : $ap_not_set,
     '<span class="pg-seg mb-4" role="group" aria-label="' . h(lang('Decision')) . '">' . $ap_decision_tabs . '</span>' . $ap_decision_panes
-    . '<div class="pg-field-help mt-3">' . h(lang('Write ^^field^^ to put in an answer of the entry, for example its name.')) . '</div>'
+    . '<div class="pg-field-help mt-3">' . h(lang('Write ^^field^^ to put in an answer of the application, for example its name.')) . '</div>'
     . '<div class="d-flex align-items-center gap-3 mt-5"><input type="checkbox" class="pg-switch" id="aprog_waitlist_auto" name="waitlist_auto" value="1"' . (!empty($ap_values['waitlist_auto']) ? ' checked' : '') . '><label class="pg-text-2" for="aprog_waitlist_auto">' . h(lang('When an accepted applicant declines, accept the next on the waitlist by itself')) . '</label></div>'
-    . '<div class="pg-field-help">' . h(lang('Off: the Decisions tab offers "Call the next" on the declined entry.')) . '</div>');
+    . '<div class="pg-field-help">' . h(lang('Off: the Decisions tab offers "Call the next" on the declined application.')) . '</div>');
 
 // The head: the status and the one button that follows it.
 $ap_state_button = '';
 
 if ($ap_program['status'] === 0) {
-    $ap_state_button = '<button type="submit" form="aprog_state_form" name="submit_open" value="1" class="pg-button pg-button-quiet">' . h(lang('Open for entries')) . '</button>';
+    $ap_state_button = '<button type="submit" form="aprog_state_form" name="submit_open" value="1" class="pg-button pg-button-quiet">' . h(lang('Open for applications')) . '</button>';
 } elseif ($ap_program['status'] === 1) {
-    $ap_state_button = '<button type="submit" form="aprog_state_form" name="submit_close" value="1" class="pg-button pg-button-quiet" data-confirm-content="' . h(lang('The form stops taking entries. Drafts saved for later can no longer be finished.')) . '">' . h(lang('Close')) . '</button>';
+    $ap_state_button = '<button type="submit" form="aprog_state_form" name="submit_close" value="1" class="pg-button pg-button-quiet" data-confirm-content="' . h(lang('The form stops taking applications. Drafts saved for later can no longer be finished.')) . '">' . h(lang('Close')) . '</button>';
 } elseif (isset($ap_program['rounds'][$ap_program['round']])) {
     // Closed with a next round set up: the round's own button.
     $ap_next_set = pg_application_round_move_rows($ap_program);
     $ap_next_shortlist = count($ap_next_set['move']);
     $ap_next_stay = pg_application_round_stay_text($ap_next_set['stay']);
-    $ap_next_confirm = lang(array('string' => 'The {var:1} shortlisted entries with no decision or on the waitlist move to round {var:2}, to be scored on its criteria by its reviewers. The others stay where they are.', 'vars' => array($ap_next_shortlist, max(1, $ap_program['round']) + 1)))
+    $ap_next_confirm = lang(array('string' => 'The {var:1} shortlisted applications with no decision or on the waitlist move to round {var:2}, to be scored on its criteria by its reviewers. The others stay where they are.', 'vars' => array($ap_next_shortlist, max(1, $ap_program['round']) + 1)))
         . ($ap_next_stay === null ? '' : ' ' . lang($ap_next_stay));
     $ap_state_button = '<button type="submit" form="aprog_state_form" name="submit_next_round" value="1" class="pg-button pg-button-quiet" data-confirm-content="' . h($ap_next_confirm) . '"'
         . (pg_application_next_round_ready($ap_program, $ap_next_shortlist) ? '' : ' disabled') . '>' . h(lang(array('string' => 'Start round {var:1}', 'vars' => array(max(1, $ap_program['round']) + 1)))) . '</button>';
@@ -628,7 +628,7 @@ foreach ($ap_reviewers as $i => $reviewer) {
         . '<div class="pg-text-meta">' . h(((int) $reviewer['user_id'] > 0) ? lang('Panel user') : lang('Outside juror') . ' · ' . pg_privacy_shown_address($reviewer['email'], 'words')) . ($ap_choices ? ' · ' . h($pool) : '') . '</div></div>'
         . '<span class="pg-text-2 pg-tabular text-nowrap">' . h(lang(array('string' => '{var:1} of {var:2} sent', 'vars' => array((int) $reviewer['done'], (int) $reviewer['assigned'])))) . '</span>'
         . '<span class="pg-menu-wrap"><button type="button" class="pg-icon-button pg-icon-button-sm" data-bs-toggle="menu" data-bs-container="body" aria-expanded="false" aria-label="' . h(lang('More actions')) . '"><i class="bi bi-three-dots" aria-hidden="true"></i></button>'
-        . '<ul class="menu pg-menu-end">' . $ap_juror_items($reviewer) . '<li><button type="submit" form="aprog_reviewers_form" name="submit_reviewer_remove" value="' . (int) $reviewer['id'] . '" class="menu-item fg-emphasis-danger" data-confirm-content="' . h(lang('Entries they have not sent go back to be given out again. Reviews they sent stay.')) . '"><i class="bi bi-trash me-3" aria-hidden="true"></i>' . h(lang('Remove')) . '</button></li></ul></span>'
+        . '<ul class="menu pg-menu-end">' . $ap_juror_items($reviewer) . '<li><button type="submit" form="aprog_reviewers_form" name="submit_reviewer_remove" value="' . (int) $reviewer['id'] . '" class="menu-item fg-emphasis-danger" data-confirm-content="' . h(lang('Applications they have not sent go back to be given out again. Reviews they sent stay.')) . '"><i class="bi bi-trash me-3" aria-hidden="true"></i>' . h(lang('Remove')) . '</button></li></ul></span>'
         . '</div>';
 }
 
@@ -642,11 +642,11 @@ foreach (pg_application_conflicts($ap_program) as $conflict) {
 
 $ap_plan = pg_application_assignment_read($ap_program, false);
 $ap_assign_text = ($ap_plan['entries'] > 0)
-    ? lang(array('string' => '{var:1} entries go to {var:2} reviewers. Reviews already started or sent are kept.', 'vars' => array($ap_plan['entries'], $ap_plan['reviewers'])))
-    : lang('No entry needs a new reviewer now.');
+    ? lang(array('string' => '{var:1} applications go to {var:2} reviewers. Reviews already started or sent are kept.', 'vars' => array($ap_plan['entries'], $ap_plan['reviewers'])))
+    : lang('No application needs a new reviewer now.');
 
 if ($ap_plan['short']) {
-    $ap_assign_text .= ' ' . lang(array('string' => '{var:1} entries cannot get all their reviewers: their category has too few.', 'vars' => array(count($ap_plan['short']))));
+    $ap_assign_text .= ' ' . lang(array('string' => '{var:1} applications cannot get all their reviewers: their category has too few.', 'vars' => array(count($ap_plan['short']))));
 }
 
 $ap_category_boxes = '';
@@ -663,11 +663,11 @@ $ap_user_field = pg_user_picker_may_search($user['role'])
 
 $ap_reviewers_html = '<form id="aprog_reviewers_form" action="edit_application_program.php" method="post">' . get_token_field() . '<input type="hidden" name="id" value="' . $ap_id . '"><input type="hidden" name="view" value="reviewers"></form>'
     . '<section class="pg-card p-5 mb-5" aria-labelledby="aprog_reviewers_title"><h2 class="pg-title-section mb-0" id="aprog_reviewers_title">' . h(lang('Reviewers')) . '</h2>'
-    . '<p class="pg-card-sub mb-5">' . h($ap_reviewers ? lang('Each entry goes to reviewers of its category; the fewest given out first.') : lang('No reviewers yet. Add the people who score the entries.')) . '</p>'
+    . '<p class="pg-card-sub mb-5">' . h($ap_reviewers ? lang('Each application goes to reviewers of its category; the fewest given out first.') : lang('No reviewers yet. Add the people who score the applications.')) . '</p>'
     . ($ap_reviewers ? '<div class="pg-card-inner">' . $ap_reviewer_rows . '</div>' : '') . '</section>'
     . (($ap_conflict_lines !== '') ? '<section class="pg-list-row mb-5" aria-labelledby="aprog_conflicts_title"><span class="pg-icon-tile pg-tone-amber" aria-hidden="true"><span class="bi bi-person-exclamation"></span></span><div class="pg-list-row-main">'
         . '<div class="pg-list-row-head"><h2 class="pg-list-row-title mb-0" id="aprog_conflicts_title">' . h(lang('Conflicts')) . '<span class="pg-count">' . substr_count($ap_conflict_lines, 'pg-gather-line"') . '</span></h2></div>'
-        . '<div class="pg-list-row-text">' . h(lang('Reviewers who know an applicant; the entry goes to another reviewer.')) . '</div>'
+        . '<div class="pg-list-row-text">' . h(lang('Reviewers who know an applicant; the application goes to another reviewer.')) . '</div>'
         . '<div class="pg-gather">' . $ap_conflict_lines . '</div></div></section>' : '')
     . '<dialog class="drawer drawer-end" id="aprog_reviewer_add" aria-labelledby="aprog_reviewer_add_title" style="width:min(480px,100%)"' . (isset($_GET['add']) ? ' data-open="1"' : '') . '>
         <form method="post" action="edit_application_program.php" class="d-flex flex-column h-100">
@@ -695,7 +695,7 @@ $ap_reviewers_html = '<form id="aprog_reviewers_form" action="edit_application_p
         </form>
     </dialog>';
 
-// The current round's entries, counted on the Entries tab.
+// The current round's entries, counted on the Applications tab.
 $ap_round = max(1, $ap_program['round']);
 $ap_round_entries = (int) db_value("SELECT COUNT(*) FROM application_entries WHERE program_id = '" . $ap_id . "' AND round = '" . $ap_round . "' AND " . pg_application_entry_counts_sql());
 
@@ -706,11 +706,11 @@ $ap_toolbar = array(
     'primary' => ($ap_view === 'reviewers')
         ? array('<button type="button" class="pg-button pg-button-fill" data-pg-ap-drawer="aprog_reviewer_add"><i class="bi bi-plus-circle" aria-hidden="true"></i>' . h(lang('Add reviewer')) . '</button>', $ap_state_button)
         : $ap_state_button,
-    'view' => '<span class="pg-seg" role="group" aria-label="' . h(lang('Programme')) . '">' . $ap_tab('setup', lang('Set-up')) . $ap_tab('reviewers', lang('Reviewers'), count($ap_reviewers)) . $ap_tab('entries', lang('Entries'), $ap_round_entries) . $ap_tab('decisions', lang('Decisions')) . $ap_tab('report', lang('Report')) . '</span>',
+    'view' => '<span class="pg-seg" role="group" aria-label="' . h(lang('Programme')) . '">' . $ap_tab('setup', lang('Set-up')) . $ap_tab('reviewers', lang('Reviewers'), count($ap_reviewers)) . $ap_tab('entries', (lang(array('string' => 'Applications (to a programme)', 'if_known' => true)) ?? lang('Applications')), $ap_round_entries) . $ap_tab('decisions', lang('Decisions')) . $ap_tab('report', lang('Report')) . '</span>',
 );
 
 if ($ap_view === 'reviewers') {
-    $ap_toolbar['secondary'] = '<button type="submit" form="aprog_reviewers_form" name="submit_assign" value="1" class="pg-button pg-button-quiet" data-confirm-content="' . h($ap_assign_text) . '"' . (($ap_reviewers && $ap_entries) ? '' : ' disabled') . '><i class="bi bi-shuffle" aria-hidden="true"></i>' . h(lang('Give out entries')) . '</button>';
+    $ap_toolbar['secondary'] = '<button type="submit" form="aprog_reviewers_form" name="submit_assign" value="1" class="pg-button pg-button-quiet" data-confirm-content="' . h($ap_assign_text) . '"' . (($ap_reviewers && $ap_entries) ? '' : ' disabled') . '><i class="bi bi-shuffle" aria-hidden="true"></i>' . h(lang('Give out applications')) . '</button>';
 }
 
 $ap_setup_html = '<form id="aprog_form" action="edit_application_program.php" method="post">
@@ -725,7 +725,7 @@ $ap_setup_html = '<form id="aprog_form" action="edit_application_program.php" me
         </div>
     </form>';
 
-// The Entries tab: the current round's entries ranked per category, the cut
+// The Applications tab: the current round's entries ranked per category, the cut
 // line across the list, and the drawers that settle or let an entry in.
 $ap_entries_html = '';
 
@@ -805,7 +805,7 @@ if ($ap_view === 'entries') {
     $ap_rows .= ($ap_i && ($ap_i === $ap_drawn['cut_at'])) ? $ap_cut_row : '';
 
     if ($ap_rows === '') {
-        $ap_rows = '<tr><td colspan="8" class="pg-text-meta px-5 py-7">' . h(($ap_query !== '') ? lang('No entry matches your search.') : lang('No entries in this round yet.')) . '</td></tr>';
+        $ap_rows = '<tr><td colspan="8" class="pg-text-meta px-5 py-7">' . h(($ap_query !== '') ? lang('No application matches your search.') : lang('No applications in this round yet.')) . '</td></tr>';
     }
 
     $ap_category_tabs = '';
@@ -847,23 +847,23 @@ if ($ap_view === 'entries') {
     $ap_cut_mode = ($ap_settings['cut_mode'] !== '') ? $ap_settings['cut_mode'] : 'cutoff';
     $ap_entries_html = '<section class="pg-card p-5 mb-5" aria-labelledby="aprog_cut_title"><h2 class="pg-title-section mb-0" id="aprog_cut_title">' . h(lang(array('string' => 'Round {var:1}', 'vars' => array($ap_round)))) . '</h2>'
         . '<p class="pg-card-sub mb-5">' . h(($ap_settings['rank_by'] === 'corrected')
-            ? lang(array('string' => 'Ranked by the corrected mean in each category. {var:1} entries are shortlisted.', 'vars' => array($ap_shortlisted)))
-            : lang(array('string' => 'Ranked by the mean in each category. {var:1} entries are shortlisted.', 'vars' => array($ap_shortlisted)))) . '</p>'
+            ? lang(array('string' => 'Ranked by the corrected mean in each category. {var:1} applications are shortlisted.', 'vars' => array($ap_shortlisted)))
+            : lang(array('string' => 'Ranked by the mean in each category. {var:1} applications are shortlisted.', 'vars' => array($ap_shortlisted)))) . '</p>'
         . '<form method="post" action="edit_application_program.php" class="d-flex flex-wrap align-items-end gap-3">' . get_token_field() . '<input type="hidden" name="id" value="' . $ap_id . '"><input type="hidden" name="view" value="entries">' . $ap_place_fields
         . '<div><label class="pg-field-label" for="aprog_cut_mode">' . h(lang('Shortlist by')) . '</label><select class="pg-input" id="aprog_cut_mode" name="cut_mode"><option value="cutoff">' . h(lang('A cut-off score')) . '</option><option value="top"' . (($ap_cut_mode === 'top') ? ' selected' : '') . '>' . h(lang('The top number of each category')) . '</option></select></div>'
         . '<div><label class="pg-field-label" for="aprog_cut_value">' . h(lang('Value')) . '</label><input type="text" inputmode="decimal" maxlength="6" class="pg-input" id="aprog_cut_value" name="cut_value" required value="' . h(($ap_settings['cut_mode'] !== '') ? (string) $ap_settings['cut_value'] : '') . '"></div>'
-        . '<button type="submit" name="submit_cut" value="1" class="pg-button pg-button-quiet" data-confirm-content="' . h(lang('Entries at or above the cut in each category are shortlisted; the others are taken off the shortlist. A tie at the cut is never split.')) . '">' . h(lang('Apply the cut')) . '</button>'
+        . '<button type="submit" name="submit_cut" value="1" class="pg-button pg-button-quiet" data-confirm-content="' . h(lang('Applications at or above the cut in each category are shortlisted; the others are taken off the shortlist. A tie at the cut is never split.')) . '">' . h(lang('Apply the cut')) . '</button>'
         . '</form>'
         . ($ap_stale ? '<p class="pg-field-help mt-3 mb-0">' . h(lang('Scores changed since the cut was applied: apply it again to update the shortlist.')) . '</p>' : '')
         . '</section>'
         . '<div class="d-flex flex-wrap align-items-center gap-3 mb-5">' . $ap_category_tabs . pg_application_list_search_html($ap_id, 'entries', $ap_view_part)
         . ((($ap_drawn['cut_page'] > 0) && ($ap_drawn['cut_page'] !== $ap_drawn['page'])) ? '<a class="pg-button pg-button-quiet pg-button-sm" href="' . h($ap_list_url . pg_application_list_address($ap_view_part, $ap_drawn['cut_page'])) . '">' . h(lang('Go to the cut-off')) . '</a>' : '') . '</div>'
-        . '<section class="pg-card p-0 mb-5 table-responsive" aria-label="' . h(lang('Entries')) . '"><table class="table table-hover align-middle mt-0 mb-0">'
-        . '<thead><tr><th scope="col">' . h(lang('Rank')) . '</th><th scope="col">' . h(lang('Entry')) . '</th><th scope="col">' . h(lang('Reviews sent')) . '</th><th scope="col" class="text-end">' . h(lang('Mean')) . '</th><th scope="col" class="text-end">' . h(lang('Corrected mean')) . '</th><th scope="col" class="text-end">' . h(lang('Spread')) . '</th><th scope="col">' . h(lang('Status')) . '</th><th scope="col"><span class="visually-hidden">' . h(lang('Actions')) . '</span></th></tr></thead>'
+        . '<section class="pg-card p-0 mb-5 table-responsive" aria-label="' . h((lang(array('string' => 'Applications (to a programme)', 'if_known' => true)) ?? lang('Applications'))) . '"><table class="table table-hover align-middle mt-0 mb-0">'
+        . '<thead><tr><th scope="col">' . h(lang('Rank')) . '</th><th scope="col">' . h((lang(array('string' => 'Application (to a programme)', 'if_known' => true)) ?? lang('Application'))) . '</th><th scope="col">' . h(lang('Reviews sent')) . '</th><th scope="col" class="text-end">' . h(lang('Mean')) . '</th><th scope="col" class="text-end">' . h(lang('Corrected mean')) . '</th><th scope="col" class="text-end">' . h(lang('Spread')) . '</th><th scope="col">' . h(lang('Status')) . '</th><th scope="col"><span class="visually-hidden">' . h(lang('Actions')) . '</span></th></tr></thead>'
         . '<tbody>' . $ap_rows . '</tbody></table></section>'
         . pg_application_list_pager_html($ap_list_url, $ap_view_part, $ap_drawn)
         . $ap_note_drawer('aprog_settle', lang('Settle'), lang('The reviewers\' scores lie far apart. Say how it was agreed; the scores stay as sent.'), lang('Settle'), 'submit_settle')
-        . $ap_note_drawer('aprog_let_in', lang('Let it in'), lang('The entry failed an eligibility rule. Say why it may be reviewed anyway.'), lang('Let it in'), 'submit_let_in');
+        . $ap_note_drawer('aprog_let_in', lang('Let it in'), lang('The application failed an eligibility rule. Say why it may be reviewed anyway.'), lang('Let it in'), 'submit_let_in');
 }
 
 // The Decisions tab: the list with a decision a row and the buttons for the
@@ -918,7 +918,7 @@ if ($ap_view === 'decisions') {
 
         $ap_call = (($ap_drow['decision'] === 4) && !isset($ap_called[$ap_eid]))
             ? '<button type="submit" form="aprog_decisions_form" name="submit_call" value="' . $ap_eid . '" class="pg-button pg-button-quiet pg-button-sm"' . (isset($ap_waiting[(string) $ap_drow['category']]) ? '' : ' disabled')
-                . ' data-confirm-content="' . h(lang('The best scored waitlisted entry of this category is accepted. Its e-mail goes when you send the decision e-mails.')) . '">' . h(lang('Call the next')) . '</button>'
+                . ' data-confirm-content="' . h(lang('The best scored waitlisted application of this category is accepted. Its e-mail goes when you send the decision e-mails.')) . '">' . h(lang('Call the next')) . '</button>'
             : '';
         $ap_rows .= '<tr><td><input type="checkbox" class="pg-checkbox" form="aprog_decisions_form" name="entries[]" value="' . $ap_eid . '" aria-label="' . h($ap_ref) . '" data-pg-ap-tick></td>'
             . '<td><a href="edit_submitted_form.php?id=' . $ap_drow['form_id'] . '">' . h($ap_ref) . '</a>'
@@ -933,7 +933,7 @@ if ($ap_view === 'decisions') {
     }
 
     if ($ap_rows === '') {
-        $ap_rows = '<tr><td colspan="7" class="pg-text-meta px-5 py-7">' . h(($ap_query !== '') ? lang('No entry matches your search.') : (($ap_filter === 'shortlist') ? lang('No shortlist yet: apply the cut on the Entries tab, or show the whole round.') : lang('No entries yet.'))) . '</td></tr>';
+        $ap_rows = '<tr><td colspan="7" class="pg-text-meta px-5 py-7">' . h(($ap_query !== '') ? lang('No application matches your search.') : (($ap_filter === 'shortlist') ? lang('No shortlist yet: apply the cut on the Applications tab, or show the whole round.') : lang('No applications yet.'))) . '</td></tr>';
     }
 
     $ap_filter_link = function ($filter, $label) use ($ap_list_url, $ap_filter, $ap_query, $ap_decision_counts) {
@@ -970,7 +970,7 @@ if ($ap_view === 'decisions') {
         . '<section class="pg-card p-5 mb-5" aria-labelledby="aprog_decisions_title"><h2 class="pg-title-section mb-0" id="aprog_decisions_title">' . h(lang('Decisions')) . '</h2>'
         . '<p class="pg-card-sub mb-5">' . h(lang(array('string' => '{var:1} accepted, {var:2} rejected, {var:3} waitlisted, {var:4} declined. {var:5} e-mails wait to be sent.', 'vars' => array(pg_format_number($ap_totals[1], 0), pg_format_number($ap_totals[2], 0), pg_format_number($ap_totals[3], 0), pg_format_number($ap_totals[4], 0), pg_format_number(count($ap_queue), 0))))) . '</p>'
         . '<div class="d-flex flex-wrap align-items-center gap-2">'
-        . '<span class="pg-text-2">' . h(lang('The ticked entries on this page:')) . '</span>'
+        . '<span class="pg-text-2">' . h(lang('The ticked applications on this page:')) . '</span>'
         . '<button type="submit" form="aprog_decisions_form" name="submit_bulk" value="accepted" class="pg-button pg-button-quiet pg-button-sm">' . h(lang('Accept')) . '</button>'
         . '<button type="submit" form="aprog_decisions_form" name="submit_bulk" value="rejected" class="pg-button pg-button-quiet pg-button-sm">' . h(lang('Reject')) . '</button>'
         . '<button type="submit" form="aprog_decisions_form" name="submit_bulk" value="waitlisted" class="pg-button pg-button-quiet pg-button-sm">' . h(lang('Waitlist')) . '</button>'
@@ -981,7 +981,7 @@ if ($ap_view === 'decisions') {
         . '</section>'
         . '<div class="d-flex flex-wrap align-items-center gap-3 mb-5"><span class="pg-seg pg-seg-wrap" role="group" aria-label="' . h(lang('Show')) . '">' . $ap_filter_link('shortlist', lang('Shortlist')) . $ap_filter_link('round', lang(array('string' => 'Round {var:1}', 'vars' => array($ap_round)))) . $ap_filter_link('all', lang('All rounds')) . '</span>' . pg_application_list_search_html($ap_id, 'decisions', $ap_view_part) . '</div>'
         . '<section class="pg-card p-0 mb-5 table-responsive" aria-label="' . h(lang('Decisions')) . '"><table class="table table-hover align-middle mt-0 mb-0">'
-        . '<thead><tr><th scope="col"><input type="checkbox" class="pg-checkbox" aria-label="' . h(lang('Tick all on this page')) . '" title="' . h(lang('Tick all on this page')) . '" data-pg-ap-tick-all></th><th scope="col">' . h(lang('Entry')) . '</th><th scope="col">' . h(lang('Category')) . '</th><th scope="col" class="text-end">' . h(lang('Score')) . '</th><th scope="col">' . h(lang('Decision')) . '</th><th scope="col">' . h(lang('Status')) . '</th><th scope="col"><span class="visually-hidden">' . h(lang('Actions')) . '</span></th></tr></thead>'
+        . '<thead><tr><th scope="col"><input type="checkbox" class="pg-checkbox" aria-label="' . h(lang('Tick all on this page')) . '" title="' . h(lang('Tick all on this page')) . '" data-pg-ap-tick-all></th><th scope="col">' . h((lang(array('string' => 'Application (to a programme)', 'if_known' => true)) ?? lang('Application'))) . '</th><th scope="col">' . h(lang('Category')) . '</th><th scope="col" class="text-end">' . h(lang('Score')) . '</th><th scope="col">' . h(lang('Decision')) . '</th><th scope="col">' . h(lang('Status')) . '</th><th scope="col"><span class="visually-hidden">' . h(lang('Actions')) . '</span></th></tr></thead>'
         . '<tbody>' . $ap_rows . '</tbody></table></section>'
         . pg_application_list_pager_html($ap_list_url, $ap_view_part, $ap_drawn)
         . '<dialog class="drawer drawer-end" id="aprog_send" aria-labelledby="aprog_send_title" style="width:min(560px,100%)">
@@ -990,7 +990,7 @@ if ($ap_view === 'decisions') {
             <div class="drawer-header">
                 <div class="flex-grow-1 min-w-0">
                     <h5 class="drawer-title mb-0" id="aprog_send_title">' . h(lang('Send the decision e-mails')) . '</h5>
-                    <p class="small fg-2 mb-0 mt-1">' . h(lang('Each person gets the text of their decision once; the result then shows on their entry.')) . '</p>
+                    <p class="small fg-2 mb-0 mt-1">' . h(lang('Each person gets the text of their decision once; the result then shows on their application.')) . '</p>
                 </div>
                 <button type="button" class="btn-close ms-auto" data-bs-dismiss="drawer" aria-label="' . h(lang('Close')) . '"></button>
             </div>
@@ -1098,8 +1098,8 @@ if ($ap_view === 'report') {
         $ap_rows .= '</tr>';
     }
 
-    $ap_report_html .= $ap_card('aprog_report_states', lang('Entries by state'), lang('Every round, each category: where its entries stand. An entry moved to the next round is counted there.'),
-        $ap_table(lang('Entries by state'), array(lang('Round'), lang('Category'), lang('Entries'), lang('Not eligible'), lang('Let in'), lang('Reviewed'), lang('Shortlisted'), lang('Accepted'), lang('Rejected'), lang('Waitlisted'), lang('Declined the place')), $ap_rows, lang('No entries yet.')));
+    $ap_report_html .= $ap_card('aprog_report_states', lang('Applications by state'), lang('Every round, each category: where its applications stand. An application moved to the next round is counted there.'),
+        $ap_table(lang('Applications by state'), array(lang('Round'), lang('Category'), (lang(array('string' => 'Applications (to a programme)', 'if_known' => true)) ?? lang('Applications')), lang('Not eligible'), lang('Let in'), lang('Reviewed'), lang('Shortlisted'), lang('Accepted'), lang('Rejected'), lang('Waitlisted'), lang('Declined the place')), $ap_rows, lang('No applications yet.')));
 
     $ap_rounds_links = '';
 
@@ -1123,7 +1123,7 @@ echo pg_page_shell(array(
     'help' => 'forms#submitted-forms',
     // output_header() prints the heading as markup; the name is staff text.
     'heading' => h($ap_program['name']) . ' ' . pg_application_program_status_pill($ap_program, time()),
-    'heading_description' => lang(array('string' => 'Form: {var:1}. Entries: {var:2}.', 'vars' => array($ap_forms[$ap_program['page_id']]['name'], pg_format_number($ap_entries, 0)))),
+    'heading_description' => lang(array('string' => 'Form: {var:1}. Applications: {var:2}.', 'vars' => array($ap_forms[$ap_program['page_id']]['name'], pg_format_number($ap_entries, 0)))),
     'breadcrumb' => array(
         array('label' => lang('Application programmes'), 'url' => $ap_list),
         array('label' => $ap_program['name']),

@@ -20,6 +20,7 @@ if (!defined('PG_TEST_RUNNER')) {
 require_once(__DIR__ . '/helpers/email_sql.php');
 
 require_once(__DIR__ . '/helpers/source_reader.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/privacy_erase_state.php');
 
 // escape() asks the connection class; without a database it falls back to
 // addslashes() once the class exists.
@@ -47,6 +48,8 @@ function privacy_erase_test_scope()
 		'form_ids'         => array(40, 41),
 		'gone_form_ids'    => array(40),
 		'kept_form_ids'    => array(41),
+		'shared_row_ids'   => array(42),
+		'linked_row_ids'   => array(42),
 		'account_ids'      => array(50),
 		'conversation_ids' => array(60),
 		'file_ids'         => array(70),
@@ -117,8 +120,8 @@ function test_privacy_erase_tables_are_pinned()
 			'audit_log' => 'anonymise', 'ws_events_in' => 'delete', 'ws_scheduled_queue' => 'delete', 'ws_flow_runs_open' => 'anonymise', 'ws_flow_runs' => 'anonymise', 'ws_wtable_added' => 'delete', 'ws_wtable_bin_added' => 'delete', 'record_revisions' => 'delete', 'record_imports' => 'delete', 'list_imports' => 'delete', 'files' => 'delete', 'form_data_cells' => 'anonymise',
 			'form_data' => 'delete', 'form_signatures' => 'delete', 'form_old_address' => 'delete', 'form_old_file' => 'delete', 'seo_record' => 'delete',
 			'application_reviews' => 'delete', 'application_entries' => 'delete', 'application_reviewers' => 'anonymise',
-			'kept_forms' => 'anonymise', 'forms' => 'delete',
-			'watchers' => 'delete', 'wishlist_items' => 'delete', 'comment_likes' => 'delete', 'ws_wtable_site_people' => 'delete', 'membership_activations' => 'delete', 'stock_notify' => 'delete', 'customer_rhythm' => 'delete', 'bookings' => 'anonymise',
+			'kept_forms' => 'anonymise', 'shared_rows' => 'anonymise', 'forms' => 'delete',
+			'watchers' => 'delete', 'wishlist_items' => 'delete', 'comment_likes' => 'delete', 'ws_wtable_site_people' => 'delete', 'ws_profiles' => 'delete', 'ws_notes' => 'delete', 'membership_activations' => 'delete', 'stock_notify' => 'delete', 'customer_rhythm' => 'delete', 'bookings' => 'anonymise',
 			'feedback_responses' => 'anonymise',
 			'volunteer_signups' => 'delete', 'volunteer_documents' => 'delete', 'volunteers' => 'delete',
 			'feedback_responses' => 'anonymise', 'waiting_tickets' => 'anonymise',
@@ -211,6 +214,7 @@ function test_privacy_erase_tables_are_pinned()
 			'ws_flow_runs' => array('subject_type' => '', 'subject_id' => 0, 'context' => ''),
 			'form_data_cells' => array('data' => ''),
 			'kept_forms' => array('user_id' => 0, 'contact_id' => 0, 'ip_address' => 0, 'tracking_code' => '', 'affiliate_code' => '', 'http_referer' => '', 'quiz_score' => 0, 'gives_waiting' => null, 'address_name' => ''),
+			'shared_rows' => array('user_id' => 0, 'contact_id' => 0, 'last_modified_user_id' => 0, 'ip_address' => 0, 'tracking_code' => '', 'affiliate_code' => '', 'http_referer' => '', 'gives_waiting' => null),
 			'ws_wtable_cells' => array('cells' => ''),
 			'ws_wtable_bin_cells' => array('cells' => ''),
 			'bookings' => array('name' => '{name}', 'email' => '{token}', 'phone' => '', 'notes' => '', 'manage_token' => '', 'user_id' => 0),
@@ -306,11 +310,14 @@ function test_privacy_erase_find_columns_are_pinned()
 			'application_entries' => array('form_id' => 'form_ids'),
 			'application_reviewers' => array('user_id' => 'user_ids', 'email' => 'emails'),
 			'kept_forms' => array('id' => 'kept_form_ids'),
+			'shared_rows' => array('id' => 'linked_row_ids'),
 			'forms' => array('id' => 'gone_form_ids'),
 			'watchers' => array('user_id' => 'user_ids', 'email_address' => 'emails'),
 			'wishlist_items' => $user,
 			'comment_likes' => $user,
 			'ws_wtable_site_people' => $user,
+			'ws_profiles' => $user,
+			'ws_notes' => $user,
 			'membership_activations' => array('contact_id' => 'contact_ids', 'user_id' => 'user_ids', 'email' => 'emails'),
 			'stock_notify' => array('user_id' => 'user_ids', 'email_address' => 'emails'),
 			'customer_rhythm' => array('customer_key' => 'customer_keys', 'contact_id' => 'contact_ids'),

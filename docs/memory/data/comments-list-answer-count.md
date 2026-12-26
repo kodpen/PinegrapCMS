@@ -5,7 +5,7 @@ module: comment_list_edit, product_questions
 ---
 
 ## How does the Comments list know how many answers a question has?
-- One grouped read of the answers (`answer_of > 0`, kind `answer`) joined to the comments in `pg_comment_list_sql()`; for one comment (quick edit, Delete Selected) the read takes that id alone. The count shows only as the Question badge (answered or not); the list neither sorts nor filters by it.
+- One grouped read of the answers (kind `answer`) joined to the comments in `pg_comment_list_sql()`: for the ids of a batch (`ui/comment-list-paging.md`) or for one comment (quick edit, Delete Selected); without ids, `answer_of > 0`. The count shows only as the Question badge (answered or not); the list neither sorts nor filters by it.
 - Every answer counts, published or not.
 
 ## Why not a subquery for each comment?

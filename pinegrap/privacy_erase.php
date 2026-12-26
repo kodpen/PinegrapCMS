@@ -37,6 +37,8 @@ if (!pg_audit_ready()) {
 // the erasure.
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/privacy_requests.php');
 
+// The erasure itself, and what is left of one to finish.
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/privacy_erase_state.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/privacy_people.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/privacy_gift_recipients.php');
 

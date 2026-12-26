@@ -23,7 +23,7 @@ description: Decisions made, product part 367 (2026-12-25): owner poll 522 on Co
 
 ## How is the work of an employee who leaves found and handed over? (architect, 2026-12-25, #20613)
 - The counts of the question before an account is deleted are links; My Tasks filters by person and offers people who left while they hold open tasks.
-- The question before disabling names the open tasks as the one before deleting does. Both name the flows of other people that name the person, as a count with a link; a flow is still never taken over (`decisions-made-product-297.md`).
+- The question before disabling names the open tasks as the one before deleting does. Both name the flows of other people that name the person, as a count with a link; a flow itself is taken over by a Manager (`decisions-made-product-297.md`).
 - "Hand over the work" on Edit User is a job of its own: open tasks and customer visits ahead, a tick for each kind, to one colleague, through the functions the task and plan forms use, everybody told once. Bookings stay one by one (`decisions-made-product-323.md`).
 
 ## Where does My Account list cancelled orders on a site with its own layout? (architect, 2026-12-25, #20633)

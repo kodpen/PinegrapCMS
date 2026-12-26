@@ -21,6 +21,7 @@ if (!defined('PG_TEST_RUNNER')) {
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/privacy.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/consent_trail.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/iys/client.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/privacy_erase_state.php');
 
 function _consent_staff_row($id, $status, $source, $token = 'A', $contact_id = 5, $at = 0)
 {

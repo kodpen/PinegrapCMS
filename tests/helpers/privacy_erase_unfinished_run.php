@@ -162,7 +162,7 @@ function db_values($sql) { return array(); }
 // --- the product's functions -------------------------------------------------
 
 foreach (array(
-	'privacy.php' => array('pg_privacy_erase_tables', 'pg_privacy_erase_run', 'pg_privacy_erase_labels', 'pg_privacy_erase_audit_entry', '_pg_privacy_erase_apply_privacy_requests'),
+	'privacy.php' => array('pg_privacy_erase_tables', 'pg_privacy_erase_labels', 'pg_privacy_erase_audit_entry', '_pg_privacy_erase_apply_privacy_requests'),
 	'privacy_erase_state.php' => null,
 ) as $file => $names) {
 	$source = str_replace("\r\n", "\n", (string) file_get_contents($root . '/includes/fn/' . $file));

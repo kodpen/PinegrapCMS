@@ -857,6 +857,8 @@ function api_sales_report_schema() {
 // rollup.
 function api_reports_vitals($params) {
 
+	require_once(dirname(__FILE__) . '/visitors.php');
+
 	if (!pg_vitals_ready()) {
 
 		api_fail(503, 'service_unavailable', lang('The database has not been upgraded yet. Run the software update first.'));
@@ -961,6 +963,8 @@ function api_vitals_report_schema() {
 // a window of whole site days, the touched ones, those that came back and
 // those a touch recovered, in all, by channel and by message.
 function api_reports_cart_recovery($params) {
+
+	require_once(dirname(__FILE__) . '/visitors.php');
 
 	if (!function_exists('pg_cart_recovery_ready') || !pg_cart_recovery_ready()) {
 

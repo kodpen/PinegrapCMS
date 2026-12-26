@@ -323,6 +323,7 @@ function api_privacy_requests_list($params) {
 	api_privacy_requests_require_table();
 
 	$now = time();
+	require_once(PG_FUNCTIONS_DIR . '/includes/fn/privacy_erase_state.php');
 	$works = pg_privacy_erase_left_works();
 	$result = api_query(api_privacy_requests_sql($view, $after, $limit, $now));
 	$out = array();

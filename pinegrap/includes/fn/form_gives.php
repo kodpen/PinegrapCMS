@@ -91,6 +91,7 @@ function pg_form_gives_waiting(array $form, array $sender, array $answers, $offe
     $member = ((int) $form['membership'] === 1) && ((int) $form['membership_days'] > 0) && !empty($sender['connect']);
     $folder = !empty($form['private']) ? (int) $form['private_folder_id'] : 0;
     $groups = array_filter(array_map('intval', (array) $sender['contact_groups']));
+    $yes_alone = pg_fs_ask_yes_alone($form['double_opt_in'], $form['contact_group_id'], !empty($answers['opt_in_waits']), !empty($sender['address_over']), true);
     $wait = array_filter(array(
         'member_days'   => $member ? (int) $form['membership_days'] : 0,
         'member_page'   => $member ? (int) $form['membership_start_page_id'] : 0,
@@ -103,6 +104,8 @@ function pg_form_gives_waiting(array $form, array $sender, array $answers, $offe
         'offer_days'    => $offer ? (int) $form['offer_days'] : 0,
         'offer_new'     => ($offer && ($form['offer_eligibility'] === 'new_contacts')) ? 1 : 0,
         'volunteer'     => implode(',', array_map('intval', $programmes)),
+        // Kept when nothing else waits: the link of a yes without a group.
+        'yes_alone'     => $yes_alone ? 1 : 0,
     ));
 
     if (!$wait) {
@@ -115,7 +118,8 @@ function pg_form_gives_waiting(array $form, array $sender, array $answers, $offe
         'someone_else'  => !empty($sender['for_someone_else']) ? 1 : 0,
         'own_contact'   => !empty($sender['own_contact']) ? 1 : 0,
         'opt_in_asked'  => !empty($answers['opt_in_asked']) ? 1 : 0,
-        'opt_in_waits'  => !empty($answers['opt_in_waits']) ? 1 : 0,
+        // Without a group it asks for a link of its own.
+        'opt_in_waits'  => (!empty($answers['opt_in_waits']) && ($yes_alone || (int) $form['contact_group_id'])) ? 1 : 0,
     ));
 }
 
@@ -154,19 +158,38 @@ function pg_form_gives_keep($form_id, $reference_code, array $wait)
 }
 
 /**
- * What waits for a record's payment (pg_form_gives_keep()). The one place that
+ * What forms.gives_waiting holds (pg_form_gives_keep()). The one place that
  * reads it.
+ *
+ * @param int $form_id
+ * @return array waits (empty when nothing waits), not_given (what the giving
+ *               had to leave out: offer_off, the offer's id; folder_left, the
+ *               folder's id)
+ */
+function pg_form_gives_column($form_id)
+{
+    $kept = pg_form_gives_ready()
+        ? json_decode((string) db_value("SELECT gives_waiting FROM forms WHERE id = '" . (int) $form_id . "'"), true)
+        : null;
+    $kept = is_array($kept) ? $kept : array();
+    $marks = array('offer_off' => 1, 'folder_left' => 1);
+    $waits = array_diff_key($kept, $marks);
+
+    return array(
+        'waits'     => array_diff_key($waits, array('at' => 1)) ? $waits : array(),
+        'not_given' => array_intersect_key($kept, $marks),
+    );
+}
+
+/**
+ * What waits for a record's payment.
  *
  * @param int $form_id
  * @return array empty when nothing waits
  */
 function pg_form_gives_kept($form_id)
 {
-    $kept = pg_form_gives_ready()
-        ? json_decode((string) db_value("SELECT gives_waiting FROM forms WHERE id = '" . (int) $form_id . "'"), true)
-        : null;
-
-    return is_array($kept) ? $kept : array();
+    return pg_form_gives_column($form_id)['waits'];
 }
 
 /**
@@ -174,9 +197,12 @@ function pg_form_gives_kept($form_id)
  * account and the contact the record holds; whoever is signed in is not
  * asked. Called by pg_form_payment_mark_paid() alone, for the one call that
  * set the record's paid mark, so it runs once. A record nothing is kept for
- * gives nothing: it gave at its send, or has nothing to give. What is kept is
+ * gives nothing: it gave at its send, or has nothing to give. What only an
+ * account can get stays kept when the form was sent signed out with the
+ * address of one (pg_form_gives_for_account()). The rest of what is kept is
  * emptied last, so a giving that broke off can still be read
- * (pg_form_account_gift_missing()).
+ * (pg_form_account_gift_missing()); an offer switched off or over and a
+ * folder left behind leave a mark for staff (pg_form_account_not_given_line()).
  *
  * @param array $record forms row: id, page_id, reference_code, user_id, contact_id
  * @return int the record's contact, 0 for none
@@ -204,6 +230,15 @@ function pg_form_gives_paid(array $record)
 
     $form = pg_form_gives_paid_form($wait, $record);
 
+    // The account of a typed address gets its part through the payer's link
+    // (includes/fn/form_paid_link.php), not the contact the form made.
+    $for_account = pg_form_gives_for_account($wait, (int) $record['user_id']);
+
+    if ($for_account) {
+        $form['membership'] = 0;
+        $form['private'] = 0;
+    }
+
     // An offer for new contacts is one a contact, however many of its unpaid
     // submissions are paid.
     if (!empty($wait['offer_new']) && ($contact_id > 0) && ((int) db_value(
@@ -213,7 +248,7 @@ function pg_form_gives_paid(array $record)
         $form['offer'] = 0;
     }
 
-    pg_form_give_key_code($form);
+    $not_given = array('offer_off' => ($form['offer'] && (pg_form_give_key_code($form) === '')) ? $form['offer_id'] : 0);
 
     if (($contact_id > 0) || ($user_id > 0)) {
         // Marketing e-mail refused since the send stays refused.
@@ -239,10 +274,39 @@ function pg_form_gives_paid(array $record)
         $form['private'] = 0;
     }
 
-    pg_form_give_private($form, $user_id);
-    pg_form_gives_keep($form_id, $reference_code, array());
+    $not_given['folder_left'] = pg_form_give_private($form, $user_id) ? 0 : $form['private_folder_id'];
+    pg_form_gives_keep($form_id, $reference_code, $for_account + array_filter($not_given));
 
     return $contact_id;
+}
+
+/**
+ * Whether something of what waits lasts a number of days. Pure.
+ *
+ * @param array $wait pg_form_gives_kept()
+ * @return bool
+ */
+function pg_form_gives_has_days(array $wait)
+{
+    return !empty($wait['member_days']) || (!empty($wait['folder']) && !empty($wait['folder_days']));
+}
+
+/**
+ * What stays kept for the account of a typed address after the payment: the
+ * membership and the folder of a form sent signed out. Pure.
+ *
+ * @param array $wait    pg_form_gives_waiting()
+ * @param int   $user_id the record's account, 0 for none
+ * @return array empty when nothing waits for an account
+ */
+function pg_form_gives_for_account(array $wait, $user_id)
+{
+    if (((int) $user_id > 0) || empty($wait['known_address']) || (empty($wait['member_days']) && empty($wait['folder']))) {
+        return array();
+    }
+
+    return array_intersect_key($wait, array('member_days' => 1, 'member_page' => 1, 'folder' => 1, 'folder_days' => 1, 'folder_page' => 1))
+        + array('for_account' => 1);
 }
 
 /**
@@ -401,7 +465,8 @@ function pg_form_give_key_code(array $form)
  *
  * @param array $form    pg_form_gives()'s
  * @param mixed $user_id
- * @return void
+ * @return bool false when the folder is one left behind, so no right was
+ *              written
  */
 function pg_form_give_private(array $form, $user_id)
 {
@@ -409,6 +474,7 @@ function pg_form_give_private(array $form, $user_id)
     $private_folder_id = (int) $form['private_folder_id'];
     $private_days = $form['private_days'];
     $private_start_page_id = (int) $form['private_start_page_id'];
+    $left_behind = false;
 
     // If this form grants private access and there is a user,
     // then give user access to private folder, and set start page, if necessary.
@@ -488,6 +554,8 @@ function pg_form_give_private(array $form, $user_id)
             db("UPDATE user SET user_home = '$private_start_page_id' WHERE user_id = '" . $user_id . "'");
         }
     }
+
+    return !$left_behind;
 }
 
 /**
@@ -794,9 +862,13 @@ function pg_form_contact_part(array $form, array $sender, array $answers)
             pg_lead_became('form', (int) $contact_id, (int) $form_id); // the contact's first form: its first and last touch
         }
 
-        // Mail the confirmation link to the contact's own address.
+        // Mail the confirmation link to the contact's own address. The yes to
+        // marketing e-mail does not hang on the group, so it has its link
+        // without one too.
         if (pg_fs_ask_by_mail($form_contact_group_asks, $contact_opt_in_asked, $contact_opt_in_waits || !pg_fs_global_opt_out($contact_id))) {
             pg_fs_hold_submission($form_id, $contact_id, $form_contact_group_id);
+        } elseif (pg_fs_ask_yes_alone($double_opt_in, $form_contact_group_id, $contact_opt_in_waits, $address_over, pg_fs_global_opt_out($contact_id))) {
+            pg_fs_hold_submission($form_id, $contact_id, 0);
         }
     }
 

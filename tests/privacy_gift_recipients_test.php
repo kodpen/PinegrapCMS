@@ -267,7 +267,7 @@ function test_privacy_gift_a_note_of_the_whole_order()
 // record is written.
 function test_privacy_gift_stands_behind_the_erasures_checks()
 {
-	$source = str_replace("\r\n", "\n", (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/privacy.php'));
+	$source = str_replace("\r\n", "\n", (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/privacy_erase_state.php'));
 	preg_match('/^function pg_privacy_erase\(.*?^\}$/ms', $source, $match);
 	$allowed = strpos($match[0], 'pg_privacy_export_allowed(');
 	$read = strpos($match[0], 'pg_privacy_gifts(');

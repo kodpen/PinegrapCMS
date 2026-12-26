@@ -203,6 +203,14 @@ function test_ws_ai_campaign_recipients_are_counted()
 	pg_assert_same(array(), ws_ai_cn_card_rows($user, array('status' => 'applied') + $waits, $full));
 	pg_assert_same(array(), ws_ai_cn_card_rows($user, array('action' => 'update') + $waits, $full));
 	pg_assert_contains('ws_ai_cn_card_rows(', pg_test_function_source('ws_changes_map'));
+
+	// The fields that would go out as they are written.
+	$named = ws_ai_cn_card_rows($user, $waits, array('body' => 'Hi ^^frist_name^^') + $full);
+	pg_assert_same(array('recipients', 'unfilled_fields'), array_column($named, 'name'));
+	pg_assert_contains('^^frist_name^^', $named[1]['to']);
+	pg_assert_contains('^^first_name^^', $named[1]['to'], 'the field meant');
+	pg_assert_same(array(), ws_ai_cn_unfilled_row(array('body' => 'Hi ^^order_reference_code^^'), array('type' => 'automatic', 'action' => 'order_abandoned', 'subject' => '', 'format' => 'plain_text')), 'judged by its own kind');
+	pg_assert_contains('^^x^^', ws_ai_cn_unfilled_row(array('status' => 'ready'), array('type' => 'manual', 'action' => '', 'subject' => '^^x^^', 'body' => 'Hi', 'format' => 'plain_text'))[0]['to'], 'the stored words of one released');
 }
 
 // A reader without the contacts right learns neither the groups' names,

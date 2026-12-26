@@ -569,6 +569,8 @@ function pg_privacy_request_save(array $request, array $input)
  */
 function pg_privacy_request_held(array $row, $works = null, $word = null)
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/privacy_erase_state.php');
+
     if ((($row['kind'] ?? '') !== 'erasure') || (($row['status'] ?? '') !== 'open') || !in_array((int) $row['id'], pg_privacy_erase_held_requests($works), true)) {
         return $row;
     }
@@ -585,6 +587,8 @@ function pg_privacy_request_held(array $row, $works = null, $word = null)
  */
 function pg_privacy_request_answer_state($work)
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/privacy_erase_state.php');
+
     if ($work->mailed) {
         return lang('The answer has gone and is not sent again.');
     }
@@ -630,6 +634,8 @@ function pg_privacy_request_answer_state($work)
  */
 function pg_privacy_request_send(array $request, $text, array $operator, $refuse = false, array $choice = array(), $unsent = false)
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/privacy_erase_state.php');
+
     $input = pg_privacy_request_input($request, $choice);
     $text = trim((string) $text);
 
@@ -857,6 +863,8 @@ function pg_privacy_request_send(array $request, $text, array $operator, $refuse
  */
 function pg_privacy_request_language(array $request)
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/privacy_erase_state.php');
+
     $work = (($request['kind'] ?? '') === 'erasure') ? pg_privacy_erase_left_of_request((int) ($request['id'] ?? 0)) : null;
 
     if (($work !== null) && ($work->language !== '')) {
@@ -1015,7 +1023,9 @@ function pg_privacy_request_gather_lists($mode, array $raw, $own = 0)
 
             $rows = (int) ($table['rows'] ?? 0) - (($key === 'privacy_requests') ? max(0, (int) $own) : 0);
 
-            if ($rows > 0) {
+            // No law keeps a row another record keeps: "Where the name may still
+            // stand" lists it.
+            if (($rows > 0) && ($key !== 'shared_rows')) {
                 // A submission other people answered stays for them, not
                 // because a law keeps it.
                 $list = ($key === 'kept_forms') ? 'answered' : ((($table['action'] ?? '') === 'delete') ? 'deleted' : 'kept');
@@ -1076,6 +1086,8 @@ function pg_privacy_request_input(array $request, array $choice = array())
  */
 function pg_privacy_request_gather(array $request, array $operator, array $choice = array())
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/privacy_erase_state.php');
+
     $mode = pg_privacy_request_gather_mode((string) $request['kind']);
     $input = pg_privacy_request_input($request, $choice);
 
@@ -1320,6 +1332,7 @@ function pg_privacy_request_answer_stepper(array $steps, $open, array $items)
  */
 function _pg_privacy_request_gather_notes(array $gathered)
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/booking_agenda.php');
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/privacy_kept_threads.php');
 
     $lines = array_values(array_filter(pg_privacy_thread_notes((array) ($gathered['threads'] ?? array())), 'strlen'));
@@ -1518,6 +1531,8 @@ function pg_privacy_request_begun($gathered)
  */
 function pg_privacy_request_answer_pane(array $request, $gathered, $draft = '')
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/privacy_erase_state.php');
+
     if ($request['status'] !== 'open') {
         return ((string) $request['answer'] !== '')
             ? '<h6 class="pg-title-status">' . h(lang('The answer sent')) . '</h6><p class="pg-text-2 text-break" dir="auto">' . nl2br(h((string) $request['answer'])) . '</p>'
@@ -1771,6 +1786,8 @@ function pg_privacy_request_due_pill(array $row, $now)
  */
 function pg_privacy_request_list_cells(array $row, array $labels, $now, $works = array())
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/privacy_erase_state.php');
+
     $begun = pg_privacy_erase_left_answering((int) $row['id'], $works);
     $unanswered = ($begun !== null) && pg_privacy_erase_answer_left($begun);
     $id = (int) $row['id'];
@@ -1977,6 +1994,8 @@ function pg_privacy_request_add_drawer($open, $messages = '')
  */
 function pg_privacy_request_drawer(array $request, array $labels, $now, $tab = 'request', $gathered = null, $draft = null, $messages = '')
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/privacy_erase_state.php');
+
     $draft = (is_array($draft) && ((int) ($draft['id'] ?? 0) === (int) $request['id'])) ? $draft : array('answer' => '', 'reason' => '');
 
     $id = (int) $request['id'];

@@ -1653,6 +1653,7 @@ function pg_auto_campaign_unless_named($body, $format, array $fields, array $nam
 // order_id: Used by the order_abandoned, order_review_request and access_ending actions.
 // due_profile_id: The one profile the campaign is made of, now: the caller has
 // already counted its schedule (pg_access_ending_mails_run()).
+// purpose: 'commercial' or 'transactional' for the profiles of that purpose alone.
 // contact_id: The ID of the contact that generated the action.
 // email_address: You can pass an email address for recipient, instead of the contact above.
 // If you pass both, then the contact email address will be used.
@@ -1695,6 +1696,7 @@ function pg_auto_campaigns_write($properties)
         'calendar_event_recurrence_number' => '',
         'order_id'                         => '',
         'due_profile_id'                   => 0,
+        'purpose'                          => '',
         'contact_id'                       => '',
         'email_address'                    => '',
         'fields'                           => array(),
@@ -1798,6 +1800,8 @@ function pg_auto_campaigns_write($properties)
             AND (email_campaign_profiles.action_item_id = '" . e($action_item_id) . "')
 
             " . (($due_profile_id > 0) ? "AND (email_campaign_profiles.id = '" . $due_profile_id . "')" : '') . "
+
+            " . (($properties['purpose'] !== '') ? "AND (email_campaign_profiles.purpose = '" . e($properties['purpose']) . "')" : '') . "
 
         ORDER BY email_campaign_profiles.name ASC");
     if ($action === 'calendar_event_reserved') {

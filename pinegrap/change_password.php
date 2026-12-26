@@ -234,7 +234,7 @@ $pg_login_as_selector = (string) ($_SESSION['software']['login_as_selector'] ?? 
 $pg_opened_by_form = $pg_set_password_mode && pg_form_account_opened_session($_SESSION);
 
 // keep this browser signed in under the same user id (with a fresh session id)
-pg_session_sign_in($change_user_id, $username);
+pg_session_sign_in($change_user_id, $username, 'goes_on');
 
 if ($pg_opened_by_form) {
     pg_form_account_mark($change_user_id);
