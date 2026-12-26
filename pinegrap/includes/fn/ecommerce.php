@@ -2836,6 +2836,31 @@ function validate_product_for_destination($product_id, $country_code, $state_cod
     return (bool) array_intersect($zones, get_valid_zones_for_destination($country_code, $state_code));
 }
 
+/**
+ * validate_product_for_destination() of the lines a page draws for one
+ * recipient: the products' zones and the address's are read once for all.
+ *
+ * @param array  $product_ids
+ * @param string $country_code
+ * @param string $state_code
+ * @return array product id => bool
+ */
+function pg_products_for_destination($product_ids, $country_code, $state_code)
+{
+    $product_ids = array_unique(array_map('intval', $product_ids));
+
+    return pg_db_keeping(function () use ($product_ids, $country_code, $state_code) {
+        pg_product_shipping_zones_keep($product_ids);
+        $may_go = array();
+
+        foreach ($product_ids as $product_id) {
+            $may_go[$product_id] = validate_product_for_destination($product_id, $country_code, $state_code);
+        }
+
+        return $may_go;
+    });
+}
+
 // The condition that keeps a query to the lines that are in the cart. A line
 // the shopper saved for later (order_items.saved_for_later, cart_action.php)
 // stays on the order but is not listed, totalled, taxed, counted towards an
@@ -6604,10 +6629,41 @@ function pg_order_installment_charge($lines, $discount, $charges, $installment, 
 }
 
 /**
+ * Whether a line's row holds exactly the tax update_order_item_taxes() would
+ * write to it. A column the database does not have yet is no difference; one
+ * that is NULL is. Pure.
+ *
+ * @param array  $row       held_tax_total, held_tax and, where the columns
+ *                          exist, held_tax_rate and held_tax_country, as read
+ * @param int    $tax_total
+ * @param float  $rate
+ * @param string $country   pg_tax_line_country()
+ * @return bool
+ */
+function pg_order_line_tax_held(array $row, $tax_total, $rate, $country)
+{
+    $written = array(
+        'held_tax_total' => (string) (int) $tax_total,
+        'held_tax' => '0',
+        'held_tax_rate' => number_format((float) $rate, 3, '.', ''),
+        'held_tax_country' => (string) $country,
+    );
+
+    foreach (array_intersect_key($written, $row) as $column => $value) {
+        if (($row[$column] === null) || ((string) $row[$column] !== $value)) {
+            return false;
+        }
+    }
+
+    return true;
+}
+
+/**
  * Takes the tax of every line of the session's order and writes it to
- * order_items.tax_total (and tax_rate): a line with a recipient on the
- * recipient's address, a line without one on the billing address. Its named
- * parts are written beside it (pg_order_line_tax_parts_save()).
+ * order_items.tax_total (and tax_rate) where the row holds another: a line
+ * with a recipient on the recipient's address, a line without one on the
+ * billing address. Its named parts are written beside it
+ * (pg_order_line_tax_parts_save()).
  *
  * @param array $ship_to_addresses ship_to_id => [country, state] taken instead of the
  *                                 stored ship_tos address. The express order widget passes
@@ -6684,6 +6740,10 @@ function update_order_item_taxes($ship_to_addresses = array())
         // recipient, and whether it is charged with the order: the taxes are
         // then taken together (pg_order_line_taxes()).
         $lines = array();
+        // What each line's row holds of its tax now.
+        $held = array();
+        $with_rate = pg_schema_has('order_items', 'tax_rate');
+        $with_country = pg_schema_has('order_items', 'tax_country');
         $with_saved = pg_schema_has('order_items', 'saved_for_later');
         $clearcommerce = defined('ECOMMERCE_CREDIT_DEBIT_CARD') && ECOMMERCE_CREDIT_DEBIT_CARD
             && defined('ECOMMERCE_PAYMENT_GATEWAY') && (ECOMMERCE_PAYMENT_GATEWAY == 'ClearCommerce');
@@ -6744,7 +6804,15 @@ function update_order_item_taxes($ship_to_addresses = array())
 
                         order_items.quantity,
 
-                        order_items.recurring_start_date," . ($with_saved ? "
+                        order_items.recurring_start_date,
+
+                        order_items.tax_total AS held_tax_total,
+
+                        order_items.tax AS held_tax," . ($with_rate ? "
+
+                        order_items.tax_rate AS held_tax_rate," : "") . ($with_country ? "
+
+                        order_items.tax_country AS held_tax_country," : "") . ($with_saved ? "
 
                         order_items.saved_for_later," : "") . "
 
@@ -6781,6 +6849,7 @@ function update_order_item_taxes($ship_to_addresses = array())
                 // base is the whole line, not one unit: rounding a unit and then
                 // multiplying gives a different answer above quantity one.
                 $line_quantity = max(1, (int) $order_item['quantity']);
+                $held[(int) $order_item['id']] = $order_item;
                 $lines[(int) $order_item['id']] = array(
                     'amount' => (int) $order_item['price'] * $line_quantity,
                     'country' => ($line_mode === 'exempt') ? '' : $line_country,
@@ -6808,6 +6877,12 @@ function update_order_item_taxes($ship_to_addresses = array())
         $taxes = pg_order_line_taxes($lines, pg_order_money_step($taxed_order_id), pg_order_include_tax($taxed_order_id));
 
         foreach ($lines as $id => $line) {
+            // A page that only shows the cart again works out what the row
+            // holds already: that is not written.
+            if (pg_order_line_tax_held($held[$id], (int) $taxes[$id], $line['rate'], pg_tax_line_country(pg_tax_switched_on(), false, $line['country'], $today))) {
+                continue;
+            }
+
             $query = "UPDATE order_items
 
                      SET tax_total = ?, tax = '0'" . $rate_sql($line['rate']) . $country_sql($line['country']) . "
@@ -17944,6 +18019,14 @@ function pg_products_import_price_read($value, $comma = false)
     $refused = array('cents' => null, 'too_large' => false);
     $too_large = array('cents' => null, 'too_large' => true);
     $value = trim((string) $value);
+
+    // A price a spreadsheet took for a date: Ara.50 was 12.50, and its
+    // letters would be left out below like a currency's.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/sheet_import.php');
+
+    if (pg_sheet_date_cell($value)) {
+        return $refused;
+    }
 
     if ($comma) {
         $value = pg_products_import_comma_cell($value);

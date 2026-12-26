@@ -19,8 +19,9 @@ description: An application reads a record's name in any Workspace answer (tags,
 
 ## And a name that is a field or a choice of its own?
 - Architect (2026-12-25): wherever the name travels the rule is the same. Without the scope an entry is left out of a list and a single field is given empty; the call is not refused.
-- Choice lists: `workspace-flows-choices.md`. A request (`ws_api_claude_request_present()`): `design.page_name` with pages:read; what the `task` block says of the task beside id, number, channel and hand-over with tasks:read.
-- A stored title (an assistant's job) is given by the access of the moment, not of the day it was stored: `workspace-flows-assist-job-read.md`.
+- Choice lists: `workspace-flows-choices.md`. A request (`ws_api_claude_request_present()`): `design.page_name` with pages:read. Its task: `task-run-read-scope.md`.
+- How a flow starts (`start_text` of GET /workspace/flows/{id}): the form or the contact group by the same function as the choices, `ws_change_event_filter_kind()`; without the scope the kind and "A record" (`workspace-flows-api-filters.md`).
+- A stored title (an assistant's job) is given by the access of the moment, not of the day it was stored, over the API and in the panel: `workspace-flows-assist-job-read.md`.
 
 ## What does a search match?
 - The words the answer gives: `ws_timeline()` and `ws_message_readable_rows()` keep a row found by its stored words only if `ws_change_scoped_found()` finds them in the given ones, and read on until the page is full.
@@ -30,6 +31,6 @@ description: An application reads a record's name in any Workspace answer (tags,
 
 ## Tests?
 - `tests/workspace_app_record_names_test.php`: every tag kind, both kinds of decision, the searches, the readers.
-- `tests/workspace_answers_record_names_test.php`: the choices, a request, a job; every word field of the first two and every filter of a start stands in its lists, so a new one fails until it is asked whether it names a record.
+- `tests/workspace_answers_record_names_test.php`: one table of doors (`…_test_doors()`) that all meet the same rows of readers; a new door gets its line there. A new word field or start filter fails until it is asked whether it names a record.
 
 Related: workspace-change-scopes.md, tags-neutral-in-shared-texts.md, workspace-api-overview.md

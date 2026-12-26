@@ -852,6 +852,11 @@ if (!defined('PG_PUSH_CLAIM')) {
 	define('PG_PUSH_CLAIM', 120);
 }
 
+// The tries after which a row is given up.
+if (!defined('PG_PUSH_TRIES')) {
+	define('PG_PUSH_TRIES', 6);
+}
+
 function pg_push_queue_available()
 {
 	static $available = null;
@@ -1128,7 +1133,9 @@ function pg_push_queue_run($budget_seconds = 10)
 
 		foreach ($rows as $row) {
 
-			if (!pg_push_queue_still_relevant($row)) {
+			// A row whose claims alone have used up the tries (the outcome
+			// of the last one was never written) is given up unsent.
+			if (((int) $row['attempts'] >= PG_PUSH_TRIES) || !pg_push_queue_still_relevant($row)) {
 				$stale[] = (int) $row['id'];
 				continue;
 			}
@@ -1167,11 +1174,13 @@ function pg_push_queue_run($budget_seconds = 10)
 
 		// Claimed: a second run that read the same rows moves none of them
 		// and leaves the person to this one. A run that dies here leaves the
-		// rows to the next one after the claim.
-		db("UPDATE push_queue SET send_after = '" . ($now + PG_PUSH_CLAIM) . "'
+		// rows to the next one after the claim. The try is counted here,
+		// before any device is woken, so PG_PUSH_TRIES holds when the outcome
+		// cannot be written.
+		$claimed = db("UPDATE push_queue SET send_after = '" . ($now + PG_PUSH_CLAIM) . "', attempts = attempts + 1
 			WHERE id IN (" . implode(',', $relevant) . ") AND send_after <= '" . $now . "'");
 
-		if (mysqli_affected_rows(db::$con) < 1) {
+		if (!$claimed || (mysqli_affected_rows(db::$con) < 1)) {
 			continue;
 		}
 
@@ -1208,22 +1217,20 @@ function pg_push_queue_run($budget_seconds = 10)
 			// The push service is having a moment. Six tries over about eight
 			// and a half hours, then the row is given up: a banner nobody
 			// could be shown for that long is not news any more. The waits are
-			// 1, 5 and 30 minutes, 2 and 6 hours. MySQL sets the columns from
-			// left to right, so send_after stands before attempts: its CASE
-			// reads the count not raised yet. A service that answered 429 is
-			// not asked again before its Retry-After.
+			// 1, 5 and 30 minutes, 2 and 6 hours, by the count the claim
+			// raised. A service that answered 429 is not asked again before
+			// its Retry-After.
 			db("UPDATE push_queue
 				SET send_after = '" . $now . "' + GREATEST(" . (int) $wait . ", CASE
-						WHEN attempts < 1 THEN 60
-						WHEN attempts < 2 THEN 300
-						WHEN attempts < 3 THEN 1800
-						WHEN attempts < 4 THEN 7200
+						WHEN attempts < 2 THEN 60
+						WHEN attempts < 3 THEN 300
+						WHEN attempts < 4 THEN 1800
+						WHEN attempts < 5 THEN 7200
 						ELSE 21600 END),
-					attempts = attempts + 1,
 					last_error = '" . escape(substr($error, 0, 255)) . "'
 				WHERE id IN (" . implode(',', $relevant) . ")");
 
-			db("DELETE FROM push_queue WHERE attempts >= 6 AND id IN (" . implode(',', $relevant) . ")");
+			db("DELETE FROM push_queue WHERE attempts >= " . PG_PUSH_TRIES . " AND id IN (" . implode(',', $relevant) . ")");
 		}
 	}
 
