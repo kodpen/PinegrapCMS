@@ -574,7 +574,13 @@ function pg_ap_reply_send($comment_id)
         return false;
     }
 
-    $parent = pg_ap_comments_row("SELECT remote_actor, remote_id FROM comments WHERE id = ?", array((string) (int) $comment['parent_id']));
+    $parent = pg_ap_comments_row("SELECT page_id, remote_actor, remote_id FROM comments WHERE id = ?", array((string) (int) $comment['parent_id']));
+
+    // An answer written on another page than the comment, one its record moved
+    // to, leaves the site only when everybody reads that page.
+    if ($parent && ((int) $parent['page_id'] !== (int) $comment['page_id']) && (pg_comment_parent_told($comment, 0) === null)) {
+        return false;
+    }
 
     if (!$parent || ($parent['remote_actor'] === '') || ($parent['remote_id'] === '')) {
         return false;
