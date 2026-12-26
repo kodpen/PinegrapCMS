@@ -6739,19 +6739,22 @@ function pg_order_installment_charge($lines, $discount, $charges, $installment, 
  * that is NULL is. Pure.
  *
  * @param array  $row       held_tax_total, held_tax and, where the columns
- *                          exist, held_tax_rate and held_tax_country, as read
+ *                          exist, held_tax_rate, held_tax_country and
+ *                          held_tax_reason, as read
  * @param int    $tax_total
  * @param float  $rate
  * @param string $country   pg_tax_line_country()
+ * @param string $reason    pg_order_tax_reason()
  * @return bool
  */
-function pg_order_line_tax_held(array $row, $tax_total, $rate, $country)
+function pg_order_line_tax_held(array $row, $tax_total, $rate, $country, $reason = '')
 {
     $written = array(
         'held_tax_total' => (string) (int) $tax_total,
         'held_tax' => '0',
         'held_tax_rate' => number_format((float) $rate, 3, '.', ''),
         'held_tax_country' => (string) $country,
+        'held_tax_reason' => (string) $reason,
     );
 
     foreach (array_intersect_key($written, $row) as $column => $value) {
@@ -6829,12 +6832,15 @@ function update_order_item_taxes($ship_to_addresses = array())
             ? ", tax_country = '" . escape(pg_tax_line_country(pg_tax_switched_on(), false, $country, date('Y-m-d'))) . "'"
             : '';
     };
+    // And why it is charged none (order_items.tax_reason), '' on a taxed line.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_tax_reason.php');
 
     // if order is tax-exempt by the box, clear tax from all order items
     if (($tax_mode === 'exempt') && ($exempt_places === null)) {
         $query = "UPDATE order_items
 
-                 SET tax_total = 0, tax = 0" . $rate_sql(0) . $country_sql('') . "
+                 SET tax_total = 0, tax = 0" . $rate_sql(0) . $country_sql('')
+                    . pg_order_tax_reason_exempt_sql((int) ($_SESSION['ecommerce']['order_id'] ?? 0), $ship_to_addresses, date('Y-m-d')) . "
 
                  WHERE order_id = ?";
         $result = db_q($query, array((string) ($_SESSION['ecommerce']['order_id'] ?? ''))) or output_error(lang('Query failed.'));
@@ -6917,7 +6923,9 @@ function update_order_item_taxes($ship_to_addresses = array())
 
                         order_items.tax_rate AS held_tax_rate," : "") . ($with_country ? "
 
-                        order_items.tax_country AS held_tax_country," : "") . ($with_saved ? "
+                        order_items.tax_country AS held_tax_country," : "") . (pg_order_tax_reason_ready() ? "
+
+                        order_items.tax_reason AS held_tax_reason," : "") . ($with_saved ? "
 
                         order_items.saved_for_later," : "") . "
 
@@ -6966,6 +6974,9 @@ function update_order_item_taxes($ship_to_addresses = array())
                     'alone' => !empty($order_item['saved_for_later'])
                         || !pg_order_line_charged_today($order_item['recurring'], $order_item['recurring_start_date'], $order_item['start'], $today, $clearcommerce),
                 );
+                $lines[(int) $order_item['id']]['reason'] = pg_order_tax_reason($order_item, array('tax_on' => pg_tax_switched_on(), 'rate' => $lines[(int) $order_item['id']]['rate'],
+                    'mode' => $line_mode, 'ship_to_id' => (int) $ship_to['ship_to_id'], 'country' => $line_country, 'site_country' => $site_country,
+                    'zone_rate' => $zone_rate, 'list_country' => $list_country, 'date' => $today));
             }
         }
 
@@ -6984,13 +6995,13 @@ function update_order_item_taxes($ship_to_addresses = array())
         foreach ($lines as $id => $line) {
             // A page that only shows the cart again works out what the row
             // holds already: that is not written.
-            if (pg_order_line_tax_held($held[$id], (int) $taxes[$id], $line['rate'], pg_tax_line_country(pg_tax_switched_on(), false, $line['country'], $today))) {
+            if (pg_order_line_tax_held($held[$id], (int) $taxes[$id], $line['rate'], pg_tax_line_country(pg_tax_switched_on(), false, $line['country'], $today), $line['reason'])) {
                 continue;
             }
 
             $query = "UPDATE order_items
 
-                     SET tax_total = ?, tax = '0'" . $rate_sql($line['rate']) . $country_sql($line['country']) . "
+                     SET tax_total = ?, tax = '0'" . $rate_sql($line['rate']) . $country_sql($line['country']) . pg_order_tax_reason_set_sql($line['reason']) . "
 
                      WHERE id = ?";
             $result = db_q($query, array((string) (int) $taxes[$id], (string) (int) $id)) or output_error(lang('Query failed.'));
