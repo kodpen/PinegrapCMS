@@ -1608,7 +1608,9 @@ function ws_flow_run_now($viewer, $flow, $data = array())
         $token = 'now.' . bin2hex(random_bytes(16));
     }
 
-    $ran = ws_scheduled_execute($anchor['id'], true, array('start_key' => ws_flow_start_key($token), 'by_user' => (int) $viewer['id']));
+    $ran = ws_request_carry(function () use ($anchor, $token, $viewer) {
+        return ws_scheduled_execute($anchor['id'], true, array('start_key' => ws_flow_start_key($token), 'by_user' => (int) $viewer['id']));
+    });
     $run = ws_flow_run_for_token($viewer, $flow_id, $token);
 
     // Not run: another request holds the anchor (the same token's run is

@@ -547,7 +547,9 @@ function ws_handle_action($action, $request)
             // Incoming e-mail's look, on a site without flows, nothing.
             if (!ws_enabled()) {
                 if (pg_flows_enabled() && function_exists('ws_scheduled_run')) {
-                    ws_scheduled_run();
+                    ws_request_carry(function () {
+                        ws_scheduled_run();
+                    });
                 }
 
                 return ws_action_ok();
@@ -569,7 +571,9 @@ function ws_handle_action($action, $request)
 
             // Scheduled actions whose time has come (scheduled.php).
             if (function_exists('ws_scheduled_run')) {
-                ws_scheduled_run();
+                ws_request_carry(function () {
+                    ws_scheduled_run();
+                });
             }
 
             // Task reminders whose time has come, and the tasks that went
@@ -663,7 +667,9 @@ function ws_handle_action($action, $request)
                 return ws_action_error(lang('That scheduled action could not be found.'));
             }
 
-            $ran = ws_scheduled_execute($scheduled['id'], true, array('by_user' => (int) $viewer['id']));
+            $ran = ws_request_carry(function () use ($scheduled, $viewer) {
+                return ws_scheduled_execute($scheduled['id'], true, array('by_user' => (int) $viewer['id']));
+            });
 
             if ($ran === '') {
                 return ws_action_error(lang('It is running already, or it cannot run any more.'));
