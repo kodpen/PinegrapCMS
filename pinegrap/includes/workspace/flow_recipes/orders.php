@@ -45,6 +45,11 @@ function ws_flow_recipes_orders($make)
             $make->mail(lang('Your order is approved'), array(lang('Hello {{customer}},'),
                 lang('We have checked your order {{trigger.order_number}} and are preparing it now.'))),
         )),
+        $make->recipe('win_back', lang('Ask the customer back'), 'bi-person-heart', array('no_order'), array(
+            $make->mail(lang('We miss you'), array(lang('Hello {{trigger.name}},'),
+                lang('It has been a while since your last order. Have a look at what is new with us.')), 'marketing'),
+            $make->tell(lang('{{trigger.name}} was asked back after {{trigger.days_since}} days without an order.')),
+        )),
         // A delay is said of a parcel still on its way: one that came back
         // to the shop is a return, not a late delivery.
         $make->recipe('shipment_delay', lang('Tell the customer about a delay'), 'bi-truck', array('event:shipment.problem'), array(
@@ -87,11 +92,6 @@ function ws_flow_recipes_orders($make)
         // (pg_order_proof_mail_answer()), so this only opens the task.
         $make->recipe('proof_changes', lang('Changes asked for in a proof: open a task'), 'bi-pencil-square', array('event:order.proof.changes_requested'), array(
             $make->task(lang('Correct the proof of {{record_title}}'), 1, 'high'),
-        )),
-        $make->recipe('win_back', lang('Ask the customer back'), 'bi-person-heart', array('no_order'), array(
-            $make->mail(lang('We miss you'), array(lang('Hello {{trigger.name}},'),
-                lang('It has been a while since your last order. Have a look at what is new with us.')), 'marketing'),
-            $make->tell(lang('{{trigger.name}} was asked back after {{trigger.days_since}} days without an order.')),
         )),
     );
 }

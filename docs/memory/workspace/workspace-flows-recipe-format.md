@@ -11,9 +11,9 @@ description: How a ready setup (recipe) of Flows quick setup is written: one fil
 - `$make->recipe(key, title, icon, fits, steps, help, extra)`. `fits`: start keys (`event:order.created`, `schedule`, `no_order`), the first one the person has is taken; or `record`, any start about a record: the dialog then asks for the start.
 - Steps by the parts of `WsFlowRecipeParts` (`flow_recipes.php`): `mail()`, `sms()` (to the record's person), `task()`, `tell()`, `wait()`; any other box is `array('kind' => …, 'config' => …)`, a condition or loop with `steps` of its own.
 - `extra`: `config`, the start box's settings (`$make->daily('09:00')`, `weekly('09:00', 1)`, `monthly('09:00')` for a `schedule` start), and `only_when`, rows of field, op and value; a row with value '' is asked on the first stage, and Next waits for it.
+- Texts in `lang()` with a literal, Turkish by `tools/tr_add.php`.
 - A held step names an earlier one by the id the dialog gives: `step1`, `step2` … in order, held ones after their box (`form_join_list`: `{{node.step1.opt_in}}`). `{{node.read.…}}` is the start's own record.
 - A trigger value that is one of a few carries `values` in `ws_flow_event_outputs()`, so its condition reads in words: a parcel's `kind` (`ws_events_problem_kinds()`), a form's `source`, an application's `decision` (`ws_flow_application_decisions()`).
-- Texts in `lang()` with a literal, Turkish by `tools/tr_add.php`.
 
 ## Which language do its texts take?
 - The author writes `lang()` everywhere and does nothing more. Architect (2026-12-25, #21134): what goes to somebody outside the shop is written in the site's own language (`pg_tr_source_language()`), the rest in the panel language of the person who presses it.
