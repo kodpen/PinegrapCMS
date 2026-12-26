@@ -6626,6 +6626,7 @@
     "Ali Yılmaz": "Ali Yılmaz",
     "Alias": "Takma ad",
     "Alias of Existing Offer Code": "Mevcut Teklif Kodunun Takma Adı",
+    "Alibaba Cloud does not train on what is sent, and stores what the model calls produce; it is processed in the region of the address you give.": "Alibaba Cloud gönderilenlerle model eğitmez, model çağrılarının ürettiği verileri saklar; veriler verdiğiniz adresin bölgesinde işlenir.",
     "Align": "Hizalama",
     "Align Content": "Satır Hizalama",
     "Align Items": "Dikey Hizalama",

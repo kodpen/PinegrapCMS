@@ -459,6 +459,7 @@ function ws_agents_settings_form($agent, $apps, $admin, $form)
         $providers = array();
         $hints = array();
         $own_address = array();
+        $addresses = array();
 
         foreach (ws_model_providers() as $provider_id => $provider) {
             $providers[$provider_id] = ws_model_provider_name($provider_id);
@@ -466,6 +467,7 @@ function ws_agents_settings_form($agent, $apps, $admin, $form)
 
             if ((string) $provider['base'] === '') {
                 $own_address[] = $provider_id;
+                $addresses[] = $providers[$provider_id] . ': ' . $provider['base_example'];
             }
         }
 
@@ -475,7 +477,7 @@ function ws_agents_settings_form($agent, $apps, $admin, $form)
 
         $rows .= $field('provider', lang('Provider'), $select('provider', $providers, $chosen), $terms, $when_kind('model'), $shown);
         $rows .= $field('model', lang('Model'), $input('model', $value('model'), ' maxlength="100"'), implode(' · ', $hints), $when_kind('model'), $shown);
-        $rows .= $field('base', lang('Address'), $input('base', ($kind === 'model') ? $value('door_url') : '', ' type="url" maxlength="500" placeholder="https://your-resource.openai.azure.com/openai/v1"'), lang('Only for Azure OpenAI and a custom address: the chat API\'s address.'),
+        $rows .= $field('base', lang('Address'), $input('base', ($kind === 'model') ? $value('door_url') : '', ' type="url" maxlength="500" placeholder="https://…"'), lang('The chat API\'s address, such as') . ' ' . implode(' · ', $addresses),
             'provider=' . implode('|', $own_address), in_array($chosen, $own_address, true));
         // A provider with a connection shows it instead of a key field; only
         // the others (a custom address) take a key on the form.
