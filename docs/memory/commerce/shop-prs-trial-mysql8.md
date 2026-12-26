@@ -21,3 +21,9 @@ description: A trial of what the shop's last PRs before 2026.11.0 named as not t
 ## "Send again" of an erasure's answer (#21068)?
 - Stood, in a browser, with a mail server that refused first: the data goes, the request stays open as "Answer not sent" with the address, and the site log names the mail without the address. A double press on a slow server, and two operators pressing in the same second, send one mail; the second operator reads "Another erasure is running now".
 - The audit trail has one erase line and one answer line for it; the request then holds "Deleted customer" and a hash.
+
+## A struck price in a yen shop (#21326)?
+- Stood, for a product stored at 6,749.10 with 20% off and one stored at 39.95 with 10% off from three pieces: ¥6,749 struck beside ¥5,399 and ¥40 beside ¥36 on a designed order page, the standard receipt and the receipt mail as written to a file (text and HTML). Total ¥5,961 with tax rounded a line.
+- A designed event page and a designed collection record that name the product print ¥6,749.
+- A counter sale for an account with 20% off strikes ¥6,749 and ¥40 and sells for ¥5,879; its rows and its ERP invoice are the same whole figures.
+- The three design templates' own receipt mail strikes no price: it has no such element.
