@@ -1404,7 +1404,8 @@ function pg_files_public_sql_for($folder_ids)
 
 /**
  * pg_files_public_sql_for() over this site's folder tree, read once per
- * request (pg_folder_access_tree()), without the files team chat messages
+ * request (pg_folder_access_tree()), without the folders of deleted notes
+ * and conversations and without the files chat messages
  * carry: they lie in the public top folder by default, and get_file.php opens
  * them only to the conversation's sides.
  *
@@ -1413,13 +1414,14 @@ function pg_files_public_sql_for($folder_ids)
 function pg_files_public_sql()
 {
     $tree = pg_folder_access_tree();
+    $public = pg_folder_public_ids($tree['rows'], $tree['bin']);
 
-    return pg_files_public_sql_for(pg_folder_public_ids($tree['rows'], $tree['bin']))
+    return pg_files_public_sql_for(array_diff($public, pg_folders_left_ids($public)))
         . pg_files_not_chat_sql('files.id');
 }
 
 /**
- * The condition, starting with " AND ", that leaves out the files a team chat
+ * The condition, starting with " AND ", that leaves out the files a chat
  * message carries; '' before the chat's attachment column exists, where the
  * query would fail.
  *
@@ -1428,12 +1430,11 @@ function pg_files_public_sql()
  */
 function pg_files_not_chat_sql($column)
 {
-    if (!pg_schema_has('chat_messages', 'attachment_file_id') || !pg_schema_has('chat_conversations', 'channel')) {
+    if (!pg_schema_has('chat_messages', 'attachment_file_id')) {
         return '';
     }
 
     return " AND (" . $column . " NOT IN (SELECT m.attachment_file_id FROM chat_messages m
-        INNER JOIN chat_conversations c ON c.id = m.conversation_id AND c.channel = 'backend'
         WHERE m.attachment_file_id > 0))";
 }
 
@@ -3222,7 +3223,8 @@ function pg_file_rename_setting_changes($values, $old, $new)
 
 /**
  * The statements that give a renamed file's new name to the products and
- * product groups showing it, as the cover or as a gallery photo:
+ * product groups showing it, as the cover or as a gallery photo, to the
+ * swatch of an attribute's option and to a product's picture of one:
  * table => array(sql, params). The name is compared byte for byte, since
  * the tables' collation finds "kase.jpg" for "kaşe.jpg". Pure.
  *
@@ -3245,6 +3247,8 @@ function pg_file_rename_catalog_statements($old, $new)
         'product_groups' => 'image_name',
         'products_images_xref' => 'file_name',
         'product_groups_images_xref' => 'file_name',
+        'product_attribute_options' => 'image_name',
+        'products_attributes_xref' => 'image_name',
     );
 
     foreach ($columns as $table => $column) {
@@ -3295,7 +3299,8 @@ function pg_file_rename_follow_settings($old, $new)
     }
 
     foreach (pg_file_rename_catalog_statements($old, $new) as $table => $statement) {
-        if (pg_schema_has($table)) {
+        // The two of the attributes had no picture before the upgrade.
+        if (pg_schema_has($table) && ((strpos($table, 'attribute') === false) || pg_schema_has($table, 'image_name'))) {
             db_q($statement[0], $statement[1]);
         }
     }

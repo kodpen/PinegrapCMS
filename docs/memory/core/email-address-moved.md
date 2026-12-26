@@ -20,9 +20,9 @@ module: email_address_moved
 - Only lines with source `site` are followed (E-mail Preferences, the confirmation link, checkout, the affiliate sign-up). An address staff corrected may have been a stranger's.
 
 ## Which address do later e-mails go to?
-- Bookings: `pg_email_move_bookings()` gives an account's coming bookings made with its old address the new one (E-mail Preferences, the affiliate sign-up, Edit User, the Users list, the `/users` API, a user's address changed in the Workspace). One made with another address, a past one and a guest's stay.
+- Bookings: `pg_email_move_bookings()` gives an account's coming bookings and waiting back-in-stock and waiting list requests made with its old address the new one (E-mail Preferences, affiliate sign-up, Edit User, Users list, `/users` API, Workspace). One made with another address, a past one and a guest's stay.
 - Campaigns not sent yet: `pg_email_move_waiting_mail()` moves the recipient row of a contact (Edit Contact, the Contacts list, the API's customers, the Workspace, the affiliate sign-up, E-mail Preferences and `pg_eap_confirm()`). Others who share the old address keep a row there ([[member-moves-shared-address]]).
-- Subscriptions, membership warnings and back-in-stock notices read the account's or contact's address at the send.
+- Subscriptions and membership warnings read the account's or contact's address at the send.
 
 ## What read clean?
 - Orders, subscriptions, store credit, wish list, comments, courses and private folders are kept by user id.

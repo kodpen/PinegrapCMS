@@ -260,6 +260,28 @@ function pg_record_import_key_ok($field)
 }
 
 /**
+ * The fields by their label as plain text; the name follows where two have
+ * the same label, and stands alone where there is none. Pure.
+ *
+ * @param array $fields id => pg_record_import_fields() row
+ * @return array id => text, not escaped
+ */
+function pg_record_import_key_labels($fields)
+{
+    $labels = array_map(function ($field) {
+        return pg_submitted_form_import_label_text($field['label']);
+    }, $fields);
+    $uses = array_count_values($labels);
+
+    foreach ($labels as $id => $label) {
+        $name = (string) $fields[$id]['name'];
+        $labels[$id] = ($label === '') ? $name : ($label . (($uses[$label] > 1) ? ' (' . $name . ')' : ''));
+    }
+
+    return $labels;
+}
+
+/**
  * What a person may pick to name a record: 'reference_code' first, then the
  * fields that can, as key => label.
  *
@@ -268,15 +290,7 @@ function pg_record_import_key_ok($field)
  */
 function pg_record_import_key_options($page_id)
 {
-    $options = array('reference_code' => lang('Reference Code'));
-
-    foreach (pg_record_import_fields($page_id) as $id => $field) {
-        if (pg_record_import_key_ok($field)) {
-            $options[$id] = pg_submitted_form_field_caption($field);
-        }
-    }
-
-    return $options;
+    return array('reference_code' => lang('Reference Code')) + pg_record_import_key_labels(array_filter(pg_record_import_fields($page_id), 'pg_record_import_key_ok'));
 }
 
 /**
@@ -432,15 +446,16 @@ function pg_record_import_records($ids)
 /**
  * What a cell means for a field that holds $stored. A cell that reads as the
  * export writes the stored answer changes nothing, whatever the answer is;
- * so does an empty one unless $empty is given. Pure but for lang().
+ * so does an empty one unless $empty is given. Pure but for lang() and $code_of.
  *
  * @param string $cell
  * @param array  $field  type, wysiwyg, multiple, kind, options, name, label
  * @param array  $stored the stored values, strings
  * @param bool   $empty  an empty cell empties the field
+ * @param callable|null $code_of pg_submitted_form_import_values()
  * @return array 'state' => 'same' | 'new' | 'refused', 'values' => list, 'reason'
  */
-function pg_record_import_cell($cell, $field, $stored, $empty)
+function pg_record_import_cell($cell, $field, $stored, $empty, $code_of = null)
 {
     $plain = function ($text) {
         return trim(str_replace(array("\r\n", "\r"), "\n", (string) $text));
@@ -448,6 +463,12 @@ function pg_record_import_cell($cell, $field, $stored, $empty)
     $same = array('state' => 'same', 'values' => array(), 'reason' => '');
     $text = $plain(pg_csv_formula_unguard((string) $cell));
     $shown = $plain(implode(', ', $stored));
+
+    // A date of zeros only is an empty cell: it clears the field only where
+    // an empty one does.
+    if (in_array((string) ($field['type'] ?? ''), array('date', 'date and time'), true) && ($text !== $shown) && pg_date_input_zero($text)) {
+        $text = '';
+    }
 
     // The export guards a formula with an apostrophe, but not a text that
     // begins with one itself: such a cell is compared as it stands too.
@@ -459,7 +480,7 @@ function pg_record_import_cell($cell, $field, $stored, $empty)
         return array('state' => 'new', 'values' => array(''), 'reason' => '');
     }
 
-    $read = pg_submitted_form_import_values($text, $field);
+    $read = pg_submitted_form_import_values($text, $field, $code_of);
 
     if ($read['problem'] === '') {
         $values = array_values(array_filter(array_map($plain, $read['values']), 'strlen'));
@@ -568,7 +589,7 @@ function pg_record_import_check($form, $fields, $record, $new, $required)
         // Looked up one by one: the screen's list of choices ends at 500.
         if (in_array($field['kind'], array('reference', 'product', 'page'), true)) {
             foreach (array_filter(array_map('trim', explode(',', implode(',', $values))), 'strlen') as $code) {
-                if (!pg_submitted_form_import_choice_exists($field, $code)) {
+                if (pg_submitted_form_import_choice_code($field, $code) === null) {
                     $liveform->mark_error($id, h(pg_record_import_value_reason($field, $code, 'choice')));
                     break;
                 }
@@ -602,7 +623,10 @@ function pg_record_import_check($form, $fields, $record, $new, $required)
  *
  * $options: 'key' => 'reference_code' or a form_fields.id
  * (pg_record_import_key_options()), 'empty_cells' => an empty cell empties
- * its field, 'add_new' => a line that names no record adds one.
+ * its field, 'add_new' => a line that names no record adds one, 'encoding' =>
+ * the character set picked for the file. The write reads the plan made here,
+ * so its texts are the previewed ones; 'set' of the state says what the file
+ * was read as.
  *
  * A restore file of this module is known by its content: its records are put
  * back exactly as they were, empty answers too, whatever the options say.
@@ -643,12 +667,14 @@ function pg_record_import_preview($user, $page_id, $path, $options)
         'empty_cells' => !empty($options['empty_cells']),
         'key'     => (string) ($options['key'] ?? ''),
         'restore' => pg_record_import_known($page_id, $path),
+        'file'    => (string) @hash_file('sha256', $path),
+        'set'     => pg_csv_read_state(),
         'counts'  => array('change' => 0, 'new' => 0, 'same' => 0, 'left' => 0),
         'fields'  => array(),
         'offset'  => 0,
         'hashes'  => array(),
         'done'    => array('changed' => 0, 'added' => 0, 'skipped' => 0),
-        'headings' => array('unknown' => array(), 'repeated' => array(), 'rows' => array(), 'files' => array(), 'seconds' => array()),
+        'headings' => array('unknown' => array(), 'repeated' => array(), 'rows' => array(), 'double' => array(), 'files' => array(), 'seconds' => array()),
     );
 
     // Counts an entry of the plan and writes it.
@@ -676,6 +702,9 @@ function pg_record_import_preview($user, $page_id, $path, $options)
         (array) db_values("SELECT id FROM form_fields WHERE (page_id = '" . (int) $page_id . "') AND (contact_field = 'email_address')"))));
 
     $kept = @fclose($plan);
+    // The same file's correction that was cut off, '' for none: the preview
+    // asks whether to go on with that one.
+    $state['cut'] = pg_record_import_cut($user, $page_id, $state['file']);
 
     if (($message === '') && (!$kept || !pg_record_import_state_write($token, $state))) {
         $message = lang('The preview could not be kept on the server. Nothing was changed.');
@@ -700,7 +729,7 @@ function pg_record_import_preview($user, $page_id, $path, $options)
  * @param array    $form    pg_record_import_form_refusal()
  * @param string   $path
  * @param array    $options pg_record_import_preview()
- * @param array    $state   its headings are filled in
+ * @param array    $state   its headings and set are filled in
  * @param callable $add     (kind, entry) => whether the plan took it
  * @return string '' or why there is no preview
  */
@@ -716,10 +745,10 @@ function pg_record_import_read_file($form, $path, $options, &$state, $add)
         return lang('Choose what names a record in the file.');
     }
 
-    $handle = pg_csv_open($path, $open_error);
+    $handle = pg_csv_open($path, $open_error, (string) ($options['encoding'] ?? ''), $state['set']);
 
     if (!$handle) {
-        return pg_csv_open_message($open_error);
+        return pg_csv_open_message($open_error, $state['set']);
     }
 
     $separator = pg_csv_read_separator($handle);
@@ -727,21 +756,26 @@ function pg_record_import_read_file($form, $path, $options, &$state, $add)
     $map = pg_submitted_form_import_map($page_id, $columns, pg_coll_field_kinds($page_id));
     $key_column = $by_code ? pg_record_import_code_column($columns) : null;
     $mapped = array();
+    $named_by = array();
 
     foreach ($map['fields'] as $column) {
         $id = (int) $column['id'];
 
         if (!$by_code && ($id === (int) $key_field['id'])) {
             $key_column = $column['key'];
+            $fields[$id]['options'] = $column['options'];
+            $fields[$id]['labels'] = $column['labels'];
+            $named_by = array($id => $column['key']);
         } elseif ($column['type'] === 'file upload') {
             $state['headings']['files'][] = $column['name'];
         } elseif ($column['key'] !== $key_column) {
             $fields[$id]['options'] = $column['options'];
+            $fields[$id]['labels'] = $column['labels'];
             $mapped[$id] = $column['key'];
         }
     }
 
-    foreach (array('unknown', 'repeated', 'rows') as $list) {
+    foreach (array('unknown', 'double', 'repeated', 'rows') as $list) {
         $state['headings'][$list] = $map[$list];
     }
 
@@ -753,13 +787,14 @@ function pg_record_import_read_file($form, $path, $options, &$state, $add)
     if ($key_column === null) {
         fclose($handle);
 
-        return lang(array('string' => 'The file has no column "{var:1}", which names the records.', 'vars' => array($by_code ? 'reference_code' : $key_field['name'])));
+        return lang(array('string' => 'The file has no column "{var:1}", which names the records.', 'vars' => array($by_code ? 'reference_code' : $key_field['name'])))
+            . ($map['double'] ? ' ' . implode(' ', pg_submitted_form_import_notes(array('double' => $map['double']))) : '');
     }
 
     if (!$mapped) {
         fclose($handle);
 
-        return lang('A valid field name could not be found. Please make sure there is at least one valid field name in the first row of the CSV file.');
+        return implode(' ', array_merge(array(lang('The file has no column that can be corrected beside the one that names the records. A heading is the name of a field, or its label as the form shows it.')), pg_submitted_form_import_notes($state['headings'])));
     }
 
     // First pass: how often the file has each key, and where first.
@@ -768,7 +803,7 @@ function pg_record_import_read_file($form, $path, $options, &$state, $add)
     $seen = array();
     $line = $first_line;
 
-    while ($row = pg_submitted_form_import_row($handle, $separator)) {
+    while ($row = pg_submitted_form_import_row($handle, $separator, count($columns))) {
         $key = '=' . pg_record_import_key($row[$key_column] ?? '', $key_field);
         $seen[$key] = isset($seen[$key]) ? array($seen[$key][0], $line) : array($line, 0);
         $line += pg_csv_row_lines($row);
@@ -794,12 +829,12 @@ function pg_record_import_read_file($form, $path, $options, &$state, $add)
     fseek($handle, $start);
     $line = $first_line;
     $taken = array();
-    $context = array('form' => $form, 'fields' => $fields, 'mapped' => $mapped, 'status_key' => $map['status_key'], 'empty' => !empty($options['empty_cells']), 'add_new' => $state['add_new']);
+    $context = array('form' => $form, 'fields' => $fields, 'mapped' => $mapped, 'named_by' => $named_by, 'status_key' => $map['status_key'], 'empty' => !empty($options['empty_cells']), 'add_new' => $state['add_new']);
 
     do {
         $batch = array();
 
-        while ((count($batch) < PG_RECORD_IMPORT_BATCH) && ($row = pg_submitted_form_import_row($handle, $separator))) {
+        while ((count($batch) < PG_RECORD_IMPORT_BATCH) && ($row = pg_submitted_form_import_row($handle, $separator, count($columns)))) {
             $at = $line;
             $line += pg_csv_row_lines($row);
 
@@ -864,7 +899,12 @@ function pg_record_import_read_file($form, $path, $options, &$state, $add)
 /**
  * What one line of the file would do.
  *
+ * A record that is there keeps the value that names it; a new one gets it
+ * with its other answers.
+ *
  * @param array      $context form, fields, mapped (field id => column),
+ *                            named_by (the same of the field that names a
+ *                            record, empty for the reference code),
  *                            status_key, empty, add_new
  * @param array      $item    row, reason ('' unless the line is left out already)
  * @param array|null $record  the record it names, null for none
@@ -898,14 +938,19 @@ function pg_record_import_plan_line($context, $item, $record)
 
     $new = array();
 
-    foreach ($context['mapped'] as $id => $column) {
+    foreach ((($record === null) ? $context['named_by'] : array()) + $context['mapped'] as $id => $column) {
         // A line cut short says nothing about the columns it does not reach.
         if (!isset($item['row'][$column])) {
             continue;
         }
 
         $stored = array_column($record['values'][$id] ?? array(), 0);
-        $cell = pg_record_import_cell($item['row'][$column], $context['fields'][$id], $stored, $context['empty']);
+        $field = $context['fields'][$id];
+        // A code that names nothing goes on as written: the check below
+        // refuses it by name.
+        $cell = pg_record_import_cell($item['row'][$column], $field, $stored, $context['empty'], function ($code) use ($field) {
+            return pg_submitted_form_import_choice_code($field, $code) ?? $code;
+        });
 
         if ($cell['state'] === 'refused') {
             return array('left', array('reason' => $cell['reason']));
@@ -1060,11 +1105,12 @@ function pg_record_import_read_restore($state, $add)
  * @param array  $user
  * @param string $token
  * @param int    $seconds
+ * @param bool   $give_up ends the run where it stands
  * @return array 'ok' => false and 'message', or 'ok' => true, 'done',
  *               'position' and 'total' (records and new lines), 'changed',
  *               'added', 'skipped' and 'restore' (a restore file is kept)
  */
-function pg_record_import_write($user, $token, $seconds = 20)
+function pg_record_import_write($user, $token, $seconds = 20, $give_up = false)
 {
     $fail = function ($message) {
         return array('ok' => false, 'message' => $message);
@@ -1086,7 +1132,10 @@ function pg_record_import_write($user, $token, $seconds = 20)
         $answer = $fail(lang('The preview has expired. Upload the file again.'));
     } elseif (($state['status'] === 'preview') && pg_record_import_outdated($state)) {
         $answer = $fail(pg_record_import_outdated_text());
+    } elseif ($give_up && ($state['status'] !== 'writing')) {
+        $answer = $fail(lang('This import is done or was given up, so there is nothing to continue.'));
     } else {
+        $state['given_up'] = $give_up || !empty($state['given_up']);
         $answer = pg_record_import_write_part($user, $token, $state, microtime(true) + max(1, (int) $seconds));
     }
 
@@ -1094,6 +1143,77 @@ function pg_record_import_write($user, $token, $seconds = 20)
     db("SELECT RELEASE_LOCK('" . e($lock) . "')");
 
     return $answer;
+}
+
+/**
+ * Gives up a correction that was cut off: the lines that are done stay, and
+ * the restore file is made again of them alone.
+ *
+ * @param array  $user
+ * @param string $token
+ * @return array as pg_record_import_write()
+ */
+function pg_record_import_give_up($user, $token)
+{
+    return pg_record_import_write($user, $token, 1, true);
+}
+
+/**
+ * Whether a record holds what a line of the plan gives it.
+ *
+ * @param array $record  a pg_record_import_records() row
+ * @param array $fields
+ * @param array $entry   pg_record_import_change()
+ * @param bool  $restore 'now' holds rows as they were stored
+ * @return bool
+ */
+function pg_record_import_written($record, $fields, $entry, $restore)
+{
+    foreach (array_intersect_key($entry['fields'], $fields) as $field_id => $change) {
+        $stored = $record['values'][$field_id] ?? array();
+
+        if ($restore ? ($stored !== $change['now']) : !pg_record_import_holds($fields[$field_id], array_column($stored, 0), $change['now'])) {
+            return false;
+        }
+    }
+
+    return true;
+}
+
+/**
+ * Whether a line of the plan was cut off in its write: its record is there,
+ * or holds what the line gives it.
+ *
+ * @param array $state
+ * @param array $fields
+ * @param array $entry
+ * @return bool
+ */
+function pg_record_import_begun($state, $fields, $entry)
+{
+    if ($entry['kind'] === 'new') {
+        return (($state['adding'] ?? '') !== '') && (bool) db_value("SELECT id FROM forms WHERE reference_code = '" . e($state['adding']) . "'");
+    }
+
+    $record = ($entry['kind'] === 'change') ? (pg_record_import_records(array($entry['id']))[$entry['id']] ?? null) : null;
+
+    return $record && pg_record_import_written($record, $fields, $entry, $state['restore'] !== '');
+}
+
+/**
+ * The values that name a record now, for the lines the preview found new:
+ * another correction may have added them since.
+ *
+ * @param array $state
+ * @param array $fields
+ * @return array as pg_record_import_index(); none for the reference code,
+ *               which a new record never takes from the file
+ */
+function pg_record_import_added_keys($state, $fields)
+{
+    $field = $fields[(int) $state['key']] ?? null;
+
+    return $field ? (pg_record_import_index($state['page_id'], $field) ?: array()) : array();
 }
 
 /**
@@ -1142,8 +1262,9 @@ function pg_record_import_write_part($user, $token, $state, $until)
 
         foreach ($fields as $id => $field) {
             if (in_array($field['type'], array('pick list', 'radio button', 'check box'), true)) {
-                $map = pg_submitted_form_import_map($state['page_id'], array($field['name']), array());
+                $map = pg_submitted_form_import_map($state['page_id'], array($field['name']), array(), false);
                 $fields[$id]['options'] = $map['fields'][0]['options'] ?? array();
+                $fields[$id]['labels'] = $map['fields'][0]['labels'] ?? array();
             }
         }
 
@@ -1152,6 +1273,13 @@ function pg_record_import_write_part($user, $token, $state, $until)
 
         while ((microtime(true) < $until) && (pg_record_import_erased_at() === $erased) && (($text = fgets($plan)) !== false)) {
             $entry = json_decode($text, true);
+
+            // Given up, only a line that was cut off in its write is finished.
+            if ($state['given_up'] && !pg_record_import_begun($state, $fields, $entry)) {
+                break;
+            }
+
+            $before = $state['offset'];
             $state['offset'] = ftell($plan);
             $reason = null;
 
@@ -1159,15 +1287,30 @@ function pg_record_import_write_part($user, $token, $state, $until)
                 $reason = pg_record_import_write_record($user, $form, $fields, $entry, $state['restore'] !== '');
                 $state['done'][($reason === '') ? 'changed' : 'skipped']++;
             } elseif (($entry['kind'] === 'new') && $state['add_new']) {
-                // Kept before the record is made: a request cut in between
-                // never adds the line a second time.
-                if (!pg_record_import_state_write($token, $state)) {
-                    return $failed;
+                // The code is kept before the record is made: a request cut
+                // in between finds it and never adds the line a second time.
+                if (($state['adding'] ?? '') === '') {
+                    $state['adding'] = (string) generate_form_reference_code();
+
+                    if (!pg_record_import_state_write($token, array('offset' => $before) + $state)) {
+                        return $failed;
+                    }
+
+                    $on_file = $on_file ?? pg_record_import_added_keys($state, $fields);
+                    $found = isset($on_file['=' . pg_record_import_key($entry['key'], $fields[(int) $state['key']] ?? null)]);
+                } else {
+                    $found = false;
                 }
 
-                $reason = !empty($entry['erased'])
-                    ? lang('Records were erased on this site since the preview was made, so this line was not added. Import it again.')
-                    : pg_record_import_write_new($user, $form, $fields, $entry);
+                if (!empty($entry['erased'])) {
+                    $reason = lang('Records were erased on this site since the preview was made, so this line was not added. Import it again.');
+                } elseif ($found) {
+                    $reason = lang('A record with this value was added after the preview was made.');
+                } else {
+                    $reason = pg_record_import_write_new($user, $form, $fields, $entry, $state['adding']);
+                }
+
+                $state['adding'] = '';
                 $state['done'][($reason === '') ? 'added' : 'skipped']++;
             }
 
@@ -1188,7 +1331,7 @@ function pg_record_import_write_part($user, $token, $state, $until)
             }
         }
 
-        $ended = ($state['offset'] >= (int) @filesize(pg_record_import_path($token, 'plan')));
+        $ended = $state['given_up'] || ($state['offset'] >= (int) @filesize(pg_record_import_path($token, 'plan')));
         fclose($plan);
         fclose($skipped);
 
@@ -1197,7 +1340,7 @@ function pg_record_import_write_part($user, $token, $state, $until)
 
             // A record that was skipped was not changed by this run, so its
             // restore file does not hold it: it would undo somebody else's change.
-            if ($state['done']['skipped'] > 0 && $state['hashes']) {
+            if ((($state['done']['skipped'] > 0) || $state['given_up']) && $state['hashes']) {
                 $hash = pg_record_import_restore_make($token, $state);
 
                 if ($hash !== '') {
@@ -1289,21 +1432,10 @@ function pg_record_import_write_locked($user, $form, $fields, $entry, $restore)
         return lang('Access denied.');
     }
 
-    $changed = ($record['hash'] !== $entry['hash']);
-
     // A request cut right after it saved the record left it with the new
     // values: it is saved again, which finishes it, and is not somebody
     // else's change.
-    foreach ($changed ? array_intersect_key($entry['fields'], $fields) : array() as $field_id => $change) {
-        $stored = $record['values'][$field_id] ?? array();
-        $changed = $restore
-            ? ($stored !== $change['now'])
-            : !pg_record_import_holds($fields[$field_id], array_column($stored, 0), $change['now']);
-
-        if ($changed) {
-            break;
-        }
-    }
+    $changed = ($record['hash'] !== $entry['hash']) && !pg_record_import_written($record, $fields, $entry, $restore);
 
     if ($changed || array_diff_key($entry['fields'], $fields)) {
         return lang('The record was changed on the site after the preview, so it was left as it is.');
@@ -1381,9 +1513,10 @@ function pg_record_import_write_locked($user, $form, $fields, $entry, $restore)
  * @param array $form
  * @param array $fields
  * @param array $entry  values, complete
+ * @param string $code  the reference code the run has kept for it
  * @return string '' when added, else why not
  */
-function pg_record_import_write_new($user, $form, $fields, $entry)
+function pg_record_import_write_new($user, $form, $fields, $entry, $code)
 {
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/submitted_form_writes.php');
 
@@ -1401,7 +1534,7 @@ function pg_record_import_write_new($user, $form, $fields, $entry)
         return $refusal;
     }
 
-    $created = pg_submitted_form_create($liveform, pg_submitted_form_fields($form['page_id']), $form['page_id'], !empty($entry['complete']), (int) $user['id'], true, $form['pretty'], array(), false);
+    $created = pg_submitted_form_create($liveform, pg_submitted_form_fields($form['page_id']), $form['page_id'], !empty($entry['complete']), (int) $user['id'], true, $form['pretty'], array(), false, null, $code);
 
     if (!$created) {
         return lang('The change could not be saved.');
@@ -1495,7 +1628,7 @@ function pg_record_import_restore_make($token, $state)
     while ($written && $more) {
         $batch = array();
 
-        while ((count($batch) < PG_RECORD_IMPORT_BATCH) && ($more = (($text = fgets($plan)) !== false))) {
+        while ((count($batch) < PG_RECORD_IMPORT_BATCH) && ($more = ((empty($state['given_up']) || (ftell($plan) < $state['offset'])) && (($text = fgets($plan)) !== false)))) {
             $entry = json_decode($text, true);
 
             if (($entry['kind'] === 'change') && !isset($skipped[$entry['id']])) {
@@ -1745,6 +1878,25 @@ function pg_record_import_unfinished($user)
     }
 
     return $list;
+}
+
+/**
+ * A person's unfinished correction of a form with this very file.
+ *
+ * @param array  $user
+ * @param int    $page_id
+ * @param string $hash    the file's SHA-256
+ * @return string its token, '' for none
+ */
+function pg_record_import_cut($user, $page_id, $hash)
+{
+    foreach (pg_record_import_unfinished($user) as $run) {
+        if (($run['page_id'] === (int) $page_id) && ($hash !== '') && ((pg_record_import_state_read($run['token'])['file'] ?? '') === $hash)) {
+            return $run['token'];
+        }
+    }
+
+    return '';
 }
 
 /**

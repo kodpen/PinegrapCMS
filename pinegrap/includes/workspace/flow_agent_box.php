@@ -425,7 +425,7 @@ function ws_step_agent_ask($step, $owner, $action, $routed)
     // Cut once the typed mentions are tags, as ws_message_send() keeps them.
     $body = ws_step_agent_fit(ws_mentions_typed_channel(ws_tokens_normalise(
         ws_step_agent_message($agent['handle'], (string) $action['prompt'], PHP_INT_MAX)), $channel), WS_MESSAGE_MAX);
-    $sent = ws_message_send($owner, $channel, $body, array('app_id' => 0));
+    $sent = ws_message_send($owner, $channel, $body, array('app_id' => 0, 'unattended' => true));
 
     if (!$sent['ok']) {
         $fail(lang(array('string' => 'Could not write in #{var:1}: {var:2}', 'vars' => array($channel['name'], $sent['error']))));
@@ -631,7 +631,7 @@ function ws_flow_box_tiers()
     $tiers = array();
 
     foreach (array('manual', 'end', 'condition', 'split', 'delay', 'for_each', 'for_each_end', 'constants', 'value',
-        'post', 'notify', 'report', 'checkin', 'web_check', 'row_get', 'rows_get', 'record_get', 'list_records', 'ai', 'agent', 'assist') as $kind) {
+        'post', 'notify', 'report', 'checkin', 'web_check', 'row_get', 'rows_get', 'record_get', 'records_find', 'list_records', 'ai', 'agent', 'assist') as $kind) {
         $tiers[$kind] = WS_TIER_READ;
     }
 

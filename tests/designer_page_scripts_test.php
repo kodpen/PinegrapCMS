@@ -133,7 +133,8 @@ function test_page_scripts_preview_table_mirrors_the_server()
 		. (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/listen.php')
 		. (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/site_push_block.php')
 		. (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/place_list.php')
-		. (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/course_blocks.php');
+		. (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/course_blocks.php')
+		. (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/turning_object.php');
 	foreach ($rows as $file) {
 		pg_assert_true(is_file(PG_FUNCTIONS_DIR . '/' . $file), $file . ' exists');
 		pg_assert_true(strpos($server, "'/" . $file) !== false || strpos($server, "'" . $file . "'") !== false, $file . ' is added by the server');

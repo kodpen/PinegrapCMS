@@ -423,6 +423,20 @@ function mp_label_create_locked($account, $map_id, $boxes, $user_id, $wait) {
 
 	}
 
+	require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_proof_ship.php');
+
+	$proof_lines = pg_order_proof_ship_lines($order_id, (int)$ship_to['id']);
+
+	$proof_refusal = pg_order_proof_ship_refusal($proof_lines);
+
+	if ($proof_refusal !== '') {
+
+		$out['error'] = $proof_refusal;
+
+		return $out;
+
+	}
+
 	if (!mp_label_carrier_ok($provider, $ship_to['shipping_method_code'])) {
 
 		$out['error'] = lang(array(

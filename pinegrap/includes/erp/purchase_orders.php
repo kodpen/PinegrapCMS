@@ -704,7 +704,7 @@ function erp_purchase_order_file_name($order)
  */
 function erp_purchase_order_mail_defaults($order)
 {
-    $to = trim((string) ($order['invoice_email'] ?? ''));
+    $to = erp_mail_paper_recipient($order['account_email'] ?? '', $order['invoice_email'] ?? '');
 
     return erp_outsider_lang(erp_account_language($order['account_id'] ?? 0), function () use ($order, $to) {
         $expected = ((string) $order['expected_date'] > '0000-00-00')
@@ -712,7 +712,7 @@ function erp_purchase_order_mail_defaults($order)
             : '';
 
         return array(
-            'to' => ($to !== '') ? $to : trim((string) ($order['account_email'] ?? '')),
+            'to' => $to,
             'subject' => ORGANIZATION_NAME . ' - ' . lang('Purchase order') . ' ' . (string) $order['full_number'],
             'message' => trim(lang('Please find our purchase order attached and confirm it by replying to this e-mail.') . ' ' . $expected),
         );
@@ -1049,12 +1049,11 @@ function erp_purchase_order_rows_for_products($product_ids, array $quantities = 
         return array();
     }
 
-    $minimums = (function_exists('erp_stock_minimums_ready') && erp_stock_minimums_ready())
-        ? "COALESCE((SELECT m.min_quantity FROM erp_stock_minimums m WHERE m.product_id = p.id), 0)"
-        : "0";
+    $minimums = function_exists('erp_stock_minimums_ready') && erp_stock_minimums_ready();
 
     $found = array();
-    foreach ((array) db_items("SELECT p.*, " . $minimums . " AS min_quantity FROM products p WHERE p.id IN (" . implode(', ', $ids) . ")") as $row) {
+    foreach ((array) db_items("SELECT p.*, " . ($minimums ? erp_stock_minimum_columns_sql() : '0 AS min_quantity')
+        . " FROM products p" . ($minimums ? " LEFT JOIN erp_stock_minimums m ON m.product_id = p.id" : '') . " WHERE p.id IN (" . implode(', ', $ids) . ")") as $row) {
         $found[(int) $row['id']] = $row;
     }
 
@@ -1071,7 +1070,7 @@ function erp_purchase_order_rows_for_products($product_ids, array $quantities = 
             'product_id' => $id,
             'product_name' => (string) $product['name'],
             'description' => (string) $product['name'],
-            'quantity' => erp_purchase_order_product_quantity($quantities, $id, (int) $found[$id]['min_quantity'], $current),
+            'quantity' => erp_purchase_order_product_quantity($quantities, $id, $minimums ? erp_stock_order_need($found[$id]) : 0, $current),
             'unit_code' => 'C62',
             'unit_price' => $in_base ? (is_array($product['cost']) ? (int) $product['cost']['last'] : 0) : '',
             'tax_rate' => (float) $product['tax_rate'],

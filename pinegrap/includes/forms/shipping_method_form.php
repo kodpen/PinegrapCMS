@@ -20,6 +20,8 @@ if (!defined('PG_FUNCTIONS_DIR')) {
     exit;
 }
 
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/shipping_method_rename.php');
+
 // The largest amount in minor units the rate and subtotal columns hold
 // (INT UNSIGNED); the list's quick edit refuses above it too.
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/sub_fold.php');
@@ -298,6 +300,48 @@ function pg_shipping_method_zone_warning($zone_options)
         . '<span>' . h(pg_shipping_method_no_zone_text()) . '</span>'
         . ($site_has_zones ? '' : '<a href="add_zone.php">' . h(lang('Create a zone')) . '</a>')
         . '</div>';
+}
+
+/**
+ * The line under Display Name of a method orders already use. The live
+ * region is always drawn and its words are shown while the name differs
+ * from the stored one. Without scripts the form says so to the save, which
+ * leaves the same words on the list (pg_shipping_method_rename_unsaid()).
+ *
+ * @return string
+ */
+function pg_shipping_method_rename_note()
+{
+    return '<div id="name_note" class="form-text" role="status" aria-live="polite"><div id="name_note_text" hidden>'
+        . h(pg_shipping_method_rename_text())
+        . ' <a href="add_shipping_method.php">' . h(lang('Create Shipping Method')) . '</a></div></div>
+                                            <noscript><input type="hidden" name="rename_unsaid" value="1"></noscript>
+                                            <script>
+                                                // The line follows the field: shown while the name is not the stored one.
+                                                (function () {
+                                                    var name = document.getElementById(\'name\');
+                                                    var follow = function () {
+                                                        document.getElementById(\'name_note_text\').hidden = (name.value === name.defaultValue);
+                                                    };
+                                                    name.addEventListener(\'input\', follow);
+                                                    // A browser may put a typed name back when the page is opened again.
+                                                    window.addEventListener(\'pageshow\', follow);
+                                                })();
+                                            </script>';
+}
+
+/**
+ * Whether a save gave a method another name on a screen that could not say
+ * what that does (a browser without scripts).
+ *
+ * @param array  $post
+ * @param string $stored the name before the save
+ * @param string $saved  the name saved
+ * @return bool
+ */
+function pg_shipping_method_rename_unsaid($post, $stored, $saved)
+{
+    return (($post['rename_unsaid'] ?? '') === '1') && ((string) $stored !== (string) $saved);
 }
 
 /**
@@ -1159,7 +1203,8 @@ function pg_shipping_method_form_cards($values, $zone_options)
                                     <div class="row">
                                         <div class="col-12 my-3">
                                             <label for="name" class="form-label">' . lang('Display Name') . '</label>
-                                            <input value="' . $value('name') . '" type="text" name="name" placeholder="' . lang('Shipping Method Name') . '" id="name" maxlength="50" class="form-control" required />
+                                            <input value="' . $value('name') . '" type="text" name="name" placeholder="' . lang('Shipping Method Name') . '" id="name" maxlength="50" class="form-control" required' . (!empty($values['has_orders']) ? ' aria-describedby="name_note"' : '') . ' />
+                                            ' . (!empty($values['has_orders']) ? pg_shipping_method_rename_note() : '') . '
                                         </div>
                                         <div class="col-12 my-3">
                                             <label for="description" class="form-label">' . lang('Display Message') . '</label>

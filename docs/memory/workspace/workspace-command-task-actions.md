@@ -18,5 +18,8 @@ description: /assign (/ata), /done (/bitti, /tamam) and /postpone (/ertele) in a
 - `ws_command_postpone_due()`: the first day in the line; "+2d" from the old due date (from today without one, see `workspace-task-zero-dates.md`), any other day word from today, and "next week", "gelecek hafta", "önümüzdeki hafta" as seven days on, as /task reads them (refused with "Say when" before #13590).
 - The start moves with the due date (`ws_task_move_dates()`); a time after the day is not read.
 
+## What when somebody on the task is away?
+- /assign and /postpone answer with the refusal of `task-handover-away.md`; there is no "anyway" in a command.
+
 ## Tests?
 - `tests/workspace_command_task_actions_test.php`.

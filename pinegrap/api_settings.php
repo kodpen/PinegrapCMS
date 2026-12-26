@@ -36,12 +36,14 @@ require_once(dirname(__FILE__) . '/includes/api/app_templates.php');
 require_once(dirname(__FILE__) . '/includes/api/app_new_view.php');
 require_once(dirname(__FILE__) . '/includes/api/app_permissions_view.php');
 require_once(dirname(__FILE__) . '/includes/api/app_guides.php');
+require_once(dirname(__FILE__) . '/includes/api/app_agent_setup.php');
 require_once(dirname(__FILE__) . '/includes/api/app_drawer_view.php');
 require_once(dirname(__FILE__) . '/includes/api/app_window.php');
 require_once(dirname(__FILE__) . '/includes/api/app_agent_view.php');
 require_once(dirname(__FILE__) . '/includes/api/app_mail_send_view.php');
 require_once(dirname(__FILE__) . '/includes/api/scopes.php');
 require_once(dirname(__FILE__) . '/includes/api/schema.php');
+require_once(dirname(__FILE__) . '/includes/api/outbound/http.php');
 require_once(dirname(__FILE__) . '/includes/api/outbound/webhooks.php');
 require_once(dirname(__FILE__) . '/includes/api/resources/webhooks.php');
 require_once(dirname(__FILE__) . '/includes/fn/automation_contract.php');
@@ -639,6 +641,8 @@ if ($_POST) {
 					'secret'  => $rotated['secret'],
 					'kind'    => 'server',
 					'token'   => api_app_token($rotated['key'], $rotated['secret']),
+					// An agent's new secret comes with the agent's set-up.
+					'start'   => (api_app_agent_ready($user) && ws_agent_app_setup_agent($app_id)) ? 'agent' : '',
 					'rotated' => true
 				);
 
@@ -1278,12 +1282,13 @@ if (is_array($hooks) && !empty($hooks)) {
 	// and the reason the subscription went to 'failing'. The last error
 	// carried on the newest row with an attempt on it is what actually tells
 	// the operator what is wrong; a held row has never been tried and carries
-	// none, so it must not stand in for it.
+	// none, so it must not stand in for it; nor must a row on its first
+	// attempt right now, which has counted it and has no error yet.
 	$queue = db_items("SELECT webhook_id,
 			SUM(CASE WHEN next_attempt_at > 0 OR attempts = 0 THEN 1 ELSE 0 END) AS waiting,
 			SUM(CASE WHEN next_attempt_at = 0 AND attempts > 0 THEN 1 ELSE 0 END) AS given_up,
 			SUM(CASE WHEN attempts = 0 AND next_attempt_at = 0 THEN 1 ELSE 0 END) AS held,
-			MAX(CASE WHEN attempts > 0 THEN id END) AS newest
+			MAX(CASE WHEN attempts > 0 AND last_error <> '' THEN id END) AS newest
 		FROM api_webhook_queue
 		GROUP BY webhook_id");
 
@@ -1321,8 +1326,9 @@ if (is_array($hooks) && !empty($hooks)) {
 
 					if (!isset($queue_state[$key])) { continue; }
 
+					// Kept as curl or the receiver's status said it.
 					$queue_state[$key]['error'] = ($row['last_error'] !== '')
-						? $row['last_error']
+						? lang(array('string' => 'Last try: {var:1}', 'vars' => api_http_failure_text(array('error' => $row['last_error']), true)))
 						: (((int)$row['last_status_code'] > 0) ? 'HTTP ' . (int)$row['last_status_code'] : '');
 
 				}
@@ -1614,7 +1620,8 @@ $guides = api_app_guides(array(
 	'mcp'         => $mcp_addresses['mcp'][1],
 	'mcp_compact' => $mcp_compact[1],
 	'claude_link' => pg_oauth_claude_connect_link($mcp_addresses['mcp'][1], defined('ORGANIZATION_NAME') ? (string)ORGANIZATION_NAME : ''),
-	'start_text'  => function_exists('ws_agent_start_text') ? ws_agent_start_text($api_base_url) : ''
+	'start_texts' => function_exists('ws_agent_start_text')
+		? array('computer' => ws_agent_start_text($api_base_url, 'computer'), 'cloud' => ws_agent_start_text($api_base_url, 'cloud')) : array()
 ));
 
 // New application's "Automation platform" starting point: the rows it ticks
@@ -3254,6 +3261,7 @@ echo '
 				status.classList.remove("visually-hidden");
 				status.classList.add("api-copy-refused");
 				status.textContent = status.getAttribute("data-refused");
+				status.scrollIntoView({ block: "center" });
 			}
 		};
 		if (navigator.clipboard && window.isSecureContext) {

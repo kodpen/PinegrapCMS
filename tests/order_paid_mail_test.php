@@ -155,3 +155,42 @@ function test_order_paid_mail_is_silent_for_a_sale_paid_at_the_till()
 	pg_assert_true(strpos($send, 'pg_order_is_counter_sale($order)') < $silent, 'only a counter sale');
 	pg_assert_true($silent < strpos($send, 'pg_order_paid_mail_amount('), 'before the amount is worked out');
 }
+
+// The receipt of an order that waits for its payment keeps the member number
+// back; the mail that says the payment came is where the buyer reads it.
+function test_order_paid_mail_body_names_the_membership_the_payment_opened()
+{
+	if (!defined('MEMBER_ID_LABEL')) {
+		define('MEMBER_ID_LABEL', 'Member ID');
+	}
+
+	$data = array('customer' => 'Ada', 'order_number' => '1004', 'amount' => '€222.00', 'order_url' => '', 'from_name' => 'Shop');
+	$member = array('name' => 'Desk <b>', 'note' => array('number' => 'M<1', 'where' => 'page', 'url' => 'https://shop.test/m?a=1&b=2'));
+	$body = pg_order_paid_mail_body(array('memberships' => array($member)) + $data);
+
+	pg_assert_contains('Desk &lt;b&gt;', $body);
+	pg_assert_contains(h(MEMBER_ID_LABEL) . ': <strong>M&lt;1</strong>', $body);
+	pg_assert_contains('<a href="https://shop.test/m?a=1&amp;b=2">' . h(lang('Open your membership')) . '</a>', $body);
+
+	pg_assert_true(strpos(pg_order_paid_mail_body($data), h(MEMBER_ID_LABEL)) === false, 'an order that sold none says nothing of it');
+}
+
+function test_order_paid_mail_memberships_are_read_as_the_buyers_copy()
+{
+	$source = pg_test_function_source('pg_order_paid_mail_memberships');
+	$asked = strpos($source, "pg_order_receipt_audience('customer')");
+	$back = strpos($source, 'pg_order_receipt_audience($audience)');
+
+	pg_assert_true(($asked !== false) && ($asked < strpos($source, 'pg_order_receipt_notes(')) && (strpos($source, 'finally') < $back), 'the reader is put back');
+	pg_assert_contains('pg_order_paid_mail_memberships($order, $to)', pg_test_function_source('pg_order_paid_mail_send'));
+}
+
+function test_order_paid_mail_writes_the_number_to_the_accounts_own_address_alone()
+{
+	$note = array('number' => 'M1', 'where' => 'account', 'url' => 'https://shop.test/m');
+	$hidden = array('number' => '') + $note;
+
+	pg_assert_same($note, pg_order_paid_mail_member_note($note, 0, '', 'ada@example.test'), 'a guest');
+	pg_assert_same($note, pg_order_paid_mail_member_note($note, 7, 'Ada@example.test', 'ada@example.test '), 'the account\'s address');
+	pg_assert_same($hidden, pg_order_paid_mail_member_note($note, 7, 'ada@example.test', 'new@example.test'), 'another address of the customer');
+}

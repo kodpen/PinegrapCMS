@@ -219,7 +219,8 @@ function erp_template_scalar($value)
 /**
  * A DATE column for the page: an unset date prints nothing rather than a
  * formatted zero. While a language is held for an outsider the day is
- * written that language's way.
+ * written that language's way, with the month as a word where that is
+ * another order than the site's (pg_paper_date()).
  *
  * @param string $value
  * @param string $type  'date' or 'date and time'
@@ -234,6 +235,13 @@ function erp_document_date($value, $type = 'date')
     }
 
     if (pg_tr_held_language() !== '') {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/paper_date.php');
+        $worded = pg_paper_date($value, $type);
+
+        if ($worded !== '') {
+            return $worded;
+        }
+
         return (string) prepare_form_data_for_output($value, $type, false, pg_sw_default_date_format($type));
     }
 
@@ -372,6 +380,8 @@ function erp_invoice_document_labels()
         'returned_invoice' => lang('Returned Invoice'),
         'order_no' => lang('Order No'),
         'po_no' => lang('PO Number'),
+        'place_of_supply' => lang('Place of Supply'),
+        'hs_code' => lang('HS Code'),
         'waybill_no' => lang('Delivery Note No'),
         'order' => lang('Order'),
         'currency' => lang('Currency'),
@@ -504,6 +514,24 @@ function erp_line_code_html($code, $description, $class = 'small fg-secondary te
 }
 
 /**
+ * Whether a document prints the account as it stands instead of the copy
+ * kept on the invoice. A draft does: issuing it copies the account anew, so
+ * its own copy, taken at the last save, may name an address the issued
+ * invoice will not. A draft whose account is gone has only the copy. Pure.
+ *
+ * @param array $invoice  status, account_title (the copy), live_title
+ * @return bool
+ */
+function erp_invoice_reads_live_account($invoice)
+{
+    if (trim((string) ($invoice['account_title'] ?? '')) === '') {
+        return true;
+    }
+
+    return ((string) ($invoice['status'] ?? '') === 'draft') && (trim((string) ($invoice['live_title'] ?? '')) !== '');
+}
+
+/**
  * Everything the printed invoice says, as one nested array for the template.
  *
  * The figures are formatted here with the same helpers the invoice screen
@@ -551,6 +579,7 @@ function erp_invoice_document_data($invoice_id, $source = null)
         return defined($name) ? trim((string) constant($name)) : '';
     };
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/organization_address.php');
     $logo = erp_document_logo();
 
     $seller = array(
@@ -565,6 +594,7 @@ function erp_invoice_document_data($invoice_id, $source = null)
         'tax_office' => $constant('ERP_SELLER_TAX_OFFICE'),
         'web_address' => $constant('ERP_WEB_ADDRESS'),
         'email' => $constant('ECOMMERCE_EMAIL_ADDRESS'),
+        'phone' => pg_organization_phone(),
         'logo_url' => $logo['url'],
         'logo_data_uri' => $logo['data_uri'],
     );
@@ -578,15 +608,17 @@ function erp_invoice_document_data($invoice_id, $source = null)
         $seller = $seller_kept + $seller;
     }
 
+    $seller['phone'] = pg_organization_phone_unbroken($seller['phone']);
     $seller['locality'] = erp_seller_locality($seller);
     $seller['address_lines'] = erp_template_text_rows(erp_seller_lines($seller));
 
     // The counterparty is the copy taken when the document was issued. An
-    // invoice written before the copy existed reads the live card instead.
+    // invoice written before the copy existed reads the live card instead,
+    // and so does a draft (erp_invoice_reads_live_account()).
     // Since 4.64 the copy carries the district and the postcode of its own,
     // which is what these templates print on their second address line; a
     // copy from before that upgrade has them empty and prints as it did.
-    if (trim((string) ($invoice['account_title'] ?? '')) !== '') {
+    if (!erp_invoice_reads_live_account($invoice)) {
         $account = array(
             'title' => (string) $invoice['account_title'],
             'is_person' => ((int) $invoice['live_is_person'] === 1),
@@ -598,7 +630,7 @@ function erp_invoice_document_data($invoice_id, $source = null)
             'state' => (string) ($invoice['account_state'] ?? ''),
             'country' => (string) $invoice['account_country_code'],
             'postcode' => (string) ($invoice['account_postcode'] ?? ''),
-            'email' => (string) $invoice['account_email'],
+            'email' => pg_privacy_shown_address($invoice['account_email']),
             'phone' => (string) $invoice['live_phone'],
         );
     } else {
@@ -613,13 +645,17 @@ function erp_invoice_document_data($invoice_id, $source = null)
             'state' => (string) ($invoice['live_state'] ?? ''),
             'country' => (string) $invoice['live_country_code'],
             'postcode' => (string) $invoice['live_postcode'],
-            'email' => (string) $invoice['live_email'],
+            'email' => pg_privacy_shown_address($invoice['live_email']),
             'phone' => (string) $invoice['live_phone'],
         );
     }
 
     $account['locality'] = erp_address_locality($account, $account['country']);
     $account['address_lines'] = erp_template_text_rows(erp_address_lines($account, $account['country']));
+
+    // A seller in India names the state the goods go to and each line's HS code.
+    require_once(PG_FUNCTIONS_DIR . '/includes/erp/india_papers.php');
+    $in_india = !is_array($source) && erp_seller_in_india();
 
     $doc_type = (string) $invoice['doc_type'];
     $is_return = ($doc_type === 'return');
@@ -691,6 +727,8 @@ function erp_invoice_document_data($invoice_id, $source = null)
         'waybills' => erp_template_text_rows($waybills),
         // The buyer's own number for the purchase, by which its books find the invoice.
         'po_number' => trim((string) ($invoice['po_number'] ?? '')),
+        // Empty but for a seller in India.
+        'place_of_supply' => $in_india ? erp_india_place_of_supply($invoice, $account, $seller) : '',
         'against_number' => $against_number,
         'currency' => $currency,
         'is_foreign' => $is_foreign,
@@ -737,6 +775,7 @@ function erp_invoice_document_data($invoice_id, $source = null)
             'description' => (string) $row['description'],
             // Empty when the line has no product or its description says it.
             'product_code' => erp_line_code_shown($codes[(int) ($row['product_id'] ?? 0)] ?? '', $row['description']),
+            'hs_code' => ($in_india && ((string) $invoice['direction'] !== 'purchase')) ? trim((string) ($row['gtip'] ?? '')) : '',
             'withholding' => ($withholding_code !== '')
                 ? lang(array('string' => 'VAT withholding {var:1}: {var:2}', 'vars' => array(
                     erp_withholding_label($withholding_code, (float) $row['withholding_rate'], false),
@@ -788,6 +827,7 @@ function erp_invoice_document_data($invoice_id, $source = null)
         'account' => $account,
         'invoice' => $document,
         'lines' => $lines,
+        'lines_size' => erp_document_lines_size($lines),
         'totals' => $totals,
         'signature' => is_array($source) ? (array) ($source['signature'] ?? array()) : array(),
         // A line's tax amount holds both taxes on a document that carries
@@ -927,6 +967,35 @@ function erp_paper_size()
     $letter = array('US', 'CA', 'MX', 'PH', 'CL', 'CO', 'VE', 'CR', 'GT', 'DO', 'PR', 'PA', 'SV', 'NI', 'HN');
 
     return in_array(erp_account_country(''), $letter, true) ? 'letter' : 'A4';
+}
+
+/**
+ * How small the lines of a document are printed. An amount never wraps, so
+ * five columns of millions take the description's room and then run past the
+ * margin of the paper. The widest amount of each column is added up. Pure.
+ *
+ * @param array $lines  The document's lines, their amounts as printed
+ * @return string  A class of the built-in templates: '', 'small' or 'smaller'
+ */
+function erp_document_lines_size(array $lines)
+{
+    $letters = 0;
+
+    foreach (array('unit_price', 'discount', 'base', 'tax', 'total') as $column) {
+        $widest = 0;
+
+        foreach ($lines as $line) {
+            $widest = max($widest, mb_strlen((string) ($line[$column] ?? '')));
+        }
+
+        $letters += $widest;
+    }
+
+    if ($letters > 78) {
+        return 'smaller';
+    }
+
+    return ($letters > 54) ? 'small' : '';
 }
 
 /**

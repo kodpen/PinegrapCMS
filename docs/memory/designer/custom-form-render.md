@@ -15,4 +15,7 @@ description: custom_form visitor-facing behaviour: hide-from-visitor (office_use
 - Nothing is appended under a designed form; the `__submit_label` token falls back to `lang('Submit')` only so old trees are not blank until their first save.
 - The `custom form` branch of `get_page_content.php` searches the widget both in `pregion` and in `page_tree_json`: a visual page has no region.
 
+## How is a hint read with its field?
+- `pg_cf_link_hints()`, after `pg_cf_link_labels()`: a text with the class `form-text` is named in `aria-describedby` by the one control its box holds, by the fieldset over several; over several controls without a fieldset nobody takes it. A hint without an id gets `<control id>-hint`. Drawn at each request, so running sites have it too (#20476); most templates never wrote the attribute.
+
 Related: docs/memory/designer/custom-form-model.md

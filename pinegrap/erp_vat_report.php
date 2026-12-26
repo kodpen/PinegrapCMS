@@ -138,7 +138,7 @@ foreach ($report['rates'] as $item) {
     $output_rates .= '
         <tr' . ((($previous_kind !== '') && ($previous_kind !== $item['key'])) ? ' class="border-top"' : '') . '>
             <td>' . (($previous_kind !== $item['key']) ? h($labels[$item['key']]) : ('<span class="visually-hidden">' . h($labels[$item['key']]) . '</span>')) . '</td>
-            <td>' . h(($item['tax'] === 'tax2') ? $tax2_label : $tax_label) . '</td>
+            <td>' . h(erp_vat_tax_name($item)) . '</td>
             <td class="text-end">' . h(erp_percent_text($item['rate'])) . '</td>
             <td class="text-end">' . (int) $item['documents'] . '</td>
             <td class="text-end">' . $money($item['net']) . '</td>
@@ -147,7 +147,7 @@ foreach ($report['rates'] as $item) {
     $previous_kind = $item['key'];
 }
 if ($output_rates === '') {
-    $output_rates = '<tr><td colspan="6" class="text-center fg-secondary py-7">' . lang('No invoices, returns or expenses in this period.') . '</td></tr>';
+    $output_rates = pg_table_empty_row(6, lang('No invoices, returns or expenses in this period.'));
 }
 
 // Withholding by code.
@@ -249,7 +249,7 @@ foreach (array_slice($report['documents'], 0, $shown_limit) as $item) {
 
     $url = ($item['type'] === 'expense') ? 'edit_erp_expense.php?id=' . (int) $item['id'] : 'edit_erp_invoice.php?id=' . (int) $item['id'];
     $number = ($item['number'] !== '') ? $item['number'] : '#' . (int) $item['id'];
-    $marks = '';
+    $marks = empty($item['import']) ? '' : ' <span class="badge badge-subtle theme-secondary border">' . h(erp_vat_import_label()) . '</span>';
     if ($item['cancelled']) {
         $marks .= ' <span class="badge theme-secondary">' . lang('Cancelled') . '</span>';
     } elseif (($item['type'] === 'expense') && !$item['deductible']) {
@@ -275,7 +275,7 @@ foreach (array_slice($report['documents'], 0, $shown_limit) as $item) {
 }
 $columns = 8 + ($report['has_tax2'] ? 1 : 0) + ($has_withholding ? 1 : 0);
 if ($output_documents === '') {
-    $output_documents = '<tr data-pg-sort-fixed><td colspan="' . $columns . '" class="text-center fg-secondary py-7">' . lang('No invoices, returns or expenses in this period.') . '</td></tr>';
+    $output_documents = pg_table_empty_row($columns, lang('No invoices, returns or expenses in this period.'));
 }
 
 $kind_options = '<option value="">' . lang('All') . '</option>';

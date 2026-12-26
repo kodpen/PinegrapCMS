@@ -93,6 +93,16 @@ if (pg_base_move_sale_refuse($held, 'reorder')) {
     go($my_account_url);
 }
 
+// A booking's deposit or a form's fee is no product to buy again: the cart
+// would hold the money alone, with no time kept and no form sent.
+$paid_record = pg_order_reorder_paid_record_message(pg_order_reorder_paid_record($old_order_id));
+
+if ($paid_record !== '') {
+    $refused = new liveform('my_account');
+    $refused->mark_error('reorder', $paid_record);
+    go($my_account_url);
+}
+
 // The lines whose product can be ordered now, and the ones left out. When
 // nothing can be, the cart the shopper has stays as it is.
 $lines = array();
@@ -183,6 +193,7 @@ if (($_SESSION['ecommerce']['order_id'] ?? '')) {
 
 // store order id in session
 $_SESSION['ecommerce']['order_id'] = $new_order_id;
+pg_cart_staff_unreminded($new_order_id);
 
 // The new cart follows the visitor's market before its lines are written:
 // a donation line keeps the amount written here, as no later repricing
@@ -258,6 +269,10 @@ if ((int) db_value("SELECT COUNT(*) FROM order_items WHERE order_id = '" . (int)
 $reorder_notices = array_merge($reorder_notices, pg_order_reorder_price_notices($new_order_id, $old_order, array_filter($added_lines, function ($line) {
     return $line['old_price'] !== null;
 })));
+
+foreach (pg_subscription_second_notices(pg_subscription_running_names((int) $user_id, array_column($added_lines, 'product_id'))) as $subscription_notice) {
+    $reorder_notices[] = h($subscription_notice);
+}
 
 $_SESSION['ecommerce']['last_reorder'] = array('from' => $old_order_id, 'cart' => (int) $new_order_id, 'at' => time());
 

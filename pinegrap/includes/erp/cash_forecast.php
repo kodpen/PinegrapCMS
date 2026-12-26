@@ -309,12 +309,88 @@ function erp_cash_forecast_cash()
 }
 
 /**
+ * Open documents less the money their account holds unmatched: that money
+ * has moved through a till already, so it is not to be expected again. It
+ * is set against the oldest document first and pays only documents in its
+ * own currency, as the payment reminder reads it (erp_overdue_notify_sort()).
+ *
+ * @param array $rows         one side of erp_aging_invoices(), the oldest due first
+ * @param array $unallocated  erp_aging_unallocated() of that side
+ * @return array  the rows with open and open_base as what is left to move,
+ *                and held_base (what the money held takes off, base currency)
+ */
+function erp_cash_forecast_less_money_held($rows, $unallocated)
+{
+    $rest = array();
+    $base = erp_base_currency();
+    $step = erp_home_unit();
+
+    foreach ($rows as $index => $row) {
+        $account_id = (int) $row['account_id'];
+        $code = erp_fx_money_currency($row);
+        $code = ($code === '') ? $base : $code;
+        $open = (int) $row['open'];
+        $free = $rest[$account_id][$code] ?? (int) ($unallocated[$account_id][$code]['amount'] ?? 0);
+        $paid = min($free, $open);
+        $rest[$account_id][$code] = $free - $paid;
+
+        $left = erp_aging_open_base($open - $paid, $open, (int) $row['open_base'], $step);
+
+        $rows[$index]['open'] = $open - $paid;
+        $rows[$index]['held_base'] = (int) $row['open_base'] - $left;
+        $rows[$index]['open_base'] = $left;
+    }
+
+    return $rows;
+}
+
+/**
+ * The payment terms the accounts of repeating invoices have of their own,
+ * read together.
+ *
+ * @param array $rows  erp_invoice_recurrences()
+ * @return array account id => days, only the accounts with a term
+ */
+function erp_cash_forecast_terms($rows)
+{
+    $ids = array_filter(array_unique(array_map('intval', array_column($rows, 'account_id'))));
+
+    if (!$ids) {
+        return array();
+    }
+
+    return array_map('intval', array_column((array) db_items("SELECT id, payment_days FROM erp_accounts
+        WHERE id IN (" . implode(', ', $ids) . ") AND payment_days > 0"), 'payment_days', 'id'));
+}
+
+/**
+ * The day a repeat's coming invoice falls due, by the rule its run uses
+ * (erp_invoice_recurring_due_date()): an account's term already read is
+ * handed to it as days to pay, and an account without one is asked as no
+ * account, which takes the store's default. Neither reads the account.
+ *
+ * @param array|null $data  The repeat's form_data
+ * @param int        $term  The account's own term in days, 0 for none
+ * @param string     $date  Y-m-d
+ * @return string  Y-m-d
+ */
+function erp_cash_forecast_repeat_due($data, $term, $date)
+{
+    if (!isset($data['due_days']) && ($term > 0)) {
+        $data = array('due_days' => $term);
+    }
+
+    return erp_invoice_recurring_due_date($data, 0, $date);
+}
+
+/**
  * Everything open on the books that is due by the horizon's last day.
  *
  * @param string $today    Y-m-d
  * @param int    $horizon
  * @return array ['items' => [[kind, date, amount, title, party, url, source, source_id, account_id], ...],
- *                'unpriced' => int]  source names the record the movement comes from (invoice,
+ *                'unpriced' => int, 'held' => kurus (money on account taken
+ *                off the documents)]  source names the record the movement comes from (invoice,
  *                expense, invoice_recurrence, expense_recurrence, cheque), account_id its account or 0
  */
 function erp_cash_forecast_items($today, $horizon)
@@ -324,9 +400,23 @@ function erp_cash_forecast_items($today, $horizon)
     $items = array();
     $unpriced = 0;
 
+    $open = erp_aging_invoices('', $today);
+    $held = 0;
+
     foreach (array('sales' => 'sales_invoice', 'purchase' => 'purchase_invoice') as $direction => $kind) {
-        foreach (erp_aging_invoices($direction, $today) as $row) {
+        $rows = array_values(array_filter($open, function ($row) use ($direction) {
+            return (string) $row['direction'] === $direction;
+        }));
+
+        // The money an account holds is in the tills already.
+        foreach (erp_cash_forecast_less_money_held($rows, erp_aging_unallocated($open, $direction, $today)) as $row) {
             if ((string) $row['effective_due'] > $last) {
+                continue;
+            }
+
+            $held += (int) $row['held_base'];
+
+            if ((int) $row['open'] <= 0) {
                 continue;
             }
 
@@ -388,7 +478,10 @@ function erp_cash_forecast_items($today, $horizon)
         }
     }
 
-    foreach (erp_invoice_recurrences(true) as $row) {
+    $recurrences = erp_invoice_recurrences(true);
+    $terms = erp_cash_forecast_terms($recurrences);
+
+    foreach ($recurrences as $row) {
         // The invoice it repeats was cancelled: its next run stops it and
         // writes nothing, however far off that run is.
         if (erp_invoice_recurring_source_stops($row['source_status'] ?? null)) {
@@ -406,7 +499,7 @@ function erp_cash_forecast_items($today, $horizon)
 
             $items[] = array(
                 'kind' => 'recurring_invoice',
-                'date' => erp_invoice_recurring_due_date($data, (int) $row['account_id'], $date),
+                'date' => erp_cash_forecast_repeat_due($data, $terms[(int) $row['account_id']] ?? 0, $date),
                 'amount' => $amount,
                 'title' => lang('Repeating invoice'),
                 'party' => (string) ($row['account_title'] ?? ''),
@@ -419,7 +512,7 @@ function erp_cash_forecast_items($today, $horizon)
     }
 
     if (erp_cheques_ready()) {
-        foreach ((array) db_items("SELECT c.id, c.direction, c.kind, c.account_id, c.due_date, c.amount_base, c.serial_no, a.title AS account_title
+        foreach ((array) db_items("SELECT c.id, c.direction, c.kind, c.account_id, c.due_date, c.amount_base, c.serial_no, " . erp_account_copy_select('erp_cheques', 'c', 'a') . "
             FROM erp_cheques c
             LEFT JOIN erp_accounts a ON a.id = c.account_id
             WHERE c.status IN ('portfolio', 'deposited', 'given') AND c.due_date <= '" . escape($last) . "'") as $row) {
@@ -437,7 +530,7 @@ function erp_cash_forecast_items($today, $horizon)
         }
     }
 
-    return array('items' => $items, 'unpriced' => $unpriced);
+    return array('items' => $items, 'unpriced' => $unpriced, 'held' => $held);
 }
 
 /**
@@ -445,7 +538,7 @@ function erp_cash_forecast_items($today, $horizon)
  *
  * @param int    $horizon
  * @param string $today  Y-m-d, '' for today
- * @return array  erp_cash_forecast_build()'s result plus horizon, today, unpriced, foreign_tills, cheque_tills
+ * @return array  erp_cash_forecast_build()'s result plus horizon, today, unpriced, held, foreign_tills, cheque_tills
  */
 function erp_cash_forecast($horizon, $today = '')
 {
@@ -458,6 +551,7 @@ function erp_cash_forecast($horizon, $today = '')
     $forecast['horizon'] = $horizon;
     $forecast['today'] = $today;
     $forecast['unpriced'] = $collected['unpriced'];
+    $forecast['held'] = $collected['held'];
     $forecast['foreign_tills'] = $cash['foreign'];
     $forecast['cheque_tills'] = $cash['cheque_tills'];
 

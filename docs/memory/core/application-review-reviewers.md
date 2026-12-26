@@ -1,6 +1,6 @@
 ---
 name: application-review-reviewers
-description: A programme's Reviewers tab (AR3a): panel users and outside jurors, category pools, Remove, "Give out entries" per category, conflicts listed
+description: A programme's Reviewers tab (AR3a): panel users and outside jurors, category pools, Remove, "Give out applications" per category, conflicts listed
 module: application_reviewers
 ---
 
@@ -17,13 +17,14 @@ module: application_reviewers
 ## What does Remove do?
 - In the row's "more" menu, danger, with a confirm. Unstarted and started reviews (status 0, 1) are deleted; sent ones (2) and conflicts (3) stay with the row, marked `revoked_at`; `token_hash` stays, so a juror's page says the link was withdrawn. A reviewer with neither is deleted. `audit_log` line `reviewer_remove`.
 - A row with `revoked_at` > 0 is out of every pool and not listed.
-- A panel user whose account was deleted or disabled is listed (a deleted one as "#id (deleted)") but is in no pool: "Give out entries" passes their unstarted entries on; their started and sent reviews stay (#16687; before, entries went to an account that could not open them).
+- A panel user whose account was deleted or disabled is listed (a deleted one as "#id (deleted)") but is in no pool: "Give out applications" passes their unstarted entries on; their started and sent reviews stay (#16687; before, entries went to an account that could not open them).
 
-## How does "Give out entries" work?
+## How does "Give out applications" work?
 - A quiet button in the toolbar; its confirm says how many entries go to how many reviewers, and how many cannot be filled. Disabled with no reviewers or no entries.
-- The current round's entries (`round` = the programme's) that are eligible or let in (`eligible` 1, 3) get the round's "Reviewers per entry" from their category's pool (`pg_application_assignment_plan()` calls `pg_application_assign()` per category, categories in name order, a reviewer's load carried from one pool to the next).
+- The current round's entries (`round` = the programme's) that are eligible or let in (`eligible` 1, 3) get the round's "Reviewers per application" from their category's pool (`pg_application_assignment_plan()` calls `pg_application_assign()` per category, categories in name order, a reviewer's load carried from one pool to the next).
 - Kept: started and sent reviews always; an unstarted one while its reviewer is still in the entry's pool. A reviewer of every category (`categories` NULL) counts as in the pool; until #11024 an `isset()` on the NULL dropped their unstarted reviews, so a re-run reshuffled them at random.
 - Dropped: unstarted ones of a removed reviewer or one whose categories no longer hold the entry. A second run changes nothing.
+- Nobody is given their own entry (`pg_application_own_entry_conflicts()`).
 - A conflict is never given again, in a later round either: the run reads the programme's conflicts of every round (until #14375 a shortlisted entry could go back to that reviewer in round 2).
 - One `audit_log` line `assign` on the programme with the counts; a notice says how many entries still lack reviewers.
 

@@ -85,9 +85,10 @@ function ws_talk_compact_ready()
 }
 
 /**
- * An assistant's window, in tokens. Pure.
+ * An assistant's window, in tokens; a model assistant's form asks none, so
+ * it is told what Pinegrap AI is. Pure.
  *
- * @param string $assistant ai | claude
+ * @param string $assistant ai | claude | model:<id>
  * @return int
  */
 function ws_talk_window($assistant)
@@ -793,6 +794,8 @@ function ws_talk_told_parts($asker, $channel, $row, $claude)
     $parts = array_merge($parts, is_array($message) ? ws_talk_screen_parts($asker, $message, $row, $claude) : array());
     // What the screen showed, while "Watch my screen" was on (assistant_talk_screen_view.php).
     $parts = array_merge($parts, function_exists('ws_talk_screen_view_parts') ? ws_talk_screen_view_parts($row) : array());
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_screen.php');
+
     // Looking at it again while the switch is on (ai_screen.php).
     $parts = array_merge($parts, function_exists('ws_ai_screen_told') ? ws_ai_screen_told($row, $claude) : array());
     // The canvas it was asked from, as its outline (assistant_talk_canvas.php).
@@ -960,6 +963,8 @@ function ws_talk_read_tool_run($row, $asker, $args)
 
     $read = ws_talk_read_lines($asker, $channel, (array) $args);
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_own_plans.php');
+
     // The channel's members read the answer: the talk's answers that may
     // hold the person's own plans are not given there (ai_own_plans.php).
     return $away ? ws_ai_own_plans_left_out($read, ws_ai_own_plans_since($channel)) : $read;
@@ -1077,7 +1082,7 @@ function ws_talk_limit_set($viewer, $channel, $value)
  * @param array $talk   the talk
  * @param array $viewer its person
  * @param int   $screen the tokens of the screen it is asked from (0 for none)
- * @return array percent, tone, tokens, limit, kinds, shortened, usage (null with Claude)
+ * @return array percent, tone, tokens, limit, kinds, shortened, usage (null but with Pinegrap AI)
  */
 function ws_talk_context($talk, $viewer, $screen = 0)
 {
@@ -1087,9 +1092,16 @@ function ws_talk_context($talk, $viewer, $screen = 0)
     $told = ws_talk_told_text($turns, $limit, (int) ($talk['assistant_compact_after'] ?? 0));
     $tools = 0;
 
-    // Pinegrap AI's tool definitions go with every call; Claude's are its own.
-    if (($assistant === 'ai') && function_exists('ws_ai_tools')) {
-        $tools = ws_talk_tokens((string) json_encode(ws_ai_tools(array('id' => 0, 'channel_id' => (int) $talk['id'], 'requested_by' => (int) $viewer['id'], 'agent' => 'ai')), JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE));
+    // The tool definitions Pinegrap AI or a model assistant is told of go
+    // with every call: those of no group and load_tools, as the rest go only
+    // where a request calls for them. Claude's are its own.
+    if (($assistant !== 'claude') && function_exists('ws_ai_tools')) {
+        $count = function () use ($talk, $viewer, $assistant) {
+            return ws_talk_tokens((string) json_encode(ws_ai_tools_pick(ws_ai_tools(array('id' => 0, 'channel_id' => (int) $talk['id'], 'requested_by' => (int) $viewer['id'], 'agent' => $assistant)), array()), JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE));
+        };
+        $model = ws_talk_model_id($assistant);
+        $agent = ($model > 0) ? ws_model_agent_row($model) : null;
+        $tools = ($model === 0) ? $count() : ($agent ? ws_model_run_as($agent, $count) : 0);
     }
 
     $view = ws_talk_context_view(array('conversation' => $told['tokens'], 'screen' => $screen, 'tools' => $tools), $limit, $told['shortened']);

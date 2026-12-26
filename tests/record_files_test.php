@@ -670,8 +670,8 @@ function test_record_files_calls_only_its_contract()
 			$calls[strtolower($tokens[$i][1])] = true;
 		}
 	}
-	$allowed = array('escape', 'check_view_access', 'get_access_control_type', 'pg_auth_column_exists', 'initialize_timezone', 'pg_site_datetime_sql',
-		'pg_duration_unit', 'pg_duration_filter_sql');
+	$allowed = array('escape', 'check_view_access', 'get_access_control_type', 'pg_auth_column_exists', 'initialize_timezone', 'pg_site_datetime_sql', 'pg_site_session_zone_set', 'pg_form_payment_ended_sql',
+		'pg_duration_unit', 'pg_duration_filter_sql', 'pg_cf_option_answers', 'pg_cf_option_answers_sql');
 	$foreign = array();
 	foreach (array_keys($calls) as $name) {
 		if (isset($own[$name]) || in_array($name, $allowed, true)) {
@@ -805,7 +805,7 @@ function test_record_files_classic_rule_matches_get_file()
 	$copy     = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/record_files.php');
 
 	pg_assert_contains("form_fields.rss_field AS attachment_field_rss_field", $get_file);
-	pg_assert_contains("\$media = ((string) \$submitted_form['attachment_field_rss_field'] === 'media');", $get_file);
+	pg_assert_contains("\$media = pg_record_file_media_open(\$submitted_form['attachment_field_rss_field'], \$submitted_form['attachment_field_office_use_only']);", $get_file);
 	pg_assert_contains("return \$media || (preg_match('/\^\^' . preg_quote((string) \$submitted_form['attachment_field_name'], '/') . '\^\^/i', ", $get_file, 'the rule of a layout');
 	pg_assert_same(2, substr_count($get_file, "\$prints(\$form_"), 'the list view and the item view layout checks');
 	pg_assert_same(1, substr_count($get_file, 'preg_quote('), 'no other layout check');
@@ -828,7 +828,7 @@ function test_record_files_designed_access_carries_media()
 	$body   = substr($source, $start, strpos($source, "\nfunction ", $start + 10) - $start);
 	pg_assert_contains('function pg_record_file_designed_access($custom_form_page_id, $form_id, $field_name, $anonymous = false, $own = false)', $body);
 	pg_assert_contains('SELECT page.page_name, form_fields.label, form_fields.type, form_fields.office_use_only, form_fields.rss_field', $body);
-	pg_assert_contains("\$media = isset(\$form[0]['rss_field']) && (string)\$form[0]['rss_field'] === 'media';", $body);
+	pg_assert_contains("\$media = pg_record_file_media_open(\$form[0]['rss_field'], \$form[0]['office_use_only']);", $body);
 	pg_assert_contains("'media'          => \$media,", $body, 'the facts carry it to the decision');
 	pg_assert_contains('if (!$media) {', $body, 'no tree walk for the media field');
 	pg_assert_contains('pg_record_file_widget_pages(array_keys($rest), $page_ids, $anonymous)', $body);

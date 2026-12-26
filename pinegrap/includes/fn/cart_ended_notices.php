@@ -3,7 +3,8 @@
  * Pinegrap - Enterprise Website Platform
  *
  * What ended while it was on a cart: an offer whose last day passed (or that
- * was switched off or deleted) and a gift card past its expiration date. The
+ * was switched off or deleted), a code used up or switched off meanwhile and
+ * a gift card past its expiration date. The
  * offer is taken off by apply_offers_to_cart(), the card here; the shopper
  * reads both on the next cart or checkout page (check_quantity(), through
  * pg_cart_gone_line_notices()), before a changed total surprises them at the
@@ -23,12 +24,12 @@ require_once(PG_FUNCTIONS_DIR . '/includes/fn/cart_product_changes.php');
 
 /**
  * The offers of a cart that ended: not running today, or opened by a key
- * code whose last day has passed. Pure.
+ * code whose last day has passed or that is used up. Pure.
  *
  * @param array  $offers     pg_order_used_offers()
  * @param string $today      Y-m-d
  * @param string $ended_code the offer code of the order's key code when that
- *                           key code has expired, '' otherwise
+ *                           key code no longer opens it, '' otherwise
  * @return int[]
  */
 function pg_cart_ended_offer_ids(array $offers, $today, $ended_code)
@@ -78,7 +79,7 @@ function pg_cart_ended_looks($ecommerce, $method, $returned)
  * is often priced in a request that shows nothing. In the session, per order.
  *
  * @param int    $order_id
- * @param string $kind 'offer' or 'gift_card'
+ * @param string $kind 'offer', 'code' or 'gift_card'
  * @param string $name what the shopper knows it by
  * @return void
  */
@@ -101,6 +102,11 @@ function pg_cart_ended_notices($order_id)
     $notices = array();
 
     foreach (is_array($kept) ? $kept : array() as $part) {
+        if ($part['kind'] === 'code') {
+            $notices[] = lang(array('string' => 'The code "{var:1}" can no longer be used, so what it gave was removed from your order. Please check the total before you continue.', 'vars' => array(h($part['name']))));
+            continue;
+        }
+
         $notices[] = ($part['kind'] === 'gift_card')
             ? lang(array('string' => 'Sorry, we cannot accept the gift card ({var:1}) because it has expired. Therefore, the gift card has been removed from your order. You may try using a different gift card.', 'vars' => array(h($part['name']))))
             : lang(array('string' => 'The offer "{var:1}" has ended, so it was removed from your order. Please check the total before you continue.', 'vars' => array(h($part['name']))));
@@ -208,15 +214,19 @@ function pg_cart_ended_offers_keep($order_id, $tell = true)
 
     $today = date('Y-m-d');
     $ended_code = '';
-    $result = db_q("SELECT key_codes.offer_code
+    $used_code = '';
+    $result = db_q("SELECT key_codes.offer_code, key_codes.enabled, orders.special_offer_code
         FROM orders
         INNER JOIN key_codes ON key_codes.code = orders.special_offer_code
         WHERE (orders.id = ?) AND (orders.special_offer_code != '')
-            AND (key_codes.expiration_date != '0000-00-00') AND (key_codes.expiration_date < ?)
+            AND ((key_codes.enabled = 0) OR ((key_codes.expiration_date != '0000-00-00') AND (key_codes.expiration_date < ?)))
         LIMIT 1", array($order_id, $today));
 
     if ($result && ($row = mysqli_fetch_assoc($result))) {
         $ended_code = (string) $row['offer_code'];
+        // Another order used a single-use code, or the shop switched it off:
+        // the offer goes on, the code is what ended.
+        $used_code = ((int) $row['enabled'] === 0) ? (string) $row['special_offer_code'] : '';
     }
 
     foreach (pg_cart_ended_offer_ids($offers, $today, $ended_code) as $offer_id) {
@@ -227,6 +237,13 @@ function pg_cart_ended_offers_keep($order_id, $tell = true)
         $seen[$order_id][$offer_id] = true;
 
         if (!$tell) {
+            continue;
+        }
+
+        if (($used_code !== '') && !pg_cart_ended_offer_ids(array_filter($offers, function ($offer) use ($offer_id) {
+            return (int) $offer['id'] === $offer_id;
+        }), $today, '')) {
+            pg_cart_ended_keep($order_id, 'code', $used_code);
             continue;
         }
 
@@ -249,27 +266,29 @@ function pg_cart_ended_offers_keep($order_id, $tell = true)
  */
 function pg_cart_take_ended_gift_cards($order_id)
 {
-    $order_id = (int) $order_id;
+    return pg_db_not_keeping(function () use ($order_id) {
+        $order_id = (int) $order_id;
 
-    if ($order_id <= 0) {
-        return;
-    }
-
-    $today = date('Y-m-d');
-    $cards = (array) db_items("SELECT applied_gift_cards.id, applied_gift_cards.code, gift_cards.expiration_date" . pg_credit_owner_select_sql() . "
-        FROM applied_gift_cards
-        INNER JOIN gift_cards ON gift_cards.id = applied_gift_cards.gift_card_id
-        WHERE (applied_gift_cards.order_id = '" . $order_id . "') AND (applied_gift_cards.givex = 0)
-        ORDER BY applied_gift_cards.id");
-
-    foreach ($cards as $card) {
-        if (((int) ($card['user_id'] ?? 0) > 0) || !pg_cart_gift_card_ended($card['expiration_date'], $today)) {
-            continue;
+        if ($order_id <= 0) {
+            return;
         }
 
-        db_q("DELETE FROM applied_gift_cards WHERE id = ?", array((int) $card['id']));
-        pg_cart_ended_keep($order_id, 'gift_card', protect_gift_card_code($card['code']));
-    }
+        $today = date('Y-m-d');
+        $cards = (array) db_items("SELECT applied_gift_cards.id, applied_gift_cards.code, gift_cards.expiration_date" . pg_credit_owner_select_sql() . "
+            FROM applied_gift_cards
+            INNER JOIN gift_cards ON gift_cards.id = applied_gift_cards.gift_card_id
+            WHERE (applied_gift_cards.order_id = '" . $order_id . "') AND (applied_gift_cards.givex = 0)
+            ORDER BY applied_gift_cards.id");
+
+        foreach ($cards as $card) {
+            if (((int) ($card['user_id'] ?? 0) > 0) || !pg_cart_gift_card_ended($card['expiration_date'], $today)) {
+                continue;
+            }
+
+            db_q("DELETE FROM applied_gift_cards WHERE id = ?", array((int) $card['id']));
+            pg_cart_ended_keep($order_id, 'gift_card', protect_gift_card_code($card['code']));
+        }
+    });
 }
 
 /**

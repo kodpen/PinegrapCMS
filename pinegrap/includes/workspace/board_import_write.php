@@ -611,7 +611,8 @@ function ws_board_import_done_text($progress)
  * @param array $viewer
  * @param array $stage
  * @param array $progress
- * @return array channel_id, text
+ * @return array channel_id, text, away (tasks on days their person is away),
+ *               away_text, away_url (ws_tasks_away_told())
  */
 function ws_board_import_finish($viewer, $stage, $progress)
 {
@@ -645,10 +646,18 @@ function ws_board_import_finish($viewer, $stage, $progress)
         $parts[] = lang(array('string' => 'Archived cards left out: {var:1}.', 'vars' => $archived));
     }
 
+    // Nobody was asked about people who are away: how many tasks it is.
+    $away = ws_tasks_away_told($viewer, ws_channel((int) $progress['channel_id']));
+
+    if ($away['count'] > 0) {
+        $parts[] = $away['text'];
+    }
+
     ws_message_system((int) $progress['channel_id'], implode(' ', $parts));
     ws_board_import_remove($stage['dir']);
 
-    return array('channel_id' => (int) $progress['channel_id'], 'text' => ws_board_import_done_text($progress));
+    return array('channel_id' => (int) $progress['channel_id'], 'text' => ws_board_import_done_text($progress),
+        'away' => $away['count'], 'away_text' => $away['text'], 'away_url' => $away['url']);
 }
 
 /**
@@ -672,6 +681,7 @@ function ws_board_import_js_strings()
         'bi_request_failed' => lang('The request did not reach the server. Check the connection and try again.'),
         'bi_lists'          => ws_js_template('{var:1} lists', 1),
         'bi_cards'          => ws_js_template('{var:1} cards', 1),
+        'bi_cards_archived' => ws_js_template('{var:1} cards ({var:2} archived)', 2),
         'bi_labels'         => ws_js_template('{var:1} labels', 1),
         'bi_fields'         => ws_js_template('{var:1} fields', 1),
         'bi_people'         => ws_js_template('{var:1} people', 1),
@@ -684,6 +694,7 @@ function ws_board_import_js_strings()
         'bi_warnings'       => ws_js_template('{var:1} warnings', 1),
         'bi_import'         => lang('Import'),
         'bi_progress'       => ws_js_template('{var:1} of {var:2} cards', 2),
+        'bi_clashes'        => lang('Show clashes'),
         'bi_open'           => lang('Open the channel'),
     );
 }

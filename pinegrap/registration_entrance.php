@@ -182,14 +182,11 @@ if (!$_POST) {
                 setcookie('software[remember_me]', $pg_remember ? 'true' : 'false', time() + 315360000, '/');
             }
 
-            pg_session_sign_in($login_user_id, $username);
+            pg_session_sign_in($login_user_id, $username, 'password');
 
             require_once(dirname(__FILE__) . '/connect_user_to_order.php');
             connect_user_to_order();
             
-            // validation complete - we may now continue
-            log_activity(pg_log_lang(array('string' => 'user logged into registration area')), $username);
-
             send_user_to_login_home();
             
         // else an error does exist

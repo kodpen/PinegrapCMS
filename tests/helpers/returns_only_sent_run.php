@@ -1,0 +1,230 @@
+<?php
+/**
+ * Pinegrap - Enterprise Website Platform
+ *
+ * Runs the real reading of an order's lines and the real writing of a return
+ * request (includes/fn/returns.php, return_sent.php, units_to_send.php) over
+ * an SQLite database held in memory, and prints what each story leaves as
+ * JSON after @@RESULT@@.
+ *
+ * Not a test file: tests/returns_only_sent_test.php runs it as a process of
+ * its own. The modules are read into a namespace where the stand-ins below
+ * take the place of the database helpers and of what a request sets off.
+ *
+ * @author      Erdal Güral (Kodpen)
+ * @link        https://kodpen.com
+ * @copyright   2017–2026 Kodpen
+ * @license     https://opensource.org/licenses/mit-license.html MIT License
+ */
+
+namespace PgReturnsOnlySent;
+
+if (PHP_SAPI !== 'cli') {
+	exit;
+}
+
+error_reporting(E_ALL);
+ini_set('display_errors', '1');
+date_default_timezone_set('Europe/Istanbul');
+
+define('PG_FUNCTIONS_DIR', dirname(__DIR__, 2) . '/pinegrap');
+define('DB_DATABASE', 'shop');
+define('ECOMMERCE_SHIPPING', true);
+define('PG_PICK_WAITING_DAYS', 90);
+define('PG_PREORDER_ORDER_DAYS', 365);
+
+class db
+{
+	public static $con = null;
+	public static $asked = array();
+	public static $meanwhile = null;
+}
+
+function e($value) { return str_replace("'", "''", (string) $value); }
+function h($value) { return htmlspecialchars((string) $value, ENT_QUOTES, 'UTF-8'); }
+
+function lang($text)
+{
+	foreach (is_array($text) ? array_values($text['vars']) : array() as $at => $value) {
+		$text['string'] = str_replace('{var:' . ($at + 1) . '}', (string) $value, $text['string']);
+	}
+
+	return is_array($text) ? $text['string'] : $text;
+}
+
+function mysqli_insert_id($con) { return (int) $con->lastInsertId(); }
+function pg_schema_has($table, $column = '') { return !in_array($column, array('gives_tickets', 'fit_quantity'), true); }
+function pg_event_tickets_ready() { return false; }
+function pg_order_item_preorder_ready() { return false; }
+function pg_order_item_active_sql() { return ' AND (order_items.saved_for_later = 0)'; }
+function pg_shipment_rows_ready() { return true; }
+function pg_shipment_statuses() { return array('created', 'in_transit', 'delivered', 'returned'); }
+function pg_return_pieces_lines($lines) { return $lines; }
+function pg_return_staff_lines($order_id, $ship_to_id = null) { return pg_return_order_lines($order_id, (int) $ship_to_id, true); }
+function pg_return_received_at_once($state) { return false; }
+function pg_return_announce($event, $return, $extra = array()) {}
+function pg_return_delivery_state($order_id, $ship_to_id, $today = '')
+{
+	return array('ship_to' => array('id' => $ship_to_id), 'parcels' => array(), 'goods_left' => true, 'window' => array('open' => true));
+}
+
+function db_q($sql)
+{
+	if (preg_match('/^SELECT (GET|RELEASE)_LOCK/', $sql, $found)) {
+		// What another person did while this one waited for the lock.
+		if (($found[1] === 'GET') && db::$meanwhile) {
+			$then = db::$meanwhile;
+			db::$meanwhile = null;
+			$then();
+		}
+
+		$sql = 'SELECT 1';
+	}
+
+	db::$asked[] = $sql;
+	$statement = db::$con->prepare(str_replace(array('START TRANSACTION', 'UNIX_TIMESTAMP('), array('BEGIN', '('), $sql));
+	$statement->execute();
+
+	return $statement;
+}
+
+// PHP 7.1 gives every column as text.
+function db_items($sql)
+{
+	return array_map(function ($row) {
+		return array_map(function ($value) { return ($value === null) ? null : (string) $value; }, $row);
+	}, db_q($sql)->fetchAll(\PDO::FETCH_ASSOC));
+}
+function db($sql) { return db_q($sql); }
+function db_item($sql) { $rows = db_items($sql); return $rows ? $rows[0] : null; }
+function db_value($sql) { $row = db_item($sql); return $row ? reset($row) : ''; }
+function db_values($sql) { return array_map('current', db_items($sql)); }
+
+$modules = array('order_line_title', 'returns', 'return_pieces', 'units_to_send', 'store_credit_points', 'return_sent');
+
+foreach ($modules as $module) {
+	$source = str_replace("\r\n", "\n", (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/' . $module . '.php'));
+	$source = preg_replace('/^function (pg_return_(pieces_lines|delivery_state|announce))\(/m', 'function shop_$1(', $source);
+	// Read above already, into this namespace.
+	$source = preg_replace('/^\s*require_once\(PG_FUNCTIONS_DIR[^\n]*$/m', '', $source);
+	eval('namespace PgReturnsOnlySent; ' . preg_replace('/^<\?php/', '', $source));
+}
+
+// Order 5, placed $days ago: 60 boxes (11) and 4 lids (12) to address 9, 2
+// ribbons (13) to address 10. $sent: line => the shipped quantity typed.
+// $parcels: address => number, recorded at 2000; $refund: the notes of a
+// refund by lines, made at $refunded_at.
+function shop(array $sent = array(), array $parcels = array(), $days = 3, $refund = '', $refunded_at = 1000)
+{
+	db::$con = new \PDO('sqlite::memory:');
+	db::$con->setAttribute(\PDO::ATTR_ERRMODE, \PDO::ERRMODE_EXCEPTION);
+	db::$meanwhile = null;
+
+	foreach (array(
+		"CREATE TABLE orders (id INT, status TEXT, type TEXT, order_date INT)",
+		"CREATE TABLE products (id INT, short_description TEXT, gift_card INT DEFAULT 0, shippable INT DEFAULT 1, selection_type TEXT DEFAULT '', membership_renewal INT DEFAULT 0, grant_private_access INT DEFAULT 0, recurring INT DEFAULT 0)",
+		"CREATE TABLE gift_cards (id INT, order_item_id INT)",
+		"CREATE TABLE calendar_events (id INT, reservations INT)",
+		"CREATE TABLE order_items (id INT, order_id INT, ship_to_id INT, product_id INT, product_name TEXT, product_title TEXT DEFAULT '', quantity INT, price INT DEFAULT 100, shipped_quantity INT DEFAULT 0, show_shipped_quantity INT DEFAULT 0, saved_for_later INT DEFAULT 0, calendar_event_id INT DEFAULT 0)",
+		"CREATE TABLE shipping_tracking_numbers (id INTEGER PRIMARY KEY, order_id INT, ship_to_id INT, number TEXT, source TEXT, status TEXT, created_at INT DEFAULT 0, shipped_at INT DEFAULT 0, delivered_at INT DEFAULT 0)",
+		"CREATE TABLE order_refunds (id INTEGER PRIMARY KEY, order_id INT, refund_type TEXT, notes TEXT, created_at INT)",
+		"CREATE TABLE order_return_items (id INTEGER PRIMARY KEY, return_id INT, order_item_id INT, quantity INT, pieces TEXT)",
+		"CREATE TABLE order_returns (id INTEGER PRIMARY KEY, order_id INT, ship_to_id INT, status TEXT, reason TEXT, customer_note TEXT, decision_note TEXT, source TEXT, requested_by INT, requested_at INT, updated_at INT, shipped_at INT DEFAULT 0, received_at INT DEFAULT 0, refunded_at INT DEFAULT 0, refund_amount INT DEFAULT 0)",
+		"INSERT INTO orders VALUES (5, 'complete', 'online', " . (time() - $days * 86400) . ")",
+		"INSERT INTO products (id, short_description) VALUES (1, 'Box'), (2, 'Lid'), (3, 'Ribbon')",
+		"INSERT INTO order_items (id, order_id, ship_to_id, product_id, product_name, quantity) VALUES (11, 5, 9, 1, 'box', 60), (12, 5, 9, 2, 'lid', 4), (13, 5, 10, 3, 'ribbon', 2)",
+	) as $sql) {
+		db::$con->exec($sql);
+	}
+
+	foreach ($sent as $id => $quantity) {
+		db::$con->exec('UPDATE order_items SET show_shipped_quantity = 1, shipped_quantity = ' . $quantity . ' WHERE id = ' . $id);
+	}
+
+	foreach ($parcels as $address => $number) {
+		db::$con->exec("INSERT INTO shipping_tracking_numbers (order_id, ship_to_id, number, source, status, created_at) VALUES (5, " . $address . ", '" . $number . "', 'staff', 'in_transit', 2000)");
+	}
+
+	if ($refund !== '') {
+		db::$con->exec("INSERT INTO order_refunds (order_id, refund_type, notes, created_at) VALUES (5, 'refund', '" . $refund . "', " . $refunded_at . ")");
+	}
+}
+
+// Another return of the order. $row: status, refunded_at, refund_amount.
+function held($line, $quantity, array $row = array())
+{
+	$row += array('status' => 'approved', 'refunded_at' => 0, 'refund_amount' => 0);
+	db::$con->exec("INSERT INTO order_returns (order_id, ship_to_id, status, refunded_at, refund_amount) VALUES (5, 9, '" . $row['status'] . "', " . $row['refunded_at'] . ', ' . $row['refund_amount'] . ')');
+	db::$con->exec('INSERT INTO order_return_items (return_id, order_item_id, quantity) VALUES (' . db::$con->lastInsertId() . ', ' . $line . ', ' . $quantity . ')');
+}
+
+function left($staff = false)
+{
+	return array_map('intval', array_column(pg_return_order_lines(5, 0, $staff), 'returnable', 'id'));
+}
+
+function ask($quantities, array $options = array('source' => 'customer', 'user_id' => 7))
+{
+	$done = pg_return_create(5, 9, $quantities, 'changed_mind', '', $options);
+
+	return array($done['ok'], $done['error'], (int) db_value('SELECT COALESCE(SUM(quantity), 0) FROM order_return_items'));
+}
+
+$out = array();
+
+shop(array(11 => 36));
+$out['part'] = left();
+$out['part_staff'] = left(true);
+$out['told'] = array_map(__NAMESPACE__ . '\pg_return_sent_text', array_values(pg_return_order_lines(5, 0, true)));
+$out['ask_40'] = ask(array(11 => 40));
+$out['ask_unsent'] = ask(array(12 => 1));
+$out['ask_36'] = ask(array(11 => 36));
+
+shop(array(11 => 36));
+$out['staff_40'] = ask(array(11 => 40), array('source' => 'panel', 'user_id' => 1));
+shop(array(11 => 36));
+$out['api_40'] = ask(array(11 => 40), array('source' => 'api', 'user_id' => 1));
+$out['app_41'] = ask(array(11 => 41), array('source' => 'api', 'user_id' => 1, 'customer_rules' => true));
+
+// The second parcel goes, or another request comes, before Send is pressed.
+shop(array(11 => 36));
+db::$con->exec('UPDATE order_items SET shipped_quantity = 60 WHERE id = 11');
+$out['sent_meanwhile'] = ask(array(11 => 40));
+shop(array(11 => 36));
+db::$meanwhile = function () { held(11, 30); };
+$out['held_meanwhile'] = ask(array(11 => 10));
+
+$out['nothing_recorded'] = (function () { shop(); return left(); })();
+$out['all_zero'] = (function () { shop(array(11 => 0, 12 => 0)); return left(); })();
+$out['old'] = (function () { shop(array(11 => 36), array(), 200); return left(); })();
+$out['tracked'] = (function () { shop(array(), array(9 => 'T1')); return left(); })();
+$out['tracked_typed'] = (function () { shop(array(11 => 36), array(9 => 'T1')); return left(); })();
+$out['other_address'] = (function () { shop(array(13 => 1)); return left(); })();
+
+shop(array(11 => 36));
+held(11, 10);
+held(11, 5, array('status' => 'refunded', 'refunded_at' => 100, 'refund_amount' => 500));
+held(11, 9, array('status' => 'rejected'));
+$out['held'] = left();
+
+// By lines: the 24 unsent first, then 6 that had been sent.
+shop(array(11 => 36), array(), 3, 'lines:11=24');
+$out['refunded_unsent'] = left();
+shop(array(11 => 36), array(), 3, 'lines:11=30');
+$out['refunded_sent_too'] = left();
+held(11, 6, array('status' => 'refunded', 'refunded_at' => 100));
+$out['recorded_same'] = left();
+held(11, 4, array('status' => 'refunded', 'refunded_at' => 100, 'refund_amount' => 400));
+$out['paid_beside'] = left();
+
+// With a tracking number alone, refunded before the parcel left or after.
+shop(array(), array(9 => 'T1'), 3, 'lines:11=24');
+$out['tracked_refunded_before'] = left();
+shop(array(), array(9 => 'T1'), 3, 'lines:11=24', 3000);
+$out['tracked_refunded_after'] = left();
+
+db::$asked = array();
+left();
+$out['queries'] = count(db::$asked);
+
+echo '@@RESULT@@' . json_encode($out);

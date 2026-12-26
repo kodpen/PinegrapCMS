@@ -145,9 +145,10 @@ function test_design_templates_account_emails_trees_bound()
 		pg_assert_true(in_array('__set_password_url', _test_dtae_bindings($reset['tree'], 'href'), true), $id . ' reset link bound');
 		pg_assert_true(in_array('__user_first_name', _test_dtae_bindings($reset['tree'], 'text'), true), $id . ' reset greeting');
 		pg_assert_true(in_array('__user_first_name', _test_dtae_bindings($welcome['tree'], 'text'), true), $id . ' welcome greeting');
-		pg_assert_same(array(), array_diff(_test_dtae_bindings($welcome['tree'], 'href'), array('__my_account_url', '__login_url')), $id . ' welcome links');
+		pg_assert_same(array(), array_diff(_test_dtae_bindings($welcome['tree'], 'href'), array('__my_account_url', '__login_url', '__confirm_address_url')), $id . ' welcome links');
 		pg_assert_true(count(_test_dtae_bindings($welcome['tree'], 'href')) > 0, $id . ' welcome button bound');
-		pg_assert_same(array(), _test_dtae_bindings(array($welcome['tree'], $reset['tree']), 'eo_visible_if'), $id . ' no flags');
+		pg_assert_same(array('can_confirm_address'), _test_dtae_bindings($welcome['tree'], 'eo_visible_if'), $id . ' the confirm link alone has a flag');
+		pg_assert_same(array(), _test_dtae_bindings($reset['tree'], 'eo_visible_if'), $id . ' reset: no flags');
 	}
 }
 

@@ -329,7 +329,7 @@ function ws_ai_post_pages_change($home, $values)
  */
 function ws_ai_post_pages_homes($viewer, $max)
 {
-    if (!function_exists('pg_design_ai_page') || !function_exists('ws_change_allowed') || !ws_change_allowed($viewer, 'page_new', 0)) {
+    if (!function_exists('ws_change_allowed') || !ws_change_allowed($viewer, 'page_new', 0)) {
         return array();
     }
 
@@ -391,6 +391,8 @@ function ws_ai_post_pages_homes($viewer, $max)
  */
 function ws_ai_post_pages_folder_home($folder, $name)
 {
+    ws_assist_pn_load();
+
     $rows = db_items("SELECT page_id FROM page
         WHERE page_folder = '" . (int) $folder . "' AND page_home <> 'yes' AND " . pg_page_visual_design_sql('page.') . "
         ORDER BY page_timestamp DESC, page_id DESC

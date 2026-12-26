@@ -12,7 +12,7 @@ module: seo
 
 ## What read clean?
 - Every query of `get_sitemap_info.php` that reads `sitemap` also reads `noindex` (pages, catalog detail, form item view, calendar event view; designed detail pages through the `noindex = 0` list).
-- Private, member-only and archived folders, the Recycle Bin and the Drafts folder: `get_access_control_type()` answers private for the bin chain and the Drafts folder is created private, so their pages are never listed.
+- Private, member-only and archived folders, the Recycle Bin and the Drafts folder: `get_access_control_type()` answers private for the bin chain and the Drafts folder is created private, so their pages are never listed. (confirmed 1, 2026-12-25)
 - Binned products and groups (`enabled = 0`), disabled groups, unpublished calendar events, incomplete records: left out.
 - A failed query never yields an empty sitemap: `output_error()` and `pg_db_run()` stop the request, so no empty copy is kept.
 - Addresses: page names, product and record address names go through `encode_url_path()` and `h()`; record address names are ASCII slugs (`create_address_name()`). `lastmod` is `gmdate('Y-m-d\TH:i:s\Z')`, UTC.

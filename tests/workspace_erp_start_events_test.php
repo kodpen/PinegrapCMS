@@ -39,6 +39,7 @@ function workspace_erp_start_events_list()
 		'erp.edoc.received'        => 'edoc',
 		'erp.quote.accepted'       => 'erp_quote',
 		'erp.quote.rejected'       => 'erp_quote',
+		'erp.quote.change_requested' => 'erp_quote',
 	);
 }
 
@@ -79,8 +80,12 @@ function test_workspace_erp_start_events_outputs()
 	pg_assert_same(array('number', 'direction', 'date', 'currency', 'account_id', 'cash_account_id', 'payment_method', 'invoice_id', 'description'), $keys('erp.receipt.created'));
 	pg_assert_same(array('gib_number', 'invoice_type', 'issue_date', 'supplier_title', 'supplier_tax_number', 'currency'), $keys('erp.edoc.received'));
 
-	foreach (array('erp.quote.accepted', 'erp.quote.rejected') as $event) {
-		pg_assert_same(array('number', 'status', 'account_id', 'issue_date', 'valid_until', 'currency'), $keys($event), $event);
+	foreach (array(
+		'erp.quote.accepted' => array(),
+		'erp.quote.rejected' => array('answered_by', 'note'),
+		'erp.quote.change_requested' => array('note'),
+	) as $event => $more) {
+		pg_assert_same(array_merge(array('number', 'status', 'account_id', 'issue_date', 'valid_until', 'currency'), $more), $keys($event), $event);
 	}
 
 	$kept = pg_event_workspace_payload('erp.invoice.edoc_changed', array('id' => 7, 'edoc' => array('provider' => 'x', 'status' => 'accepted')));

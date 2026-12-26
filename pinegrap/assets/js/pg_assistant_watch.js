@@ -6,8 +6,9 @@
  * (includes/workspace/assistant_talk_screen_view.php tells it). One value
  * a line, in this order: the screen's name, the open dialog or drawer, then
  * the screen's headings, a table's visible rows, each field's label and
- * value as typed (unsaved too; a rich text field's words, chips), buttons and links by label, notices, and
- * last the focused element.
+ * value as typed (unsaved too; a rich text field's words, chips) with the
+ * help line the screen draws for it, buttons and links by label, notices,
+ * and last the focused element.
  *
  * Never read: a password field, a field or part marked data-pg-secret (a
  * part's text and fields alike), a field whose name says it holds a key,
@@ -259,6 +260,51 @@
         return "Field: " + (labelOf(field) || "?") + " = " + (value === "" ? "(empty)" : value);
     }
 
+    // The help lines the screen draws for a field ("Help: ..."): the visible
+    // .form-text its aria-describedby names, a radio's also by its fieldset.
+    function helpLines(field) {
+        var group = (String(field.type || "").toLowerCase() === "radio") ? field.closest("fieldset[aria-describedby]") : null;
+        var ids = [field.getAttribute("aria-describedby"), group ? group.getAttribute("aria-describedby") : ""].join(" ");
+
+        return ids.split(/\s+/).filter(Boolean).map(function (id) {
+            var node = document.getElementById(id);
+            var help = (hasClass(node, "form-text") && shown(node) && !secretPart(node)) ? words(node) : "";
+
+            return help ? "Help: " + help : "";
+        }).filter(Boolean);
+    }
+
+    // Help lines never push out what the screen shows. On a screen too long
+    // to be told whole, a line told before goes first, then the others from
+    // the top, until it fits: a form's plainest fields stand at its top.
+    function fitHelp(lines) {
+        var over = lines.join("\n").length - (MAX - 200);
+        var told = {};
+
+        function drop(test) {
+            lines = lines.filter(function (line) {
+                if ((over <= 0) || !/^Help: /.test(line) || !test(line)) {
+                    return true;
+                }
+
+                over -= line.length + 1;
+
+                return false;
+            });
+        }
+
+        drop(function (line) {
+            var again = !!told["=" + line];
+
+            told["=" + line] = true;
+
+            return again;
+        });
+        drop(function () { return true; });
+
+        return lines;
+    }
+
     function cellText(cell) {
         return secretPart(cell) ? UNREAD : words(cell, 120);
     }
@@ -356,6 +402,7 @@
 
                 if (line) {
                     out.push(line);
+                    out.push.apply(out, helpLines(node));
                 }
             } else if ((tag === "a") && node.hasAttribute("href")) {
                 var link = nameOf(node);
@@ -460,9 +507,9 @@
         partLines(main, column, out, open);
 
         // Neighbouring repeats (a button drawn twice for two widths) once.
-        return joined(out.filter(function (line, index) {
+        return joined(fitHelp(out.filter(function (line, index) {
             return (index === 0) || (line !== out[index - 1]);
-        }), focusLine(column));
+        })), focusLine(column));
     }
 
     // "Also as a picture": one frame of this tab, through the browser's own
@@ -750,7 +797,7 @@
     window.pgAssistantWatch = {
         read: read,
         // The reader's parts, for its tests.
-        told: {words: words, name: nameOf, shown: shown, secret: secretField, joined: joined, label: labelOf, clean: clean, html: htmlWords},
+        told: {words: words, name: nameOf, shown: shown, secret: secretField, joined: joined, label: labelOf, help: helpLines, fitHelp: fitHelp, clean: clean, html: htmlWords},
         // The same rules for the module that fills the fields
         // (pg_assistant_fill.js): the open dialogs, the editor over a field
         // and whether a field is on the screen.

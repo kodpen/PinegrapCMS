@@ -899,7 +899,7 @@ function api_fail_scope($needed) {
 
 	$off = api_scope_module_off(
 		$needed,
-		defined('ECOMMERCE') && (ECOMMERCE === true),
+		api_scope_shop_open($needed),
 		!defined('CALENDARS') || (CALENDARS === true));
 
 	if ($off === 'ecommerce') {

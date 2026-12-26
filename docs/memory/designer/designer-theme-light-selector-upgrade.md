@@ -14,7 +14,9 @@ description: Upgrade step 11.0.32 splits the Themes panel's old combined light b
   - `design_template.template_json` `assets.css`, which new designs are installed from;
   - design CSS files (`files.design = 1`) in exactly the shape the old "Save these colours as a theme" wrote (`pg_theme_vars_is_old_theme_file()`), rewritten as the button writes now, `files.size` updated. It loads after User Styles and broke Dark on its own; the editor never touches it.
 - Left as they are: text that is no JSON list, a list without User Styles, text without the old block, a stylesheet changed by hand, palette files (their unquoted `[data-bs-theme=light]` is not matched, as in the editor).
-- One row at a time in id order. Past the pass budget it writes the last id and counts per column to `data/temp/upgrade_theme_light_selector.json` and calls `install_pause()`; the next pass goes on after that id (a new request from the file, when under 10 minutes old). Deleted when the step ends. Without the file it starts over: finished rows are read, not written.
+- One row at a time in id order, every pass from the first row. The rows alone say what is done (#21075); a last id kept in a file skipped rows of a restored dump.
+- Past the pass budget it pauses, only after a row it rewrote.
+- Still with a file: 11.0.336 (`upgrade_2026_11_0_lead_repair()`) and the block rule steps 11.0.340, 11.0.343 and 11.0.349 (`pg_designer_block_rule_fixes_run()`).
 - One `install_ran()` note with counts, `install_skipped()` when nothing changed.
 
 ## Why was the dark block found again before the insert?

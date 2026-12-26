@@ -176,3 +176,25 @@ function test_settings_integrations_fold_reviews_failing()
 	pg_assert_same(array(lang('Not connected'), 'pg-tone-gray'), pg_integrations_fold_reviews(false, true)['pill'], 'not connected wins');
 	pg_assert_same(array(lang('Connected'), 'pg-tone-teal'), pg_integrations_fold_reviews(true, false)['pill']);
 }
+
+// The search of the settings dialog names a card as its row does.
+function test_settings_search_names_a_card_as_its_row()
+{
+	require_once(PG_FUNCTIONS_DIR . '/includes/fn/languages_settings_fold.php');
+
+	$registry = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/settings/registry.php');
+	$named = array();
+
+	foreach (pg_integrations_fold_order() as $key) {
+		$named[$key] = array('integrations_settings_fold.php', pg_integrations_fold_face($key)['name']);
+	}
+
+	foreach (pg_languages_fold_order() as $key) {
+		$named[$key] = array('languages_settings_fold.php', pg_languages_fold_face($key)['name']);
+	}
+
+	foreach ($named as $key => $row) {
+		pg_assert_same(1, preg_match("/'pgset-" . $key . "'\s*=> lang\('([^']+)'\),/", $registry, $found), $key . ' is a section');
+		pg_assert_same($row[1], lang($found[1]), $key . ': one name');
+	}
+}

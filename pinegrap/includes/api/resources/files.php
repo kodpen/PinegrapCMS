@@ -397,6 +397,8 @@ function api_files_extension_from_bytes($bytes) {
 
 function api_files_create($params) {
 
+	require_once(dirname(__FILE__) . '/forms.php');
+
 	$app = api_current_app();
 
 	$has_content = (isset($params['content_base64']) && $params['content_base64'] !== '');
@@ -925,7 +927,7 @@ function api_files_delete($params) {
 	}
 
 	// A conversation's or a note's file is binned only by who may open it, as
-	// in the file manager: who deletes a file opens it in the bin.
+	// in the file manager.
 	if (pg_files_held_ids(array($id), array('id' => (int)$app['owner']['id']))) {
 
 		api_fail(403, 'forbidden', pg_file_held_message($file['name']));

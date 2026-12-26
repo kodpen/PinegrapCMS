@@ -10,7 +10,7 @@ module: email_campaign_schedule
 
 ## What is the end of an event?
 - `pg_calendar_event_base_time()`: an all-day event ends at 23:59:59 of its last day, a date of a series at its own end, an event stored with no end (or one before its start) as it starts.
-- A series whose places are shared is reserved on date 0, so it counts from its first date, as the start does.
+- A series whose places are shared is reserved on date 0, so it counts from its first date that takes place, as the start does: a first date removed (a public holiday) moves the waiting campaigns to the next one, Unremove moves them back (`pg_calendar_event_reserved()`).
 - A time of day moves the message on to the next such time after the length: an all-day event ending on the 5th, "1 day after, at 10:00", goes on the 7th.
 
 ## Can a switch to the end write to somebody twice or years late?
@@ -22,6 +22,6 @@ module: email_campaign_schedule
 - The column was an ENUM and is VARCHAR(40) since step `upgrade_2026_11_0_campaign_base_text()` ([[decisions-made-schema-96]] has the rule). No earlier step adds a value to it. While the database is behind the files the panel sends everybody to the upgrade; the API answers and refuses the end with 503 (`pg_email_campaign_profile_end_base_ready()`, `varchar(` is a yes).
 
 ## What becomes a flow?
-- Only length 0, "at the end", with or without a time of day: a Wait until `{{trigger.end_at}}` of `calendar_event.reserved`. "N days after" the start or the end stays a profile, as the Wait box counts back from a date, never on; the report says so.
+- "At the end" and "N after the end", with or without a time of day: a Wait until `{{trigger.end_at}}` of `calendar_event.reserved`, or that long after it. Over 90 days it stays a profile, with the reason of every too long wait.
 
 Related: docs/memory/core/campaign-profile-flow-map.md, docs/memory/commerce/online-talk-hunt.md

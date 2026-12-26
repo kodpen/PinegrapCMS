@@ -66,6 +66,48 @@ function pg_shipment_left_shop_sql($alias, $ready = null)
 }
 
 /**
+ * An order's numbered parcels by whether they left the shop: on 'left' the
+ * parcels that did, on 'label' those with a bought label that has not moved.
+ * A label on an address with units marked as shipped left: somebody said so.
+ * Pure.
+ *
+ * @param array $parcels rows as pg_shipment_left_shop() takes them, with
+ *                       marked (units of the address marked as shipped)
+ * @return array left, label: lists of the rows
+ */
+function pg_order_parcels_split(array $parcels)
+{
+    $out = array('left' => array(), 'label' => array());
+
+    foreach ($parcels as $parcel) {
+        if (trim((string) ($parcel['number'] ?? '')) === '') {
+            continue;
+        }
+
+        $out[(pg_shipment_left_shop($parcel) || ((int) ($parcel['marked'] ?? 0) > 0)) ? 'left' : 'label'][] = $parcel;
+    }
+
+    return $out;
+}
+
+/**
+ * pg_order_parcels_split() of a stored order.
+ *
+ * @param int $order_id
+ * @return array left, label: lists of ship_to_id, number and what the rule reads
+ */
+function pg_order_parcels_left($order_id)
+{
+    return pg_order_parcels_split((array) db_items(
+        "SELECT parcel.ship_to_id, parcel.number" . (pg_shipment_rows_ready() ? ", parcel.source, parcel.status, parcel.delivered_at" : "") . ",
+            (SELECT COALESCE(SUM(order_items.shipped_quantity), 0) FROM order_items
+                WHERE (order_items.order_id = parcel.order_id) AND (order_items.ship_to_id = parcel.ship_to_id)) AS marked
+        FROM shipping_tracking_numbers AS parcel
+        WHERE (parcel.order_id = '" . (int) $order_id . "') AND (TRIM(parcel.number) != '')
+        ORDER BY parcel.id"));
+}
+
+/**
  * The word the Shipped pill (pg_order_view_address_shipping()) reads for a
  * parcel: its status, or 'label' for one that has not left the shop. Pure.
  *
@@ -92,18 +134,28 @@ function pg_shipment_pill_word(array $parcel)
  *   was, all of the line left once its address has a parcel that left
  *   (pg_shipment_left_shop()), and none before. The orders' Shipped pill reads the same.
  * - Nothing recorded for the line: a new order's units are still here; of an
- *   order older than $waiting_days nobody knows.
+ *   order older than $waiting_days nobody knows. A line sold on pre-order
+ *   counts from its own day, on an order no older than PG_PREORDER_ORDER_DAYS.
  * - ship_date and delivery_date are not read: the checkout fills them in as
  *   an estimate.
  * - A unit refunded without a return never left while an unsent one is
- *   there; a returned one had been sent.
+ *   there; a returned one had been sent, as far as so many were: a return
+ *   may name goods that never left, and they are not sent after their money
+ *   went back.
+ * - A number typed alone speaks for what was in the shop until then: a unit
+ *   refunded before the parcel left stayed there. A return recorded without
+ *   money names the unit refunded before it, which had been sent after all.
  *
  * @param array $order        type (orders.type), order_date (unix time)
  * @param array $lines        rows of id, quantity, shipped_quantity,
  *                            show_shipped_quantity (a quantity was typed),
  *                            tracked (its address has a parcel that left),
  *                            refunded (units the order screen's refunds gave
- *                            back), returned (units of refunded returns)
+ *                            back), refunded_before (those of them noted
+ *                            before the address's first parcel left),
+ *                            returned (units of refunded returns), recorded
+ *                            (those of them without money),
+ *                            preorder_date (Y-m-d) of a line sold on pre-order
  * @param int   $now          unix time
  * @param int   $waiting_days how long an order with nothing recorded counts
  *                            as waiting
@@ -112,7 +164,8 @@ function pg_shipment_pill_word(array $parcel)
  */
 function pg_units_to_send(array $order, array $lines, $now, $waiting_days)
 {
-    $old = ((int) ($order['order_date'] ?? 0) < (int) $now - (int) $waiting_days * 86400);
+    $placed = (int) ($order['order_date'] ?? 0);
+    $since = (int) $now - (int) $waiting_days * 86400;
     $out = array();
 
     foreach ($lines as $line) {
@@ -120,6 +173,9 @@ function pg_units_to_send(array $order, array $lines, $now, $waiting_days)
         $sent = min($ordered, max(0, (int) ($line['shipped_quantity'] ?? 0)));
         $typed = !empty($line['show_shipped_quantity']) || ($sent > 0);
         $known = true;
+        $day = (string) ($line['preorder_date'] ?? '');
+        $old = ($placed < $since)
+            && (($day === '') || ($day < date('Y-m-d', $since)) || ($placed < (int) $now - PG_PREORDER_ORDER_DAYS * 86400));
 
         if ((string) ($order['type'] ?? '') === 'local') {
             $sent = $ordered;
@@ -128,7 +184,14 @@ function pg_units_to_send(array $order, array $lines, $now, $waiting_days)
             $known = !empty($line['tracked']) || !$old;
         }
 
-        $refunded = min($ordered - $sent, max(0, (int) ($line['refunded'] ?? 0) - max(0, (int) ($line['returned'] ?? 0))));
+        // A refund by lines and a return may name the same unit.
+        $returned = max(0, (int) ($line['returned'] ?? 0));
+        $refunded = min($ordered - $sent, max($returned, (int) ($line['refunded'] ?? 0)) - min($returned, $sent));
+
+        if (!$typed && !empty($line['tracked']) && ((string) ($order['type'] ?? '') !== 'local')) {
+            $refunded = max(0, min((int) ($line['refunded_before'] ?? 0) - (int) ($line['recorded'] ?? 0), $ordered - $returned));
+            $sent = $ordered - $refunded;
+        }
 
         $out[(int) $line['id']] = array(
             'ordered'  => $ordered,
@@ -140,6 +203,43 @@ function pg_units_to_send(array $order, array $lines, $now, $waiting_days)
     }
 
     return $out;
+}
+
+/**
+ * The units of a line the order screen's refunds gave back before a time.
+ * Pure.
+ *
+ * @param array $notes   pg_orders_refund_notes() of the order
+ * @param int   $line_id
+ * @param int   $time    unix time; 0 when it is not known, which is before
+ *                       nothing
+ * @return int
+ */
+function pg_units_refunded_before(array $notes, $line_id, $time)
+{
+    $units = 0;
+
+    foreach ($notes as $note) {
+        if (($note['at'] > 0) && ($note['at'] < (int) $time)) {
+            $units += (int) ($note['lines'][(int) $line_id] ?? 0);
+        }
+    }
+
+    return $units;
+}
+
+/**
+ * When a parcel left, in SQL: when its number was recorded, or the earlier
+ * day it is said to have left. A corrected number is a row of its own that
+ * keeps the first one's day. For MySQL and SQLite both.
+ *
+ * @param string $alias the shipping_tracking_numbers row of the query
+ * @return string
+ */
+function pg_shipment_left_time_sql($alias)
+{
+    return "(CASE WHEN " . $alias . ".shipped_at > 0 AND " . $alias . ".shipped_at < " . $alias . ".created_at"
+        . " THEN " . $alias . ".shipped_at ELSE " . $alias . ".created_at END)";
 }
 
 /**
@@ -221,22 +321,26 @@ function pg_orders_units_to_send(array $order_ids, $now = null)
             $orders[(int) $order['id']] = $order;
         }
 
-        // An address with a parcel that left; one on no address speaks
-        // for the whole order.
+        // An address with a parcel that left, and when the first did; one on
+        // no address speaks for the whole order.
         $tracked = array();
+        $first_left = pg_shipment_rows_ready() ? 'MIN(' . pg_shipment_left_time_sql('parcel') . ')' : '0';
 
-        foreach ((array) db_items("SELECT DISTINCT parcel.order_id, parcel.ship_to_id FROM shipping_tracking_numbers AS parcel WHERE (parcel.order_id IN (" . $in . ")) AND " . pg_shipment_left_shop_sql('parcel')) as $parcel) {
-            $tracked[(int) $parcel['order_id']][(int) $parcel['ship_to_id']] = true;
+        foreach ((array) db_items("SELECT parcel.order_id, parcel.ship_to_id, " . $first_left . " AS first_left FROM shipping_tracking_numbers AS parcel WHERE (parcel.order_id IN (" . $in . ")) AND " . pg_shipment_left_shop_sql('parcel') . " GROUP BY parcel.order_id, parcel.ship_to_id") as $parcel) {
+            $tracked[(int) $parcel['order_id']][(int) $parcel['ship_to_id']] = (int) $parcel['first_left'];
         }
 
         $refunds = pg_orders_units_refunded($chunk);
+        $notes = pg_orders_refund_notes(array_keys(array_intersect_key($refunds, $tracked)));
 
-        foreach ((array) db_items("SELECT order_items.id, order_items.order_id, order_items.ship_to_id, order_items.quantity, order_items.shipped_quantity, order_items.show_shipped_quantity
+        foreach ((array) db_items("SELECT order_items.id, order_items.order_id, order_items.ship_to_id, order_items.quantity, order_items.shipped_quantity, order_items.show_shipped_quantity" . (pg_order_item_preorder_ready() ? ', order_items.preorder_date' : '') . "
             FROM order_items
             WHERE (order_items.order_id IN (" . $in . "))" . pg_order_item_active_sql() . "
             ORDER BY order_items.id") as $line) {
             $order_id = (int) $line['order_id'];
-            $line['tracked'] = isset($tracked[$order_id][(int) $line['ship_to_id']]) || isset($tracked[$order_id][0]);
+            $left = array_intersect_key($tracked[$order_id] ?? array(), array((int) $line['ship_to_id'] => true, 0 => true));
+            $line['tracked'] = (bool) $left;
+            $line['refunded_before'] = ($left && isset($notes[$order_id])) ? pg_units_refunded_before($notes[$order_id], $line['id'], min($left)) : 0;
             $lines[$order_id][] = $line + ($refunds[$order_id][(int) $line['id']] ?? array('refunded' => 0, 'returned' => 0));
         }
 
@@ -250,37 +354,49 @@ function pg_orders_units_to_send(array $order_ids, $now = null)
 
 /**
  * The units of the orders' lines that money went back for: by the order
- * screen's refunds by lines, and by returns (pg_credit_points_lines_counted()
- * reads both). An order with neither is left out before it is asked.
+ * screen's refunds by lines, and by returns
+ * (pg_credit_points_orders_counted() reads both). An order with neither is
+ * not in the answer.
  *
  * @param int[] $order_ids whole numbers above 0
- * @return array order id => line id => refunded, returned
+ * @return array order id => line id => refunded, returned, recorded (those of
+ *               the returned without money)
  */
 function pg_orders_units_refunded(array $order_ids)
 {
-    $in = implode(',', array_map('intval', $order_ids));
+    $out = array();
 
-    if ($in === '') {
-        return array();
+    foreach (pg_credit_points_orders_counted($order_ids) as $order_id => $lines) {
+        foreach ($lines as $line_id => $kinds) {
+            $out[$order_id][(int) $line_id] = array(
+                'refunded' => (int) ($kinds['screen'] ?? 0),
+                'returned' => (int) ($kinds['paid'] ?? 0) + (int) ($kinds['recorded'] ?? 0),
+                'recorded' => (int) ($kinds['recorded'] ?? 0),
+            );
+        }
     }
 
-    $asked = pg_schema_has('order_refunds', 'notes')
-        ? (array) db_values("SELECT DISTINCT order_id FROM order_refunds WHERE (order_id IN (" . $in . ")) AND (notes LIKE '%lines:%')")
-        : array();
+    return $out;
+}
 
-    if (pg_returns_ready()) {
-        $asked = array_merge($asked, (array) db_values("SELECT DISTINCT order_id FROM order_returns WHERE order_id IN (" . $in . ")"));
+/**
+ * The orders' refunds by lines from the order screen, each with its time.
+ *
+ * @param int[] $order_ids whole numbers above 0
+ * @return array order id => list of at (unix time), lines (line id => units)
+ */
+function pg_orders_refund_notes(array $order_ids)
+{
+    if (!$order_ids || !pg_schema_has('order_refunds', 'notes')) {
+        return array();
     }
 
     $out = array();
 
-    foreach (array_unique(array_map('intval', $asked)) as $order_id) {
-        foreach (pg_credit_points_lines_counted($order_id) as $line_id => $kinds) {
-            $out[$order_id][(int) $line_id] = array(
-                'refunded' => (int) ($kinds['screen'] ?? 0),
-                'returned' => (int) ($kinds['paid'] ?? 0) + (int) ($kinds['recorded'] ?? 0),
-            );
-        }
+    foreach ((array) db_items("SELECT order_id, notes, UNIX_TIMESTAMP(created_at) AS noted_at FROM order_refunds
+        WHERE (order_id IN (" . implode(',', array_map('intval', $order_ids)) . ")) AND (refund_type = 'refund') AND (notes LIKE '%lines:%')
+        ORDER BY id") as $row) {
+        $out[(int) $row['order_id']][] = array('at' => (int) $row['noted_at'], 'lines' => pg_credit_points_screen_noted(array($row['notes'])));
     }
 
     return $out;

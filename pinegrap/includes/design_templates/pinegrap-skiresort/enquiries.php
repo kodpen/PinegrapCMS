@@ -209,7 +209,13 @@ $enquiry_widgets = array(
                 $detail(lang('Nights'), '', lang('Nights'), $bound($sample_nights, 'nights')),
                 $detail(lang('Guests'), '', lang('Guests'), $bound($sample_guests, 'guests')),
                 $detail(lang('Also wanted'), '', lang('Also wanted'), $bound($sample_extras, 'extras')),
+                $detail(lang('A list or a programme'), 'text-break', lang('Attachment'), array(
+                    $span('guests.pdf', 'pg-field-value d-none', lang('Value'), $bind('attachment')),
+                    $link('guests.pdf', '#', '', array(), array('target' => '_blank', 'rel' => 'noopener',
+                        '_bindings' => array('href' => 'attachment', 'text' => 'attachment__file_name'))),
+                ), true),
                 $detail(lang('Name'), '', lang('Name'), $visitor_name(), true),
+                $detail(lang('Reply by'), '', lang('Reply by'), $bound($contact_choices[0][1], 'reply_by')),
                 $detail(lang('Reference Code'), 'mb-0 font-monospace', lang('Reference Code'), $bound('ABC123', 'reference_code'))
             ),
             $sample_enquiry_notes,
@@ -232,6 +238,8 @@ $enquiry_widgets = array(
             $mail_heading(lang('A new stay enquiry')),
             $mail_para(lang('It came from the stays and groups form. Send an offer under the enquiry on its page and set the status; what you write there reaches the guest by e-mail.')),
             $mail_enquiry(),
+            // Names the file alone; it opens from the enquiry's page.
+            $mail_line(lang('A list or a programme'), array($span('guests.pdf', '', lang('Attachment'), $bind('attachment__file_name')))),
             $mail_sender($sample_enquiry_notes),
             $mail_button(lang('Open the enquiry'), '{{page:enquiry_view}}?r=^^reference_code^^'),
             $mail_reference(),

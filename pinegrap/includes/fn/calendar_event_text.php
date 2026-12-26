@@ -219,6 +219,13 @@ function pg_calendar_event_text_changed($store, $name, array $changes, array $be
     };
     $new_place = ($before['place'] !== $after['place'])
         ? (($after['place'] !== '') ? $after['place'] : lang('Place: not given')) : '';
+    $new_name = pg_calendar_event_notice_new_name($before, $after);
+
+    // The place ends its sentence where the new name follows it.
+    if (($new_place !== '') && ($new_name !== '')) {
+        $new_place = rtrim($new_place, '.') . '.';
+    }
+
     $sentences = array();
     $gone = array();
     $gone_whole = true;
@@ -252,6 +259,10 @@ function pg_calendar_event_text_changed($store, $name, array $changes, array $be
         $sentences[] = pg_sms_message_render($template, array('event' => $name, 'date' => $was, 'new_date' => $now, 'place' => $new_place));
     }
 
+    if ($sentences && ($new_name !== '')) {
+        $sentences[] = pg_sms_message_render(lang('It is now called ^^event^^.'), array('event' => $new_name));
+    }
+
     if ($gone) {
         sort($gone);
         $sentences[] = pg_sms_message_render(lang('^^event^^ on ^^date^^ will not take place.'),
@@ -259,6 +270,33 @@ function pg_calendar_event_text_changed($store, $name, array $changes, array $be
     }
 
     return pg_calendar_event_text_fit($store, $sentences);
+}
+
+/**
+ * The text to one person whose dates of several events on one day will not
+ * take place, in the language held while it is called. The day and what
+ * became of it come first: a long list of events ends in "…". Pure but for
+ * lang().
+ *
+ * @param string $store
+ * @param array  $parts       pg_calendar_event_notice_deliver_parts()
+ * @param string $date_format
+ * @param string $time_format
+ * @return string
+ */
+function pg_calendar_event_text_day($store, array $parts, $date_format, $time_format)
+{
+    $events = array();
+
+    foreach ($parts as $part) {
+        $change = reset($part['changes']);
+        $clock = (!$part['before']['all_day'] && $part['before']['show_start']) ? date($time_format, $change['was'][0][0]) . ' ' : '';
+        $events[] = $clock . pg_calendar_event_notice_line($part['before']['name']);
+    }
+
+    return pg_calendar_event_text_fit($store, array(pg_sms_message_render(
+        lang('Your reservations on ^^date^^ will not take place: ^^events^^'),
+        array('date' => pg_calendar_event_notice_day_of($parts, $date_format), 'events' => implode(', ', $events)))));
 }
 
 /**

@@ -38,10 +38,12 @@ the Workspace change card have writers of their own and send none.
 
 ## Which columns are not guarded?
 
-The rest of the form, texts and switches included (the groups and the
-pictures are, `product-group-opened-earlier.md`), and the Bundle card: its
-contents, Bundle Price and discount are written together as the screen shows
-them. A price summed from the contents is worked out again on every save.
+The Bundle card and a bundle's Backorder box: contents, Bundle Price and
+discount are written together as the screen shows them. A price summed from the
+contents is worked out again on every save. Every other column of the form, the
+tax rate, texts and switches included, is compared through `opened_values`
+(`core/form-left-open-hunt.md`, #20716); the groups and the pictures have their
+own guard (`product-group-opened-earlier.md`).
 
 ## What happens to an option deleted while the screen was open?
 

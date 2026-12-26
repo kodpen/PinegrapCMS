@@ -15,8 +15,8 @@ description: What an application's window holds (head, tabs, General, Connect) a
 
 ## Which guides are there?
 - `api_app_guides($at)` (pure; the site's addresses come in), in order: key_secret, token, console, mcp_signin, devices, agent. Each: icon, tone, title, line, acts (application or person), kinds, secret, intro, steps (title, text, a value with Copy or a link), clients, notes.
-- MCP with sign-in: the MCP file address, the compact list's (`mcp-compact-list.md`), Connect to Claude (`claude-connect-button.md`); no short or discovery address.
-- One token: the API and the MCP address and `Authorization: Bearer TOKEN` (`application-access-keys.md`). Agent in a channel: PINEGRAP_KEY and PINEGRAP_SECRET, the start text (`ws_agent_start_text()`, English as written, only with the Workspace), how it waits.
+- MCP with sign-in: the MCP file address, the compact list's (`mcp-compact-list.md`), Connect to Claude (`claude-connect-button.md`); no short or discovery address. Its `clients` are the steps of each assistant app and developer tool (`application-access-assistant-apps.md`).
+- One token: the API and the MCP address and `Authorization: Bearer TOKEN` (`application-access-keys.md`). Agent in a channel has `ways` in place of steps (`api_app_agent_ways()`): where it runs, each way's steps, sketch and start text (`application-access-connect-step.md`). The Claude Console guide copies the start text of the polling way.
 - Claude Console: `application-access-console-guide.md`.
 - Guide texts go through `lang()`; the start text an agent reads stays English (`workflow/decisions-made-product-92.md`).
 

@@ -17,7 +17,7 @@ description: A picture, video or document an assistant makes in a channel: the f
 - A request whose only thing so far is a waiting video has no work file: `ws_ai_made_map()` reads the asker's list of pieces too. A deleted answer, a lost right or a closed channel ends the piece at the keep (`ws_ai_made_may_keep()`), and nothing is saved.
 
 ## Where is it in the code?
-- `includes/workspace/assistant_channel_cards.php`; the message carries `made`, `messageNode()` draws it with `pgAssistantCards.made()`. `ws_ai_made_script()` prints the script for readers who may not use the assistants: the panel's header does not.
+- `includes/workspace/assistant_channel_cards.php`, loaded by `ws_ai_cards_load()` before a call, not with the module; the message carries `made`, `messageNode()` draws it with `pgAssistantCards.made()`. `ws_ai_made_script()` prints the script for readers who may not use the assistants: the panel's header does not.
 - The asker's tab asks `assistant_channel_sync` while something waits, and `assistant_channel_again` starts "Draw again" (one request on a double press).
 
 ## Who else reads it?

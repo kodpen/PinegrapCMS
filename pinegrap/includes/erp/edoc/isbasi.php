@@ -1050,6 +1050,8 @@ function erp_edoc_isbasi_item_code($product_id, $withholding_code = '', $withhol
  */
 function erp_edoc_isbasi_line_detail($line, $sku = '')
 {
+    // İşbaşı multiplies the quantity and the price.
+    $line = erp_line_at_its_price($line);
     $discount = erp_edoc_isbasi_line_discount($line);
     $product_id = (int) ($line['product_id'] ?? 0);
     $has_withholding = ((float) $line['withholding_rate'] > 0) && ((string) $line['withholding_code'] !== '');
@@ -2713,7 +2715,7 @@ function erp_edoc_isbasi_unit_name($code)
     $map = array(
         'C62' => 'Adet', 'KGM' => 'Kg', 'GRM' => 'Gr', 'MTR' => 'Metre', 'MTK' => 'm2', 'LTR' => 'Litre',
         'HUR' => 'Saat', 'DAY' => 'Gün', 'MON' => 'Ay', 'SET' => 'Set', 'PA' => 'Paket', 'BX' => 'Kutu',
-        'TNE' => 'Ton', 'MTQ' => 'm3',
+        'TNE' => 'Ton', 'MTQ' => 'm3', 'KWH' => 'kWh',
     );
 
     return $map[strtoupper((string) $code)] ?? 'Adet';

@@ -298,6 +298,8 @@ function ws_change_new_rows($refs)
                 'status'       => (string) $row['status'],
                 'record_id'    => (int) $row['record_id'],
                 'requested_by' => (int) $row['requested_by'],
+                // Where it will lie, which its reader is asked for.
+                'fields'       => (string) $row['fields'],
                 'name'         => ws_change_record_name((string) $row['record_type'], $names),
             );
         }

@@ -132,7 +132,7 @@ function test_ws_voice_agent_asked_after_the_transcript()
 function test_ws_voice_agent_in_a_discussion()
 {
 	$threads = ws_voice_agents_test_source('includes/workspace/threads.php');
-	pg_assert_contains("\$server = function_exists('ws_mcp_ask_server') ? ws_mcp_ask_server(\$body, \$message_id) : null;", $threads, 'the agent a reply answers');
+	pg_assert_contains("\$server = function_exists('ws_mcp_ask_server') ? ws_mcp_ask_server(\$body, \$message_id, \$read ? \$read['parent_server'] : null) : null;", $threads, 'the agent a reply answers');
 	pg_assert_contains("\$out[] = 'mcp:' . (int) \$server['id'];", $threads, 'followed as the agent');
 
 	$messages = ws_voice_agents_test_source('includes/workspace/messages.php');

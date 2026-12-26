@@ -91,7 +91,7 @@ function test_campaign_profile_flow_waits()
 
 	$days = $wait(array('schedule_length' => 3, 'schedule_time' => '10:00:00'));
 
-	pg_assert_same(array('mode' => 'for', 'at' => '', 'amount' => 3, 'unit' => 'days', 'time' => '10:00', 'passed' => 'go'), $days['config']);
+	pg_assert_same(array('mode' => 'for', 'side' => 'before', 'at' => '', 'amount' => 3, 'unit' => 'days', 'time' => '10:00', 'passed' => 'go'), $days['config']);
 	pg_assert_same($days['config'], ws_flow_delay_normalize($days['config']), 'kept as the Wait box keeps it');
 	pg_assert_same(array(), ws_flow_delay_problems($days['config'], 'W'), 'and valid');
 	pg_assert_same(3 * 1440 + 1440, $days['minutes'], 'a send time may add a day');
@@ -103,17 +103,25 @@ function test_campaign_profile_flow_waits()
 	$calendar = array('schedule_base' => 'calendar_event_start_time', 'schedule_period' => 'before');
 	$until = $wait($calendar + array('schedule_length' => 2));
 
-	pg_assert_same(array('mode' => 'until', 'at' => '{{trigger.start_at}}', 'amount' => 2, 'unit' => 'days', 'time' => '', 'passed' => 'end'), $until['config'], 'until the start less two days; a passed moment ends the run');
+	pg_assert_same(array('mode' => 'until', 'side' => 'before', 'at' => '{{trigger.start_at}}', 'amount' => 2, 'unit' => 'days', 'time' => '', 'passed' => 'end'), $until['config'], 'until the start less two days; a passed moment ends the run');
 	pg_assert_same(array(), ws_flow_delay_problems(ws_flow_delay_normalize($until['config']), 'W'));
 	pg_assert_false($wait($calendar + array('schedule_length' => 2, 'schedule_time' => '09:00:00'))['ok'], 'a time of day before the start moves later');
-	pg_assert_false($wait(array('schedule_base' => 'calendar_event_start_time', 'schedule_length' => 1))['ok'], 'after the start');
+	pg_assert_same(array('mode' => 'until', 'side' => 'after', 'at' => '{{trigger.start_at}}', 'amount' => 2, 'unit' => 'hours', 'time' => '', 'passed' => 'end'),
+		$wait(array('schedule_base' => 'calendar_event_start_time', 'schedule_length' => 2, 'schedule_unit' => 'hours'))['config'], 'after the start');
 	pg_assert_true($wait(array('schedule_base' => 'calendar_event_start_time', 'schedule_time' => '18:00:00'))['ok'], 'at the start, then a time of day');
 
 	$end = array('schedule_base' => 'calendar_event_end_time');
 	$at_end = $wait($end + array('schedule_time' => '10:00:00'));
-	pg_assert_same(array('mode' => 'until', 'at' => '{{trigger.end_at}}', 'amount' => 0, 'unit' => 'days', 'time' => '10:00', 'passed' => 'end'), $at_end['config'], 'at the end, then a time of day');
+	pg_assert_same(array('mode' => 'until', 'side' => 'before', 'at' => '{{trigger.end_at}}', 'amount' => 0, 'unit' => 'days', 'time' => '10:00', 'passed' => 'end'), $at_end['config'], 'at the end, then a time of day');
 	pg_assert_same(array(), ws_flow_delay_problems(ws_flow_delay_normalize($at_end['config']), 'W'));
-	pg_assert_same('It waits a time after the calendar event\'s end, which no Wait box counts from.', $wait($end + array('schedule_length' => 1))['reason']['string'], 'a day after the end stays a profile');
+	$after_end = $wait($end + array('schedule_length' => 1, 'schedule_time' => '10:00:00'));
+	pg_assert_same(array('mode' => 'until', 'side' => 'after', 'at' => '{{trigger.end_at}}', 'amount' => 1, 'unit' => 'days', 'time' => '10:00', 'passed' => 'end'), $after_end['config'], 'a day after the end');
+	pg_assert_same($after_end['config'], ws_flow_delay_normalize($after_end['config']), 'kept as the Wait box keeps it');
+	pg_assert_same('It waits longer than a flow\'s Wait box may.', $wait($end + array('schedule_length' => 91))['reason']['string'], 'longer than the box may');
+	pg_assert_same('It waits longer than a flow\'s Wait box may.', $wait(array('schedule_base' => 'calendar_event_start_time', 'schedule_length' => 91))['reason']['string']);
+	pg_assert_false($wait(array('schedule_period' => 'before', 'schedule_length' => 1) + $end)['ok'], 'before the end stays refused');
+	pg_assert_false($wait(array('schedule_period' => 'before') + $end)['ok']);
+	pg_assert_contains('plus', pg_profile_flow_box_line(array('kind' => 'delay', 'config' => $after_end['config'])), 'the report\'s line says after');
 
 	// Before the start with no length: the profile sends at that time on
 	// the day of the start or the day before, never after the start.
@@ -433,4 +441,21 @@ function test_campaign_profile_flow_publish_problems()
 	pg_assert_contains('From address', pg_profile_flow_reason_text($plan['left'][2]));
 	pg_assert_contains('Bad sender', pg_profile_flow_reason_text($plan['left'][3]), 'its follower stays with it');
 	pg_assert_same(array(), ws_flow_problems($plan['flows'][4]['graph']), 'what becomes a flow publishes');
+}
+
+// Both columns of the difference can be unsigned, and an unsigned difference
+// below zero fails the query (error 1690) before GREATEST(0, …) reads it: the
+// larger of the two has to be taken before the subtraction.
+function test_campaign_profile_flow_ahead_never_below_zero()
+{
+	$sql = pg_profile_flow_ahead_sql();
+
+	pg_assert_same(1, preg_match('/^\(GREATEST\((.+), ([a-z_]+)\) - ([a-z_]+)\)$/', $sql, $parts), 'the larger is taken before the subtraction: ' . $sql);
+	pg_assert_same('UNIX_TIMESTAMP(start_time)', $parts[1]);
+	pg_assert_same('created_timestamp', $parts[2]);
+	pg_assert_same($parts[2], $parts[3], 'what is taken off is one of the two compared');
+
+	$source = file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/campaign_profile_flow.php');
+	pg_assert_same(0, preg_match('/UNIX_TIMESTAMP\([a-z_.]+\) - /', $source), 'no bare difference is left in the file');
+	pg_assert_same(2, preg_match_all('/\(" \. pg_profile_flow_ahead_sql\(\) \. "\)/', $source), 'the average and the farthest both read it');
 }

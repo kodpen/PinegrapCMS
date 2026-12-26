@@ -15,8 +15,8 @@ module: subscriptions, subscription_renewal, subscription_card_saved
 - `subscriptions-stripe.md`, `subscriptions-iyzico.md`, `subscriptions-iyzico-replaced-card.md`; missing keys `subscriptions-provider-keys.md`; a card this site cannot open `subscriptions-unreadable-card.md`.
 
 ## How does it renew?
-- `subscriptions-renewal.md`; what a renewal keeps `subscriptions-renewal-keeps.md`; not sent or no answer `subscriptions-renewal-not-sent.md`; held `subscriptions-held-renewal.md`; resumed `subscriptions-resume-charge-date.md`.
-- Amount and tax: `subscriptions-price-notice.md`, `subscriptions-renewal-tax-rate.md`, `subscriptions-renewal-vat-id.md`, `subscriptions-market-currency.md`. Address: `subscriptions-delivery-address.md`. Commission: `subscriptions-affiliate-commission.md`.
+- `subscriptions-renewal.md`; what a renewal keeps `subscriptions-renewal-keeps.md`; not sent or no answer `subscriptions-renewal-not-sent.md`; held `subscriptions-held-renewal.md`; with Commerce off `shop-off-renewals-wait.md`; resumed `subscriptions-resume-charge-date.md`.
+- Amount and tax: `subscriptions-customer-price.md`, `subscriptions-price-notice.md`, `subscriptions-renewal-tax-rate.md`, `subscriptions-renewal-vat-id.md`, `subscriptions-market-currency.md`. Address: `subscriptions-delivery-address.md`. Commission: `subscriptions-affiliate-commission.md`.
 
 ## Who sees and changes it?
 - Customer: `subscriptions-account.md`, `subscriptions-mails.md`. Staff: `subscriptions-operator-screen.md`, `subscriptions-operator-words-errors.md`. The name shown: `subscriptions-product-name.md`. The lock of every change: `subscriptions-move-lock.md`.
@@ -24,5 +24,8 @@ module: subscriptions, subscription_renewal, subscription_card_saved
 
 ## What did the hunts find?
 - `subscriptions-hunt.md`, `subscriber-card-expires-hunt.md`.
+
+## Where does the buyer read the renewal before buying?
+- `subscriptions-said-before-buying.md`.
 
 Related: docs/memory/commerce/payment-drivers.md

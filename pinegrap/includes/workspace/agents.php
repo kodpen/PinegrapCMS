@@ -1326,3 +1326,27 @@ function ws_agent_delete($agent)
 
     return true;
 }
+
+/**
+ * The agents whose scheduled wake has come: the condition of the general
+ * job's look (ws_agent_wakes_due()) and of its pass (ws_agent_wakes_run()). Pure.
+ *
+ * @param int $now
+ * @return string SQL
+ */
+function ws_agent_wakes_due_where($now)
+{
+    return "kind = 'app' AND status = 'active' AND wake_next_at > 0 AND wake_next_at <= '" . (int) $now . "'";
+}
+
+/**
+ * The requests that wait at an agent's hourly brake: the condition of the
+ * general job's look (ws_agent_waiting_due()) and of its pass
+ * (ws_agent_waiting_hand_over()). Pure.
+ *
+ * @return string SQL
+ */
+function ws_agent_waiting_where()
+{
+    return "(agent LIKE 'await:%' OR agent LIKE 'mwait:%') AND status = 'queued'";
+}

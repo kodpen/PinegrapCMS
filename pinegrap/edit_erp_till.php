@@ -87,7 +87,7 @@ if (!$_POST) {
 
     // A receipt that was cancelled is still in the book, struck through, next
     // to the reversal that cancelled it; the reversal row is what says so.
-    $movements = (array) db_items("SELECT c.*, a.title AS account_title,
+    $movements = (array) db_items("SELECT c.*, " . erp_account_copy_select('erp_cash_transactions', 'c', 'a') . ",
             (SELECT r.id FROM erp_cash_transactions r WHERE r.doc_type = 'cancel' AND r.doc_id = c.id LIMIT 1) AS reversal_id
         FROM erp_cash_transactions c
         LEFT JOIN erp_accounts a ON c.account_id = a.id

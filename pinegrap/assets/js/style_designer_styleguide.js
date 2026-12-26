@@ -580,7 +580,7 @@ StyleDesigner.definePart('styleguide', function (K) {
         return (b.pairs || []).filter(function (p) { return p.mode === mode; }).map(function (p) {
             var fg = colourOf(rows, p.text), bg = colourOf(rows, p.surface);
             if (!fg || !bg) return '';
-            var v = p.ok ? ['bi-check-circle-fill', _sdT('Passes')]
+            var v = p.ok ? ['bi-check-circle-fill', _sdT('Passes (a check)', null, 'Passes')]
                 : (p.large_ok ? ['bi-exclamation-triangle-fill', _sdT('Large text only')] : ['bi-x-circle-fill', _sdT('Too weak for text')]);
             return '<div class="pgsg-card pgsg-pair"><span class="pgsg-aa" style="color:' + attr(cssVal(fg[mode])) + ';background:' + attr(cssVal(bg[mode])) + '" aria-hidden="true">Aa</span>' +
                 '<span class="pgsg-grow">' + esc(_sdT('{var:1} on {var:2}', [fg.name, bg.name])) + '</span>' +
@@ -618,7 +618,7 @@ StyleDesigner.definePart('styleguide', function (K) {
                 (note ? '<br><span class="pgsg-mute">' + esc(note) + '</span>' : '') + '</div></div>';
         });
         var heading = (b.fonts && b.fonts[0]) ? b.fonts[0].value : '';
-        h += '<div class="pgsg-h3" role="heading" aria-level="3">' + esc(_sdT('Scale')) + '</div><div class="pgsg-scale">';
+        h += '<div class="pgsg-h3" role="heading" aria-level="3">' + esc(_sdT('Scale (size)', null, 'Scale')) + '</div><div class="pgsg-scale">';
         (b.scale || []).forEach(function (st) {
             h += '<span class="pgsg-step"><span style="font-size:' + (parseInt(st.px, 10) || 16) + 'px;font-family:' + attr(cssVal(heading)) + '" aria-hidden="true">Aa</span>' +
                 '<small class="pgsg-mute">' + esc(st.name) + ' · ' + esc(st.px) + ' px</small></span>';

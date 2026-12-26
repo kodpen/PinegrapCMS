@@ -17,9 +17,10 @@
  * The prices are parts.php's own ($deposit, $gift_cards): the cards write
  * them with $money(), the products are made from the same figures, so the
  * page and the cart show one amount. A deposit is paid once the couple has
- * agreed to the proposal written under their enquiry, and a gift card is
- * sent by e-mail, so the products are not shippable and the checkout asks
- * for no delivery address.
+ * agreed to the proposal written under their enquiry; a gift card
+ * ('gift_card') sends its code by e-mail when the order completes, and the
+ * evening of a dinner is agreed by e-mail. So the products are not
+ * shippable and the checkout asks for no delivery address.
  *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
@@ -38,6 +39,21 @@ $shop_pages = array();
 // Deposits and Gift Cards group under the site's top group, each product
 // found again by its SKU. A deposit per venue package first, then the gift
 // cards.
+// A gift card ('gift_card') sends the recipient an e-mail with its code
+// when the order completes (_pg_tpl_gift_card_columns()); ^^amount^^ is the
+// bare figure, so the e-mail writes the currency sign itself, as a
+// character, not the entity the setting may hold (&#8378;): the e-mail is
+// plain text.
+$card_symbol = html_entity_decode(defined('BASE_CURRENCY_SYMBOL') ? (string)BASE_CURRENCY_SYMBOL : '$', ENT_QUOTES, 'UTF-8');
+$card_email = array(
+    'subject' => sprintf(lang('Your %s gift card for your wedding'), pg_money_placed('^^amount^^', $card_symbol)),
+    'body'    => implode("\n\n", array(
+        sprintf(lang('Someone thought of you: a %s gift card for your wedding.'), pg_money_placed('^^amount^^', $card_symbol)),
+        lang('From') . ': ^^from_name^^' . "\n" . lang('Message') . ': ^^message^^',
+        lang('Your code') . ': ^^code^^',
+        lang('Name the code in your wedding enquiry, or enter it at the checkout when you pay the deposit.'),
+    )),
+);
 $shop_products = array();
 foreach ($packages as $key => $p) {
     $shop_products[] = array(
@@ -51,7 +67,7 @@ foreach ($packages as $key => $p) {
     );
 }
 foreach ($gift_cards as $key => $g) {
-    $shop_products[] = array(
+    $product = array(
         'sku'         => $g['sku'],
         'title'       => $g['title'],
         'description' => $g['text'],
@@ -60,6 +76,8 @@ foreach ($gift_cards as $key => $g) {
         'featured'    => false,
         'keywords'    => lang('gift card, gift, wedding, anniversary, dinner'),
     );
+    if (!empty($g['gift_card'])) $product['gift_card'] = $card_email;
+    $shop_products[] = $product;
 }
 $sample_deposit_title = $shop_products[0]['title'];
 $catalog = array(
@@ -67,7 +85,8 @@ $catalog = array(
     // The Details tab of every product's page.
     'details' => array(
         lang('A deposit is paid once you have agreed to our proposal; the rest is paid in parts before the wedding.'),
-        lang('A gift card is sent by e-mail within one working day of the order, with its code.'),
+        lang('A gift card is sent by e-mail with its code as soon as the order is paid.'),
+        lang('For an anniversary dinner we write to you within one working day to agree on the evening.'),
     ),
     'groups'  => array(
         'wedding_shop' => array(
@@ -385,7 +404,7 @@ $shop_widgets = array(
             ), $mail_style('margin:0 0 16px')),
             $mail_box(array(
                 $el('p', 'fw-semibold mb-1', lang('Title'), array(), array_merge(array('text' => lang('What happens next')), $mail_style('font-weight:600;margin:0 0 4px'))),
-                $mail_para(lang('A deposit holds the wedding date of the proposal we agreed under your enquiry; we confirm it there. A gift card comes to this address within one working day, with its code.'), 'mb-0', 'margin:0'),
+                $mail_para(lang('A deposit holds the wedding date of the proposal we agreed under your enquiry; we confirm it there. A gift card goes to its recipient by e-mail with its code as soon as the order is paid. For an anniversary dinner we write to you within one working day to agree on the evening.'), 'mb-0', 'margin:0'),
             ), lang('Next Step')),
             $mail_button(lang('My Enquiries'), '{{page:my_enquiries}}'),
             $mail_para(lang('Your order and its receipt are also on the order page:'), 'small mb-1', 'margin:0 0 4px;font-size:13px'),

@@ -177,7 +177,7 @@ $recruitment_css = implode("\n", array(
 
 return array(
     'name'        => lang('Recruitment Agency'),
-    'version'     => '2.0.8',
+    'version'     => '2.0.10',
     'framework'   => 'bootstrap5',
     'order'       => 137,
     'icon'        => 'bi-person-workspace',

@@ -300,13 +300,13 @@ function erp_event_expense($expense_id, $event)
 /**
  * Announce a quote: written, changed, decided, signed, opened again or invoiced. A quote moves
  * no money, so it feeds the webhook queue and the audit trail only; the
- * alerts (includes/erp/alerts.php) do not answer to it. A signature through
- * the guest link rings the bell itself (erp_alert_quote_signed()).
+ * alerts (includes/erp/alerts.php) do not answer to it. What a customer does
+ * through the guest link rings the bell itself (erp_alert_quote_answered()).
  *
  * @param int    $quote_id
  * @param string $event  'erp.quote.created' | 'erp.quote.accepted' | 'erp.quote.rejected'
  *                       | 'erp.quote.cancelled' | 'erp.quote.reopened' | 'erp.quote.invoiced'
- *                       | 'erp.quote.signed' | 'erp.quote.changed'
+ *                       | 'erp.quote.signed' | 'erp.quote.changed' | 'erp.quote.change_requested'
  * @param array  $extra  Fields added to the payload (what a change replaced)
  * @return int
  */
