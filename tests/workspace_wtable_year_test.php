@@ -49,12 +49,17 @@ function ws_wtable_year_test_run($body)
 
 	$script = <<<'PHP'
 define('PG_FUNCTIONS_DIR', $pg_dir);
+define('PG_TEST_RUNNER', true);
+
+// ws_fold() below stands in for its file.
+require $pg_tests . '/helpers/stand_in_files.php';
+pg_test_stand_in_files(array('/includes/workspace/commands.php'));
 
 function lang($text) { return is_array($text) ? (string) $text['string'] : (string) $text; }
 function e($value) { return addslashes((string) $value); }
 function pg_schema_has($table) { return true; }
 function pg_transliterate_to_ascii($text) { return $text; }
-function pg_list_search_fold($text) { return mb_strtolower((string) $text); }
+function ws_fold($text) { return mb_strtolower((string) $text); }
 function ws_members_among($user_ids) { return array_fill_keys($user_ids, true); }
 
 $GLOBALS['cells_read'] = 0;
@@ -120,7 +125,7 @@ $column = function ($id, $type, $options, $table_id = 7) {
 };
 PHP;
 
-	file_put_contents($file, '<?php' . "\n" . '$pg_dir = ' . var_export(PG_FUNCTIONS_DIR, true) . ";\n" . $script . "\n" . $body . "\n" . 'echo json_encode($out, JSON_UNESCAPED_UNICODE);' . "\n");
+	file_put_contents($file, '<?php' . "\n" . '$pg_dir = ' . var_export(PG_FUNCTIONS_DIR, true) . ";\n" . '$pg_tests = ' . var_export(__DIR__, true) . ";\n" . $script . "\n" . $body . "\n" . 'echo json_encode($out, JSON_UNESCAPED_UNICODE);' . "\n");
 
 	$lines = array();
 	$code = 1;
