@@ -53,7 +53,9 @@ function erp_order_exchange_shift($away, $away_moved, $paid, $paid_moved, $retur
 
 /**
  * What the first order's receipts pay of the invoices of its exchange orders,
- * or of one of them.
+ * or of one of them. A receipt taken whole off the first invoice is still one
+ * of the first order's, and so is one filed before the exchange order was
+ * made: an allocation removed in an open period leaves no trace of its invoice.
  *
  * @param int $first_id
  * @param int $exchange_id 0 for every one
@@ -61,18 +63,19 @@ function erp_order_exchange_shift($away, $away_moved, $paid, $paid_moved, $retur
  */
 function erp_order_exchange_moved($first_id, $exchange_id = 0)
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/erp_settled.php');
     $first_id = (int) $first_id;
 
     return (int) db_value("SELECT COALESCE(SUM(s.amount), 0)
-        FROM orders e
-        INNER JOIN erp_invoices i ON i.order_id = e.id AND i.doc_type = 'invoice' AND i.status <> 'cancelled'
-        INNER JOIN erp_settlements s ON s.invoice_id = i.id
+        FROM " . pg_erp_settlements_sql("e.invoice_id IN (SELECT i.id FROM erp_invoices i INNER JOIN orders o ON o.id = i.order_id
+            WHERE o.follows_order_id = '" . $first_id . "' AND o.follows_kind = 'exchange'" . (((int) $exchange_id > 0) ? " AND o.id = '" . (int) $exchange_id . "'" : '') . "
+              AND i.doc_type = 'invoice' AND i.status <> 'cancelled')") . " s
         INNER JOIN erp_account_transactions t ON t.id = s.account_txn_id AND t.doc_type = 'collection'
         INNER JOIN erp_cash_transactions c ON c.id = t.doc_id
-        WHERE e.follows_order_id = '" . $first_id . "' AND e.follows_kind = 'exchange'" . (((int) $exchange_id > 0) ? " AND e.id = '" . (int) $exchange_id . "'" : '') . "
-          AND (c.order_id = '" . $first_id . "' OR EXISTS (SELECT 1 FROM erp_settlements fs
-              INNER JOIN erp_invoices fi ON fi.id = fs.invoice_id AND fi.order_id = '" . $first_id . "'
-              WHERE fs.account_txn_id = s.account_txn_id))");
+        INNER JOIN erp_invoices n ON n.id = s.invoice_id
+        INNER JOIN orders x ON x.id = n.order_id
+        WHERE t.created_at < x.order_date OR c.order_id = '" . $first_id . "' OR s.account_txn_id IN (SELECT first.account_txn_id
+            FROM " . pg_erp_settlements_sql("e.invoice_id IN (SELECT f.id FROM erp_invoices f WHERE f.order_id = '" . $first_id . "')", true) . " first)");
 }
 
 /**
