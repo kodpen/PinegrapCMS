@@ -21,6 +21,7 @@
  */
 
 include('init.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/guest_order_lookup.php');
 
 if (!defined('ECOMMERCE') || (ECOMMERCE !== true)) {
     output_error(lang('This page is not available.'), 404);
@@ -58,34 +59,17 @@ if (strtoupper((string) ($_SERVER['REQUEST_METHOD'] ?? '')) === 'POST') {
         http_response_code(403);
         $answer = '<p class="pg-track-note pg-track-error">' . h(pg_session_refusal_message($_COOKIE)) . '</p>';
 
-    // Counted once the request is known to come from this page.
-    } elseif (pg_shipment_lookup_throttled()) {
-        http_response_code(429);
-        header('Retry-After: ' . pg_shipment_lookup_retry_after(time()));
-        $answer = '<p class="pg-track-note pg-track-error">' . h(lang('Too many requests from your address. Please wait a moment and try again.')) . '</p>';
-
     } else {
-        $email = pg_shipment_lookup_email($email_typed);
+        $lookup = pg_guest_order_lookup($number_typed, $email_typed);
 
-        // Refused before the lookup, so a right pair says nothing either.
-        $retry_after = pg_shipment_lookup_email_locked($email);
-
-        if ($retry_after > 0) {
+        if ($lookup['retry_after'] > 0) {
             http_response_code(429);
-            header('Retry-After: ' . $retry_after);
-            $answer = '<p class="pg-track-note pg-track-error">' . h(lang('Too many unsuccessful lookups with this e-mail address. Please use the tracking link in your shipping e-mail, or sign in and open your order page.')) . '</p>';
-
-        } else {
-            $parcels = pg_shipment_lookup(pg_shipment_lookup_order_number($number_typed), $email);
-
-            if ($parcels === null) {
-                pg_shipment_lookup_email_failed($email);
-            }
-
-            $answer = ($parcels === null)
-                ? '<p class="pg-track-note pg-track-error">' . h(lang('No order was found with this order number and e-mail address.')) . '</p>'
-                : pg_shipment_lookup_result_html($parcels);
+            header('Retry-After: ' . $lookup['retry_after']);
         }
+
+        $answer = ($lookup['order_id'] > 0)
+            ? pg_shipment_lookup_result_html(pg_shipment_lookup($lookup['order_id']))
+            : '<p class="pg-track-note pg-track-error">' . h($lookup['error']) . '</p>';
     }
 }
 

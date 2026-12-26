@@ -20,11 +20,10 @@ module: withdrawals
 - `pg_withdrawal_taken()`: statements that are not refused, plus return requests that hold goods. A return opened from a statement (`order_returns.withdrawal_id`) is about the same pieces: the larger of the two counts, never both.
 - Pieces View Order refunded by lines count too (`pg_credit_points_lines_counted()`) and may have answered a statement: again the larger counts; a return that paid money is about other pieces.
 - `ended` is said only where no line's period runs any more. Where the lines still open are all taken it is `nothing_left`.
-- A line has the name it was sold by (`pg_order_line_title_sql()`).
-- The other way round, `pg_return_held()` does not count statements yet: the step that lets a buyer make one adds it there.
+- The other way round, `pg_return_held()` counts what is stated and not refused (`pg_withdrawal_taken_of_order($order_id, false)`, without refunds); with no statement it is one query.
 
 ## How is a statement written?
-- `pg_withdrawal_create()` writes `order_withdrawals` and `order_withdrawal_items` in one transaction, under the lock of the order's returns (`pg_return_lock_name()`), so two requests of one moment never take a piece twice. `pg_withdrawal_check()` is the same without the write: the page's first step, a dry run.
+- `pg_withdrawal_create()` writes `order_withdrawals` and `order_withdrawal_items` in one transaction, under the lock of the order's returns (`pg_return_lock_name()`), so two requests of one moment never take a piece twice. `pg_withdrawal_check()` is the same without the write: the page's first step, a dry run ([[withdrawal-page]]).
 - "The whole order" is stored as `whole` and as its lines, the pieces that could still be named then.
 - The same words and pieces within 60 seconds answer with the first statement (`repeat`). At most 5 an hour for one order (`often`), refused ones counted.
 - A name, address or note that is too long is refused, never cut: a statement is evidence.
