@@ -335,6 +335,9 @@ require_once(dirname(__FILE__) . '/../includes/fn/install_owed.php');
 require_once(dirname(__FILE__) . '/../includes/fn/install_cut_run.php');
 require_once(dirname(__FILE__) . '/../includes/fn/upgrade_log_line.php');
 
+// What the upgrade's list says of each version, and the zone the times are written in.
+require_once(dirname(__FILE__) . '/../includes/fn/install_version_news.php');
+
 // A new site from the baseline: its words and its region in the chosen language.
 require_once(dirname(__FILE__) . '/../includes/fn/install_seed.php');
 
@@ -2464,89 +2467,7 @@ if ((!isset($_POST['submit'])) && ($automated_upgrade == false)) {
 
 						}
 
-						$changelog_section_summary = '';
-
-						// A release written under topic headings is summarised by the
-						// headings themselves.  One sentence lifted out of sixty entries
-						// is not a summary of that release - it is whichever entry
-						// happened to be typed first - and the areas it touched are what
-						// an operator deciding whether to upgrade actually wants.
-						// Counted, not just listed: the four areas the release actually
-						// weighs most in are a better answer than the four that happen to
-						// come first in the file.
-						$changelog_section_groups = array();
-
-						foreach ($changelog_section['entries'] as $changelog_section_entry) {
-
-							$changelog_entry_group = isset($changelog_section_entry['group']) ? trim($changelog_section_entry['group']) : '';
-
-							if ($changelog_entry_group == '') {
-
-								continue;
-
-							}
-
-							if (!isset($changelog_section_groups[$changelog_entry_group])) {
-
-								$changelog_section_groups[$changelog_entry_group] = 0;
-
-							}
-
-							$changelog_section_groups[$changelog_entry_group]++;
-
-						}
-
-						if (count($changelog_section_groups) > 1) {
-
-							arsort($changelog_section_groups);
-
-							$changelog_section_named = array_slice(array_keys($changelog_section_groups), 0, 4);
-
-							// Left in the capitals the file writes them in: mbstring has no
-							// Turkish casing, and MB_CASE_TITLE turns "İ" into an "i" with a
-							// separate dot above it.
-							// Joined with a middot rather than a comma: a heading can carry
-							// its own comma ("Oturum, hesap ve güvenlik") and a comma-joined
-							// list of those reads as one long run-on.
-							$changelog_section_summary = implode(' · ', $changelog_section_named);
-
-							if (count($changelog_section_groups) > count($changelog_section_named)) {
-
-								$changelog_section_summary .= ' ' . lang(array(
-									'string' => 'and {var:1} more areas',
-									'vars' => (count($changelog_section_groups) - count($changelog_section_named))));
-
-							}
-
-						}
-
-						// A version with no headings - every release before this one -
-						// keeps the old summary: its first new-feature entry.
-						if ($changelog_section_summary == '') {
-
-							foreach ($changelog_section['entries'] as $changelog_section_entry) {
-
-								$changelog_section_tag = mb_strtoupper($changelog_section_entry['tag']);
-
-								if (($changelog_section_tag == 'YENİ') || ($changelog_section_tag == 'NEW')) {
-
-									$changelog_section_summary = get_install_short_text($changelog_section_entry['text'], 120);
-
-									break;
-
-								}
-
-							}
-
-						}
-
-						if ($changelog_section_summary == '') {
-
-							$changelog_section_summary = get_install_short_text($changelog_section['entries'][0]['text'], 120);
-
-						}
-
-						$output_upgrade_changelog_rows .= '<li class="pg-install-check"><span class="pg-code-chip">' . h($changelog_section['version']) . '</span><div class="pg-install-check-text"><span>' . h($changelog_section_summary) . '</span></div></li>';
+						$output_upgrade_changelog_rows .= '<li class="pg-install-check"><span class="pg-code-chip">' . h($changelog_section['version']) . '</span><div class="pg-install-check-text"><span>' . h(pg_install_version_news($changelog_section['version'])) . '</span></div></li>';
 
 					}
 

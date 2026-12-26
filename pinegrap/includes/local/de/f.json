@@ -883,6 +883,7 @@
     "Firewall is on": "Firewall ist an",
     "Firewall log": "Firewall-Protokoll",
     "Firewall log data has been cleared.": "Die Daten des Firewall-Protokolls wurden gelöscht.",
+    "Firewall log entries are grouped, and the log has a row limit.": "Die Einträge des Firewall-Protokolls werden gruppiert, und das Protokoll hat eine Zeilengrenze.",
     "Firewall off": "Firewall aus",
     "Firewall settings": "Firewall-Einstellungen",
     "Firmware updated": "Firmware aktualisiert",

@@ -49953,6 +49953,14 @@ button.pg-var-chip:focus-visible {
     background: var(--pg-bg-body);
   }
 }
+#pg_install_mode_card {
+  max-width: 100%;
+  height: auto;
+  min-height: 28px;
+  padding-block: 6px;
+  line-height: 1.3;
+  white-space: normal;
+}
 .pg-install-checks summary {
   cursor: pointer;
 }

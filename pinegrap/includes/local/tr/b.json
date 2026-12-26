@@ -1425,6 +1425,7 @@
     "Bot IP lists": "Bot IP listeleri",
     "Bot IP lists refreshed: {var:1} list{suffix:1} updated.": "Bot IP listeleri tazelendi: {var:1} liste güncellendi.",
     "Bot IP lists: {var:1} updated, {var:2} could not be fetched. The stored copies were kept.": "Bot IP listeleri: {var:1} güncellendi, {var:2} alınamadı. Kayıtlı kopyalar korundu.",
+    "Bot filter settings: a list of allowed bots and an option to block unknown ones.": "Bot filtresi ayarları: izin verilen botların listesi ve bilinmeyenleri engelleme seçeneği.",
     "Bot token": "Bot jetonu",
     "Both": "İkisi de",
     "Both Sides": "İki Takım",

@@ -1436,6 +1436,7 @@
     "Links bound to \"{var}\" open the page chosen here.": "\"{var}\" alanına bağlanan linkler burada seçilen sayfayı açar.",
     "Links in": "Gelen bağlantılar",
     "Links in the text": "Metindeki bağlantılar",
+    "Links inside paragraphs and headings are edited in the visual page editor, and every admin screen opens its documentation.": "Paragraf ve başlıklardaki bağlantılar görsel sayfa düzenleyicisinde düzenlenir, her yönetim ekranı kendi belgesini açar.",
     "Links not followed": "Bağlantılar izlenmez",
     "Links of the selected page": "Seçili sayfanın bağlantıları",
     "Links open": "Bağlantılar şurada açılır",
