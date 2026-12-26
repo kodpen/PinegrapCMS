@@ -35,13 +35,14 @@ function pg_customer_quantity_labels($product_ids)
         return array();
     }
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/event_ticket_kinds.php');
     $products = (array) db_items("SELECT
             products.id AS product_id,
             products.maximum_quantity,
             products.maximum_quantity_scope,
             products.maximum_quantity_days,
             IF(products.short_description != '', products.short_description, products.name) AS name,
-            EXISTS (SELECT 1 FROM calendar_events WHERE calendar_events.product_id = products.id) AS dated
+            " . pg_event_ticket_product_sql() . " AS dated
         FROM products
         WHERE (products.id IN (" . implode(', ', $ids) . "))
             AND (products.maximum_quantity_scope = 1)
