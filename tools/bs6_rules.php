@@ -796,6 +796,7 @@ function bs6_site_functions()
 	return array(
 		'includes/fn/booking_deposit_pay.php' => array('pg_booking_pay_html'),
 		'includes/fn/completed_order_line.php' => array('pg_completed_order_line_html'),
+		'includes/fn/course_blocks.php' => array('pg_course_standard_done', 'pg_course_standard_lessons', 'pg_course_standard_progress'),
 		'includes/fn/customer_order_cancel.php' => array('pg_customer_order_cancel_block', 'pg_customer_order_cancel_html'),
 		'includes/fn/confirm_address.php' => array('pg_confirm_address_block'),
 		'includes/fn/custom_form.php' => array('pg_cf_validation_script', 'pg_cf_article_suggest_script'),
