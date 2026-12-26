@@ -217,6 +217,7 @@
     "Kept {var:1} month{suffix:1}": "Se conserva {var:1} mes(es)",
     "Kept {var:1} to {var:2} days, set at each place": "Se conserva de {var:1} a {var:2} días, según cada lugar",
     "Kept {var:1} year{suffix:1}": "Se conserva {var:1} año(s)",
+    "Kept {var:1} year{suffix:1} after they arrived: a fixed period": "Se conservan {var:1} año(s) desde su llegada: un plazo fijo",
     "Kept {var:1} year{suffix:1}, the answer in force always: a fixed period, as proof of consent": "Se conserva {var:1} año(s); la respuesta vigente, siempre: un plazo fijo, como prueba del consentimiento",
     "Kept {var:1} year{suffix:1}; the answer in force always": "Se conserva {var:1} año(s); la respuesta vigente, siempre",
     "Kept: leave empty to keep it": "Guardado: deje vacío para conservarlo",

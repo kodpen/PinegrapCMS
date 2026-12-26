@@ -1438,7 +1438,7 @@ function api_schema() {
 			'returns' => array('list' => 'OrderDocument'),
 			'summary' => 'The legal documents kept with an order',
 			'description' => 'The pre-information form and the distance sales contract the customer accepted at checkout, each as the HTML shown and stored with the order, with when and from which address it was accepted. The copy never changes after the order is placed. One page, at most one document per type; an order without them has an empty list. A kvkk copy is there only when the customer ticked the optional explicit consent box. Use ?fields=type,accepted,accepted_at to skip the HTML.',
-			'details' => 'The stored copy is the record of what was agreed to even after the templates are edited. An order placed before the documents were switched on, or on a store that never switched them on, has an empty list. A kvkk copy names the KVKK notice page the checkout linked and the explicit consent sentence.',
+			'details' => 'The stored copy is the record of what was agreed to even after the templates are edited. An order placed before the documents were switched on, or on a store that never switched them on, has an empty list. source is panel when staff accepted for the customer in a "Log in as User" session (an order taken on the phone), with ip and user_agent empty; it is empty when the buyer accepted. A kvkk copy names the KVKK notice page the checkout linked and the explicit consent sentence.',
 			'params'  => array(
 				array('name' => 'id', 'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true)
 			)
@@ -6868,7 +6868,7 @@ function api_schema() {
 			'handler' => 'api_design_pages_list',
 			'returns' => array('list' => 'DesignPage'),
 			'summary' => 'Pages of the visual designs',
-			'description' => 'The pages made with the Visual Page Editor, the only ones whose layout can be read and changed here: their layout is a tree of elements. A page made with a custom style keeps its content as HTML and is not listed. pending_proposals counts the changes waiting for a person to apply them. draft says the page is kept off the site; publish_at and unpublish_at are the times it is scheduled to go on and come off (POST /design/pages/{id}), null for none. Cursor paged.',
+			'description' => 'The pages made with the Visual Page Editor, the only ones whose layout can be read and changed here: their layout is a tree of elements. A page made with a custom style keeps its content as HTML and is not listed. pending_proposals counts the changes waiting for a person to apply them, of those GET /design/pages/{id}/proposals lists for you. draft says the page is kept off the site; publish_at and unpublish_at are the times it is scheduled to go on and come off (POST /design/pages/{id}), null for none. Cursor paged.',
 			'params'  => array(
 				array('name' => 'design_id',     'in' => 'query', 'type' => 'int', 'min' => 1, 'description' => 'Only the pages of this design.'),
 				array('name' => 'q',             'in' => 'query', 'type' => 'string', 'max_length' => 190, 'description' => 'Matches the page name or its title.'),
@@ -7262,7 +7262,7 @@ function api_schema() {
 			'handler' => 'api_design_proposals_list',
 			'returns' => array('list' => 'DesignProposal'),
 			'summary' => 'Proposed changes of a page',
-			'description' => 'The latest 50, newest first. status pending is waiting for a person; applied says where (applied_to editor: onto an open tab, saved from there; page: onto the saved page); stale no longer fits the page; reverted was taken back.',
+			'description' => 'The latest 50, newest first. status pending is waiting for a person; applied says where (applied_to editor: onto an open tab, saved from there; page: onto the saved page); stale no longer fits the page; reverted was taken back. Listed are the ones this application made and the ones its owner may read where they were left; summary is empty and message_id null where the owner does not read the channel.',
 			'params'  => array(
 				array('name' => 'id',     'in' => 'path',  'type' => 'int', 'min' => 1, 'required' => true),
 				array('name' => 'status', 'in' => 'query', 'type' => 'enum', 'values' => array('all', 'pending', 'applied', 'dismissed', 'stale', 'failed', 'reverted'), 'default' => 'all')
@@ -7277,6 +7277,7 @@ function api_schema() {
 			'handler' => 'api_design_proposals_get',
 			'returns' => 'DesignProposal',
 			'summary' => 'One proposed change',
+			'description' => 'One this application made, or one its owner may read where it was left; any other is 404, as an id that is not there. summary is empty and message_id null where the owner does not read the channel.',
 			'params'  => array(
 				array('name' => 'id', 'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true)
 			)

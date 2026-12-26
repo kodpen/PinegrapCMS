@@ -15,7 +15,7 @@ description: The box of an ERP price with up to four decimals: written out as re
 - `assets/js/pg_price_box.js` listens on the document for every `input[data-pg-price-box]`, rows added later included, before the screen's own listeners. `window.pgPriceBox`: `read()`, `text()`, `leave(input, marks)` (writes out and tells; `marks`, the attribute's value, for a box another script draws without it), `settle()` (takes the line away after a script changed the box).
 - `erp_invoice_editor.js` needs it: a page that loads the editor prints `erp_price_box_scripts()` before it, the delivery note too.
 - In a frame with the currency's code (`.form-adorn`) the line stands under the frame.
-- Used by the lines of invoices, quotes and purchase documents and by Opening costs. An account's price boxes take two decimals and stay as they were.
+- Used by the lines of invoices, quotes and purchase documents, by Opening costs, and by the Account price column of the Account prices screen. A list column that changes in place gets it with `'price_box' => erp_price_box_marks_told()` in its definition: `pg_list_table_edit.js` then calls `leave()` before it compares and sends.
 
 Tests: `tests/erp_price_box_test.php` walks one list of figures through both sides and both marks.
 

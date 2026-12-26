@@ -335,7 +335,7 @@ function test_privacy_rule_shown_follows_the_catalogue_needs()
 	pg_assert_same(array('marketplace' => 'tiktok_shop'), $catalogue['tiktok_shop_orders']['needs'] ?? null, 'TikTok Shop orders needs a TikTok Shop account');
 	pg_assert_same(array('table' => 'volunteers'), $catalogue['volunteers']['needs'] ?? null, 'Volunteers needs a volunteer');
 
-	foreach (array('contacts', 'forms', 'carts', 'orders', 'chats', 'requests') as $key) {
+	foreach (array('contacts', 'forms', 'carts', 'orders', 'chats', 'conversations', 'requests') as $key) {
 		pg_assert_false(isset($catalogue[$key]['needs']), $key . ' is bound to nothing');
 		pg_assert_true(pg_privacy_rule_shown($key, array('on' => false), array()), $key . ' always shows');
 	}
