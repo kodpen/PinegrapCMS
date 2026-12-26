@@ -4,7 +4,7 @@ description: How fast each panel list opens on a very large site, measured 2026-
 ---
 
 ## What was measured, and how?
-- 141 list and report screens, the first opening as administrator, the server's answer alone. Sandbox: PHP 8.6, MariaDB 10.11.14 with a 128 MB buffer pool, not MySQL. Screens over one second: the median of three.
+- 141 list and report screens, the first opening as administrator, the server's answer alone. Sandbox: PHP 8.6, MariaDB 10.11.14 with a 128 MB buffer pool; on MySQL 8.4.6 only Content review and File Manager > Pages. Screens over one second: the median of three.
 - The browser's time was taken for the pages over 4 MB and for File Manager, in one opening each.
 
 ## Which lists take more than two seconds?
@@ -14,8 +14,8 @@ description: How fast each panel list opens on a very large site, measured 2026-
 | Duplicate Products | 20,000 | 2.6 s, 38 MB, 88 s in the browser | every row printed | #21388 |
 | All Verified Shipping Addresses | 20,000 | 1.9 s, 30 MB, 54 s in the browser | every row printed | #21387 |
 | Visitors, seven days | 350,000 content rows | 19 to 21 s | three groupings of `visitor_content_hourly` | #21392 |
-| File Manager > Pages | 50,000 | 11.4 s, 41 MB | a query a page, the visits of all pages | #21390 |
-| Content review, All | 50,000 | 7.0 s | the visits of all pages, twice | #21389 |
+| File Manager > Pages | 50,000 | 10.6 s, on MySQL 202 s, 41 MB | a query a page, the visits of all pages | #21390 |
+| Content review, All | 50,000 | 2.0 s, on MySQL 409 s | the visits of all pages, on MySQL twice | #21389 |
 | File Manager > Files | 60,000 | 3.2 s, 45 MB | every file sent | #21391 |
 
 ## Which take one to two seconds?
