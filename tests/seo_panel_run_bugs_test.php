@@ -109,7 +109,7 @@ function test_seo_fresh_indicators_markup()
 	$html = pg_seo_render_fresh_indicators(array('seo_score' => 0, 'seo_analysis' => ''), 'page', 12);
 
 	pg_assert_contains('<template data-pg-seo-fresh="badge" data-pg-seo-key="page:12">', $html, 'badge key');
-	pg_assert_contains('<template data-pg-seo-fresh="bar" data-pg-seo-key="page:12">', $html, 'bar key');
+	pg_assert_contains('<template data-pg-seo-fresh="bar" data-pg-seo-key="page:12" data-pg-seo-name="', $html, 'bar key and the label of the link it goes into');
 	pg_assert_same('', pg_seo_render_fresh_indicators(array(), 'other', 12), 'unknown type');
 }
 

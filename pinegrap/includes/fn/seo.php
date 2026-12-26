@@ -8320,15 +8320,15 @@ xhtml|link::after {
 ';
 }
 
-// Accessible name of a list screen's SEO link: its visible text is only the
-// score number or a dash, and the 'SEO Detail' title becomes a popover.
+// Accessible name and hover label of a list screen's SEO link: its visible
+// text is only the score number or a dash.
 function pg_seo_link_name($row)
 {
-    if (!pg_seo_row_scored($row)) {
-        return lang('SEO score has not been calculated yet.');
-    }
+    $score = pg_seo_row_scored($row)
+        ? lang('SEO Score') . ': ' . (int) $row['seo_score'] . '/100.'
+        : lang('SEO score has not been calculated yet.');
 
-    return lang('SEO Score') . ': ' . (int) $row['seo_score'] . '/100';
+    return $score . ' ' . lang('Click to see the analysis.');
 }
 
 /**

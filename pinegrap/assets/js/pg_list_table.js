@@ -1653,6 +1653,14 @@
             return;
         }
 
+        // Its label asked for this click and would lie over the next rows, or
+        // over the sheet of a phone. A tap opens it only after the click: it
+        // is hidden once more when it has had the time to open.
+        if (window.pgUI && window.pgUI.tooltip) {
+            window.pgUI.tooltip.hide(trigger);
+            window.setTimeout(function () { window.pgUI.tooltip.hide(trigger); }, 300);
+        }
+
         this.pick(row, {});
 
         if (this.detailsPressed()) {
@@ -2418,6 +2426,22 @@
     };
 
     /**
+     * The tooltips (data-bs-toggle="tooltip") of rows that came after the
+     * page: the panel binds those it was opened with (backend.js).
+     */
+    function bindTooltips(rows) {
+        if (!window.pgUI || !window.pgUI.tooltip) {
+            return;
+        }
+
+        rows.forEach(function (row) {
+            Array.prototype.forEach.call(row.querySelectorAll('[data-bs-toggle="tooltip"]'), function (control) {
+                window.pgUI.tooltip.get(control, { placement: 'auto' });
+            });
+        });
+    }
+
+    /**
      * A control's hover name. The panel's title popover (pgBindTitlePopovers()
      * in backend.js) moved the title to data-bs-original-title when it was
      * bound and reads it from there: it is changed there, and in an open
@@ -3025,6 +3049,8 @@
             window.pgInitInjected(window.jQuery(rows));
         }
 
+        bindTooltips(rows);
+
         if (this.quickRows) {
             this.quickRows(rows);
         }
@@ -3208,6 +3234,8 @@
         if ((typeof window.pgInitInjected === 'function') && window.jQuery) {
             window.pgInitInjected(window.jQuery(row));
         }
+
+        bindTooltips([row]);
 
         if (this.quickRows) {
             this.quickRows([row]);
