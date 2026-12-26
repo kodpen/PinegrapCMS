@@ -17,6 +17,6 @@ module: image_editor, image_text_weights
 
 ## What if a family lacks a weight?
 - Google Fonts answers the link's list (`linkFamily()`) with the weights the family has, so the whole list is asked for at once. Only a request for one weight alone that the family lacks is refused.
-- The browser then draws the nearest weight the family has.
+- The nearest weight the family has is drawn, never a bold the browser makes up: `image-editor-text-one-weight.md`.
 
 Related: docs/memory/ui/image-editor-text.md, docs/memory/ui/image-editor-text-highlight.md, docs/memory/workspace/agent-canvas-layer-writes.md
