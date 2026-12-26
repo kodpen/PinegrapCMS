@@ -230,7 +230,8 @@ function test_designer_overview_chain_folds()
 // link's target; the hint is cut, never the name.
 function test_designer_overview_row_hints()
 {
-	$res = designer_overview_rows_run(array('_sdTreeRowHint'),
+	$res = designer_overview_rows_run(array('_sdTreeRowHint', '_sdTextWords', '_sdTextIsMarkup', '_sdDecodeEntities'),
+		'var _SD_RICH_TEXT_CONTENT = { heading: 1, link: 1 };' . "\n" .
 		'function link(t, href) { return { type: "content", props: { contentType: "link", text: t, href: href || "#" }, children: [] }; }' . "\n"
 		. 'var links = []; for (var i = 1; i <= 61; i++) links.push(link("Item " + i));' . "\n"
 		. 'var li = { type: "semantic", props: { tag: "li" }, children: [{ type: "semantic", props: { tag: "div" }, children: [link("My orders")] }] };' . "\n"
@@ -264,7 +265,8 @@ function test_designer_overview_row_hints()
 // one that is a place and a sign alone hints the text inside it.
 function test_designer_overview_hint_leaves_out_sentence_places()
 {
-	$res = designer_overview_rows_run(array('_sdTreeRowHint'),
+	$res = designer_overview_rows_run(array('_sdTreeRowHint', '_sdTextWords', '_sdTextIsMarkup', '_sdDecodeEntities'),
+		'var _SD_RICH_TEXT_CONTENT = { heading: 1, link: 1 };' . "\n" .
 		'function el(props, kids) { return { type: "semantic", props: props, children: kids || [] }; }' . "\n"
 		. 'var star = el({ tag: "span", text: "*" }), no = el({ tag: "span", text: "1024" });' . "\n"
 		. 'console.log(JSON.stringify({' . "\n"

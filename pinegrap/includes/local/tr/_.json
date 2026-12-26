@@ -4066,6 +4066,7 @@
     "{what} changed": "{what} değişti",
     "{what} look changed": "{what} görünümü değişti",
     "{what} moved down": "{what} aşağı taşındı",
+    "{what} moved into another {what}": "{what} başka bir {what} içine taşındı",
     "{what} moved into {where}": "{what}, {where} içine taşındı",
     "{what} moved to the top level of the page": "{what} sayfanın en üst düzeyine taşındı",
     "{what} moved up": "{what} yukarı taşındı",
