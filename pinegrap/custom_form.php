@@ -1047,9 +1047,12 @@ if ($liveform->check_form_errors() == false) {
                     && pg_cf_type_has_options($field['type'])
                     && !(isset($send_to_query['show_' . $field['id']]) && ($send_to_query['show_' . $field['id']] === 'false'));
 
-                if (!pg_cf_contact_column($field['contact_field'])) {
+                if (pg_cf_contact_sms($field['contact_field'])) {
                     $contact_sms_opt_in_asked = $field_asked && !isset($sms_question_dropped[$field_key]);
                     $contact_sms_opt_in = $contact_answer;
+
+                } elseif (!pg_cf_contact_column($field['contact_field'])) {
+                    // Not a binding of the list: the answer stays in the submission alone.
 
                 // if contact_field is image and type is file upload we can use file id for connect to contact image
                 } else if(($field['contact_field'] == 'image') && ($field['type'] == 'file upload')){

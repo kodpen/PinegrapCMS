@@ -192,7 +192,6 @@
 - settings-tidy-census-modules.md: Census of settings kept outside Site Settings (store lists, ERP, Workspace, bookings, Connections): what is scattered, what stays, the questions
 - settings-tidy-census-open-lines.md: Settings census, second round, the lines the first left open: the location database on two screens, two switches for deleting many at once; readers, ways to join
 - settings-tidy-census-order.md: Survey of the Site Settings categories, its second part: which categories still look old, their plans, and what is decided for every tidy
-- settings-tidy-census-seller.md: Settings census, second round: the seller identity in General › Organization and in Ecommerce › Product feeds, who reads each, when the two names differ, and the ways to join them
 - settings-tidy-census-since-november.md: Second survey of Site Settings: what was added since 2026-11-21 that stands in two places, outside its group, in an old look or beside a second Save, with the category that mends it
 - settings-tidy-census.md: Survey of the Site Settings categories (owner 2026-11-21: tidy every settings screen): the contradictions and scattered settings still open, with the plan that takes each
 - shop-prices-with-tax-rules.md: Plan shop-prices-with-tax, the rules every step keeps: which amounts hold tax, the tax worked out of a price, the buyer who pays no tax, what a placed order keeps, turning it on

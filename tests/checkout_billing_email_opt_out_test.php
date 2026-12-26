@@ -38,7 +38,7 @@ function test_checkout_billing_email_keeps_an_unsubscribe()
 {
 	foreach (_checkout_billing_email_sources() as $file => $source) {
 		pg_assert_contains(
-			"if ((\$contact_opt_in === null) && pg_email_given(\$contact_old_email, \$liveform->get_field_value('billing_email_address'))) {"
+			"if (!\$opt_in_written['answered'] && " . (($file === 'submit_order.php') ? "!\$contact_made_here" : "empty(\$new_contact_id)") . " && pg_email_given(\$contact_old_email, \$liveform->get_field_value('billing_email_address'))) {"
 				. " pg_email_keep_opt_out((int) \$contact_id, \$liveform->get_field_value('billing_email_address'), true, ((int) \$user_id > 0)); }",
 			$source,
 			$file . ': the opt-out holds');
@@ -69,17 +69,41 @@ function test_checkout_billing_email_order_of_the_steps()
 	}
 }
 
-// A no on the drawn box is the address's, as on E-mail Preferences: it reaches
-// every contact of it, after the buyer's own. A yes stays with that contact, and
-// without the box (a new contact at 0 included) no other contact is written.
-function test_checkout_refusal_is_the_addresss()
+// What the drawn box writes is one function's, read before the contact takes
+// the billing address; the address's other contacts come after the contact, and
+// the consent log hears of the box only when it was answered.
+function test_checkout_answer_is_one_functions()
 {
 	foreach (_checkout_billing_email_sources() as $file => $source) {
-		$no = strpos($source, "if ((\$contact_opt_in === '0') && (\$liveform->get_field_value('opt_in_displayed') === 'true')) {"
-			. " pg_email_keep_opt_out((int) \$contact_id, \$liveform->get_field_value('billing_email_address'), true); }");
+		$at = 0;
 
-		pg_assert_true($no !== false, $file . ': the refusal goes to the address');
-		pg_assert_true(($no !== false) && (strrpos(substr($source, 0, $no), 'UPDATE contacts') !== false), $file . ': after the contact took it');
+		foreach (array("\$opt_in_written = pg_checkout_opt_in((\$liveform->get_field_value('opt_in_displayed') === 'true'), ", 'UPDATE contacts', 'pg_email_keep_opt_out(',
+			"pg_checkout_opt_in_spread(\$opt_in_written, (int) \$contact_id, \$liveform->get_field_value('billing_email_address'), \$user_id);",
+			"\$contact_id, (\$opt_in_written['answered'] ? 'true' : '')") as $step) {
+			$found = strpos($source, $step, $at);
+			pg_assert_true($found !== false, $file . ': in its place: ' . $step);
+			$at = ($found === false) ? $at : $found;
+		}
+	}
+}
+
+// The screens load nothing else for it, so the file brings what it calls.
+function test_checkout_opt_in_file_stands_alone()
+{
+	$code = "define('PG_FUNCTIONS_DIR', " . var_export(PG_FUNCTIONS_DIR, true) . "); require(PG_FUNCTIONS_DIR . '/includes/fn/checkout_opt_in.php');"
+		. "echo json_encode(array_filter(array('pg_contact_refused_sql', 'pg_contact_opt_in_sql', 'pg_marketing_address_refused', 'pg_email_address_proven_by', 'pg_email_contacts_where', 'pg_email_opt_in_write', 'pg_email_answer_keep'), function (\$name) { return !function_exists(\$name); }));";
+
+	pg_assert_same('[]', trim((string) shell_exec(escapeshellarg(PHP_BINARY) . ' -r ' . escapeshellarg($code) . ' 2>&1')), 'nothing missing');
+}
+
+// Every checkout screen fills both boxes from the one function.
+function test_checkout_boxes_start_from_one_function()
+{
+	foreach (array('get_billing_information.php' => 1, 'get_express_order.php' => 2, 'includes/fn/widgets_billing_information.php' => 1, 'includes/fn/widgets_express_order.php' => 1) as $file => $times) {
+		$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/' . $file);
+		pg_assert_same($times, substr_count($source, "pg_marketing_box_value('email', "), $file . ': e-mail');
+		pg_assert_same($times, substr_count($source, "pg_marketing_box_value('sms', "), $file . ': SMS');
+		pg_assert_same(0, preg_match("/'opt_in(_sms)?'(, |\\] = )'1'/", $source), $file . ': no tick of its own');
 	}
 }
 

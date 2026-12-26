@@ -571,9 +571,10 @@ function pg_commerce_settings_group($label)
  * @param string $legend  plain text
  * @param string $name    the radios' name
  * @param array  $options each value, id, label (plain text), on
+ * @param string $help    plain text, '' for none
  * @return string HTML, the inside of a column
  */
-function pg_commerce_settings_seg($legend, $name, $options)
+function pg_commerce_settings_seg($legend, $name, $options, $help = '')
 {
     $items = '';
 
@@ -583,10 +584,72 @@ function pg_commerce_settings_seg($legend, $name, $options)
     }
 
     return '
-                        <fieldset><legend class="form-label pg-field-label">' . h($legend) . '</legend>
+                        <fieldset' . (($help !== '') ? ' aria-describedby="' . h($name) . '_help"' : '') . '><legend class="form-label pg-field-label">' . h($legend) . '</legend>
                             <div class="pg-seg flex-wrap">' . $items . '
                             </div>
-                        </fieldset>';
+                        </fieldset>' . (($help !== '') ? '
+                        <p class="pg-field-help pg-text-meta fg-secondary mb-0" id="' . h($name) . '_help">' . h($help) . '</p>' : '');
+}
+
+/**
+ * A group that only leads to settings kept on another screen: its label, one
+ * line and the links, or nothing for a person who may not change them there.
+ * Pure.
+ *
+ * @param bool   $may   whether the person may change what the links lead to
+ * @param string $label plain text
+ * @param string $line  plain text
+ * @param array  $links address => name (plain text)
+ * @return string HTML, '' when $may is false
+ */
+function pg_commerce_settings_lead($may, $label, $line, $links)
+{
+    if (!$may) {
+        return '';
+    }
+
+    $names = array();
+
+    foreach ($links as $address => $name) {
+        $names[] = '<a href="' . h($address) . '" data-pg-commerce-lead>' . h($name) . '</a>';
+    }
+
+    return pg_commerce_settings_group($label) . '
+                    <div class="col-12 form-text mt-0">' . h($line) . ' ' . implode(' · ', $names) . '</div>';
+}
+
+/**
+ * Store's line to the closed periods and the rhythm settings, both on
+ * Customers Report > Rhythm. Pure but for lang().
+ *
+ * @param bool   $may    the Rhythm part is there and the person may change it
+ * @param string $folder the panel's address without a trailing slash
+ * @return string HTML
+ */
+function pg_commerce_settings_rhythm_lead($may, $folder)
+{
+    $report = $folder . '/view_customer_report.php?part=rhythm';
+
+    return pg_commerce_settings_lead($may, lang('Order rhythm'), lang('The days the shop is closed, and when reorder reminders are announced, are set in the Customers Report.'), array(
+        $report . '#pg_closed_periods' => lang('Closed periods'),
+        $report . '#pg_rhythm_settings_title' => lang('Rhythm settings'),
+    ));
+}
+
+/**
+ * Shipping's line to the settings drawer of the Delivery Problems screen,
+ * which that screen opens for an address with "settings". Pure but for
+ * lang().
+ *
+ * @param bool   $may    the screen has its table and the person may change it
+ * @param string $folder the panel's address without a trailing slash
+ * @return string HTML
+ */
+function pg_commerce_settings_delivery_lead($may, $folder)
+{
+    return pg_commerce_settings_lead($may, lang('Delivery problems'), lang('Which problems the hourly check of parcels looks for, and after how many days, is set on the Delivery problems screen.'), array(
+        $folder . '/view_delivery_problems.php?settings=1' => lang('Delivery problem settings'),
+    ));
 }
 
 /**
@@ -835,6 +898,22 @@ function pg_commerce_settings_reveal_script()
 
                     field.focus();
                 });
+            });
+
+            // A lead to the page this dialog stands on would only change the
+            // fragment under the dialog. One more word in the query makes it
+            // another address, so the page is loaded and lands on the
+            // fragment; there the lead itself is the other address.
+            document.addEventListener("click", function (event) {
+                var lead = event.target.closest ? event.target.closest("a[data-pg-commerce-lead]") : null;
+
+                if (!lead || event.button || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey
+                    || ((lead.pathname + lead.search) !== (location.pathname + location.search))) {
+                    return;
+                }
+
+                event.preventDefault();
+                location.assign(lead.pathname + lead.search + (lead.search ? "&" : "?") + "from=settings" + lead.hash);
             });
 
             document.addEventListener("click", function (event) {

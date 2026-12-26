@@ -262,10 +262,12 @@ pg_page_shell(array(
     });
 
     // The Bootstrap module loads after this script: the drawer the address
-    // names opens once pgUI says it is ready.
+    // names, or the settings one for "settings" in it, opens once pgUI
+    // says it is ready.
     if (window.pgUI) {
         pgUI.ready(function () {
             document.querySelectorAll("dialog[data-open]").forEach(open);
+            if (new URLSearchParams(location.search).has("settings")) { open(document.getElementById("delivery_problems_settings")); }
         });
     }
 })();

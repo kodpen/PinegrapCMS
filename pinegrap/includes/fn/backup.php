@@ -379,6 +379,9 @@ function pg_backup_move_in($file, $target)
         return true;
     }
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/backup_full_disk.php');
+    pg_backup_full_disk_look(dirname($target));
+
     if (is_file($part)) {
         @unlink($part);
     }
@@ -597,6 +600,8 @@ function pg_backup_zip_create($zip_path, array $sources)
     }
 
     if (!$closed || !pg_looks_like_zip($head)) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/backup_full_disk.php');
+        pg_backup_full_disk_look(dirname($zip_path));
         if (is_file($zip_path)) {
             @unlink($zip_path);
         }
@@ -904,34 +909,12 @@ function pg_backup_copy_folder($source, $target)
 
     closedir($handle);
 
+    if ($failed) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/backup_full_disk.php');
+        pg_backup_full_disk_look($target);
+    }
+
     return $failed;
-}
-
-
-/**
- * The message a backup gives when files could not be copied.
- *
- * Names the count and the first few files, so the person can see whether
- * it is one broken file or the disk running out.
- *
- * @param array $failed names returned by pg_backup_copy_folder()
- * @param int $shown how many names to list
- * @param bool $kept an earlier backup of this name is still there
- * @return string
- */
-function pg_backup_copy_failure_message(array $failed, $shown = 3, $kept = false)
-{
-    $names = implode(', ', array_slice($failed, 0, $shown));
-
-    if (count($failed) > $shown) {
-        $names .= ', ...';
-    }
-
-    if ($kept) {
-        return lang(array('string' => '{var:1} files could not be copied into the new backup ({var:2}). The earlier backup was kept. Free some disk space and try again.', 'vars' => array(count($failed), $names)));
-    }
-
-    return lang(array('string' => '{var:1} files could not be copied into the backup ({var:2}), so it was removed. Free some disk space and try again.', 'vars' => array(count($failed), $names)));
 }
 
 
@@ -1194,6 +1177,8 @@ function pg_backup_dump_database($file)
         $dump = new \Ifsnop\Mysqldump\Mysqldump('mysql:host=' . DB_HOST . ';dbname=' . DB_DATABASE, DB_USERNAME, DB_PASSWORD, pg_backup_dump_settings());
         $dump->start($part);
     } catch (\Exception $e) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/backup_full_disk.php');
+        pg_backup_full_disk_look(dirname($file));
         @unlink($part);
         throw $e;
     }
@@ -1219,6 +1204,11 @@ function pg_backup_dump_database($file)
 
     if ($out !== false) {
         $written = @fclose($out) && $written;
+    }
+
+    if (!$written) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/backup_full_disk.php');
+        pg_backup_full_disk_look(dirname($file));
     }
 
     @unlink($part);
@@ -2120,12 +2110,10 @@ function pg_backup_s3_fetch(array $row)
     pg_backup_s3_fetch_sweep($temp);
 
     // The archive itself and room to restore from it.
-    if (function_exists('disk_free_space')) {
-        $free = @disk_free_space($temp);
+    $full = pg_disk_full_message($temp, (float) $size + 67108864);
 
-        if (($free !== false) && ((float) $free < ((float) $size + 67108864))) {
-            return array('ok' => false, 'error' => lang('There is not enough free disk space for this archive.'));
-        }
+    if ($full !== '') {
+        return array('ok' => false, 'error' => $full);
     }
 
     if (function_exists('set_time_limit')) {
@@ -2158,12 +2146,15 @@ function pg_backup_s3_fetch(array $row)
         $error = lang(array('string' => 'A backup named {var:1} is already on this server.', 'vars' => array($name)));
     }
 
-    if (($error === '') && !pg_backup_move_in($work, $target)) {
-        $error = lang('The data/temp or data/backups folder cannot be written.');
-    }
+    $moved = ($error !== '') || pg_backup_move_in($work, $target);
 
     if (is_file($work)) {
         @unlink($work);
+    }
+
+    if (!$moved) {
+        $full = pg_backup_full_disk_text($size, lang('The archive was not brought to this server.'));
+        $error = ($full !== '') ? $full : lang('The data/temp or data/backups folder cannot be written.');
     }
 
     return array('ok' => ($error === ''), 'error' => $error);

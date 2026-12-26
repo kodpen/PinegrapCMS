@@ -37,9 +37,12 @@ if (!defined('PG_FUNCTIONS_DIR')) {
  * @param bool   $previous      the period before: only the orders Status and
  *                              Type keep, and only what $quick asks of them
  * @param bool|null $refunds_known as for pg_order_list_quick_sql()
+ * @param bool   $counts        false: only what $quick asks is asked of an
+ *                              order, and of the quick filters' counts only
+ *                              All and $quick are answered
  * @return string
  */
-function pg_order_list_figures_sql(array $filter, $quick, $bucket, $previous = false, $refunds_known = null)
+function pg_order_list_figures_sql(array $filter, $quick, $bucket, $previous = false, $refunds_known = null, $counts = true)
 {
     $quick = (string) $quick;
     $status = pg_order_list_condition_sql($filter['status']);
@@ -60,14 +63,16 @@ function pg_order_list_figures_sql(array $filter, $quick, $bucket, $previous = f
 
     // A quick filter's question is put to the orders the list shows, and to
     // the hidden ones too while that filter is on: an order nobody counts is
-    // not asked. The period before asks what $quick needs and no more.
+    // not asked. The period before, and a list whose counts come later, ask
+    // what $quick needs and no more.
+    $only_quick = $previous || !$counts;
     $stages = array('to_ship', 'shipped', 'delivered');
-    $asked = function (array $codes, $sql) use ($quick, $previous, $status, $type) {
+    $asked = function (array $codes, $sql) use ($quick, $only_quick, $status, $type) {
         if (in_array($quick, $codes, true)) {
             return "COALESCE(" . $sql . ")";
         }
 
-        return $previous ? '0' : "COALESCE(CASE WHEN " . $status . " AND " . $type . " THEN NULL ELSE 0 END, " . $sql . ")";
+        return $only_quick ? '0' : "COALESCE(CASE WHEN " . $status . " AND " . $type . " THEN NULL ELSE 0 END, " . $sql . ")";
     };
     $one = function ($sql) {
         return "(CASE WHEN " . $sql . " THEN 1 ELSE 0 END)";
@@ -78,8 +83,8 @@ function pg_order_list_figures_sql(array $filter, $quick, $bucket, $previous = f
     // one light walk before either (pg_order_list_settled_sql()).
     // An order with no line to an address has no state. The SQL is kept flat:
     // the SQLite the tests read it with holds a limited parser stack.
-    $proof = ($previous && ($quick !== 'proof')) ? '0' : $one($condition('proof'));
-    $state = ($previous && !in_array($quick, $stages, true)) ? '0' : $condition('state');
+    $proof = ($only_quick && ($quick !== 'proof')) ? '0' : $one($condition('proof'));
+    $state = ($only_quick && !in_array($quick, $stages, true)) ? '0' : $condition('state');
     $settled = pg_order_list_settled_sql((bool) $filter['status_ready']);
     $facts = (($settled === '') ? '' : $settled . ", ") . $state . " + 10 * " . $proof . ", 10 * " . $proof;
 
@@ -226,11 +231,12 @@ function pg_order_list_figures(array $cells, $quick)
  * @param string $quick    the quick filter in use, '' for All
  * @param string $bucket   as for pg_order_list_figures_sql()
  * @param bool   $previous as for pg_order_list_figures_sql()
+ * @param bool   $counts   as for pg_order_list_figures_sql()
  * @return array pg_order_list_figures()
  */
-function pg_order_list_figures_read(array $filter, $quick, $bucket, $previous = false)
+function pg_order_list_figures_read(array $filter, $quick, $bucket, $previous = false, $counts = true)
 {
-    return pg_order_list_figures((array) db_items(pg_order_list_figures_sql($filter, $quick, $bucket, $previous)), (string) $quick);
+    return pg_order_list_figures((array) db_items(pg_order_list_figures_sql($filter, $quick, $bucket, $previous, null, $counts)), (string) $quick);
 }
 
 /**

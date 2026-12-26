@@ -108,16 +108,92 @@ function pg_email_account_proven($user_id)
 }
 
 /**
- * The contacts the preferences page reads: the visitor's own, and for somebody
- * who has proven the address (a signed link of a mail to it, or an account
- * that confirmed it) the others that have it.
+ * Whether a contact was made for the account by the site: written while the
+ * account was signed in, or by the visitor who opened it, right before the
+ * account itself. A contact staff, an import or an application wrote, or one
+ * that stood before the account, may be somebody else's. Pure.
  *
+ * @param mixed $made            the contact's audit_log line of its creation: source, user_id, created_at
+ * @param int   $user_id
+ * @param int   $account_created user.user_created, 0 when not known
+ * @return bool
+ */
+function pg_email_contact_made_for_account($made, $user_id, $account_created)
+{
+    if (!is_array($made) || (($made['source'] ?? '') !== 'site') || ((int) $user_id <= 0)) {
+        return false;
+    }
+
+    $by = (int) ($made['user_id'] ?? 0);
+
+    if ($by > 0) {
+        return $by === (int) $user_id;
+    }
+
+    // The two rows of a sign-up are written in one request.
+    return ((int) $account_created > 0) && (abs((int) $account_created - (int) ($made['created_at'] ?? 0)) <= 10);
+}
+
+/**
+ * Whether the contact an account holds is the member's own record. No contact
+ * at all counts as own: the one made next is. Without the audit line of its
+ * creation (aged out, or older than the log) it does not count.
+ *
+ * @param int $user_id
+ * @param int $contact_id user.user_contact
+ * @return bool
+ */
+function pg_email_contact_own($user_id, $contact_id)
+{
+    if (((int) $contact_id <= 0) || !db_value("SELECT COUNT(*) FROM contacts WHERE id = '" . (int) $contact_id . "'")) {
+        return true;
+    }
+
+    if (!pg_audit_ready()) {
+        return false;
+    }
+
+    return pg_email_contact_made_for_account(
+        db_item(
+            "SELECT source, user_id, created_at FROM audit_log
+            WHERE (entity_type = 'contact') AND (entity_id = '" . (int) $contact_id . "') AND (action = 'create')
+            ORDER BY id LIMIT 1"),
+        $user_id,
+        (int) db_value("SELECT user_created FROM user WHERE user_id = '" . (int) $user_id . "'"));
+}
+
+/**
+ * The contacts the preferences page speaks for. The boxes are read from them
+ * and the answers are written to them. Somebody who has proven the address (a
+ * signed link of a mail to it, or an account that confirmed it) speaks for
+ * every contact that has it, an account that has not only for its own one,
+ * and for none when the contact it holds stood before it.
+ *
+ * @param int    $user_id    the signed-in account, 0 for a signed link
  * @param int    $contact_id the visitor's own contact, 0 for none
  * @param string $address    the address the page is about
  * @param bool   $proven     the address is known to be the visitor's
- * @return string an SQL condition on contacts
+ * @return string an SQL condition on contacts, '' for no contact
  */
-function pg_email_shown_where($contact_id, $address, $proven)
+function pg_email_answers_where($user_id, $contact_id, $address, $proven)
+{
+    if (!$proven && !pg_email_contact_own($user_id, $contact_id)) {
+        return '';
+    }
+
+    return pg_email_contacts_where($contact_id, $address, $proven);
+}
+
+/**
+ * The condition of pg_email_answers_where() for a contact known to be the
+ * visitor's own. Pure.
+ *
+ * @param int    $contact_id
+ * @param string $address
+ * @param bool   $proven
+ * @return string
+ */
+function pg_email_contacts_where($contact_id, $address, $proven)
 {
     $where = "(contacts.id = '" . (int) $contact_id . "')";
     $address = trim((string) $address);
@@ -131,26 +207,25 @@ function pg_email_shown_where($contact_id, $address, $proven)
 
 /**
  * Whether the opt-in box is drawn ticked: campaigns go to an address while one
- * of its contacts is opted in. Parameters as pg_email_shown_where().
+ * of its contacts is opted in.
  *
+ * @param string $where pg_email_answers_where()
  * @return bool
  */
-function pg_email_opt_in_shown($contact_id, $address, $proven)
+function pg_email_opt_in_shown($where)
 {
-    return (int) db_value(
-        "SELECT COUNT(*) FROM contacts
-        WHERE (contacts.opt_in = '1') AND " . pg_email_shown_where($contact_id, $address, $proven)) > 0;
+    return ($where !== '') && ((int) db_value("SELECT COUNT(*) FROM contacts WHERE (contacts.opt_in = '1') AND " . $where) > 0);
 }
 
 /**
  * The lists the preferences page shows, as pg_email_lists_state() gives them.
- * Parameters as pg_email_shown_where().
  *
+ * @param string $where pg_email_answers_where()
  * @return bool[]
  */
-function pg_email_lists_shown($contact_id, $address, $proven)
+function pg_email_lists_shown($where)
 {
-    return pg_email_lists_where(pg_email_shown_where($contact_id, $address, $proven));
+    return ($where === '') ? array() : pg_email_lists_where($where);
 }
 
 /**
@@ -344,10 +419,13 @@ function pg_email_preferences_script()
         .     'l=[].slice.call(f.querySelectorAll("input[type=checkbox][name^=contact_group_]")),off=false,auto=false,own=false;'
         // A site's own layout may still hide the lists until the first box is ticked.
         .   'f.querySelectorAll(".contact_groups").forEach(function(b){b.style.removeProperty("display");b.classList.remove("d-none");});'
-        .   'if(!o||!l.length)return;'
         .   'function lab(b){return b.closest("label")||(b.id&&f.querySelector("label[for=\""+b.id+"\"]"));}'
-        .   'function grey(){l.forEach(function(b){b.disabled=off;var t=lab(b);'
-        .     '[t,t&&t.contains(b)?null:b].forEach(function(e){if(e)e.style.opacity=off?".5":"";});});}'
+        .   'function fade(b,on){var t=lab(b);[t,t&&t.contains(b)?null:b].forEach(function(e){if(e)e.style.opacity=on?".5":"";});}'
+        // A box drawn locked (pg_email_boxes_lock()) stays so.
+        .   'function lock(b){return b.hasAttribute("data-pg-locked");}'
+        .   'f.querySelectorAll("input[data-pg-locked]").forEach(function(b){fade(b,true);});'
+        .   'if(!o||!l.length)return;'
+        .   'function grey(){l.forEach(function(b){b.disabled=off||lock(b);fade(b,b.disabled);});}'
         // The label is pressed as a person would: a theme may draw the tick
         // from its own click handler, not from the box.
         .   'function put(v){own=true;(lab(o)||o).click();own=false;if(o.checked!==v)o.checked=v;auto=v;}'

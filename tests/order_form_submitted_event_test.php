@@ -51,6 +51,7 @@ function db_item($sql) { return (strpos($sql, 'custom_form_pages') !== false) ? 
 function db_items($sql) { return array(); }
 function db_q($sql, $params = array()) { return true; }
 function pg_form_page_sql($alias) { return '1'; }
+function pg_schema_has($table, $column = '') { return true; }
 function pg_record_revisions_forget($id) {}
 function generate_form_reference_code() { return 'K4M9QZ'; }
 function create_auto_email_campaigns($request) { $GLOBALS['campaigns'][] = $request; }

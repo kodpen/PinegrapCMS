@@ -83,6 +83,20 @@ function test_waf_deny_texts()
 	pg_assert_same(7, count($seen), 'one sentence per kind');
 }
 
+// A form refused for its content says how to get the text back; an address
+// refused for it, and every other refusal, does not.
+function test_waf_deny_form_hint()
+{
+	$hint = waf_deny_form_hint('content', 'POST');
+	pg_assert_contains('go back in your browser', $hint);
+	pg_assert_same(0, preg_match('/sqli|xss|lfi|rce|rule/i', $hint), 'no rule name');
+	pg_assert_same('', waf_deny_form_hint('content', 'GET'));
+
+	foreach (array('ban', 'rate', 'country', 'bot', 'other', 'other-429') as $kind) {
+		pg_assert_same('', waf_deny_form_hint($kind, 'POST'), $kind);
+	}
+}
+
 // waf_deny() asks for the kind and, for a ban event logged after the
 // refusal, whether a ban now covers the address.
 function test_waf_deny_uses_the_kind()

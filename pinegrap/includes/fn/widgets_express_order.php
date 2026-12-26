@@ -4656,7 +4656,7 @@ function _eo_prefill_billing_fields($lf, $order_id, $ghost)
         $contact = pg_preview_as_sample_account()['contact'];
     } elseif ($viewer['signed_in'] && !$ghost && $viewer['contact_id'] > 0) {
         $contact = db_item(
-            "SELECT salutation, first_name, last_name, company,
+            "SELECT id, salutation, first_name, last_name, company,
                     business_address_1, business_address_2, business_city,
                     business_state, business_zip_code, business_country,
                     business_phone, business_fax, email_address,
@@ -4722,7 +4722,7 @@ function _eo_prefill_billing_fields($lf, $order_id, $ghost)
         if ($rs !== '') $lf->assign_field_value('referral_source', $rs);
     }
     _eo_prefill_offer_code($lf, $order);
-    _eo_prefill_billing_boxes($lf, $order);
+    _eo_prefill_billing_boxes($lf, $order, $contact);
     // Identity / tax number and tax office: kept on the contact, not on the
     // order, so a member finds them filled in the next time.
     foreach (array('tax_number', 'tax_office') as $f) {
@@ -4773,18 +4773,20 @@ function _eo_prefill_offer_code($lf, $order)
 }
 
 // The tick boxes of the billing part: opt_in and tax_exempt from the order,
-// opt_in_sms ticked as the e-mail box of a new order is, update_contact
+// opt_in_sms ticked as the e-mail box of a new order is, both empty over a
+// refusal of the signed-in buyer (pg_marketing_box_value()), update_contact
 // ticked unless the visitor turned it off earlier in the session. Only
 // before the visitor's first submit, as the classic express order page
 // fills them: an unticked box posts nothing, so field_in_session() cannot
 // tell "unticked" from "never shown", and a refused submit would bring an
 // unticked SMS or e-mail consent back ticked.
-function _eo_prefill_billing_boxes($lf, $order)
+function _eo_prefill_billing_boxes($lf, $order, $contact = array())
 {
     if (!$lf || !$lf->prefill()) return;
     $order = is_array($order) ? $order : array();
-    $lf->assign_field_value('opt_in', !empty($order['opt_in']) ? '1' : '');
-    $lf->assign_field_value('opt_in_sms', '1');
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/checkout_opt_in.php');
+    $lf->assign_field_value('opt_in', pg_marketing_box_value('email', $contact, !empty($order['opt_in']) ? '1' : ''));
+    $lf->assign_field_value('opt_in_sms', pg_marketing_box_value('sms', $contact, '1'));
     // Never ticked by a reverse charge VIES confirmed (pg_tax_exempt_box_start()).
     $lf->assign_field_value('tax_exempt', pg_tax_exempt_box_start($order));
     $session_pref = isset($_SESSION['software']['update_contact']) ? $_SESSION['software']['update_contact'] : null;

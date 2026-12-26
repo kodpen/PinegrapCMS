@@ -539,12 +539,12 @@ function pg_return_period_settings_html()
                     <div class="col-12">
                         <div class="alert theme-warning mb-0 py-3 small">' . h(lang(array('string' => 'The return period below does not count yet: buyers have {var:1} days. Saving this screen puts it to use.', 'vars' => array($period['days'])))) . '</div>
                     </div>') . '
-                    <div class="pg-f-md">
+                    <div class="pg-f-xs">
                         <label for="return_legal_days" class="form-label">' . h(lang('Legal return period (days)')) . '</label>
                         <input type="text" inputmode="numeric" maxlength="4" class="form-control" id="return_legal_days"' . $locked . ' value="' . h($values['legal']) . '" aria-describedby="return_legal_days_help"/>
                         <div class="form-text" id="return_legal_days_help">' . h($legal_help) . '</div>
                     </div>
-                    <div class="pg-f-md">
+                    <div class="pg-f-xs">
                         <label for="return_period_days" class="form-label">' . h(lang('Your own return period (days)')) . '</label>
                         <input type="text" inputmode="numeric" maxlength="4" class="form-control" id="return_period_days" name="return_period_days" value="' . h($values['days']) . '" aria-describedby="return_period_days_help"/>
                         <div class="form-text" id="return_period_days_help">' . h(lang('Buyers can ask until the later of the two days, counted from delivery, and search engines are told the same number. Empty: the legal period alone, and search engines are told nothing.')) . '</div>
