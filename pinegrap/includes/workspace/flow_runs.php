@@ -2140,10 +2140,12 @@ function ws_flow_runs_scan($where, $filters, $access_of)
  */
 function ws_flow_run_result_of($run, $steps, $graph)
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_scopes.php');
+
     $edit = ((string) ($run['access'] ?? '') === 'edit');
     $lines = array();
 
-    foreach ((array) $steps as $step) {
+    foreach (ws_flow_steps_as_read((array) $steps, $graph, ws_change_reader_scopes(), $run) as $step) {
         $node = ws_flow_graph_node($graph, (string) $step['node_id']);
 
         $lines[] = array(

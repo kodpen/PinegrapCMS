@@ -110,6 +110,7 @@ function design_template_shop_off_test_load()
 		. 'function db_value($sql) { return \PgTestTplShopOff::value($sql); }'
 		. 'function db_item($sql) { return \PgTestTplShopOff::item($sql); }'
 		. 'function db($sql) { \PgTestTplShopOff::write($sql); }'
+		. 'function pg_tag_cloud_follow_products($product_ids) {}'
 		. 'function mysqli_insert_id($con) { return \PgTestTplShopOff::$last_id; }'
 		. 'function pg_pb_zones() { return array(array("id" => 1)); }'
 		. 'function pg_pb_create_product($product, $relations = array()) { return \PgTestTplShopOff::product($product); }'

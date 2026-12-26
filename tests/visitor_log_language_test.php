@@ -160,7 +160,7 @@ function visitor_log_language_allowed()
 		'includes/fn/mail.php' => array('pg_auto_campaigns_write' => 'worded while pg_tr_suspend() holds'),
 		'includes/fn/membership_activation.php' => array('pg_membership_activation_staff' => $panel),
 		'includes/fn/order_status.php' => array('pg_order_export_done' => 'the order export of the panel and ShipWorks'),
-		'includes/workspace/approval_guests.php' => array('ws_approval_guest_add' => $panel, 'ws_approval_guest_resend' => $panel, 'ws_approval_guest_mail' => $panel),
+		'includes/workspace/approval_guests.php' => array('ws_approval_guest_add' => $panel, 'ws_approval_guest_resend' => $panel, 'ws_approval_guest_mail' => $panel, 'ws_approval_guests_send' => $panel),
 	);
 }
 

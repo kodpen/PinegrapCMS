@@ -10,7 +10,7 @@ module: account_existence
 - A door asks `pg_account_existence_hidden()` (`includes/fn/account_existence.php`) and never reads the row. `functions.php` does not load the file: a door loads it with `require_once` where it asks.
 
 ## When is the switch drawn?
-- Once every door of `pg_account_existence_doors()` has `closed` true (`pg_account_existence_offered()`). Until then it is neither drawn nor saved, so no site is promised more than it keeps. The step that closes a door sets it there.
+- While every door of `pg_account_existence_doors()` has `closed` true (`pg_account_existence_offered()`), as all have now; else it is neither drawn nor saved. A new door is added there and closed by its own step.
 - That array and the list below hold the same doors, steps and order (`tests/account_existence_test.php`).
 - Any other write of the setting asks the same function. The API and the assistant's settings list have none.
 - `pg_account_existence_save()` writes it with the pane and, when it changed, an audit line of its own under `security`: the pane's line holds the `config` row alone.
@@ -26,10 +26,11 @@ module: account_existence
 - AE3 `form_account`: `custom_form.php`. Nobody is signed in, the link goes by e-mail, message and next page are the same for every address (`account-opening-one-answer.md`).
 - AE3 `checkout_account`: `submit_order.php`, `pg_order_complete_from_payment()`. The same on the receipt page and in its e-mail.
 - AE3 `receipt_membership`: a guest's receipt names no member number and nothing that waits; an e-mail of its own to the billing address does.
-- AE4 `address_change`: `email_preferences.php`, reached from My Account. "We sent a link to the new address."; it changes from the link.
+- AE4 `address_change`: `email_preferences.php`, reached from My Account. "We sent a link to the new address."; it changes from the link (`account-address-by-link.md`).
 - AE4 `affiliate_sign_up`: `affiliate_sign_up_form.php` and its widget, a signed-in member's form; a changed address answers as above.
-- AE4 `provider_refusal`: `signin.php`. The refusal names no account of the site.
-- AE4 `form_watchers`: `add_or_remove_watcher.php`. A form's watchers list keeps what was typed.
+- AE4 `provider_refusal`: `signin.php`. One sentence for no account, a disabled, a blocked and a tied one (`pg_account_existence_refusal()`); "Connect" says only that it cannot be connected.
+- AE4 `form_watchers`: `add_or_remove_watcher.php`. A form's watchers list keeps the address as typed; one named for an order's line (`pg_order_line_watcher()`) names nobody.
+- AE4 `form_record`: `custom_form.php`, `pg_order_complete_lines()`. A form's record tells nobody whether its address had an account (`form-record-says-no-account.md`).
 
 ## What is no door?
 - "Forgot password", a refused sign-in and the membership confirmation link stay as they are.

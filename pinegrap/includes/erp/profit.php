@@ -634,7 +634,7 @@ function erp_profit_line_net($line)
  * without a product, which alone are a cost. A product still open in the
  * documents' own currency has none: that is not rounding. The lines paid on
  * the customer's behalf are kept together, a purchase's with their tax, as
- * erp_profit_line_paid_on() counts them. Pure.
+ * erp_profit_lines_paid_on() counts them. Pure.
  *
  * @param array $document  The completing return (currency and rate, those of all the documents, and return_rest with their totals)
  * @param array $ids       erp_vat_return_rest()'s documents: the invoice, then its returns

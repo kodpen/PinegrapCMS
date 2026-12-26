@@ -1355,7 +1355,8 @@ function get_error_screen($content)
         // A designed page carrying the error page widget comes first. The
         // starter sites ship a legacy error page, so the other order would
         // never show the one an operator built in the editor.
-        if (!$designed_rendering && function_exists('pg_sw_error_page_id')) {
+        if (!$designed_rendering) {
+            pg_widget_load('error');
             $designed_page_id = pg_sw_error_page_id();
             if ($designed_page_id > 0) {
                 $designed_rendering = true;
@@ -1566,7 +1567,7 @@ function get_affiliate_welcome_screen()
     if ($row !== null) {
         require_once(PG_FUNCTIONS_DIR . '/get_page_content.php');
         // get page content
-        $output = get_page_content($row['page_id'], $system_content = '', $extra_system_content = '', $mode = 'preview', $email = true);
+        $output = get_page_content($row['page_id'], $system_content = '', $extra_system_content = '', $mode = 'preview', $email = true, array('email_sent' => true));
         // else there is not an affiliate welcome page, so use default screen
     } else {
         require_once(PG_FUNCTIONS_DIR . '/get_affiliate_welcome_screen_content.php');

@@ -498,6 +498,7 @@ if ($legal_documents_ready) {
 // the conformance and the known limitations come from the nightly report.
 // One config_text row as JSON, so the card needs only that table.
 if (pg_schema_has('config_text')) {
+    pg_widget_load('accessibility');
     $a11y_statement = pg_a11y_statement_settings();
     $a11y_statement_limits = pg_a11y_statement_fields();
     $a11y_statement_field = function ($field, $label, $help, $rows) use ($a11y_statement, $a11y_statement_limits) {

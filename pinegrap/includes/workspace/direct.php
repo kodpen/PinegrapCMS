@@ -448,6 +448,7 @@ function ws_direct_action_classes()
         'ws_poll_close'        => 'item',
         'ws_approval_create'   => 'item',
         'ws_approval_guest_resend' => 'item',
+        'ws_approval_guests_send' => 'item',
         'ws_approval_close'    => 'item',
         'ws_ack_request'       => 'item',
         'ws_ack_people'        => 'item',

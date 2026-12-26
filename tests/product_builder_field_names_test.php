@@ -113,6 +113,8 @@ function test_product_builder_field_names_unchanged()
 		'length',
 		'length_was',
 		'maximum_quantity',
+		'maximum_quantity_days',
+		'maximum_quantity_scope',
 		'measures_metric_was',
 		'membership_renewal',
 		'meta_description',

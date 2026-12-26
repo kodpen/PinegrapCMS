@@ -2281,7 +2281,9 @@ Work through the queue:
           and height (each a figure with the unit the person gave, such as "300 g",
           "0.5 lb", "30 cm" or "12 in"; a bare number is read as pounds and
           inches), track_stock, backorder, out_of_stock_message,
-          minimum_quantity, maximum_quantity, reward_points, order_receipt_message,
+          minimum_quantity, maximum_quantity, maximum_quantity_scope (0 counts one
+          order, 1 the customer's earlier orders too), maximum_quantity_days (count
+          earlier orders of that many days; 0 all), reward_points, order_receipt_message,
           custom_field_1 to custom_field_4, notes, images (the whole list of
           file names, the main picture first), zone_ids (the whole list of
           shipping zone ids; an empty list ships nowhere, and a new product
@@ -2506,7 +2508,9 @@ Work through the queue:
       described there and in GET /openapi; a 422 names the operation to fix. Keep
       data-pg on every element you keep, leave it off new ones; styling that
       classes cannot express goes into one {"op": "css"} for the page. Never
-      write <script>, event handlers, frames or forms. The page is not changed
+      write <script>, event handlers, frames or forms. The answer's "look" says
+      what a check found ("warnings"): mend it at once, sending the page's whole
+      list of operations with "replaces": the proposal's id. The page is not changed
       until a designer previews and applies the proposal. Then answer as in c;
       a request from the editor is answered in one or two sentences on what you
       propose. When it also asks to change the site's records or for tasks (a

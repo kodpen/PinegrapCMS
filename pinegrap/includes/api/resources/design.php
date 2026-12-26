@@ -1170,6 +1170,14 @@ function api_design_proposals_create($params) {
 
 	$owner_id = isset($app['owner']['id']) ? (int)$app['owner']['id'] : 0;
 
+	$replaces = isset($params['replaces']) ? (int)$params['replaces'] : 0;
+
+	if (($replaces > 0) && !api_design_proposal_replaceable(pg_design_ai_proposal($replaces), $request, (int)$page['page_id'])) {
+
+		api_fail_validation(lang('replaces names a proposal of the same request and page that still waits.'), 'replaces');
+
+	}
+
 	// The page as the caller read it: operations written against an older
 	// page would land on other elements than the ones it meant.
 	if (isset($params['hash']) && ((string)$params['hash'] !== '')) {
@@ -1231,7 +1239,47 @@ function api_design_proposals_create($params) {
 
 	}
 
-	api_ok(api_design_proposal_out(pg_design_ai_proposal($created['id'])), 201);
+	if ($replaces > 0) {
+
+		// Applied or set aside in the meantime, it stays as it was decided.
+		db_q("UPDATE design_proposals SET status = 'dismissed', error = ?, decided_at = ? WHERE id = ? AND status = 'pending'", array(lang('Replaced'), time(), $replaces));
+
+	}
+
+	$look = null;
+
+	// A workspace request's proposal is looked at, in the rounds of looking
+	// and mending the request has.
+	if ($request) {
+
+		require_once(PG_FUNCTIONS_DIR . '/includes/workspace/design_look.php');
+		$look = ws_design_look_claude($request, (int)$created['id'], (int)$page['page_id'], (array)$params['ops']);
+
+	}
+
+	api_ok(array_merge(api_design_proposal_out(pg_design_ai_proposal($created['id'])), array(
+		'look'     => $look ? $look['look'] : '',
+		'warnings' => $look ? $look['warnings'] : array()
+	)), 201);
+
+}
+
+// May this proposal's place be taken by another one of the request: its own,
+// for the same page, and nobody has decided on it. Pure.
+function api_design_proposal_replaceable($row, $request, $page_id) {
+
+	return is_array($row) && is_array($request)
+		&& ((int)$row['request_id'] === (int)$request['id'])
+		&& ((int)$row['page_id'] === (int)$page_id)
+		&& ((string)$row['status'] === 'pending');
+
+}
+
+// What POST /design/pages/{id}/proposals answers: the proposal, and the look
+// taken at it for a workspace request.
+function api_design_proposal_made_schema() {
+
+	return api_design_proposal_schema() + array('look' => 'string', 'warnings' => 'string[]');
 
 }
 

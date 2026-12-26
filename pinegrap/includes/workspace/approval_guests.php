@@ -22,6 +22,13 @@
  * person has not answered, staff can send a new link, which replaces the
  * old one.
  *
+ * A request an application or an assistant makes stands in the channel with
+ * its e-mails waiting (sent_at 0, a token given to nobody): its card shows
+ * staff every address and the e-mail as it will go, and one press of Send by
+ * a person of the staff sends them all (ws_approval_guests_send()). A
+ * request that ends before that sends nothing. The time a link lasts is
+ * counted from Send.
+ *
  * An answer counts as a team member's does (ws_approval_outcome()): a
  * refusal settles the request at once, "any" is met by the first approval,
  * "all" by everybody's. It is kept with where it came from (address and
@@ -283,6 +290,65 @@ function ws_approval_guest_resend_closed($approval, $now, $gone)
 }
 
 /**
+ * Where the e-mail to a person outside the team stands. A row waits while
+ * sent_at is 0; one whose e-mail could not be handed over by Send has a
+ * sent_at and no expires_at, so its link opens nothing. An address that is
+ * none any more (the person was erased) is written to by nobody. Pure.
+ *
+ * @param array $guest ws_approval_guests row: email, decision, sent_at, expires_at
+ * @param bool  $ended the request takes no more answers (ws_approval_guests_ended())
+ * @return string waiting | sent | failed | not_sent
+ */
+function ws_approval_guest_mail_state($guest, $ended)
+{
+    if ((string) $guest['decision'] !== 'pending') {
+        return 'sent';
+    }
+
+    if ((int) $guest['sent_at'] > 0) {
+        return ((int) $guest['expires_at'] > 0) ? 'sent' : 'failed';
+    }
+
+    return ($ended || (filter_var((string) $guest['email'], FILTER_VALIDATE_EMAIL) === false)) ? 'not_sent' : 'waiting';
+}
+
+/**
+ * The rows whose e-mail waits for Send. Pure.
+ *
+ * @param array[] $guests ws_approval_guests rows
+ * @param bool    $ended  as ws_approval_guest_mail_state()
+ * @return array[]
+ */
+function ws_approval_guests_waiting($guests, $ended)
+{
+    return array_values(array_filter((array) $guests, function ($guest) use ($ended) {
+        return ws_approval_guest_mail_state($guest, $ended) === 'waiting';
+    }));
+}
+
+/**
+ * What the e-mails of a request would say now, as one hash: the card gives
+ * it to the reader with the words it shows and Send brings it back, so that
+ * what goes out is what was read. Pure.
+ *
+ * @param array   $approval ws_approvals row
+ * @param array[] $guests   the waiting rows
+ * @param array   $letter   ws_approval_guest_letter()
+ * @param array[] $words    ws_approval_guest_preview_words() of each row
+ * @return string
+ */
+function ws_approval_guests_seal($approval, $guests, $letter, $words)
+{
+    $parts = array((int) $approval['id'], (string) $letter['site'], (string) $letter['reply_to']);
+
+    foreach (array_values($guests) as $at => $guest) {
+        $parts[] = array((int) $guest['id'], (string) $guest['name'], (string) $guest['email'], (string) $words[$at]['subject'], (string) $words[$at]['body']);
+    }
+
+    return hash('sha256', serialize($parts));
+}
+
+/**
  * Could this be a token of a link? Pure.
  *
  * @param string $token
@@ -379,15 +445,27 @@ function ws_approval_guest_details_text($body)
 
 /**
  * Names one more person outside the team on a request and sends them their
- * link.
+ * link; or, when the e-mail waits for Send, keeps them with no link: the
+ * column of the token holds a hash nobody has the source of.
  *
  * @param array $sender   the member asking
  * @param array $approval ws_approvals row
  * @param array $guest    name, email (ws_approval_guests_clean())
+ * @param bool  $waits    nothing is sent until ws_approval_guests_send()
  * @return array ok, error, guest_id, sent
  */
-function ws_approval_guest_add($sender, $approval, $guest)
+function ws_approval_guest_add($sender, $approval, $guest, $waits = false)
 {
+    if ($waits) {
+        db("INSERT INTO ws_approval_guests (approval_id, name, email, token_hash, token_hint, expires_at, sent_at, sent_by)
+            VALUES ('" . (int) $approval['id'] . "', '" . e((string) $guest['name']) . "', '" . e(pg_privacy_shown_address($guest['email'], 'words')) . "',
+                '" . hash('sha256', random_bytes(32)) . "', '', '0', '0', '0')");
+
+        $guest_id = (int) mysqli_insert_id(db::$con);
+
+        return array('ok' => ($guest_id > 0), 'error' => ($guest_id > 0) ? '' : lang('The approval request could not be sent.'), 'guest_id' => $guest_id, 'sent' => false);
+    }
+
     $now = time();
     $token = pg_short_link_new_token();
     $expires = ws_approval_guest_expiry($now, (int) $approval['closes_at']);
@@ -451,6 +529,11 @@ function ws_approval_guest_resend($viewer, $approval, $guest_id)
         return array('ok' => false, 'error' => lang('They have already answered.'));
     }
 
+    // Never sent: only Send on the card, which shows the e-mail, sends it.
+    if ((int) $guest['sent_at'] === 0) {
+        return array('ok' => false, 'error' => lang('This e-mail waits to be sent: press Send on the approval request in the channel.'));
+    }
+
     $now = time();
     $token = pg_short_link_new_token();
     $expires = ws_approval_guest_expiry($now, (int) $approval['closes_at']);
@@ -458,13 +541,18 @@ function ws_approval_guest_resend($viewer, $approval, $guest_id)
     // Pending first: an answer that came in meanwhile is not undone by a new link.
     db("UPDATE ws_approval_guests SET token_hash = '" . hash('sha256', $token) . "', token_hint = '" . e(substr($token, 0, 6)) . "',
             expires_at = '" . $expires . "', sent_at = '" . $now . "', sent_by = '" . (int) $viewer['id'] . "'
-        WHERE id = '" . (int) $guest['id'] . "' AND decision = 'pending'");
+        WHERE id = '" . (int) $guest['id'] . "' AND decision = 'pending' AND sent_at > 0");
 
     if (mysqli_affected_rows(db::$con) < 1) {
         return array('ok' => false, 'error' => lang('They have already answered.'));
     }
 
     if (!ws_approval_guest_mail($approval, $guest, ws_approval_guest_url($token), $expires)) {
+        // Never handed over yet: the card goes on saying so.
+        if ((int) $guest['expires_at'] === 0) {
+            ws_approval_guest_mail_failed($guest['id'], $token);
+        }
+
         ws_message_touch($approval['message_id']);
 
         return array('ok' => false, 'error' => lang(array('string' => 'The approval link for {var:1} could not be sent.', 'vars' => pg_privacy_shown_address($guest['email'], 'words'))));
@@ -478,6 +566,179 @@ function ws_approval_guest_resend($viewer, $approval, $guest_id)
 }
 
 /**
+ * Marks a row whose e-mail could not be handed over: its link opens nothing
+ * and the card says the e-mail was not sent (ws_approval_guest_mail_state()).
+ *
+ * @param int    $guest_id
+ * @param string $token the link that was not sent; a newer one stays
+ */
+function ws_approval_guest_mail_failed($guest_id, $token)
+{
+    db("UPDATE ws_approval_guests SET expires_at = 0
+        WHERE id = '" . (int) $guest_id . "' AND decision = 'pending' AND token_hash = '" . hash('sha256', (string) $token) . "'");
+}
+
+/**
+ * Does a request take no more answers from outside the team, so that an
+ * e-mail still waiting will never go: closed, its deadline passed, its
+ * message deleted or in an earlier version of the conversation, or its
+ * channel archived?
+ *
+ * @param array      $approval ws_approvals row
+ * @param array|null $message  its ws_messages row
+ * @return bool
+ */
+function ws_approval_guests_ended($approval, $message)
+{
+    $in_past = is_array($message) && function_exists('ws_message_in_past') && ws_message_in_past($message);
+
+    if (ws_approval_guest_resend_closed($approval, time(), !is_array($message) || ((int) $message['deleted_at'] > 0) || $in_past)) {
+        return true;
+    }
+
+    $channel = ws_channel($approval['channel_id']);
+    $parent = (is_array($channel) && ((string) $channel['kind'] === 'thread')) ? ws_thread_parent_channel($channel) : null;
+
+    return ws_approval_guest_channel_frozen($channel, $parent, $in_past);
+}
+
+/**
+ * What the e-mails of a request that wait for Send say on its card: how
+ * many wait, whether this reader may send them and, for staff, the subject
+ * and the text of the first one as it will go, a word standing where its
+ * link will be, and the seal Send brings back.
+ *
+ * @param array   $approval ws_approvals row
+ * @param array[] $waiting  ws_approval_guests_waiting(), not empty
+ * @param array   $message  the request's ws_messages row
+ * @param bool    $staff    the reader is staff
+ * @param bool    $can_send the reader may press Send
+ * @return array waiting, can_send, subject, body, seal
+ */
+function ws_approval_guests_mails($approval, $waiting, $message, $staff, $can_send)
+{
+    $out = array('waiting' => count($waiting), 'can_send' => (bool) $can_send, 'subject' => '', 'body' => '', 'seal' => '');
+
+    if ($staff) {
+        $letter = ws_approval_guest_letter($approval, $message);
+        $words = array();
+
+        foreach ($waiting as $guest) {
+            $words[] = ws_approval_guest_preview_words($approval, $guest, $letter);
+        }
+
+        $out['subject'] = $words[0]['subject'];
+        $out['body'] = $words[0]['body'];
+        $out['seal'] = ws_approval_guests_seal($approval, $waiting, $letter, $words);
+    }
+
+    return $out;
+}
+
+/**
+ * Sends the waiting e-mails of a request: the one press of Send on its card,
+ * by a person of the staff signed in to the panel. A call of the external
+ * API is refused whoever it acts for. The rows are claimed one by one, so
+ * two presses at the same moment send each e-mail once, and what goes out is
+ * what the card showed: a request changed since is refused.
+ *
+ * @param array  $viewer
+ * @param array  $approval ws_approvals row
+ * @param string $seal     the card's (ws_approval_guests_mails())
+ * @return array ok, error, stale (the card has to be drawn again), sent
+ *               (how many), unsent (names)
+ */
+function ws_approval_guests_send($viewer, $approval, $seal)
+{
+    $fail = function ($error, $stale = false) {
+        return array('ok' => false, 'error' => $error, 'stale' => $stale, 'sent' => 0, 'unsent' => array());
+    };
+
+    if ((function_exists('api_current_app') && (api_current_app() !== null)) || !ws_approval_can_ask_guests($viewer)) {
+        return $fail(lang('Only staff can ask people outside the team to approve.'));
+    }
+
+    if (!ws_can_post_channel($viewer, ws_channel($approval['channel_id']))) {
+        return $fail(lang('You cannot post in that channel.'));
+    }
+
+    $message = ws_message($approval['message_id']);
+
+    if (ws_approval_guests_ended($approval, $message)) {
+        if (ws_approval_due($approval, time())) {
+            ws_approval_evaluate($approval);
+        }
+
+        return $fail(lang('The approval request is closed.'), true);
+    }
+
+    $waiting = ws_approval_guests_waiting(ws_approval_guests_of($approval['id']), false);
+
+    if (empty($waiting)) {
+        return $fail(lang('The e-mails were already sent.'), true);
+    }
+
+    // Read once: what is compared with the card is what is sent below.
+    $letter = ws_approval_guest_letter($approval, $message);
+    $words = array();
+
+    foreach ($waiting as $guest) {
+        $words[] = ws_approval_guest_preview_words($approval, $guest, $letter);
+    }
+
+    if (!hash_equals(ws_approval_guests_seal($approval, $waiting, $letter, $words), (string) $seal)) {
+        return $fail(lang('The approval request was changed meanwhile. Read the e-mail again, then press Send.'), true);
+    }
+
+    $sent = 0;
+    $unsent = array();
+
+    foreach ($waiting as $guest) {
+        $now = time();
+        $token = pg_short_link_new_token();
+        $expires = ws_approval_guest_expiry($now, (int) $approval['closes_at']);
+
+        // Still waiting, still the address that was read, the request open.
+        db("UPDATE ws_approval_guests g INNER JOIN ws_approvals a ON a.id = g.approval_id
+            SET g.token_hash = '" . hash('sha256', $token) . "', g.token_hint = '" . e(substr($token, 0, 6)) . "',
+                g.expires_at = '" . $expires . "', g.sent_at = '" . $now . "', g.sent_by = '" . (int) $viewer['id'] . "'
+            WHERE g.id = '" . (int) $guest['id'] . "' AND g.sent_at = 0 AND g.decision = 'pending'
+                AND " . pg_email_address_sql('g.email', (string) $guest['email']) . " AND a.closed_at = 0");
+
+        if (mysqli_affected_rows(db::$con) < 1) {
+            continue;
+        }
+
+        if (!ws_approval_guest_mail($approval, $guest, ws_approval_guest_url($token), $expires, $letter)) {
+            ws_approval_guest_mail_failed($guest['id'], $token);
+            $unsent[] = (string) $guest['name'];
+            continue;
+        }
+
+        $sent++;
+        log_activity(lang(array('string' => 'a workspace approval link was sent to {var:1} ({var:2}): {var:3}', 'vars' => array((string) $guest['name'], pg_privacy_shown_address($guest['email'], 'words'), (string) $approval['title']))));
+    }
+
+    if (($sent === 0) && empty($unsent)) {
+        return $fail(lang('The e-mails were already sent.'), true);
+    }
+
+    // The line that told the person the application acts for is settled,
+    // unless it still asks for their own answer or an e-mail failed.
+    $asked = array_filter(ws_approval_answers((int) $approval['id']), function ($row) use ($approval) {
+        return ($row['user_id'] === (int) $approval['created_by']) && ($row['decision'] === 'pending');
+    });
+
+    if (!$asked && !$unsent) {
+        ws_inbox_settled(array('approval_requested'), 'message_id', (int) $approval['message_id'], array((int) $approval['created_by']));
+    }
+
+    ws_message_touch($approval['message_id']);
+
+    return array('ok' => true, 'error' => '', 'stale' => false, 'sent' => $sent, 'unsent' => $unsent);
+}
+
+/**
  * The subject and plain-text body of the e-mail that carries a link, in the
  * site's language: whoever asks lends an outsider neither the panel's
  * language nor its date words.
@@ -487,8 +748,8 @@ function ws_approval_guest_resend($viewer, $approval, $guest_id)
  * @param string $site    the organization's name, '' for none
  * @param string $title   what is to be approved
  * @param string $details plain text, '' for none
- * @param string $url
- * @param int    $expires
+ * @param string     $url     the link, or the word the card shows in its place
+ * @param int|string $expires the moment, or the words the card shows for it
  * @return array subject, body
  */
 function ws_approval_guest_mail_words($guest, $asker, $site, $title, $details, $url, $expires)
@@ -501,7 +762,7 @@ function ws_approval_guest_mail_words($guest, $asker, $site, $title, $details, $
                 : lang(array('string' => '{var:1} asks you to approve:', 'vars' => (string) $asker)),
             (string) $title . (((string) $details !== '') ? "\n\n" . $details : ''),
             lang('To approve or reject it, open this link:') . "\n" . $url,
-            lang(array('string' => 'The link is yours alone and takes one answer. It works until {var:1}; no account is needed.', 'vars' => pg_short_time_text($expires))),
+            lang(array('string' => 'The link is yours alone and takes one answer. It works until {var:1}; no account is needed.', 'vars' => is_int($expires) ? pg_short_time_text($expires) : (string) $expires)),
         );
 
         return array(
@@ -512,30 +773,84 @@ function ws_approval_guest_mail_words($guest, $asker, $site, $title, $details, $
 }
 
 /**
+ * What the e-mails of one request share: who asks, the site's name, the
+ * title, the details and where an answer by e-mail goes (the person asking).
+ *
+ * @param array      $approval ws_approvals row
+ * @param array|null $message  its ws_messages row
+ * @return array asker, site, title, details, reply_to
+ */
+function ws_approval_guest_letter($approval, $message)
+{
+    // Read once a request: a channel can hold many waiting cards of one asker.
+    static $askers = array();
+
+    $asker_id = (int) $approval['created_by'];
+
+    if (!isset($askers[$asker_id])) {
+        $askers[$asker_id] = array('name' => (string) ws_person_name($asker_id)) + (array) pg_load_user_row($asker_id);
+    }
+
+    $asker = $askers[$asker_id];
+    $address = (string) ($asker['email_address'] ?? '');
+
+    return array(
+        'asker'    => $asker['name'],
+        'site'     => defined('ORGANIZATION_NAME') ? (string) ORGANIZATION_NAME : '',
+        'title'    => (string) $approval['title'],
+        // What the details name by its kind is worded for the outsider too.
+        'details'  => $message ? pg_site_lang(function () use ($message) {
+            return ws_approval_guest_details_text($message['body']);
+        }) : '',
+        'reply_to' => (filter_var($address, FILTER_VALIDATE_EMAIL) !== false) ? $address : '',
+    );
+}
+
+/**
+ * The e-mail to one person as the card shows it before it goes: the words
+ * ws_approval_guest_mail_words() sends, with a word for the link nobody has
+ * yet and, without a near deadline, the days counted from Send.
+ *
+ * @param array $approval ws_approvals row
+ * @param array $guest    name
+ * @param array $letter   ws_approval_guest_letter()
+ * @return array subject, body
+ */
+function ws_approval_guest_preview_words($approval, $guest, $letter)
+{
+    $now = time();
+    $closes_at = (int) $approval['closes_at'];
+    $expires = ws_approval_guest_expiry($now, $closes_at);
+
+    return pg_site_lang(function () use ($guest, $letter, $now, $closes_at, $expires) {
+        return ws_approval_guest_mail_words($guest, $letter['asker'], $letter['site'], $letter['title'], $letter['details'],
+            lang('[the person\'s own link]'),
+            ($expires === $closes_at) ? $expires : lang(array('string' => '[{var:1} days after it is sent]', 'vars' => (int) round(($expires - $now) / 86400))));
+    });
+}
+
+/**
  * The e-mail that carries a link, in the site's name, through the outgoing
  * mail queue. An answer by e-mail goes to the person who asked.
  *
- * @param array  $approval
- * @param array  $guest   name, email
- * @param string $url
- * @param int    $expires
+ * @param array      $approval
+ * @param array      $guest   name, email
+ * @param string     $url
+ * @param int        $expires
+ * @param array|null $letter  ws_approval_guest_letter() read already
  * @return bool handed over
  */
-function ws_approval_guest_mail($approval, $guest, $url, $expires)
+function ws_approval_guest_mail($approval, $guest, $url, $expires, $letter = null)
 {
-    $message = ws_message($approval['message_id']);
-    $site = defined('ORGANIZATION_NAME') ? (string) ORGANIZATION_NAME : '';
-    $asker = (array) pg_load_user_row((int) $approval['created_by']);
-    // What the details name by its kind is worded for the outsider too.
-    $details = $message ? pg_site_lang(function () use ($message) {
-        return ws_approval_guest_details_text($message['body']);
-    }) : '';
-    $words = ws_approval_guest_mail_words($guest, ws_person_name($approval['created_by']), $site, $approval['title'], $details, $url, $expires);
+    $letter = is_array($letter) ? $letter : ws_approval_guest_letter($approval, ws_message($approval['message_id']));
+    $words = pg_site_lang(function () use ($guest, $letter, $url, $expires) {
+        return ws_approval_guest_mail_words($guest, $letter['asker'], $letter['site'], $letter['title'], $letter['details'], $url, (int) $expires);
+    });
 
     $properties = array(
         'to'                 => pg_privacy_shown_address($guest['email']),
         'to_name'            => (string) $guest['name'],
-        'from_name'          => $site,
+        'from_name'          => $letter['site'],
         'from_email_address' => defined('EMAIL_ADDRESS') ? EMAIL_ADDRESS : '',
         'subject'            => $words['subject'],
         'format'             => 'plain_text',
@@ -546,8 +861,8 @@ function ws_approval_guest_mail($approval, $guest, $url, $expires)
         'keep_refused'       => false,
     );
 
-    if (filter_var((string) ($asker['email_address'] ?? ''), FILTER_VALIDATE_EMAIL) !== false) {
-        $properties['reply_to'] = (string) $asker['email_address'];
+    if ($letter['reply_to'] !== '') {
+        $properties['reply_to'] = $letter['reply_to'];
     }
 
     $ok = (email($properties) !== false);
@@ -888,6 +1203,14 @@ function ws_approval_guests_js_strings()
         'apv_agents'        => lang('Agents who approve'),
         'apv_agents_help'   => lang('Optional. Each agent asked is woken at once and answers Approve or Reject with its own key.'),
         'apv_guest_resend'  => lang('Send the link again'),
+        'apv_mails_wait'    => lang('The e-mails to the customers wait for a person of the staff to send them.'),
+        'apv_mails_preview' => lang('The e-mail as it will go'),
+        'apv_mails_each'    => lang('Each customer is greeted by name and gets a link of their own.'),
+        'apv_mails_send'    => lang('Send'),
+        'apv_mails_sent'    => lang('The e-mails were sent.'),
+        'apv_mail_waiting'  => lang('Waiting to be sent'),
+        'apv_mail_failed'   => lang('Could not be sent'),
+        'apv_mail_not_sent' => lang('Not sent'),
         'apv_guest_resent'  => lang('A new link was sent. The one before no longer opens.'),
         'tap_title'         => lang('Customer approval'),
         'tap_none'          => lang('Nobody has been asked to approve this task yet.'),

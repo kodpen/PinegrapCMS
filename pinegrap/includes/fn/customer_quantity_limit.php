@@ -449,3 +449,94 @@ function pg_customer_quantity_contact($contact_id)
         'locks' => pg_customer_quantity_lock_names($user_id, array($email), $contact_id),
     );
 }
+
+/**
+ * What of an order goes past the maximum for the customer it is sold to, for
+ * staff, who may go past it. They are told how many are left.
+ *
+ * @param int $order_id
+ * @param int $contact_id the buyer's, 0 for nobody in particular
+ * @return array text (plain, '' within it), key (what this warning is of)
+ */
+function pg_customer_quantity_staff($order_id, $contact_id)
+{
+    $none = array('text' => '', 'key' => '');
+    $lines = pg_customer_quantity_lines($order_id);
+
+    if (!$lines) {
+        return $none;
+    }
+
+    $buyer = pg_customer_quantity_contact($contact_id);
+    $check = pg_customer_quantity_check($lines, $buyer['sql'], array(), $order_id, true);
+
+    if ($check['state'] !== 'over') {
+        return $none;
+    }
+
+    $text = implode(' ', array_column($check['over'], 'sentence'));
+
+    return array('text' => $text, 'key' => md5((int) $contact_id . '|' . $text . '|' . json_encode(array_column($lines, 'quantity', 'id'))));
+}
+
+/**
+ * Writes on an order's history that it went past a product's maximum for one
+ * customer, and who completed it so.
+ *
+ * @param int        $order_id
+ * @param string|int $order_number
+ * @param string     $text the sentences, '' writes nothing
+ * @return bool
+ */
+function pg_customer_quantity_passed_log($order_id, $order_number, $text)
+{
+    return ((string) $text !== '')
+        && pg_audit('update', 'order', (int) $order_id, array('past_maximum_quantity' => null), array('past_maximum_quantity' => (string) $text), (string) $order_number);
+}
+
+/**
+ * An order the site took although it goes past a product's maximum for its
+ * customer: another order of theirs was placed while this one was being paid
+ * for. The order stands; staff get one bell line, and its history names the
+ * product.
+ *
+ * @param int        $order_id
+ * @param string|int $order_number
+ * @return bool whether it went past
+ */
+function pg_customer_quantity_paid_notify($order_id, $order_number)
+{
+    $lines = pg_customer_quantity_lines($order_id);
+
+    if (!$lines) {
+        return false;
+    }
+
+    $order = db_item("SELECT orders.user_id, orders.billing_email_address, user.user_email, user.user_contact
+        FROM orders
+        LEFT JOIN user ON user.user_id = orders.user_id
+        WHERE orders.id = '" . (int) $order_id . "'");
+
+    if (!$order) {
+        return false;
+    }
+
+    $user_id = (int) $order['user_id'];
+    $customer = pg_offer_customer_orders_sql($user_id, (string) (($user_id > 0) ? $order['user_email'] : $order['billing_email_address']), (int) $order['user_contact']);
+    $check = pg_customer_quantity_check($lines, $customer, array(), $order_id, true);
+
+    if ($check['state'] !== 'over') {
+        return false;
+    }
+
+    pg_customer_quantity_passed_log($order_id, $order_number, implode(' ', array_column($check['over'], 'sentence')));
+    create_notification(array(
+        'action'   => 'customer_quantity',
+        'type'     => 'warning',
+        'title'    => (string) $order_number,
+        'order_id' => (int) $order_id,
+        'user'     => 'system',
+    ));
+
+    return true;
+}

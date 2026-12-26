@@ -111,6 +111,7 @@ function validate_calendars_access($user, $quiet) { return false; }
 function validate_calendar_event_access($id) { return false; }
 function validate_contacts_access($user, $quiet) { return false; }
 function get_items_user_can_edit($kind, $id) { return array(4); }
+function pg_widget_load($family) { }
 function pg_gal_file_is_photo($file) { return false; }
 function pg_fv_pages_listing_file($file) { return array(); }
 function pg_geo_sort_by_label($rows, $key) { uasort($rows, function ($a, $b) use ($key) { return strcmp($a[$key], $b[$key]); }); return array_values($rows); }

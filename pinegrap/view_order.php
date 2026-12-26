@@ -1336,13 +1336,22 @@ if (!$_POST) {
                 // with the line saying whether the customer is e-mailed.
                 $ship_mark = pg_order_ship_mark_read($id, $ship_to_id);
 
+                $ship_mark_waits = (is_array($ship_mark) && ($ship_mark['waits'] > 0))
+                    ? '<p class="form-text fg-secondary mb-0" data-pg-ship-waits><i class="bi bi-hourglass-split me-1" aria-hidden="true"></i>' . h(pg_units_waiting_text($ship_mark['waits'])) . '</p>'
+                    : '';
+
+                // Nothing of it can go: the sentence stands without the button.
+                if (is_array($ship_mark) && $ship_mark['not_in'] && ($ship_mark_waits !== '')) {
+                    $output_ship_mark = '<div class="pg-shipment-mark pg-print-none mt-5">' . $ship_mark_waits . '</div>';
+                }
+
                 if (is_array($ship_mark) && $ship_mark['offered']) {
                     $ship_mark_shown = true;
                     $output_ship_mark =
                         '<div class="pg-shipment-mark pg-print-none mt-5">
                             <button type="submit" name="submit_mark_shipped" value="' . $ship_to_id . '" class="pg-button pg-button-quiet pg-button-sm" aria-describedby="pg_ship_mark_help_' . $ship_to_id . '"' . pg_order_ship_mark_ask_attribute($ship_mark['ask']) . '><i class="bi bi-truck" aria-hidden="true"></i>' . h(lang('Mark as shipped')) . '</button>
                             <p class="form-text fg-secondary mb-0 mt-2" id="pg_ship_mark_help_' . $ship_to_id . '">' . h(lang('Saves today as the ship date with the tracking numbers and stays on this order.')) . '</p>
-                            ' . (($ship_mark['waits'] > 0) ? '<p class="form-text fg-secondary mb-0" data-pg-ship-waits><i class="bi bi-hourglass-split me-1" aria-hidden="true"></i>' . h(pg_units_waiting_text($ship_mark['waits'])) . '</p>' : '') . '
+                            ' . $ship_mark_waits . '
                             ' . pg_order_ship_mark_mail_line(pg_order_shipped_mail_status(), pg_order_cancellation_mails_customer($head_order), $ship_mark_address) . '
                         </div>';
                 }
@@ -3947,7 +3956,7 @@ if (!$_POST) {
         // person's, would mail the customer again.
         if (!is_array($ship_mark) || !$ship_mark['offered']
             || ($ship_mark['rest'] && !pg_order_ship_mark_seen($ship_mark['items'], $_POST))) {
-            $liveform->mark_error('_error', h(lang('This shipment can no longer be marked shipped.')));
+            $liveform->mark_error('_error', h(pg_order_ship_mark_refused_text($ship_mark)));
             go($back);
         }
 

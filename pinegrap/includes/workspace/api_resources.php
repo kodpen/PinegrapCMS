@@ -2236,6 +2236,11 @@ function ws_api_messages_list($params)
  */
 function ws_api_messages_present($viewer, $rows)
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/scheduled_lines.php');
+
+    $rows = array_map(function ($row) {
+        return $row + array('lines_read' => true);
+    }, ws_scheduled_lines_as_read($rows, ws_change_reader_scopes()));
     $tokens = array();
 
     foreach ($rows as $row) {
@@ -5559,8 +5564,13 @@ function ws_api_approval_present($viewer, $row, $asked = null)
     $guests = array();
     $staff = !empty($viewer['member']) && ((int) ($viewer['role'] ?? 3) <= 2);
 
-    foreach (function_exists('ws_approval_guests_of') ? ws_approval_guests_of($row['id']) : array() as $guest) {
-        $guests[] = ws_api_approval_guest_present($guest, $staff);
+    $asked_guests = function_exists('ws_approval_guests_of') ? ws_approval_guests_of($row['id']) : array();
+    $message = ws_message($row['message_id']);
+    // Read only when an e-mail has not gone (sent_at 0).
+    $ended = in_array(0, array_map('intval', array_column($asked_guests, 'sent_at')), true) && ws_approval_guests_ended($row, $message);
+
+    foreach ($asked_guests as $guest) {
+        $guests[] = ws_api_approval_guest_present($guest, $staff, $ended);
     }
 
     // The channel's agents asked (approval_agents.php), after the people.
@@ -5570,7 +5580,6 @@ function ws_api_approval_present($viewer, $row, $asked = null)
         $agents[] = ws_api_approval_agent_present($asked_agent, ws_approval_agent_row($asked_agent['agent']));
     }
 
-    $message = ws_message($row['message_id']);
     $asks = ws_api_approval_answer($row, ($asked !== null) ? $asked : ws_approval_answers_asked(ws_api_approval_open_ids(array($row))));
 
     return array(
@@ -5589,6 +5598,8 @@ function ws_api_approval_present($viewer, $row, $asked = null)
         'task_id'           => ws_api_approval_task_id($row),
         'people'            => $people,
         'guests'            => $guests,
+        // The guests whose e-mail waits for Send on the card.
+        'mails_waiting'     => count(array_keys(array_column($guests, 'mail'), 'waiting', true)),
         'agents'            => $agents,
         'outcome'           => (string) $row['outcome'],
         'requested_by'      => ws_api_person_ref($row['created_by'], $briefs),
@@ -5623,10 +5634,14 @@ function ws_api_approval_person_present($answer, $briefs)
  *
  * @param array $guest ws_approval_guests row
  * @param bool  $staff the reader may see the address
+ * @param bool  $ended the request takes no more answers, so an e-mail that
+ *                     has not gone never goes (ws_approval_guests_ended())
  * @return array
  */
-function ws_api_approval_guest_present($guest, $staff)
+function ws_api_approval_guest_present($guest, $staff, $ended = false)
 {
+    $mail = ws_approval_guest_mail_state($guest, $ended);
+
     return array(
         'id'              => (int) $guest['id'],
         'name'            => (string) $guest['name'],
@@ -5634,7 +5649,8 @@ function ws_api_approval_guest_present($guest, $staff)
         'decision'        => (string) $guest['decision'],
         'note'            => ((string) $guest['note'] !== '') ? (string) $guest['note'] : null,
         'decided_at'      => api_time($guest['decided_at']),
-        'link_expires_at' => ((string) $guest['decision'] === 'pending') ? api_time($guest['expires_at']) : null,
+        'mail'            => $mail,
+        'link_expires_at' => (((string) $guest['decision'] === 'pending') && ($mail === 'sent')) ? api_time($guest['expires_at']) : null,
     );
 }
 
@@ -5718,7 +5734,8 @@ function ws_api_approval_schema()
         'record'            => 'WorkspaceApprovalRecord?',
         'task_id'           => 'integer?',
         'people'            => array(array('user_id' => 'integer', 'name' => 'string', 'decision' => 'string', 'note' => 'string?', 'decided_at' => 'datetime?')),
-        'guests'            => array(array('id' => 'integer', 'name' => 'string', 'email' => 'string?', 'decision' => 'string', 'note' => 'string?', 'decided_at' => 'datetime?', 'link_expires_at' => 'datetime?')),
+        'guests'            => array(array('id' => 'integer', 'name' => 'string', 'email' => 'string?', 'decision' => 'string', 'note' => 'string?', 'decided_at' => 'datetime?', 'mail' => 'string', 'link_expires_at' => 'datetime?')),
+        'mails_waiting'     => 'integer',
         'agents'            => array(array('agent' => 'string', 'handle' => 'string?', 'name' => 'string', 'decision' => 'string', 'note' => 'string?', 'decided_at' => 'datetime?')),
         'outcome'           => 'string',
         'requested_by'      => 'WorkspacePerson?',
@@ -5862,7 +5879,9 @@ function ws_api_approvals_create($params)
         api_fail_validation($checked['error'], (($checked['field'] ?? '') !== '') ? $checked['field'] : null);
     }
 
-    api_dry_run_stop('created', 'workspace_approval', array('title' => $checked['title'], 'rule' => $checked['rule'], 'approvers' => $checked['approvers'], 'guests' => $checked['guests'], 'agents' => $checked['agents']));
+    api_dry_run_stop('created', 'workspace_approval', array('title' => $checked['title'], 'rule' => $checked['rule'], 'approvers' => $checked['approvers'], 'guests' => $checked['guests'],
+        // An application's e-mails to them wait for Send on the card.
+        'mails_waiting' => (ws_api_writer_app_id() > 0) ? count($checked['guests']) : 0, 'agents' => $checked['agents']));
 
     $result = ws_approval_create($viewer, $channel, $data, ws_api_writer_app_id());
 

@@ -2855,14 +2855,15 @@ const StyleDesigner = (function () {
      *
      * Check controls OUTSIDE a fieldset keep whatever name they have: two
      * boxes sharing a name are one multi-answer field on purpose (that is
-     * how the Options panel grows a group).
+     * how the Options panel grows a group). A box that was just added is
+     * given its own name before (_cfOwnNames()).
      *
      * Idempotent. Returns true when anything changed.
      */
     function _cfEnsureNames(root, sid) {
         var touched = _cfTableSync(root);
         var list    = _cfControls(root);
-        var taken   = {};
+        var taken   = Object.create(null);
         list.forEach(function (c) { if (c.name) taken[c.name.toLowerCase()] = true; });
 
         var fresh = function (c) {
@@ -2876,7 +2877,7 @@ const StyleDesigner = (function () {
             touched = true;
         };
 
-        var claimed = {};    // lower-cased name → 'fs' | 'check' | 'text'
+        var claimed = Object.create(null);    // lower-cased name → 'fs' | 'check' | 'text'
         var fsLead  = [];    // [{fieldset, itype, name}] — radios and boxes in one fieldset are two questions
         list.forEach(function (c) {
             var key = c.name.toLowerCase();
@@ -2920,9 +2921,135 @@ const StyleDesigner = (function () {
         return touched;
     }
 
+    /**
+     * The fields of `nodes`, just put into the form `root` from the palette
+     * or as a copy (`copied`), are fields of their own: a name or an element
+     * id another field there holds is replaced, and the field that was there
+     * first keeps both. Boxes that shared a name go on sharing the new one,
+     * and the rules inside `nodes` follow it. Kept as they are:
+     *
+     *   - a box that joins a question's fieldset takes that question's name;
+     *   - a copied radio button, one answer of its question;
+     *   - a copied check box beside the group it is an answer of: two boxes
+     *     or more with values of their own, as the Options panel grows them.
+     *
+     * Only what was just added is asked, so a stored form whose boxes share
+     * a name keeps it (_cfEnsureNames()). Returns true when anything changed.
+     */
+    function _cfOwnNames(nodes, root, copied) {
+        var added = new Set(), touched = false;
+        nodes.forEach(function (top) {
+            (function walk(n) { if (n) { added.add(n); (n.children || []).forEach(walk); } })(top);
+        });
+        var isOld = function (c) { return !added.has(c.node); };
+        var list = _cfControls(root), old = list.filter(isOld);
+        if (!old.length || old.length === list.length) return false;
+
+        // Element ids first: a label is read by them.
+        var plain = function () { return Object.create(null); };
+        var ids = plain(), rows = plain(), fresh = plain();
+        old.forEach(function (c) {
+            if (c.id) ids[c.id] = true;
+            var r = (c.node.props._cf && c.node.props._cf.ids) || {};
+            Object.keys(r).forEach(function (p) { rows[p + ':' + r[p]] = true; });
+        });
+        list.forEach(function (c) {
+            if (isOld(c) || !c.id || !ids[c.id]) return;
+            if (!fresh[c.id]) fresh[c.id] = 'f_' + Math.random().toString(36).slice(2, 7);
+            if (c.node.props.id) c.node.props.id = fresh[c.id];
+            else _cfSetAttr(c.node, 'id', fresh[c.id]);
+            touched = true;
+        });
+        added.forEach(function (n) {
+            var target = _cfTagOf(n) === 'label' ? _cfNodeAttr(n, 'for') : null;
+            if (target && fresh[target]) _cfSetAttr(n, 'for', fresh[target]);
+        });
+        if (touched) list = _cfControls(root);
+
+        var questionOf = function (c) { return (c.ranking && c.tag === 'select') ? c.ranking : (c.check ? c.fieldset : null); };
+        var taken = plain(), held = plain(), now = plain();
+        list.forEach(function (c) { if (c.name) taken[_cfNameFold(c.name)] = true; });
+        old.forEach(function (c) { if (c.name) held[_cfNameFold(c.name)] = true; });
+
+        // Is this copied box one more answer of the group it was copied from?
+        var isAnswer = function (c) {
+            if (!copied || !c.check) return false;
+            var same = function (x) { return x.itype === c.itype && _cfNameFold(x.name) === _cfNameFold(c.name); };
+            if (list.filter(function (x) { return !isOld(x) && same(x); }).length > 1) return false;
+            var mates = old.filter(same);
+            if (c.itype === 'radio') return mates.length > 0;
+            var values = {};
+            mates.forEach(function (x) { values[_cfNodeAttr(x.node, 'value') || ''] = true; });
+            if (Object.keys(values).length < 2) return false;
+            var holds = function (n, x) { return n === x || (n.children || []).some(function (k) { return holds(k, x); }); };
+            return (function beside(p) {
+                var kids = p.children || [];
+                return (kids.some(function (k) { return nodes.indexOf(k) !== -1 && holds(k, c.node); }) &&
+                        kids.some(function (k) { return !added.has(k) && mates.some(function (m) { return holds(k, m.node); }); })) ||
+                    kids.some(beside);
+            })(root);
+        };
+
+        list.forEach(function (c) {
+            if (isOld(c)) return;
+            var rec = c.node.props._cf;
+            // The row of a field that is still there is not the copy's.
+            if (rec && rec.ids && Object.keys(rec.ids).some(function (p) { return rows[p + ':' + rec.ids[p]]; })) {
+                delete rec.ids;
+                touched = true;
+            }
+            var to = '', q = questionOf(c), key = _cfNameFold(c.name);
+            if (q && !added.has(q)) {
+                var mate = old.filter(function (x) { return questionOf(x) === q && x.itype === c.itype && x.name; })[0];
+                if (mate) to = mate.name;
+            }
+            if (!to) {
+                if (!key || !held[key]) return;
+                if (!now[key]) {
+                    now[key] = isAnswer(c) ? c.name : _cfSuggestFieldName(c, taken);
+                    taken[_cfNameFold(now[key])] = true;
+                }
+                to = now[key];
+            }
+            if (to === c.name) return;
+            _cfSetAttr(c.node, 'name', to);
+            touched = true;
+        });
+        var rules = _cfRuleNodesOf(root).filter(function (n) { return added.has(n); });
+        Object.keys(now).forEach(function (key) {
+            var was = list.filter(function (c) { return !isOld(c) && _cfNameFold(c.name) === key; })[0];
+            if (was && was.name !== now[key]) _cfRulesRename(rules, was.name.toLowerCase(), now[key]);
+        });
+        return touched;
+    }
+
+    // `nodes` were just added to the page, new from the palette or `copied`:
+    // in a page's own form each control in them is a field of its own
+    // (_cfOwnNames()), then the form's names are settled as after any drop.
+    function _cfAdoptAdded(nodes, copied) {
+        var forms = [];
+        (nodes || []).forEach(function (n) {
+            var w = n ? _cfWidgetOf(n) : null;
+            if (!w || !w.owns || !w.tree) return;
+            var f = forms.filter(function (x) { return x.w.sid === w.sid; })[0];
+            if (!f) forms.push(f = { w: w, nodes: [] });
+            f.nodes.push(n);
+        });
+        var touched = false;
+        forms.forEach(function (f) {
+            if (_cfOwnNames(f.nodes, f.w.tree, copied)) {
+                _sharedDirty[f.w.sid] = true;
+                touched = true;
+            }
+            touched = _cfEnsureNames(f.w.tree, f.w.sid) || touched;
+        });
+        if (touched && typeof renderProperties === 'function') setTimeout(renderProperties, 0);
+        return touched;
+    }
+
     // A control that lands inside a page-owned form widget is a field of it
-    // from that moment — named, grouped, deduplicated — whether it came from
-    // the palette, a paste, a duplicate or an undo.
+    // from that moment — named, grouped, deduplicated — whether it was
+    // moved there or came with an undo. What is new there: _cfAdoptAdded().
     function _cfAdoptOnDrop(node) {
         if (!node) return false;
         var w = _cfWidgetOf(node);
@@ -4664,15 +4791,18 @@ const StyleDesigner = (function () {
         // Another field's "Required when", "Shown when" or "Not before" names this field
         // (the server finds it by name, pg_cf_rule_other_field()): it moves
         // to the new name, else the rule would quietly stop holding.
-        if (was && was !== name.toLowerCase()) {
-            _cfRuleNodesOf(root).forEach(function (n) {
-                var rules = _cfRulesOf(n);
-                ['required_when', 'shown_when', 'not_before'].forEach(function (kind) { _cfRuleRenameField(rules[kind], was, name); });
-                // An update time counts from the field it names.
-                if (rules.kind && rules.kind.is === 'updated' && String(rules.kind.after || '').toLowerCase() === was) rules.kind.after = name;
-            });
-        }
+        if (was && was !== name.toLowerCase()) _cfRulesRename(_cfRuleNodesOf(root), was, name);
         return true;
+    }
+
+    // The rules of `nodes` that name the field `was` (lower case) name `name`.
+    function _cfRulesRename(nodes, was, name) {
+        nodes.forEach(function (n) {
+            var rules = _cfRulesOf(n);
+            ['required_when', 'shown_when', 'not_before'].forEach(function (kind) { _cfRuleRenameField(rules[kind], was, name); });
+            // An update time counts from the field it names.
+            if (rules.kind && rules.kind.is === 'updated' && String(rules.kind.after || '').toLowerCase() === was) rules.kind.after = name;
+        });
     }
 
     /* ── Member widgets: the control as a sign-up field ─────────────────
@@ -5132,7 +5262,7 @@ const StyleDesigner = (function () {
      *
      * Plain Bootstrap 5.3 markup, Turkish default text, a `name` seeded from
      * the kind. Dropped inside a custom form widget the block is a field
-     * from that moment (_cfAdoptOnDrop renames it unique); dropped anywhere
+     * from that moment (_cfAdoptAdded() names it unique); dropped anywhere
      * else it is ordinary markup. The label is an element the designer may
      * delete — the field then keeps the name given in the panel.
      */
@@ -6700,9 +6830,10 @@ const StyleDesigner = (function () {
     // panel's open/closed flag `_expanded` (selecting sets it on the
     // ancestors, see _pgBaselineTreeKey()); empty lists and objects (a
     // selection writes an empty `_attrs`, and a tree saved and loaded again
-    // can bring `[]` back for `{}`); a form control's `name` attribute and
-    // its stored row ids `_cf.ids` (a form widget renames every copy of a
-    // field, _cfEnsureNames()). null when the node cannot be written.
+    // can bring `[]` back for `{}`); a form control's `name`, its element id
+    // with the `for` of its label, and its stored row ids `_cf.ids` (a form
+    // widget gives every copy of a field its own, _cfOwnNames()). null when
+    // the node cannot be written.
     function _sdPasteShape(node) {
         var copy;
         try { copy = cloneTree(node); } catch (e) { return null; }
@@ -6713,9 +6844,11 @@ const StyleDesigner = (function () {
             var p = n.props;
             var tag = (n.type === 'semantic' && p) ? String(p.tag || '').toLowerCase() : '';
             if (tag === 'input' || tag === 'select' || tag === 'textarea') {
-                if (Array.isArray(p._attrs)) p._attrs = p._attrs.filter(function (a) { return !(a && a.name === 'name'); });
+                if (Array.isArray(p._attrs)) p._attrs = p._attrs.filter(function (a) { return !(a && (a.name === 'name' || a.name === 'id')); });
+                delete p.id;
                 if (p._cf && typeof p._cf === 'object') delete p._cf.ids;
             }
+            if (tag === 'label' && Array.isArray(p._attrs)) p._attrs = p._attrs.filter(function (a) { return !(a && a.name === 'for'); });
             if (Array.isArray(n.children)) n.children.forEach(strip);
         })(copy);
         // Keys in order, and an empty list or object counts as none.
@@ -6774,9 +6907,7 @@ const StyleDesigner = (function () {
         copies.forEach(function (c) { _sdCoCopyFields(c, owner ? owner.sid : 0); });
         // A control pasted into a custom form widget becomes a field of it,
         // exactly as if it had been dragged there.
-        if (typeof _cfAdoptOnDrop === 'function') {
-            spot.parent.children.forEach(function (c) { _cfAdoptOnDrop(c); });
-        }
+        if (typeof _cfAdoptAdded === 'function') _cfAdoptAdded(copies, true);
         selectedNodes = [];
         if (last) { selectedNode = last; expandAncestors(last, tree); }
         if (owner && owner.sid) _sharedDirty[owner.sid] = true;
@@ -20198,6 +20329,8 @@ const StyleDesigner = (function () {
         '__item_out_of_stock_message': _sdT('This product is out of stock right now.'),
         '__item_preorder_label': _sdT('Pre-order, ships from {var:1}', _sdDateSample(false)),
         '__preorder_label': _sdT('Pre-order, ships from {var:1}', _sdDateSample(false)),
+        '__item_customer_quantity_label': _sdT('At most 3 for one customer, earlier orders included.'),
+        '__customer_quantity_label': _sdT('At most 3 for one customer, earlier orders included.'),
         '__preorder_date': _sdDateSample(false),
         // A product page's sentence about a subscription.
         '__renewal_words': _sdT('Subscription: charged when you order, then again {var:1} until it is cancelled.', _sdT('every month')),
@@ -25128,7 +25261,8 @@ const StyleDesigner = (function () {
         // field of that form; one dragged back out stops being one. Doing it
         // on the drop is the whole point — "I put an input in the form" and
         // "the form has that field" should not be two separate actions.
-        _cfAdoptOnDrop(_origDroppedNode);
+        if (altCopy || (dragData && dragData.source === 'palette')) _cfAdoptAdded([_origDroppedNode], altCopy);
+        else _cfAdoptOnDrop(_origDroppedNode);
         render();
         if (typeof _sdVarsEnsure === 'function') _sdVarsEnsure([_origDroppedNode]);
         // If a shared_ref was just dropped and its tree isn't cached yet, fetch it and re-render.
@@ -31280,7 +31414,36 @@ const StyleDesigner = (function () {
             // on reload).
             _sharedDirty[sharedHit.sid] = true;
         }
+        _cfAdoptAdded([clone], true);
         selectedNode = clone;
+        render();
+    }
+
+    // "Duplicate" of the context menus: a copy of every node of `targets`
+    // right after it, as one history step, the last copy selected. The
+    // copies' ids are renewed as one set, as a paste's are.
+    function _sdDuplicateNodes(targets) {
+        saveState();
+        var made = [];
+        targets.forEach(function (n) {
+            if (n.type === 'root' || _blockDuplicateWithToast(n)) return;
+            var owner = _sdAnyParent(n);
+            if (!owner) return;
+            var clone = cloneTree(n);
+            (function reId(nd) { nd._id = gid(); if (nd.children) nd.children.forEach(reId); })(clone);
+            made.push({ of: n, clone: clone, owner: owner });
+        });
+        var clones = made.map(function (m) { return m.clone; });
+        _sdCopyFreshIds({ children: clones }, _sdIdsInUse());
+        made.forEach(function (m) {
+            m.owner.parent.children.splice(m.owner.parent.children.indexOf(m.of) + 1, 0, m.clone);
+            _sdCoCopyFields(m.clone, m.owner.sid);
+            expandAncestors(m.clone, tree);
+            if (m.owner.sid) _sharedDirty[m.owner.sid] = true;
+        });
+        _cfAdoptAdded(clones, true);
+        selectedNodes = [];
+        if (clones.length) selectedNode = clones[clones.length - 1];
         render();
     }
 
@@ -40867,27 +41030,7 @@ const StyleDesigner = (function () {
                 items.push({ icon: 'bi-ui-checks-grid', label: _sdT('Select similar'), key: 'S', handler: function () { _sdSimOpen(node); } });
             }
             items.push(_sdGuardItem({ icon: 'bi-arrows-move', label: _sdT('Move…'), handler: function() { _sdMoveOpen(targets); } }, targets));
-            items.push(_sdGuardItem({ icon: 'bi-copy', label: _sdT('Duplicate') + (multi ? ' (' + targets.length + ')' : ''), handler: function() {
-                saveState();
-                var lastCloned = null;
-                targets.forEach(function(tgt) {
-                    if (_blockDuplicateWithToast(tgt)) return;
-                    var cloned = cloneTree(tgt);
-                    (function reId(n) { n._id = gid(); if (n.children) n.children.forEach(reId); })(cloned);
-                    var owner = _sdAnyParent(tgt);
-                    if (owner) {
-                        var idx = owner.parent.children.indexOf(tgt);
-                        owner.parent.children.splice(idx + 1, 0, cloned);
-                        _sdCoCopyFields(cloned, owner.sid);
-                        expandAncestors(cloned, tree);
-                        lastCloned = cloned;
-                        if (owner.sid) _sharedDirty[owner.sid] = true;
-                    }
-                });
-                selectedNodes = [];
-                if (lastCloned) selectedNode = lastCloned;
-                render();
-            }}, targets));
+            items.push(_sdGuardItem({ icon: 'bi-copy', label: _sdT('Duplicate') + (multi ? ' (' + targets.length + ')' : ''), handler: function() { _sdDuplicateNodes(targets); }}, targets));
             items.push(_sdGuardItem({ icon: 'bi-trash', label: _sdT('Delete') + (multi ? ' (' + targets.length + ')' : ''), danger: true, handler: function() {
                 if (targets.length === 1 && _sdDeleteProtectedAsk(targets[0])) return;
                 saveState();
@@ -42370,22 +42513,7 @@ const StyleDesigner = (function () {
             _sdGuardItem({ icon: 'bi-clipboard-check', label: _sdT('Paste'), disabled: !(clipboardNodes && clipboardNodes.length), handler: function() {
                 _sdPasteNodes(clipboardNodes);
             }}, [selectedNode || node]),
-            _sdGuardItem({ icon: 'bi-copy', label: _sdT('Duplicate') + (multi ? ' (' + targets.length + ')' : ''), handler: function() {
-                saveState();
-                var lc = null;
-                targets.filter(function(n) { return n.type !== 'root'; }).forEach(function(tgt) {
-                    if (_blockDuplicateWithToast(tgt)) return;
-                    var owner = _sdAnyParent(tgt); if (!owner) return;
-                    var cl = cloneTree(tgt);
-                    (function reId(nd) { nd._id = gid(); if (nd.children) nd.children.forEach(reId); })(cl);
-                    owner.parent.children.splice(owner.parent.children.indexOf(tgt) + 1, 0, cl);
-                    _sdCoCopyFields(cl, owner.sid);
-                    if (owner.sid) _sharedDirty[owner.sid] = true;
-                    lc = cl;
-                });
-                selectedNodes = []; if (lc) selectedNode = lc;
-                render();
-            }}, targets),
+            _sdGuardItem({ icon: 'bi-copy', label: _sdT('Duplicate') + (multi ? ' (' + targets.length + ')' : ''), handler: function() { _sdDuplicateNodes(targets); }}, targets),
             (recItem ? { sep: true } : null),
             recItem,
             { sep: true },
@@ -42971,6 +43099,7 @@ const StyleDesigner = (function () {
                         _sdPlaceDialogOpener(_nNode);
                         _sharedDirty[_rfSid2] = true;
                         selectedNode = _nNode;
+                        _cfAdoptAdded([_nNode]);
                         render();
                         dragData = null;
                         return;
@@ -53898,6 +54027,7 @@ const StyleDesigner = (function () {
             ['__preorder',           _sdT('On pre-order (0/1)')],
             ['__preorder_date',      _sdT('Pre-order ships from (date)')],
             ['__preorder_label',     _sdT('Pre-order note')],
+            ['__customer_quantity_label', _sdT('Maximum for one customer')],
             ['__renewal_words',      _sdT('How often a subscription is charged (empty for a product sold once; stands above Add to Cart when left out)')]
         ]},
         { label: _sdT('Identification'), tokens: [
@@ -54949,7 +55079,8 @@ const StyleDesigner = (function () {
             ['__item_inventory_quantity', _sdT('Remaining stock quantity')],
             ['__item_out_of_stock',       _sdT('Whether it is out of stock (1 / empty)')],
             ['__item_out_of_stock_message', _sdT('The product\'s own out-of-stock message')],
-            ['__item_preorder_label',     _sdT('Pre-order note')]
+            ['__item_preorder_label',     _sdT('Pre-order note')],
+            ['__item_customer_quantity_label', _sdT('Maximum for one customer')]
         ]},
         { label: _sdT('Product row — Row Type'), tokens: [
             ['__item_is_donation',       _sdT('Whether it is a donation row (1 / empty) — an amount is entered instead of a quantity')],
@@ -55264,6 +55395,7 @@ const StyleDesigner = (function () {
             ['__item_recurring_period',           _sdT('Payment period of a recurring product')],
             ['__item_out_of_stock_message',       _sdT('Out of stock message')],
             ['__item_preorder_label',             _sdT('Pre-order note')],
+            ['__item_customer_quantity_label',    _sdT('Maximum for one customer')],
             ['__item_calendar_event_name',        _sdT('Reserved calendar event')],
             ['__item_calendar_event_dates',       _sdT('Reserved event date and time')]
         ]},
@@ -57472,6 +57604,7 @@ const StyleDesigner = (function () {
             ]),
             bound('div', 'small text-danger', _sdT('Out of stock message (HTML)'), '__line_stock_html', when('__line_has_stock_note', 'not_empty')),
             bound('div', 'small fw-semibold', _sdT('Pre-order note'), '__line_preorder_label', when('__line_preorder_label', 'not_empty')),
+            bound('div', 'small', _sdT('Maximum for one customer'), '__line_customer_quantity_label', when('__line_customer_quantity_label', 'not_empty')),
             _sdPartEl('div', 'small', _sdT('Event'), when('__line_event', 'not_empty'), [
                 sentence('span', '', _sdT('Event'), '{var:1} — {var:2}', ['__line_event', '__line_event_dates'], when('__line_event_dates', 'not_empty')),
                 bound('span', '', _sdT('Event'), '__line_event', when('__line_event_dates', 'empty'))
@@ -79776,6 +79909,7 @@ const StyleDesigner = (function () {
                 ['__line_stock_html',     _sdT('Out of stock message (HTML)')],
                 ['__line_has_stock_note', _sdT('Out of stock (1 or empty)')],
                 ['__line_preorder_label', _sdT('Pre-order note')],
+                ['__line_customer_quantity_label', _sdT('Maximum for one customer')],
                 ['__line_event',          _sdT('Event')],
                 ['__line_event_dates',    _sdT('Event dates')],
                 ['__line_recurring',      _sdT('Payment schedule')],
@@ -79898,6 +80032,7 @@ const StyleDesigner = (function () {
         __line_stock_html:     '',
         __line_has_stock_note: '',
         __line_preorder_label: '',
+        __line_customer_quantity_label: '',
         __line_event:          '',
         __line_event_dates:    '',
         __line_recurring:      '',
@@ -82197,7 +82332,8 @@ const StyleDesigner = (function () {
                                                         sem('div', 'flex-grow-1 min-width-0', [
                                                             sem('p', 'fw-semibold mb-1', _sdT('Sample Product Name'), { bindings: { text: '__item_short_description' } }),
                                                             sem('p', 'small text-muted mb-0', _sdT('A sample product description — short and clear.'), { bindings: { text: '__item_summary' } }),
-                                                            sem('p', 'pg-hide-if-empty small fw-semibold mb-0', _sdT('Pre-order'), { bindings: { text: '__item_preorder_label' } })
+                                                            sem('p', 'pg-hide-if-empty small fw-semibold mb-0', _sdT('Pre-order'), { bindings: { text: '__item_preorder_label' } }),
+                                                            sem('p', 'pg-hide-if-empty small text-muted mb-0', _sdT('Maximum for one customer'), { bindings: { text: '__item_customer_quantity_label' } })
                                                         ])
                                                     ])
                                                 ]),
@@ -83261,6 +83397,8 @@ const StyleDesigner = (function () {
                             _bindings: { text: '__out_of_stock_message' } }),
                         createNode('content', { contentType: 'paragraph', text: _sdT('Pre-order'), cssClass: 'fw-semibold mb-2',
                             _bindings: { text: '__preorder_label' } }),
+                        createNode('content', { contentType: 'paragraph', text: _sdT('Maximum for one customer'), cssClass: 'small text-body-secondary mb-2',
+                            _bindings: { text: '__customer_quantity_label' } }),
                         // Variant attribute template — ONE block that backend
                         // duplicates per shared attribute (Color, Size, …)
                         // when the URL's product belongs to a select-type
@@ -83986,6 +84124,8 @@ const StyleDesigner = (function () {
                                 _bindings: { text: '__item_out_of_stock_message' } }),
                             createNode('content', { contentType: 'paragraph', text: _sdT('Pre-order'), cssClass: 'pg-hide-if-empty small fw-semibold mb-0',
                                 _bindings: { text: '__item_preorder_label' } }),
+                            createNode('content', { contentType: 'paragraph', text: _sdT('Maximum for one customer'), cssClass: 'pg-hide-if-empty small text-body-secondary mb-0',
+                                _bindings: { text: '__item_customer_quantity_label' } }),
                             // Event name + date range on calendar reservation rows.
                             // Empty on a normal product → hidden.
                             createNode('semantic', { tag: 'div', cssClass: '',
@@ -108120,6 +108260,7 @@ const StyleDesigner = (function () {
         _sdInsertAt(spot, n, _pd);
         _sdPlaceDialogOpener(n);
         selectedNode = n;
+        _cfAdoptAdded([n]);
         render();
         _trackRecentComp(type, extra || {});
         var _cl = document.getElementById('sd-comp-list');
@@ -111643,7 +111784,7 @@ const StyleDesigner = (function () {
                 selectedNode = n;
                 // Same rule as a drop: a control that lands inside a custom
                 // form widget is a field of it.
-                if (typeof _cfAdoptOnDrop === 'function') _cfAdoptOnDrop(n);
+                if (typeof _cfAdoptAdded === 'function') _cfAdoptAdded([n]);
                 render();
                 _trackRecentComp(type, extra, hintLabel, hintIcon);
                 if (recentHost) _renderRecentCompSection(recentHost);

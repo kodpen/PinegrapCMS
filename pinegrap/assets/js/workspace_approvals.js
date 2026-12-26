@@ -57,6 +57,14 @@
         return approval.open ? STATES.pending : UNANSWERED;
     }
 
+    // Where the e-mail to somebody outside the team stands, when it has not
+    // gone: it waits for Send, could not be handed over, or never goes.
+    var MAILS = {
+        waiting: ['bi-envelope-exclamation', 'apv_mail_waiting'],
+        failed: ['bi-envelope-x', 'apv_mail_failed'],
+        not_sent: ['bi-envelope-slash', 'apv_mail_not_sent']
+    };
+
     var OUTCOMES = {
         approved: ['bi-patch-check-fill', 'apv_approved'],
         rejected: ['bi-patch-exclamation-fill', 'apv_rejected'],
@@ -93,6 +101,52 @@
         }
 
         return keys;
+    }
+
+    // The e-mails of an application's request that wait for a person of the
+    // staff: the words as they will go and the one button that sends them
+    // all. Who may not send reads only that they wait.
+    function mails(approval, view, h) {
+        var t = h.t;
+        var el = h.el;
+        var box = el('div', 'ws-approval-mail');
+
+        box.appendChild(el('div', '', t('apv_mails_wait')));
+
+        if (approval.mails.subject) {
+            var words = el('div', 'ws-approval-mail-words');
+
+            words.tabIndex = 0;
+            words.setAttribute('role', 'group');
+            words.setAttribute('aria-label', t('apv_mails_preview'));
+            words.appendChild(el('div', 'ws-approval-mail-subject', approval.mails.subject));
+            words.appendChild(el('div', '', approval.mails.body));
+            box.appendChild(el('div', 'ws-card-sub', t('apv_mails_preview')));
+            box.appendChild(words);
+
+            if (approval.mails.waiting > 1) {
+                box.appendChild(el('div', 'ws-card-sub', t('apv_mails_each')));
+            }
+        }
+
+        if (approval.mails.can_send) {
+            // Approve stays the one filled button for a reader who is asked.
+            var send = lookButton(h, 'pg-button pg-button-sm ' + (approval.can_decide ? 'pg-button-quiet' : 'pg-button-fill'), t('apv_mails_send'), 'bi-send');
+
+            send.addEventListener('click', function () {
+                send.disabled = true;
+                h.api('ws_approval_guests_send', { approval_id: approval.id, seal: approval.mails.seal }).then(function (data) {
+                    h.toast(data.problem || t('apv_mails_sent'), data.problem ? 'warning' : 'success');
+                    refreshed(view, data);
+                }).catch(function (error) {
+                    send.disabled = false;
+                    h.fail(error);
+                });
+            });
+            box.appendChild(send);
+        }
+
+        return box;
     }
 
     // The card under a request message: the channel cards' shell, its head
@@ -173,7 +227,7 @@
         var list = el('ul', 'ws-approval-people');
 
         (approval.people || []).forEach(function (person) {
-            var state = personState(approval, person.decision);
+            var state = MAILS[person.mail] || personState(approval, person.decision);
             var row = el('li', 'ws-approval-person ws-approval-' + person.decision);
             // An agent with no picture of its own shows the robot, as its
             // tag does (approval_agents.php).
@@ -208,6 +262,11 @@
             badge.appendChild(document.createTextNode(t(state[1]) + (person.time ? ' · ' + person.time : '')));
             row.appendChild(badge);
 
+            // An address nothing went to yet is read before it is written to.
+            if (MAILS[person.mail] && person.email) {
+                row.appendChild(el('span', 'ws-approval-address', person.email));
+            }
+
             if (person.can_resend) {
                 var again = h.button('pg-icon-button pg-icon-button-sm', '', 'bi-envelope', t('apv_guest_resend'));
 
@@ -232,6 +291,10 @@
         });
 
         box.appendChild(list);
+
+        if (approval.mails) {
+            box.appendChild(mails(approval, view, h));
+        }
 
         var keys = footKeys(approval);
 

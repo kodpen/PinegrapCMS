@@ -1548,6 +1548,7 @@
     "{var:1} files could not be copied into the new backup ({var:2}). The earlier backup was kept. Free some disk space and try again.": "{var:1} fichiers n’ont pas pu être copiés dans la nouvelle sauvegarde ({var:2}). La sauvegarde précédente a été conservée. Libérez de l’espace disque et réessayez.",
     "{var:1} files have been uploaded.": "{var:1} fichiers ont été téléversés.",
     "{var:1} files inside the folders": "{var:1} fichiers dans les dossiers",
+    "{var:1} files of the backup are cut short or missing: they are not as its own list says. Copy the backup folder to this server again to have them whole.": "{var:1} fichiers de la sauvegarde sont coupés ou manquants : ils ne sont pas tels que sa propre liste l’indique. Copiez de nouveau le dossier de la sauvegarde sur ce serveur pour les avoir entiers.",
     "{var:1} files were changed: {var:2}.": "{var:1} fichiers ont été modifiés : {var:2}.",
     "{var:1} files were compressed": "{var:1} fichiers compressés",
     "{var:1} files were deleted.": "{var:1} fichiers ont été supprimés.",
