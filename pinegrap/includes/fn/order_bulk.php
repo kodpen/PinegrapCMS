@@ -113,6 +113,9 @@ function pg_order_bulk_left_texts($action, array $left)
             case 'shipped_in_full':
                 $text = lang(array('string' => '{var:1} order(s) were already shipped in full and skipped', 'vars' => $vars));
                 break;
+            case 'not_in':
+                $text = lang(array('string' => '{var:1} order(s) wait for goods that are not in the shop yet and were skipped', 'vars' => $vars));
+                break;
             case 'refunded':
                 $text = lang(array('string' => '{var:1} order(s) were refunded in full before sending and skipped', 'vars' => $vars));
                 break;
