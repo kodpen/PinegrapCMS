@@ -1003,7 +1003,7 @@ function ws_ai_setting_rows($kind, $try, $id = 0)
 
     $out = array();
 
-    foreach ((array) db_items("SELECT * FROM " . $type['table'] . " WHERE " . implode(' OR ', $where) . " ORDER BY id DESC LIMIT " . (int) WS_AI_STORE_READ_MAX) as $row) {
+    foreach ((array) db_items("SELECT *" . ws_ai_changed_sql($type['table']) . " FROM " . $type['table'] . " WHERE " . implode(' OR ', $where) . " ORDER BY id DESC LIMIT " . (int) WS_AI_STORE_READ_MAX) as $row) {
         $row = ws_ai_setting_record_of($kind, $row);
         $line = array('type' => $kind, 'id' => (int) $row['id']);
 
@@ -1011,7 +1011,7 @@ function ws_ai_setting_rows($kind, $try, $id = 0)
             $line[$name] = ws_change_current_value($field, $row);
         }
 
-        $out[] = $line;
+        $out[] = ($id > 0) ? ws_ai_changed_line($line + ws_ai_changed_of($row)) : $line;
     }
 
     return $out;

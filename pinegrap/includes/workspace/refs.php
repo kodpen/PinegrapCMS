@@ -2078,9 +2078,15 @@ function ws_refs_resolve($viewer, $tokens)
 
     // The # list's row end (a total, a balance, a time) and the tone of the
     // status, from its stored code (ws_ref_status_tone()).
-    $finish = function ($type, $id, $end, $code) use (&$out) {
+    // $changed: the time of the last change, where the table keeps one and no
+    // change kind reads the row (ws_ai_changed_line()).
+    $finish = function ($type, $id, $end, $code, $changed = null) use (&$out) {
         $out[$type . ':' . (int) $id]['end'] = (string) $end;
         $out[$type . ':' . (int) $id]['tone'] = ws_ref_status_tone($type, (string) $code);
+
+        if ($changed !== null) {
+            $out[$type . ':' . (int) $id]['__changed_at'] = (int) $changed;
+        }
     };
 
     $base = OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/';
@@ -2240,7 +2246,7 @@ function ws_refs_resolve($viewer, $tokens)
 
     if (!empty($ids['invoice'])) {
         $rows = (defined('ERP_ENABLED') && ERP_ENABLED)
-            ? (array) db_items("SELECT i.id, i.full_number, i.status, i.grand_total, i.currency, i.doc_type, a.title AS account_title
+            ? (array) db_items("SELECT i.id, i.full_number, i.status, i.grand_total, i.currency, i.doc_type, i.updated_at, a.title AS account_title
                 FROM erp_invoices i LEFT JOIN erp_accounts a ON a.id = i.account_id
                 WHERE i.id IN (" . $in('invoice') . ")")
             : array();
@@ -2259,7 +2265,7 @@ function ws_refs_resolve($viewer, $tokens)
                 $put('invoice', $row['id'], lang('Invoice') . ' ' . $number, $base . 'edit_erp_invoice.php?id=' . (int) $row['id'],
                     trim((string) $row['account_title'] . ' · ' . ws_erp_money_out($row['grand_total'], $row['currency']), ' ·'),
                     $invoice_statuses[$row['status']] ?? (string) $row['status'], true, 'bi-receipt');
-                $finish('invoice', $row['id'], ws_erp_money_out($row['grand_total'], $row['currency']), $row['status']);
+                $finish('invoice', $row['id'], ws_erp_money_out($row['grand_total'], $row['currency']), $row['status'], $row['updated_at']);
             } else {
                 $put('invoice', $row['id'], lang('Invoice'), '', '', '', false, 'bi-receipt');
             }
@@ -2398,7 +2404,7 @@ function ws_refs_resolve($viewer, $tokens)
 
     if (!empty($ids['waybill'])) {
         $rows = (defined('ERP_ENABLED') && ERP_ENABLED)
-            ? (array) db_items("SELECT w.id, w.full_number, w.status, w.issue_date, a.title AS account_title
+            ? (array) db_items("SELECT w.id, w.full_number, w.status, w.issue_date, w.updated_at, a.title AS account_title
                 FROM erp_waybills w LEFT JOIN erp_accounts a ON a.id = w.account_id
                 WHERE w.id IN (" . $in('waybill') . ")")
             : array();
@@ -2412,7 +2418,7 @@ function ws_refs_resolve($viewer, $tokens)
                 $put('waybill', $row['id'], lang('Delivery Note') . ' ' . $number, $base . 'edit_erp_waybill.php?id=' . (int) $row['id'],
                     trim((string) $row['account_title'] . ' · ' . $date_out($row['issue_date']), ' ·'),
                     $statuses[$row['status']] ?? (string) $row['status'], true, 'bi-truck');
-                $finish('waybill', $row['id'], '', $row['status']);
+                $finish('waybill', $row['id'], '', $row['status'], $row['updated_at']);
             } else {
                 $put('waybill', $row['id'], lang('Delivery Note'), '', '', '', false, 'bi-truck');
             }
@@ -2446,7 +2452,7 @@ function ws_refs_resolve($viewer, $tokens)
 
     if (!empty($ids['edoc'])) {
         $rows = (defined('ERP_ENABLED') && ERP_ENABLED)
-            ? (array) db_items("SELECT id, gib_number, supplier_title, total, currency, issue_date, status FROM erp_edoc_inbox WHERE id IN (" . $in('edoc') . ")")
+            ? (array) db_items("SELECT id, gib_number, supplier_title, total, currency, issue_date, status, updated_at FROM erp_edoc_inbox WHERE id IN (" . $in('edoc') . ")")
             : array();
 
         $statuses = array('new' => lang('New'), 'imported' => lang('Imported'), 'ignored' => lang('Ignored'));
@@ -2456,7 +2462,7 @@ function ws_refs_resolve($viewer, $tokens)
                 $put('edoc', $row['id'], lang('Incoming e-invoice') . ' ' . $row['gib_number'], $base . 'erp_inbox_document.php?id=' . (int) $row['id'],
                     trim((string) $row['supplier_title'] . ' · ' . ws_erp_money_out($row['total'], $row['currency']), ' ·'),
                     $statuses[$row['status']] ?? (string) $row['status'], true, 'bi-envelope-paper');
-                $finish('edoc', $row['id'], ws_erp_money_out($row['total'], $row['currency']), $row['status']);
+                $finish('edoc', $row['id'], ws_erp_money_out($row['total'], $row['currency']), $row['status'], $row['updated_at']);
             } else {
                 $put('edoc', $row['id'], lang('Incoming e-invoice'), '', '', '', false, 'bi-envelope-paper');
             }

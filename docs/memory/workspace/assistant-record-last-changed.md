@@ -4,7 +4,7 @@ description: read_record tells Pinegrap AI and the model assistants when a recor
 ---
 
 ## How does an assistant know when a record was last changed?
-- `read_record` answers `last_changed` for every kind it knows: `{"when": "25.12.2026 01:22", "by": "admin", "told_only": true}`. The time is in the site's zone, date order and clock (`pg_short_time_text()`), `by` is the username the list screens show.
+- `read_record` answers `last_changed` for every kind it knows: `{"when": "25.12.2026 01:22", "zone": "Europe/Istanbul", "by": "admin", "told_only": true}`. The time is in the site's zone (named in `zone`), date order and clock (`pg_short_time_text()`), `by` is the username the list screens show.
 - It stands outside `fields`, and `told_only` says that no change takes it.
 - Before #21753 only the fields a change may set were handed on, so the assistant said that a product has no change date although the Products list shows it.
 
@@ -15,10 +15,11 @@ description: read_record tells Pinegrap AI and the model assistants when a recor
 
 ## What does a kind without a time say?
 - `{"when": null, "note": "The site does not keep when this was changed.", "told_only": true}`: a plan, a receipt, a channel, a glossary term. `ws_ai_changed_line()` writes it for any answer that brings no time, so a new kind says it by itself.
+- A row whose own time is empty (0) says `No time of a change is kept for this record.`
 - A new kind whose table has one of the columns above adds `ws_ai_changed_sql()` to its query, else it says that nothing is kept.
 
 ## When is the person left out?
-- Where the table has no column for it (orders, tasks, returns, subscriptions, bookings, invoices): `"by": "The site does not keep who changed it."`
+- Where the table has no column for it (orders, tasks, returns, subscriptions, bookings, invoices): `"by": "The record does not keep who changed it."`
 - Where the record's own screen does not show it to the asker: a file read only because its folder is public (`ws_viewer_folder_open()`), a comment (its screen names who added it), a note behind its notes lock. Then there is no `by`.
 - `search_records` does not give `last_changed`: only one record read does.
 

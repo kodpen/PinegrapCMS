@@ -7395,8 +7395,13 @@ function ws_ai_record_present($asker, $type, $id)
         'status' => (string) $ref['status'],
     );
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_record_changed.php');
+
     if (isset($types[$change_type])) {
-        $record = ws_change_record($change_type, $id);
+        $record = ws_change_record($change_type, $id, true);
+        // A file of a public folder is read by whoever may not open its
+        // screen, which names the person.
+        $out += $record ? ws_ai_changed_line(ws_ai_changed_of($record), ($type !== 'file') || ws_viewer_folder_open($asker, (int) $record['folder'])) : array();
 
         if ($record) {
             $fields = array();
@@ -7451,6 +7456,9 @@ function ws_ai_record_present($asker, $type, $id)
             }
         }
     }
+
+    // A kind no change is proposed for: the time its tag was read with.
+    $out += isset($out['last_changed']) ? array() : ws_ai_changed_line(ws_ai_changed_of($ref));
 
     // An order's lines.
     if ($type === 'order') {
