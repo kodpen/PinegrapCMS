@@ -25,6 +25,7 @@ require_once(PG_FUNCTIONS_DIR . '/includes/erp/bootstrap.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/erp/account_form.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/form_opened_values.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/erp/statement_print.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/erp/statement_card.php');
 include_once('liveform.class.php');
 $liveform = new liveform('edit_erp_account');
 
@@ -88,7 +89,8 @@ if (!$_POST) {
     $readonly = defined('USER_ERP_READONLY') && USER_ERP_READONLY;
 
     $account_currency = strtoupper(trim((string) $account['currency']));
-    $has_movements = ((int) db_value("SELECT COUNT(*) FROM erp_account_transactions WHERE account_id = '" . $account_id . "'") > 0);
+    $movement_count = (int) db_value("SELECT COUNT(*) FROM erp_account_transactions WHERE account_id = '" . $account_id . "'");
+    $has_movements = ($movement_count > 0);
 
     // The own-currency position beside the base one, for an account kept in
     // another currency.
@@ -215,8 +217,10 @@ if (!$_POST) {
     // order because each line's balance is the one before it plus this line.
     // Sorting it by any other column turns that column of figures into
     // nonsense, so the ordering is not the reader's to change.
-    $statement = erp_held_deposit_statement(erp_account_statement($account_id), $account_id);
-    $output_statement_rows = '';
+    // An account of many movements shows its latest, the older ones on request.
+    $statement_shown = erp_statement_card_shown($_GET['movements'] ?? null, $movement_count);
+    $statement = erp_statement_card($account_id, $statement_shown);
+    $output_statement_rows = erp_statement_card_carried_html($statement);
 
     foreach ($statement['rows'] as $row) {
         // The total owed, between the payments and the deposits.
@@ -428,7 +432,7 @@ if (!$_POST) {
                     <button type="submit" class="pg-button pg-button-quiet"><i class="bi bi-file-earmark-pdf" aria-hidden="true"></i>' . lang('PDF') . '</button>
                     <span class="pg-report-label text-wrap" id="statement_period_note">' . lang('Leave the dates empty for every movement.') . '</span>
                 </form>
-                <div class="card-body p-0 position-relative table-responsive">
+                ' . erp_statement_card_tools_html($movement_count, $statement_shown, 'edit_erp_account.php?id=' . $account_id . $send_to_query) . '<div class="card-body p-0 position-relative table-responsive">
                     <table class="table table-hover align-middle mb-0" data-pg-sort>
                         <thead>
                             <tr>

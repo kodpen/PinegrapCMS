@@ -107,3 +107,13 @@ function test_erp_statement_card_is_printed_whole()
 	pg_assert_contains('a[data-erp-statement-more="all"]', $print);
 	pg_assert_contains("request.open('GET', all.href, false);", $print, 'waited for: the sheet is made when the event returns');
 }
+
+function test_erp_statement_card_is_the_one_the_account_shows()
+{
+	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/edit_erp_account.php');
+
+	pg_assert_contains("erp_statement_card_shown(\$_GET['movements'] ?? null, \$movement_count)", $source);
+	pg_assert_contains('$statement = erp_statement_card($account_id, $statement_shown);', $source);
+	pg_assert_contains('$output_statement_rows = erp_statement_card_carried_html($statement);', $source, 'the carried balance is the first row');
+	pg_assert_false(strpos($source, 'erp_account_statement($account_id)') !== false, 'the card reads no whole statement of its own');
+}
