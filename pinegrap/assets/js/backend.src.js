@@ -1817,6 +1817,11 @@ $(document).ready(function () {
     // whose answer is a download leaves the page where it is and has to be
     // repeatable straight away.
     //
+    // Another button of the same form is no second press of the first: it asks
+    // for something else (one file or several, another backup), so it is sent.
+    // The browser then waits for its answer alone, and a line says so in case
+    // the first one had not come yet.
+    //
     // Installed once per window: a second copy would find the form just
     // marked by the first and cancel the submit.
     if (!window.pgSubmitGuard) {
@@ -1824,16 +1829,20 @@ $(document).ready(function () {
 
         var pg_sent = new WeakMap();
 
-        var pg_just_sent = function (el) {
+        // '' for a first press, 'again' for the same one, 'other' for another
+        // button. A send whose button is not known counts as the same.
+        var pg_just_sent = function (el, button) {
             var now = Date.now();
+            var last = pg_sent.get(el);
+            var recent = !!last && ((now - last.time) < 3000);
 
-            if ((now - (pg_sent.get(el) || 0)) < 3000) {
-                return true;
+            if (recent && (!button || !last.button || (last.button === button))) {
+                return 'again';
             }
 
-            pg_sent.set(el, now);
+            pg_sent.set(el, { time: now, button: button || null });
 
-            return false;
+            return recent ? 'other' : '';
         };
 
         // An answer that opens in another tab or frame leaves this page as
@@ -1857,8 +1866,18 @@ $(document).ready(function () {
                 return;
             }
 
-            if (pg_just_sent(form)) {
+            var press = pg_just_sent(form, e.submitter);
+
+            if (press === 'again') {
                 e.preventDefault();
+            } else if (press === 'other') {
+                // Said once the listeners behind this one are done: the form
+                // keeper holds a second send of typed work.
+                window.setTimeout(function () {
+                    if (!e.defaultPrevented && window.pgToast) {
+                        window.pgToast({ message: lang('This button is answered now. If the answer to the button you pressed just before has not come, press that button again.') });
+                    }
+                }, 0);
             }
         });
 
@@ -1879,7 +1898,7 @@ $(document).ready(function () {
                 return;
             }
 
-            if (pg_just_sent(link)) {
+            if (pg_just_sent(link) === 'again') {
                 e.preventDefault();
             }
         });
