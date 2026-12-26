@@ -156,7 +156,7 @@ function test_catalog_listing_blocks_stored_price_step_is_not_read()
 function test_catalog_listing_blocks_wiring()
 {
 	$php = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/widgets_catalog.php');
-	pg_assert_contains('return pg_catalog_group_tree_level($rows, $listing_path_base, $active_group_id, $detail_url_prefix, $depth,', $php);
+	pg_assert_contains('return pg_catalog_group_tree_level($levels[$group_id], $listing_path_base, $active_group_id, $detail_url_prefix, $depth,', $php);
 	pg_assert_contains('$filters_offcanvas_inner_html = pg_catalog_filters_offcanvas_inner_html($_pg_off_id, $filter_chips_html, $price_filter_html, $stock_filter_html, $attribute_filters_html);', $php);
 	pg_assert_contains('$stock_filter_html = pg_catalog_stock_filter_html($widget_id, $stock_filter_active, $stock_link_query);', $php);
 

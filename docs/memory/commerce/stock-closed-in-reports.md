@@ -14,7 +14,7 @@ module: stock_closed_report
 
 ## Which figures of worth are there?
 - None counts a product whose count a supplier feed writes (`commerce/supplier-ships-direct-hunt.md`).
-- Stock and cost, its Excel, the accountant's pack (sheet Stock value and Summary): `erp_stock_worth()`, at the average cost. The extra columns are drawn only while something lies closed.
+- Stock and cost, its Excel, the accountant's pack (sheet Stock value and Summary): `erp_stock_worth()`, at the average cost, printed through `erp_stock_worth_whole()`. The extra columns are drawn only while something lies closed.
 - Both dashboards' Stock Value: `pg_dashboard_stock_summary()`, at the selling price.
 - The average cost itself is taken over the closed units too (`erp_stock_basis()`): without them a purchase moved the average as if they were gone, and their value with it. Opening costs counts them in "on hand".
 - Dead stock value (Stock Planning, `dead_value`) is of the units for sale: it says what to sell off.

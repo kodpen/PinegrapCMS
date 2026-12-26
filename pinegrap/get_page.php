@@ -2710,7 +2710,9 @@ else
 	// cache keeps that copy under the variant.
 	$pg_experiment = function_exists('pg_experiment_serve') ? pg_experiment_serve($page_id, $view_page_mode, $email_mode) : null;
 	$pg_link_session = pg_short_link_answer_waits() ? $_SESSION : null;
-	$content = get_page_content($page_id, '', '', $view_page_mode, $email_mode, array() , $toolbar, $device_type);
+	$content = pg_page_drawing(function () use ($page_id, $view_page_mode, $email_mode, $toolbar, $device_type) {
+		return get_page_content($page_id, '', '', $view_page_mode, $email_mode, array() , $toolbar, $device_type);
+	});
 	$rendered_html_page = true;
 	// The product or record a short link leads to is there. What drawing the
 	// page took from the session (a notice shown once) is given back: this
@@ -3367,6 +3369,19 @@ if (function_exists('pg_version_assets') && empty($pg_feed_kept)) {
 	$content = pg_version_assets($content);
 }
 
+// A lesson page without a "Mark as done" block and a classroom page without
+// any course block get the standard one, for the member the gate let in
+// (includes/fn/course_blocks.php). Here the whole page is drawn, so a block in
+// a shared region is seen. Not in an e-mail, nor where the page is edited.
+if ($rendered_html_page && empty($email_mode) && ($view_page_mode !== 'edit') && function_exists('pg_course_page_part')) {
+	$pg_course_part = pg_course_page_part($page_id);
+
+	if ($pg_course_part !== null) {
+		require_once(PG_FUNCTIONS_DIR . '/includes/fn/course_blocks.php');
+		$content = pg_course_standard_blocks($content, $page_id, $pg_course_part);
+	}
+}
+
 // The notice a closed lesson left for its classroom page, shown once
 // (includes/fn/courses.php); it marks the page as drawn for this member alone.
 if (function_exists('pg_course_notice_inject') && $rendered_html_page) {
@@ -3381,7 +3396,8 @@ if (function_exists('pg_sw_record_staff_preview_inject') && $rendered_html_page)
 }
 
 // The real-user speed beacon (includes/fn/page_vitals.php): only on the page a
-// visitor sees, never to staff, the panel's preview or a background render.
+// visitor sees, never to staff (also while they act as a customer: the beacon
+// itself opens no session), the panel's preview or a background render.
 // Before the page cache, so the stored copy measures its visits too.
 if (function_exists('pg_vitals_beacon_inject')) {
 	$content = pg_vitals_beacon_inject($content, $page_id, array(
@@ -3389,7 +3405,8 @@ if (function_exists('pg_vitals_beacon_inject')) {
 		'toolbar' => $toolbar,
 		'panel_preview' => $pg_panel_preview,
 		'background' => pg_seo_rendering(),
-		'staff' => isset($user) && is_array($user) && ((int) $user['role'] < 3),
+		'staff' => (isset($user) && is_array($user) && ((int) $user['role'] < 3))
+			|| pg_consent_staff_session($_SESSION['software'] ?? null),
 	));
 }
 

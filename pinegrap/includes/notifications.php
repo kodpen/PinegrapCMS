@@ -66,11 +66,12 @@ function pg_notification_targets_available()
 // ended or failed (flow_finished), a Let people know box told one
 // (scheduled_notice), a flow was shared with one (flow_shared; the Flows
 // screen opens with the Workspace off), a deleted account's flows were
-// stopped (flows_stopped). With the Workspace switched off the
+// stopped (flows_stopped), a flow shared with one got a new owner
+// (flow_taken_over). With the Workspace switched off the
 // bell shows these lines while flows run. Pure.
 function pg_notification_flow_kinds()
 {
-	return array('flow_finished', 'scheduled_notice', 'flow_shared', 'flows_stopped');
+	return array('flow_finished', 'scheduled_notice', 'flow_shared', 'flows_stopped', 'flow_taken_over');
 }
 
 // The kinds of Workspace inbox line Data writes: a table was shared with one
@@ -183,8 +184,9 @@ function pg_notification_off_line($user_id, $inbox_id)
 
 // Whether the Workspace inbox line a bell row points at is still its
 // person's to see (ws_inbox_row_visible(), as ws_bell_describe() asks it). A
-// line that is gone keeps the row: its title was written for that day. One
-// read per line and person per request; the badge asks it of unread rows only.
+// line that is gone keeps the row: its title was written for that day. Asked
+// once per line and person per request; a list is read ahead for it
+// (pg_notification_ws_lines_ahead()).
 function pg_notification_ws_line_open($user_id, $inbox_id)
 {
 	static $open = array();
@@ -200,21 +202,77 @@ function pg_notification_ws_line_open($user_id, $inbox_id)
 	if (!isset($open[$key])) {
 		require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bootstrap.php');
 
-		$row = ws_ready() ? db_item("SELECT * FROM ws_inbox WHERE id = '" . $inbox_id . "' AND user_id = '" . $user_id . "'") : null;
+		$row = ws_ready() ? ws_inbox_row($inbox_id, $user_id) : null;
 
 		if (!is_array($row) || empty($row)) {
 			$open[$key] = true;
 		} else {
 			include_once(PG_FUNCTIONS_DIR . '/includes/authentication.php');
 
-			$user = pg_load_user_row($user_id);
-			$viewer = is_array($user) ? ws_viewer($user) : ws_rights_for_id($user_id) + array('ecommerce' => false, 'contacts' => false, 'erp' => false);
-
-			$open[$key] = (bool) ws_inbox_row_visible($viewer, $row);
+			$open[$key] = (bool) ws_inbox_row_visible(ws_bell_viewer($user_id), $row);
 		}
 	}
 
 	return $open[$key];
+}
+
+// How many bell rows are read ahead at a time.
+if (!defined('PG_NOTIFICATION_AHEAD')) {
+	define('PG_NOTIFICATION_AHEAD', 500);
+}
+
+// Reads the Workspace lines of one person among these bell rows together,
+// with the channels, messages, tasks, notes and plans they name, so that
+// pg_notification_ws_line_open() and pg_notification_display() read nothing
+// more for each. The rows of other kinds and of other people are left alone.
+//
+// @param array[] $rows     notifications rows, with their target and reference
+// @param int     $user_id
+// @param bool    $describe the rows are drawn too, not asked alone
+// @return bool true when the caller forgets it (ws_rows_ahead_forget())
+function pg_notification_ws_lines_ahead($rows, $user_id, $describe = false)
+{
+	$user_id = (int) $user_id;
+	$lines = array();
+	$workspace_on = defined('WORKSPACE_ENABLED') && WORKSPACE_ENABLED;
+
+	foreach ($rows as $row) {
+		$line = (int) ($row['reference_id'] ?? 0);
+
+		if ((($row['action'] ?? '') == 'workspace') && ($user_id > 0) && ((int) ($row['target_user_id'] ?? 0) === $user_id) && ($line > 0)
+			&& ($workspace_on || pg_notification_off_line($user_id, $line))) {
+			$lines[] = $line;
+		}
+	}
+
+	if (empty($lines)) {
+		return false;
+	}
+
+	require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bootstrap.php');
+	include_once(PG_FUNCTIONS_DIR . '/includes/authentication.php');
+
+	return ws_ready() && ws_bell_lines_ahead($user_id, $lines, $describe);
+}
+
+// These bell rows in their order, each page of them read ahead for the person
+// before its first row is given. With $describe the rows are drawn by the
+// caller; without it they are only asked for (pg_notification_visible()).
+function pg_notification_rows_ahead($rows, $user_id, $describe = false)
+{
+	foreach (array_chunk(is_array($rows) ? $rows : array(), PG_NOTIFICATION_AHEAD) as $page) {
+		$ahead = pg_notification_ws_lines_ahead($page, $user_id, $describe);
+
+		try {
+			foreach ($page as $row) {
+				yield $row;
+			}
+		} finally {
+			if ($ahead) {
+				ws_rows_ahead_forget();
+			}
+		}
+	}
 }
 
 // Can this person see this notification?
@@ -493,9 +551,10 @@ function pg_notification_visible($notification, $rights)
 		return ((defined('ERP_ENABLED') && ERP_ENABLED) && $rights['manage_erp']);
 	}
 
-	// A repeating invoice that ended or was not written, and what a customer
-	// did with a sales quote through its link: for whoever may use the ERP.
-	if (in_array($action, array('erp_invoice_repeat', 'erp_quote_signed', 'erp_quote_declined', 'erp_quote_change'), true)) {
+	// A repeating invoice that ended or was not written, a repeating expense
+	// that was left out, and what a customer did with a sales quote through
+	// its link: for whoever may use the ERP.
+	if (in_array($action, array('erp_invoice_repeat', 'erp_expense_repeat', 'erp_quote_signed', 'erp_quote_declined', 'erp_quote_change'), true)) {
 		return ((defined('ERP_ENABLED') && ERP_ENABLED) && $rights['manage_erp']);
 	}
 
@@ -1520,6 +1579,35 @@ function pg_notification_display($notification, $reader_role = null)
 		}
 
 		$display['url']         = ((int) $repeat['source_invoice_id'] > 0) ? 'edit_erp_invoice.php?id=' . (int) $repeat['source_invoice_id'] . '#erp-recurring' : 'erp_invoice_recurrences.php';
+		$display['icon']        = 'assets/images/notification-general.png';
+		$display['badge']       = 'assets/images/notification-general-badge.png';
+		$display['glyph']       = 'bi-arrow-repeat';
+		$display['action']      = $action;
+
+	} elseif ($action == 'erp_expense_repeat') {
+
+		// form_id is the repeat and order_total the date left out
+		// (erp_alert_expense_repeat(), includes/erp/alerts.php). The link
+		// opens the repeat's card on the expense it started from. An expense
+		// may have no supplier and no description: it is then called by its
+		// category, as on the Expenses screen.
+		$repeat = db_item("SELECT r.source_expense_id, r.supplier, r.description, c.name AS category_name
+			FROM erp_expense_recurrences r
+			LEFT JOIN erp_expense_categories c ON c.id = r.category_id
+			WHERE r.id = '" . (int) ($notification['form_id'] ?? 0) . "' LIMIT 1");
+		$repeat = is_array($repeat) ? $repeat : array();
+		$name   = lang('Expense');
+
+		foreach (array('supplier', 'description', 'category_name') as $column) {
+			if (trim((string) ($repeat[$column] ?? '')) !== '') {
+				$name = trim((string) $repeat[$column]);
+				break;
+			}
+		}
+
+		$display['title']       = lang('A repeating expense was left out');
+		$display['description'] = lang(array('string' => '{var:1}: the expense of {var:2} was not written, as the books are locked for that day. The repeat goes on without it.', 'vars' => array(h($name), h(prepare_form_data_for_output((string) ($notification['order_total'] ?? ''), 'date', false)))));
+		$display['url']         = ((int) ($repeat['source_expense_id'] ?? 0) > 0) ? 'edit_erp_expense.php?id=' . (int) $repeat['source_expense_id'] . '#erp-recurring' : 'erp_expenses.php';
 		$display['icon']        = 'assets/images/notification-general.png';
 		$display['badge']       = 'assets/images/notification-general-badge.png';
 		$display['glyph']       = 'bi-arrow-repeat';

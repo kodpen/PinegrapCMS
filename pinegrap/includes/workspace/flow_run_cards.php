@@ -288,7 +288,7 @@ function ws_flow_run_cards_failed_boxes($runs)
 
     $out = array();
     $rows = (array) db_items("SELECT run_id, node_id FROM ws_flow_run_steps
-        WHERE run_id IN (" . implode(',', $ids) . ") AND status = 'failed' ORDER BY finished_at, id");
+        WHERE run_id IN (" . implode(',', $ids) . ") AND status = 'failed' ORDER BY effect = '" . WS_FLOW_STOPPED . "' DESC, finished_at, id");
 
     foreach ($rows as $row) {
         if (!isset($out[(int) $row['run_id']])) {

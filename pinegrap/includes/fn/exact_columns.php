@@ -12,7 +12,8 @@
  * and with the columns the migration steps create, so a step that adds such a
  * column adds its line here.
  *
- * Not loaded by functions.php: the installer (install/index.php) requires it.
+ * Not loaded by functions.php: the installer (install/index.php) and the update
+ * step that puts such columns right on an earlier site (2026.11.0) require it.
  *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
@@ -45,6 +46,7 @@ function pg_exact_columns()
         'connect_apps' => array('provider' => 'ascii_bin'),
         'content_review' => array('item_kind' => 'ascii_bin'),
         'customer_rhythm' => array('customer_key' => 'ascii_general_ci'),
+        'email_confirmations' => array('kind' => 'ascii_bin', 'email' => 'utf8mb4_bin', 'token_hash' => 'ascii_bin', 'refuse_hash' => 'ascii_bin'),
         'erp_order_profit' => array('basis' => 'ascii_general_ci'),
         'event_tickets' => array('code_salt' => 'ascii_general_ci', 'code_hash' => 'ascii_general_ci'),
         'experiment_hourly' => array('id' => 'ascii_bin'),
@@ -57,10 +59,13 @@ function pg_exact_columns()
         'membership_activations' => array('token_hash' => 'ascii_bin', 'refuse_hash' => 'ascii_bin'),
         'not_found_log' => array('path_key' => 'ascii_bin'),
         'oauth_clients' => array('client_id' => 'ascii_bin'),
+        'order_items' => array('tax_reason' => 'ascii_bin'),
+        'order_refund_attempts' => array('attempt_key' => 'ascii_bin'),
         'page_bundle' => array('status' => 'ascii_bin'),
         'page_bundle_item' => array('live_state' => 'ascii_bin', 'status' => 'ascii_bin', 'written_state' => 'ascii_bin'),
         'page_click_daily' => array('id' => 'ascii_bin', 'area' => 'ascii_bin', 'role' => 'ascii_bin', 'url' => 'utf8mb4_bin', 'label' => 'utf8mb4_bin'),
         'page_vitals_hourly' => array('id' => 'ascii_bin'),
+        'product_attribute_options' => array('color' => 'ascii_general_ci', 'color2' => 'ascii_general_ci', 'meaning_value' => 'ascii_general_ci'),
         'prototype_comments' => array('node_id' => 'ascii_bin'),
         'prototype_links' => array('token_hash' => 'ascii_bin'),
         'prototype_verdicts' => array('verdict' => 'ascii_bin', 'fingerprint' => 'ascii_bin'),
@@ -87,6 +92,19 @@ function pg_exact_columns()
         'ws_note_sources' => array('external_id' => 'utf8mb4_bin'),
         'ws_reactions' => array('emoji' => 'utf8mb4_bin'),
         'ws_share_links' => array('token_hash' => 'ascii_general_ci'),
+    );
+}
+
+/**
+ * The type of the listed TEXT columns, as the baseline has it. A column that
+ * was widened to utf8mb4 came back one size larger (text as mediumtext).
+ *
+ * @return array table => array(column => type)
+ */
+function pg_exact_columns_text_types()
+{
+    return array(
+        'user_passkeys' => array('public_key' => 'text'),
     );
 }
 
@@ -144,9 +162,10 @@ function pg_exact_columns_target($table, $column, $collation, $own = false)
  * @param string $column
  * @param string $collation
  * @param bool   $grow
+ * @param string $new_type another type, '' keeps the column's own
  * @return string '' when the column's line cannot be read
  */
-function pg_exact_columns_definition($create_table, $column, $collation, $grow = false)
+function pg_exact_columns_definition($create_table, $column, $collation, $grow = false, $new_type = '')
 {
     $name = '`' . str_replace('`', '``', $column) . '`';
 
@@ -158,7 +177,7 @@ function pg_exact_columns_definition($create_table, $column, $collation, $grow =
         return '';
     }
 
-    $type = $match[1];
+    $type = ($new_type !== '') ? $new_type : $match[1];
 
     if ($grow) {
         $larger = array('tinytext' => 'text', 'text' => 'mediumtext', 'mediumtext' => 'longtext');
@@ -337,4 +356,132 @@ function pg_exact_columns_convert(array $software_tables)
     }
 
     return $changed;
+}
+
+/**
+ * What has to change for a table's listed columns to be as the list has them.
+ *
+ * A column to become ASCII that holds another character is left as it is, or
+ * the server would write "?" for it. A TEXT column that came back larger
+ * returns to its type only when its longest value fits. A column the table
+ * does not have is no matter of this function.
+ *
+ * No database access.
+ *
+ * @param array    $wanted   column => collation, a table's part of pg_exact_columns()
+ * @param array    $types    column => type, its part of pg_exact_columns_text_types()
+ * @param array    $now      column => array(collation, data type without its length)
+ * @param callable $is_ascii (column) => bool, whether every value is ASCII
+ * @param callable $fits     (column, bytes) => bool, whether no value is longer
+ * @return array 'changes' => column => array(collation, new type or ''), 'left' => columns
+ */
+function pg_exact_columns_put_back_plan(array $wanted, array $types, array $now, $is_ascii, $fits)
+{
+    $sizes = array('tinytext' => 255, 'text' => 65535, 'mediumtext' => 16777215, 'longtext' => 4294967295);
+    $plan = array('changes' => array(), 'left' => array());
+
+    foreach ($wanted as $column => $collation) {
+
+        if (!isset($now[$column])) {
+            continue;
+        }
+
+        list($collation_now, $type_now) = $now[$column];
+
+        $type = isset($types[$column]) ? $types[$column] : '';
+        $larger = ($type !== '') && isset($sizes[$type_now]) && ($sizes[$type_now] > $sizes[$type]);
+
+        if (($collation_now === $collation) && !$larger) {
+            continue;
+        }
+
+        if ((pg_exact_columns_charset($collation) === 'ascii') && (pg_exact_columns_charset($collation_now) !== 'ascii')
+            && !call_user_func($is_ascii, $column)) {
+
+            $plan['left'][] = $column;
+            continue;
+        }
+
+        $larger = $larger && call_user_func($fits, $column, $sizes[$type]);
+
+        if (($collation_now !== $collation) || $larger) {
+            $plan['changes'][$column] = array($collation, $larger ? $type : '');
+        }
+    }
+
+    return $plan;
+}
+
+/**
+ * The one statement that makes the changes of pg_exact_columns_put_back_plan().
+ *
+ * It names the listed columns alone; the table's default and its other columns
+ * stay. Values that are equal under the wanted collation were equal under
+ * utf8mb4_unicode_ci too, so no unique key can refuse a row.
+ *
+ * No database access.
+ *
+ * @param string $table
+ * @param array  $changes      column => array(collation, new type or '')
+ * @param string $create_table answer of SHOW CREATE TABLE
+ * @return string|null null when a column's definition cannot be read
+ */
+function pg_exact_columns_put_back_statement($table, array $changes, $create_table)
+{
+    $modify = array();
+
+    foreach ($changes as $column => $change) {
+
+        $definition = pg_exact_columns_definition($create_table, $column, $change[0], false, $change[1]);
+
+        if ($definition === '') {
+            return null;
+        }
+
+        $modify[] = 'MODIFY ' . $definition;
+    }
+
+    return 'ALTER TABLE `' . str_replace('`', '``', $table) . '` ' . implode(', ', $modify);
+}
+
+/**
+ * Whether no value of a text column takes more than a number of bytes.
+ *
+ * @param string $table
+ * @param string $column
+ * @param int    $bytes
+ * @return bool
+ */
+function pg_exact_columns_fits($table, $column, $bytes)
+{
+    $table = '`' . str_replace('`', '``', $table) . '`';
+    $column = '`' . str_replace('`', '``', $column) . '`';
+
+    return (string) db_value("SELECT 1 FROM $table WHERE LENGTH($column) > " . (int) $bytes . " LIMIT 1") !== '1';
+}
+
+/**
+ * The listed columns the database has: table => column => array(collation,
+ * data type). One question for all of them.
+ *
+ * @return array
+ */
+function pg_exact_columns_now()
+{
+    $now = array();
+    $names = array();
+
+    foreach (array_keys(pg_exact_columns()) as $table) {
+        $names[] = "'" . e($table) . "'";
+    }
+
+    foreach ((array) db_items(
+        "SELECT TABLE_NAME AS table_name, COLUMN_NAME AS column_name, COLLATION_NAME AS collation_name, DATA_TYPE AS data_type
+        FROM information_schema.COLUMNS
+        WHERE (TABLE_SCHEMA = DATABASE()) AND (COLLATION_NAME IS NOT NULL) AND (TABLE_NAME IN (" . implode(', ', $names) . "))") as $row) {
+
+        $now[$row['table_name']][$row['column_name']] = array((string) $row['collation_name'], strtolower((string) $row['data_type']));
+    }
+
+    return $now;
 }

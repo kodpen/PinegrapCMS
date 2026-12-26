@@ -327,6 +327,11 @@ function pg_tr_effective_source_language($stored, $panel_language)
 /**
  * The site_languages rows, enabled ones by default, in display order.
  *
+ * Between the new files and the finished upgrade steps the table may not be
+ * there yet, and pg_tr_ready() does not say so: init.php gives the config keys
+ * an older row lacks null. The site has no languages then. Any other failed
+ * read, and every one after the steps have run, ends the request.
+ *
  * @param bool $enabled_only
  * @return array code => row
  */
@@ -340,7 +345,27 @@ function pg_tr_languages($enabled_only = true, $recheck = false)
 
     if (($all === null) || $recheck) {
         $all = array();
-        $rows = db_items("SELECT * FROM site_languages ORDER BY sort_order, code");
+        $sql = "SELECT * FROM site_languages ORDER BY sort_order, code";
+
+        if (function_exists('pg_schema_upgrade_pending') && pg_schema_upgrade_pending()) {
+            $rows = array();
+            $result = db_q($sql);
+
+            if ($result) {
+                while ($row = mysqli_fetch_assoc($result)) {
+                    $rows[] = $row;
+                }
+            } elseif (mysqli_errno(db::$con) === 1146) {
+                // No such table. A connection keeps its last error until the
+                // next statement, and output_error() reads one as a failed
+                // database: a missing page would lose the site's error page.
+                db_q("DO 0");
+            } else {
+                pg_db_failed();
+            }
+        } else {
+            $rows = db_items($sql);
+        }
 
         if (is_array($rows)) {
             foreach ($rows as $row) {
@@ -567,6 +592,7 @@ function pg_tr_visitor_scripts()
         'forgot_password.php', 'set_password.php', 'change_password.php', 'mfa.php', 'device_limit.php', 'logout.php',
         'my_account.php', 'my_account_profile.php', 'account_security.php', 'email_preferences.php', 'update_address_book.php',
         'confirm_email_address.php', 'confirm_membership.php', 'confirm_subscription.php', 'privacy_request.php', 'booking_manage.php', 'tickets.php',
+        'open_paid_form.php',
         'track_shipment.php', 'legal_document.php', 'support_request.php', 'volunteer.php', 'certificate.php', 'queue.php', 'book_with.php', 'proof.php',
         'remove_item_from_cart.php', 'remove_gift_card_from_order.php', 'remove_recipient.php',
         'order_history_reorder.php', 'order_history_retrieve_order.php', 'order_history_delete_order.php', 'order_invoice_print.php',
@@ -1302,7 +1328,8 @@ function pg_tr_search_catalog($query)
 
 /**
  * The search index items of the form records whose translated texts match a
- * search made on a page in another language, best first; empty in the source
+ * search made on a page in another language, best first, then of those found
+ * by a row their page shows (site_search_rows.php); empty in the source
  * language. $fence and $live are the caller's search_items conditions.
  *
  * @return array search_items rows
@@ -1315,7 +1342,11 @@ function pg_tr_search_records($query, $fence, $live)
 
     pg_tr_load();
 
-    return pg_tr_search_record_items(pg_tr_search_records_find($query), $fence, $live);
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/site_search_rows.php');
+
+    $items = pg_tr_search_record_items(pg_tr_search_records_find($query), $fence, $live);
+
+    return array_values(array_column(array_merge($items, pg_search_rows_translated($query, $fence, $live)), null, 'url'));
 }
 
 /**

@@ -20,10 +20,12 @@
  *                    regions placed as their components too), then in the
  *                    trees of the components the run made, one level a pass
  *   6. types         each moved page's own System region whose page type a
- *                    widget stands in for, drawn from the stock layout with
- *                    every setting held, made that widget: the starter
- *                    layout the screen built in the browser at Convert, the
- *                    page's settings put in
+ *                    widget stands in for, with every setting held and of a
+ *                    kind measured to look the same
+ *                    (pg_ltd_type_kinds_measured()), made that widget: the
+ *                    starter layout the screen built in the browser at
+ *                    Convert, the page's settings put in. The other pages
+ *                    stay as they are drawn, counted in the report
  *
  * A set of styles (pg_ltd_sets()) moves into one new Legacy design instead,
  * each of its styles in turn:
@@ -609,7 +611,7 @@ function pg_ltd_run_start($style_ids, $user, $set_keys = array(), $starters = ar
     foreach (db_items("SELECT style_id, style_name FROM style WHERE style_id IN (" . implode(',', $state['styles']) . ")") as $r) {
         $state['names'][(string)(int)$r['style_id']] = (string)$r['style_name'];
     }
-    pg_ltd_starters_keep($starters);
+    $state = pg_ltd_starters_refused_lines($state, pg_ltd_starters_keep($starters));
     pg_ltd_state_write($state);
     return is_file(pg_ltd_state_path()) ? '' : lang('The move could not be started: data/temp is not writable.');
 }
@@ -620,17 +622,61 @@ function pg_ltd_run_start($style_ids, $user, $set_keys = array(), $starters = ar
  * passes; one that fails is dropped and its pages keep their System region.
  *
  * @param array $starters  kind => tree
+ * @return array  the kinds whose starter was refused => the check's reason
  */
 function pg_ltd_starters_keep($starters)
 {
     $kept = array();
+    $refused = array();
     foreach ((array)$starters as $kind => $tree) {
         $check = _validate_and_clean_tree_json(json_encode($tree));
         $clean = $check['ok'] ? json_decode((string)$check['cleaned_json'], true) : null;
-        if (is_array($clean)) $kept[(string)$kind] = $clean;
+        if (is_array($clean)) {
+            $kept[(string)$kind] = $clean;
+        } else {
+            $refused[(string)$kind] = (string)($check['error'] ?? '');
+        }
     }
     @unlink(pg_ltd_starters_path());
     if ($kept) @file_put_contents(pg_ltd_starters_path(), pg_designer_tree_encode($kept));
+    return $refused;
+}
+
+/**
+ * A report line for each starter layout the check refused: its kind and the
+ * check's reason. Pure.
+ *
+ * @param array $state    the run's cursor
+ * @param array $refused  pg_ltd_starters_keep()
+ * @return array  the cursor
+ */
+function pg_ltd_starters_refused_lines($state, $refused)
+{
+    foreach ((array)$refused as $kind => $reason) {
+        $state = pg_ltd_state_line($state, 'skipped', trim(lang(array('string' => 'The starter layout of the widget "{var:1}" was refused: its pages keep their System region.', 'vars' => array((string)$kind))) . ' ' . $reason));
+        // Said of the whole run, not of its first style.
+        if ($state['lines']) $state['lines'][count($state['lines']) - 1]['style'] = 0;
+    }
+    return $state;
+}
+
+/**
+ * The pages the types step left because their widget would change how they
+ * look, one line for the whole run: counted by pg_ltd_type_names(), as the
+ * dry run's "Page types" row is. No line with none. Pure.
+ *
+ * @param array $state  the run's cursor, 'type_targets' kept by
+ *                      pg_ltd_run_types()
+ * @return array  the cursor
+ */
+function pg_ltd_types_left_line($state)
+{
+    $n = count(pg_ltd_type_names((array)($state['type_targets'] ?? array()))['look']);
+    unset($state['type_targets']);
+    if ($n === 0) return $state;
+    return pg_ltd_state_line($state, 'note', ($n === 1)
+        ? lang('1 page keeps its System region: its widget would change how it looks.')
+        : lang(array('string' => '{var:1} pages keep their System region: their widget would change how they look.', 'vars' => array(pg_format_number($n, 0)))));
 }
 
 /**
@@ -696,6 +742,7 @@ function pg_ltd_run($budget)
     }
 
     if (pg_ltd_state_done($state)) {
+        $state = pg_ltd_types_left_line($state);
         pg_ltd_report_keep($state);
         @unlink(pg_ltd_state_path());
         @unlink(pg_ltd_starters_path());
@@ -730,7 +777,7 @@ function pg_ltd_run_step($state, $user)
 {
     $style_id = pg_ltd_state_progress($state)['style'];
     $set_at = pg_ltd_state_set($state);
-    $row = db_item("SELECT style_id, style_name, style_type, style_layout, style_code, additional_body_classes FROM style WHERE style_id = '$style_id' LIMIT 1");
+    $row = db_item("SELECT style_id, style_name, style_type, style_layout, style_framework, style_code, additional_body_classes FROM style WHERE style_id = '$style_id' LIMIT 1");
     if (!is_array($row)) {
         $state = pg_ltd_state_line($state, 'skipped', lang('The style no longer exists.'));
         return pg_ltd_state_advance($state, true);
@@ -1063,7 +1110,8 @@ function pg_ltd_frame_rows_write($state, $frames, $made)
 
 /**
  * A widget row for each region target, as _sdRegionMakeWidget() makes one:
- * the starter layout of its kind (pg_ltd_widget_tree()), its settings
+ * the starter layout of its kind (pg_ltd_widget_tree()), or in a design
+ * drawn with its classic theme the region's own markup (pg_lrs_tree()), its settings
  * (pg_ltd_widget_config()) and a name after the style
  * (pg_ltd_widget_name()). The row this run made before for the same region
  * of the same style is taken again (pg_ltd_widget_row()), so a resumed step,
@@ -1074,10 +1122,12 @@ function pg_ltd_frame_rows_write($state, $frames, $made)
  */
 function pg_ltd_run_widgets($state, $targets, $row, $user, &$made)
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/legacy_region_starters.php');
+    $classic = pg_lrs_keeps_classic_theme($row);
     foreach ((array)$targets as $t) {
         $key = $t['type'] . "\n" . $t['name'];
         if (isset($made[$key])) continue;
-        $w = pg_ltd_widget_row($t, (string)$row['style_name'], $user, (int)($state['started'] ?? 0));
+        $w = pg_ltd_widget_row($t, (string)$row['style_name'], $user, (int)($state['started'] ?? 0), null, $classic ? pg_lrs_tree($t) : null);
         if (!is_array($w)) {
             $state = pg_ltd_state_line($state, 'failed', lang(array('string' => 'The widget for "{var:1}" could not be saved.', 'vars' => array(pg_ltd_widget_target_label($t)))));
             continue;
@@ -1202,7 +1252,7 @@ function pg_ltd_run_page_parts($state, $row, $user, $set_at)
 /**
  * The page types' step, the server twin of "Convert to design elements" on
  * each moved page's own System region: a page whose type a widget stands in
- * for, drawn from the stock layout with every setting held
+ * for, of a kind measured to look the same and with every setting held
  * (pg_ltd_type_target() 'convert'), gets a widget of that kind in the
  * region's place. Its layout is the starter built in the browser at Convert
  * with the page's layout settings put in (pg_layout_widget_tree_apply()),
@@ -1230,14 +1280,15 @@ function pg_ltd_run_types($state, $row, $user, $set_at, $starters)
     if (!$pages) return $state;
     require_once(PG_FUNCTIONS_DIR . '/includes/designer_collab.php');
     require_once(PG_FUNCTIONS_DIR . '/includes/designer_region_import.php');
-    $hosted = pg_hosted();
     // Drawn by the design's layout type override (a set's written first).
-    foreach (pg_classic_type_facts(array_keys($pages), pg_layout_style_override($design_id)) as $page_id => $facts) {
+    $names = array_map(function ($page) { return (string)$page['page_name']; }, $pages);
+    foreach (pg_ltd_type_targets($names, pg_layout_style_override($design_id)) as $page_id => $read) {
         $page = $pages[$page_id];
-        // As the dry run reads it: a page drawn by its own layout file is
-        // 'convert' only when the file drops no piece.
-        if (!empty($facts['modified']) && !$hosted) $facts['dropped'] = pg_ltd_type_file_dropped($page_id, $facts);
-        $target = pg_ltd_type_target((string)$page['page_name'], $facts, $hosted);
+        $target = $read['target'];
+        $facts = $read['facts'];
+        // Kept for the run's report (pg_ltd_types_left_line()); a page
+        // somebody holds is not in the dry run's count either.
+        if ($target['state'] === 'look' && pg_collab_may_edit_page('', (int)$page_id)) $state['type_targets'][] = array('page_name' => $target['page_name'], 'state' => 'look');
         if ($target['state'] !== 'convert') continue;
         if (!empty($target['file'])) {
             // Read again: the file may have changed since the dry run.

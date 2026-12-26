@@ -156,6 +156,47 @@ function pg_volunteer_series_spans($start, $end, $weeks)
 }
 
 /**
+ * How many shifts of a weekly series are on a day before today. Pure.
+ *
+ * @param string $start the first shift's start
+ * @param int    $weeks at least one
+ * @param string $today Y-m-d
+ * @return int
+ */
+function pg_volunteer_shifts_past($start, $weeks, $today)
+{
+    $past = 0;
+
+    foreach (pg_volunteer_series_spans($start, $start, $weeks) as $span) {
+        if (substr($span[0], 0, 10) < (string) $today) {
+            $past++;
+        }
+    }
+
+    return $past;
+}
+
+/**
+ * What the screen says of added shifts whose day is past; '' for none.
+ *
+ * @param int $past  pg_volunteer_shifts_past()
+ * @param int $added the shifts added together
+ * @return string plain text
+ */
+function pg_volunteer_shifts_past_text($past, $added)
+{
+    if ((int) $past < 1) {
+        return '';
+    }
+
+    if ((int) $past === 1) {
+        return ((int) $added === 1) ? lang('This shift is on a day already past.') : lang('1 of these shifts is on a day already past.');
+    }
+
+    return lang(array('string' => '{var:1} of these shifts are on days already past.', 'vars' => array((int) $past)));
+}
+
+/**
  * "Copy last week": last week's shifts a week later, with their roles and
  * note, outside any series; a shift this week with the same place, start
  * and end is not copied again, so a second press adds nothing. Pure.
@@ -632,9 +673,11 @@ function pg_volunteer_call_people(array $programme, array $shift)
  * @param array  $shift pg_volunteer_shift_get()
  * @param array  $people pg_volunteer_call_people()
  * @param string $now
+ * @param array|null $site channels (pg_volunteer_calls_sendable()) and
+ *                       provider (pg_volunteer_sms_provider()), null to ask
  * @return array volunteer ids
  */
-function pg_volunteer_shift_call_ids(array $programme, array $shift, array $people, $now)
+function pg_volunteer_shift_call_ids(array $programme, array $shift, array $people, $now, $site = null)
 {
     // A paused programme takes no sign-ups: nobody is asked for a place
     // their page does not offer.
@@ -644,8 +687,10 @@ function pg_volunteer_shift_call_ids(array $programme, array $shift, array $peop
 
     // Someone no channel reaches would be counted as asked, hear nothing,
     // and be left out once their address or number is filled in.
-    $people = array_filter($people, function ($person) use ($programme) {
-        return (bool) pg_volunteer_person_channels($person, $programme['call_channels']);
+    $channels = $site['channels'] ?? pg_volunteer_calls_sendable($programme['call_channels']);
+    $provider = $site['provider'] ?? pg_volunteer_sms_provider($channels);
+    $people = array_filter($people, function ($person) use ($channels, $provider) {
+        return (bool) pg_volunteer_person_channels($person, $channels, $provider);
     });
     $taken = array_column($shift['signups'], 'volunteer_id');
     $ids = array();

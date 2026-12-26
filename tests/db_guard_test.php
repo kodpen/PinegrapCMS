@@ -72,15 +72,16 @@ function test_db_guard_retrip_reads_the_fresh_mtime()
 	$start = time() - 20;
 
 	file_put_contents($file, $start . " 1203\n");
-	touch($file, time() - 10);
+	touch($file, $start + 10);
 	pg_db_guard_tripped_at(true);
 	pg_db_guard_outage(true);
 
-	pg_assert_same(time() - 10, pg_db_guard_tripped_at(), 'the first stat');
+	pg_assert_same($start + 10, pg_db_guard_tripped_at(), 'the first stat');
 
 	pg_db_guard_trip(2006);
 
-	pg_assert_true(pg_db_guard_tripped_at() >= time() - 1, 'the window moves with the failed probe');
+	// A file's time may be a moment behind the clock.
+	pg_assert_true(pg_db_guard_tripped_at() >= $start + 19, 'the window moves with the failed probe');
 	pg_assert_same(array($start, 1203), pg_db_guard_outage(), 'same outage, same start and error');
 
 	db_guard_test_done($dir);

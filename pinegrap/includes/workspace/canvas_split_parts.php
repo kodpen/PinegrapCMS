@@ -187,6 +187,8 @@ function ws_canvas_split_uniform($m)
  */
 function ws_canvas_split_text_lines($node)
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/canvas_split.php');
+
     // An em is the text's size; a span with a size of its own is refused
     // below.
     $size = ws_canvas_split_number(ws_canvas_split_inherited($node, 'font-size')) ?: 16.0;
@@ -294,6 +296,7 @@ function ws_canvas_split_text_lines($node)
  */
 function ws_canvas_split_text_layer($node, $m, $catalog)
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/canvas_split.php');
     $prop = function ($name) use ($node) {
         return strtolower(ws_canvas_split_inherited($node, $name));
     };
@@ -403,6 +406,7 @@ function ws_canvas_split_text_layer($node, $m, $catalog)
  */
 function ws_canvas_split_picture_layer($node, $m, $file)
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/canvas_split.php');
     $w = ws_canvas_split_number($node->getAttribute('width'));
     $h = ws_canvas_split_number($node->getAttribute('height'));
     $fit = trim($node->getAttribute('preserveAspectRatio'));

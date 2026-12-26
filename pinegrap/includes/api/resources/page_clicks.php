@@ -22,6 +22,8 @@ if (!defined('PG_API_ENTRY') && !defined('PG_API_PANEL')) {
 
 }
 
+require_once(dirname(__FILE__) . '/visitors.php');
+
 function api_reports_page_clicks($params) {
 
 	if (!function_exists('pg_page_clicks_ready') || !pg_page_clicks_ready()) {

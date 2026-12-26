@@ -536,10 +536,17 @@ function erp_bank_date($text, $order = 'dmy')
  * text behind it (1.234,56 TL-); a decimal separator with nothing in front
  * of it (.50) is still the decimals.
  *
+ * One separator with three digits behind it reads both ways: 1,234 is 1234
+ * or 1.23. Alone it is read as thousands; $decimal, the mark the whole
+ * column is written with (erp_bank_decimal_mark(), includes/erp/bank_guess.php),
+ * settles it. An amount that reads one way only is read that way whatever
+ * the mark.
+ *
  * @param string $text
+ * @param string $decimal  comma | point, '' when it is not known
  * @return int|null  kurus, signed; null when it is not a number
  */
-function erp_bank_amount($text)
+function erp_bank_amount($text, $decimal = '')
 {
     $text = trim((string) $text);
 
@@ -556,11 +563,7 @@ function erp_bank_amount($text)
     $negative = (preg_match('/[-−]/u', $before) === 1)
         || (preg_match('/^\s*[-−]|[-−]\s*$/u', $after) === 1)
         || ((strpos($before, '(') !== false) && (strpos($after, ')') !== false));
-    // Only the number itself, from a separator right before its first digit
-    // (.50) to its last digit: the dots of a currency written T.L. or TL.
-    // after it were taken as the decimal separator, and 1.234,56 T.L. read
-    // as 123.456,00.
-    $digits = (preg_match('/[.,]?\d(?:.*\d)?/su', $text, $number) === 1) ? preg_replace('/[^0-9.,]/', '', $number[0]) : '';
+    $digits = erp_bank_amount_digits($text);
 
     if ($digits === '') {
         return null;
@@ -574,6 +577,13 @@ function erp_bank_amount($text)
     if (($at >= 0) && ((strlen($digits) - $at - 1) <= 2) && (strlen($digits) - $at - 1 > 0)) {
         $whole = preg_replace('/[.,]/', '', substr($digits, 0, $at));
         $fraction = str_pad(substr($digits, $at + 1), 2, '0');
+    } elseif (($at >= 0) && ((strlen($digits) - $at - 1) > 2)
+        && ((($decimal === 'comma') && ($at === $comma)) || (($decimal === 'point') && ($at === $point)))
+        && (substr_count($digits, $digits[$at]) === 1)) {
+        // Three decimals or more, rounded to two digit by digit: the sum
+        // is never held as a float.
+        $whole = preg_replace('/[.,]/', '', substr($digits, 0, $at));
+        $fraction = (int) substr($digits, $at + 1, 2) + (((int) $digits[$at + 3] >= 5) ? 1 : 0);
     } else {
         $whole = preg_replace('/[.,]/', '', $digits);
         $fraction = '00';
@@ -582,6 +592,20 @@ function erp_bank_amount($text)
     $kurus = ((int) $whole) * 100 + (int) $fraction;
 
     return $negative ? -$kurus : $kurus;
+}
+
+/**
+ * The number of an amount's text, digits and separators only: from a
+ * separator right before its first digit (.50) to its last digit. The dots
+ * of a currency written T.L. or TL. after it are no separators; taken as
+ * one, 1.234,56 T.L. read as 123.456,00.
+ *
+ * @param string $text
+ * @return string  '' when the text has no digit
+ */
+function erp_bank_amount_digits($text)
+{
+    return (preg_match('/[.,]?\d(?:.*\d)?/su', (string) $text, $number) === 1) ? (string) preg_replace('/[^0-9.,]/', '', $number[0]) : '';
 }
 
 /**
@@ -894,12 +918,53 @@ function erp_bank_statement($id)
         return null;
     }
 
-    $row = db_item("SELECT s.*, c.name AS till_name, c.currency AS till_currency
+    $row = db_item("SELECT s.*, c.name AS till_name, c.currency AS till_currency, c.kind AS till_kind
         FROM erp_bank_statements s
         LEFT JOIN erp_cash_accounts c ON c.id = s.cash_account_id
         WHERE s.id = '" . (int) $id . "' LIMIT 1");
 
     return is_array($row) ? $row : null;
+}
+
+/**
+ * One row of a statement as the chosen columns read it: what the build
+ * stores and what the column screen's preview shows. Pure.
+ *
+ * @param array $cells
+ * @param array $mapping  erp_bank_statement_build()'s
+ * @return array|null  ['date' => Y-m-d, 'amount' => kurus, signed, 'description' => string];
+ *                     null for a row without a date or an amount
+ */
+function erp_bank_line_read($cells, $mapping)
+{
+    $cells = (array) $cells;
+    $cell = function ($name) use ($cells, $mapping) {
+        $at = isset($mapping[$name]) ? (int) $mapping[$name] : -1;
+
+        return ($at >= 0) ? (string) ($cells[$at] ?? '') : '';
+    };
+
+    $date = erp_bank_date($cell('date'), ((string) ($mapping['date_order'] ?? 'dmy') === 'mdy') ? 'mdy' : 'dmy');
+
+    if ($date === '') {
+        return null;
+    }
+
+    $decimal = (string) ($mapping['decimal'] ?? '');
+
+    if ((int) ($mapping['amount'] ?? -1) >= 0) {
+        $amount = erp_bank_amount($cell('amount'), $decimal);
+    } else {
+        $debit = erp_bank_amount($cell('debit'), $decimal);
+        $credit = erp_bank_amount($cell('credit'), $decimal);
+        $amount = (($debit === null) && ($credit === null)) ? null : (int) abs((int) $credit) - (int) abs((int) $debit);
+    }
+
+    if (($amount === null) || ($amount === 0)) {
+        return null;
+    }
+
+    return array('date' => $date, 'amount' => $amount, 'description' => mb_substr(trim($cell('description')), 0, 255));
 }
 
 /**
@@ -909,6 +974,7 @@ function erp_bank_statement($id)
  * @param int   $statement_id
  * @param array $mapping  header (bool), date_order (dmy | mdy), date, description,
  *                        amount | debit + credit (column numbers, -1 for none),
+ *                        decimal (comma | point, '' when no amount needs it),
  *                        separator (a name from erp_bank_csv_separators(), for a CSV)
  * @return array ['success' => bool, 'added' => int, 'skipped' => int, 'matched' => int, 'error' => string]
  */
@@ -967,29 +1033,16 @@ function erp_bank_statement_build($statement_id, $mapping)
     $seen = array();
 
     foreach ($rows as $cells) {
-        $cells = (array) $cells;
-        $date = erp_bank_date($cells[$column('date')] ?? '', ((string) ($mapping['date_order'] ?? 'dmy') === 'mdy') ? 'mdy' : 'dmy');
+        $line = erp_bank_line_read($cells, $mapping);
 
-        if ($date === '') {
+        if ($line === null) {
             $skipped++;
             continue;
         }
 
-        if ($column('amount') >= 0) {
-            $amount = erp_bank_amount($cells[$column('amount')] ?? '');
-        } else {
-            $debit = erp_bank_amount($cells[$column('debit')] ?? '');
-            $credit = erp_bank_amount($cells[$column('credit')] ?? '');
-            $amount = (int) abs((int) $credit) - (int) abs((int) $debit);
-            $amount = (($debit === null) && ($credit === null)) ? null : $amount;
-        }
-
-        if (($amount === null) || ($amount === 0)) {
-            $skipped++;
-            continue;
-        }
-
-        $description = ($column('description') >= 0) ? mb_substr(trim((string) ($cells[$column('description')] ?? '')), 0, 255) : '';
+        $date = $line['date'];
+        $amount = $line['amount'];
+        $description = $line['description'];
         $hash = erp_bank_line_hash($till_id, $date, $amount, $description, erp_bank_line_occurrence($seen, $till_id, $date, $amount, $description));
         $line_no++;
 
@@ -1344,7 +1397,7 @@ function erp_bank_line_currency($till_currency)
 }
 
 /**
- * The query for the open invoices a statement line's amount closes exactly.
+ * The query for the open invoices that amounts of statement lines close exactly.
  *
  * Only invoices: a return document has nothing to collect against it
  * (erp_invoice_open_amount()), and a receipt named after one is refused
@@ -1354,26 +1407,25 @@ function erp_bank_line_currency($till_currency)
  * the invoice (erp_fx_money_currency()): one booked one to one. Open is
  * what erp_invoice_open_amount() counts - the total less what was paid and
  * less the returns that are not cancelled (erp_invoice_returned_total()) - so
- * a partly returned invoice is matched by what it still asks for.
+ * a partly returned invoice is matched by what it still asks for: open_amount
+ * in each row.
  *
  * @param string $direction  sales | purchase
  * @param string $currency   The line's currency (erp_bank_line_currency())
  * @param bool   $fx_on      Whether foreign currencies are on (erp_fx_enabled())
- * @param int    $amount     kurus, unsigned
- * @param int[]  $account_ids  Only these accounts' invoices; every account's when empty
+ * @param int[]  $amounts    kurus, unsigned, at least one
  * @return string
  */
-function erp_bank_open_invoice_query($direction, $currency, $fx_on, $amount, $account_ids = array())
+function erp_bank_open_invoice_query($direction, $currency, $fx_on, $amounts)
 {
     $code = preg_replace('/[^A-Z]/', '', strtoupper((string) $currency));
     $currency_rule = "
           AND " . ($fx_on ? "i.currency = '" . $code . "'" : "(i.currency IN ('', '" . $code . "') OR i.exchange_rate = 1)");
-    $account_rule = $account_ids ? "
-          AND i.account_id IN (" . implode(', ', array_map('intval', $account_ids)) . ")" : '';
+    $open = '(i.grand_total - i.paid_total - COALESCE(ret.returned, 0))';
 
     // The returns are summed once per query rather than once per open
     // invoice; idx_parent_invoice holds every column the sum needs.
-    return "SELECT i.id, i.account_id FROM erp_invoices i
+    return "SELECT i.id, i.account_id, " . $open . " AS open_amount FROM erp_invoices i
         LEFT JOIN (SELECT r.parent_invoice_id, SUM(r.grand_total) AS returned FROM erp_invoices r
             WHERE r.parent_invoice_id > 0
               AND r.doc_type = 'return'
@@ -1381,9 +1433,44 @@ function erp_bank_open_invoice_query($direction, $currency, $fx_on, $amount, $ac
             GROUP BY r.parent_invoice_id) ret ON ret.parent_invoice_id = i.id
         WHERE i.direction = '" . (((string) $direction === 'purchase') ? 'purchase' : 'sales') . "'
           AND i.doc_type = 'invoice'
-          AND i.status IN ('issued', 'partially_paid')" . $currency_rule . $account_rule . "
-          AND (i.grand_total - i.paid_total - COALESCE(ret.returned, 0)) = '" . (int) $amount . "'
-        LIMIT 2";
+          AND i.status IN ('issued', 'partially_paid')" . $currency_rule . "
+          AND " . $open . " IN (" . implode(', ', array_map('intval', $amounts)) . ")";
+}
+
+/**
+ * The open invoices the lines of a statement may close, read together: one
+ * query a direction and currency, on the first line that asks, for the
+ * amounts of all the lines (erp_bank_open_invoice_query()).
+ *
+ * The answer stays what the first asking read, so one finder serves one
+ * working out of the suggestions and is not kept past it.
+ *
+ * @param array $lines  erp_bank_statement_lines() rows
+ * @return callable (direction, currency, fx_on, amount) => rows with id and account_id
+ */
+function erp_bank_open_invoice_finder($lines)
+{
+    $amounts = array('sales' => array(), 'purchase' => array());
+
+    foreach ((array) $lines as $line) {
+        $amounts[((int) $line['amount'] > 0) ? 'sales' : 'purchase'][abs((int) $line['amount'])] = true;
+    }
+
+    $read = array();
+
+    return function ($direction, $currency, $fx_on, $amount) use ($amounts, &$read) {
+        $key = $direction . '|' . $currency;
+
+        if (!isset($read[$key])) {
+            $read[$key] = array();
+
+            foreach ((array) db_items(erp_bank_open_invoice_query($direction, $currency, $fx_on, array_keys($amounts[$direction] + array($amount => true)))) as $row) {
+                $read[$key][(int) $row['open_amount']][] = $row;
+            }
+        }
+
+        return $read[$key][$amount] ?? array();
+    };
 }
 
 /**
@@ -1437,18 +1524,37 @@ function erp_bank_name_places($words, $name)
 
 /**
  * Whether a bank line's words name an account: its name, at least six
- * letters long, folded alike with erp_bank_name_fold(), stands in them as
- * whole words (erp_bank_name_places()).
+ * letters long, stands in them as whole words (erp_bank_name_places()).
  *
- * @param string $description
- * @param string $title
+ * @param string $words  folded with erp_bank_name_fold()
+ * @param string $name   folded alike
  * @return bool
  */
-function erp_bank_line_names($description, $title)
+function erp_bank_line_names($words, $name)
 {
-    $title = erp_bank_name_fold($title);
+    return (erp_bank_name_places($words, $name) !== array()) && (mb_strlen($name) >= 6);
+}
 
-    return (mb_strlen($title) >= 6) && (erp_bank_name_places(erp_bank_name_fold($description), $title) !== array());
+/**
+ * An account with what a bank line's words are compared with, so that a
+ * statement works it out once an account and not once a line: its name folded
+ * (name_fold), and its tax number as a line may hold it whole: at least ten
+ * digits (tax_digits), or eight characters with a letter among them
+ * (tax_mixed), '' where it has no such number. Pure.
+ *
+ * @param array $account  id, title, tax_number
+ * @return array The account with the three keys
+ */
+function erp_bank_account_keys($account)
+{
+    $digits = preg_replace('/\D/', '', (string) ($account['tax_number'] ?? ''));
+    $mixed = preg_replace('/[^A-Z0-9]/', '', strtoupper((string) ($account['tax_number'] ?? '')));
+
+    $account['name_fold'] = erp_bank_name_fold($account['title'] ?? '');
+    $account['tax_digits'] = (strlen($digits) >= 10) ? $digits : '';
+    $account['tax_mixed'] = ((strlen($mixed) >= 8) && preg_match('/[A-Z]/', $mixed)) ? $mixed : '';
+
+    return $account;
 }
 
 /**
@@ -1508,16 +1614,17 @@ function erp_bank_names_standing($words, $names)
  * The accounts whose name stands in a bank line's words for itself.
  *
  * @param string $words     The line's description
- * @param array  $accounts  rows: id, title, status (active when left out)
+ * @param array  $accounts  erp_bank_account_keys() rows: id, title, status (active when left out)
  * @return array account id => whether it is active
  */
 function erp_bank_accounts_named($words, $accounts)
 {
     $names = array();
     $active = array();
+    $folded = erp_bank_name_fold($words);
 
     foreach ((array) $accounts as $account) {
-        if (erp_bank_line_names($words, (string) ($account['title'] ?? ''))) {
+        if (erp_bank_line_names($folded, $account['name_fold'])) {
             $names[(int) $account['id']] = (string) $account['title'];
             $active[(int) $account['id']] = (($account['status'] ?? 'active') === 'active');
         }
@@ -1586,7 +1693,8 @@ function erp_bank_accounts_not_own($found, $accounts, $own)
  * name won, so "Ayşe Demir / Kaya Mobilya" went to the longer of the two.
  *
  * @param string $words     The line's description
- * @param array  $accounts  rows: id, title, tax_number, status (active when left out)
+ * @param array  $accounts  rows: id, title, tax_number, status (active when left out),
+ *                          with erp_bank_account_keys() or without
  * @param array  $own       name and tax_number of the site's own company
  * @return array ['account_id' => int (0 for none), 'by' => tax | name | '',
  *               'accounts' => account id => whether it is active, all the words may mean]
@@ -1605,12 +1713,13 @@ function erp_bank_line_account($words, $accounts, $own = array())
     $mixed_runs = array_flip($mixed_runs[0]);
     $taxed = array();
 
-    foreach ((array) $accounts as $account) {
-        $tax = preg_replace('/\D/', '', (string) ($account['tax_number'] ?? ''));
-        $mixed = preg_replace('/[^A-Z0-9]/', '', strtoupper((string) ($account['tax_number'] ?? '')));
+    if ($accounts && !isset(reset($accounts)['name_fold'])) {
+        $accounts = array_map('erp_bank_account_keys', $accounts);
+    }
 
-        if (((strlen($tax) >= 10) && isset($runs[$tax]))
-            || ((strlen($mixed) >= 8) && preg_match('/[A-Z]/', $mixed) && isset($mixed_runs[$mixed]))) {
+    foreach ((array) $accounts as $account) {
+        // No run is empty, so an account without such a number is not found.
+        if (isset($runs[$account['tax_digits']]) || isset($mixed_runs[$account['tax_mixed']])) {
             $taxed[(int) $account['id']] = (($account['status'] ?? 'active') === 'active');
         }
     }
@@ -1645,16 +1754,17 @@ function erp_bank_line_account($words, $accounts, $own = array())
  * account is never offered: any other account's would take the money of a firm
  * the bank did name.
  *
- * @param array $line
+ * @param array         $line
+ * @param callable|null $open_invoices  erp_bank_open_invoice_finder() of the statement's lines; the line's own when null
  * @return array ['account_id' => int, 'invoice_id' => int, 'why' => string]
  */
-function erp_bank_line_suggestion($line)
+function erp_bank_line_suggestion($line, $open_invoices = null)
 {
     static $accounts = null;
     static $till_currencies = array();
 
     if ($accounts === null) {
-        $accounts = (array) db_items("SELECT id, title, tax_number, status FROM erp_accounts");
+        $accounts = array_map('erp_bank_account_keys', (array) db_items("SELECT id, title, tax_number, status FROM erp_accounts"));
     }
 
     $words = (string) $line['description'];
@@ -1689,7 +1799,14 @@ function erp_bank_line_suggestion($line)
 
     $amount = abs((int) $line['amount']);
     $direction = ((int) $line['amount'] > 0) ? 'sales' : 'purchase';
-    $open = (array) db_items(erp_bank_open_invoice_query($direction, $currency, $fx_on, $amount, array_keys($named['accounts'])));
+    $open_invoices = $open_invoices ?? erp_bank_open_invoice_finder(array($line));
+    $open = $open_invoices($direction, $currency, $fx_on, $amount);
+
+    if ($named['accounts']) {
+        $open = array_values(array_filter($open, function ($invoice) use ($named) {
+            return isset($named['accounts'][(int) $invoice['account_id']]);
+        }));
+    }
 
     if (count($open) === 1) {
         if ($named['accounts']) {
@@ -1715,7 +1832,7 @@ function erp_bank_line_suggestion($line)
  * none: recording it would count the money twice.
  *
  * @param array    $lines   erp_bank_statement_lines() rows, in screen order
- * @param callable $suggest line => erp_bank_line_suggestion() shape
+ * @param callable $suggest line, erp_bank_open_invoice_finder() => erp_bank_line_suggestion() shape
  * @param callable $locked  date => lock refusal text ('' when open)
  * @param callable $pairs   lines => line id => movement id
  * @return array line id => account_id, invoice_id, why
@@ -1725,13 +1842,16 @@ function erp_bank_statement_suggestions($lines, $suggest = 'erp_bank_line_sugges
     $suggestions = array();
     $taken = array();
     $in_books = call_user_func($pairs, $lines);
+    $open_invoices = erp_bank_open_invoice_finder(array_filter((array) $lines, function ($line) {
+        return (string) $line['status'] === 'new';
+    }));
 
     foreach ($lines as $line) {
         if (((string) $line['status'] !== 'new') || isset($in_books[(int) $line['id']]) || (call_user_func($locked, (string) $line['doc_date']) !== '')) {
             continue;
         }
 
-        $suggestion = call_user_func($suggest, $line);
+        $suggestion = call_user_func($suggest, $line, $open_invoices);
 
         if ((int) $suggestion['account_id'] <= 0) {
             continue;
@@ -1751,6 +1871,40 @@ function erp_bank_statement_suggestions($lines, $suggest = 'erp_bank_line_sugges
     }
 
     return $suggestions;
+}
+
+/**
+ * How the accounts of a statement's suggestions are written on its buttons,
+ * read together. The accounts of one name are listed together
+ * (erp_account_list_labels()), so a name that several carry says which one.
+ *
+ * @param array $suggestions  erp_bank_statement_suggestions()
+ * @return array account id => label, plain text
+ */
+function erp_bank_suggestion_labels($suggestions)
+{
+    $ids = array_filter(array_unique(array_map('intval', array_column($suggestions, 'account_id'))));
+
+    if (!$ids) {
+        return array();
+    }
+
+    // The database says which names are one, by its collation: every account
+    // comes with the lowest suggested id that carries its name.
+    $names = array();
+
+    foreach ((array) db_items("SELECT a.id, a.title, a.tax_number, a.city, s.first_id FROM erp_accounts a
+        JOIN (SELECT MIN(n.id) AS first_id, n.title FROM erp_accounts n WHERE n.id IN (" . implode(', ', $ids) . ") GROUP BY n.title) s ON s.title = a.title") as $account) {
+        $names[(int) $account['first_id']][] = $account;
+    }
+
+    $labels = array();
+
+    foreach ($names as $accounts) {
+        $labels += erp_account_list_labels($accounts);
+    }
+
+    return $labels;
 }
 
 /**

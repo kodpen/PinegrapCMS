@@ -796,6 +796,8 @@ function ws_mail_eml_sweep($limit = 500)
  */
 function ws_mail_find_conversation($box, $parsed, $from_email)
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/support_request_address.php');
+
     $hashes = array();
 
     foreach (ws_mail_thread_ids($parsed) as $id) {
@@ -827,7 +829,10 @@ function ws_mail_find_conversation($box, $parsed, $from_email)
             : db_items("SELECT " . $columns . " FROM ws_mail_items WHERE conversation_id = '" . $conversation_id . "'
                 AND " . ws_mail_drafts_excluded_sql() . " ORDER BY id DESC LIMIT 200");
 
-        if (ws_mail_sender_took_part($from_email, (string) $row['customer_email'], (array) $mails)) {
+        // A closed conversation keeps the account's old address until it
+        // opens again: its customer writes from the new one.
+        if (ws_mail_sender_took_part($from_email, (string) $row['customer_email'], (array) $mails)
+            || pg_email_address_matches($from_email, pg_support_request_address_now($row))) {
             return $row;
         }
     }
@@ -836,9 +841,10 @@ function ws_mail_find_conversation($box, $parsed, $from_email)
 
     if ($tag > 0) {
         $row = db_item("SELECT * FROM ws_mail_conversations
-            WHERE id = '" . $tag . "' AND box_id = '" . (int) $box['id'] . "' AND " . pg_email_address_sql('customer_email', $from_email));
+            WHERE id = '" . $tag . "' AND box_id = '" . (int) $box['id'] . "'");
 
-        if (is_array($row) && $row) {
+        if (is_array($row) && $row && (pg_email_address_matches($from_email, (string) $row['customer_email'])
+            || pg_email_address_matches($from_email, pg_support_request_address_now($row)))) {
             return $row;
         }
     }
@@ -1134,6 +1140,8 @@ function ws_mail_ingest($raw, $box, $options = array())
         // A new mail opens a conversation that waited or was closed again.
         db("UPDATE ws_mail_conversations SET last_in_at = '" . $now . "', status = 'open', closed_at = 0, updated_at = '" . $now . "'
             WHERE id = '" . $conversation_id . "'");
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/support_request_address.php');
+        pg_support_request_address_follow($conversation_id);
 
         if ($parent_id > 0) {
             ws_message_touch($parent_id);

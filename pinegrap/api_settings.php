@@ -43,6 +43,7 @@ require_once(dirname(__FILE__) . '/includes/api/app_agent_view.php');
 require_once(dirname(__FILE__) . '/includes/api/app_mail_send_view.php');
 require_once(dirname(__FILE__) . '/includes/api/scopes.php');
 require_once(dirname(__FILE__) . '/includes/api/schema.php');
+require_once(dirname(__FILE__) . '/includes/api/outbound/http.php');
 require_once(dirname(__FILE__) . '/includes/api/outbound/webhooks.php');
 require_once(dirname(__FILE__) . '/includes/api/resources/webhooks.php');
 require_once(dirname(__FILE__) . '/includes/fn/automation_contract.php');
@@ -1281,12 +1282,13 @@ if (is_array($hooks) && !empty($hooks)) {
 	// and the reason the subscription went to 'failing'. The last error
 	// carried on the newest row with an attempt on it is what actually tells
 	// the operator what is wrong; a held row has never been tried and carries
-	// none, so it must not stand in for it.
+	// none, so it must not stand in for it; nor must a row on its first
+	// attempt right now, which has counted it and has no error yet.
 	$queue = db_items("SELECT webhook_id,
 			SUM(CASE WHEN next_attempt_at > 0 OR attempts = 0 THEN 1 ELSE 0 END) AS waiting,
 			SUM(CASE WHEN next_attempt_at = 0 AND attempts > 0 THEN 1 ELSE 0 END) AS given_up,
 			SUM(CASE WHEN attempts = 0 AND next_attempt_at = 0 THEN 1 ELSE 0 END) AS held,
-			MAX(CASE WHEN attempts > 0 THEN id END) AS newest
+			MAX(CASE WHEN attempts > 0 AND last_error <> '' THEN id END) AS newest
 		FROM api_webhook_queue
 		GROUP BY webhook_id");
 
@@ -1324,8 +1326,9 @@ if (is_array($hooks) && !empty($hooks)) {
 
 					if (!isset($queue_state[$key])) { continue; }
 
+					// Kept as curl or the receiver's status said it.
 					$queue_state[$key]['error'] = ($row['last_error'] !== '')
-						? $row['last_error']
+						? lang(array('string' => 'Last try: {var:1}', 'vars' => api_http_failure_text(array('error' => $row['last_error']), true)))
 						: (((int)$row['last_status_code'] > 0) ? 'HTTP ' . (int)$row['last_status_code'] : '');
 
 				}

@@ -206,7 +206,8 @@ function pg_checkout_exempt_mark($order_id, $mark = null)
 
 /**
  * What decides an open order's tax-exempt box today. An order that is being
- * paid keeps the day it was sent to the payment with.
+ * paid keeps the day it was sent to the payment with, and one sent with a box
+ * ticked by hand stays so, whatever the contact or the shop was given since.
  *
  * @param int $order_id
  * @return array contact_id; needs: pg_tax_exempt_needs_certificate(); rows: the contact's
@@ -217,12 +218,14 @@ function pg_checkout_exemption($order_id)
 {
     $contact_id = pg_checkout_exempt_contact($order_id);
     $mark = pg_checkout_exempt_mark($order_id);
-    $day = (!empty($mark['day']) && pg_cart_tax_waits()) ? (string) $mark['day'] : date('Y-m-d');
-    $rows = pg_contact_tax_exemptions($contact_id);
+    $paying = ($mark !== null) && pg_cart_tax_waits();
+    $day = ($paying && !empty($mark['day'])) ? (string) $mark['day'] : date('Y-m-d');
+    $by_hand = $paying && ($mark['by'] === 'hand');
+    $rows = $by_hand ? array() : pg_contact_tax_exemptions($contact_id);
 
     return array(
         'contact_id' => $contact_id,
-        'needs' => pg_tax_exempt_needs_certificate(),
+        'needs' => !$by_hand && pg_tax_exempt_needs_certificate(),
         'rows' => $rows,
         'live' => array_values(array_filter($rows, function ($row) use ($day) {
             return pg_tax_exemption_holds(array('country' => '') + $row, '', '', $day);
@@ -541,10 +544,25 @@ function pg_checkout_exempt_settle($order_id)
  */
 function pg_order_exempt_in_part($order_id)
 {
-    return ((int) $order_id > 0) && ((int) db_value("SELECT COUNT(*)
+    return (bool) pg_orders_exempt_in_part(array($order_id));
+}
+
+/**
+ * pg_order_exempt_in_part() of several orders, in one query.
+ *
+ * @param int[] $order_ids
+ * @return int[]  the ids it holds for
+ */
+function pg_orders_exempt_in_part(array $order_ids)
+{
+    $ids = array_filter(array_map('intval', $order_ids), function ($id) {
+        return $id > 0;
+    });
+
+    return $ids ? array_map('intval', (array) db_values("SELECT DISTINCT orders.id
         FROM orders
         INNER JOIN order_items ON order_items.order_id = orders.id
-        WHERE (orders.id = '" . (int) $order_id . "') AND (orders.tax_exempt = 1) AND (order_items.tax_total > 0)" . pg_order_item_active_sql()) > 0);
+        WHERE (orders.id IN (" . implode(', ', $ids) . ")) AND (orders.tax_exempt = 1) AND (order_items.tax_total > 0)" . pg_order_item_active_sql())) : array();
 }
 
 /**

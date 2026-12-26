@@ -33,7 +33,7 @@ Code rules, file layout, translation, JavaScript twins and bundles, roles and ac
 - `mail-transport-*`: 6 files; start at `mail-transports.md`.
 - `personal-data-*`: 9 files.
 - `picture-text-*`: 29 files; start at `picture-text-overview.md`.
-- `privacy-request-*`: 6 files; start at `privacy-requests.md`.
+- `privacy-request-*`: 7 files; start at `privacy-requests.md`.
 - `social-sign-*`: 9 files.
 
 ## Files

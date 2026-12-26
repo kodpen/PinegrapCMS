@@ -10,7 +10,7 @@ description: Root download_assistant.php: folder and entries checked before unpa
 - Unlike `pg_extract_archive()` it does not chmod or delete a refusing file: the assistant is the manual rescue path and only names what to fix.
 
 ## How is the package downloaded?
-- `da_download()` writes it to the file as it arrives (cURL write function; the stream fallback copies in chunks), so a small `memory_limit` no longer ends in a blank page. The first two bytes on disk must be `PK`. The time limit is lifted with `set_time_limit(0)` where allowed.
+- `da_download()` writes it to the file as it arrives (cURL write function; the stream fallback copies in chunks), so a small `memory_limit` no longer ends in a blank page. The first two bytes on disk must be `PK`. The time limit is lifted with `set_time_limit(0)` where allowed; the transfer ends when it stands still for 30 s, or after 3,600 s (before: 900 s in all).
 - cURL speaks https only, redirects included (`CURLOPT_PROTOCOLS`, `CURLOPT_REDIR_PROTOCOLS`, three redirects at most). The stream fallback runs only when `curl_init` is missing, never after a cURL failure (a refused certificate is not retried against PHP's own store), follows no redirect and verifies against the same file as cURL (`da_ca_file()`).
 - More than `DA_PACKAGE_MAX_BYTES` (300 MB) is refused while it arrives.
 - The package is removed on every exit: `register_shutdown_function('da_remove_package', …)` before the download, besides the removal on success.

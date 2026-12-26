@@ -14,10 +14,10 @@ module: activitypub, activitypub_inbox, activitypub_outbox, activitypub_moderati
 - No query joins them. A new join needs `utf8mb4_bin` on both sides, or the index is not used.
 
 ## What happened to rows stored with capitals in the host?
-- The step writes them over in lower case, on every run: a restore or `pg_exact_columns()` may have made the column exact before. A reaction's `reaction_key` holds the actor's address and is made again. A row whose lower-case twin is there goes.
+- Step 11.0.420 writes them over in lower case, on every run: a restore or `pg_exact_columns()` may have made the column exact before. A reaction's `reaction_key` holds the actor's address and is made again. A row whose lower-case twin is there goes.
 - An address with `?` directly after its host stays as stored.
 
-- `comments` is copied once a column, only where the version's earlier shape ran: 500,000 comments 13.6 s on MySQL 8.0, 2.3 s on MariaDB 10.11 (database in memory). A site coming from 2026.4.10 gets both columns exact at once.
+- `comments` is copied only where the version's earlier shape ran, by 11.0.392 in one ALTER, else by 11.0.420 once a column. The latter, 500,000 comments 13.6 s on MySQL 8.0, 2.3 s on MariaDB 10.11 (database in memory). A site coming from 2026.4.10 gets both columns exact at once.
 
 ## When does blocking say "was already blocked"?
 - `pg_ap_block_add()` answers `ok` (it is blocked now) and `written` (a row was added). The unique key reads the first 191 characters: another long address refused by it answers `ok` false, and nothing is removed.

@@ -260,13 +260,20 @@ function pg_menu_item_link_note(array $item, $offline)
  * Whether the pages of a folder are offline: the Recycle Bin or below it,
  * or the drafts folder.
  *
- * @param int $folder_id
+ * @param int      $folder_id
+ * @param int|null $draft_folder_id  pg_page_draft_folder_id(), for a caller
+ *                                   that asks for many items: on a site with
+ *                                   no drafts folder each call reads it again
  * @return bool
  */
-function pg_menu_page_offline($folder_id)
+function pg_menu_page_offline($folder_id, $draft_folder_id = null)
 {
     if (function_exists('pg_folder_binned') && pg_folder_binned($folder_id)) {
         return true;
+    }
+
+    if ($draft_folder_id !== null) {
+        return ($draft_folder_id > 0) && ((int) $folder_id === (int) $draft_folder_id);
     }
 
     return function_exists('pg_page_is_draft') && pg_page_is_draft($folder_id);
@@ -698,6 +705,48 @@ function pg_page_region_read_sql($column = 'pregion_page')
                 WHERE page_tree_code IS NOT NULL AND page_tree_code <> '' AND $none))";
 }
 
+/**
+ * The classes a classic menu gives an item, on its <li> and its link: its
+ * level, the page shown, its place, its sub-items and its own Class field.
+ * The Menu widget's __menu_item_class is the same text. Pure.
+ *
+ * @param string|null $own           the item's Class field
+ * @param bool        $top_level
+ * @param bool        $current       links to the page shown
+ * @param string|null $active_class  the menu's class of its current item
+ * @param bool        $first         the first item drawn on its level
+ * @param bool        $parent        has items under it
+ * @return string
+ */
+function pg_menu_item_class($own, $top_level, $current, $active_class, $first, $parent)
+{
+    return implode(' ', array_filter(array(
+        $top_level ? 'top_level' : '',
+        $current ? 'current' : '',
+        $current ? (string) $active_class : '',
+        $first ? 'first' : '',
+        $parent ? 'parent' : '',
+        (string) $own,
+    ), 'strlen'));
+}
+/**
+ * The script line that starts a classic menu's effect (software.init_menu(),
+ * frontend.src.js) on the list with the id software_menu_<name>; '' for a
+ * menu with no effect. Pure.
+ *
+ * @param array $menu  name, effect, first_level_popup_position, second_level_popup_position
+ * @return string
+ */
+function pg_menu_effect_script($menu)
+{
+    if ($menu['effect'] == 'Pop-up') {
+        return '<script>software.init_menu({name: "' . escape_javascript($menu['name']) . '", effect: "popup", first_level_popup_position: "' . mb_strtolower((string) $menu['first_level_popup_position']) . '", second_level_popup_position: "' . mb_strtolower((string) $menu['second_level_popup_position']) . '"})</script>';
+    }
+    if ($menu['effect'] == 'Accordion') {
+        return '<script>software.init_menu({name: "' . escape_javascript($menu['name']) . '", effect: "accordion"})</script>';
+    }
+    return '';
+}
 // Outputs dynamic menu system using values from the database.
 // We don't currently support multiple menu items being set as the current menu item
 // because it causes problems for the accordion menu.  The logic for the accordion menu
@@ -766,48 +815,9 @@ function get_menu_content($menu_id, $parent_id = 0, $current_menu_item_id = 0, $
             } else {
                 $output_link_href = 'javascript:void(0)';
             }
-            // Create variable that we will use to build all of the classes that should exist for this menu item.
-            $output_menu_item_class = '';
-            // If this is a top-level menu item, then add class for that.
-            if ($parent_id == 0) {
-                $output_menu_item_class .= 'top_level';
-            }
-            // If this menu item is for the page that the visitor is currently on, then output current class.
-            if ($menu_item['id'] == $current_menu_item_id) {
-                // If there are other classes for this menu item, then add space for separation.
-                if ($output_menu_item_class != '') {
-                    $output_menu_item_class .= ' ';
-                }
-                $output_menu_item_class .= 'current';
-                if ($menu['active_item_class']) {
-                    $output_menu_item_class .= ' ' . $menu['active_item_class'];
-                }
-            }
-            // If this is the first menu item at this level, then output first class.
-            if ($first_menu_item == true) {
-                // If there are other classes for this menu item, then add space for separation.
-                if ($output_menu_item_class != '') {
-                    $output_menu_item_class .= ' ';
-                }
-                $output_menu_item_class .= 'first';
-                // Update variable so that we will know that the next menu item is not first.
-                $first_menu_item = false;
-            }
-            // If this menu item has a menu under it, then output parent class.
-            if ($sub_menu_exists == true) {
-                // If there are other classes for this menu item, then add space for separation.
-                if ($output_menu_item_class != '') {
-                    $output_menu_item_class .= ' ';
-                }
-                $output_menu_item_class .= 'parent';
-            }
-            // If there is a custom class, append it.
-            if ($menu_item['class'] != '') {
-                if ($output_menu_item_class != '') {
-                    $output_menu_item_class .= ' ';
-                }
-                $output_menu_item_class .= $menu_item['class'];
-            }
+            $output_menu_item_class = pg_menu_item_class($menu_item['class'], $parent_id == 0, $menu_item['id'] == $current_menu_item_id,
+                $menu['active_item_class'], $first_menu_item, $sub_menu_exists);
+            $first_menu_item = false;
             // If there is at least one class for the menu item, then prepare attribute.
             $output_li_class_attr = '';
             if ($output_menu_item_class != '') {
@@ -831,71 +841,57 @@ function get_menu_content($menu_id, $parent_id = 0, $current_menu_item_id = 0, $
     $output .= '</ul>';
     return $output;
 }
-// get options for parent menu item liveform pick list
+/**
+ * The options of the parent pick list of a menu item: "-None-", then the
+ * items of the menu in printing order, indented by level. The item edited and
+ * everything under it is left out: it cannot be its own parent. Drawn from
+ * pg_menu_tree(), so a menu of any size takes the same two queries; for a
+ * screen that draws the form, not for a save path.
+ *
+ * @param int $menu_id
+ * @param int $exception_menu_item_id  the item edited, 0 for a new one
+ * @param int $parent_id               the item whose sub-items are listed
+ * @param int $level                   1 = top
+ * @param int $selected_id             the item preselected
+ * @return string  option tags
+ */
 function get_menu_item_options($menu_id, $exception_menu_item_id = 0, $parent_id = 0, $level = 1, $selected_id = 0)
 {
-    $options = '';
-    // if this is the first level, then add -None- option
-    if ($level == 1) {
-        $options .= '<option value="0">-' . lang('None') . '-</option>';
-    }
-    // get menu items
-    $query = "SELECT
+    $tree = pg_menu_tree($menu_id);
 
-            id,
+    return pg_menu_item_options_from_tree($tree['children'], $exception_menu_item_id, $parent_id, $level, $selected_id);
+}
 
-            name
+/**
+ * get_menu_item_options() over the rows already read. Pure.
+ *
+ * @param array $children  parent id => its items in printing order (pg_menu_tree())
+ * @param int   $exception_menu_item_id
+ * @param int   $parent_id
+ * @param int   $level
+ * @param int   $selected_id
+ * @return string  option tags
+ */
+function pg_menu_item_options_from_tree(array $children, $exception_menu_item_id = 0, $parent_id = 0, $level = 1, $selected_id = 0)
+{
+    // The first level starts with the -None- option.
+    $options = ($level == 1) ? '<option value="0">-' . lang('None') . '-</option>' : '';
+    $indent = str_repeat('&nbsp;&nbsp;&nbsp;&nbsp;', max(0, $level - 1));
+    $items = isset($children[(int) $parent_id]) ? $children[(int) $parent_id] : array();
 
-        FROM menu_items
-
-        WHERE
-
-            (menu_id = ?)
-
-            AND (id != ?)
-
-            AND (parent_id = ?)
-
-        ORDER BY sort_order, id";
-    $result = db_q($query, array((string) $menu_id, (string) $exception_menu_item_id, (string) $parent_id)) or output_error(lang('Query failed.'));
-    $menu_items = array();
-    // loop through menu items in order to build array
-    while ($row = mysqli_fetch_assoc($result)) {
-        $menu_items[] = $row;
-    }
-    // loop through menu items in order to get options
-    foreach ($menu_items as $menu_item) {
-        $indent = '';
-        // create indent
-        for ($i = 2; $i <= $level; $i++) {
-            $indent .= '&nbsp;&nbsp;&nbsp;&nbsp;';
+    foreach ($items as $item) {
+        if ((int) $item['id'] === (int) $exception_menu_item_id) {
+            continue;
         }
-        if ($selected_id == $menu_item['id']) {
-            $selected = ' selected="selected"';
-        } else {
-            $selected = '';
-        }
-        $options .= '<option value="' . $menu_item['id'] . '"' . $selected . '>' . $indent . h($menu_item['name']) . '</option>';
-        // determine if there is a sub menu to display
-        $query = "SELECT COUNT(*)
 
-            FROM menu_items
+        $selected = ($selected_id == $item['id']) ? ' selected="selected"' : '';
+        $options .= '<option value="' . $item['id'] . '"' . $selected . '>' . $indent . h($item['name']) . '</option>';
 
-            WHERE
-
-                (parent_id = ?)
-
-                AND (id != ?)";
-        $result = db_q($query, array((string) $menu_item['id'], (string) $exception_menu_item_id)) or output_error(lang('Query failed.'));
-        $row = mysqli_fetch_row($result);
-        // if there is a sub menu, then get options for sub menu
-        if ($row[0] > 0) {
-            // get options for sub menu
-            $sub_options = get_menu_item_options($menu_id, $exception_menu_item_id, $menu_item['id'], $level + 1, $selected_id);
-            // add sub menu options to options
-            $options .= $sub_options;
+        if (!empty($children[(int) $item['id']])) {
+            $options .= pg_menu_item_options_from_tree($children, $exception_menu_item_id, $item['id'], $level + 1, $selected_id);
         }
     }
+
     return $options;
 }
 // get page options for liveform pick list
@@ -1362,11 +1358,7 @@ function get_form_info($page_id, $product_id, $order_item_id, $quantity_number, 
             $sql_where_office_use_only
 
         ORDER BY sort_order";
-    $result = mysqli_query(db::$con, $query) or output_error(lang('Query failed.'));
-    $fields = array();
-    while ($row = mysqli_fetch_assoc($result)) {
-        $fields[] = $row;
-    }
+    $fields = db_items($query);
     if ($form_type == 'custom') {
         $fields = array_values(pg_cf_asked_fields($fields, (int) $page_id));
     }
@@ -1464,9 +1456,8 @@ function get_form_info($page_id, $product_id, $order_item_id, $quantity_number, 
                 WHERE form_field_id = ?
 
                 ORDER BY sort_order";
-            $result = db_q($query, array((string) $field['id'])) or output_error(lang('Query failed.'));
             $options = array();
-            while ($row = mysqli_fetch_assoc($result)) {
+            foreach (db_q_rows($query, array((string) $field['id'])) as $row) {
                 // If there are not target options for this field,
                 // or this option is a target option, then include this option.
                 // Target options in this case are the only options that a different office use only field require to appear in pick list.

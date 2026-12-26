@@ -384,8 +384,8 @@ function pg_user_quick_update($user, $user_id, $field, $value, $filter = 'defaul
 
         if (($field === 'username') || ($field === 'email')) {
             $problem = ($field === 'username')
-                ? pg_user_write_problem($change['value'], (string) $stored['email'], $user_id)
-                : pg_user_write_problem((string) $stored['username'], $change['value'], $user_id);
+                ? pg_user_write_problem($change['value'], (string) $stored['email'], $user_id, array($field))
+                : pg_user_write_problem((string) $stored['username'], $change['value'], $user_id, array($field));
 
             if ($problem !== '') {
                 return $refuse(pg_user_write_problem_message($problem) . '.');

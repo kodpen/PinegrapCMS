@@ -37,11 +37,12 @@ class db
 	public static $con = null;
 	public static $pdo;
 	public static $tables = array();
+	public static $asked = array();
 }
 
-db::$pdo = new PDO('sqlite::memory:');
-db::$pdo->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
-db::$pdo->sqliteCreateFunction('IF', function ($if, $then, $else) {
+require_once(__DIR__ . '/sqlite.php');
+db::$pdo = pg_test_sqlite();
+pg_test_sqlite_function(db::$pdo, 'IF', function ($if, $then, $else) {
 	return $if ? $then : $else;
 }, 3);
 
@@ -56,6 +57,8 @@ foreach ($ask['tables'] as $table => $rows) {
 
 function db($sql)
 {
+	db::$asked[] = $sql;
+
 	return db::$pdo->query($sql);
 }
 
@@ -155,7 +158,8 @@ function ws_change_types()
 	return array('product' => array('label' => 'Product', 'tag' => 'product', 'right' => 'ecommerce', 'fields' => array(
 		'name'          => array('text', 100, 'Name', 'name'),
 		'contact_group' => array('ids', 'contact_group', 'Groups', 'contact_group'),
-	)));
+	)), 'page' => array('label' => 'Page', 'tag' => 'page', 'right' => '', 'fields' => array()),
+		'comment' => array('label' => 'Comment', 'tag' => '', 'scope' => 'comments:read', 'right' => '', 'fields' => array()));
 }
 
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/list_paging.php');
@@ -202,6 +206,13 @@ foreach ($ask['readers'] as $name => $scopes) {
 	}
 
 	$out[$name] = array('texts' => $texts, 'found' => $found);
+}
+
+// The request and the job an application is given, for
+// tests/workspace_answers_record_names_test.php.
+if (isset($ask['answers'])) {
+	require_once(__DIR__ . '/answers_record_names_run.php');
+	$out = answers_record_names_run($ask['answers']);
 }
 
 echo json_encode($out);

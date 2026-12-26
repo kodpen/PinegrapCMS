@@ -31,6 +31,7 @@ require_once(PG_FUNCTIONS_DIR . '/includes/fn/widgets_booking.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/booking_agenda.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/quiet_hours.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/api.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/digest_sheet.php');
 
 // The closed days as date => true: 30 December to 3 January and Wednesday
 // 6 January.

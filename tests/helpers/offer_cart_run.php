@@ -106,6 +106,7 @@ function db_q($sql, $values = array())
 }
 function offer_cart_fetch($result) { return array_shift($result->rows); }
 function offer_cart_count($result) { return count($result->rows); }
+function db_q_rows($sql, $values = array()) { return db_q($sql, $values)->rows; }
 function mysqli_fetch_items($result) { return $result->rows; }
 function db($sql) { return db_q($sql); }
 function db_items($sql) { return db_q($sql)->rows; }

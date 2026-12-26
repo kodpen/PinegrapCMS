@@ -21,17 +21,8 @@ $user = validate_user();
 validate_area_access($user, 'manager');
 
 // Whose: an account the editor may open on Edit User.
-$held_id = is_scalar($_GET['id'] ?? '') ? (int) ($_GET['id'] ?? 0) : 0;
-$held_person = ($held_id > 0) ? db_item("SELECT user_id, user_username, user_role FROM user WHERE user_id = '" . $held_id . "'") : null;
-
-if (!is_array($held_person) || empty($held_person)) {
-    output_error(lang('Record not found.') . ' <a href="javascript:history.go(-1)">' . lang('Go back') . '</a>.', 404);
-}
-
-if (((int) $user['role'] > 0) && ((int) $user['role'] >= (int) $held_person['user_role'])) {
-    log_activity(lang('access denied because user does not have access to edit user'), $_SESSION['sessionusername']);
-    output_error(lang('Access denied') . '. <a href="javascript:history.go(-1)">' . lang('Go back') . '</a>.');
-}
+$held_person = pg_user_held_account($_GET['id'] ?? 0, $user);
+$held_id = (int) $held_person['user_id'];
 
 // The kinds of which there is something and that this editor may open; the
 // one asked for stays offered when its last record has just gone.

@@ -19,4 +19,4 @@ description: Columns and one index that 2026.11.0 adds before the code that read
 ## Which test holds them?
 - `tests/approved_columns_steps_test.php`: the columns, `baseline.sql`, a second run.
 
-Related: docs/memory/release/how-to-add-migration.md, docs/memory/workflow/decisions-made-schema-97.md, docs/memory/workflow/decisions-made-schema-89.md
+Related: docs/memory/release/columns-ahead-schema-batch.md, docs/memory/release/how-to-add-migration.md, docs/memory/workflow/decisions-made-schema-97.md, docs/memory/workflow/decisions-made-schema-89.md

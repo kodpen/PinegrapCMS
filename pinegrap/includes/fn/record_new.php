@@ -550,6 +550,8 @@ function pg_rec_new_create($user, $req, $io)
  */
 function pg_rec_new_io($user)
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/designer_access.php');
+
     return array(
         'form' => 'pg_rec_new_form_row',
         'fields' => 'pg_rec_new_fields',
@@ -557,7 +559,9 @@ function pg_rec_new_io($user)
             return check_edit_access((int) $folder_id) === true;
         },
         'approval' => function () {
-            return function_exists('pg_content_proposals_on') && pg_content_proposals_on();
+            require_once(PG_FUNCTIONS_DIR . '/includes/fn/content_proposals.php');
+
+            return pg_content_proposals_on();
         },
         'taken' => function ($form, $name) {
             return (int) db_value("SELECT COUNT(*) FROM forms WHERE page_id = '" . (int) $form . "' AND address_name = '" . e($name) . "'") > 0;

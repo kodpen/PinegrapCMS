@@ -1394,11 +1394,25 @@ function pg_ap_outbox_run($limit = 25, $now = null)
             continue;
         }
 
-        // Claimed by moving its time on, so a run that overlaps this one
-        // does not post it twice.
-        db("UPDATE ap_outbox SET next_at = '" . ($now + 600) . "' WHERE id = '$id' AND state = 'queued' AND next_at = '" . (int) $row['next_at'] . "'");
+        // The claims alone have used up the attempts: the outcome of the last
+        // one was never written. Given up without a post.
+        if ((int) $row['attempts'] >= PG_AP_MAX_ATTEMPTS) {
+            $given_up = db("UPDATE ap_outbox SET state = 'failed', next_at = 0 WHERE id = '$id' AND state = 'queued' AND next_at = '" . (int) $row['next_at'] . "'");
 
-        if (mysqli_affected_rows(db::$con) !== 1) {
+            if ($given_up && (mysqli_affected_rows(db::$con) === 1)) {
+                $out['failed']++;
+            }
+
+            continue;
+        }
+
+        // Claimed by moving its time on, so a run that overlaps this one
+        // does not post it twice. The attempt is counted here, before the
+        // post, so the limit holds when the outcome cannot be written; the
+        // outcome below writes the same number.
+        $claimed = db("UPDATE ap_outbox SET next_at = '" . ($now + 600) . "', attempts = attempts + 1 WHERE id = '$id' AND state = 'queued' AND next_at = '" . (int) $row['next_at'] . "' AND attempts = '" . (int) $row['attempts'] . "'");
+
+        if (!$claimed || (mysqli_affected_rows(db::$con) !== 1)) {
             continue;
         }
 

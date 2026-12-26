@@ -258,10 +258,10 @@ if (isset($_SERVER['REQUEST_URI'])) {
 //
 // Only the identity-independent checks run here — IP lists, attack tooling,
 // the global rate limit. Content inspection is deliberately left to the
-// init.php pass: its exemption is the session (waf_user_is_authenticated()),
-// which has not started yet here, so a routed request would be scanned
-// blind, whoever sent it. The global limit, counted here, spares a signed-in
-// user only on directly requested scripts (see waf_run()).
+// init.php pass: it spares staff (waf_user_is_staff()), whom only the session
+// tells, and the session has not started yet here, so a routed request would
+// be scanned blind, whoever sent it. The global limit, counted here, spares
+// staff only on directly requested scripts (see waf_run()).
 require_once(dirname(__FILE__) . '/waf.php');
 waf_prime_config($router_config_row);
 waf_send_security_headers();

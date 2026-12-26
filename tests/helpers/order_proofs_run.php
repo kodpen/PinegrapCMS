@@ -29,6 +29,7 @@ define('PG_FUNCTIONS_DIR', dirname(__DIR__, 2) . '/pinegrap');
 
 class db
 {
+	public static $told = array();
 	public static $con = null;
 	public static $changed = 0;
 	public static $ready = true;
@@ -41,6 +42,7 @@ function pg_schema_has($table, $column = '') { return db::$ready; }
 function pg_returns_ready() { return true; }
 function pg_shipment_rows_ready() { return true; }
 function pg_shipment_statuses() { return array('created', 'in_transit', 'delivered', 'returned'); }
+function pg_announce($event, $data) { db::$told[] = array($event, $data); }
 function pg_order_touch_sql() { return 'last_modified_timestamp = last_modified_timestamp + 1'; }
 function create_notification($properties) { db::$bell[] = $properties['action'] . ' ' . $properties['title']; return count(db::$bell); }
 function pg_order_item_active_sql($table = 'order_items') { return ' AND (' . $table . '.saved_for_later = 0)'; }
@@ -100,7 +102,7 @@ db::$con = new \PDO('sqlite::memory:');
 db::$con->setAttribute(\PDO::ATTR_ERRMODE, \PDO::ERRMODE_EXCEPTION);
 
 foreach (array(
-	"CREATE TABLE orders (id INTEGER PRIMARY KEY, status TEXT, order_number INT, reference_code TEXT, type TEXT DEFAULT 'online', last_modified_timestamp INT DEFAULT 0)",
+	"CREATE TABLE orders (id INTEGER PRIMARY KEY, status TEXT, order_number INT, reference_code TEXT, billing_email_address TEXT DEFAULT 'ada@example.test', billing_first_name TEXT DEFAULT 'Ada', type TEXT DEFAULT 'online', last_modified_timestamp INT DEFAULT 0)",
 	"CREATE TABLE products (id INTEGER PRIMARY KEY, proof_required INT)",
 	"CREATE TABLE order_items (id INTEGER PRIMARY KEY, order_id INT, ship_to_id INT DEFAULT 0, product_id INT, saved_for_later INT DEFAULT 0, proof_required INT DEFAULT 0, quantity INT DEFAULT 1, shipped_quantity INT DEFAULT 0, show_shipped_quantity INT DEFAULT 0)",
 	"CREATE TABLE ship_tos (id INTEGER PRIMARY KEY, order_id INT, ship_date TEXT DEFAULT '0000-00-00')",
@@ -199,6 +201,8 @@ $result['after the approval'] = array($versions(101), $line(10, 101), $waiting()
 // The number is taken by somebody else between the two statements.
 db::$before_insert = function () { return false; };
 $again = pg_order_proof_send(101, 1, '', 7, $now + 30);
+// Refused sends and answers, and a version replaced, tell nobody.
+$result['told'] = array_map(function ($event) { return implode(' ', array($event[0], $event[1]['order_number'], $event[1]['version'], $event[1]['answered_by'] ?? '-')); }, db::$told);
 $result['number taken'] = array($code($again), $versions(101));
 
 $result['refused sends'] = array(

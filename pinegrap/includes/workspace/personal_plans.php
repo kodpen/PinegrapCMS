@@ -110,6 +110,12 @@ function ws_personal_plan_people_ids($plan_id)
         return array();
     }
 
+    $ahead = ws_row_ahead('plan_people', $plan_id);
+
+    if ($ahead !== false) {
+        return $ahead;
+    }
+
     return array_map('intval', (array) db_values("SELECT user_id FROM ws_personal_plan_people WHERE plan_id = '" . (int) $plan_id . "' ORDER BY user_id"));
 }
 
@@ -128,6 +134,31 @@ function ws_personal_plan_can_edit($user_id, $plan, $team = null)
 }
 
 /**
+ * Reads plans and the members chosen for them together, for
+ * ws_personal_plan() to answer from (rows_ahead.php). Whether a person may
+ * see one is asked of each as ever.
+ *
+ * @param int[] $plan_ids
+ */
+function ws_personal_plans_ahead($plan_ids)
+{
+    $plans = ws_personal_plans_ready() ? ws_rows_ahead_read('plan', "SELECT * FROM ws_personal_plans", 'id', $plan_ids) : array();
+
+    if (!$plans) {
+        return;
+    }
+
+    $people = array();
+
+    foreach ((array) db_items("SELECT plan_id, user_id FROM ws_personal_plan_people
+        WHERE plan_id IN (" . implode(',', array_keys($plans)) . ") ORDER BY user_id") as $row) {
+        $people[(int) $row['plan_id']][] = (int) $row['user_id'];
+    }
+
+    ws_rows_ahead_keep('plan_people', array_keys($plans), $people, array());
+}
+
+/**
  * One plan, if the reader may see it.
  *
  * @param int $user_id the reader
@@ -140,7 +171,11 @@ function ws_personal_plan($user_id, $plan_id)
         return null;
     }
 
-    $plan = db_item("SELECT * FROM ws_personal_plans WHERE id = '" . (int) $plan_id . "'");
+    $plan = ws_row_ahead('plan', $plan_id);
+
+    if ($plan === false) {
+        $plan = db_item("SELECT * FROM ws_personal_plans WHERE id = '" . (int) $plan_id . "'");
+    }
 
     return ws_personal_plan_can_see($user_id, $plan) ? $plan : null;
 }
