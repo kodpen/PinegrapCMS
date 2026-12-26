@@ -87,9 +87,14 @@ function test_person_marks_no_other_file_reads_the_kept_keys()
 // Who looks for what a person answered asks for the marks of every key.
 function test_person_marks_no_lookup_by_the_present_mark_alone()
 {
-	foreach (array('fn/marketing_refusal.php', 'fn/form_gives.php', 'fn/form_subscription.php', 'fn/email_answers_unproven.php', 'fn/lone_box_people.php', 'import/write_contact.php') as $file) {
+	foreach (array('fn/marketing_refusal.php', 'fn/form_subscription.php', 'fn/email_answers_unproven.php', 'fn/lone_box_people.php', 'import/write_contact.php') as $file) {
 		$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/' . $file);
 		pg_assert_contains('pg_person_marks', $source, $file);
 		pg_assert_same(false, strpos($source, 'pg_privacy_person_token('), $file);
 	}
+
+	// A form's answer before the payment is read by pg_email_refused_since().
+	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/form_gives.php');
+	pg_assert_contains('pg_email_refused_since(', $source);
+	pg_assert_same(false, strpos($source, 'pg_privacy_person_token('));
 }
