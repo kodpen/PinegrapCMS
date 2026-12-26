@@ -1207,8 +1207,13 @@ function pg_event_tickets_return_places($order_id, array $quantities, array $bef
         }
     }
 
-    if ($freed && function_exists('pg_stock_notify_event_freed')) {
-        pg_stock_notify_event_freed($freed);
+    if ($freed) {
+        // A kind with a most per date opens without a write of the places.
+        pg_page_cache_mark_dirty();
+
+        if (function_exists('pg_stock_notify_event_freed')) {
+            pg_stock_notify_event_freed($freed);
+        }
     }
 
     return count($freed);

@@ -1892,6 +1892,9 @@ function pg_order_complete_lines($order_id, array $lines, array $order)
                     $pretty_urls);
 
                 if ($submitted_form_id) {
+                    // Record lists and pages show the form, updated or new.
+                    pg_page_cache_mark_dirty();
+
                     $forms[$quantity_number] = array(
                         'id' => $submitted_form_id,
                         'type' => 'updated');
@@ -1914,6 +1917,8 @@ function pg_order_complete_lines($order_id, array $lines, array $order)
                         $product_form_quantity_number);
 
                     if ($created_form_id) {
+                        pg_page_cache_mark_dirty();
+
                         $submitted_form_id = $created_form_id;
 
                         $forms[$quantity_number] = array(
@@ -1957,6 +1962,11 @@ function pg_order_complete_lines($order_id, array $lines, array $order)
     }
 
     pg_stock_oversold_warn($order_id, $actor, (string) ($order['order_number'] ?? ''), $places_short);
+
+    // A ticket kind or a pre-order that is full now, an offer that ended
+    // with its last use: pages the page cache keeps say otherwise.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/page_cache_sale.php');
+    pg_page_cache_order_sold($order_id, $lines);
 
     return array('reward_points' => $reward_points, 'contact_groups' => $contact_groups, 'tickets' => $tickets, 'access_waits' => $access_waits);
 }
@@ -5053,6 +5063,9 @@ function pg_order_complete_line_comments(array $line, array $variable_fields, ar
         if ($item_id) {
             pg_comment_refresh_record_info($page_id, $item_type, $item_id);
         }
+
+        // The comment is published at once.
+        pg_page_cache_mark_dirty();
 
         send_comment_email_to_administrators($comment_id);
 

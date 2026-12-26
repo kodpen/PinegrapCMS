@@ -402,6 +402,10 @@ function pg_review_order_refunded($order_id)
 {
     pg_review_refresh_order($order_id);
 
+    // Refunded units also give a pre-order's place back; a refund a job or a
+    // payment service brings has no signed-in user.
+    pg_page_cache_mark_dirty();
+
     if (pg_return_order_fully_refunded($order_id)) {
         pg_review_request_cancel($order_id);
         pg_feedback_cancel_record('order', $order_id);

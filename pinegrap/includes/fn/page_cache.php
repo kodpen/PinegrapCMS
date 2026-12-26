@@ -2286,6 +2286,8 @@ function pg_page_cache_referer($raw)
  * page and product changes are announced (pg_page_cache_announce_dirties()).
  * An API client's POST /batch only reads (pg_page_cache_api_path_reads()),
  * and its rehearsal writes nothing (pg_page_cache_api_rehearsal()).
+ * Nor do the cart and the checkout of a customer count
+ * (pg_page_cache_customer_scripts()).
  *
  * @param string $method
  * @param string $script SCRIPT_NAME
@@ -2293,9 +2295,11 @@ function pg_page_cache_referer($raw)
  * @param bool   $api_client    integration.php
  * @param string $api_path      the API path as the server gave it (PATH_INFO)
  * @param bool   $api_rehearsal the API request asked for a dry run
+ * @param bool   $staff         the signed-in user has work in the control
+ *                              panel (pg_user_has_panel_access())
  * @return bool
  */
-function pg_page_cache_request_dirties($method, $script, $signed_in, $api_client, $api_path = '', $api_rehearsal = false)
+function pg_page_cache_request_dirties($method, $script, $signed_in, $api_client, $api_path = '', $api_rehearsal = false, $staff = true)
 {
     $method = strtoupper((string) $method);
 
@@ -2318,7 +2322,37 @@ function pg_page_cache_request_dirties($method, $script, $signed_in, $api_client
         return false;
     }
 
+    if ($signed_in && !$staff && in_array($script, pg_page_cache_customer_scripts(), true)) {
+        return false;
+    }
+
     return (bool) $signed_in || (bool) $api_client;
+}
+
+/**
+ * The scripts a signed-in customer shops with: a POST to one of them by
+ * somebody without work in the control panel leaves the stored pages alone.
+ * They write the customer's own cart, order and addresses. What an order
+ * changes on a public page (sold out, back on sale, a date that is full, an
+ * offer used up) marks the pages where it is written, so it does for a guest
+ * and for a payment service's message too. A script that is not here makes
+ * the pages old, whoever posts to it; tests/page_cache_customer_posts_test.php
+ * says for every script a customer reaches what it changes.
+ *
+ * @return string[]
+ */
+function pg_page_cache_customer_scripts()
+{
+    return array(
+        // The cart.
+        'catalog_detail.php', 'order_form.php', 'shopping_cart.php', 'cart_action.php', 'cart_quote.php', 'reorder.php',
+        'reserve_calendar_event.php', 'remove_item_from_cart.php', 'remove_gift_card_from_order.php',
+        'order_history_reorder.php', 'order_history_retrieve_order.php', 'order_history_delete_order.php',
+        // The checkout.
+        'express_order.php', 'shipping_address_and_arrival.php', 'shipping_method.php', 'billing_information.php', 'order_preview.php',
+        // The order, and what only its buyer sees.
+        'cancel_order.php', 'update_address_book.php', 'remove_recipient.php', 'update_currency.php', 'update_market.php',
+    );
 }
 
 /**
