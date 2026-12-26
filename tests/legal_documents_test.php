@@ -184,7 +184,7 @@ function test_legal_documents_install_switches_on_after_upgrades()
 
 	$upgrades = strpos($source, 'install_run_upgrades($versions, $installed_version_key');
 	$run = strpos($source, 'pg_install_owed_run($install_restore');
-	$done = strpos($source, "add_install_step(lang('The installation is complete')");
+	$done = strpos($source, "add_install_step(pg_install_end_title(lang('The installation is complete')");
 	$seed = strpos($owed, 'pg_legal_documents_on_for_new_site(pg_install_owed_legal_language($owed))');
 
 	pg_assert_true($upgrades !== false, 'the upgrades of a new site');

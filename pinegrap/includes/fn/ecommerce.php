@@ -4721,6 +4721,7 @@ function pg_catalog_variant_set_product($data, $variant, $group_id, $ai_posted)
         'product'   => $product,
         'relations' => array(
             'images'     => !empty($variant['images']) ? $variant['images'] : (isset($data['images']) ? $data['images'] : array()),
+            'image_alts' => $data['image_alts'] ?? array(),
             'group_ids'  => array((int) $group_id),
             'zone_ids'   => isset($data['zone_ids']) ? $data['zone_ids'] : array(),
             'attributes' => $variant['attributes'],
@@ -12489,6 +12490,10 @@ function check_quantity($liveform)
             $liveform->add_notice(lang(array('string' => 'We\'re sorry, we allow a maximum quantity of {var:1} for {var:2}, so we have decreased the quantity for you.', 'vars' => $vars)));
         }
     }
+
+    // A maximum that counts the customer's earlier orders.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/customer_quantity_limit.php');
+    pg_customer_quantity_hold_cart($liveform);
 }
 /**
  * How much of a cart line with no bundle the stock lets through, for
@@ -12903,7 +12908,7 @@ function check_reservations($liveform)
 
         // A piece that takes no place is sold only beside one of the same
         // date that takes one.
-        foreach (pg_event_kind_lines_alone($standing) as $order_item_id) {
+        foreach ($standing ? pg_event_kind_lines_alone($standing) : array() as $order_item_id) {
             remove_order_item($order_item_id);
             $liveform->add_notice(lang(array('string' => 'We\'re sorry, {var:1} has been removed from your order: it can only be reserved together with another ticket for the same date.', 'vars' => array(h($standing[$order_item_id][3])))));
         }
@@ -13745,6 +13750,12 @@ function pg_product_copy_extra_sql($row, $ai_fields, $now = null)
         $values .= "'" . pg_product_tax_class_parse($row['tax_class']) . "',";
     }
 
+    // What the maximum quantity counts: the copy is held to the same limit.
+    if (array_key_exists('maximum_quantity_scope', $row) && array_key_exists('maximum_quantity_days', $row)) {
+        $columns .= 'maximum_quantity_scope, maximum_quantity_days,';
+        $values .= "'" . (((string) $row['maximum_quantity_scope'] === '1') ? 1 : 0) . "', '" . max(0, (int) $row['maximum_quantity_days']) . "',";
+    }
+
     // Money the store passes on for its customer: a copy is the same charge.
     if (array_key_exists('on_behalf', $row)) {
         $columns .= 'on_behalf,';
@@ -14579,13 +14590,8 @@ function duplicate_product($id)
                 '" . $products_group['product_group'] . "')");
     }
 
-    // The gallery pictures beside the cover, in the order they were written:
-    // the table has no order column and is read back in that order.
-    $images = db_values("SELECT file_name FROM products_images_xref WHERE product = '" . (int) $id . "' AND file_name != ''");
-
-    foreach ($images as $image) {
-        db_q("INSERT INTO products_images_xref (product, file_name) VALUES (?, ?)", array((int) $new_product_id, (string) $image));
-    }
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_pictures_write.php');
+    pg_product_images_copy($id, $new_product_id);
 
     // The copy starts a price history of its own at the original's price.
     pg_price_history_record($new_product_id, 'panel');
@@ -18177,9 +18183,9 @@ function pg_product_image_cell_content($key, $image_name, $name, $short_descript
  * The pictures of the given products beyond the cover, for
  * pg_product_image_cell().
  *
- * One query for a whole list. Unordered, the same as the product screen reads
- * them: products_images_xref has no order column, and rows come back in the
- * order they were written.
+ * One query for a whole list, in the shop's order. A row from before the
+ * order was stored has the place 0 and its id says it. Before the update that
+ * adds the two, rows come back in the order they were written.
  *
  * @param array $product_ids
  * @return array product id => list of file names
@@ -18205,7 +18211,8 @@ function pg_product_more_images($product_ids)
     foreach (db_page_items(
         "SELECT product, file_name
         FROM products_images_xref
-        WHERE product IN (" . implode(',', $ids) . ") AND file_name != ''") as $row) {
+        WHERE product IN (" . implode(',', $ids) . ") AND file_name != ''"
+        . (pg_schema_has('products_images_xref', 'sort_order') ? ' ORDER BY product, sort_order, id' : '')) as $row) {
 
         $images[(int) $row['product']][] = $row['file_name'];
     }
@@ -18460,6 +18467,8 @@ function pg_products_import_fixed_column($heading)
         'default_quantity' => 'default_quantity',
         'minimum_quantity' => 'minimum_quantity',
         'maximum_quantity' => 'maximum_quantity',
+        'maximum_quantity_scope' => 'maximum_quantity_scope',
+        'maximum_quantity_days' => 'maximum_quantity_days',
         'address_name' => 'address_name',
         'title' => 'title',
         'meta_description' => 'meta_description',

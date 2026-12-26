@@ -240,6 +240,7 @@ function pg_privacy_address_owners()
         'forms'                 => array('contact' => 'contact_id'),
         'watchers'              => array('user' => 'user_id'),
         'stock_notify'          => array('user' => 'user_id'),
+        'email_confirmations'   => array('user' => 'user_id'),
         'consent_log'           => array('contact' => 'contact_id', 'user' => 'user_id'),
         'email_recipients'      => array('contact' => 'contact_id'),
         'feedback_responses'    => array('contact' => 'contact_id'),
@@ -312,8 +313,10 @@ function pg_privacy_address_marks(array $emails, array $own, array $by, $key = n
     $as = array();
     $marks = array();
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/person_marks.php');
+
     foreach ($emails as $email) {
-        $as[$email] = array_merge(array((string) $email, pg_privacy_person_token($email, $key)), pg_mail_bounce_spellings_of(array($email)), pg_feedback_person_hashes(array($email)));
+        $as[$email] = array_merge(array((string) $email), ($key === null) ? pg_person_marks($email) : array(pg_privacy_person_token($email, $key)), pg_mail_bounce_spellings_of(array($email)), pg_feedback_person_hashes(array($email)));
     }
 
     $unknown = array_filter(array_diff($by, $as ? array_merge(...array_values($as)) : array()), function ($value) {
@@ -357,7 +360,7 @@ function pg_privacy_address_kept_query(array $marks)
  * Of some addresses or numbers, those a line marks, with the newest such
  * line. Pure.
  *
- * @param array   $marks  address or number => its token
+ * @param array   $marks  mark => address or number (pg_person_marks_of())
  * @param array[] $lines  created_at, action, after_json, newest first
  * @return array|null  emails (the addresses or numbers), at (unix time), by
  *                     (erase | leave), left (records an erasure left out);
@@ -370,7 +373,7 @@ function pg_privacy_address_kept_from(array $marks, array $lines)
     foreach ($lines as $line) {
         $after = json_decode((string) ($line['after_json'] ?? ''), true);
         $named = is_array($after) && is_array($after['marks'] ?? null) ? array_filter($after['marks'], 'is_string') : array();
-        $emails = array_map('strval', array_keys(array_intersect($marks, $named)));
+        $emails = array_values(array_unique(array_map('strval', array_intersect_key($marks, array_flip($named)))));
 
         if (!$emails) {
             continue;
@@ -395,25 +398,20 @@ function pg_privacy_address_kept_from(array $marks, array $lines)
  */
 function pg_privacy_address_kept(array $emails)
 {
-    $marks = array();
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/person_marks.php');
 
-    foreach ($emails as $email) {
-        $marks[$email] = pg_privacy_person_token($email);
-    }
-
-    return pg_privacy_marks_kept($marks);
+    return pg_privacy_marks_kept(pg_person_marks_of($emails));
 }
 
 /**
  * Of some addresses or numbers, those a line of the audit trail marks.
  *
- * @param array $marks  address or number => its token
+ * @param array $marks  mark => address or number (pg_person_marks_of())
  * @return array|null  pg_privacy_address_kept_from()
  */
 function pg_privacy_marks_kept(array $marks)
 {
-    $marks = array_filter($marks, 'strlen');
-    $query = pg_privacy_address_kept_query(array_values($marks));
+    $query = pg_privacy_address_kept_query(array_map('strval', array_keys($marks)));
 
     return (($query !== '') && pg_audit_ready()) ? pg_privacy_address_kept_from($marks, (array) db_items($query)) : null;
 }

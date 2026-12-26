@@ -25,6 +25,7 @@ require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bootstrap.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/designer_ai.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/designer_ai_reach.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/designer_ai_calls.php');
 require_once(__DIR__ . '/helpers/source_reader.php');
 
 ws_ai_cards_load();
@@ -74,7 +75,7 @@ function assistant_page_proposals_load()
 		'mysqli_affected_rows'      => 'return 1;',
 	);
 	$copied = array('ws_ai_page_place_refusal', 'ws_ai_page_propose_refusal', 'ws_ai_pages_unplaced', 'ws_ai_pages_place', 'ws_ai_pages_drop', 'ws_ai_task_answer',
-		'ws_ai_task_talk_post', 'ws_ai_task_page_line', 'ws_ai_note_line_words', 'ws_ai_note_answer', 'ws_claude_page_place_told', 'pg_design_ai_tools_allowed', 'pg_design_ai_linked_request', 'pg_design_ai_talk_decide', 'pg_design_ai_talk_cards', 'pg_design_ai_answer_cards');
+		'ws_ai_task_talk_post', 'ws_ai_task_page_line', 'ws_ai_note_line_words', 'ws_ai_note_answer', 'ws_claude_page_place_told', 'pg_design_ai_tools_allowed', 'pg_design_ai_linked_request', 'pg_design_ai_left_in_channel', 'pg_design_ai_words_open', 'pg_design_ai_talk_decide', 'pg_design_ai_talk_cards', 'pg_design_ai_answer_cards');
 	$code = '';
 
 	foreach ($answers as $name => $body) {

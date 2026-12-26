@@ -36,6 +36,7 @@ function lang($text) {
 function erp_base_currency() { return 'USD'; }
 function erp_money_out_currency($kurus, $code) { return number_format($kurus / 100, 2) . ' ' . $code; }
 function erp_stock_cost($id) { return ($id === 7) ? array('last_cost' => 900) : null; }
+function erp_price_exact($row, $column) { return ((float) ($row[$column] ?? 0) == 0) ? '0' : (string) $row[$column]; }
 function db_items($sql) {
 	$GLOBALS['reads']++;
 	preg_match('/IN \(([0-9,]+)\)/', $sql, $ids);

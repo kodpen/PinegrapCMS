@@ -79,13 +79,14 @@ function test_workspace_model_providers_order_is_the_alphabet()
 function test_workspace_model_marks_every_row()
 {
 	foreach (ws_model_providers() as $id => $provider) {
-		foreach (array('tools', 'pictures', 'forced', 'parallel', 'names') as $field) {
+		foreach (array('tools', 'pictures', 'files', 'forced', 'parallel', 'names') as $field) {
 			pg_assert_true(array_key_exists($field, $provider), $id . ' has ' . $field);
 		}
 
 		$marks = ws_model_marks($id);
-		pg_assert_same(array('tools', 'pictures', 'typed_address', 'api', 'tools_api', 'forced', 'parallel'), array_keys($marks), $id);
+		pg_assert_same(array('tools', 'pictures', 'files', 'typed_address', 'api', 'tools_api', 'forced', 'parallel', 'think', 'echo'), array_keys($marks), $id);
 		pg_assert_same(array(), array_diff($marks['pictures'], array('url', 'data')), $id . ' names known picture forms');
+		pg_assert_true(in_array($marks['files'], array('', 'file', 'document', 'document_url'), true), $id . ' names a known file part');
 		pg_assert_true(in_array($marks['tools_api'], array('chat', 'anthropic', 'responses'), true), $id);
 		pg_assert_same($marks['api'], $marks['tools_api'], $id . ': called where its tools are');
 		pg_assert_same(ws_model_api($id), $marks['api'], $id . ': called by the API it is written for');
@@ -109,7 +110,7 @@ function test_workspace_model_marks_every_row()
 	pg_assert_same(array('data'), ws_model_marks('gemini')['pictures']);
 	pg_assert_same(array('data'), ws_model_marks('custom')['pictures'], 'a local server takes the picture itself');
 	pg_assert_same(
-		array('tools' => false, 'pictures' => array(), 'typed_address' => false, 'api' => 'chat', 'tools_api' => 'chat', 'forced' => false, 'parallel' => false),
+		array('tools' => false, 'pictures' => array(), 'files' => '', 'typed_address' => false, 'api' => 'chat', 'tools_api' => 'chat', 'forced' => false, 'parallel' => false, 'think' => array(), 'echo' => array('message' => '', 'call' => '')),
 		ws_model_marks('nope'),
 		'an unknown provider can do nothing'
 	);
@@ -840,7 +841,7 @@ function test_workspace_model_agent_run_lets_go_in_finally()
 	$body = workspace_model_agents_test_source('ws_model_agent_run');
 
 	pg_assert_contains('ws_model_run_as($agent', $body, 'the steps run with the assistant set and put back');
-	pg_assert_contains("} finally {\n        db_value(\"SELECT RELEASE_LOCK('\" . \$lock . \"')\");", $body, 'the lock is let go when a step throws');
+	pg_assert_contains("} finally {\n        ws_run_lock_leave(\$lock);", $body, 'the lock is let go when a step throws');
 }
 
 function test_workspace_model_http_error_hides_the_key()

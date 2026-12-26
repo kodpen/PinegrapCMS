@@ -180,6 +180,27 @@ function pg_product_attribute_setting($attribute_id)
 }
 
 /**
+ * An option as a page or a screen writes it: a number with its attribute's
+ * unit ("12 cm"), any other as its label. The two parts of a number come in
+ * the page's language, as the joined line is no text of the Translations
+ * screen. An option that says no number ("No Thanks") has no unit.
+ *
+ * @param int|array $attribute the attribute's id, or its pg_product_attribute_setting()
+ * @param string    $label
+ * @return string plain text
+ */
+function pg_product_attribute_value_text($attribute, $label)
+{
+    $setting = is_array($attribute) ? $attribute : pg_product_attribute_setting($attribute);
+
+    if (($setting['kind'] !== PG_ATTRIBUTE_KIND_NUMBER) || ($setting['unit'] === '') || !preg_match('/\p{Nd}/u', (string) $label)) {
+        return (string) $label;
+    }
+
+    return pg_tr_data_text(trim((string) $label), 'text', 'option') . ' ' . pg_tr_data_text($setting['unit'], 'text', 'option');
+}
+
+/**
  * The attributes of one use.
  *
  * @param string $role PG_ATTRIBUTE_ROLE_…

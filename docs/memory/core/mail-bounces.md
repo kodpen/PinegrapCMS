@@ -24,9 +24,9 @@ module: mail_bounces
 
 ## Which answers lift a block?
 - Architect decision #5366 (review of #5241: anyone could type any address into a public form): only a write that proves the address is the person's own.
-- `pg_consent_log_answers()` clears, on a granted e-mail answer (`pg_consent_log_resubscribes()`) or a changed address (`previous_email` differs), only when its source is in the pure `pg_consent_log_proving_sources()`: `account` (signed in, confirmed address) and `panel` (staff, the card's "Allow again" included). Staff's opt-in switch lifts none (`staff-answer-consent-rows.md`).
-- `pg_fs_confirm()` (`includes/fn/form_subscription.php`) clears after its granted row: the signed double opt-in link proves the mailbox.
-- `form`, `checkout`, `signup`, `unsubscribe`, `import`, `api`, `iys`, `banner` still write consent rows but never clear. A complaint's `opt_in = 0` (#5036) is unchanged.
+- `pg_consent_log_answers()` clears, on a granted e-mail answer (`pg_consent_log_resubscribes()`) or a changed address (`previous_email` differs), only when its source is in `pg_consent_log_proving_sources()`: `account` (signed in, confirmed address), `signup_link` and `panel` (staff, the card's "Allow again" included). Staff's opt-in switch lifts none (`staff-answer-consent-rows.md`).
+- `pg_fs_confirm()` (`includes/fn/form_subscription.php`) clears after its granted row: its signed link proves it. So does a yes at the button behind a sign-up's link (`sign-up-link-page.md`).
+- Any other source writes rows and never clears. A complaint's `opt_in = 0` (#5036) is unchanged.
 
 ## How was it verified?
 - `tests/mail_bounces_test.php`, `tests/mail_bounces_hunt_test.php`. No database run.

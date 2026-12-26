@@ -73,7 +73,7 @@ function test_workspace_flow_quick_assist_never_above_proposes()
 
 		$config = ws_flow_quick_test_node($built['graph'], 'step1')['config'];
 
-		pg_assert_same(array(), array_diff($config['areas'], array('read', 'propose')), $key . ' applies nothing');
+		pg_assert_same(array(), array_diff($config['areas'], array('off', 'read', 'propose')), $key . ' applies nothing');
 		pg_assert_true(in_array('propose', $config['areas'], true), $key . ' proposes');
 		pg_assert_same(array(false, false, 'dismiss', 'ai', false, WS_ASSIST_CHANGES_DEFAULT, 'owner'),
 			array($config['tier3'], $config['publish'], $config['on_close'], $config['assistant'], $config['web_search'], $config['changes_max'], $config['deciders']['kind']), $key . ' keeps its preset');
@@ -96,7 +96,10 @@ function test_workspace_flow_quick_assist_site_level_wins()
 	$catalogue = workspace_flow_quick_assist_test_catalogue(array('ceiling' => 'read'));
 	$built = ws_flow_quick_graph($catalogue, workspace_flow_quick_assist_test_choices($catalogue, 'assist_daily', array('areas' => array('products' => 'propose'))));
 
-	pg_assert_same(array('read'), array_values(array_unique(ws_flow_quick_test_node($built['graph'], 'step1')['config']['areas'])), 'it reads and reports');
+	$areas = ws_flow_quick_test_node($built['graph'], 'step1')['config']['areas'];
+	pg_assert_same('off', $areas['makes'], 'it makes nothing');
+	unset($areas['makes']);
+	pg_assert_same(array('read'), array_values(array_unique($areas)), 'it reads and reports');
 
 	// A job made to propose has nothing to do there, and cannot be sent.
 	foreach (array('assist_page_titles', 'assist_product_texts') as $key) {

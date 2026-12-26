@@ -2037,7 +2037,7 @@ function upgrade_2026_4_4_parasut_credentials() {
 	// safe to run again once whatever is missing is in place.
 	if (!function_exists('encrypt_string_with_iv') || !defined('ENCRYPTION_KEY') || (ENCRYPTION_KEY === '')) {
 
-		install_note('Parasut credentials: encryption is unavailable, the values were left as they are.');
+		install_undone(__FUNCTION__, lang('Parasut credentials: the values were left as they are, the site has no encryption key yet'));
 
 		return;
 

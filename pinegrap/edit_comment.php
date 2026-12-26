@@ -132,7 +132,8 @@ if (($item_type === 'submitted_form') && ((string) $row['reference_code'] !== ''
 
 // The comment's place on the site, as the comment mails link it.
 $output_reference_button = '';
-$comment_path = pg_comment_site_path(get_page_name($page_id), $row);
+// One on a page its record left is read on the page that shows it now.
+$comment_path = pg_comment_site_path(get_page_name(pg_comment_read_elsewhere($row)[0] ?? $page_id), $row);
 
 if ($comment_path !== '') {
     $output_reference_button = '<a class="btn btn-sm btn-text theme-secondary" href="' . h(OUTPUT_PATH . $comment_path . '#c-' . $comment_id) . '"><i class="bi bi-link me-2" aria-hidden="true"></i>' . lang('Go To Comment') . '</a>';

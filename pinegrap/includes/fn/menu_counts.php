@@ -147,9 +147,12 @@ function pg_menu_count_store()
  * @param callable   $count gives array(count, oldest) and, where it has one,
  *                          older; null when it failed
  * @param array|null $store as pg_menu_count_store() gives it
+ * @param bool       $later whether a count that is due is left to a request
+ *                          of its own: the last number is given at once, with
+ *                          'late' => true beside it
  * @return array count, oldest (Unix time or 0), older
  */
-function pg_menu_count_kept($name, $count, $store = null)
+function pg_menu_count_kept($name, $count, $store = null, $later = false)
 {
     $store = $store ?: pg_menu_count_store();
     $read = $store['read']($name);
@@ -162,6 +165,15 @@ function pg_menu_count_kept($name, $count, $store = null)
 
     if (!pg_menu_count_due($kept, $read[1])) {
         return pg_menu_count_answer($kept);
+    }
+
+    if ($later) {
+        // A site that cannot write its number keeps it in the session.
+        $own = pg_menu_count_parse($_SESSION['software']['menu_counts'][$name] ?? null);
+
+        return pg_menu_count_due($own, time())
+            ? pg_menu_count_answer(($kept['count'] === null) ? $own : $kept) + array('late' => true)
+            : pg_menu_count_answer($own);
     }
 
     $lock = $store['lock']($name);

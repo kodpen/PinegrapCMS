@@ -279,3 +279,21 @@ function test_form_payment_contact_address()
 	$none = pg_form_payment_contact(null, 'b@example.com', 0);
 	pg_assert_same(array('', '', ''), array($none['address_1'], $none['city'], $none['country']), 'no contact: no address');
 }
+
+// The payment service's return address opened again after the payment: the
+// paid form's confirmation, for that service's return alone.
+function test_form_payment_paid_return()
+{
+	$paid = array('mode' => 'paypal_return', 'url' => 'https://shop.test/enrol?12_confirmation=true');
+	pg_assert_same($paid['url'], pg_form_payment_paid_url($paid, 'paypal_return'), 'the confirmation again');
+	pg_assert_same('', pg_form_payment_paid_url($paid, 'stripe_return'), 'not for another service');
+	pg_assert_same('', pg_form_payment_paid_url($paid, ''), 'not without a return mode');
+	pg_assert_same('', pg_form_payment_paid_url(null, 'paypal_return'), 'nothing was paid in this visit');
+	pg_assert_same('', pg_form_payment_paid_url(array('mode' => '', 'url' => 'https://shop.test/'), ''), 'a payment without a return');
+
+	$step = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/form_payment_step.php');
+	$return = substr($step, (int) strpos($step, 'function pg_form_payment_return('), 1600);
+	$asked = strpos($return, 'pg_form_payment_paid_url(');
+	pg_assert_true(($asked !== false) && ($asked < strpos($return, 'The payment could not be found.')), 'asked before the payment is called unknown');
+	pg_assert_contains("\$_SESSION['software']['form_payment_paid'][(int) \$page_id] = array(", $step, 'kept when the open payment is forgotten');
+}

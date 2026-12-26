@@ -1489,7 +1489,7 @@ function erp_purchase_order_invoice_data($order, $progress, $user_id)
             continue;
         }
 
-        $lines[] = array(
+        $lines[] = erp_price_fine_of($line, 'unit_price') + array(
             'product_id' => (int) ($line['product_id'] ?? 0),
             'description' => (string) ($line['description'] ?? ''),
             'quantity' => $remaining,

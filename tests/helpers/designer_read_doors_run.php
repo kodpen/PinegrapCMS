@@ -30,11 +30,11 @@ $root = dirname(__DIR__, 2) . '/pinegrap';
 $stub = sys_get_temp_dir() . '/pg_read_doors_' . getmypid();
 mkdir($stub . '/includes/fn', 0700, true);
 file_put_contents($stub . '/includes/designer_access.php', '<?php require_once ' . var_export($root . '/includes/designer_access.php', true) . ';');
-foreach (array('includes/designer_collab.php', 'includes/fn/designer_library.php') as $file) {
+foreach (array('includes/designer_collab.php', 'includes/fn/designer_library.php', 'includes/fn/widgets_list_search.php') as $file) {
 	file_put_contents($stub . '/' . $file, "<?php\n");
 }
 register_shutdown_function(function () use ($stub) {
-	foreach (array('includes/designer_access.php', 'includes/designer_collab.php', 'includes/fn/designer_library.php') as $file) {
+	foreach (array('includes/designer_access.php', 'includes/designer_collab.php', 'includes/fn/designer_library.php', 'includes/fn/widgets_list_search.php') as $file) {
 		@unlink($stub . '/' . $file);
 	}
 	@rmdir($stub . '/includes/fn');
@@ -70,6 +70,26 @@ function db_items($sql)
 	} elseif (strpos($sql, 'WHERE page.page_id IN (') !== false) {
 		preg_match('/IN \(([\d,]+)\)/', $sql, $m);
 		foreach (explode(',', $m[1]) as $id) $rows[] = array('page_id' => (int) $id, 'tree_json' => PgReadDoors::$trees[(int) $id]);
+	} elseif (strpos($sql, 'custom_form_pages.form_name') !== false || strpos($sql, " view'") !== false) {
+		foreach (array(1, 2, 3) as $id) $rows[] = array('page_id' => $id, 'page_name' => 'page' . $id, 'page_title' => '', 'page_folder' => 5, 'form_name' => 'f');
+	} elseif (strpos($sql, 'WHERE system_region_config LIKE') !== false) {
+		// 11 is bound to the form of page 6, 21 to that of page 7.
+		$rows = array(array('id' => 11, 'system_region_config' => '{"custom_form_page_id":6}'), array('id' => 21, 'system_region_config' => '{"custom_form_page_id":7}'));
+	} elseif (preg_match("/FROM form_fields\s+WHERE page_id = '(\d+)'/", $sql, $m)) {
+		$plain = array('information' => 'secret note', 'default_value' => 'secret default', 'rules' => '{"secret":1}', 'rss_field' => '', 'collection_kind' => '', 'reference_page_id' => 0, 'office_use_only' => 0, 'wysiwyg' => 0);
+		// Fields without a page are stored under page 0.
+		if (in_array((int) $m[1], array(0, 1, 6, 7), true) && strpos($sql, '1 = 0') === false) {
+			$rows = array(
+				array('id' => 1, 'name' => 'title', 'label' => 'Title', 'type' => 'text box', 'rss_field' => 'title') + $plain,
+				array('id' => 2, 'name' => 'staff', 'label' => 'Staff', 'type' => 'text box', 'office_use_only' => 1) + $plain,
+				array('id' => 3, 'name' => 'tracker', 'label' => 'Tracker', 'type' => 'text box') + $plain,
+				array('id' => 4, 'name' => 'size', 'label' => 'Size', 'type' => 'pick list') + $plain,
+				array('id' => 5, 'name' => 'who', 'label' => 'Who', 'type' => 'pick list', 'collection_kind' => 'reference', 'reference_page_id' => 8) + $plain,
+				array('id' => 6, 'name' => 'intro', 'label' => '', 'type' => 'information', 'information' => 'Hello') + $plain,
+			);
+		}
+	} elseif (strpos($sql, 'FROM form_field_options') !== false) {
+		$rows = array(array('form_field_id' => 4, 'label' => 'Small', 'value' => 's'), array('form_field_id' => 5, 'label' => 'A record', 'value' => 'R1'));
 	} elseif (strpos($sql, 'WHERE tree_json LIKE') !== false) {
 		foreach (PgReadDoors::$holds as $id => $json) $rows[] = array('id' => $id, 'tree_json' => $json);
 	} elseif (strpos($sql, 'WHERE content_editable = 1') !== false) {
@@ -144,6 +164,16 @@ function pg_designer_preview_widgets($page, $widgets, $settings = array(), $as =
 function pg_designer_widget_ghosts($page, $widget, $limit = 10) { return array('page' => $page, 'drawn' => isset($widget['id']) ? $widget['id'] : 0); }
 function pg_preview_as_record_search($cfg, $page, $q, $user) { return array($cfg, $page); }
 function pg_rec_edit_open($user, $cfg, $page, $record) { return array($cfg, $page); }
+function pg_sw_form_widget_form_page_id($cfg) { return $cfg['custom_form_page_id']; }
+function _pg_cf_page_form_widgets($page) { return $page === 1 ? array(array('id' => 10)) : array(); }
+function pg_cf_field_drawn_hidden($page, $field) { return $field['name'] === 'tracker'; }
+function pg_sw_list_search_choices($names, $paid) { return $names; }
+function pg_form_payment_ready() { return false; }
+function pg_coll_ready() { return false; }
+function pg_form_page_sql($table) { return '1'; }
+function pg_folder_edit_access($folder, $user, $role) { return true; }
+function pg_sw_widget_pages($kind, $test = null) { return array(array('page_id' => 2, 'page_name' => 'page2', 'page_title' => '')); }
+function pg_recycle_bin_folder_ids() { return array(); }
 function pg_page_clicks_may_view($user) { return true; }
 function pg_page_clicks_ready() { return true; }
 function pg_page_clicks_designer_window($now) { throw new PgReadDoorsAnswer('read'); }
@@ -180,6 +210,14 @@ foreach ($people as $name => $user) {
 	$got['queries'] = PgReadDoors::$queries;
 	$got['list'] = array_map('intval', array_column($pick($ask('list', array(), 'pg_panel_shared_component'), 'items'), 'id'));
 	foreach ($pick($ask('usage_all', array(), 'pg_panel_shared_component'), 'usage') as $sid => $places) $got['usage'][$sid] = array_column($places, 'page_id');
+	$got['list_custom_forms'] = array_column($pick($ask('list_custom_forms', array(), 'pg_panel_shared_component'), 'forms'), 'page_id');
+	foreach (array('list_form_item_view_pages', 'list_calendar_event_pages') as $chooser) {
+		$got[$chooser] = array_column($pick($ask($chooser, array(), 'pg_panel_shared_component'), 'pages'), 'page_id');
+	}
+	foreach (array('list_calendars', 'list_product_groups') as $chooser) {
+		$got[$chooser] = $pick($ask($chooser, array(), 'pg_panel_shared_component'), 'status');
+	}
+	foreach (array(1, 6, 7, 97) as $form) $got['form_fields'][$form] = $ask('list_form_fields', array('page_id' => $form), 'pg_panel_shared_component');
 	$got['get'] = $pick($ask('get', array('id' => 10), 'pg_panel_shared_component'), 'status');
 
 	foreach (array(1, 2, 3, 98) as $page) {

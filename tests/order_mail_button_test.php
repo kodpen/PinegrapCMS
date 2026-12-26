@@ -148,7 +148,7 @@ function test_order_mail_button_is_wired()
 	$completion = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/order_completion.php');
 	$widgets = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/widgets.php');
 
-	pg_assert_contains('pg_order_mail_button_fitted($body, $order_id)', $completion, 'the receipt');
+	pg_assert_contains('pg_order_mail_button_fitted($body, $order_id, $one_answer', $completion, 'the receipt');
 	pg_assert_contains('pg_order_sign_in_first($order_id)', $widgets, 'the order view');
 	pg_assert_contains('pg_order_sign_in_return($asked, $send_to)', $widgets, 'the sign-in widget');
 }

@@ -2916,6 +2916,14 @@ function ws_flow_publish_check($viewer, $flow, $data = array())
         return ws_flow_refusal(lang('The database has to be updated first.'), 503);
     }
 
+    // Asked as the run will ask: without the inspections of the publisher's
+    // page (ws_audit_open()).
+    if (!ws_request_carried()) {
+        return ws_request_carry(function () use ($viewer, $flow, $data) {
+            return ws_flow_publish_check($viewer, $flow, $data);
+        });
+    }
+
     // A converted scheduled action's flow is published by any staff member,
     // as they saved the action; it keeps running as its owner.
     $converted = ws_flow_converted((int) $flow['id']) && (ws_flow_access($viewer, $flow) === 'edit');
@@ -2959,6 +2967,8 @@ function ws_flow_publish_check($viewer, $flow, $data = array())
 
         if (!empty(ws_flow_kinds()[$node['kind']]['step'])) {
             $step = ws_step_check($viewer, $node['kind'], $node['config'], ws_flow_starts_on_join($graph));
+            // One that waits for a person needs a channel to ask in.
+            $step = ws_step_person_check($step, $viewer, $graph, $node, false, (int) ($flow['channel_id'] ?? 0));
 
             if (!$step['ok']) {
                 $refuse($node, lang(array('string' => 'The box {var:1}: {var:2}', 'vars' => array(($names[(string) $node['id']] ?? ws_flow_box_name($node)), $step['error']))));
@@ -5025,6 +5035,7 @@ function ws_flow_js_strings()
         // A role-3 member's own flow (flow_member.php), in the save check's words.
         'fl_member_no_home'   => lang('Your own flows have no home channel: only you run them.'),
         'fl_change_ask_help'  => lang('In your own flows a change is not written at once: you are asked to approve it in this channel first.'),
+        'fl_change_form_help' => lang('Completing a submitted form writes to people, so it is not done at once: you are asked to approve it in this channel first.'),
         'fl_member_report_to' => lang('In your own flows a summary of counts goes to a channel, not to e-mail addresses.'),
         // The assistant box's Permissions tab (assist_areas.php,
         // assets/js/workspace_flow_assist_perm.js).
@@ -5039,6 +5050,7 @@ function ws_flow_js_strings()
         'fl_assist_level_read'   => lang('Reads'),
         'fl_assist_level_propose' => lang('Proposes'),
         'fl_assist_level_apply'  => lang('Applies'),
+        'fl_assist_level_makes'  => lang(array('string' => 'Makes (an assistant\'s area)', 'if_known' => true)) ?? lang('Makes'),
         'fl_assist_irreversible'        => lang('Changes that cannot be undone'),
         'fl_assist_irreversible_help'   => lang('deletion, price, order status, stock count'),
         'fl_assist_irreversible_pill'   => lang('tier 3'),
@@ -5091,7 +5103,7 @@ function ws_flow_js_strings()
         'fl_assist_on_close'     => lang('When the time ends'),
         'fl_assist_on_close_dismiss' => lang('Close'),
         'fl_assist_on_close_apply' => lang('Apply'),
-        'fl_assist_on_close_help' => lang('With "Apply", a proposal nobody refused is applied when the time ends, where its area reaches "Applies"; never a change that cannot be undone.'),
+        'fl_assist_on_close_help' => lang('With "Apply", a proposal nobody refused is applied when the time ends, where its area reaches "Applies"; never a change that cannot be undone, a product\'s "on sale" or an offer\'s status.'),
         'fl_assist_on_close_none' => lang('"Apply" is offered once an area on the Permissions tab reaches "Applies".'),
         'fl_assist_partial'      => lang('Partial approval'),
         'fl_assist_partial_go'   => lang('Go on with the approved'),
@@ -5122,6 +5134,11 @@ function ws_flow_js_strings()
         'fl_assist_day_fri'      => lang('Fri'),
         'fl_assist_day_sat'      => lang('Sat'),
         'fl_assist_day_sun'      => lang('Sun'),
+        'fl_assist_made_folder'  => lang('Save what it makes in'),
+        'fl_assist_made_folder_none' => lang('The report channel\'s folder'),
+        'fl_assist_made_folder_help' => lang('Only folders no visitor may open are listed.'),
+        'fl_assist_made_max'     => lang('Made things a run'),
+        'fl_assist_made_max_help' => lang('Pictures, designs, 3D drawings and documents count; a photo chosen from the free library does not.'),
         'fl_assist_report_group' => lang('Report'),
         'fl_assist_live'         => lang('Show progress live on the card'),
         'fl_assist_quiet'        => lang('No card when there is nothing to do'),

@@ -221,6 +221,18 @@ function erp_api_accounts_with_balance_sql($base)
     return "(a.balance <> 0 OR (a.balance_fc <> 0 AND a.currency NOT IN ('', '" . escape($base) . "')))";
 }
 
+/**
+ * Where a signed-in person opens the account's statement as a PDF.
+ *
+ * @param int $account_id
+ * @return string
+ */
+function erp_api_account_statement_url($account_id)
+{
+    return (defined('URL_SCHEME') ? URL_SCHEME . HOSTNAME_SETTING . PATH . SOFTWARE_DIRECTORY . '/' : '')
+        . 'get_erp_statement_pdf.php?id=' . (int) $account_id;
+}
+
 function erp_api_account_present($row)
 {
     return array(
@@ -259,6 +271,7 @@ function erp_api_account_present($row)
         'notes' => (string) $row['notes'],
         'created_at' => api_time($row['created_at']),
         'updated_at' => api_time($row['updated_at']),
+        'statement_url' => erp_api_account_statement_url($row['id']),
     );
 }
 
@@ -346,6 +359,7 @@ function erp_api_account_schema()
         'notes' => 'string',
         'created_at' => 'datetime?',
         'updated_at' => 'datetime?',
+        'statement_url' => 'string',
     );
 }
 
@@ -4066,7 +4080,9 @@ function erp_api_vat_report_present($report)
             'expense' => erp_api_vat_kind_present($kinds['expense'] ?? array()),
         ),
         'rates' => array_values(array_map('erp_api_vat_rate_present', $report['rates'])),
+        'tax_names' => erp_vat_names_api($report['names']),
         'withholding' => array_values(array_map('erp_api_vat_withholding_present', $report['withholding'])),
+        'on_behalf' => array_values(array_map('erp_api_vat_rate_present', $report['on_behalf'])),
         'months' => array_values(array_map('erp_api_vat_month_present', array_keys($report['months']), array_values($report['months']))),
         'cancelled' => (int) $report['cancelled'],
         'uninvoiced_orders' => array(
@@ -4117,6 +4133,12 @@ function erp_api_vat_report_schema()
             'documents' => 'integer',
             'at_import' => 'boolean',
         )),
+        'tax_names' => array(array(
+            'name' => 'string?',
+            'rate' => 'number?',
+            'net' => 'integer',
+            'tax_amount' => 'integer',
+        )),
         'withholding' => array(array(
             'kind' => 'string',
             'code' => 'string',
@@ -4125,6 +4147,15 @@ function erp_api_vat_report_schema()
             'tax_amount' => 'integer',
             'amount' => 'integer',
             'documents' => 'integer',
+        )),
+        'on_behalf' => array(array(
+            'kind' => 'string',
+            'tax' => 'string',
+            'rate' => 'number',
+            'net' => 'integer',
+            'tax_amount' => 'integer',
+            'documents' => 'integer',
+            'at_import' => 'boolean',
         )),
         'months' => array(array(
             'month' => 'string',

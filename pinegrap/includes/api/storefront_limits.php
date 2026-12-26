@@ -175,9 +175,30 @@ function api_storefront_sign_up_guard() {
 
 	if (waf_rate_hits(api_storefront_address_subject(), 'sfu', 3600) >= api_storefront_sign_ups_per_hour()) {
 
-		api_storefront_too_many(3600, lang(array('string' => 'Too many accounts were opened from this address. Please wait {var:1} minutes and try again.', 'vars' => api_storefront_minutes(3600))));
+		api_storefront_sign_up_refused();
 
 	}
+
+}
+
+// The website's limit of tries with one typed e-mail address, with the same
+// refusal. Asked while the site does not say whether an address has an
+// account (pg_email_confirmation_on()).
+function api_storefront_sign_up_address_guard($email) {
+
+	require_once(PG_FUNCTIONS_DIR . '/includes/fn/visitor_write_limit.php');
+
+	if (pg_visitor_typed_address_throttled($email)) {
+
+		api_storefront_sign_up_refused();
+
+	}
+
+}
+
+function api_storefront_sign_up_refused() {
+
+	api_storefront_too_many(3600, lang(array('string' => 'Too many accounts were opened from this address. Please wait {var:1} minutes and try again.', 'vars' => api_storefront_minutes(3600))));
 
 }
 

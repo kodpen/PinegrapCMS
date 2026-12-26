@@ -13,8 +13,11 @@ description: What GET /workspace/flow-runs/{id} gives per box beyond its status 
 
 ## And the titles an assistant box kept?
 - Architect (2026-12-26): a title kept in a step's result is read again with the reader's access where it is printed, else kind and number ("Page #4"), without the question or the check's reason; the job's own words (`summary`, `answer`) go only to a reader who opens every record. `ws_assist_steps_as_read()` (assist_names.php) does it for the run's answer (API and run view) and for "Try" on a chosen run.
-- It follows the values into the boxes that keep them whole: a For each box's `items`, an End box's `list`, a variable. A sentence a later box wrote with a title in it stays as it was written.
+- It follows the values into the boxes that keep them whole: a For each box's `items`, an End box's `list`, a variable. A sentence a later box wrote with a title in it stays as it was written, a text like any message.
 - What a box is handed inside the run is not read again: `ws_step_run_values()` gives the stored values, the right of the person the run is for.
+
+- The one-line result of the run lists is read the same way (`ws_flow_runs_results($viewer, …)` through `ws_assist_runs_as_read()`), a page of runs in as many queries as one.
+- Architect (2026-12-26): the run webhooks stay as stored: a manager sets one up, and its body is what running sites' receivers take in. The webhook reference says that the body carries the flow's own values.
 
 ## Who else reads them?
 - The canvas's panel actions answer with the same presenter (actions.php), so the run view has the fields. It draws `outputs`: `runValue()` in `workspace_flow.js` reads `steps[].outputs` for a thread's value (`workspace-flows-run-view.md`); `threads_in` is not drawn.

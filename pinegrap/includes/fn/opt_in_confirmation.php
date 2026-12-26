@@ -89,16 +89,17 @@ function pg_opt_in_confirmation_made($where)
         return false;
     }
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/person_marks.php');
     $made = array();
 
     foreach ($rows as $row) {
         $after = json_decode((string) $row['after_json'], true);
 
         if (is_array($after) && ((string) ($after['opt_in'] ?? '') === '1')
-            && ($row['person_token'] !== '') && ($row['person_token'] === pg_privacy_person_token($row['email_address']))) {
+            && ($row['person_token'] !== '') && in_array($row['person_token'], pg_person_marks($row['email_address']), true)) {
             $made[(int) $row['id']] = array(
                 'email'   => (string) $row['email_address'],
-                'token'   => (string) $row['person_token'],
+                'token'   => pg_privacy_person_token($row['email_address']),
                 'made_id' => (int) $row['made_id'],
                 'made_at' => (int) $row['made_at']);
         }
@@ -162,7 +163,7 @@ function pg_opt_in_confirmation_apply($after, $to)
         $others = db_items("SELECT id, opt_in, opt_in_unasked FROM contacts
             WHERE (" . pg_email_address_sql('email_address', $contact['email']) . ") AND (id <> '" . $contact_id . "')");
         $answers = db_items("SELECT created_at, contact_id, status, source FROM consent_log
-            WHERE ((person_token = '" . e($contact['token']) . "') OR (contact_id = '" . $contact_id . "')) AND (channel = 'email')");
+            WHERE ((" . pg_person_marks_sql($contact['email']) . ") OR (contact_id = '" . $contact_id . "')) AND (channel = 'email')");
 
         if (!is_array($others) || !is_array($answers)) {
             return false;

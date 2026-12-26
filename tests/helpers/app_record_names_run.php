@@ -147,6 +147,11 @@ function pg_row_own_name($name)
 	return $name;
 }
 
+function pg_page_is_draft($folder_id)
+{
+	return false;
+}
+
 function pg_schema_column_type($table, $column)
 {
 	return "enum('public','private','thread')";

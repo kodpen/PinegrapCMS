@@ -135,6 +135,16 @@ function ws_flow_marketplace_buyer_line()
  */
 function ws_flow_reservation_over_line($context)
 {
+    // A record an order made: its order cancelled or its ticket given back
+    // since the run began.
+    if (((string) ($context['event'] ?? '') === 'form.submitted') && ((int) ($context['event_payload']['order_item_id'] ?? 0) > 0)) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_made_state.php');
+        $form_id = (int) ($context['event_payload']['id'] ?? 0);
+
+        return in_array(pg_order_made_states(array($form_id))[$form_id]['state'] ?? '', array('order_cancelled', 'given_back'), true)
+            ? lang('The order was cancelled or its ticket given back, so nothing was sent.') : '';
+    }
+
     if ((string) ($context['event'] ?? '') !== 'calendar_event.reserved') {
         return '';
     }

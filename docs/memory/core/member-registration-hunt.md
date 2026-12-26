@@ -14,7 +14,7 @@ module: auth
 ## What read clean?
 - A refused sign-up comes back with what was typed, passwords left out, the marketing and KVKK boxes as they were, and `send_to` and `allow_guest` kept: the legacy screen through the redirect's query string, the widget through `return_to`.
 - Where the member lands: the legacy screen goes to the Registration Confirmation screen with `send_to`, its Continue link through `pg_safe_redirect_path()`; a widget goes to its next page, else back to its own page with the confirmation notice.
-- One account per address and per username, letter case aside (the `user` columns' collation) and spaces aside (the liveform trims every value); a username taken as someone's address is refused too.
+- One account per address and per username, letter case aside (the `user` columns' collation) and spaces aside (the liveform trims every value); a username that is an e-mail address is refused (`sign-up-by-link.md`).
 - Escaping of hidden fields, labels and the confirmation values; translated texts; `send_to` and `allow_guest` sent as a list count as not given.
 - `confirm_email_address.php` (the e-mail preferences address change): as `email-preferences-address-proof.md` describes it.
 

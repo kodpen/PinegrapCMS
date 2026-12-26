@@ -43,7 +43,7 @@ function list_view_export_values_settings_cells()
 		'includes/fn/arrival_date_list_edit.php' => array(array("'date', (string) \$row[\$field])", 'a stored day; words stay text')),
 		'includes/fn/comment_list_edit.php' => array(array("'datetime', (\$scheduled === '') ? null : (string) \$comment['publish_date_and_time'])", 'the scheduled moment')),
 		'includes/workspace/wtable_list.php' => array(array("'number', (int) \$rows)", 'the rows'), array("'date', pg_list_export_time(\$expires))", 'the day it expires')),
-		'duplicate_products.php' => array(array("'price' => array('money', (int) \$row['price'])", 'the price'), array("'out_of_stock_date' => array('datetime'", 'the moment it ran out')),
+		'includes/fn/duplicate_product_list.php' => array(array("'price' => array('money', (int) \$row['price'])", 'the price'), array("'out_of_stock_date' => array('datetime'", 'the moment it ran out')),
 		'database_engine.php' => array(array("'number', (int) \$catalog_row['rows'])", 'a table\'s rows')),
 		'view_application_programs.php' => array(array("'number', (int) \$program['entries'])", 'the entries')),
 		'cloudflare.php' => array(array("'number', (\$r['ttl'] == 1) ? false : (int) \$r['ttl'])", 'the TTL; Auto keeps its word')),
@@ -55,7 +55,6 @@ function list_view_export_values_settings_cells()
 		'pick_wave.php' => array(array("'number', (int) \$row['units'])", 'the units')),
 		'view_queue_places.php' => array(array("'number', (int) \$place['waiting'])", 'the people waiting')),
 		'view_markets.php' => array(array("'number', (int) \$markets_place)", 'the place')),
-		'view_orders_for_contact.php' => array(array("'datetime', pg_list_export_time(\$row['order_date']))", 'the order\'s moment')),
 	);
 }
 
@@ -70,11 +69,11 @@ function test_list_view_export_values_settings_lists()
 	}
 }
 
-// A contact's orders may be charged in another currency, and the screen
-// does not read it: the total stays the shown text.
+// A contact's orders may be charged in different currencies: the total stays
+// the shown text.
 function test_list_view_export_values_orders_for_contact_total_text()
 {
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/view_orders_for_contact.php');
+	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/contact_order_list.php');
 
 	pg_assert_false(strpos($source, "'money', (int) \$row['total']") !== false, 'no money value for a total of unknown currency');
 }

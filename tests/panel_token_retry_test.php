@@ -285,7 +285,7 @@ function test_panel_token_retry_barcode_windows()
 {
 	$js = panel_token_retry_source('assets/js/backend.src.js');
 
-	foreach (array('editBarcodeTemplate' => 'save_barcode_template', 'pgPrintProductBarcode' => 'get_product_barcodes') as $name => $action) {
+	foreach (array('pgLabelTemplateForm' => 'save_barcode_template', 'pgPrintProductBarcode' => 'get_product_barcodes') as $name => $action) {
 		$fn = panel_token_retry_function($js, $name);
 		pg_assert_contains("window.pgTokenFetch({ action: '" . $action . "'", $fn, $name . '() renews');
 		pg_assert_false(strpos($fn, 'fetch(opts') !== false || strpos($fn, 'token:') !== false, $name . '() sends no token of its own');

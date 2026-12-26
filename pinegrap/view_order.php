@@ -112,16 +112,17 @@ if (isset($_POST['parasut_action'])) {
         // covers - blocking here left ordinary consumer orders with no way to be
         // invoiced at all. Only the e-shipment path needs the number: the
         // order's custom field when the Paraşüt settings name one for it, the
-        // linked contact's tax_number otherwise. An order already shipped
+        // number the order goes by (pg_order_tax()) otherwise. An order already shipped
         // goes on to parasut_create_shipment(), which refuses a second
         // shipment document in its own words; one whose last try got no
         // answer (the unsure mark) may write the document, so it is asked.
         if (($parasut_action === 'e_irsaliye')
             && (((string) ($parasut_order['parasut_shipment_id'] ?? '') === '') || parasut_order_shipment_unsure($parasut_order['parasut_shipment_id']))) {
+            require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_tax_number.php');
             $parasut_identity_refusal = _parasut_shipment_identity_refusal(
                 defined('PARASUT_TC_IN_FIELD') ? PARASUT_TC_IN_FIELD : 'do not use',
                 $parasut_order,
-                (string) db_value("SELECT tax_number FROM contacts WHERE id = '" . e($parasut_contact_id) . "'")
+                pg_order_tax((int) $order_id, (int) $parasut_contact_id)['tax_number']
             );
             if ($parasut_identity_refusal !== '') {
                 $liveform->mark_error('_error', $parasut_identity_refusal);
@@ -440,6 +441,7 @@ if (!$_POST) {
     $custom_field_2 = $row['custom_field_2'] ?? '';
     $po_number = $row['po_number'] ?? '';
     $order_note = $row['notes'] ?? '';
+    $order_staff_note = $row['staff_note'] ?? '';
     $payment_method = $row['payment_method'];
     $ip_address = $row['ip_address'];
     $parasut_invoice_id  = $row['parasut_invoice_id']  ?? '';
@@ -962,6 +964,8 @@ if (!$_POST) {
     // in a field still saves, never marks the first card shipped (the
     // browser presses the form's first submit button).
     $ship_mark_shown = false;
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/units_left.php');
+    $units_left_marks = ($status === 'cancelled') ? array() : pg_units_left_marks($id);
     $ship_mark_address = ((string) $contact_id !== '')
         ? (string) db_value("SELECT email_address FROM contacts WHERE id = '" . e($contact_id) . "'")
         : '';
@@ -1315,6 +1319,12 @@ if (!$_POST) {
 
                 $output_shipping_tracking_numbers_field = $liveform->output_field(array('type'=>'text', 'id'=>$shipment_numbers_field, 'name'=>$shipment_numbers_name,'class'=>'form-control tagin min-height-tagin', 'data-pg-chips' => '' )) . pg_order_opened_field($shipment_numbers_name, implode(',', $shipment_numbers)) . pg_fields_script();
 
+                // A number typed by mistake recorded what its parcel carried
+                // (pg_units_left_record()); taking the number away leaves that.
+                if ((int) db_value("SELECT COUNT(*) FROM order_items WHERE (ship_to_id = '" . (int) $ship_to_id . "') AND (show_shipped_quantity = 1) AND (shipped_quantity < quantity)" . pg_order_item_active_sql()) > 0) {
+                    $output_shipping_tracking_numbers_field .= '<p class="form-text fg-secondary mb-0 mt-2 pg-print-none">' . h(lang('A tracking number you remove leaves the shipped quantity recorded with it. To clear that too, empty the Shipped box beside the product above.')) . '</p>';
+                }
+
                 // A label, not an aria-label: the chips box takes its name
                 // from the hidden input's <label>.
                 $output_tracking_numbers_caption = '<label class="form-label" for="' . h($shipment_numbers_field) . '">' . lang('Tracking Numbers') . '</label>';
@@ -1332,6 +1342,7 @@ if (!$_POST) {
                         '<div class="pg-shipment-mark pg-print-none mt-5">
                             <button type="submit" name="submit_mark_shipped" value="' . $ship_to_id . '" class="pg-button pg-button-quiet pg-button-sm" aria-describedby="pg_ship_mark_help_' . $ship_to_id . '"' . pg_order_ship_mark_ask_attribute($ship_mark['ask']) . '><i class="bi bi-truck" aria-hidden="true"></i>' . h(lang('Mark as shipped')) . '</button>
                             <p class="form-text fg-secondary mb-0 mt-2" id="pg_ship_mark_help_' . $ship_to_id . '">' . h(lang('Saves today as the ship date with the tracking numbers and stays on this order.')) . '</p>
+                            ' . (($ship_mark['waits'] > 0) ? '<p class="form-text fg-secondary mb-0" data-pg-ship-waits><i class="bi bi-hourglass-split me-1" aria-hidden="true"></i>' . h(pg_units_waiting_text($ship_mark['waits'])) . '</p>' : '') . '
                             ' . pg_order_ship_mark_mail_line(pg_order_shipped_mail_status(), pg_order_cancellation_mails_customer($head_order), $ship_mark_address) . '
                         </div>';
                 }
@@ -1784,6 +1795,8 @@ if (!$_POST) {
                 // line with no address goes into the card after the shipments.
                 // A cancelled order's put-back lowered stock_taken, so its
                 // "Taken from stock" note would read as oversold: none there.
+                $units_added_text = pg_units_left_added_text($units_left_marks[(int) $order_item_id] ?? null);
+
                 $output_line_row = pg_order_view_line(array(
                     'name_html' => $output_product_name . ($line_states[(int) $order_item_id] ?? ''),
                     'image_html' => $output_image,
@@ -1804,7 +1817,7 @@ if (!$_POST) {
                     'amount_html' => (int) $quantity . ' × ' . $order_amount($product_price),
                     'shipped_html' => pg_order_view_line_shipped($output_shipped_quantity_field, $quantity),
                     'total_html' => $order_amount($product_total),
-                    'parts_html' => $output_gift_cards . $output_forms . pg_order_proof_block($id, $order_item_id, pg_order_proof_line_name($order_item)),
+                    'parts_html' => (($units_added_text !== '') ? '<p class="form-text fg-secondary mb-2 pg-print-none" data-pg-units-added><i class="bi bi-truck me-1" aria-hidden="true"></i>' . h($units_added_text) . '</p>' : '') . $output_gift_cards . $output_forms . pg_order_proof_block($id, $order_item_id, pg_order_proof_line_name($order_item)),
                 ));
 
                 if ((int) $ship_tos[$key]['ship_to_id'] > 0) {
@@ -3095,6 +3108,8 @@ if (!$_POST) {
     // The buyer's note, the card the Pack screen shows a parcel's note in: it
     // stands above the shipments, to be read before anything is packed.
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_note.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_staff_note.php');
+    $output_staff_note_card = pg_order_staff_note_view($id, $order_staff_note);
     $output_note_text = pg_order_note_html($order_note);
     $output_note_card = ($output_note_text === '') ? '' :
         '<section class="pg-kind-card pg-tone-amber" id="order_note" aria-labelledby="order_note_title">
@@ -3298,7 +3313,7 @@ if (!$_POST) {
                              room), the ERP documents, then the later cards. -->
                         <div class="col-12 lg:col-8 2xl:col-9 order-1">
                             <div class="d-flex flex-column gap-7">
-                                ' . $output_note_card . '
+                                ' . $output_note_card . $output_staff_note_card . '
                                 ' . (($output_shipping_details !== '') ? '<div class="pg-order-shipments">' . $output_shipping_details . '</div>' : '') . '
                                 ' . $output_payment_card . '
                                 ' . pg_order_view_card_flush($output_erp_card) . '
@@ -3351,6 +3366,7 @@ if (!$_POST) {
         // delivery: asked again here, sent with the confirmation on a yes.
         $output_refund_question .
         pg_order_proof_dialogs($id) .
+        pg_order_staff_note_form($id) .
         (pg_shipment_labels_ready() ? pg_shipment_label_confirm_markup(pg_shipment_label_confirm_take($id), get_token_field(), pg_send_to_url('')) : '') .
         '<form method="post" action="shipment_label.php" id="shipment-label-form" class="d-none">
             ' . get_token_field() . '
@@ -3923,7 +3939,7 @@ if (!$_POST) {
         $ship_mark_tracking = pg_order_opened_tracking_request($_POST, $ship_to_id, pg_shipment_rows($ship_to_id));
 
         // A shipped quantity typed beside a line is what goes today; a line
-        // nobody touched goes in full.
+        // nobody touched goes in full, or as far as the shop holds it.
         $ship_mark_typed = pg_order_opened_shipped_request($_POST, $ship_mark['items']);
 
         if ($ship_mark_typed['error'] !== '') {
@@ -3953,7 +3969,8 @@ if (!$_POST) {
 
         // The saved values are drawn, not what was posted.
         $liveform->remove_form();
-        $liveform->add_notice(lang('The shipment has been marked shipped.'));
+        $ship_mark_waits = pg_units_waiting_text(pg_units_waiting($ship_mark_request['items']));
+        $liveform->add_notice(lang('The shipment has been marked shipped.') . (($ship_mark_waits !== '') ? ' ' . h($ship_mark_waits) : ''));
         go($back);
 
     // "Mark as delivered" on a shipment card: nothing more will be sent to
@@ -4101,7 +4118,8 @@ if (!$_POST) {
         // if the user is going to be sent to the view orders screen, then prepare notice
         if (basename((string) parse_url($target, PHP_URL_PATH)) === 'view_orders.php') {
             $liveform_view_orders = new liveform('view_orders');
-            $liveform_view_orders->add_notice(lang('The order has been saved.'));
+            $save_added = pg_units_left_saved_text($response['units_added']);
+            $liveform_view_orders->add_notice(lang('The order has been saved.') . (($save_added !== '') ? ' ' . h($save_added) : ''));
         }
         
         header('Location: ' . URL_SCHEME . HOSTNAME . $target);

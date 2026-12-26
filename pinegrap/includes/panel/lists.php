@@ -5,6 +5,8 @@
  * Panel actions - the rows of the big list screens, one page at a time.
  *
  *   audit_log_changes          the changed fields of one audit trail line
+ *   order_report_orders        the next orders of a group of the Order Report
+ *                              (includes/fn/order_report_rows.php)
  *   list_table_rows            a batch of rows of a list drawn by the list
  *                              table driver (includes/fn/list_table.php):
  *                              the pages, users, contacts, submitted
@@ -80,6 +82,41 @@ function pg_panel_audit_log_changes($request, $action)
     if ($html === null) {
         http_response_code(404);
         respond(array('status' => 'error', 'message' => lang('Not found')));
+    }
+
+    return array('status' => 'success', 'html' => $html);
+}
+
+function pg_panel_order_report_orders($request, $action)
+{
+    validate_user();
+    validate_token();
+
+    // The report's own gate (validate_ecommerce_report_access()), in JSON.
+    // It shows every order of the shop, so no order is refused by itself.
+    if (!USER_LOGGED_IN || ((USER_ROLE == 3) && !USER_MANAGE_ECOMMERCE_REPORTS)) {
+        http_response_code(403);
+        respond(array('status' => 'error', 'message' => lang('Access denied')));
+    }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/list_table.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_report_rows.php');
+
+    $ids = pg_list_table_ids($request['ids'] ?? null, pg_order_report_batch());
+
+    if ($ids === null) {
+        http_response_code(400);
+        respond(array('status' => 'error', 'message' => lang('Invalid action.')));
+    }
+
+    $view = pg_order_report_rows_view($request);
+    $orders = pg_order_report_read_orders($ids);
+    $html = '';
+
+    foreach ($ids as $id) {
+        if (isset($orders[(int) $id])) {
+            $html .= pg_order_report_order_row($orders[(int) $id], $view, pg_order_report_back($view['report']));
+        }
     }
 
     return array('status' => 'success', 'html' => $html);

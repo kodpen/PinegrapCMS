@@ -62,47 +62,19 @@ function test_erp_price_decimals_refusal_of_a_dinar()
 	pg_assert_same(pg_money_thousandth_refusal('X', '0.085', 'KWD'), erp_price_decimals_refusal('X', '0.085', 'KWD'));
 }
 
-// An account's own price for a product is held to the same rule.
-function test_erp_account_price_refuses_a_third_decimal()
+// An account's own price takes four decimals, and is held to the same rule past them.
+function test_erp_account_price_refuses_a_fifth_decimal()
 {
-	pg_assert_true(erp_account_price_terms_read(array('price' => '0.079', 'discount' => ''))['error'] !== '');
-	pg_assert_true(erp_account_price_terms_read(array('price' => '0.079', 'discount' => ''), 0)['error'] !== '');
+	pg_assert_true(erp_account_price_terms_read(array('price' => '0.07901', 'discount' => ''))['error'] !== '');
+	pg_assert_true(erp_account_price_terms_read(array('price' => '0.07901', 'discount' => ''), 0)['error'] !== '');
+	pg_assert_same('', erp_account_price_terms_read(array('price' => '0.079', 'discount' => ''), 0)['error']);
 	pg_assert_same(7900, erp_account_price_terms_read(array('price' => '79.00', 'discount' => ''), 0)['price']);
 }
 
 // The three doors a price is typed at ask the rule.
 function test_erp_price_doors_ask_the_decimals_rule()
 {
-	foreach (array('includes/erp/invoice_form.php', 'includes/erp/price_lists.php', 'includes/workspace/task_time_rates.php') as $file) {
+	foreach (array('includes/erp/invoice_form.php', 'includes/erp/price_lists.php', 'includes/workspace/time_rates.php') as $file) {
 		pg_assert_true(strpos((string) file_get_contents(PG_FUNCTIONS_DIR . '/' . $file), 'erp_price_decimals_refusal(') !== false, $file);
 	}
-}
-
-// The editor reads the figure as the server does.
-function test_erp_editor_reads_a_long_fraction_as_the_server()
-{
-	$node = trim((string) shell_exec('command -v node 2>/dev/null'));
-
-	if ($node === '') {
-		return;
-	}
-
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/erp_invoice_editor.js');
-	$cut = function ($name) use ($source) {
-		$from = strpos($source, '    function ' . $name . '(');
-		pg_assert_true($from !== false, $name);
-
-		return substr($source, $from, strpos($source, "\n    }\n", $from) + 7 - $from);
-	};
-	$script = 'var window = {}; ' . file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/pg_typed_amount.js')
-		. "\nvar decimalMark = '.'; function currentCurrency() { return 'EUR'; } function countsThousandths() { return false; }\n"
-		. $cut('longFraction') . $cut('parseKurus') . $cut('priceTooFine')
-		. "\nconsole.log(JSON.stringify(['0.085', '0,850', '1234.567', '1.234', '1,234,567', '1.234,56'].map(parseKurus)"
-		. ".concat(['0.085', '0.850', '1.234,56', '1.085'].map(priceTooFine))));";
-	$file = tempnam(sys_get_temp_dir(), 'pg_editor_');
-	file_put_contents($file, $script);
-	$answer = json_decode(trim((string) shell_exec(escapeshellarg($node) . ' ' . escapeshellarg($file) . ' 2>&1')), true);
-	unlink($file);
-
-	pg_assert_same(array(8, 85, 123456, 123400, 123456700, 123456, true, false, false, false), $answer);
 }

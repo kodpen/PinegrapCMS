@@ -20,7 +20,7 @@ description: Each order's cost rows and net profit (#10626): the three tables of
 
 ## How does the pass run?
 - `erp_order_profit_job.php` (`pg_cron_jobs()` `erp_order_profit_job`), hourly, light lane, added to `config.job_dispatch` by the step. Budget 60 s a tick (`pg_cron_time_left()`); work left: `pg_cron_due_again()` in a minute.
-- Order of work: orders whose missing cost came are marked stale (`erp-order-profit-cost-came-later.md`), stale rows, then billable orders (`erp_order_billable_sql()`) with no profit row, then a rolling recheck by `basis` (cursor in `config_text` `erp_order_profit_cursor`). An order no longer billable, or deleted, loses its rows.
+- Order of work: orders whose missing cost came are marked stale (`erp-order-profit-cost-came-later.md`), stale rows, then billable orders (`erp_order_billable_sql()`) with no profit row (read on from the last one), then a rolling recheck by `basis` (cursor in `config_text` `erp_order_profit_cursor`). An order no longer billable, or deleted, loses its rows.
 - Accounting off: the job reads and writes nothing.
 
 ## What does it never write?

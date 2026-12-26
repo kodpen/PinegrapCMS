@@ -2894,6 +2894,7 @@
         }
 
         node.classList.add('ws-tr');
+        keyboardFit(node);
         head(ctx);
         ctx.topBox = body.appendChild(top(ctx));
 
@@ -3273,8 +3274,8 @@
         });
     }
 
-    // On a phone New task is a sheet on the keyboard: the drawer's bottom
-    // follows the visual viewport's (--ws-tr-kb).
+    // On a phone New task, and a value's picker in any task, is a sheet on
+    // the keyboard: its bottom follows the visual viewport's (--ws-tr-kb).
     function keyboardFit(node) {
         var view = window.visualViewport;
 
@@ -3283,7 +3284,7 @@
         }
 
         node.wsTrKeyboard = function () {
-            var gap = node.classList.contains('ws-tr-new') ? Math.max(0, window.innerHeight - view.height - view.offsetTop) : 0;
+            var gap = Math.max(0, window.innerHeight - view.height - view.offsetTop);
 
             node.style.setProperty('--ws-tr-kb', Math.round(gap) + 'px');
         };

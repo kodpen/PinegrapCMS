@@ -47,7 +47,7 @@ function test_contact_screens_description_not_capped()
 
 function test_contact_screens_order_totals_formatted()
 {
-	$source = contact_screens_source('view_orders_for_contact.php');
+	$source = contact_screens_source('includes/fn/contact_order_list.php');
 	pg_assert_true(strpos($source, '%01.2lf') === false, 'orders for contact: no bare sprintf total');
 	pg_assert_true(strpos($source, "pg_order_list_amount_html(\$status, \$row['total'], null, \$row)") !== false, 'orders for contact: total in the order\'s currency, site separators');
 }

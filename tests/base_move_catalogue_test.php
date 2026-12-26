@@ -168,6 +168,70 @@ function test_base_move_copy_writes()
 	pg_assert_same(array(array(), array(), 1), array($gone['writes'], $gone['counts'], $gone['taken']), 'a row deleted since');
 }
 
+// An account's price finer than a hundredth keeps its two columns together:
+// 0.085 is 9 hundredths and 85,000 millionths, and moves as 0.085.
+function test_base_move_catalogue_fine_account_price()
+{
+	$pair = function ($price, $fine, $copy_price, $copy_fine, array $more = array()) {
+		return base_move_catalogue_test_values('erp_account_prices', array('price' => $price, 'price_fine' => $fine), array('price' => $copy_price, 'price_fine' => $copy_fine), $more);
+	};
+
+	$moved = $pair('9', '85000', '9', '85000');
+	pg_assert_same(array('price' => 9, 'price_fine' => 85000), $moved['was']);
+	pg_assert_same(array('price' => 7, 'price_fine' => 68000), $moved['set'], '0.085 x 0.8 is 0.068');
+
+	pg_assert_same(array('price' => 0, 'price_fine' => 3200), $pair('0', '4000', '0', '4000')['set'], '0.004 is a price, though its hundredths are 0');
+	pg_assert_same(array('price' => 1, 'price_fine' => 6800), $pair('1', '8500', '1', '8500')['set']);
+	pg_assert_same(array('price' => 4, 'price_fine' => 0), $pair('5', '50000', '5', '50000')['set'], 'whole hundredths keep no fine price');
+	pg_assert_same(array('price' => 400, 'price_fine' => 0), $pair('500', '0', '500', '0')['set'], 'and move as they did');
+	pg_assert_same(array('price' => 0, 'price_fine' => 100), $pair('0', '200', '0', '200', array('rate' => '0.02417000'))['set'], 'never free, and no more than four decimals');
+	pg_assert_same(array('price' => 10, 'price_fine' => 0), $pair('9', '85000', '9', '85000', array('rate' => '1.17647059'))['set'], 'a price that comes out in hundredths');
+	pg_assert_same(array('price' => 8, 'price_fine' => 0), $pair('10', '85000', '10', '85000')['set'], 'a fine price out of date is not read');
+
+	// Whole units in a currency without decimals.
+	pg_assert_same(array('price' => 1300, 'price_fine' => 0), $pair('9', '85000', '9', '85000', array('new' => 'JPY', 'rate' => '150.00000000'))['set']);
+	pg_assert_same(array('price' => 100, 'price_fine' => 0), $pair('0', '4000', '0', '4000', array('new' => 'JPY', 'rate' => '110.00000000'))['set']);
+
+	// A price saved since is of the new base, whichever column tells it.
+	foreach (array($pair('9', '86000', '9', '85000'), $pair('12', '0', '9', '85000')) as $saved) {
+		pg_assert_same(array(), $saved['set']);
+		pg_assert_same(true, $saved['kept']);
+	}
+
+	pg_assert_same(array(), $pair('0', '0', '0', '0')['set']);
+	pg_assert_same(array(), $pair('9', '85000', '9', '85000', array('rate' => '1.00000000'))['set'], 'a price that stays writes nothing');
+}
+
+// Both columns stand in the write and in its search for rows it missed, so a
+// price saved between them never ends as half of each.
+function test_base_move_catalogue_fine_account_price_write()
+{
+	$about = pg_base_move_catalogue_tables()['erp_account_prices'];
+	$about['amounts'] = array('price', 'price_fine');
+	$values = function ($table, $row, $copy) {
+		return base_move_catalogue_test_values($table, $row, $copy);
+	};
+
+	$built = pg_base_move_copy_writes('erp_account_prices', $about, array(array(9, '500', '0', 1), array(8, '9', '85000', 1)),
+		array('9|1' => array('price' => '500', 'price_fine' => '0'), '8|1' => array('price' => '9', 'price_fine' => '85000')), $values, 5000);
+
+	pg_assert_same(array('price' => 500, 'price_fine' => 0), $built['writes'][0]['was']);
+	pg_assert_same(array('price' => 7, 'price_fine' => 68000), $built['writes'][1]['set']);
+
+	// A copy taken before the site had the column has one amount less a row.
+	$before = pg_base_move_copy_writes('erp_account_prices', $about, array(array(9, '500', 1)), array('9|1' => array('price' => '500', 'price_fine' => '0')), $values, 5000);
+	pg_assert_same(array('price' => 400, 'price_fine' => 0), $before['writes'][0]['set']);
+}
+
+function test_base_move_catalogue_fine_account_price_too_large()
+{
+	$move = base_move_catalogue_test_move(array('rate' => '41.37500000'));
+
+	pg_assert_same(true, pg_base_move_catalogue_fits('erp_account_prices', array('price' => '9', 'price_fine' => '85000'), $move));
+	pg_assert_same(true, pg_base_move_catalogue_fits('erp_account_prices', array('price' => '214748365', 'price_fine' => '2147483645000000'), $move), 'the highest a person can type');
+	pg_assert_same(false, pg_base_move_catalogue_fits('erp_account_prices', array('price' => '899999999999999', 'price_fine' => '8999999999999985000'), $move));
+}
+
 // What the columns could not keep refuses the move when it is opened.
 function test_base_move_catalogue_too_large()
 {

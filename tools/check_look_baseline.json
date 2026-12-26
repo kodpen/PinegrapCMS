@@ -620,6 +620,10 @@
         "button": 4,
         "tabs": 0
     },
+    "includes/fn/menu_to_ship.php": {
+        "button": 1,
+        "tabs": 0
+    },
     "includes/fn/merchant_center_push.php": {
         "button": 1,
         "tabs": 0
@@ -641,7 +645,7 @@
         "tabs": 0
     },
     "includes/fn/output.php": {
-        "button": 154,
+        "button": 153,
         "tabs": 0
     },
     "includes/fn/page_bulk.php": {

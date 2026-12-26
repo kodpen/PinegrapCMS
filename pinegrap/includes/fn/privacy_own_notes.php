@@ -189,6 +189,8 @@ function _pg_privacy_own_note_files_delete(array $folder_ids)
     pg_cloudflare_note_files(array_column($gone, 'id'));
     pg_record_files_delete($gone);
 
+    pg_picture_load();
+
     foreach ($gone as $file) {
         pg_file_versions_delete_file($file['id']);
         pg_recycle_forget('file', $file['id']);

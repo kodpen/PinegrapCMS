@@ -477,7 +477,7 @@ function get_sitemap_info(&$records = null) {
                         $sql_join
                         WHERE
                             (forms.page_id = '$custom_form_page_id')
-                            " . pg_form_list_view_complete_sql(false) . "
+                            " . pg_form_list_view_complete_sql(false) . pg_form_list_view_attendees_sql($custom_form_page_id) . "
                             $sql_where
                         ORDER BY forms.last_modified_timestamp DESC");
                     

@@ -255,7 +255,7 @@ function pg_catalog_group_tree_level($rows, $listing_path_base, $active_group_id
  * @param float|null $pmin  pg_catalog_price_filter_amount()
  * @param float|null $pmax  the same
  * @param bool|null  $stock "In stock only" as the visitor set it, null when it was not touched
- * @param array      $attrs attribute id => option id
+ * @param array      $attrs attribute id => option id, or a range ("10..25", catalog_list_range.php)
  * @param string     $sort  the sort key, or ''
  * @return string           unescaped, without '?'; '' for no filter
  */
@@ -267,7 +267,7 @@ function pg_catalog_group_filter_query($pmin, $pmax, $stock, $attrs, $sort)
         if ($amount !== null) $params[$name] = number_format($amount, (round($amount) == $amount) ? 0 : 2, '.', '');
     }
     if ($stock !== null) $params['stock'] = $stock ? '1' : '0';
-    foreach ($attrs as $attribute_id => $option_id) $params['pg_attr_' . (int)$attribute_id] = (int)$option_id;
+    foreach ($attrs as $attribute_id => $chosen) $params['pg_attr_' . (int)$attribute_id] = $chosen;
     if ((string)$sort !== '') $params['sort'] = (string)$sort;
     return http_build_query($params, '', '&');
 }
@@ -317,11 +317,41 @@ function pg_catalog_filter_options_unnamed($active, $available)
 }
 
 /**
- * The catalog listing's price filter form: hidden inputs keep the other
- * parameters, two amounts and Apply. The boxes are text boxes: a number box
- * drops the decimal mark the browser's language does not use ("12,50" arrives
- * as 1250) and holds back an amount between two steps. Pure; the designer
- * canvas draws its twin (_sdCatalogPriceFilterHtml()).
+ * A filter by a range: hidden inputs keep the other parameters, two amounts
+ * and Apply. The boxes are text boxes: a number box drops the decimal mark the
+ * browser's language does not use ("12,50" arrives as 1250) and holds back an
+ * amount between two steps. Pure; the designer canvas draws its twin
+ * (_sdCatalogRangeFormHtml()).
+ *
+ * @param string $class      the form's own classes
+ * @param string $attributes more attributes, as HTML
+ * @param string $hidden     the hidden inputs (_pg_sw_hidden_query_inputs())
+ * @param string $before     HTML before the boxes
+ * @param array  $boxes      two of name, value, placeholder, accessible name
+ * @param string $after      HTML between the boxes and Apply
+ * @param string $end        HTML after Apply
+ * @return string
+ */
+function pg_catalog_range_form_html($class, $attributes, $hidden, $before, $boxes, $after = '', $end = '')
+{
+    $inputs = array();
+    foreach ($boxes as $box) {
+        $inputs[] = '<input type="text" inputmode="decimal" autocomplete="off" class="form-control form-control-sm" name="' . h($box[0]) . '" value="' . h($box[1]) . '" placeholder="' . h($box[2]) . '" aria-label="' . h($box[3]) . '" style="max-width:100px">';
+    }
+    return
+            '<form method="get" class="' . $class . ' d-flex align-items-center gap-2 flex-wrap"' . $attributes . '>' .
+                $hidden .
+                $before .
+                implode('<span class="text-muted" aria-hidden="true">–</span>', $inputs) .
+                $after .
+                '<button type="submit" class="btn btn-sm btn-outline-secondary">' . h(lang('Apply')) . '</button>' .
+                $end .
+            '</form>';
+}
+
+/**
+ * The catalog listing's price filter form. Pure; the designer canvas draws
+ * its twin (_sdCatalogPriceFilterHtml()).
  *
  * @param string $hidden  the hidden inputs (_pg_sw_hidden_query_inputs())
  * @param string $cur_min the minimum asked (pg_catalog_price_filter_text()), or ''
@@ -330,15 +360,11 @@ function pg_catalog_filter_options_unnamed($active, $available)
  */
 function pg_catalog_price_filter_html($hidden, $cur_min, $cur_max)
 {
-    return
-            '<form method="get" class="pg-sw-price-filter mb-3 d-flex align-items-center gap-2 flex-wrap">' .
-                $hidden .
-                '<span class="form-label mb-0 small text-muted">' . h(lang('Price')) . ':</span>' .
-                '<input type="text" inputmode="decimal" autocomplete="off" class="form-control form-control-sm" name="pmin" value="' . h($cur_min) . '" placeholder="' . h(lang('Min')) . '" aria-label="' . h(lang('Minimum price')) . '" style="max-width:100px">' .
-                '<span class="text-muted" aria-hidden="true">–</span>' .
-                '<input type="text" inputmode="decimal" autocomplete="off" class="form-control form-control-sm" name="pmax" value="' . h($cur_max) . '" placeholder="' . h(lang('Max')) . '" aria-label="' . h(lang('Maximum price')) . '" style="max-width:100px">' .
-                '<button type="submit" class="btn btn-sm btn-outline-secondary">' . h(lang('Apply')) . '</button>' .
-            '</form>';
+    return pg_catalog_range_form_html('pg-sw-price-filter mb-3', '', $hidden,
+        '<span class="form-label mb-0 small text-muted">' . h(lang('Price')) . ':</span>', array(
+            array('pmin', $cur_min, lang('Min'), lang('Minimum price')),
+            array('pmax', $cur_max, lang('Max'), lang('Maximum price')),
+        ));
 }
 
 /**
@@ -375,7 +401,7 @@ function pg_catalog_stock_filter_html($widget_id, $active, $link_query)
  * @param string   $attr_filter_style 'buttons' or 'checkboxes'
  * @param callable $query function ($param, $value): the query string (unescaped)
  * @param int      $widget_id for the boxes' ids
- * @param array    $looks attr id => kind, options, for those drawn by their kind (catalog_list_choice.php)
+ * @param array    $looks attr id => kind and more, for those drawn by their kind (catalog_list_choice.php, catalog_list_range.php)
  * @return string
  */
 function pg_catalog_attribute_filters_html($available_attrs, $active_attr_filters, $attr_filter_style, $query, $widget_id, $looks = array())
@@ -386,7 +412,9 @@ function pg_catalog_attribute_filters_html($available_attrs, $active_attr_filter
         $_afact = isset($active_attr_filters[$_afaid]) ? (int)$active_attr_filters[$_afaid] : 0;
         $_afout .= '<div class="pg-sw-attr-group mb-2">';
         if (isset($looks[$_afaid])) {
-            $_afout .= pg_catalog_choice_filter_html($_afaid, $_afdef, $_afact, $looks[$_afaid], $query) . '</div>';
+            $_afout .= (in_array($looks[$_afaid]['kind'], array(PG_ATTRIBUTE_KIND_NUMBER, PG_ATTRIBUTE_KIND_YESNO), true)
+                ? pg_catalog_range_filter_html($_afaid, $_afdef, $looks[$_afaid], $widget_id)
+                : pg_catalog_choice_filter_html($_afaid, $_afdef, $_afact, $looks[$_afaid], $query)) . '</div>';
             continue;
         }
         $_afout .= '<div class="small fw-semibold mb-1">' . h($_afdef['attr_label']) . '</div>';
@@ -2314,10 +2342,13 @@ function _render_system_widget_catalog_listing($product_group_id, $tree_json, $w
     // Uses pg_attr_ prefix to avoid collision with page/form/generic params.
     // Only one option per attribute is supported; multiple attributes can be
     // combined (AND semantics — product must satisfy all selected attributes).
-    $active_attr_filters = array();  // [attribute_id(int) => option_id(int)]
+    // A number attribute is asked for by a range, a yes or no one by a tick
+    // (catalog_list_range.php): $_pg_ranges names those, none in most shops.
+    $active_attr_filters = array();  // [attribute_id(int) => option_id(int), or "10..25" for a range]
+    $_pg_ranges = array();
     if ($attr_filter_enabled) {
         foreach ((array)$_GET as $_pgak => $_pgav) {
-            if (strncmp($_pgak, 'pg_attr_', 8) === 0) {
+            if ((strncmp($_pgak, 'pg_attr_', 8) === 0) && is_scalar($_pgav) && (strpos((string)$_pgav, '..') === false)) {
                 $_pgaid = (int)substr($_pgak, 8);
                 $_pgaov = (int)$_pgav;
                 if ($_pgaid > 0 && $_pgaov > 0) {
@@ -2328,6 +2359,9 @@ function _render_system_widget_catalog_listing($product_group_id, $tree_json, $w
         // A way to look at the product narrows no list, also where an old
         // address asks for it.
         $active_attr_filters = pg_product_attribute_without_views($active_attr_filters);
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/catalog_list_range.php');
+        $_pg_ranges = pg_catalog_range_kinds();
+        $active_attr_filters = pg_catalog_range_filters($active_attr_filters, $_GET, $_pg_ranges);
     }
 
     // Decode + split the widget tree into static + loop-template halves.
@@ -2531,6 +2565,10 @@ function _render_system_widget_catalog_listing($product_group_id, $tree_json, $w
     // a product must satisfy every selected attribute to appear in results.
     if ($active_attr_filters) {
         foreach ($active_attr_filters as $_af_aid => $_af_oid) {
+            if (isset($_pg_ranges[$_af_aid])) {
+                $extra_conditions .= pg_catalog_range_sql($_af_aid, $_pg_ranges[$_af_aid], $_af_oid);
+                continue;
+            }
             $extra_conditions .= " AND EXISTS (
                 SELECT 1 FROM products_attributes_xref _pax
                 WHERE _pax.product_id   = products.id
@@ -2625,6 +2663,15 @@ function _render_system_widget_catalog_listing($product_group_id, $tree_json, $w
     // The choices drawn by their attribute's kind; null in a shop without one.
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/catalog_list_choice.php');
     $_pg_choice = pg_catalog_choice_open($detail_url_prefix, $base_path, $active_attr_filters);
+
+    // The views of the shop's products (a lamp lit and unlit); null in a shop
+    // without one, and in an e-mail, where nothing could switch them.
+    $_pg_view = null;
+    $_pg_scope = pg_sw_finish_scope();
+    if (empty($_pg_scope['email']) && pg_product_attribute_role_ids(PG_ATTRIBUTE_ROLE_VIEW)) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_view_shop.php');
+        $_pg_view = pg_product_view_list_open($base_path);
+    }
 
     // Resolve the active group's name once (used for __category_name when
     // a group filter is in effect — including drill-down's URL-driven group).
@@ -3140,6 +3187,7 @@ function _render_system_widget_catalog_listing($product_group_id, $tree_json, $w
         // across multiple instances of the same widget on the same page.
         $rendered = pg_sw_uniquify_row_ids($rendered, $widget_id, $pid);
         if ($_pg_choice) $rendered = pg_catalog_choice_card($_pg_choice, $rendered, 'product', $pid, $image_url);
+        if ($_pg_view) $rendered = pg_product_view_card($_pg_view, $rendered, 'product', $pid, $image_url);
 
         // Strip Sepete Ekle button + form wrap when the row should NOT
         // accept add-to-cart actions. Two cases:
@@ -3321,6 +3369,11 @@ function _render_system_widget_catalog_listing($product_group_id, $tree_json, $w
     $available_attrs        = array();  // [attr_id => ['attr_label'=>'', 'options'=>[...]]]
     $active_attr_chips_html = '';
     if ($attr_filter_enabled) {
+        // A product closed to the visitor says nothing here, as it is not in
+        // the list. A range has one row of its own (pg_catalog_range_facts()).
+        $_af_open  = ($active_group_id > 0) ? $_pg_open_products : '';
+        $_af_where = (($_af_open === '') ? '' : ' AND ' . str_replace('products.id', '_p.id', $_af_open))
+                   . ($_pg_ranges ? ' AND _pax.attribute_id NOT IN (' . implode(',', array_keys($_pg_ranges)) . ')' : '');
         // Filter scope: products of the active group AND of every enabled
         // descendant group. A top-level catalog usually holds no products of
         // its own; they live in sub-groups, and filtering on the direct xref
@@ -3350,7 +3403,7 @@ function _render_system_widget_catalog_listing($product_group_id, $tree_json, $w
                  INNER JOIN products_attributes_xref _pax ON _pax.product_id   = _p.id
                  INNER JOIN product_attributes       pa   ON pa.id              = _pax.attribute_id
                  INNER JOIN product_attribute_options pao ON pao.id             = _pax.option_id
-                 WHERE _p.enabled = 1
+                 WHERE _p.enabled = 1$_af_where
                  ORDER BY pa.id ASC, pao.sort_order ASC, pao.id ASC"
             );
         } else {
@@ -3367,7 +3420,7 @@ function _render_system_widget_catalog_listing($product_group_id, $tree_json, $w
                  INNER JOIN products_attributes_xref _pax ON _pax.product_id   = _p.id
                  INNER JOIN product_attributes       pa   ON pa.id              = _pax.attribute_id
                  INNER JOIN product_attribute_options pao ON pao.id             = _pax.option_id
-                 WHERE _p.enabled = 1
+                 WHERE _p.enabled = 1$_af_where
                  ORDER BY pa.id ASC, pao.sort_order ASC, pao.id ASC"
             );
         }
@@ -3387,11 +3440,19 @@ function _render_system_widget_catalog_listing($product_group_id, $tree_json, $w
 
         $available_attrs = pg_product_attribute_without_views($available_attrs);
 
+        if ($_pg_ranges) {
+            $available_attrs = pg_catalog_range_facts($_pg_ranges, ($active_group_id > 0) ? $_af_scope_list : '', $_af_open) + $available_attrs;
+            ksort($available_attrs);
+        }
+
         if ($available_attrs) {
             $attribute_filters_html = pg_catalog_attribute_filters_html($available_attrs, $active_attr_filters, $attr_filter_style,
                 function ($param, $value) use ($page_param) {
                     return _pg_sw_build_query($param, $value, $page_param, '');
-                }, $widget_id, $_pg_choice ? pg_catalog_choice_filter_looks($available_attrs) : array());
+                }, $widget_id, ($_pg_choice ? pg_catalog_choice_filter_looks($available_attrs) : array())
+                    + ($_pg_ranges ? pg_catalog_range_looks($available_attrs, $active_attr_filters, $_pg_ranges, function ($param) use ($page_param) {
+                        return _pg_sw_hidden_query_inputs(array($param, (string)$page_param));
+                    }) : array()));
         }
     }
 
@@ -3733,6 +3794,7 @@ function _render_system_widget_catalog_listing($product_group_id, $tree_json, $w
                 // the id it matches on.
                 $g_rendered = pg_sw_uniquify_row_ids($g_rendered, $widget_id, (int)$cg['id']);
                 if ($_pg_choice && $cg['display_type'] === 'select') $g_rendered = pg_catalog_choice_card($_pg_choice, $g_rendered, 'group', $cg['id'], $cg_image_url);
+                if ($_pg_view && $cg['display_type'] === 'select') $g_rendered = pg_product_view_card($_pg_view, $g_rendered, 'group', $cg['id'], $cg_image_url);
 
                 if (pg_sw_can_edit_products()) {
                     $g_rendered = pg_sw_add_edit_chip($g_rendered, pg_sw_backend_edit_url('edit_product_group.php', (int)$cg['id']), lang('Edit the product group'), 'ecommerce');
@@ -3797,14 +3859,15 @@ function _render_system_widget_catalog_listing($product_group_id, $tree_json, $w
         // A filter brought into a group with no such product keeps its name,
         // so its chip says what to take off.
         $_pg_chip_attrs = $available_attrs;
-        $_pg_unnamed = pg_catalog_filter_options_unnamed($active_attr_filters, $available_attrs);
+        $_pg_unnamed = pg_catalog_filter_options_unnamed(array_diff_key($active_attr_filters, $_pg_ranges), $available_attrs);
+        if ($_pg_unnamed) require_once(PG_FUNCTIONS_DIR . '/includes/fn/catalog_reach.php');
         $_pg_named = $_pg_unnamed ? db_items(
             "SELECT pa.id AS attr_id, pa.name AS attr_name, pa.label AS attr_label, pao.id AS option_id, pao.label AS option_label
              FROM product_attribute_options pao
              INNER JOIN product_attributes pa ON pa.id = pao.product_attribute_id
              WHERE pao.id IN (" . implode(',', array_map('intval', $_pg_unnamed)) . ")
                AND EXISTS (SELECT 1 FROM products_attributes_xref _pax
-                           INNER JOIN products _p ON _p.id = _pax.product_id AND _p.enabled = 1
+                           INNER JOIN products _p ON _p.id = _pax.product_id AND _p.enabled = 1" . pg_catalog_open_holders_sql('option_id', $_pg_unnamed, '_p') . "
                            WHERE _pax.option_id = pao.id)"
         ) : array();
         foreach (is_array($_pg_named) ? $_pg_named : array() as $_nr) {
@@ -3814,6 +3877,12 @@ function _render_system_widget_catalog_listing($product_group_id, $tree_json, $w
                 'attr_label' => pg_product_attribute_title($_nr['attr_label'], $_nr['attr_name']),
                 'options'    => array(array('option_id' => (int)$_nr['option_id'], 'option_label' => (string)$_nr['option_label'])),
             );
+        }
+        if ($_pg_ranged = array_intersect_key($active_attr_filters, $_pg_ranges)) {
+            $_pg_chip_attrs += pg_catalog_range_names(array_keys(array_diff_key($_pg_ranged, $_pg_chip_attrs)));
+            foreach ($_pg_ranged as $_aid => $_value) {
+                $_pg_chip_attrs[$_aid]['chip'] = pg_catalog_range_chip($_aid, $_pg_ranges[$_aid], $_value, (string)($_pg_chip_attrs[$_aid]['attr_label'] ?? ''));
+            }
         }
         $_attr_chip_rows = pg_sw_list_active_filter_rows($active_attr_filters, $_pg_chip_attrs, function ($aid) use ($page_param) {
             return '?' . _pg_sw_build_query('pg_attr_' . $aid, '', $page_param, '');
@@ -4078,9 +4147,19 @@ function _render_system_widget_catalog_listing($product_group_id, $tree_json, $w
     // No auto-prepended messages placeholder — designer drops a Messages
     // content node inside the widget tree to control where alerts render.
     $_pg_assets = _pg_widget_layout_css_once();  // price-block + discount-hide + variant-states CSS
+    if ($_pg_ranges) $_pg_assets .= pg_catalog_range_assets($body . $static_html);
     if ($_pg_choice) {
         $body = pg_catalog_choice_draw($_pg_choice, $body);
         $_pg_assets .= pg_catalog_choice_assets($body . $static_html);
+    }
+    if ($_pg_view) {
+        $_pg_drawn = pg_product_view_list_draw($_pg_view, $body, ($toolbar_html === '') ? '' : '<div class="pg-sw-toolbar d-flex flex-wrap align-items-center gap-2 mb-3">', $_pg_choice ? ($_pg_choice['picks'] ?? array()) : array());
+        $body = $_pg_drawn['body'];
+        if ($_pg_drawn['used']) $_pg_assets .= pg_product_view_assets();
+        if ($_pg_drawn['attributes'] !== '') {
+            $body = pg_product_view_root(($static_html === '') ? $body : str_replace('<!--pg-loop-slot-->', $body, $static_html), $_pg_drawn['attributes']);
+            $static_html = '';
+        }
     }
     // A currency picker's form, after the widget (pg_sw_currency_picker()).
     $_pg_currency_form = $_pg_currencies ? pg_sw_currency_form_html($widget_id, $_pg_currencies, get_request_uri()) : '';
@@ -7468,7 +7547,7 @@ function _render_system_widget_catalog_item_view($product_group_id, $tree_json, 
                         $vattrs[$_aid] = array('label' => $_albl, 'options' => array());
                     }
                     if (!isset($vattrs[$_aid]['options'][$_oid])) {
-                        $vattrs[$_aid]['options'][$_oid] = (string)$_vr['option_label'];
+                        $vattrs[$_aid]['options'][$_oid] = pg_product_attribute_value_text($_aid, (string)$_vr['option_label']);
                         $_civ_option_sort[$_oid] = (int)$_vr['option_sort'];
                     }
                 }
@@ -8433,6 +8512,15 @@ function _render_system_widget_catalog_item_view($product_group_id, $tree_json, 
         $_civ_v_v   = '23';  // bump on pg_civ_variants.js source changes
         $_civ_variant_script = pg_civ_variants_script($variant_data)
             . '<script src="' . h($_civ_v_base) . 'pg_civ_variants.js?v=' . $_civ_v_v . '" defer></script>';
+    }
+
+    // The controls a shopper sees the product by another view with, over its
+    // pictures. In an e-mail nothing could switch them.
+    $_civ_scope = pg_sw_finish_scope();
+    if (empty($_civ_scope['email']) && pg_product_attribute_role_ids(PG_ATTRIBUTE_ROLE_VIEW)) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_view_shop.php');
+        $_civ_html = pg_product_view_page($_civ_html, $_civ_variants_scripted ? array_keys($vproducts) : array($p ? (int)$p['id'] : 0),
+            $p ? (int)$p['id'] : 0, $base_path, PG_PRODUCT_VIEW_BOUND);
     }
 
     // Both states of a switched flag kept: the one that is off carries
