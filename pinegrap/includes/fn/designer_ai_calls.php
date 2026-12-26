@@ -164,6 +164,26 @@ function pg_design_ai_proposal_open($user, $row)
 }
 
 /**
+ * Whether a proposal is its asker's alone, by its id too: its request knows
+ * what the person's own plans say (ai_own_plans.php), so its summary, its
+ * steps and its changes may hold their words.
+ *
+ * @param int   $user_id who reads
+ * @param array $row     design_proposals
+ * @return bool
+ */
+function pg_design_ai_plans_kept($user_id, $row)
+{
+    if (((int) $row['request_id'] <= 0) || ((int) $row['requested_by'] === (int) $user_id)) {
+        return false;
+    }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_own_plans.php');
+
+    return ws_ai_own_plans_told((int) $row['request_id']);
+}
+
+/**
  * Whether a proposal stands in a channel. One made on a task or in a note
  * stands in the asker's own talk with the assistant, which is theirs.
  *

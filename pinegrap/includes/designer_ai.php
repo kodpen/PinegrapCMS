@@ -4112,10 +4112,10 @@ function pg_design_ai_ask($user, $args, $line = null)
         pg_design_ai_work_take_up($id, $continues, $mode);
     }
 
-    // Told the talk's answers, it may know what a plan of the person says:
+    // "Read my plans" is on, or it is told what a plan of the person says:
     // that is not proposed into a channel (ai_own_plans.php).
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_own_plans.php');
-    ws_ai_own_plans_keep((int) $line['message_id'], (int) $user['id']);
+    ws_ai_own_plans_keep((int) $line['message_id'], (int) $user['id'], ($mode === 'go_on') ? $continues : 0);
 
     // The Console's rows as the Studio shows them now, for console_read.
     if ((string) ($args['console_json'] ?? '') !== '') {
