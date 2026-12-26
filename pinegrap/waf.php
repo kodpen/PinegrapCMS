@@ -2742,6 +2742,106 @@ function waf_form_is_signed($script)
 }
 
 /**
+ * The save of one common region or one ad, when that is what this request is,
+ * with the fields that hold its markup.
+ *
+ * Pure: the script and the form come from the caller.
+ *
+ * @param string $script waf_script_name()
+ * @param array  $post   the posted form
+ * @return array|null array(kind: 'common_region' or 'ad', id of the region or
+ *                    the ad, field names), null for any other request
+ */
+function waf_region_save($script, $post)
+{
+    if (!is_array($post)) {
+        return null;
+    }
+
+    if ($script === 'save_region_content.php') {
+        $kind = (isset($post['region_type']) && ($post['region_type'] === 'cregion')) ? 'common_region' : '';
+        $id = isset($post['region_id']) ? $post['region_id'] : null;
+        $fields = array('region_content');
+    } elseif ($script === 'edit_ad.php') {
+        $kind = 'ad';
+        $id = isset($post['id']) ? $post['id'] : null;
+        $fields = array('content', 'caption');
+    } else {
+        return null;
+    }
+
+    if (($kind === '') || !is_string($id) || !preg_match('/^[1-9]\d{0,9}$/D', $id)) {
+        return null;
+    }
+
+    return array($kind, (int) $id, $fields);
+}
+
+/**
+ * Whether the signed-in account holds the grant for the region a save is
+ * about: the common region itself, or the ad region the ad is in now. The
+ * same rows the two scripts check (get_items_user_can_edit()).
+ *
+ * Fails closed: no session, no connection or a failed query is no grant.
+ *
+ * @param string $kind 'common_region' or 'ad'
+ * @param int    $id
+ * @return bool
+ */
+function waf_region_save_granted($kind, $id)
+{
+    $user_id = isset($_SESSION['sessionuserid']) ? (int) $_SESSION['sessionuserid'] : 0;
+
+    if (($user_id <= 0) || !isset(db::$con) || !db::$con) {
+        return false;
+    }
+
+    if ($kind === 'common_region') {
+        $query = "SELECT user_id FROM users_common_regions_xref WHERE user_id = '" . $user_id . "' AND common_region_id = '" . (int) $id . "' LIMIT 1";
+    } elseif ($kind === 'ad') {
+        $query = "SELECT users_ad_regions_xref.user_id FROM users_ad_regions_xref INNER JOIN ads ON ads.ad_region_id = users_ad_regions_xref.ad_region_id WHERE users_ad_regions_xref.user_id = '" . $user_id . "' AND ads.id = '" . (int) $id . "' LIMIT 1";
+    } else {
+        return false;
+    }
+
+    $result = @mysqli_query(db::$con, $query);
+
+    return ($result && (@mysqli_num_rows($result) > 0));
+}
+
+/**
+ * The posted form as the signature scan reads it.
+ *
+ * Someone given one common region or one ad region to edit, and nothing else,
+ * is not staff (waf_panel_access_from_row()), but the markup of that region
+ * is their work as a page is a designer's: an icon, a map or a video embed.
+ * On the save of that very region its markup is left out. The form's other
+ * fields, the address, the cookies and the headers are scanned as ever.
+ *
+ * @param string        $script  waf_script_name()
+ * @param array         $post    the posted form
+ * @param callable|null $granted ($kind, $id) => bool, waf_region_save_granted()
+ *                               when null; a test passes its own
+ * @return array
+ */
+function waf_form_scanned($script, $post, $granted = null)
+{
+    $save = waf_region_save($script, $post);
+
+    if ($save === null) {
+        return $post;
+    }
+
+    list($kind, $id, $fields) = $save;
+
+    if (($granted === null) ? !waf_region_save_granted($kind, $id) : !call_user_func($granted, $kind, $id)) {
+        return $post;
+    }
+
+    return array_diff_key($post, array_flip($fields));
+}
+
+/**
  * Collect every value worth inspecting, keyed by a human-readable target
  * name so the log entry says WHERE the hit was, not just that there was one.
  */
@@ -2751,7 +2851,7 @@ function waf_collect_targets()
 
     $sources = array(
         'ARGS'   => isset($_GET) ? $_GET : array(),
-        'BODY'   => (isset($_POST) && !waf_form_is_signed(waf_script_name())) ? $_POST : array(),
+        'BODY'   => (isset($_POST) && !waf_form_is_signed(waf_script_name())) ? waf_form_scanned(waf_script_name(), $_POST) : array(),
         'COOKIE' => isset($_COOKIE) ? $_COOKIE : array(),
     );
 

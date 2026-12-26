@@ -144,6 +144,48 @@ function test_waf_subjects_scan_and_global_limit_spare_staff_only()
 	pg_assert_false(function_exists('waf_user_is_authenticated'), 'a bare session is no exemption');
 }
 
+// Someone given one common region alone: its markup is left out of the scan on
+// the save of that region, and nothing else of the request is.
+function test_waf_subjects_common_region_grant_spares_its_own_save()
+{
+	$granted = function ($kind, $id) { return ($kind === 'common_region') && ($id === 7); };
+	$post = array('region_type' => 'cregion', 'region_id' => '7', 'region_content' => '<svg></svg>', 'token' => 'abcdef');
+	$scanned = $post;
+	unset($scanned['region_content']);
+
+	pg_assert_same($scanned, waf_form_scanned('save_region_content.php', $post, $granted), 'the granted region');
+	pg_assert_same(array('region_id' => '8') + $post, waf_form_scanned('save_region_content.php', array('region_id' => '8') + $post, $granted), 'another region');
+	pg_assert_same(array('region_type' => 'pregion') + $post, waf_form_scanned('save_region_content.php', array('region_type' => 'pregion') + $post, $granted), 'a page region');
+	pg_assert_same(array('region_id' => array('7')) + $post, waf_form_scanned('save_region_content.php', array('region_id' => array('7')) + $post, $granted), 'an id sent as a list');
+	pg_assert_same(array('region_id' => '7x') + $post, waf_form_scanned('save_region_content.php', array('region_id' => '7x') + $post, $granted), 'no number');
+}
+
+// Someone given one ad region alone: the same for an ad of that region.
+function test_waf_subjects_ad_region_grant_spares_its_own_save()
+{
+	$granted = function ($kind, $id) { return ($kind === 'ad') && ($id === 7); };
+	$post = array('id' => '7', 'name' => 'Spring', 'content' => '<svg></svg>', 'caption' => '<p>x</p>');
+
+	pg_assert_same(array('id' => '7', 'name' => 'Spring'), waf_form_scanned('edit_ad.php', $post, $granted), 'an ad of the granted region');
+	pg_assert_same(array('id' => '8') + $post, waf_form_scanned('edit_ad.php', array('id' => '8') + $post, $granted), 'an ad of another region');
+}
+
+// The same two people on any other address are scanned like a visitor, and the
+// scan is the only thing the grant opens.
+function test_waf_subjects_region_grant_opens_no_other_address()
+{
+	$granted = function () { return true; };
+	$post = array('region_type' => 'cregion', 'region_id' => '7', 'region_content' => '<svg></svg>', 'id' => '7', 'content' => '<svg></svg>', 'caption' => 'x');
+
+	foreach (array('custom_form.php', 'add_comment.php', 'add_ad.php', 'edit_contact.php', 'api.php', 'router.php', '') as $script) {
+		pg_assert_same($post, waf_form_scanned($script, $post, $granted), $script);
+	}
+
+	$waf = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/waf.php');
+	pg_assert_same(3, substr_count($waf, 'waf_region_save_granted('), 'declared, named and asked once');
+	pg_assert_contains('? waf_form_scanned(waf_script_name(), $_POST) : array(),', $waf, 'the scan reads the form through it');
+}
+
 // Without a database connection nobody is staff, whatever the session holds:
 // the request is counted and scanned, never let through.
 function test_waf_subjects_staff_fails_closed()
@@ -159,6 +201,7 @@ function test_waf_subjects_staff_fails_closed()
 	if (!class_exists('db', false) || empty(db::$con)) {
 		$_SESSION = array('sessionuserid' => 987654321);
 		pg_assert_false(waf_user_is_staff(), 'no connection');
+		pg_assert_false(waf_region_save_granted('common_region', 7), 'no connection, no grant');
 	}
 
 	if ($session === null) {
