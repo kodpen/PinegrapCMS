@@ -174,6 +174,11 @@ if ($spent) {
 }
 
 $answer = array('writes' => array(), 'paused' => array());
+// The step's own memory: reading the migration files, which grow with every
+// step, is not part of it.
+if (function_exists('memory_reset_peak_usage')) {
+	memory_reset_peak_usage();
+}
 $before = memory_get_usage();
 foreach (array(1, 2) as $run) {
 	$GLOBALS['fake_writes'] = array();
