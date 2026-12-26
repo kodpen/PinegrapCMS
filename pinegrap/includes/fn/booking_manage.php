@@ -209,7 +209,8 @@ function pg_booking_manage_ended($id, $token, $now)
 
 /**
  * The service and staff member a booking may be moved with: the same ones,
- * while the service is still offered and the staff member still gives it.
+ * while the service is still offered and the staff member still gives it. A
+ * booking made before its service went without staff keeps its member.
  *
  * @param array $row
  * @return array|null array(service row, staff row)
@@ -223,7 +224,9 @@ function pg_booking_manage_engine($row)
             continue;
         }
 
-        foreach (pg_booking_staff_for($staff, (int) $service['id']) as $member) {
+        $members = (pg_booking_unstaffed($service) && ((int) $row['staff_id'] > 0)) ? $staff : pg_booking_service_staff($service, $staff);
+
+        foreach ($members as $member) {
             if ((int) $member['id'] === (int) $row['staff_id']) {
                 return array($service, $member);
             }
@@ -402,34 +405,36 @@ function pg_booking_manage_move($row, $service, $start, $now)
     $staff_id = (int) $row['staff_id'];
     $start = (int) $start;
     $end = pg_booking_end_at($start, $service['length_minutes']);
-    $lock = pg_booking_lock_name($staff_id);
 
-    if ((int) db_value("SELECT GET_LOCK('" . e($lock) . "', 10)") !== 1) {
+    if (!pg_booking_staff_lock($staff_id)) {
         return 'error';
     }
 
-    pg_booking_clear_expired_hold($staff_id, $start, $now);
+    // Without a staff member the rooms and devices alone say whether it is free.
+    if ($staff_id > 0) {
+        pg_booking_clear_expired_hold($staff_id, $start, $now);
 
-    if (pg_booking_overlaps($start, $service, pg_booking_busy_from_rows(pg_booking_rows_near($staff_id, $start, $end, $service, $id), $now))) {
-        db_value("SELECT RELEASE_LOCK('" . e($lock) . "')");
-        return 'taken';
+        if (pg_booking_overlaps($start, $service, pg_booking_busy_from_rows(pg_booking_rows_near($staff_id, $start, $end, $service, $id), $now))) {
+            pg_booking_staff_unlock($staff_id);
+            return 'taken';
+        }
     }
 
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/booking_resources.php');
 
-    $answer = pg_booking_row_write($id, function ($and) use ($row, $id, $start, $end, $now) {
+    $answer = pg_booking_row_write($id, function ($and, $lane = '') use ($row, $id, $start, $end, $now) {
         $result = db_q(
-            "UPDATE bookings SET start_at = ?, end_at = ?, slot_at = ?, updated_at = ?
+            "UPDATE bookings SET start_at = ?, end_at = ?, slot_at = ?, updated_at = ?" . $lane . "
             WHERE id = ? AND status = ? AND start_at = ?" . $and,
             array($start, $end, $start, (int) $now, $id, (string) $row['status'], (int) $row['start_at']));
         $answer = pg_booking_insert_answer($result, mysqli_errno(db::$con));
 
         return (($answer === 'ok') && (mysqli_affected_rows(db::$con) !== 1)) ? 'changed' : $answer;
-    }, function ($write) use ($row, $service, $start, $id, $now) {
-        return pg_booking_resource_write(pg_booking_resource_claim($row['service_id'], $service, $start, $id, $now), $write);
+    }, function ($write) use ($row, $service, $staff_id, $start, $id, $now) {
+        return pg_booking_resource_write(pg_booking_resource_claim($row['service_id'], $service, $start, $id, $now), $staff_id, $write);
     });
 
-    db_value("SELECT RELEASE_LOCK('" . e($lock) . "')");
+    pg_booking_staff_unlock($staff_id);
 
     if ($answer !== 'ok') {
         return in_array($answer, array('taken', 'changed'), true) ? $answer : 'error';

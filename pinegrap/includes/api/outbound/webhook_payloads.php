@@ -126,7 +126,7 @@ function api_webhook_event_payloads() {
 	$booking = array(
 		'id'           => array('integer', 'The booking.'),
 		'service_id'   => array('integer', 'The service booked.'),
-		'staff_id'     => array('integer', 'The member of staff, 0 for anyone.'),
+		'staff_id'     => array('integer', 'The member of staff, 0 when no staff member takes the service.'),
 		'user_id'      => array('integer', 'The customer\'s account, 0 for a guest.'),
 		'name'         => array('string', 'The name the customer gave.'),
 		'email'        => array('string?', 'The e-mail address the customer gave, null once the person is erased.'),
@@ -135,7 +135,7 @@ function api_webhook_event_payloads() {
 		'status'       => array('string', 'The booking\'s status: requested, confirmed, cancelled or done.'),
 		'source'       => array('string', 'Where it was made, such as site or panel.'),
 		'service_name' => array('string', 'The service\'s name, empty when not known.'),
-		'staff_name'   => array('string', 'The staff member\'s name, empty when not known.')
+		'staff_name'   => array('string', 'The staff member\'s name, empty when not known or when nobody takes the service.')
 	);
 
 	$booking_sample = function ($status, $start, $end) {

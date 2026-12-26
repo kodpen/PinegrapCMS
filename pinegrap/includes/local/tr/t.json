@@ -16534,6 +16534,7 @@
     "Type the e-mail body.": "E-posta metnini yazın.",
     "Type the folder name to confirm.": "Onaylamak için klasörün adını yazın.",
     "Type the full address as the user name and the app password, without its spaces, as the password. Leave the connected account at None.": "Kullanıcı adı olarak adresin tamamını, parola olarak da uygulama şifresini boşlukları olmadan yazın. Bağlı hesabı Yok olarak bırakın.",
+    "Type the hours in which the service can be booked.": "Hizmet için randevu alınabilecek saatleri yazın.",
     "Type the invoice number first.": "Önce fatura numarasını yazın.",
     "Type the name of the Rows field of the record the page shows. Without one, the list is empty.": "Sayfanın gösterdiği kaydın Satırlar alanının adını yazın. Ad yoksa liste boş kalır.",
     "Type the person's e-mail address again to finish it: the address itself is not kept.": "Bitirmek için kişinin e-posta adresini yeniden yazın: adresin kendisi saklanmaz.",

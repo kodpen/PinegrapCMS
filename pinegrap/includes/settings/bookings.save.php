@@ -54,6 +54,7 @@ $booking_service_errors = array(
     'price'  => lang('The price is too large.'),
     'deposit' => lang('The deposit must be a part of the price: no more than the price, and only for a service with a price.'),
     'deposit_product' => lang('Choose the product the deposit is charged as.'),
+    'hours'  => lang('Type the hours in which the service can be booked.'),
 );
 
 foreach ($booking_posted as $key => $row) {
@@ -71,8 +72,13 @@ foreach ($booking_posted as $key => $row) {
 
     $answer = pg_booking_settings_service_clean($row);
 
+    if ($answer['error'] === 'hours') {
+        $answer['error'] = 'h1a';
+        $booking_service_errors['h1a'] = $booking_service_errors['hours'];
+    }
+
     if ($answer['error'] !== '') {
-        $liveform->mark_error('booking_service[' . $key . '][' . $answer['error'] . ']', $booking_service_errors[$answer['error']]);
+        $liveform->mark_error('booking_service[' . $key . '][' . $answer['error'] . ']', $booking_service_errors[$answer['error']] ?? lang('Type a time, and an end after the start.'));
         pg_settings_drawer_refused(pg_booking_settings_error_drawer('booking_service', $key, $answer['error']));
     } elseif ($key === 'new') {
         $booking_service_new[] = $answer['values'];
@@ -115,9 +121,19 @@ foreach ($booking_need_rows['errors'] as $refused) {
     pg_settings_drawer_refused(pg_booking_settings_service_drawer($refused[0]));
 }
 
+// A service nobody takes is offered by its rooms and devices alone.
+$booking_unstaffed = pg_booking_settings_unstaffed($booking_service_rows + ($booking_service_new ? array('new' => $booking_service_new[0]) : array()), $booking_known);
+
+if ($booking_unstaffed && !$booking_need_rows['errors']) {
+    foreach (pg_booking_needs_missing($booking_unstaffed, $booking_need_rows['needs'], pg_booking_service_needs(array_keys($booking_known))) as $key) {
+        $liveform->mark_error('booking_service[' . $key . '][alone]', lang('A service no staff member takes needs a room or device: add one under Needs, or let staff members take it.'));
+        pg_settings_drawer_refused(pg_booking_settings_service_drawer($key));
+    }
+}
+
 // ── Staff ──
 $booking_staff = pg_booking_settings_staff();
-$booking_service_ids = array_map('intval', array_keys($booking_known));
+$booking_service_ids = array_values(array_diff(array_map('intval', array_keys($booking_known)), $booking_unstaffed));
 $booking_posted = (isset($_POST['booking_staff']) && is_array($_POST['booking_staff'])) ? $_POST['booking_staff'] : array();
 $booking_staff_rows = array();
 $booking_staff_remove = 0;
@@ -300,7 +316,8 @@ if (function_exists('pg_tr_owner_auto_saved')) {
 $booking_enabled_services = array();
 
 foreach ($booking_known as $service_id => $service) {
-    if (isset($booking_service_rows[(int) $service_id]) ? $booking_service_rows[(int) $service_id]['enabled'] : !empty($service['enabled'])) {
+    if (in_array((int) $service_id, $booking_service_ids, true)
+        && (isset($booking_service_rows[(int) $service_id]) ? $booking_service_rows[(int) $service_id]['enabled'] : !empty($service['enabled']))) {
         $booking_enabled_services[] = (int) $service_id;
     }
 }

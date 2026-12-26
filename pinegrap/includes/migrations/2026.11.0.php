@@ -426,6 +426,7 @@ function upgrade_to_2026_11_0() {
 	upgrade_2026_11_0_ws_memory_kinds();        // 11.0.437
 	upgrade_2026_11_0_form_number_boxes();      // 11.0.438
 	upgrade_2026_11_0_ws_poll_agent_votes();    // 11.0.439
+	upgrade_2026_11_0_booking_without_staff();  // 11.0.440
 
 }
 
@@ -5381,9 +5382,11 @@ function upgrade_2026_11_0_user_disabled() {
 // price in minor units), booking_staff the panel users who take bookings with
 // their weekly hours and dated exceptions as JSON, bookings the appointments
 // with their times in UTC. slot_at is a copy of start_at on every row but a
-// cancelled one, where it is NULL; the unique key on (staff_id, slot_at)
+// cancelled one, where it is NULL; the unique key on (staff_id, lane, slot_at)
 // refuses a second live row for one slot (NULLs never collide, so a cancelled
-// booking gives its slot back and keeps its real time in start_at). A
+// booking gives its slot back and keeps its real time in start_at). lane is 0
+// on a booking of a staff member; one nobody takes has staff_id 0 and as lane
+// the id of the first room or device it holds. A
 // visitor's hold is a 'held' row until hold_until, and a second visitor's
 // INSERT on the same slot is the "just taken" answer.
 // manage_token is the sha256 of the manage link's token, never the token.
@@ -5391,7 +5394,9 @@ function upgrade_2026_11_0_user_disabled() {
 function upgrade_2026_11_0_bookings() {
 
 	// deposit: the amount asked in advance in minor units, 0 none;
-	// deposit_product_id: the product its order line names.
+	// deposit_product_id: the product its order line names. own_hours: NULL
+	// while staff members take the service; otherwise nobody does and these are
+	// its weekly hours, in the shape of booking_staff.hours.
 	install_create_table('booking_services', "CREATE TABLE booking_services (
 		id                 INT UNSIGNED NOT NULL AUTO_INCREMENT,
 		name               VARCHAR(100) NOT NULL DEFAULT '',
@@ -5407,6 +5412,7 @@ function upgrade_2026_11_0_bookings() {
 		updated_at         INT UNSIGNED NOT NULL DEFAULT 0,
 		deposit            INT UNSIGNED NOT NULL DEFAULT 0,
 		deposit_product_id INT UNSIGNED NOT NULL DEFAULT 0,
+		own_hours          TEXT NULL,
 		PRIMARY KEY (id)
 	) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci");
 
@@ -5445,8 +5451,9 @@ function upgrade_2026_11_0_bookings() {
 		updated_at    INT UNSIGNED NOT NULL DEFAULT 0,
 		order_id      INT UNSIGNED NOT NULL DEFAULT 0,
 		paid_at       INT UNSIGNED NOT NULL DEFAULT 0,
+		lane          INT UNSIGNED NOT NULL DEFAULT 0,
 		PRIMARY KEY (id),
-		UNIQUE KEY idx_staff_slot (staff_id, slot_at),
+		UNIQUE KEY idx_staff_slot (staff_id, lane, slot_at),
 		KEY idx_start (start_at),
 		KEY idx_user (user_id),
 		KEY idx_email (email),
@@ -15878,5 +15885,43 @@ function upgrade_2026_11_0_ws_poll_agent_votes() {
 		install_ran(lang(array('string' => '{var:1} changed', 'vars' => 'ws_poll_votes ' . $name)));
 
 	}
+
+}
+
+// 11.0.440 - A service that no staff member takes (includes/fn/bookings.php):
+// booking_services.own_hours holds its weekly hours, NULL while staff members
+// take it. bookings.lane is the first room or device such a booking holds, 0
+// on every booking there is, and joins the unique key, so two desks can be
+// booked for one start. A new site's tables are made in this shape.
+function upgrade_2026_11_0_booking_without_staff() {
+
+	if (!install_table_exists('booking_services') || !install_table_exists('bookings')) {
+
+		install_skipped('bookings does not exist, skipped');
+
+		return;
+
+	}
+
+	install_add_column('booking_services', 'own_hours', "TEXT NULL AFTER deposit_product_id");
+	install_add_column('bookings', 'lane', "INT UNSIGNED NOT NULL DEFAULT 0 AFTER paid_at");
+
+	$columns = array_map(function ($row) {
+		return (string) $row['Column_name'];
+	}, (array) db_items("SHOW INDEX FROM bookings WHERE Key_name = 'idx_staff_slot'"));
+
+	if (implode(', ', $columns) === 'staff_id, lane, slot_at') {
+
+		install_skipped(lang(array('string' => '{var:1} already exists', 'vars' => 'bookings idx_staff_slot (lane)')));
+
+		return;
+
+	}
+
+	// One statement, so the table is never without the key.
+	db("ALTER TABLE bookings " . ((count($columns) > 0) ? 'DROP INDEX idx_staff_slot, ' : '')
+		. "ADD UNIQUE INDEX idx_staff_slot (staff_id, lane, slot_at)");
+
+	install_ran(lang(array('string' => '{var:1} changed', 'vars' => 'bookings idx_staff_slot')));
 
 }

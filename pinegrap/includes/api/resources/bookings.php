@@ -439,7 +439,7 @@ function api_bookings_slots_for($owner, $params) {
 
 		}
 
-		$staff = pg_booking_move_targets(pg_booking_agenda_staff(), $booking, $scope);
+		$staff = pg_booking_move_targets(pg_booking_agenda_staff(), $booking, $scope, $services[$service_id]);
 
 	} else {
 
@@ -459,7 +459,8 @@ function api_bookings_slots_for($owner, $params) {
 
 		}
 
-		$staff = api_bookings_offered_staff($scope);
+		// A service no staff member takes: its own times, under staff_id 0.
+		$staff = pg_booking_agenda_takers($services[$service_id], api_bookings_offered_staff($scope), $scope);
 
 	}
 
@@ -479,7 +480,7 @@ function api_bookings_slots_for($owner, $params) {
 
 	foreach ($staff as $id => $member) {
 
-		if (in_array($service_id, $member['service_ids'], true)) {
+		if (in_array($service_id, $member['service_ids'], true) || pg_booking_unstaffed($services[$service_id])) {
 
 			$starts[$id] = $booking
 				? pg_booking_move_slots($booking, $services[$service_id], $member, $day, $now)
@@ -518,7 +519,7 @@ function api_bookings_create($params) {
 
 	$services = api_bookings_offered_services();
 
-	$staff = api_bookings_offered_staff($scope);
+	$staff = pg_booking_agenda_takers($services[$fields['service_id']] ?? null, api_bookings_offered_staff($scope), $scope);
 
 	foreach (pg_booking_agenda_check($fields, $services, $staff) as $field => $message) {
 
@@ -768,7 +769,7 @@ function api_bookings_move($params) {
 
 	}
 
-	$targets = pg_booking_move_targets(pg_booking_agenda_staff(), $row, $scope);
+	$targets = pg_booking_move_targets(pg_booking_agenda_staff(), $row, $scope, $service);
 
 	$tell = !isset($params['notify']) || (bool)$params['notify'];
 

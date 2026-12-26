@@ -13,7 +13,7 @@
  * Workspace calendar event). Buffers keep bookings apart; they do not shorten
  * the hours.
  *
- * A row in bookings takes its slot through the unique key (staff_id,
+ * A row in bookings takes its slot through the unique key (staff_id, lane,
  * slot_at); slot_at is a copy of start_at on every row but a cancelled one,
  * where it is NULL, so a cancelled booking gives its slot back and keeps its
  * real time (a cancel or a reschedule writes slot_at with the status or the
@@ -22,6 +22,12 @@
  * the same staff member and start is refused by the key, which is the "just
  * taken" answer. A slot of another length that only overlaps is refused
  * under a per-staff lock before the INSERT.
+ *
+ * A service with hours of its own (booking_services.own_hours) is taken by no
+ * staff member: its booking has staff_id 0, its rooms and devices alone say
+ * whether it is free (pg_booking_resource_claim(), under a lock on each), and
+ * lane, the first of them, keeps two such bookings of one start apart in the
+ * key. lane is 0 on every booking of a staff member.
  *
  * The manage link's token is an HMAC of the booking and bookings.manage_token
  * under the site's ENCRYPTION_KEY, so every mail draws the same link from the
@@ -697,7 +703,7 @@ function pg_booking_slot_holder($row, $now)
 
 /**
  * The answer of an INSERT into bookings: 'ok', 'taken' when the unique key
- * (staff_id, slot_at) refused it, else 'error'.
+ * (staff_id, lane, slot_at) refused it, else 'error'.
  *
  * @param mixed $result what db_q() returned
  * @param int   $errno  mysqli_errno() after it
@@ -898,6 +904,74 @@ function pg_booking_lock_name($staff_id)
 }
 
 /**
+ * Whether no staff member takes a service: it has weekly hours of its own.
+ * A row read without own_hours, or before the upgrade, is a staff member's.
+ *
+ * @param array $service booking_services row
+ * @return bool
+ */
+function pg_booking_unstaffed($service)
+{
+    return trim((string) ($service['own_hours'] ?? '')) !== '';
+}
+
+/**
+ * Who takes a service: the staff rows that do, in the order given, or for a
+ * service no staff member takes one stand-in row with id 0, no name and the
+ * service's own hours, which the slot engine reads as any other. A service
+ * no staff member takes and that needs no room or device is offered by nobody.
+ *
+ * @param array $service    booking_services row with own_hours
+ * @param array $staff_rows rows with id, service_ids, enabled
+ * @return array
+ */
+function pg_booking_service_staff($service, $staff_rows)
+{
+    if (!pg_booking_unstaffed($service)) {
+        return pg_booking_staff_for($staff_rows, $service['id']);
+    }
+
+    if ((int) ($service['needs_resources'] ?? 1) === 0) {
+        return array();
+    }
+
+    return array(array(
+        'id'          => 0,
+        'user_id'     => 0,
+        'name'        => '',
+        'service_ids' => array((int) $service['id']),
+        'hours'       => $service['own_hours'],
+        'exceptions'  => '',
+        'enabled'     => 1,
+    ));
+}
+
+/**
+ * Takes the lock a staff member's bookings are written under. A booking of no
+ * staff member has none: its rooms' and devices' locks stand in, and one lock
+ * for all of them would make every desk wait for every other.
+ *
+ * @param int $staff_id 0 for no staff member
+ * @return bool false when the lock did not come in ten seconds
+ */
+function pg_booking_staff_lock($staff_id)
+{
+    return ((int) $staff_id <= 0) || ((int) db_value("SELECT GET_LOCK('" . e(pg_booking_lock_name($staff_id)) . "', 10)") === 1);
+}
+
+/**
+ * Gives back what pg_booking_staff_lock() took.
+ *
+ * @param int $staff_id
+ */
+function pg_booking_staff_unlock($staff_id)
+{
+    if ((int) $staff_id > 0) {
+        db_value("SELECT RELEASE_LOCK('" . e(pg_booking_lock_name($staff_id)) . "')");
+    }
+}
+
+/**
  * Whether a booking of a service takes rooms or devices. The service's row
  * says it (pg_booking_service_needs_sql()); one read without that column is
  * looked up by what is loaded here.
@@ -957,7 +1031,8 @@ function pg_booking_customer($booking)
 }
 
 /**
- * Frees a start from a hold that ran out, under the staff member's lock. A
+ * Frees a start from a hold that ran out, under the staff member's lock, or
+ * the lane's where no staff member takes the booking. A
  * hold with a deposit order is cancelled, not removed: a payment that still
  * arrives for the order finds its booking (pg_booking_deposit_mark_paid()).
  * The cancelled hold keeps its hold_until, which tells it from a booking
@@ -966,16 +1041,20 @@ function pg_booking_customer($booking)
  * @param int $staff_id
  * @param int $start
  * @param int $now
+ * @param int $lane   the booking's lane, for staff_id 0
+ * @param int $except the booking being written, for staff_id 0
  */
-function pg_booking_clear_expired_hold($staff_id, $start, $now)
+function pg_booking_clear_expired_hold($staff_id, $start, $now, $lane = 0, $except = 0)
 {
+    $lane = ((int) $staff_id > 0) ? '' : ' AND lane = ' . (int) $lane . ' AND id <> ' . (int) $except;
+
     if (function_exists('pg_booking_deposit_ready') && pg_booking_deposit_ready()) {
-        db_q("UPDATE bookings SET status = 'cancelled', slot_at = NULL, updated_at = ? WHERE staff_id = ? AND start_at = ? AND status = 'held' AND hold_until < ? AND order_id > 0",
+        db_q("UPDATE bookings SET status = 'cancelled', slot_at = NULL, updated_at = ? WHERE staff_id = ? AND start_at = ? AND status = 'held' AND hold_until < ? AND order_id > 0" . $lane,
             array((int) $now, (int) $staff_id, (int) $start, (int) $now));
     }
 
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/booking_resources.php');
-    db_q(pg_booking_delete_sql("staff_id = ? AND start_at = ? AND status = 'held' AND hold_until < ?"), array((int) $staff_id, (int) $start, (int) $now));
+    db_q(pg_booking_delete_sql("staff_id = ? AND start_at = ? AND status = 'held' AND hold_until < ?" . $lane), array((int) $staff_id, (int) $start, (int) $now));
 }
 
 /**
@@ -1013,9 +1092,11 @@ function pg_booking_rows_near($staff_id, $start, $end, $service, $except)
  * Writes one booking row under the staff member's lock: an expired hold on
  * the same start is removed first, a live booking that overlaps the slot with
  * the service's buffers refuses it, and the INSERT itself is refused by the
- * unique key (staff_id, slot_at) when another live row sits on the start. A
- * service that needs a room or device takes one of each need in the same
- * lock, and is refused as the slot is when one has none free.
+ * unique key (staff_id, lane, slot_at) when another live row sits on the
+ * start. A service that needs a room or device takes one of each need in the
+ * same lock, and is refused as the slot is when one has none free. One that no
+ * staff member takes has staff_id 0 and is written under its rooms' and
+ * devices' locks alone.
  *
  * @param array  $booking service (array, as in pg_booking_slots()), service_id,
  *                        staff_id, start_at and the customer columns
@@ -1032,37 +1113,50 @@ function pg_booking_insert($booking, $status, $hold_until, $source, $now)
     $start = isset($booking['start_at']) ? (int) $booking['start_at'] : 0;
     $length = isset($service['length_minutes']) ? (int) $service['length_minutes'] : 0;
 
-    if (($staff_id <= 0) || ($start <= 0) || ($length <= 0) || empty($booking['service_id'])) {
+    $unstaffed = pg_booking_unstaffed($service);
+
+    if (($unstaffed ? ($staff_id !== 0) : ($staff_id <= 0)) || ($start <= 0) || ($length <= 0) || empty($booking['service_id'])) {
         return array('answer' => 'invalid', 'id' => 0);
     }
 
     $end = pg_booking_end_at($start, $length);
-    $lock = pg_booking_lock_name($staff_id);
 
-    if ((int) db_value("SELECT GET_LOCK('" . e($lock) . "', 10)") !== 1) {
+    if (!pg_booking_staff_lock($staff_id)) {
         return array('answer' => 'error', 'id' => 0);
     }
 
-    pg_booking_clear_expired_hold($staff_id, $start, $now);
+    if (!$unstaffed) {
 
-    if (pg_booking_overlaps($start, $service, pg_booking_busy_from_rows(pg_booking_rows_near($staff_id, $start, $end, $service, 0), $now))) {
-        db_value("SELECT RELEASE_LOCK('" . e($lock) . "')");
-        return array('answer' => 'taken', 'id' => 0);
+        pg_booking_clear_expired_hold($staff_id, $start, $now);
+
+        if (pg_booking_overlaps($start, $service, pg_booking_busy_from_rows(pg_booking_rows_near($staff_id, $start, $end, $service, 0), $now))) {
+            pg_booking_staff_unlock($staff_id);
+            return array('answer' => 'taken', 'id' => 0);
+        }
+
     }
 
     $claim = pg_booking_takes_resources($service) ? pg_booking_resource_claim($booking['service_id'], $service, $start, 0, $now) : null;
 
+    // Without a staff member and without a room or device nothing would say
+    // that the time is taken.
+    if ($unstaffed && (($claim === null) || (($claim['answer'] === 'ok') && !$claim['take']))) {
+        return array('answer' => 'invalid', 'id' => 0);
+    }
+
     if (($claim !== null) && ($claim['answer'] !== 'ok')) {
-        db_value("SELECT RELEASE_LOCK('" . e($lock) . "')");
+        pg_booking_staff_unlock($staff_id);
         return array('answer' => $claim['answer'], 'id' => 0);
     }
+
+    $lane = $unstaffed ? pg_booking_resource_lane($claim, 0) : 0;
 
     $customer = pg_booking_customer($booking);
 
     $result = db_q(
         "INSERT INTO bookings
-            (service_id, staff_id, user_id, name, email, phone, start_at, end_at, slot_at, status, source, manage_token, hold_until, notes, created_at, updated_at)
-        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, '', ?, ?, ?, ?)",
+            (service_id, staff_id, user_id, name, email, phone, start_at, end_at, slot_at, status, source, manage_token, hold_until, notes, created_at, updated_at" . ($unstaffed ? ', lane' : '') . ")
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, '', ?, ?, ?, ?" . ($unstaffed ? ', ' . $lane : '') . ")",
         array((int) $booking['service_id'], $staff_id, $customer['user_id'], $customer['name'], $customer['email'], $customer['phone'],
             $start, $end, $start, (string) $status, substr((string) $source, 0, 20), (int) $hold_until, $customer['notes'], (int) $now, (int) $now));
 
@@ -1074,7 +1168,7 @@ function pg_booking_insert($booking, $status, $hold_until, $source, $now)
         $id = 0;
     }
 
-    db_value("SELECT RELEASE_LOCK('" . e($lock) . "')");
+    pg_booking_staff_unlock($staff_id);
 
     return array('answer' => $answer, 'id' => $id);
 }
@@ -1121,10 +1215,10 @@ function pg_booking_confirm($booking, $status, $now, $source = 'site')
 
         require_once(PG_FUNCTIONS_DIR . '/includes/fn/booking_resources.php');
 
-        $answer = pg_booking_row_write($id, function ($and) use ($status, $customer, $now, $id) {
+        $answer = pg_booking_row_write($id, function ($and, $lane = '') use ($status, $customer, $now, $id) {
             $result = db_q(
                 "UPDATE bookings
-                SET status = ?, hold_until = 0, user_id = ?, name = ?, email = ?, phone = ?, notes = ?, updated_at = ?
+                SET status = ?, hold_until = 0, user_id = ?, name = ?, email = ?, phone = ?, notes = ?, updated_at = ?" . $lane . "
                 WHERE id = ? AND status = 'held' AND hold_until >= ?" . $and,
                 array($status, $customer['user_id'], $customer['name'], $customer['email'], $customer['phone'], $customer['notes'], (int) $now, $id, (int) $now));
 

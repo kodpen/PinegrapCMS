@@ -266,10 +266,11 @@ function ws_booking_move_laid($viewer, $record, $values)
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/booking_move.php');
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_kind_files.php');
     $scope = ws_ai_agenda_booking_scope($viewer);
+    $service = pg_booking_agenda_services()[(int) $record['service_id']] ?? null;
 
     return array(
-        'service' => pg_booking_agenda_services()[(int) $record['service_id']] ?? null,
-        'targets' => ($scope === false) ? array() : pg_booking_move_targets(pg_booking_agenda_staff(), $record, $scope),
+        'service' => $service,
+        'targets' => ($scope === false) ? array() : pg_booking_move_targets(pg_booking_agenda_staff(), $record, $scope, $service),
         'choice'  => ws_booking_move_choice($record, $values),
     );
 }
@@ -343,6 +344,10 @@ function ws_booking_move_show($name, $value, $record_id = 0)
 
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_kind_files.php');
     ws_ai_agenda_load();
+
+    if (($name === 'staff_id') && ((int) $value === 0)) {
+        return lang('No staff member');
+    }
 
     if ($name !== 'start_at') {
         $rows = ($name === 'staff_id') ? pg_booking_agenda_staff() : pg_booking_agenda_services();
