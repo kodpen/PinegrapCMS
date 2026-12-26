@@ -623,6 +623,19 @@ function pg_list_table_joined($tables, array $joins, $sql = null)
 }
 
 /**
+ * The FROM of one read of a source: with 'joins', only the ones the read's
+ * SQL names; else the source's own. Pure.
+ *
+ * @param array  $source pg_list_table_source()
+ * @param string $sql    the select list, condition and order of the read
+ * @return string
+ */
+function pg_list_table_from_for(array $source, $sql)
+{
+    return empty($source['joins']) ? $source['from'] : pg_list_table_joined($source['tables'], $source['joins'], $sql);
+}
+
+/**
  * The ORDER BY list of a source: its sort levels, then the id, so no two
  * rows ever tie and a cursor names one place in the list.
  *
@@ -1813,7 +1826,7 @@ function pg_list_table_selected_ids(array $source, array $selection, $limit = PG
     $where = pg_list_table_selection_where($source, $selection);
 
     $result = db_q(
-        'SELECT DISTINCT ' . $source['id'] . ' AS pg_lt_id FROM ' . $source['from']
+        'SELECT DISTINCT ' . $source['id'] . ' AS pg_lt_id FROM ' . pg_list_table_from_for($source, $source['id'] . ' ' . $source['where'] . ' ' . $where['sql'])
         . ' WHERE (' . $source['where'] . ') AND ' . $where['sql']
         . ' ORDER BY pg_lt_id LIMIT ' . ($limit + 1),
         array_merge($source['from_params'], $source['params'], $where['params']));
