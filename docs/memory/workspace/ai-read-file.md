@@ -24,7 +24,7 @@ module: ws_file_groups
 ## When is the answer sent back?
 - Claude's `files_unread` rule (`agent-files-unread-refusal.md`) holds for Pinegrap AI: `ws_ai_files_answer_note()` in the answer branch of the loop. The request's files (`ws_ai_request_files()`; a voice message and a picture the model is shown are left out, `ws_ai_files_to_read()`) none read: the answer is sent back once naming each file and read_file (`ws_ai_files_unread_note()`); the next passes. Marks `files_read` / `files_warned` in the request's state, the agent rule's keys.
 - A PDF read in the same turn as the answer: sent back until the model has seen it.
-- Not for an MCP server's alias, a flow's job or the daily digest (no read_file there), nor in the last two steps.
+- Not for an MCP server's alias, the daily digest (no read_file there) or a flow's job (no message asked it), nor in the last two steps.
 
 ## What does the brief say?
 - `ws_file_group_brief_lines($files, false)`: read each with read_file before answering, each line `name (kind, message N; read_file message N)`, and say when one cannot be read.

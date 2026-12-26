@@ -595,7 +595,7 @@ function ws_assist_changes_cap($box, $proposed)
 
 /**
  * A job's log with one line more. Past WS_ASSIST_LOG_LINES lines or
- * WS_ASSIST_LOG_BYTES the oldest record_read and skipped lines of finished
+ * WS_ASSIST_LOG_BYTES the oldest record_read, looked and skipped lines of finished
  * items fold into one line with their count; the oldest line goes when
  * nothing folds. Pure.
  *
@@ -620,7 +620,7 @@ function ws_assist_log_add($log, $kind, $values, $tokens, $item, $now, $open = a
         foreach ($log as $index => $line) {
             if (isset($line['values']['folded'])) {
                 $folded = ($folded === null) ? $index : $folded;
-            } elseif (($fold === null) && in_array($line['kind'], array('record_read', 'skipped'), true) && !in_array((int) $line['item'], (array) $open, true)) {
+            } elseif (($fold === null) && in_array($line['kind'], array('record_read', 'skipped', 'looked'), true) && !in_array((int) $line['item'], (array) $open, true)) {
                 $fold = $index;
             }
         }

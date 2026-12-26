@@ -168,7 +168,7 @@ function ws_assist_record_sentence($line, $context)
         case 'looked':
             require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_reading.php');
 
-            return array('text' => lang('Read'), 'detail' => ws_assist_reading_detail($values, (string) (($context['names'] ?? array())[(int) ($values['by'] ?? 0)] ?? '')));
+            return array('text' => lang('Looked up'), 'detail' => ws_assist_reading_detail($values, (string) (($context['names'] ?? array())[(int) ($values['by'] ?? 0)] ?? '')));
 
         case 'skipped':
             return array('text' => $place . lang('Skipped'), 'detail' => array(lang('not changed since the last look')));

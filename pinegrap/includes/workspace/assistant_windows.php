@@ -240,9 +240,9 @@ function ws_assistant_window_starters()
         'ws_agent_wake_request'          => 'an agent is woken by its own schedule; no person asks',
         'ws_claude_summary_queue_write'  => 'a channel\'s summary is written on a schedule; no person asks',
         'ws_digest_ai_queue_write'       => 'the daily digest is written on a schedule with its own tools',
+        'ws_assist_request_add'          => 'a flow\'s assistant job has the tools its box allows (ws_assist_job_tools())',
+        'ws_assist_followup_add'         => 'a flow\'s assistant job has the tools its box allows (ws_assist_job_tools())',
         'ws_assist_job_begin'            => array('job'),
-        'ws_assist_request_add'          => array('job'),
-        'ws_assist_followup_add'         => array('job'),
         'ws_assist_second_ask'           => 'the second reading of a flow\'s job only reads (ws_assist_second_tools())',
         'ws_proposal_store'              => 'an application posts a finished proposal; nothing is asked of an assistant',
     );

@@ -12,6 +12,7 @@ description: The one list of the windows a person asks an assistant in and the t
 - `ws_assistant_windows()`: the Assistant column of the panel, the dashboard's box, the Workspace talk, the Artifact Canvas's Assistant tab, the Studio's Assistant tab, a channel (a discussion and a direct message too), a task, a note.
 - They start six kinds of request (`ws_assistant_window_kinds()`): `talk` (the first three), `canvas`, `studio`, `channel`, `task`, `note`. Windows of one kind have the same tools.
 - `ws_assistant_window_starters()` names every function that writes a request, with its kinds or why nobody asks it in a window (a flow's job, the digest, an agent's wake).
+- A seventh kind, `job`, is a flow's assistant box: no window, but held to the same list (`workspace-flows-assist-reading.md`); `ws_assist_job_begin()` starts it.
 
 ## How is a missing ability written?
 - `ws_assistant_abilities()` sorts every tool into an ability. A kind lists only what it lacks: `left_out: <reason>` where the window has nothing for it, `owed: <reason>` where a person misses it.

@@ -318,3 +318,16 @@ function test_workspace_assist_reading_trial()
 		pg_assert_same('read', ws_assist_trial_tool_kinds()[$tool] ?? '', $tool);
 	}
 }
+
+function test_workspace_assist_reading_lines_fold_before_a_refusal_goes()
+{
+    $log = array(array('t' => 1, 'kind' => 'refused', 'values' => array('action' => 'read'), 'tokens' => 0, 'item' => 0));
+
+    for ($i = 0; $i < WS_ASSIST_LOG_LINES + 5; $i++) {
+        $log = ws_assist_log_add($log, 'looked', array('tool' => 'read_report', 'reading' => 'not_found'), 0, 0, 2);
+    }
+
+    pg_assert_same('refused', $log[0]['kind'], 'the refusal is kept');
+    pg_assert_same(WS_ASSIST_LOG_LINES, count($log), 'the log keeps its length');
+    pg_assert_same(7, $log[1]['values']['folded'], 'the oldest readings are one line');
+}

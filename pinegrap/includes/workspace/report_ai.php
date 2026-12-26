@@ -561,6 +561,8 @@ function ws_report_ai_runner_takes_viewer($runner)
  */
 function ws_report_ai_route_for($route, $owner)
 {
+    api_route_load($route);
+
     $runner = ws_report_ai_runner((string) $route['handler']);
 
     if ($runner === $route['handler']) {
