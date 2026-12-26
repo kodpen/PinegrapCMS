@@ -6556,6 +6556,15 @@ function pg_pb_render_product_screen($values = array(), $context = array())
             . h(lang('Tax is taken when the card is spent. Tick this only if the card buys goods of one known rate')) . '</span></span>'
         : '';
 
+    // Whether an event's ticket is also sold without a date, under "Enabled".
+    $output_event_note = '';
+
+    if ($pg_mode === 'edit') {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/event_ticket_only.php');
+        $output_event_note = pg_event_ticket_product_note($pg_product_id);
+        $output_event_note = ($output_event_note === '') ? '' : '<div class="col-12 my-3 form-text" id="pg_pb_event_note"><i class="bi bi-calendar-event me-2" aria-hidden="true"></i>' . h($output_event_note) . '</div>';
+    }
+
     // The "Gives tickets" switch, only while Tickets is on in Site Settings.
     $tickets_mark_drawn = pg_pb_tickets_mark_drawn();
 
@@ -6730,7 +6739,7 @@ function pg_pb_render_product_screen($values = array(), $context = array())
                                                 'label'   => lang('Enabled'),
                                                 'help'    => lang('Off: the shop does not show this product and customers cannot order it.'),
                                                 
-                                            ))) .
+                                            ))) . $output_event_note .
                                         pg_pb_render_switch_row(
                                             pg_pb_render_switch(array(
                                                 'id'      => 'taxable',

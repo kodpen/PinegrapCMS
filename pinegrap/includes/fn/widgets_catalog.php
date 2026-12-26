@@ -2950,6 +2950,10 @@ function _render_system_widget_catalog_listing($product_group_id, $tree_json, $w
     }
     $_pg_references = pg_price_reference_page($_pg_ref_items);
 
+    // A ticket of an event is not put in the cart from a card, read at once.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/event_ticket_only.php');
+    $_pg_ticket_only = pg_event_ticket_only(array_column($products, 'id'));
+
     $loop_output = '';
     foreach ($products as $p) {
         $pid = (int)$p['id'];
@@ -3190,17 +3194,19 @@ function _render_system_widget_catalog_listing($product_group_id, $tree_json, $w
         if ($_pg_view) $rendered = pg_product_view_card($_pg_view, $rendered, 'product', $pid, $image_url);
 
         // Strip Sepete Ekle button + form wrap when the row should NOT
-        // accept add-to-cart actions. Two cases:
+        // accept add-to-cart actions. Three cases:
         //   1. PRODUCT is out of stock (`$out_of_stock` is set above per
         //      row from products.inventory + inventory_quantity + backorder)
         //   2. PRODUCT is a donation whose amount the visitor types
         //      (pg_catalog_product_open_amount()): the card's link leads to
         //      the product page, where the amount is entered
+        //   3. PRODUCT is only an event's ticket (pg_event_ticket_only()):
+        //      the product page leads to the event, where the date is chosen
         // (Group rows are handled in the SEPARATE group rendering loop;
         // they never carry catalog_add_to_cart markers because group
         // values omit the bindable button. Browse-type group hide is
         // enforced in that loop.)
-        if ((!empty($out_of_stock) || pg_catalog_product_open_amount($p))
+        if ((!empty($out_of_stock) || pg_catalog_product_open_amount($p) || isset($_pg_ticket_only[$pid]))
             && strpos($rendered, 'data-pg-catalog-atc="1"') !== false) {
             // Drop the entire <button …data-pg-catalog-atc="1"…>…</button>
             // element. We're not stripping the wrapping form (it's added
@@ -8440,6 +8446,14 @@ function _render_system_widget_catalog_item_view($product_group_id, $tree_json, 
     // disabled. While a variant can be bought the variant script switches it.
     if (pg_civ_sold_out($p, $_civ_products, $_civ_variants_scripted || preg_match('/<select\b[^>]*\sname="product_id"/', $_civ_html) === 1)) {
         $_civ_html = pg_civ_submits_disabled($_civ_html);
+    }
+    // A product that is only an event's ticket: its date is chosen on the
+    // event's page. A group's variants are refused by catalog_detail.php.
+    if ($p && !$_civ_products) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/event_ticket_only.php');
+        foreach (pg_event_ticket_only(array($p['id'])) as $_civ_event) {
+            $_civ_html = pg_event_ticket_only_buttons($_civ_html, $_civ_event, 'data-pg-civ-action="add_to_cart"');
+        }
     }
 
     // ── Auto-wrap in <form> targeting catalog_detail.php ──────────────────

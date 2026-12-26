@@ -3636,6 +3636,20 @@ function pg_line_quantity_refusal_take()
 }
 
 /**
+ * A refusal of pg_line_quantity_refusal_take() as the site's pages print it:
+ * escaped, a ticket's with the link to its event's page.
+ *
+ * @param string $refusal plain text
+ * @return string HTML
+ */
+function pg_line_quantity_refusal_html($refusal)
+{
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/event_ticket_only.php');
+
+    return pg_event_ticket_only_html($refusal);
+}
+
+/**
  * How many active gift card lines of an order hold more units than
  * pg_gift_card_line_quantity_allowed() takes: a cart filled before the limit
  * existed is refused at checkout until the quantity is lowered.

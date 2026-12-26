@@ -7413,6 +7413,7 @@
     "Also send message to the following e-mail address": "Mesajı ayrıca şu e-posta adresine de gönder",
     "Also sends from {var:1}": "Buradan da gönderiliyor: {var:1}",
     "Also sold in bundles: {var:1}": "Paketler içinde ayrıca satılan: {var:1}",
+    "Also sold without a date: the event {var:1} sells it, and it is a product of its own too.": "Tarihsiz de satılır: {var:1} etkinliği bu ürünü satar, ürün kendi başına da satıştadır.",
     "Also the records that carry only the address": "Yalnızca adresi taşıyan kayıtlar da",
     "Also the records that carry only the phone number": "Yalnızca telefon numarasını taşıyan kayıtlar da",
     "Also to {var:1}": "Şunlara da gider: {var:1}",

@@ -72,6 +72,10 @@ function get_order_form($properties) {
                 AND (products.enabled = '1')
             ORDER BY products_groups_xref.sort_order, products.name");
 
+        // A ticket of an event has no box here but the link to its dates.
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/event_ticket_only.php');
+        $products = pg_event_ticket_only_rows($products);
+
         // Without a Product Name its Product ID / SKU is the name on the form.
         foreach ($products as $key => $product) {
             $products[$key]['short_description'] = pg_product_store_name($product['short_description'], $product['name']);

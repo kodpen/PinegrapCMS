@@ -514,6 +514,14 @@ function add_order_item($product_id, $quantity, $donation_amount, $ship_to, $add
         pg_line_quantity_refusal($refusal);
         return false;
     }
+    // A product that is only an event's ticket needs its date: without one it
+    // would be paid for and hold no place.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/event_ticket_only.php');
+    $refusal = ((int) $calendar_event_id > 0) ? '' : pg_event_ticket_only_refusal($product['id'], pg_product_store_name($product['short_description'], $product['name']));
+    if ($refusal !== '') {
+        pg_line_quantity_refusal($refusal);
+        return false;
+    }
     // The add is accepted: create the recipient (or get it again) and put
     // its name in the session's pick lists.
     if ($needs_ship_to) {
@@ -1084,7 +1092,7 @@ function apply_offer_gift_to_cart($offer_id, $offer_action_id, $ship_to_id = 0, 
 
         FROM offer_actions
 
-        " . pg_offer_gift_product_join_sql('products') . "
+        " . pg_offer_gift_product_join_sql('products') . pg_offer_gift_dated_sql('products') . "
 
         WHERE offer_actions.id = '" . e($offer_action_id) . "'"));
     // The action no longer adds anything, or the product is gone or off sale.
@@ -3000,10 +3008,11 @@ function pg_cart_restore_location($order_id, $ship_to_id, $covers)
 
 // The name of a saved line's product when the stock left beside the lines in
 // the cart cannot cover it, '' when the line can come back. Counted where the
-// cart check counts, so a line only a pickup place holds comes back.
+// cart check counts, so a line only a pickup place holds comes back. A ticket
+// saved without its date (pg_event_ticket_only()) stays saved too.
 function pg_cart_restore_unavailable($order_item_id)
 {
-    $line = db_item("SELECT order_items.order_id, order_items.ship_to_id, order_items.product_id, order_items.product_name, order_items.quantity,
+    $line = db_item("SELECT order_items.order_id, order_items.ship_to_id, order_items.product_id, order_items.product_name, order_items.quantity, order_items.calendar_event_id,
             products.id AS found, products.short_description, products.enabled,
             products.inventory, products.inventory_quantity, products.backorder, products.minimum_quantity
         FROM order_items
@@ -3023,6 +3032,12 @@ function pg_cart_restore_unavailable($order_item_id)
     }
 
     if (!$line['found'] || ((int) $line['enabled'] !== 1)) {
+        return $name;
+    }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/event_ticket_only.php');
+
+    if (((int) $line['calendar_event_id'] === 0) && pg_event_ticket_only(array($line['product_id']))) {
         return $name;
     }
 
@@ -8175,6 +8190,20 @@ function pg_offer_gift_product_join_sql($alias)
 }
 
 /**
+ * What that join adds, so an offer never gives a product that is only an
+ * event's ticket: without a date it would hold no place.
+ *
+ * @param string $alias the name the query reads the product under
+ * @return string
+ */
+function pg_offer_gift_dated_sql($alias)
+{
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/event_ticket_only.php');
+
+    return pg_event_ticket_only_gift_sql($alias);
+}
+
+/**
  * Whether an offer's gift line names a product that was deleted: the
  * product row its LEFT JOIN reads is gone. Such a line is taken off the
  * cart, as a line an offer discounted is when its product is gone. Pure.
@@ -9347,7 +9376,7 @@ function apply_offers_to_cart()
 
             LEFT JOIN products AS discount_products ON offer_actions.discount_product_product_id = discount_products.id
 
-            " . pg_offer_gift_product_join_sql('add_products') . "
+            " . pg_offer_gift_product_join_sql('add_products') . pg_offer_gift_dated_sql('add_products') . "
 
             WHERE offers_offer_actions_xref.offer_id = ?";
         $result = db_q($query, array((string) $offer['id'])) or output_error(lang('Query failed.'));
@@ -10146,7 +10175,7 @@ function get_best_offer_id($offer_code, $scope = '')
 
             LEFT JOIN products AS discount_products ON offer_actions.discount_product_product_id = discount_products.id
 
-            " . pg_offer_gift_product_join_sql('add_products') . "
+            " . pg_offer_gift_product_join_sql('add_products') . pg_offer_gift_dated_sql('add_products') . "
 
             WHERE offers_offer_actions_xref.offer_id = ?";
         $result = db_q($query, array((string) $offer['id'])) or output_error(lang('Query failed.'));
@@ -10625,7 +10654,7 @@ function add_pending_offers($liveform, $redirect = true)
 
                     LEFT JOIN offers ON offers_offer_actions_xref.offer_id = offers.id
 
-                    " . pg_offer_gift_product_join_sql('add_products') . "
+                    " . pg_offer_gift_product_join_sql('add_products') . pg_offer_gift_dated_sql('add_products') . "
 
                     WHERE
 
@@ -12752,6 +12781,9 @@ function check_reservations($liveform)
 
     // if calendars is enabled in the site settings, then proceed with checking reservations
     if (CALENDARS == true) {
+        // A line without a date whose product is sold only through one.
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/event_ticket_only.php');
+        pg_event_ticket_only_cart_check($liveform, $_SESSION['ecommerce']['order_id'] ?? 0);
         // get all calendar event reservation order items in order to verify that they are still valid
         // (e.g. check if there are remaining reservation spots)
         $query = "SELECT

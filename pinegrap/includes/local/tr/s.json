@@ -5212,6 +5212,7 @@
     "Sold by": "Satışı yapan",
     "Sold in Seafront": "Sahil'de sattı",
     "Sold on the agreed terms": "Anlaşılan koşullarla satıldı",
+    "Sold only with a date of the event {var:1}: it cannot be put into a cart anywhere else.": "Yalnız {var:1} etkinliğinin bir tarihiyle satılır: başka bir yerden sepete konamaz.",
     "Sold out": "Tükendi",
     "Sold out eleven days before the conference.": "Konferanstan on bir gün önce biletler tükendi.",
     "Sold out today": "Bugün tükendi",

@@ -293,7 +293,7 @@ add_order_item($liveform->get_field_value('product_id'), $quantity, $donation_am
 $quantity_refusal = pg_line_quantity_refusal_take();
 
 if ($quantity_refusal !== '') {
-    $liveform->mark_error('quantity', h($quantity_refusal));
+    $liveform->mark_error('quantity', pg_line_quantity_refusal_html($quantity_refusal));
     header('Location: ' . URL_SCHEME . HOSTNAME . pg_safe_redirect_path($liveform->get_field_value('current_url')));
     exit();
 }
