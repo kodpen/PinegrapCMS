@@ -269,6 +269,74 @@ function pg_sw_list_row_flags($source)
     return $out;
 }
 
+/**
+ * The cart's further places for its rows: every main loop area after the
+ * first (a classic layout lists today's charges and the recurring charges
+ * in two tables) is taken out of the tree and a marker
+ * (<!--pg-cart-loop-N-->) left in its place. Pure.
+ *
+ * @param array $node the tree, changed in place
+ * @return array the row templates (children) of the places taken out
+ */
+function pg_cart_extra_loops(&$node)
+{
+    $seen = 0;
+    $out = array();
+    _pg_cart_extra_loops_walk($node, $seen, $out);
+    return $out;
+}
+
+function _pg_cart_extra_loops_walk(&$node, &$seen, &$out)
+{
+    if (!is_array($node) || empty($node['children']) || !is_array($node['children'])) return;
+    foreach ($node['children'] as $i => $child) {
+        if (!is_array($child)) continue;
+        if (($child['type'] ?? '') === 'loop_area' && !pg_sw_list_is_sourced($child)) {
+            if (++$seen > 1) {
+                $node['children'][$i] = array('type' => 'content', 'props' => array('contentType' => 'custom_html', 'html' => '<!--pg-cart-loop-' . count($out) . '-->'), 'children' => array());
+                $out[] = (array)($child['children'] ?? array());
+            }
+            continue;
+        }
+        _pg_cart_extra_loops_walk($node['children'][$i], $seen, $out);
+    }
+}
+
+// ── Designer bindings: `_bindings.eo_visible_if='X'` on any container
+// ─────────────────────────────────────────────────────────────────────────
+// Walk tree; for each node with this binding, evaluate the condition X
+// against the runtime $context (cart state, payment settings, etc.) and
+// REMOVE the node from the tree if the condition is false. Used to
+// conditionally hide entire cards — e.g. the Teslimat card disappears
+// when the cart has no shippable items.
+//
+// Supported conditions:
+//   has_shipping  → cart contains at least one shippable order item
+//   has_offers    → at least one offer is applied
+//   has_upsell    → at least one upsell offer is available
+//   has_terms     → terms modal is configured to render
+// A flag inside a list's row that names a value of the row ($row: the flag
+// names of the lists around it, pg_sw_list_row_flags()) is the row's to
+// decide and is left for the render (pg_sw_list_flag_alias()).
+function _eo_apply_visibility_bindings(&$tree, $context, $row = array())
+{
+    if (!is_array($tree) || empty($tree['children'])) return;
+    if (pg_sw_list_is_sourced($tree)) $row += pg_sw_list_row_flags($tree['props']['source']);
+    $kept = array();
+    foreach ($tree['children'] as $child) {
+        if (is_array($child) && !empty($child['props']['_bindings']['eo_visible_if'])) {
+            $cond = (string)$child['props']['_bindings']['eo_visible_if'];
+            if (empty($context[$cond]) && !isset($row[$cond])) {
+                // Condition false → drop this node entirely.
+                continue;
+            }
+        }
+        if (is_array($child)) _eo_apply_visibility_bindings($child, $context, $row);
+        $kept[] = $child;
+    }
+    $tree['children'] = $kept;
+}
+
 // A widget flag (_bindings.eo_visible_if) inside a list's row that names a
 // row value of that list or of a list around it is a value condition on
 // it: eo_visible_if 'menu_item_has_children' reads as show_if

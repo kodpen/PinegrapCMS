@@ -264,17 +264,15 @@ function pg_panel_eo_default_tree($request, $action)
     // duplicating the PHP source of truth.
     // eo_default_tree       → { status, tree:{…} }       — default layout
     // eo_required_sections  → { status, required:[…], all:[…], labels:{…} }
-    if (!function_exists('_eo_default_designer_tree')) {
-        echo encode_json(array('status'=>'error','message'=>'_eo_default_designer_tree() unavailable.'));
-        exit();
-    }
+    pg_widget_load('express_order');
     echo encode_json(array('status' => 'success', 'tree' => _eo_default_designer_tree()));
     exit();
 }
 
 function pg_panel_eo_required_sections($request, $action)
 {
-    $eo_req = function_exists('_eo_required_section_bindings') ? _eo_required_section_bindings() : array();
+    pg_widget_load('express_order');
+    $eo_req = _eo_required_section_bindings();
     // Friendly labels for the designer panel checklist. Keys MUST match
     // the section dictionary built in _render_system_widget_express_order;
     // values prefixed `eo_` to avoid clashing with catalog's binding
@@ -721,6 +719,7 @@ function pg_panel_get_shipping_methods($request, $action)
 
 function pg_panel_eo_tax_totals($request, $action)
 {
+    pg_widget_load('cart');
     // The express order page asks again for its tax and totals when the
     // visitor edits an address, so the page shows the tax submit_order()
     // will charge before "Complete Order". Only the session's own cart is

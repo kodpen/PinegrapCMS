@@ -41,6 +41,8 @@ function get_express_order($properties) {
 }
 
 function get_express_order_content($properties) {
+    pg_widget_load('cart');
+    pg_widget_load('express_order');
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/withdrawal_links.php');
 
     $page_id = $properties['page_id'];

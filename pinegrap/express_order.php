@@ -24,6 +24,7 @@ require_once(PG_FUNCTIONS_DIR . '/includes/fn/page_answer.php');
 pg_upload_refuse_discarded_body();
 
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_form_uploads.php');
+pg_widget_load('express_order');
 
 // Cross-site gateway callbacks. Iyzipay 3DS, PayPal Express and Pay With
 // Iyzico all POST back to this page from their own domains. Browsers default
@@ -1294,6 +1295,7 @@ foreach ($order_items as $order_item) {
             
             // A whole number (blank is no limit) in the gateway's range. What cannot
             // be read is refused and the line keeps the number it had.
+            pg_widget_load('order_form');
             $payments_check = pg_of_payments_check($liveform->get_field_value('recurring_number_of_payments_' . $order_item['id']), ECOMMERCE_CREDIT_DEBIT_CARD == true, (string) ECOMMERCE_PAYMENT_GATEWAY);
             if (($payments_check[1] !== '') && ($liveform->check_field_error('recurring_number_of_payments_' . $order_item['id']) == false)) {
                 $liveform->mark_error('recurring_number_of_payments_' . $order_item['id'], $payments_check[1]);
@@ -1356,6 +1358,7 @@ foreach ($order_items as $order_item) {
             }
             
             $recurring_number_of_payments = $order_item['number_of_payments'];
+            pg_widget_load('cart');
             $recurring_start_date = _pg_cart_recurring_defaults(array('recurring_start_days' => $order_item['start']))['start_date'];
         }
         

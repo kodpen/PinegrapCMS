@@ -5765,6 +5765,33 @@ function _pg_member_page_url($page_id)
     return (defined('OUTPUT_PATH') ? OUTPUT_PATH : '/') . encode_url_path($name);
 }
 
+/**
+ * Address of the visitor's cart page, '' when the site has none.
+ *
+ * The chosen page first; then the cart (or express order) page this visitor
+ * last saw, as the legacy cart region does; then the site's own.
+ */
+function pg_sw_cart_url($page_id = 0)
+{
+    $page_id = (int)$page_id;
+    if ($page_id > 0) {
+        $url = _pg_member_page_url($page_id);
+        if ($url !== '') return $url;
+    }
+    foreach (array('shopping_cart_page_id', 'express_order_page_id') as $key) {
+        $seen = isset($_SESSION['ecommerce'][$key]) ? (int)$_SESSION['ecommerce'][$key] : 0;
+        if ($seen > 0) {
+            $url = _pg_member_page_url($seen);
+            if ($url !== '') return $url;
+        }
+    }
+    foreach (array('shopping cart', 'express order') as $type) {
+        $url = get_page_type_url($type);
+        if ($url) return (string)$url;
+    }
+    return '';
+}
+
 // A same-origin path from the query string, or '' — the caller decides the
 // default. pg_safe_redirect_path() falls back to PATH, which is not an
 // answer to "did the visitor give us one".
@@ -9560,6 +9587,22 @@ function pg_ov_stamp_surcharge_row(&$node)
     unset($child);
 }
 
+// The text bindings (tokens) and control names in a node's subtree.
+function _pg_op_subtree_marks($node)
+{
+    $marks = array('tokens' => array(), 'controls' => array());
+    if (!is_array($node)) return $marks;
+    if (!empty($node['props']['_bindings']['text'])) $marks['tokens'][(string)$node['props']['_bindings']['text']] = true;
+    $name = _pg_member_control_name($node);
+    if ($name !== '') $marks['controls'][$name] = true;
+    foreach ((array)($node['children'] ?? array()) as $child) {
+        $sub = _pg_op_subtree_marks($child);
+        $marks['tokens'] += $sub['tokens'];
+        $marks['controls'] += $sub['controls'];
+    }
+    return $marks;
+}
+
 // The order view's payment card printed its label over nothing on an order
 // that names no payment method. The outermost node that names the method and
 // no value of anything but the payment gets has_payment_method; a node that
@@ -9821,6 +9864,7 @@ function pg_ov_layout_flags_named($tree_json)
 // (pg_sw_item_missing()).
 function _render_system_widget_order_view($tree_json, $widget_id, $cfg = array())
 {
+    pg_widget_load('express_order');
     $widget_id = (int)$widget_id;
     if ($tree_json === '' || $tree_json === null) return '';
     if (!is_array($cfg)) $cfg = array();
@@ -10757,9 +10801,7 @@ function _render_system_widget_order_view($tree_json, $widget_id, $cfg = array()
     pg_ov_stamp_payment_card($tree_decoded);
     pg_ov_stamp_tracking_block($tree_decoded);
     pg_ov_stamp_surcharge_row($tree_decoded);
-    if (function_exists('_eo_apply_visibility_bindings')) {
-        _eo_apply_visibility_bindings($tree_decoded, $_ov_vis_ctx);
-    }
+    _eo_apply_visibility_bindings($tree_decoded, $_ov_vis_ctx);
     // Where the money of a bank transfer still awaited goes.
     pg_transfer_order_into_tree($tree_decoded, (int)$order['id']);
 
