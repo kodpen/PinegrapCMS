@@ -207,7 +207,7 @@
 - assistant-screen-watch-hunt.md: Bug hunt of "Watch my screen" (#17399): secrets inside cells and notices, shut drawers, covers that missed after a scroll or zoom, another tab shared, Stop in one tab, the screens marked secret
 - assistant-studio-records.md: Records read and proposed from the Page Design Studio's Assistant tab: the tools load_tools brings there, what each list costs, where a record's card stands, which button does what
 - assistant-talk-ask-hunt.md: Bug hunt of asking in an assistant talk: the fault fixed (Pinegrap AI answered a talk's later question first), what is sound, the Studio tab's bell question answered [decision: here]
-- assistant-talk-ask.md: Asking in a person's talk with an assistant: the talk's own assistant asked with no name, refusals, the answer as the next line through its person, one question at a time, the place tag and its words [decision: here]
+- assistant-talk-ask.md: ws_messages.asked_place holds either the place a talk was asked from or the word unattended. Asking in a talk with an assistant: no name needed, refusals, the answer, one question at a time [decision: here]
 - assistant-talk-canvas-checks.md: What change_canvas and canvas-steps refuse: a step's fields and values, a layer by id or name, a step that changes nothing, a font, an alignment or a fill the canvas passes over
 - assistant-talk-canvas-files.md: The pictures of Files an assistant puts on a canvas in a talk: one reader for the open canvas and the talk's designs, and a size never stored measured, never 1 x 1 (#16579) [decision: here]
 - assistant-talk-canvas-hunt.md: The bug hunt of the Artifact Canvas Assistant's work over a photo (2026-12-22): what was fixed in the server's check and keeping of its steps, what read clean, what was left
@@ -333,6 +333,7 @@
 - channel-clear-closes-open.md: Clear the conversation closes what its messages had started (approvals, polls, agent questions, read receipts); how many is said before the press; leftovers of earlier clears [decision: here]
 - channel-comforts.md: Start file of the four channel comforts (Mark as unread, Make the owner, the typing line, the grouped message menu): decision, rules, files, what was left out and not tried [decision: decisions-made-workspace-73.md]
 - channel-customer-hunt.md: Bug hunt of the customer a Workspace channel is about (customer.php, workspace_conversation_timeline.js), 2026-12-08, #14249: five faults fixed, one issue opened (#14244), what read clean
+- channel-discussions-read-together.md: Opening a channel with discussions, and the API's lists of messages and discussions, read the discussions together: what is read ahead, which rules still decide, the counts, the test
 - channel-document-drawing.md: Drawing in words of a document written in a channel as a note: board B1 Insert's "Document" and the note window's foot, B2 "Send as Word" and "Download as Word", B3 what the Word file holds [decision: decisions-made-workspace-56.md]
 - channel-event-lines-hunt.md: Bug hunt of the channel event lines and a gone person's channels (2026-12-22, #17871): the five faults fixed, the three issues opened, what read clean
 - channel-event-lines-rule.md: The rule that every change of a Workspace channel or of who is in it writes a quiet system line, the guard test that holds it, what stays silent and why, and which file lists each event's line [decision: decisions-made-workspace-72.md]
@@ -451,6 +452,7 @@
 - flow-for-each-values-hunt.md: Bug hunt of the flow For each loop and value boxes (flow_loops.php, flow_values.php): what was fixed, what read clean, what was left
 - flow-mail-campaign-hunt.md: Bug hunt of a flow e-mail box sent as a campaign (2026-12-19): whole addresses in a page body, a plain body's footer, a group e-mail's values and start fields
 - flow-message-brake.md: The brake of twenty messages a minute is for what a person types; what a flow, a scheduled action or a clock writes in their name neither meets it nor counts in it (#21087); which brakes hold a flow
+- flow-message-ceiling.md: A flow writes at most 1,200 channel messages in an hour (#21125): counted for the flow, the run stops whole, its other boxes are held and go on with Try again; how the hour is counted [decision: here]
 - flow-quick-setup-hunt.md: Bug hunt of Flows quick setup's server side (includes/workspace/flow_quick.php): what was fixed, what read clean, what was left open
 - flow-records-hunt.md: Bug hunt of 2026-12-08 on the flow boxes that read site records (list_records, record_get): what was read, the live-date fault fixed, what read clean
 - flow-schedule-box-day-hunt.md: Bug hunt of the Workspace (round 7): a new At a time box on the flow canvas and a strip note take today's day on the person's own clock, not in UTC; what read clean

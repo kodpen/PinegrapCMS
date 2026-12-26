@@ -162,6 +162,7 @@
 - feedback-answer-test.md: Test mode of the survey answer page (feedback.php?p=): the test e-mail's signed links, 7 days, survey and user named, the page drawn as the real one with a strip, nothing written [decision: here]
 - feedback-answer.md: Satisfaction survey's message and answer page (FD4a): pg_feedback_message_send(), e-mail buttons, SMS kind, feedback.php, the page-side score write, 7-day change, review invitation, Don't ask me again [decision: decisions-made-product-253.md]
 - feedback-escalation.md: The 48-hour escalation of a low survey score's follow-up task: which tasks, to which escalation user, claimed once
+- feedback-extra-answers.md: Where the answers to a survey's Extra questions are read (Survey Results' Comments, its Excel file, the contact card's Scores, the task drawer's Survey answer) and the one function that reads them
 - feedback-followup.md: After a survey answer (FD5): feedback.received per write, a low score's task, channel line and feedback.detractor once, the 48-hour escalation, the outcome asked on closing
 - feedback-loop-hunt.md: Bug hunt of the satisfaction survey loop (sends, answer page, follow-up, escalation, feedback API, 2026-12-11, #15000): four faults fixed, the stop link's 30 days left as #15007, what read clean
 - feedback-loop.md: Satisfaction surveys as a whole (built 2026.11.0, #10808 to #11235): what binds them, which file holds each part, what was left out; start here before a feedback_* change [decision: decisions-made-product-89.md]
