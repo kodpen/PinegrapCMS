@@ -7692,8 +7692,11 @@ CREATE TABLE `ws_channel_eras` (
   `started_at` int(10) unsigned NOT NULL DEFAULT 0,
   `ended_at` int(10) unsigned NOT NULL DEFAULT 0,
   `cleared_by` int(10) unsigned NOT NULL DEFAULT 0,
+  `continues_id` int(10) unsigned NOT NULL DEFAULT 0,
+  `pinned_at` int(10) unsigned NOT NULL DEFAULT 0,
   PRIMARY KEY (`id`),
-  KEY `idx_channel` (`channel_id`,`number`)
+  KEY `idx_channel` (`channel_id`,`number`),
+  KEY `idx_continues` (`continues_id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 CREATE TABLE `ws_channel_group_access` (
   `group_id` int(10) unsigned NOT NULL,
@@ -7835,6 +7838,7 @@ CREATE TABLE `ws_channels` (
   `assistant` varchar(16) NOT NULL DEFAULT '',
   `assistant_compact_tokens` int(10) unsigned NOT NULL DEFAULT 0,
   `assistant_compact_after` int(10) unsigned NOT NULL DEFAULT 0,
+  `era_continues` int(10) unsigned NOT NULL DEFAULT 0,
   PRIMARY KEY (`id`),
   KEY `idx_kind` (`kind`,`archived_at`,`last_message_at`),
   KEY `idx_contact` (`contact_id`),
