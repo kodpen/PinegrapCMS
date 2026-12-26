@@ -11,7 +11,4 @@ description: Second survey of Site Settings: what was added since 2026-11-21 tha
 - Look: Daily digest (`workspace/digest.php:597`, `pgset-ws-digest`): "Written by", the hour and the channel are stacked selects 1071 px wide.
 - Look: Use by person › "Largest context a person may set" (`workspace/assistant_use.php:397`, `pgset-ws-use`) is a number box 1071 px wide, though its class asks for `w-auto`.
 
-## What is open in Maintenance scan?
-- Two places: Schedule (`settings/maintenance_scan.php:99`, `pgset-scan-schedule`) says "On · Every day" from its own choice, while the "Maintenance scan" job's switch in Updates and maintenance › Scheduled jobs (`pgset-cron`) can be off, and then nothing scans. `pg_maintenance_scan_schedule_line()` does not read the job. Left by `ui/maintenance-scan-hunt.md`.
-
 Related: docs/memory/plans/settings-tidy-census.md, docs/memory/plans/settings-tidy-census-order.md
