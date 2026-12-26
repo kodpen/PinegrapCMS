@@ -548,14 +548,14 @@ function ws_task_whole_value($field, $value)
 
 /**
  * Whether a list of ids may be emptied: a task's people, its labels and the
- * tasks it waits for. Pure.
+ * tasks it waits for, and a field that says so itself. Pure.
  *
  * @param array $field of ws_change_types()
  * @return bool
  */
 function ws_task_whole_may_empty($field)
 {
-    return in_array((string) ($field[3] ?? ''), array('__assignees', '__labels', '__blocked_by'), true);
+    return in_array((string) ($field[3] ?? ''), array('__assignees', '__labels', '__blocked_by'), true) || (($field[4] ?? '') === 'may_empty');
 }
 
 /* ---------------------------------------------------------------------------

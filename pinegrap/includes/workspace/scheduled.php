@@ -586,8 +586,9 @@ function ws_scheduled_record_types()
 
         // A form's answers, a product's pictures, options, prices by market,
         // zones, stock and shelves by location, a bundle's contents and the
-        // values of its Submit Form are sets, not one value to wait on.
-        $fields = array_filter($info['fields'], function ($field) {
+        // values of its Submit Form are sets, not one value to wait on. What
+        // only a kind's card sets (`card`) is not offered either.
+        $fields = array_filter(array_diff_key($info['fields'], array_flip($info['card'] ?? array())), function ($field) {
             return !in_array($field[0], array('answers', 'images', 'options', 'market_prices', 'zones', 'stock_places', 'shelves', 'bundle_items', 'sale_values'), true);
         });
 
@@ -1114,7 +1115,7 @@ function ws_scheduled_js_config($viewer, $flows = false)
             'label'   => $info['label'],
             'tag'     => $info['tag'],
             'actions' => array_values(array_intersect($info['actions'], array('update', 'delete'))),
-            'fields'  => $describe($type, $info['fields']),
+            'fields'  => $describe($type, array_diff_key($info['fields'], array_flip($info['card'] ?? array()))),
         );
     }
 
@@ -2255,7 +2256,7 @@ function ws_scheduled_action_input($viewer, $action, $channel_id = 0, $self_id =
             $fields = array();
 
             if ($verb === 'update') {
-                $allowed = ws_change_fields_for($types[$record_type], 'update');
+                $allowed = ws_change_fields_off_card($types[$record_type], 'update');
 
                 // Who goes on seeing a submitted form is a person's answer,
                 // given with the address they change.

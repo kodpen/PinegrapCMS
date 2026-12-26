@@ -647,6 +647,7 @@
     "You may not publish pages there.": "Orada sayfa yayınlayamazsınız.",
     "You may not read records of this kind, so the values are not shown.": "Bu türdeki kayıtları okuyamadığınız için değerler gösterilmiyor.",
     "You may not read the general memory.": "Genel belleği okuyamazsınız.",
+    "You may not read this contact's card any more, and the account is filled in from it. Ask for the account again.": "Bu kişinin kartını artık okuyamıyorsunuz ve cari ondan dolduruluyor. Cariyi yeniden isteyin.",
     "You may not remove yourself as a watcher because you are not currently a watcher. <a href=\"javascript:history.go(-1);\">Go back</a>.": "Şu anda izleyici olmadığınız için kendinizi izleyicilerden kaldıramazsınız. <a href=\"javascript:history.go(-1);\">Geri git</a>.",
     "You may not see records of this kind.": "Bu türdeki kayıtları göremezsiniz.",
     "You may not see this count.": "Bu sayacı görme yetkiniz yok.",
