@@ -1092,6 +1092,13 @@ function _render_system_widget_email_preferences($tree_json, $widget_id, $cfg = 
     $sms_offered = ($mode === 'edit')
         || pg_consent_sms_offered(pg_consent_sms_contact_known($contact_id));
 
+    if (pg_email_preferences_box_type($email) === 'text') {
+        _pg_member_edit_control($tree, 'email_address', function (&$node) {
+            _pg_member_set_attr($node, 'type', 'text');
+            _pg_member_set_attr($node, 'inputmode', 'email');
+        });
+    }
+
     $lf = new liveform('email_preferences');
     $submitted = $lf->field_in_session('token');
     if ($submitted) {

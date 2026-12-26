@@ -1305,12 +1305,12 @@ if (!$_POST) {
                                     <div class="row g-5">
                                         <div class="col-12 lg:col-4">
                                             <label for="username" class="form-label">' . lang('Username') . '</label>
-                                            <input value="' . h($username) . '" type="text" name="username" placeholder="' . lang('Username') . '" id="username" maxlength="100" class="form-control" required' . pg_user_form_no_autofill(true) . ' />
+                                            <input value="' . h($username) . '" type="text" name="username" placeholder="' . lang('Username') . '" id="username" maxlength="100" class="form-control"' . (($username !== '') ? ' required' : '') . pg_user_form_no_autofill(true) . ' />
                                             <div class="form-text">' . lang('Used when signing in.') . '</div>
                                         </div>
                                         <div class="col-12 lg:col-4">
                                             <label class="form-label" for="email">' . lang('User Email') . '</label>
-                                            <input value="' . h($email) . '" type="email" class="form-control" id="email" name="email" maxlength="100" inputmode="email" data-inputmask-alias="email" required' . pg_user_form_no_autofill() . '/>
+                                            <input value="' . h($email) . '" class="form-control" id="email" name="email" maxlength="100"' . pg_user_form_email_attributes($email) . pg_user_form_no_autofill() . '/>
                                             <div class="form-text">' . lang('Password reset goes to this address.') . '</div>
                                         </div>
                                         <div class="col-12 lg:col-4">
@@ -1490,12 +1490,10 @@ if (!$_POST) {
             output_error(lang('Access denied.') . ' <a href="javascript:history.go(-1)">' . lang('Go back') . '</a>.');
         }
 
-        $_POST['username'] = trim($_POST['username'] ?? '');
-        $_POST['email'] = pg_email_address_pasted(trim($_POST['email'] ?? ''));
-
         // A field of the account nobody changed here stands for what is
         // stored now, in the checks and in everything the save sets off.
-        $_POST = pg_user_form_keep_unchanged($_POST, pg_user_form_opened_row($audit_user_id));
+        $stored_names = pg_user_form_opened_row($audit_user_id);
+        $_POST = pg_user_form_posted_names($_POST, $stored_names);
 
         // The save writes every right anew, so it is refused when they are no
         // longer the ones the screen opened with. A form without the field
@@ -1508,14 +1506,14 @@ if (!$_POST) {
 
         // Points out of range and texts longer than their column, a blank
         // username, an invalid e-mail address, or one another account
-        // already uses: the form opens again with the error and what was
-        // sent.
+        // already uses, where this save changes it: the form opens again with
+        // the error and what was sent.
         foreach (pg_user_form_field_problems($_POST) as $field => $field_problem) {
             $liveform->mark_error($field, pg_user_form_field_problem_message($field, $field_problem));
         }
 
         if (!$liveform->check_form_errors()) {
-            $problem = pg_user_write_problem($_POST['username'], $_POST['email'], $audit_user_id);
+            $problem = pg_user_write_problem($_POST['username'], $_POST['email'], $audit_user_id, pg_user_form_names_to_check($_POST, $stored_names));
 
             if ($problem !== '') {
                 $liveform->mark_error(($problem === 'email_invalid' || $problem === 'email_taken') ? 'email' : 'username',
