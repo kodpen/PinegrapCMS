@@ -140,6 +140,7 @@ function pg_shipment_correction_delivery_write($ship_to_id, $before, $after)
                 status = '" . (($time > 0) ? 'delivered' : 'created') . "',
                 status_at = '" . $now . "'
             WHERE (id = '" . (int) $id . "') AND (ship_to_id = '" . (int) $ship_to_id . "') AND (delivered_at > 0)");
+        pg_shop_off_delivery_changed();
     }
 }
 

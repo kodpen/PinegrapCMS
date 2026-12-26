@@ -53,8 +53,10 @@ function pg_withdrawal_online_on()
 /**
  * Whether an order of a shop that is switched off can still be withdrawn
  * from. The orders are looked through once a day at most: the answer is kept
- * in config_text as "yes <day>", which holds that day, or "no <time>", which
- * holds an hour, as an order paid late may still be placed.
+ * in config_text as "yes <day>", which holds that day, or "no <time> <days>
+ * <order>", which holds an hour while the legal period and the newest order
+ * are the same. A changed delivery date and the switch take the row away
+ * (pg_shop_off_delivery_changed()).
  *
  * @param int $now
  * @return bool
@@ -68,12 +70,14 @@ function pg_withdrawal_order_still_open($now)
         return true;
     }
 
-    if ((preg_match('/^no (\d+)\z/', $kept, $match) === 1) && ((int) $match[1] <= $now) && ((int) $match[1] > $now - 3600)) {
+    $stands = pg_return_period()['legal'] . ' ' . (int) db_value("SELECT MAX(id) FROM orders");
+
+    if ((preg_match('/^no (\d+) (\d+ \d+)\z/', $kept, $match) === 1) && ((int) $match[1] <= $now) && ((int) $match[1] > $now - 3600) && ($match[2] === $stands)) {
         return false;
     }
 
     $open = pg_withdrawal_open_order_id($now) > 0;
-    pg_config_text_save('withdrawal_order_open', $open ? 'yes ' . $today : 'no ' . (int) $now);
+    pg_config_text_save('withdrawal_order_open', $open ? 'yes ' . $today : 'no ' . (int) $now . ' ' . $stands);
 
     return $open;
 }

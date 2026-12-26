@@ -228,6 +228,7 @@ function update_order($request, $locked = false) {
                     ship_date = '" . e($recipient_request['ship_date']) . "',
                     delivery_date = '" . e($recipient_request['delivery_date']) . "'
                 WHERE id = '" . e($recipient['id']) . "'");
+            pg_shop_off_delivery_changed();
 
             $recipient['ship_date'] = $recipient_request['ship_date'];
             $recipient['delivery_date'] = $recipient_request['delivery_date'];

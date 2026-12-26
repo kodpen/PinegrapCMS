@@ -52,6 +52,9 @@ class db
 	public static $left = array();
 	public static $told = array();
 	public static $meanwhile = null;
+	public static $country = 'DE';
+	public static $quicker = false;
+	public static $at_bell = null;
 	public static $address = 'Musterweg 1';
 }
 
@@ -66,8 +69,8 @@ function pg_order_charged_ready() { return false; }
 function pg_shop_off() { return db::$off; }
 function pg_config_text($name) { return (string) (db::$config[$name] ?? ''); }
 function pg_config_text_save($name, $value) { db::$config[$name] = $value; return true; }
-function pg_config_text_claim($name, $expected, $value) { if (pg_config_text($name) !== $expected) { return false; } db::$config[$name] = $value; return true; }
-function pg_return_shop_country() { return 'DE'; }
+function pg_config_text_claim($name, $expected, $value) { if (db::$quicker || (pg_config_text($name) !== $expected)) { return false; } db::$config[$name] = $value; return true; }
+function pg_return_shop_country() { return db::$country; }
 function pg_return_reminder_job_switch_on() { return true; }
 function pg_return_announce($event, $return, $extra = array()) { db::$told[] = $event; }
 function pg_return_send_decision_mail($id, $changed = false) { db::$told[] = 'mail: return ' . $id; return true; }
@@ -78,7 +81,20 @@ function pg_return_pieces_lines($lines) { return $lines; }
 function pg_order_mail_address($order_id) { return 'home@example.com'; }
 function pg_audit($action, $type, $id, $before, $after, $label) { db::$told[] = 'audit: ' . $action . ' ' . $type . ' ' . $id; return true; }
 function log_activity($line) { db::$told[] = 'log: ' . $line; }
-function create_notification($row) { db::$told[] = 'bell: ' . $row['action'] . ' ' . $row['form_id'] . ' ' . $row['order_total']; return 1; }
+function pg_shop_off_delivery_changed() { db::$config['withdrawal_order_open'] = ''; }
+function create_notification($row)
+{
+	$then = db::$at_bell;
+	db::$at_bell = null;
+
+	if ($then) {
+		$then();
+	}
+
+	db::$told[] = 'bell: ' . $row['action'] . ' ' . $row['form_id'] . ' ' . $row['order_total'];
+
+	return 1;
+}
 function email($mail) { db::$told[] = 'mail: ' . $mail['to'] . ' ' . $mail['subject']; db::$config['body'] = $mail['body']; return true; }
 function mysqli_insert_id($con) { return (int) $con->lastInsertId(); }
 function mysqli_affected_rows($con) { return db::$changed; }
@@ -314,11 +330,62 @@ $out['off, the last day'] = array($at($now + 60), $at($now + 3700), $at($now + 3
 db::$config['withdrawal_order_open'] = '';
 db::$con->exec("UPDATE products SET withdrawal_exempt = 'perishable'");
 $out['off, no right'] = $at($now);
+// The kept "no" ends with the period, a new order and a changed delivery.
+$look = function () { $asked = db::$queries; pg_withdrawal_order_still_open(db::$now); return db::$queries - $asked > 1; };
+$out['off, kept no'] = array($look());
+db::$config['return_period_days'] = '-1';
+db::$config['return_legal_days'] = '30';
+$country = db::$country;
+db::$country = '';
+$out['off, kept no'][] = $look();
+$out['off, kept no'][] = $look();
+db::$country = $country;
+$look();
+db::$con->exec("INSERT INTO orders (id, status, type) VALUES (6, 'incomplete', 'online')");
+$out['off, kept no'][] = $look();
+$out['off, kept no'][] = $look();
+pg_shop_off_delivery_changed();
+$out['off, kept no'][] = $look();
 db::$config['withdrawal_order_open'] = '';
 db::$con->exec("UPDATE products SET withdrawal_exempt = ''");
 db::$con->exec("UPDATE orders SET type = 'marketplace'");
 $out['off, a marketplace'] = $at($now);
 db::$config = array('withdrawal_online' => '');
 $out['off, switch off'] = $on($now);
+
+// More orders than are asked one by one, none of which has anything left.
+shop();
+db::$off = true;
+db::$con->exec("UPDATE order_items SET quantity = 0");
+$many = function ($to) { for ($id = (int) db_value('SELECT MAX(id) FROM orders') + 1; $id < $to; $id++) {
+	db::$con->exec("INSERT INTO orders (id, status, type, order_date) VALUES (" . $id . ", 'complete', 'online', " . db::$now . ")");
+	db::$con->exec("INSERT INTO order_items (id, order_id, ship_to_id, product_id, quantity) VALUES (" . (100 + $id) . ', ' . $id . ', 0, 1, 0)');
+} };
+$many(105);
+$out['a hundred with nothing left'] = array((int) db_value('SELECT COUNT(*) FROM orders'), pg_withdrawal_open_order_id($now));
+$many(106);
+$out['one more than asked'] = pg_withdrawal_open_order_id($now) > 0;
+
+// Another run of the job was quicker; one made while the bell rings waits
+// for its own day.
+shop();
+$id = state(array(11 => 1), 3 * $day);
+db::$quicker = true;
+$out['two runs'] = array($rung(0));
+db::$quicker = false;
+$out['two runs'][] = $rung(0);
+$out['two runs'][] = $rung(0);
+shop();
+state(array(11 => 1), 3 * $day);
+db::$at_bell = function () { state(array(11 => 1)); };
+$out['made at the bell'] = array($rung(0), $rung(3));
+
+// A part refunded or a return from another door is no answer to it.
+shop(array(9 => $now - 2 * $day));
+$id = state(array(11 => 1));
+$before = pg_return_create(5, 9, array(12 => 1), 'changed_mind', '', array('source' => 'panel', 'user_id' => 7));
+pg_return_staff_move($before['id'], 'approved', array(), 7);
+db::$con->exec("INSERT INTO order_refunds (order_id, refund_type, notes, created_at) VALUES (5, 'refund', 'part', " . $now . ")");
+$out['a part elsewhere'] = array($before['ok'], status($id), pg_withdrawals_order_cancelled(5, 7), status($id));
 
 echo '@@RESULT@@' . json_encode($out);

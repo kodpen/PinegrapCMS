@@ -90,6 +90,7 @@ function test_withdrawal_cancellation_answers_it()
 	pg_assert_true($run['not sent']['cancel']);
 	pg_assert_false($run['some of it not sent'], 'the buyer keeps the rest of the order');
 	pg_assert_same(array('changed', 1, 'handled', 0), $run['cancelled'], 'no return of a cancelled order; answered once');
+	pg_assert_same(array(true, 'received', 0, 'received'), $run['a part elsewhere'], 'a part refunded or sent back of an order that stands');
 	pg_assert_contains('pg_withdrawals_order_cancelled($order_id, $user_id);', (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/ecommerce.php'), 'from every door of the cancellation');
 }
 
@@ -110,6 +111,8 @@ function test_withdrawal_reminders()
 
 	pg_assert_same(array(array(), array('bell: order_withdrawal 2 waits_3', 'bell: order_withdrawal 1 waits_3'), array(), true, array('bell: order_withdrawal 1 waits_10'), array()), $run['reminded'], 'once each, and none for the one answered');
 	pg_assert_same(array('bell: order_withdrawal 1 waits_10'), $run['reminded late'], 'a job that stood still rings once');
+	pg_assert_same(array(array(), array('bell: order_withdrawal 1 waits_3'), array()), $run['two runs'], 'the run that was overtaken rings nothing');
+	pg_assert_same(array(array('bell: order_withdrawal 1 waits_3'), array('bell: order_withdrawal 2 waits_3')), $run['made at the bell'], 'one made meanwhile is not passed over');
 }
 
 function test_withdrawal_page_while_the_shop_is_off()
@@ -117,7 +120,10 @@ function test_withdrawal_page_while_the_shop_is_off()
 	$run = _withdrawal_staff_run();
 
 	pg_assert_same(array(true, false, ''), $run['shop on'], 'no order is asked while the shop is on');
-	pg_assert_same(array(array(false, true), array(false, false)), $run['off, none'], 'no order in its period; the answer is kept');
+	pg_assert_same(array(array(false, true), array(false, true)), $run['off, none'], 'no order in its period');
+	pg_assert_same(array(false, true, false, true, false, true), $run['off, kept no'], 'kept, and looked for again after the period, a new order and a delivery date changed');
+	pg_assert_same(array(100, 0), $run['a hundred with nothing left']);
+	pg_assert_same(true, $run['one more than asked'], 'never no while orders were not asked');
 	pg_assert_same(array(false, true, false, false), $run['off, the last day'], 'kept for the hour, then open on the last day, and closed the day after');
 	pg_assert_same(array(false, false, array(false, false, '')), array($run['off, no right'], $run['off, a marketplace'], $run['off, switch off']));
 }

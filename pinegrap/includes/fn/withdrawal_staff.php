@@ -451,7 +451,8 @@ function pg_withdrawal_refused_messages(array $statement)
 
 /**
  * The order was cancelled, whoever did it: the statements that waited for an
- * answer have it. The buyer reads of it in the cancellation's own mail.
+ * answer have it, as no piece of the order is left. An order that stands, of
+ * which a part was refunded or sent back, answers none. The buyer reads of it in the cancellation's own mail.
  *
  * @param int $order_id
  * @param int $user_id
@@ -460,6 +461,10 @@ function pg_withdrawal_refused_messages(array $statement)
 function pg_withdrawals_order_cancelled($order_id, $user_id)
 {
     $answered = 0;
+
+    if ((string) db_value("SELECT status FROM orders WHERE id = '" . (int) $order_id . "'") !== 'cancelled') {
+        return 0;
+    }
 
     foreach (pg_withdrawals_of_order($order_id) as $id => $statement) {
         if ((string) $statement['status'] === 'received') {

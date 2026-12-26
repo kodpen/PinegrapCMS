@@ -328,6 +328,8 @@ function pg_delivery_told_restored($order_id)
             db("UPDATE ship_tos SET delivered_told_at = 0 WHERE id = '" . (int) $ship_to_id . "'");
         }
     }
+
+    pg_shop_off_delivery_changed();
 }
 
 /**
@@ -456,6 +458,7 @@ function pg_delivery_told_follow($ship_to_id, $told, $before, $day, $new, $later
     if ($at !== (int) $told) {
         db("UPDATE ship_tos SET delivered_told_at = '" . (int) $at . "'
             WHERE (id = '" . (int) $ship_to_id . "') AND (delivered_told_at = '" . (int) $told . "')");
+        pg_shop_off_delivery_changed();
     }
 }
 

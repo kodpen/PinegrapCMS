@@ -15,7 +15,7 @@ module: withdrawal_panel, withdrawal_staff
 ## What can staff do?
 - `pg_withdrawal_standing()` reads the order anew and says which moves there are; none changes money or stock itself.
 - Open the return, a form for each delivery that left: a return of source `withdrawal` with `withdrawal_id`, approved at once with carrier, code and note, the buyer mailed by the approval. What went to no address is received at once ([[order-returns-without-delivery]]). Every piece in a return: the statement is handled.
-- Cancel the order, only while nothing left and the buyer keeps nothing: a link to the order's own cancel box (`#order-cancel-modal`), never a copy of it. A cancellation from any door marks the waiting statements handled (`pg_withdrawals_order_cancelled()`).
+- Cancel the order, only while nothing left and the buyer keeps nothing: a link to the order's own cancel box (`#order-cancel-modal`), never a copy of it. A cancellation from any door marks the waiting statements handled (`pg_withdrawals_order_cancelled()`, only with the order's status `cancelled`: a part refunded or returned elsewhere answers none).
 - Mark handled, with a note, no mail. Refuse, with a reason mailed to the buyer in the statement's language; not once a return stands.
 - Goods not sent of a statement that keeps a part: refund them on the order's screen, then Mark handled.
 
