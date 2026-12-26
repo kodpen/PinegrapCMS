@@ -7,7 +7,7 @@ description: Start file for the erp-order-* files: an order's ERP documents (inv
 - An order's side in the ERP (accounting) module: the documents it gets (invoice, cancel, return invoice), what its invoice holds, and, since 2026.11.0, its cost rows and net profit.
 
 ## Which decisions bind it?
-- A contact card's tax number not on the order's ERP account holds the automatic invoice (owner decision 2026-10-23, #1307): `erp-order-tax-number-difference.md`.
+- An order's tax number not on its ERP account holds the automatic invoice (owner decision 2026-10-23, #1307): `erp-order-tax-number-difference.md`.
 
 ## What does a person see?
 - The order screen's documents card: the four documents, their step states and the one Next button: `erp-order-documents-flow.md`.

@@ -25,11 +25,6 @@ function content_review_traffic_test_run($filter, $sort, $order)
 		return null;
 	}
 
-	// The visits of pages alone come with the Pages list's own reading of them.
-	if (strpos((string) file_get_contents(PG_FUNCTIONS_DIR . '/seo.php'), "\$column = \$page ? 'page_id' : 'item_id'") === false) {
-		return null;
-	}
-
 	$lines = array();
 	exec(escapeshellarg(PHP_BINARY) . ' ' . escapeshellarg(__DIR__ . '/helpers/content_review_traffic_run.php') . ' '
 		. escapeshellarg(json_encode(array('filter' => $filter, 'sort' => $sort, 'order' => $order))) . ' 2>&1', $lines);

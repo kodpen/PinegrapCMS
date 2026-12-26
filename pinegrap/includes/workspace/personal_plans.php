@@ -1091,7 +1091,9 @@ function ws_personal_plan_inbox_describe($viewer, $row, $base)
     $day = '';
 
     if (ws_personal_plan_repeat_ready() && ws_personal_plan_repeats($plan)) {
-        $time = ws_personal_plan_reminded_time($plan, (int) ($row['created_at'] ?? 0), ws_personal_plan_skips(array((int) $plan['id']))[(int) $plan['id']] ?? array());
+        $skips = ws_row_ahead('plan_skips', $plan['id']);
+        $skips = ($skips !== false) ? $skips : (ws_personal_plan_skips(array((int) $plan['id']))[(int) $plan['id']] ?? array());
+        $time = ws_personal_plan_reminded_time($plan, (int) ($row['created_at'] ?? 0), $skips);
 
         if ($time) {
             $plan = array_merge($plan, array('starts_at' => $time['starts_at'], 'ends_at' => $time['ends_at']));

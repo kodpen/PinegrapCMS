@@ -1577,6 +1577,9 @@ try {
 // (includes/fn/list_import_run.php): it goes a week after its last row.
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/list_import_run.php');
 pg_list_run_sweep();
+// Files that wait between two steps of an import, and the marks of erased
+// addresses beside them (includes/fn/import_erased_marks.php): a day.
+pg_import_waiting_sweep();
 } catch (Throwable $pg_job_thrown) {
     pg_job_part_failed($pg_job_thrown);
 }
@@ -1765,6 +1768,22 @@ if (pg_cron_job_is_enabled('api_webhook_job')) {
     api_webhook_dispatch(15);
 
     pg_cron_ran('api_webhook_job');
+
+}
+} catch (Throwable $pg_job_thrown) {
+    pg_job_part_failed($pg_job_thrown);
+}
+
+pg_job_part('refund_attempts');
+try {
+// Refunds whose answer from the payment service was lost: the service is asked
+// what became of them, a few every quarter of an hour. Before the parts below,
+// which read the refunds that are booked. One indexed count when none waits.
+if (pg_schema_has('order_refund_attempts')) {
+
+    require_once(dirname(__FILE__) . '/includes/fn/order_refund_attempts.php');
+
+    pg_refund_attempts_run(time());
 
 }
 } catch (Throwable $pg_job_thrown) {

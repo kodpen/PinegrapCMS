@@ -25,6 +25,7 @@ if (!defined('PG_ERP_ENTRY')) {
 }
 
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/base_move_erp.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/erp/receipt_numbers.php');
 
 /**
  * Run a statement without ending the request when it fails.
@@ -231,7 +232,8 @@ function erp_lock_rows($table, array $ids)
  * @param array $movement  account_id, doc_date, kind, direction, amount (kurus),
  *                         currency, exchange_rate, exchange_rate_date,
  *                         exchange_rate_source, amount_base, doc_type, doc_id,
- *                         description, created_by; reverses is the ledger row
+ *                         description, created_by, held_deposit
+ *                         (held_deposit.php); reverses is the ledger row
  *                         a 'cancel' movement turns round, when doc_id is not
  *                         the invoice or return it takes back
  * @return int|false  Row id, or false with the caller expected to roll back
@@ -266,11 +268,14 @@ function erp_account_post($movement)
         return false;
     }
 
+    // Only a marked row names the column, which an older schema does not have.
+    $held_deposit = (int) ($movement['held_deposit'] ?? 0);
+
     $ok = erp_query("INSERT INTO erp_account_transactions
-            (account_id, doc_date, kind, direction, amount, currency, exchange_rate,
+            (" . (($held_deposit > 0) ? 'held_deposit, ' : '') . "account_id, doc_date, kind, direction, amount, currency, exchange_rate,
              exchange_rate_date, exchange_rate_source, amount_base, doc_type, doc_id,
              description, created_by, created_at)
-        VALUES (
+        VALUES (" . (($held_deposit > 0) ? "'" . $held_deposit . "'," : '') . "
             '" . $account_id . "',
             '" . escape($movement['doc_date'] ?? date('Y-m-d')) . "',
             '" . escape($movement['kind'] ?? 'adjustment') . "',
@@ -381,7 +386,8 @@ function erp_statement_supplier_numbers(array $rows, array $numbers)
 /**
  * The statement's rows with a receipt or payment that was recorded without a
  * description named by its kind and number ("Payment #12"): the
- * reconciliation letter showed it as an amount with nothing beside it. Pure.
+ * reconciliation letter showed it as an amount with nothing beside it. A
+ * deposit to be given back says so. Pure.
  *
  * @param array $rows  erp_account_transactions rows
  * @return array
@@ -395,6 +401,10 @@ function erp_statement_money_words(array $rows)
 
         if (($word !== '') && (trim((string) $row['description']) === '')) {
             $rows[$index]['description'] = $word . ' #' . (int) $row['doc_id'];
+        }
+
+        if (($word !== '') && ((int) ($row['held_deposit'] ?? 0) === 1)) {
+            $rows[$index]['description'] .= ' (' . lang('deposit, to be given back') . ')';
         }
     }
 
@@ -442,7 +452,8 @@ function erp_account_statement($account_id, $from = '', $to = '')
           AND IF(i.doc_type = 'return', p.supplier_invoice_no, i.supplier_invoice_no) <> ''") as $invoice) {
         $numbers[(int) $invoice['id']] = (string) $invoice['supplier_invoice_no'];
     }
-    $rows = erp_statement_money_words(erp_statement_supplier_numbers($rows, $numbers));
+    $rows = erp_statement_supplier_numbers($rows, $numbers);
+    $rows = erp_statement_money_words(erp_statement_receipt_numbers($rows, erp_receipt_numbers_of_account($account_id)));
 
     $running = $opening;
     foreach ($rows as $index => $row) {

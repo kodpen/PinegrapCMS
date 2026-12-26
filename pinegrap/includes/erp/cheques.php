@@ -973,6 +973,7 @@ function erp_cheque_step($id, $step, $options, $user_id)
         $reason = mb_substr(trim((string) ($options['reason'] ?? '')), 0, 150);
         $posted = erp_post_receipt(array(
             'direction' => 'payment',
+            'closes_deposit' => is_array($opened) && (erp_held_deposit_state($opened)['mark'] === 1),
             'account_id' => $to_account,
             'cash_account_id' => (int) $cheque['portfolio_till_id'],
             'amount' => (int) $cheque['amount'],
@@ -982,6 +983,7 @@ function erp_cheque_step($id, $step, $options, $user_id)
             'exchange_rate_date' => $rate['rate_date'],
             'exchange_rate_source' => $rate['source'],
             'payment_method' => ((string) $cheque['kind'] === 'cheque') ? 'cheque' : 'other',
+            'undoes_receipt' => ($step === 'bounce'),
             'description' => mb_substr((($step === 'endorse')
                 ? lang(array('string' => '{var:1} passed on', 'vars' => $name))
                 : lang(array('string' => '{var:1} bounced', 'vars' => $name))) . (($reason !== '') ? ': ' . $reason : ''), 0, 255),

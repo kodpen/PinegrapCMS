@@ -332,7 +332,7 @@ function api_webhook_event_payloads() {
 			'fields' => $return + array(
 				'amount'        => array('integer', 'The amount refunded, in minor units (cents).'),
 				'refund_method' => array('string', 'How it went back: driver (the payment service), manual or credit (store credit).'),
-				'unclear'       => array('boolean', 'True when the payment service gave no clear answer and the refund is booked unconfirmed.')
+				'unclear'       => array('boolean', 'Always false: a refund without a clear answer from the payment service is announced once it is known to be paid.')
 			),
 			'sample' => $return_sample('refunded') + array('amount' => 34900, 'refund_method' => 'driver', 'unclear' => false)
 		),

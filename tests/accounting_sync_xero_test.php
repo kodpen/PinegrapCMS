@@ -19,6 +19,8 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/clock_turn.php');
+
 if (!defined('PG_INIT_LOADED')) {
 	define('PG_INIT_LOADED', true);
 }
@@ -203,7 +205,10 @@ function test_accounting_sync_xero_answers()
 
 	pg_assert_same('2026-11-27', pg_accounting_sync_xero_date('2026-11-27 10:00:00'), 'a datetime');
 	pg_assert_same(date('Y-m-d', 1790000000), pg_accounting_sync_xero_date(1790000000), 'a unix time');
-	pg_assert_same(date('Y-m-d'), pg_accounting_sync_xero_date('0000-00-00'), 'no date: today');
+	list($today, $given) = pg_test_in_one(PG_TEST_ONE_DAY, function () {
+		return array(date('Y-m-d'), pg_accounting_sync_xero_date('0000-00-00'));
+	});
+	pg_assert_same($today, $given, 'no date: today');
 }
 
 // The driver is found by the queue's pass.

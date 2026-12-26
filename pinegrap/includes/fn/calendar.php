@@ -1885,7 +1885,8 @@ function pg_calendar_event_ics($event, $host, $page_name, $rrule, $removed_dates
  *
  * @param string $occurrence_date     the occurrence's date, YYYY-MM-DD
  * @param string $start_date_and_time the event's start, YYYY-MM-DD HH:MM:SS
- * @param string $end_date_and_time   the event's end, YYYY-MM-DD HH:MM:SS
+ * @param string $end_date_and_time   the event's end, YYYY-MM-DD HH:MM:SS; ''
+ *                                    or a zero date: it ends as it starts
  * @return int[] array(start timestamp, end timestamp)
  */
 function pg_calendar_occurrence_window($occurrence_date, $start_date_and_time, $end_date_and_time)
@@ -1893,6 +1894,13 @@ function pg_calendar_occurrence_window($occurrence_date, $start_date_and_time, $
     $start_parts = explode(' ', (string) $start_date_and_time);
     $end_parts = explode(' ', (string) $end_date_and_time);
     $start = strtotime($occurrence_date . ' ' . ($start_parts[1] ?? '00:00:00'));
+
+    // No end: it ends as it starts. A clock time without a date would be read
+    // as today's, and the end would move with the day it is asked on.
+    if ($end_parts[0] === '') {
+        return array((int) $start, (int) $start);
+    }
+
     // Noon to noon, rounded: a day across a clock change is 23 or 25 hours.
     $days = (int) round((strtotime($end_parts[0] . ' 12:00:00') - strtotime($start_parts[0] . ' 12:00:00')) / 86400);
     $end_day = date('Y-m-d', strtotime($occurrence_date . ' 12:00:00 ' . (($days < 0) ? '-' : '+') . abs($days) . ' days'));

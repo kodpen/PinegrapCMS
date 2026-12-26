@@ -1106,6 +1106,10 @@ function ws_agent_activity_block($viewer, $agent, $counts, $form)
         lang('Last 30 days') . ': ' . ws_agent_activity_counts_text($mine['d30']),
     );
 
+    if (ws_ai_schema_ready()) {
+        $facts[] = ws_agent_hour_text(ws_agent_hour_count(ws_agent_request_value($agent)), ws_agent_hourly_max($agent));
+    }
+
     $waits = ws_ai_schema_ready() ? ws_agent_wait_count(ws_agent_request_value($agent)) : 0;
 
     if ($waits > 0) {

@@ -160,6 +160,10 @@ $result = db_q($query, array_merge(
     array((string) pg_auth_request_address(), (string) ($_SESSION['ecommerce']['order_id'] ?? '')))) or output_error(lang('Query failed.'));
 pg_payment_order_unlock($order_id);
 
+// So does the tax number, which goes with the billing information.
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_tax_number.php');
+pg_order_tax_write((int) ($_SESSION['ecommerce']['order_id'] ?? 0), array('tax_number' => '', 'tax_office' => ''));
+
 // if visitor tracking is on, update visitor record with order information, if visitor has not already created order or retrieved an order
 // (a visitor who signed in without a page view first has no visitor record)
 if ((VISITOR_TRACKING == true) && !empty($_SESSION['software']['visitor_id'])) {

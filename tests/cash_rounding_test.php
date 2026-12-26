@@ -128,7 +128,7 @@ $pdo->$add_function('DATE_FORMAT', function ($day, $format) { return substr((str
 $pdo->exec("CREATE TABLE erp_accounts (id INTEGER PRIMARY KEY, title, tax_number DEFAULT '', balance INTEGER DEFAULT 0)");
 $pdo->exec("CREATE TABLE erp_cash_accounts (id INTEGER PRIMARY KEY, name, currency, is_active DEFAULT 1, kind DEFAULT 'cash', balance INTEGER DEFAULT 0, opening_balance INTEGER DEFAULT 0, updated_at)");
 $pdo->exec("CREATE TABLE erp_cash_transactions (id INTEGER PRIMARY KEY, cash_account_id INTEGER, doc_date, direction, amount INTEGER, currency, exchange_rate, exchange_rate_date, exchange_rate_source, amount_base INTEGER, account_id INTEGER, doc_type, doc_id INTEGER, payment_method, transfer_pair_id, description, created_by, created_at, order_id INTEGER DEFAULT 0)");
-$pdo->exec("CREATE TABLE erp_account_transactions (id INTEGER PRIMARY KEY, account_id INTEGER, doc_date, kind, direction, amount INTEGER, currency, exchange_rate, exchange_rate_date, exchange_rate_source, amount_base INTEGER, doc_type, doc_id INTEGER, description, created_by, created_at)");
+$pdo->exec("CREATE TABLE erp_account_transactions (id INTEGER PRIMARY KEY, account_id INTEGER, doc_date, kind, direction, amount INTEGER, currency, exchange_rate, exchange_rate_date, exchange_rate_source, amount_base INTEGER, doc_type, doc_id INTEGER, description, created_by, created_at, held_deposit INTEGER NOT NULL DEFAULT 0)");
 $pdo->exec("CREATE TABLE erp_settlements (id INTEGER PRIMARY KEY, invoice_id INTEGER, account_txn_id INTEGER, account_id INTEGER, doc_date, amount INTEGER, amount_base INTEGER, created_by, created_at, UNIQUE (invoice_id, account_txn_id))");
 $pdo->exec("CREATE TABLE erp_invoices (id INTEGER PRIMARY KEY, account_id INTEGER, direction DEFAULT 'sales', doc_type DEFAULT 'invoice', full_number, currency, exchange_rate, exchange_rate_date DEFAULT '', exchange_rate_source DEFAULT '', issue_date, payment_date DEFAULT '', grand_total INTEGER, grand_total_base INTEGER, paid_total INTEGER DEFAULT 0, status DEFAULT 'issued', order_id INTEGER DEFAULT 0, parent_invoice_id INTEGER DEFAULT 0, is_internet_sale DEFAULT 0, updated_at)");
 $pdo->exec("CREATE TABLE currencies (id INTEGER PRIMARY KEY, name, code, symbol, base DEFAULT 0, exchange_rate)");
@@ -144,9 +144,9 @@ function db_item($sql) { $row = db_items($sql); return $row ? $row[0] : null; }
 function db_value($sql) { $value = $GLOBALS['pdo']->query(sql($sql))->fetchColumn(); return ($value === false) ? '' : $value; }
 function erp_query($sql)
 {
-	if (preg_match('/^INSERT INTO (\w+) SET(.*?)(ON DUPLICATE KEY UPDATE(.*))?$/s', $sql, $m)) {
+	if (preg_match('/^INSERT INTO (\w+) SET(.*?)$/s', $sql, $m)) {
 		preg_match_all("/(\w+) = '((?:[^']|'')*)'/", $m[2], $set);
-		$sql = 'INSERT INTO ' . $m[1] . ' (' . implode(',', $set[1]) . ") VALUES ('" . implode("','", $set[2]) . "') ON CONFLICT (invoice_id, account_txn_id) DO UPDATE SET " . $m[4];
+		$sql = 'INSERT INTO ' . $m[1] . ' (' . implode(',', $set[1]) . ") VALUES ('" . implode("','", $set[2]) . "')";
 	}
 	return $GLOBALS['pdo']->exec(sql($sql));
 }
@@ -161,6 +161,7 @@ function pg_config_text($name) { return ($name === 'cash_rounding') ? $GLOBALS['
 function pg_erp_store_country() { return $GLOBALS['country']; }
 function pg_base_move_erp_carried($code) { return false; }
 function erp_lock_refusal($date) { return ''; }
+function erp_locked($date) { return false; }
 function erp_db_error() { return ''; }
 function erp_tx_begin() { return $GLOBALS['pdo']->beginTransaction(); }
 function erp_tx_commit() { return $GLOBALS['pdo']->commit(); }
@@ -182,6 +183,7 @@ require $pg_dir . '/includes/erp/money.php';
 require $pg_dir . '/includes/erp/fx.php';
 require $pg_dir . '/includes/erp/remainder.php';
 require $pg_dir . '/includes/erp/cash_rounding.php';
+require $pg_dir . '/includes/erp/held_deposit.php';
 // The two readers of the returns need more of the shop than this has.
 function erp_invoice_returned_total($id) { return 0; }
 foreach (array('settlement', 'cash') as $file) {

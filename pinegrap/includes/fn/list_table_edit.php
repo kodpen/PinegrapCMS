@@ -38,7 +38,7 @@ function pg_list_table_record_row(array $source, $id)
 
     $result = db_q(
         'SELECT ' . $source['id'] . ' AS pg_lt_id' . (($source['select'] !== '') ? ', ' . $source['select'] : '')
-        . ' FROM ' . $source['from']
+        . ' FROM ' . pg_list_table_from_for($source, $source['select'] . ' ' . $source['where'])
         . ' WHERE (' . $source['where'] . ') AND (' . $source['id'] . ' = ?)'
         . ($source['group'] ? ' GROUP BY ' . $source['id'] : '')
         . ' LIMIT 1',

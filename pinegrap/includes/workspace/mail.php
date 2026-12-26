@@ -49,7 +49,11 @@ define('WS_MAIL_TEXT_MAX', 1048576);
  */
 function ws_mail_box($box_id)
 {
-    $row = db_item("SELECT * FROM ws_mail_boxes WHERE id = '" . (int) $box_id . "'");
+    $row = ws_row_ahead('mail_box', $box_id);
+
+    if ($row === false) {
+        $row = db_item("SELECT * FROM ws_mail_boxes WHERE id = '" . (int) $box_id . "'");
+    }
 
     return is_array($row) ? $row : null;
 }
