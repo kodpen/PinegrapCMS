@@ -8,7 +8,7 @@ description: Records read and proposed from the Page Design Studio's Assistant t
 - Pinegrap AI gets the tools of the same request as if asked in the talk (`ws_ai_studio_as_talk()`), less what the window lacks (`assistant-windows-list.md`); they run as in the talk, with the same gates and the card "Permission needed".
 
 ## When does a step carry these tools?
-- Only after `load_tools`, never by the request's words. Its line names them by group; `ws_ai_studio_groups()` adds groups for the tools a talk always has (records, older pictures, feedback). "change" and "task" bring "records" with them.
+- Only after `load_tools`, never by the request's words. Its line names them by group, the Studio's own `read_3d_guide` and `draw_3d` among them; `ws_ai_studio_groups()` adds groups for the tools a talk always has (records, older pictures, feedback). "change" and "task" bring "records" with them.
 - Its answer also tells the time and, with "task", the people: the Studio's first message holds neither.
 - Measured on a sandbox with every permission (2026-12-25, 2.2 characters a token): a page request 32 tools, 12,700 tokens before; 33 tools, 13,600 now. With "records" loaded 15,800. With "change" 47,500, of which `propose_change` alone is 27,500, as in a talk.
 

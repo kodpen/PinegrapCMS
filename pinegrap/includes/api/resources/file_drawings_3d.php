@@ -251,7 +251,7 @@ function api_file_drawing_3d_order_of($params, $app, $context = array()) {
 // not read, or one without a canvas, ends the call with a 404.
 function api_file_drawing_3d_canvas($message_id) {
 
-	if (!pg_agent_guide_module_on('workspace')) {
+	if (!defined('WORKSPACE_ENABLED') || (WORKSPACE_ENABLED != true)) {
 
 		api_fail_validation(lang('The Workspace is switched off on this site.'), 'message_id');
 

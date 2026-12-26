@@ -10,12 +10,12 @@ module: designer_ai_picture
 - The document (`pg_design_ai_picture_doc()`): the file as a layer covering the board (`pg_design_ai_picture_cover()`), then each text or shape layer as an agent's canvas write makes it (`ws_canvas_write_layer()`). A rectangle or ellipse keeps its own w and h. A text with no font or preset is set in Roboto: a font list (`sans`) leaves the drawing to a browser.
 
 ## How does a 3D drawing get into it?
-- While 3D is offered the request has `read_3d_guide` and `draw_3d` too (`pg_picture_drawing_3d_tools()`), and `drawing` (d1) in place of `file` lays the draft under the layers (`api/api-3d-drawings.md`); Claude there has neither yet.
+- While 3D is offered the request has `read_3d_guide` and `draw_3d` too (`pg_picture_drawing_3d_tools()`) once `load_tools` brings them, and `drawing` (d1) in place of `file` lays the draft under the layers (`api/api-3d-drawings.md`); Claude there has neither yet.
 
 ## Who draws it and where is it kept?
 - The call is checked with the proposal's earlier operations before anything is drawn (`pg_design_ai_picture_precheck()`, the place's src as a stand-in): a place an earlier call removed is refused with "Nothing was drawn." and no file is written (#16951). Should it fail after the draw, the file is removed (`pg_design_ai_picture_forget()`).
 - It is written by `pg_picture_drawing_write()` (`includes/fn/picture_drawing.php`), the writer of `POST /files/drawings` too (`api/api-file-drawings.md`). The server draws it where it draws every part, a missing font file fetched first (`platform/image-server-draw-font-fetch.md`).
-- Otherwise the file is a blank PNG and the document is marked `picture: pending`; a document its version refuses is refused before saving, and a pending picture whose version was not kept is deleted.
+- Otherwise the file is a blank PNG and the document is marked `picture: pending`; a document its version refuses is refused before saving, and one whose version was not kept is deleted.
 - A new PNG in the design's folder (`pg_design_ai_attach_folder()`), its document kept with `pg_image_editor_canvas_keep(..., 'agent', true)`: it opens in the Artifact Canvas with its layers, and its texts enter the site's translation (`core/picture-text-translation-draw.md`).
 - Every pending picture of a proposal is drawn by the person's browser when its card is drawn (`picturesSync()` in `designer_ai.js`, one per picture) and posted once to `ai_picture_take` (`pg_design_ai_picture_take()`): the person may edit the folder, the newest version is the agent's and pending and still the file's pixels; a conditional UPDATE claims it.
 
