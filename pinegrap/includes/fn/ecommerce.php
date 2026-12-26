@@ -15722,6 +15722,11 @@ function process_order_cancellation_locked($order_id, $reason = '', $is_admin = 
         }
     }
 
+    // Nothing more is sent: an address that got a part of its goods was
+    // delivered with its last arrival.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/delivery_told.php');
+    pg_delivery_told_order($order_id);
+
     // One place, so every cancellation reports itself: the panel, the customer's
     // own self-service, and the API all arrive here.
     require_once(PG_FUNCTIONS_DIR . '/includes/api/outbound/webhooks.php');
@@ -16427,6 +16432,10 @@ function pg_order_restore_cancelled_locked($order_id, $status = 'complete', &$re
     if ($stock_line !== '') {
         log_activity($stock_line);
     }
+
+    // An address that waits for a part of its goods again is not delivered.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/delivery_told.php');
+    pg_delivery_told_restored($order_id);
 
     // The automatic e-mails the cancellation withdrew start again, and the
     // customer it wrote to hears that the order stands.

@@ -258,6 +258,31 @@ function pg_units_part_sent(array $units)
 }
 
 /**
+ * pg_units_to_send() of an order's lines, by the address they go to.
+ *
+ * @param int $order_id
+ * @return array ship_to id => list of units
+ */
+function pg_order_address_units($order_id)
+{
+    $order_id = (int) $order_id;
+    $units = ($order_id > 0) ? (pg_orders_units_to_send(array($order_id))[$order_id] ?? array()) : array();
+    $addresses = array();
+
+    if (!$units) {
+        return $addresses;
+    }
+
+    foreach ((array) db_items("SELECT id, ship_to_id FROM order_items WHERE (order_id = '" . $order_id . "') AND (ship_to_id > 0)") as $line) {
+        if (isset($units[(int) $line['id']])) {
+            $addresses[(int) $line['ship_to_id']][] = $units[(int) $line['id']];
+        }
+    }
+
+    return $addresses;
+}
+
+/**
  * The addresses of an order that got a part of their goods and wait for the
  * rest (pg_units_part_sent()).
  *
@@ -266,22 +291,7 @@ function pg_units_part_sent(array $units)
  */
 function pg_order_part_sent_addresses($order_id)
 {
-    $order_id = (int) $order_id;
-    $units = ($order_id > 0) ? (pg_orders_units_to_send(array($order_id))[$order_id] ?? array()) : array();
-
-    if (!pg_units_part_sent($units)) {
-        return array();
-    }
-
-    $addresses = array();
-
-    foreach ((array) db_items("SELECT id, ship_to_id FROM order_items WHERE (order_id = '" . $order_id . "') AND (ship_to_id > 0)") as $line) {
-        if (isset($units[(int) $line['id']])) {
-            $addresses[(int) $line['ship_to_id']][] = $units[(int) $line['id']];
-        }
-    }
-
-    return array_keys(array_filter($addresses, 'pg_units_part_sent'));
+    return array_keys(array_filter(pg_order_address_units($order_id), 'pg_units_part_sent'));
 }
 
 /**
