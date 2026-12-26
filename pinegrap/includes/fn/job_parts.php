@@ -104,7 +104,7 @@ function pg_job_part_failed($thrown)
     // The number only: MySQL's own text can hold a value of a row. It is in
     // the server's error log.
     try {
-        if ($place['helper'] && is_object(db::$con) && (($errno = mysqli_errno(db::$con)) !== 0)) {
+        if ($place['helper'] && (db::$con instanceof mysqli) && (($errno = mysqli_errno(db::$con)) !== 0)) {
             $message .= ' (MySQL ' . $errno . ')';
         }
     } catch (Throwable $closed) {
