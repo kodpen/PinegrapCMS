@@ -312,6 +312,32 @@ function pg_commission_order_refund_sql($ready)
 }
 
 /**
+ * The number of the order a commission's order was exchanged for, for a
+ * select that joins orders; '' on a site without the columns yet.
+ *
+ * @param bool $ready whether orders has follows_order_id and follows_kind
+ * @return string
+ */
+function pg_commission_order_follows_sql($ready)
+{
+    return $ready ? ", IF(orders.follows_kind = 'exchange', (SELECT followed.order_number FROM orders AS followed WHERE followed.id = orders.follows_order_id), '') AS exchanged_order_number" : '';
+}
+
+/**
+ * The line a commission of an exchange order carries under its order's
+ * number, '' for any other. Pure.
+ *
+ * @param array $record a row with exchanged_order_number
+ * @return string escaped
+ */
+function pg_commission_list_follows_note($record)
+{
+    $number = (string) ($record['exchanged_order_number'] ?? '');
+
+    return ($number === '') ? '' : '<div class="small fg-secondary fw-normal">' . h(lang(array('string' => 'Exchange for order {var:1}', 'vars' => array($number)))) . '</div>';
+}
+
+/**
  * The badge of a commission whose order's money went back in full or in
  * part, by the payment or by gift cards, '' otherwise. A partial refund moves no commission, so whoever pays
  * it sees that the sale it was worked out on got smaller; the refund that
@@ -383,7 +409,7 @@ function pg_commission_edit_summary($record)
     if (((int) ($record['order_id'] ?? 0) > 0) && ((string) ($record['order_number'] ?? '') !== '')) {
         $order = '<a href="' . OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/view_order.php?id=' . (int) $record['order_id'] . '">' . h($record['order_number']) . '</a>';
     }
-    $rows[lang('Order')] = $order . pg_commission_list_cancelled_badge($record['order_status'] ?? null) . pg_commission_list_refunded_badge($record);
+    $rows[lang('Order')] = $order . pg_commission_list_cancelled_badge($record['order_status'] ?? null) . pg_commission_list_refunded_badge($record) . pg_commission_list_follows_note($record);
 
     if (array_key_exists('product_name', $record)) {
         $rows[lang('Product')] = h(pg_product_pair_name($record['product_name'], $record['product_short_description'] ?? ''));
@@ -508,7 +534,7 @@ function pg_commission_list_row($commission)
         'status' => pg_list_cell('<span class="badge ' . ($badges[$status] ?? 'theme-secondary fw-light') . '">' . h(lang(ucwords($status))) . '</span>' . pg_commission_list_cancelled_badge($commission['order_status'] ?? null) . pg_commission_list_refunded_badge($commission)),
         'amount' => pg_list_cell(h(pg_base_move_past_commission_text($commission)), 'align-middle text-end'),
         'frequency' => pg_list_cell(h(pg_commission_list_periods()[(string) $commission['period']] ?? lang(ucwords((string) $commission['period'])))),
-        'order_number' => pg_list_cell(h($commission['order_number'])),
+        'order_number' => pg_list_cell(h($commission['order_number']) . pg_commission_list_follows_note($commission)),
         'product' => pg_list_cell(h($product)),
         'created' => pg_list_cell(pg_commission_list_when($commission['created_timestamp'], (string) $commission['created_username'])),
         'last_modified' => pg_list_cell(pg_commission_list_when($commission['last_modified_timestamp'], (string) $commission['last_modified_username'])),
@@ -566,7 +592,7 @@ function pg_commission_list_source($user, $params)
         'id' => 'commissions.id',
         'id_order' => 'desc',
         'select' => 'commissions.id, commissions.affiliate_code, commissions.reference_code, commissions.status, commissions.amount,
-            commissions.created_timestamp, commissions.last_modified_timestamp, contacts.affiliate_name, orders.order_number, orders.status AS order_status' . pg_commission_order_refund_sql(pg_schema_has('orders', 'refunded_amount')) . ',
+            commissions.created_timestamp, commissions.last_modified_timestamp, contacts.affiliate_name, orders.order_number, orders.status AS order_status' . pg_commission_order_refund_sql(pg_schema_has('orders', 'refunded_amount')) . pg_commission_order_follows_sql(pg_schema_has('orders', 'follows_order_id') && pg_schema_has('orders', 'follows_kind')) . ',
             recurring_commission_profiles.period, recurring_commission_profiles.product_name,
             recurring_commission_profiles.product_short_description,
             created_user.user_username AS created_username, last_modified_user.user_username AS last_modified_username',
