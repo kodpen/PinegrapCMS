@@ -4350,8 +4350,18 @@ function get_page_content($page_id, $system_content = '', $extra_system_content 
                 // the count is of all of them. $comments, the page's comments
                 // switch above, holds the rows from here on as it always has,
                 // so a second blank <system> region of the page draws no
-                // comments.
-                $comments_read = pg_comments_rows($system_region_properties['page_id'], $comments_thread, $comments_viewer, array('featured' => 'filter', 'view' => $_GET['comments'] ?? null));
+                // comments. A thread of more than PG_COMMENTS_BLOCK_PAGE
+                // comments is read one page at a time (?comments_page=, else
+                // the page that holds ?comment=, else the newest); the search
+                // index reads it whole, as it does the comments widget.
+                $comments_part_asked = (defined('UPDATE_SEARCH_INDEX') && (UPDATE_SEARCH_INDEX === true)) ? array() : array(
+                    'size' => PG_COMMENTS_BLOCK_PAGE,
+                    'page' => pg_comments_widget_page_param($_GET['comments_page'] ?? null),
+                    'comment' => pg_comment_parent_posted_id($_GET['comment'] ?? null),
+                );
+                $comments_read = pg_comments_rows($system_region_properties['page_id'], $comments_thread, $comments_viewer, array('featured' => 'filter', 'view' => $_GET['comments'] ?? null, 'part' => $comments_part_asked));
+                $comments_part = $comments_read['part'] ?? null;
+                $comments_in_parts = !empty($comments_read['in_parts']);
                 $number_of_comments = $comments_read['count'];
                 $featured_comments_exist = $comments_read['has_featured'];
                 $featured = $comments_read['featured_view'];
@@ -4378,9 +4388,9 @@ function get_page_content($page_id, $system_content = '', $extra_system_content 
                         lang('Featured ') .
                         h(get_comment_label(array(
                             'label' => $system_region_properties['comments_label'],
-                            'number' => count($comments))));
+                            'number' => $comments_part ? $comments_part['total'] : count($comments))));
                         // Same address with comments=all; the rest of the query is kept.
-                        $output_switch_url = h(pg_comment_view_switch_url(get_request_uri(), 'all') . '#software_comments');
+                        $output_switch_url = h(pg_comment_view_switch_url(get_request_uri(), 'all', $comments_in_parts) . '#software_comments');
                         $output_switch = '<a href="' . $output_switch_url . '" class="show_all">' . lang('Show All') . ' (' . pg_format_number($number_of_comments, 0) . ')</a> &nbsp; &nbsp; ';
 						
 
@@ -4397,7 +4407,7 @@ function get_page_content($page_id, $system_content = '', $extra_system_content 
                         // If there are featured comments, then output switch for that.
                         if ($featured_comments_exist == true) {
                             // Same address without the comments parameter.
-                            $output_switch_url = h(pg_comment_view_switch_url(get_request_uri(), '') . '#software_comments');
+                            $output_switch_url = h(pg_comment_view_switch_url(get_request_uri(), '', $comments_in_parts) . '#software_comments');
                             $output_switch = '<a href="' . $output_switch_url . '" class="show_featured">' . lang('Show Featured') . '</a> &nbsp; &nbsp; ';
 							
                            
@@ -4432,7 +4442,8 @@ function get_page_content($page_id, $system_content = '', $extra_system_content 
                             </div>';
                     }
                     
-                    $count = 0;
+                    // A comment keeps the number it has in the whole thread.
+                    $count = $comments_part ? $comments_part['before'] : 0;
                     
                     // loop through all comments in order to prepare to output them
                     foreach ($comments as $comment) {
@@ -4697,6 +4708,12 @@ function get_page_content($page_id, $system_content = '', $extra_system_content 
                             </div>
                             ' . $output_edit_container_end;
 						}
+                    }
+
+                    // The way to the rest of a long thread, in the view shown.
+                    // An e-mail has no address of its own to lead to.
+                    if ($comments_part && !$email) {
+                        $output_comments .= pg_comments_part_links_html($comments_part, $cm_bs, pg_comment_view_switch_url(get_request_uri(), ($featured_comments_exist && !$featured) ? 'all' : '', true));
                     }
                 }
                 
@@ -5174,25 +5191,33 @@ function get_page_content($page_id, $system_content = '', $extra_system_content 
                         $output_rating_field = '';
                        
                         if($comments_rating != false){
+                            // Clipped rather than display:none, which the keyboard skips and
+                            // the browser cannot point at when no star is chosen.
+                            require_once(PG_FUNCTIONS_DIR . '/includes/fn/comment_stars.php');
+                            $rating_error = (string) ($liveform->field_error_texts()['rating'] ?? '');
+                            $rating_field_attributes = array('class' => 'btn-check', 'required' => 'true', 'feedback_id' => 'comment_rating_note',
+                                'style' => 'position:absolute;width:1px;height:1px;margin:0;overflow:hidden;clip:rect(0,0,0,0);pointer-events:none');
                             $output_rating_field = '
                             <style>
+                            .rating .btn-check:focus-visible+label{outline: 2px solid currentColor; outline-offset: 2px;}
+                            .rating:not(:has(.btn-check:checked)) label,
                             .rating .btn-check:checked+label~label{
                                 background-image: url("data:image/svg+xml,<svg xmlns=\'http://www.w3.org/2000/svg\' width=\'16\' height=\'16\' fill=\'currentColor\' class=\'bi bi-star\' viewBox=\'0 0 16 16\'><path d=\'M2.866 14.85c-.078.444.36.791.746.593l4.39-2.256 4.389 2.256c.386.198.824-.149.746-.592l-.83-4.73 3.522-3.356c.33-.314.16-.888-.282-.95l-4.898-.696L8.465.792a.513.513 0 0 0-.927 0L5.354 5.12l-4.898.696c-.441.062-.612.636-.283.95l3.523 3.356-.83 4.73zm4.905-2.767-3.686 1.894.694-3.957a.565.565 0 0 0-.163-.505L1.71 6.745l4.052-.576a.525.525 0 0 0 .393-.288L8 2.223l1.847 3.658a.525.525 0 0 0 .393.288l4.052.575-2.906 2.77a.565.565 0 0 0-.163.506l.694 3.957-3.686-1.894a.503.503 0 0 0-.461 0z\'/></svg>") !important;
                             }
                             </style>
                             <div>' . lang('Rating') . ':</div>
-                            <div class="rating btn-group" role="group" aria-label="Rating">
-                                ' . $liveform->output_field(array('type'=>'radio', 'name'=>'rating', 'id'=>'comment_rating_1', 'value'=>'1', 'class'=>'btn-check' , 'style'=>'display:none')) . '
+                            <div class="rating btn-group" role="radiogroup" aria-label="' . h(lang('Rating')) . '" aria-required="true"' . (($rating_error !== '') ? ' aria-invalid="true" aria-describedby="comment_rating_note"' : '') . '>
+                                ' . $liveform->output_field(array('type'=>'radio', 'name'=>'rating', 'id'=>'comment_rating_1', 'value'=>'1', 'aria-label'=>lang(array('string'=>'{var:1} out of 5', 'vars'=>'1'))) + $rating_field_attributes) . '
                                 <label for="comment_rating_1" style="cursor:pointer;min-width: 16px;min-height: 16px;background-image: url(&quot;data: image/svg+xml,<svg xmlns=\'http://www.w3.org/2000/svg\' width=\'16\' height=\'16\' fill=\'currentColor\' class=\'bi bi-star-fill\' viewBox=\'0 0 16 16\'><path d=\'M3.612 15.443c-.386.198-.824-.149-.746-.592l.83-4.73L.173 6.765c-.329-.314-.158-.888.283-.95l4.898-.696L7.538.792c.197-.39.73-.39.927 0l2.184 4.327 4.898.696c.441.062.612.636.282.95l-3.522 3.356.83 4.73c.078.443-.36.79-.746.592L8 13.187l-4.389 2.256z\'/></svg>&quot;);background-repeat: no-repeat;background-position: center;"></label>
-                                ' . $liveform->output_field(array('type'=>'radio', 'name'=>'rating', 'id'=>'comment_rating_2', 'value'=>'2', 'class'=>'btn-check' , 'style'=>'display:none')) . '
+                                ' . $liveform->output_field(array('type'=>'radio', 'name'=>'rating', 'id'=>'comment_rating_2', 'value'=>'2', 'aria-label'=>lang(array('string'=>'{var:1} out of 5', 'vars'=>'2'))) + $rating_field_attributes) . '
                                 <label for="comment_rating_2" style="cursor:pointer;min-width: 16px;min-height: 16px;background-image: url(&quot;data: image/svg+xml,<svg xmlns=\'http://www.w3.org/2000/svg\' width=\'16\' height=\'16\' fill=\'currentColor\' class=\'bi bi-star-fill\' viewBox=\'0 0 16 16\'><path d=\'M3.612 15.443c-.386.198-.824-.149-.746-.592l.83-4.73L.173 6.765c-.329-.314-.158-.888.283-.95l4.898-.696L7.538.792c.197-.39.73-.39.927 0l2.184 4.327 4.898.696c.441.062.612.636.282.95l-3.522 3.356.83 4.73c.078.443-.36.79-.746.592L8 13.187l-4.389 2.256z\'/></svg>&quot;);background-repeat: no-repeat;background-position: center;"></label>
-                                ' . $liveform->output_field(array('type'=>'radio', 'name'=>'rating', 'id'=>'comment_rating_3', 'value'=>'3', 'class'=>'btn-check' , 'style'=>'display:none')) . '
+                                ' . $liveform->output_field(array('type'=>'radio', 'name'=>'rating', 'id'=>'comment_rating_3', 'value'=>'3', 'aria-label'=>lang(array('string'=>'{var:1} out of 5', 'vars'=>'3'))) + $rating_field_attributes) . '
                                 <label for="comment_rating_3" style="cursor:pointer;min-width: 16px;min-height: 16px;background-image: url(&quot;data: image/svg+xml,<svg xmlns=\'http://www.w3.org/2000/svg\' width=\'16\' height=\'16\' fill=\'currentColor\' class=\'bi bi-star-fill\' viewBox=\'0 0 16 16\'><path d=\'M3.612 15.443c-.386.198-.824-.149-.746-.592l.83-4.73L.173 6.765c-.329-.314-.158-.888.283-.95l4.898-.696L7.538.792c.197-.39.73-.39.927 0l2.184 4.327 4.898.696c.441.062.612.636.282.95l-3.522 3.356.83 4.73c.078.443-.36.79-.746.592L8 13.187l-4.389 2.256z\'/></svg>&quot;);background-repeat: no-repeat;background-position: center;"></label>
-                                ' . $liveform->output_field(array('type'=>'radio', 'name'=>'rating', 'id'=>'comment_rating_4', 'value'=>'4', 'class'=>'btn-check' , 'style'=>'display:none')) . '
+                                ' . $liveform->output_field(array('type'=>'radio', 'name'=>'rating', 'id'=>'comment_rating_4', 'value'=>'4', 'aria-label'=>lang(array('string'=>'{var:1} out of 5', 'vars'=>'4'))) + $rating_field_attributes) . '
                                 <label for="comment_rating_4" style="cursor:pointer;min-width: 16px;min-height: 16px;background-image: url(&quot;data: image/svg+xml,<svg xmlns=\'http://www.w3.org/2000/svg\' width=\'16\' height=\'16\' fill=\'currentColor\' class=\'bi bi-star-fill\' viewBox=\'0 0 16 16\'><path d=\'M3.612 15.443c-.386.198-.824-.149-.746-.592l.83-4.73L.173 6.765c-.329-.314-.158-.888.283-.95l4.898-.696L7.538.792c.197-.39.73-.39.927 0l2.184 4.327 4.898.696c.441.062.612.636.282.95l-3.522 3.356.83 4.73c.078.443-.36.79-.746.592L8 13.187l-4.389 2.256z\'/></svg>&quot;);background-repeat: no-repeat;background-position: center;"></label>
-                                ' . $liveform->output_field(array('type'=>'radio', 'name'=>'rating', 'id'=>'comment_rating_5', 'value'=>'5', 'checked'=>'checked', 'class'=>'btn-check' , 'style'=>'display:none')) . '
+                                ' . $liveform->output_field(array('type'=>'radio', 'name'=>'rating', 'id'=>'comment_rating_5', 'value'=>'5', 'aria-label'=>lang(array('string'=>'{var:1} out of 5', 'vars'=>'5'))) + $rating_field_attributes) . '
                                 <label for="comment_rating_5" style="cursor:pointer;min-width: 16px;min-height: 16px;background-image: url(&quot;data: image/svg+xml,<svg xmlns=\'http://www.w3.org/2000/svg\' width=\'16\' height=\'16\' fill=\'currentColor\' class=\'bi bi-star-fill\' viewBox=\'0 0 16 16\'><path d=\'M3.612 15.443c-.386.198-.824-.149-.746-.592l.83-4.73L.173 6.765c-.329-.314-.158-.888.283-.95l4.898-.696L7.538.792c.197-.39.73-.39.927 0l2.184 4.327 4.898.696c.441.062.612.636.282.95l-3.522 3.356.83 4.73c.078.443-.36.79-.746.592L8 13.187l-4.389 2.256z\'/></svg>&quot;);background-repeat: no-repeat;background-position: center;"></label>
-                            </div>';
+                            </div>' . pg_comment_stars_note_html('comment_rating_note', $rating_error);
                         }
 
 
@@ -5564,7 +5589,7 @@ function get_page_content($page_id, $system_content = '', $extra_system_content 
                 $_comments_html = '
                     <div class="software_comments' . ($cm_bs ? ' pg-comments' : '') . '">
                         ' . $output_comments . '
-                        <script>software.init_share_comment({comment_label: \'' . escape_javascript($comment_label) . '\'})</script>
+                        <script>software.init_share_comment({comment_label: \'' . escape_javascript($comment_label) . '\'' . ($comments_in_parts ? ', in_parts: true' : '') . '})</script>
                         ' . $output_allow_new_comments_form . '
                         ' . $output_disallow_new_comment_message . '
                         ' . $output_comment_form . '

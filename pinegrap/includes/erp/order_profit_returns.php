@@ -173,7 +173,7 @@ function erp_order_profit_returns_read_chunk($by_invoice, $items)
     $costs = array();
 
     if (function_exists('erp_stock_ready') && erp_stock_ready()) {
-        $costs = erp_profit_move_costs(db_items("SELECT line_id, kind, cost_total FROM erp_stock_moves
+        $costs = erp_profit_move_costs(db_items("SELECT line_id, kind, cost_total, " . pg_stock_cost_columns('unit_cost') . " FROM erp_stock_moves
             WHERE invoice_id IN (" . $in . ") AND kind IN ('sale', 'sales_return')"));
     }
 
@@ -209,7 +209,8 @@ function erp_order_profit_returns_read_chunk($by_invoice, $items)
                 $cost = $costs['sales_return:' . (int) $line['id']] ?? null;
 
                 if (($cost === null) && isset($costs['sale:' . $sold_id]) && ($read['sold'][$sold_id]['units'] > 0)) {
-                    $cost = (int) round($costs['sale:' . $sold_id] * (float) $line['quantity'] / $read['sold'][$sold_id]['units']);
+                    $cost = (int) round($costs['sale:' . $sold_id] * (float) $line['quantity'] / $read['sold'][$sold_id]['units']
+                        * erp_order_profit_returned_share(array('units' => (float) $line['quantity'], 'gross' => $grosses[$index]), $read['sold'][$sold_id]));
                 }
 
                 $card = isset($cards[$product_id]) || erp_on_behalf_marked($line);
@@ -444,7 +445,8 @@ function erp_order_profit_given_back($order, $returns, $charge_tax = 0, $cards =
     $whole = !empty($all_sold);
 
     foreach ($all_sold as $line_id => $sold) {
-        $whole = $whole && (($lines[$line_id]['units'] ?? 0) > $sold['units'] - 0.00001);
+        $whole = $whole && (($lines[$line_id]['units'] ?? 0) > $sold['units'] - 0.00001)
+            && (erp_order_profit_returned_share($lines[$line_id], $sold) >= 1);
     }
 
     if ($whole) {
@@ -541,9 +543,28 @@ function erp_order_profit_given_back($order, $returns, $charge_tax = 0, $cards =
 }
 
 /**
+ * How much of its returned units' price a returned line gave back: below 1
+ * for a set of which the buyer kept a part. Within half a percent it is the
+ * whole, since a price brought over from another currency is rounded. Pure.
+ *
+ * @param array $line units, gross
+ * @param array $sold units, gross of the sold line; empty for a line that names none
+ * @return float
+ */
+function erp_order_profit_returned_share($line, $sold)
+{
+    $worth = ((float) ($sold['units'] ?? 0) > 0) ? $sold['gross'] / $sold['units'] * (float) $line['units'] : 0;
+    $share = ($worth > 0) ? max(0, (float) $line['gross']) / $worth : 1;
+
+    return ($share < 0.995) ? $share : 1;
+}
+
+/**
  * The units the return invoices took back of each order line, without those
  * the order already lost before they were sent (order unsent): a refund and a
- * return of one line name the same units, so their cost comes off once. Pure.
+ * return of one line name the same units, so their cost comes off once. A set
+ * of which the buyer kept a part is taken back by the share of its price that
+ * was given back: the rest of it stays sold. Pure.
  *
  * @param array|null $returns  one order of erp_order_profit_returns_read()
  * @param array      $unsent   order_item_id => units given back before they were sent
@@ -567,6 +588,7 @@ function erp_order_profit_returned_units($returns, $unsent = array())
         }
 
         $cost = ($line['cost'] === null) ? null : (int) round($line['cost'] * $units / $line['units']);
+        $units *= erp_order_profit_returned_share($line, $returns['sold'][$line_id] ?? array());
         $before = $out[$item_id] ?? array('units' => 0, 'cost' => null);
         $out[$item_id] = array('units' => $before['units'] + $units,
             'cost' => ($cost === null) ? $before['cost'] : (int) $before['cost'] + $cost);

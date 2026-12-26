@@ -94,7 +94,7 @@ if (!$_POST) {
     // The own-currency position beside the base one, for an account kept in
     // another currency.
     $output_balance_fc = '';
-    if (erp_fx_enabled() && ($account_currency !== erp_base_currency())) {
+    if (erp_fx_enabled() && (erp_account_own_currency($account_currency) !== erp_base_currency())) {
         $balance_fc = (int) $account['balance_fc'];
         $output_balance_fc = '<span class="fg-secondary">' . h(erp_balance_fc_text($balance_fc, $account['balance'], $account_currency)) . '</span>';
     }
@@ -604,7 +604,7 @@ if (!$_POST) {
     // The stored currency unless foreign currency is on and an allowed code
     // was posted; an account with movements posts its own code back.
     $stored = erp_account($account_id);
-    $currency = is_array($stored) ? strtoupper(trim((string) $stored['currency'])) : erp_base_currency();
+    $currency = erp_account_own_currency($stored['currency'] ?? '');
     if (erp_fx_enabled()) {
         $chosen = strtoupper(trim((string) $liveform->get_field_value('currency')));
         $locked = ((int) db_value("SELECT COUNT(*) FROM erp_account_transactions WHERE account_id = '" . $account_id . "'") > 0);

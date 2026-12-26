@@ -503,7 +503,7 @@ function pg_sw_list_order_sources()
                 array('__volunteering_date', lang('Date')),
                 array('__volunteering_time', lang('Time')),
                 array('__volunteering_place', lang('Place')),
-                array('__volunteering_role', lang('Role')),
+                array('__volunteering_role', (lang(array('string' => 'Role (of a volunteer)', 'if_known' => true)) ?? lang('Role'))),
                 array('__volunteering_state', lang('State (signed, offered, asked, waiting or swap)')),
                 array('__volunteering_state_label', lang('Status')),
                 array('__volunteering_tone', lang('State colour (success, warning or info)')),
@@ -547,7 +547,7 @@ function pg_sw_list_order_sources()
             'arg_required' => false,
             'tokens'       => array(
                 array('__volunteer_shift_when', lang('Date, time and place')),
-                array('__volunteer_shift_role', lang('Role')),
+                array('__volunteer_shift_role', (lang(array('string' => 'Role (of a volunteer)', 'if_known' => true)) ?? lang('Role'))),
                 array('__volunteer_shift_state_label', lang('Status')),
                 array('__volunteer_shift_tone', lang('State colour (success, warning or info)')),
                 array('__volunteer_shift_note', lang('Note')),

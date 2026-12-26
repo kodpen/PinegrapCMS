@@ -10,7 +10,7 @@ module: designer_ai_picture
 - The document (`pg_design_ai_picture_doc()`): the file as a layer covering the board (`pg_design_ai_picture_cover()`), then each text or shape layer as an agent's canvas write makes it (`ws_canvas_write_layer()`). A rectangle or ellipse keeps its own w and h. A text with no font or preset is set in Roboto: a font list (`sans`) leaves the drawing to a browser.
 
 ## How does a 3D drawing get into it?
-- While 3D is offered the request has `read_3d_guide` and `draw_3d` too (`pg_picture_drawing_3d_tools()`) once `load_tools` brings them, and `drawing` (d1) in place of `file` lays the draft under the layers (`api/api-3d-drawings.md`); Claude there has neither yet.
+- While 3D is offered the request has `read_3d_guide` and `draw_3d` too (`pg_picture_drawing_3d_tools()`) once `load_tools` brings them, and `drawing` (d1) in place of `file` lays the draft under the layers (`studio-assistant-3d-drawings.md`, Claude too).
 
 ## Who draws it and where is it kept?
 - The call is checked with the proposal's earlier operations before anything is drawn (`pg_design_ai_picture_precheck()`, the place's src as a stand-in): a place an earlier call removed is refused with "Nothing was drawn." and no file is written (#16951). Should it fail after the draw, the file is removed (`pg_design_ai_picture_forget()`).
