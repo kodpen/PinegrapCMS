@@ -585,17 +585,20 @@ function pg_credit_points_card_cuts(array $cards, $value)
 
 /**
  * An order's lines with their products' reward points (the lines saved for
- * later left out, as the completion reads them).
+ * later left out, as the completion reads them). Goods sent again gave none.
  *
  * @param int $order_id
  * @return array  order_item_id, product_id, reward_points, quantity
  */
 function pg_credit_points_order_lines($order_id)
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_follow_counts.php');
+
     $rows = db_items(
         "SELECT order_items.id AS order_item_id, order_items.product_id, order_items.quantity, COALESCE(products.reward_points, 0) AS reward_points
         FROM order_items
-        LEFT JOIN products ON products.id = order_items.product_id
+        LEFT JOIN orders ON orders.id = order_items.order_id
+        LEFT JOIN products ON (products.id = order_items.product_id)" . pg_order_gave_sql() . "
         WHERE order_items.order_id = '" . (int) $order_id . "'" . pg_order_item_active_sql() . "
         ORDER BY order_items.id ASC");
 

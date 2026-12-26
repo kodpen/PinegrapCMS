@@ -3079,7 +3079,8 @@ function pg_order_folder_access_revoked($rights, $expiration_date, $private_days
  * An order's lines that grant private access, with the units each still
  * holds: the line's quantity less what refunded returns gave back. Lines
  * saved for later are left out, and so are those sold on pre-order that have
- * not opened yet (pg_preorder_files_open()): they gave nothing so far.
+ * not opened yet (pg_preorder_files_open()): they gave nothing so far. Goods
+ * sent again gave nothing either.
  *
  * @param int $order_id
  * @return array rows: order_item_id, quantity (still held), grant_private_access,
@@ -3087,6 +3088,7 @@ function pg_order_folder_access_revoked($rights, $expiration_date, $private_days
  */
 function pg_order_folder_access_lines($order_id)
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_follow_counts.php');
     $order_id = (int) $order_id;
 
     $lines = db_items(
@@ -3098,10 +3100,11 @@ function pg_order_folder_access_lines($order_id)
             products.private_days,
             products.send_to_page
         FROM order_items
+        INNER JOIN orders ON orders.id = order_items.order_id
         INNER JOIN products ON products.id = order_items.product_id
         WHERE
             (order_items.order_id = '$order_id')
-            AND (products.grant_private_access = '1')" . pg_preorder_access_open_sql() . pg_order_item_active_sql() . "
+            AND (products.grant_private_access = '1')" . pg_order_gave_sql() . pg_preorder_access_open_sql() . pg_order_item_active_sql() . "
         ORDER BY order_items.id ASC");
 
     $returned = pg_credit_points_order_refunded($order_id)['returned'];
@@ -5288,18 +5291,20 @@ function pg_order_rights_orders_sql($user_id)
 /**
  * The SQL condition on orders matching what an account was given: its site
  * orders and every counter sale of its contact, also one whose rights another
- * account of the contact holds. It dates a course and holds up the end of a
- * folder access the account has; it shows no order
- * (pg_order_rights_orders_sql()).
+ * account of the contact holds, but no goods sent again, which gave nothing.
+ * It dates a course and holds up the end of a folder access the account has;
+ * it shows no order (pg_order_rights_orders_sql()).
  *
  * @param int $user_id
  * @return string
  */
 function pg_order_given_orders_sql($user_id)
 {
-    return pg_order_account_orders_sql($user_id, pg_schema_has('orders', 'type')
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_follow_counts.php');
+
+    return '(' . pg_order_account_orders_sql($user_id, pg_schema_has('orders', 'type')
         ? (int) db_value("SELECT user_contact FROM user WHERE user_id = '" . (int) $user_id . "' LIMIT 1")
-        : 0);
+        : 0) . pg_order_gave_sql() . ')';
 }
 
 /**

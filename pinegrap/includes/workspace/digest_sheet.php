@@ -1040,10 +1040,11 @@ function ws_digest_sheet_figures($asker, $now)
     $orders_before = null;
 
     if ($shop) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_follow_counts.php');
         $counted = db_item("SELECT
                 SUM(CASE WHEN order_date >= " . ((int) $now - 86400) . " THEN 1 ELSE 0 END) AS today,
                 SUM(CASE WHEN order_date < " . ((int) $now - 86400) . " THEN 1 ELSE 0 END) AS before_today
-            FROM orders WHERE status != 'incomplete' AND order_date >= " . ((int) $now - 172800));
+            FROM orders WHERE status != 'incomplete' AND order_date >= " . ((int) $now - 172800) . pg_order_own_sale_sql());
         $orders_today = (int) ($counted['today'] ?? 0);
         $orders_before = (int) ($counted['before_today'] ?? 0);
     }
@@ -1113,8 +1114,9 @@ function ws_digest_sheet_order_counts($days, $hours)
         $sums[] = "SUM(CASE WHEN order_date >= " . (int) $day . " AND order_date < " . (int) $end . " THEN 1 ELSE 0 END) AS d" . $i;
     }
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_follow_counts.php');
     $found = (array) db_item("SELECT " . implode(', ', $sums) . " FROM orders
-        WHERE status != 'incomplete' AND order_date >= " . (int) min($days));
+        WHERE status != 'incomplete' AND order_date >= " . (int) min($days) . pg_order_own_sale_sql());
     $out = array();
 
     foreach (array_keys(array_values($days)) as $i) {

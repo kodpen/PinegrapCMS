@@ -748,7 +748,10 @@ if (!$_POST) {
         // id marked as one (a card with none of them read as a bare number).
         $output_contact = pg_order_view_contact_text($contact_id, $contact_first_name, $contact_last_name, $contact_company, $contact_email_address);
         $contact_orders_count = pg_order_view_contact_orders_count($contact_id);
-        $output_contact_orders = h(pg_order_view_orders_count_text($contact_orders_count));
+        // An exchange or goods sent again is not among them, so it is never the first.
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_follow_counts.php');
+        $output_contact_orders = (($contact_orders_count === 1) && !pg_order_is_own_sale($head_order))
+            ? '' : h(pg_order_view_orders_count_text($contact_orders_count));
 
         if (($contact_orders_count > 1) && pg_can_open_contact($user, $contact_id)) {
             $output_contact_orders = '<a class="pg-link-secondary" href="view_orders_for_contact.php?id=' . (int) $contact_id . '">' . $output_contact_orders . '</a>';

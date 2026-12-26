@@ -577,9 +577,11 @@ function ws_search_ai_product_sql($query, $filter, $limit, $offset = 0, $live = 
  * @param int    $offset the rows of the pages read before
  * @param string $total  SQL of what the order brought in base minor units:
  *                       its total less its refunds
+ * @param string $own    pg_order_own_sale_sql('o'): an exchange or goods sent
+ *                       again is money, not an order more
  * @return string
  */
-function ws_search_ai_customer_sql($query, $filter, $limit, $offset = 0, $total = 'o.total')
+function ws_search_ai_customer_sql($query, $filter, $limit, $offset = 0, $total = 'o.total', $own = '')
 {
     $where = array("o.status IN ('complete', 'exported')", "o.contact_id > 0");
     $query = trim((string) $query);
@@ -608,7 +610,7 @@ function ws_search_ai_customer_sql($query, $filter, $limit, $offset = 0, $total 
         ? 'orders DESC, spent DESC, o.contact_id DESC'
         : 'spent DESC, orders DESC, o.contact_id DESC';
 
-    return "SELECT o.contact_id AS id, COUNT(*) AS orders, SUM(" . $total . ") AS spent FROM orders o" . $join . "
+    return "SELECT o.contact_id AS id, " . (($own === '') ? 'COUNT(*)' : 'SUM(CASE WHEN 1 = 1' . $own . ' THEN 1 ELSE 0 END)') . " AS orders, SUM(" . $total . ") AS spent FROM orders o" . $join . "
         WHERE " . implode(' AND ', $where) . "
         GROUP BY o.contact_id
         ORDER BY " . $order . "
@@ -1112,7 +1114,8 @@ function ws_search_ai_shop_records($asker, &$state, $type, $query, $args)
         } elseif ($type === 'product') {
             $sql = ws_search_ai_product_sql($query, $filter, $page, $offset, $live);
         } else {
-            $sql = ws_search_ai_customer_sql($query, $filter, $page, $offset, $spent);
+            require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_follow_counts.php');
+            $sql = ws_search_ai_customer_sql($query, $filter, $page, $offset, $spent, pg_order_own_sale_sql('o'));
         }
 
         $rows = (array) db_items($sql);

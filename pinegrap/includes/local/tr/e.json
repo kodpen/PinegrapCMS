@@ -2747,6 +2747,7 @@
     "Exchange rates were not updated: no rate could be fetched ({var:1} requested)": "Döviz kurları güncellenmedi: hiçbir kur alınamadı ({var:1} istendi)",
     "Exchange rates when Frankfurter has none": "Frankfurter'da olmadığında döviz kurları",
     "Exchanged with order {var:1}": "{var:1} numaralı siparişle değiştirildi",
+    "Exchanges and goods sent again in these sums: {var:1}, with a total of {var:2}.": "Bu toplamlardaki değişim ve yeniden gönderim siparişleri: {var:1}, toplam tutarları {var:2}.",
     "Exclude": "Hariç Tut",
     "Excluded Dates": "Hariç Tutulan Tarihler",
     "Excluded Dates for Shipping & Handling (e.g. Holidays). Split dates with enter key or ',' key": "Nakliye ve hazırlamanın yapılmadığı tarihler (ör. tatiller). Tarihleri Enter ya da ',' tuşuyla ayırın",

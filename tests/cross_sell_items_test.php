@@ -98,6 +98,7 @@ function db($sql) {
 }
 function e($value) { return addslashes((string) $value); }
 function lang($text) { return $text; }
+function pg_schema_has($table, $column = '') { return true; }
 function error_response($message = '') { return array('status' => 'error', 'message' => $message); }
 function get_discounted_product_prices() { return array(); }
 function pg_market_prices_read($products) {}
