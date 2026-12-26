@@ -242,6 +242,7 @@
 - content-proposals-workspace.md: Waiting content changes asked in the Workspace: when and as whom, who is asked, what a yes or no does, a withdrawn or replaced change taking its request back [decision: here]
 - content-proposals.md: Content changes that wait for approval: the switch, which content-level saves are held, the operations kept in design_proposals, the assistant's readers skipping editor rows [decision: here]
 - copied-pages-links.md: Pages copied together (Duplicate Folder, a File Manager paste, a design's Duplicate) lead to one another: which settings move to the copies, what still names the original, the record comments left out
+- course-plain-pages.md: Where the standard "Mark as done" button of a lesson page without a course block comes from, and the standard lesson list and progress of a plain classroom; who gets them, what they cost [decision: here]
 - course-progress.md: Start file of courses: ordered and timed lessons on a private folder's pages, progress, quiz lessons, the learner's blocks, the certificate, the Courses screen; decisions, PRs, files, left out [decision: decisions-made-product-34.md]
 - custom-form-answered-once.md: "If User has already submitted form in the past, then show" (custom_form_pages.return_type) on the classic page, a designed form and the post: when it counts, drafts, staff, what the second post gets
 - custom-form-awaits-reply.md: custom_form_pages.awaits_reply (11.0.312): 1 waits for a reply, 0 does not, 2 not chosen (a text area decides); carried by a copied or template form; the rule pg_form_awaits_reply() [decision: decisions-made-product-160.md]
@@ -838,7 +839,7 @@
 - designer-canvas-redraw-paths.md: Which designer path redraws what: render() for tree changes, _sdSelectRender() for a selection, the overview marked in place, the scroll pass, toolbars filled on first need, writes by difference.
 - designer-canvas-selector-bridge.md: Canvas selector bridge for designs on their own framework: rules rewritten across .sd-wrap, only rules whose classes are on the page, flat selector lists instead of :is(), one place that rewrites.
 - designer-canvas-style-designer.md: style_designer.js canvas rules: widget tree root, lockstep cfg, table loop areas, the two wrapper models (IFRAME_CSS, measuring, chrome, column padding, margins), express order frame, cycle guard.
-- designer-canvas-theme-view.md: The editor's Dark/Light canvas view and the theme switchers on the canvas are one state on the canvas <html>, never stored: applyCanvasTheme(), pgThemeNoStore, why not <body>.
+- designer-canvas-theme-view.md: The Dark/Light canvas view and the canvas switchers are one state on the canvas <html>, never stored (applyCanvasTheme(), pgThemeNoStore); where the colour list reads its colours
 - designer-canvas-toolbar-in-cards.md: The selected element's toolbar in a card (#9217, #9246): the ratio rule skips chrome, room counts inside the clip, it shows in see-through wrappers [decision: here]
 - designer-check-for-issues-inline-move.md: Check for issues, Inline styles: which declarations "Move into a class" moves and which stay in style so the look never changes (#15897), the specificity reader, no !important [decision: here]
 - designer-check-for-issues-own.md: Check for issues, its own checks (#15659): Classes defined nowhere with Remove the class, Inline styles with Move into a class and Move all, what is never listed, undo
@@ -861,6 +862,7 @@
 - designer-collab-base-version.md: Page Design Studio save refuses a page written by somebody else since the tab loaded it (lapsed lock, #11430): the tree base hash, notes left out, what the tab sends and gets back
 - designer-collab-locking.md: Two people in the visual designer: designer_presence / designer_page_lock tables, atomic lock claim, staleness, same-user takeover, and why the lock is enforced on the save path.
 - designer-collab-notes-sync.md: How a note left in the designer reaches the other editor without a reload: presence notes map, page_notes_at counter, notes_fetch, merge rules.
+- designer-collab-page-freed.md: A page that becomes free in the Page Design Studio is read again before it opens for editing, unsaved work goes to History; a refused Publish leaves the page unsaved (#21189)
 - designer-collab-view-mode.md: Designer view mode when another person holds the lock: _sdMayEdit, _sdGuardItem, hidden panels, one-item context menu, the avatars' chat door and the narrow note_save exception.
 - designer-collapse-open-state.md: Open state an accordion item (.collapse) saves and publishes: the one its toggle is written with, not the item last clicked on the canvas; modal, offcanvas, dropdown-menu always close.
 - designer-compare-changes.md: Compare's change reader (pg_compare_changes.js, PgCompareChanges): two designer trees in, plain-words changes with their place out; matching, kinds, order, rows, texts
@@ -1086,6 +1088,8 @@
 - designer-publish-content.md: The Publish check's Content group (pg_publish_content.js): starters' sample words and pictures left, a link to the page itself, the audit's empty heading moved in
 - designer-publish-findings.md: The Publish check's finding shape (pg_publish_findings.js): what the four checks become, one concept kept once, the blocking table, a failed check, a page's summary
 - designer-publish-overview.md: Start file of the visual designer's Publish sheet and its Publish check: what they are, the decisions that bind them (made easier 2026-12-12), their parts by label, which file holds each part [decision: decisions-made-product-106.md, decisions-made-product-110.md, decisions-made-product-219.md]
+- designer-publish-page-settings-findings.md: The Publish check's findings about the page itself: how an empty browser title is judged before the first save, and the Page Settings tab and field "Show me" opens
+- designer-publish-sheet-coming-back.md: What the Publish sheet keeps after "Show me" and "Back to Publish": ticks, unticks, "Publish anyway" and its reason, and when a new blocking finding takes "Publish anyway" away
 - designer-publish-sheet-held-row.md: The Publish sheet's held row: where the hold comes from (an open experiment's variant, a release bundle's draft, a draft waiting for a prototype link's approval), the labels and texts, Publish anyway [decision: decisions-made-product-252.md]
 - designer-publish-sheet-hunt.md: Bug hunt of the designer's Publish sheet after PE1-PE4 (#15299): what was fixed, what read clean on the sandbox, what was left
 - designer-publish-sheet-name-field.md: The Publish sheet asks a page without a name for its name on the page's own card: when the field shows, what Publish does while one is empty, which pages count
@@ -1123,6 +1127,7 @@
 - designer-settings-modal-sizing.md: Designer settings modal size and closing: dialog-xl from 1024px, full screen below, one height capped at 56rem, static backdrop, sizes in style_designer.css, rail becomes a strip under 1024px.
 - designer-shapes-backgrounds-fixes.md: Mask, Clip shape, background layers and easing curve since the #12494 hunt: mask shorthand, emptied number fields, stop Position slider, eight layers and a colour, Esc
 - designer-shared-marks-drawing.md: The drawing of shared components and system widgets on the canvas, boards Q1 to Q4: nothing at rest, the frame and tag under the pointer and when chosen, the View switch "Shared parts" [decision: decisions-made-product-111.md]
+- designer-shortcut-letter.md: Page Design Studio shortcuts with Shift, Caps Lock and non-Latin keyboards: _sdKeyLetter() reads the key, _sdCtrlShortcut() runs the Ctrl shortcuts for the canvas and the editor alike
 - designer-side-by-side.md: "Side by side" in the designer's View menu (SS2, SS3): the switch, the row of canvas and two mirrors, its room, the heads, the chosen element followed, a click choosing, Edit at this size [decision: decisions-made-product-108.md]
 - designer-side-panel-drag-width.md: Dragging the Page Design Studio's left or right panel edge writes the panel's own width once a frame and the root --sd-left-width / --sd-right-width once on release (#11949, fixes #11945)
 - designer-size-per-screen.md: A length per screen size (DO2): the size chooser on Size and display and Text, @media rules on the pgs- class, what moves to the base rule, the canvas at the size, the dot [decision: decisions-made-product-216.md]
@@ -1295,6 +1300,7 @@
 - layout-type-converter-order-preview.md: Order preview layout files into the order preview widget (LE9d, #11667): its map, the new flags and tokens, the converter rules it added, differences, starting sites
 - layout-type-converter-photo-gallery.md: A photo gallery page's layout file into the Photo Gallery widget's design elements (LE8a): the two loops as one list by row flags, what each piece becomes, the new flags, the starting-site texts
 - layout-type-converter-search-results.md: A search results page's layout file into the Search Results widget (LE10d, #11764): the three lists as places of one list, row and layout flags, the search box, starting sites
+- layout-type-converter-shared-tags.md: An if/else of a layout file whose branches open a wrapper and share the closing tag after it (the shop pages' first column): how the converter draws both cases, and what it reports instead
 - layout-type-converter-view-order.md: View order layout files into the order view widget (LE9e, #11688): its map, the widget's new flags and tokens, what is reported, the known differences
 - layout-type-converter.md: A page type's layout file into its widget's design elements (LE6): pg_layout_convert(), the piece map, form list and item view pieces, the dropped list, the run; other types in their own files
 - layout-type-overview.md: Start file for a page type's layout file turned into its widget's design elements (LE6-LE10d): what the converter is, the rules kept, which file holds each type's map [decision: here]
@@ -1348,7 +1354,8 @@
 - legacy-to-designer-report.md: The "Move to the Page Design Studio" readiness report (LD1, #6219): what it lists per classic style, its sets (LG4), its state, the "What stays classic" card (#6488), the rules the whole move keeps [decision: decisions-made-product-21.md, decisions-made-product-3.md]
 - legacy-to-designer-run-loading.md: Each step of the move to the Page Design Studio loads the converter file it calls; the regions step stopped on a fatal before it did (problem report, PR #17231)
 - legacy-to-designer-run.md: The run of the bulk move to the visual designer (LD2b, #6421): Convert under a dry run, the steps per style, cursor, lock, screen requests, job tick, kept reports, what a resume skips
-- legacy-types-step.md: The move run's types step (LE5b): a moved page's own System region becomes its page type's widget from a starter built in the browser at Convert; the "Page types" dry run row
+- legacy-types-measured.md: Which page types the bulk move converts (none in 2026.11.0): the architect's rule, the list of measured kinds, what the dry run says, and the figures measured on the home-1 set [decision: here]
+- legacy-types-step.md: The move run's types step (LE5b): it converts no page type in 2026.11.0, the list of kinds measured to look the same is empty; the dry run row that says so; how the step works for a listed kind
 - link-button-inline-children.md: Spans and icons inside a link or button: two ways to hold them, why an inline edit keeps a link's markup, which drops a button accepts, where the label prints beside children.
 - link-target-in-attrs.md: A link's window and rel: props first, _attrs when the prop is empty (link and button link, server and canvas alike), the selection-time fold, starter trees and templates, page bodies drawn before
 - list-editor-twin-values.md: How the editor's _swListOffset() and _swUrlParamName() read a stored value that is not a plain number or name, alike with pg_sw_list_offset() and pg_sw_url_param_name() on the page
@@ -1473,6 +1480,7 @@
 - podcast-season-hunt.md: Bug hunt that follows a podcast's first season (2026-12-24): show and episode pages, a planned episode, the feed in a podcast app, a 90 MB sound file, alerts, a members' bonus episode, the numbers
 - preview-as-bar.md: The "Preview as" bar in the Preview window (PW3): the part previewas, the core hooks, the choice kept per page, what each chooser sends, the lines under the bar, the narrow sheet
 - preview-as-check.md: "Check all cases" of the Preview as built (PW4): where it starts, which cases it draws, how each is measured in the Preview's own window, the list, a row opening its case, the core hooks
+- product-choice-by-kind.md: The designed product page draws a choice by its attribute's kind (colour dot, swatch picture, buttons) and strikes an option no variant has; the function both product pages share (#21111)
 - product-name-sku-and-canvas-placeholders.md: Which product token is the SKU and which the store name, their Bind Data labels and canvas samples; the placeholder of a value with no sample; a bound section's canvas name (#4200)
 - product-option-names.md: Product page options for a screen reader (#18300): names of the attribute controls and the recipient list, the variant picked said in a status region, the no-match notice
 - product-page-empty-tabs.md: Designed product page: tabs without content are not shown (pages saved earlier, a variant without details, a tab set with nothing left); the link to the shop when the product is gone

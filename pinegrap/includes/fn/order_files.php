@@ -19,6 +19,8 @@ if (!defined('PG_FUNCTIONS_DIR')) {
     exit;
 }
 
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_line_title.php');
+
 /**
  * A text as a part of a file or folder name: its letters stay in every
  * script; what Windows, a path or the direction of a line would misread
@@ -156,7 +158,7 @@ function pg_order_file_rows($order_id)
     $lines = array();
 
     foreach ((array) db_items(
-        "SELECT order_items.id, order_items.product_name, products.short_description
+        "SELECT order_items.id, order_items.product_name, " . pg_order_line_title_sql() . " AS short_description
         FROM order_items
         LEFT JOIN products ON products.id = order_items.product_id
         WHERE (order_items.order_id = '" . $order_id . "')" . $active . "

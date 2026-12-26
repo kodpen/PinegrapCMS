@@ -65,7 +65,7 @@ function erp_api_stock_plan_where(array $params)
 
 /**
  * One plan row on the wire. $ctx carries what dead stock is judged by:
- * today, history_from, dead_days, records (erp_stock_plan_dead_records()) and
+ * today, history_from, dead_days, unit (erp_home_unit()), records (erp_stock_plan_dead_records()) and
  * supplier_held (pg_stock_supplier_held()): a supplier's units are not dead.
  *
  * @param array $row erp_stock_plan with product_sku, product_name,
@@ -102,7 +102,7 @@ function erp_api_stock_plan_present($row, array $ctx)
         'state' => (string) $row['state'],
         'last_sale_date' => $last_sale,
         'dead' => $dead['dead'],
-        'dead_value' => $dead['value'],
+        'dead_value' => ($dead['value'] === null) ? null : pg_round_to_step($dead['value'], (int) ($ctx['unit'] ?? 1)),
     );
 }
 
@@ -144,6 +144,7 @@ function erp_api_stock_plan_list($params)
         'today' => $today,
         'history_from' => is_array($marks) ? erp_stock_plan_history_from($marks, $today) : '',
         'dead_days' => erp_stock_plan_settings()['dead'],
+        'unit' => erp_home_unit(),
     );
 
     $costs = erp_stock_ready();

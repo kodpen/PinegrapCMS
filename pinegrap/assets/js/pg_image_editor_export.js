@@ -228,6 +228,10 @@
             result.push(this.dataStillLine());
         }
 
+        if (this.framesEmptyLine && this.framesEmptyLine()) {
+            result.push(this.framesEmptyLine());
+        }
+
         body.appendChild(X.part(t('exResult'), result));
         body.appendChild(el('div', { class: 'pgie-bar' }, [
             el('span', { class: 'pgie-grow' }),

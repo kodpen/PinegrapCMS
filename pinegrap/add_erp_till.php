@@ -36,6 +36,11 @@ if (!$_POST) {
         $liveform->assign_field_value('currency', erp_base_currency());
     }
 
+    // The way from a form that found no till in its currency names it.
+    if (is_string($_GET['currency'] ?? null) && erp_fx_enabled() && erp_fx_currency_allowed($_GET['currency'])) {
+        $liveform->assign_field_value('currency', strtoupper(trim($_GET['currency'])));
+    }
+
     echo
     pg_page_shell([
         'title' => lang('Open a Till'),

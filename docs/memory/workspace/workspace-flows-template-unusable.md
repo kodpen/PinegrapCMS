@@ -9,7 +9,7 @@ description: A flow template this site cannot run stays in the gallery and the A
 ## How is "cannot be used" decided?
 - `ws_flow_template_needs($graph)` (pure, `flow_templates.php`) reads it from the boxes: `workspace` (`ws_flow_graph_needs_workspace()`), `event:<key>` (the start's event), `metric:<key>` (a count a condition reads, or a text writes as `{{count:<key>}}`: the orders template's `sales_today`; missed until #16948, so a person who could not read it saw the template), `join` (a join start), `ai` (a Pinegrap AI box), `records` (a list page's records box, an e-mail to a contact group).
 - `ws_flow_template_usable($template, $fill)` (pure): `ok`; `hidden` when an event or count the site has is one the person may not read; `off` with the first missing need's code otherwise.
-- Codes and their sentence (`ws_flow_template_unusable_reason()`): workspace, store, erp, ai, records, form_rows, posts (no place to write a post, the box's own sentence), roles (no table with the columns), update ("Update the site to use this template: …", for an event or count of a part not installed yet, a join start before its update).
+- Codes and their sentence (`ws_flow_template_unusable_reason()`): workspace, store, erp, ai, records, form_rows, posts (no place to write a post, the box's own sentence), roles (no table with the columns), stock_line (`workspace-flows-start-off.md`), update ("Update the site to use this template: …", for an event or count of a part not installed yet, a join start before its update).
 - An event or count is the store's or the ERP's by `ws_flow_template_need_module()`; with that module on but the event missing (bookings, reviews, cart quotes: schema-ready checks) the code is update.
 
 ## Which are still left out?
@@ -19,11 +19,11 @@ description: A flow template this site cannot run stays in the gallery and the A
 
 ## Where is it shown?
 - `ws_flow_templates_marked()` adds `usable`, `unusable_code`, `unusable_reason` to every entry `ws_flow_templates()` returns; `ws_flow_templates_for()` fills `site_events` (`ws_events_catalog()` keys while events are set up), `site_metrics` (`ws_scheduled_metrics()` keys), `modules` (store, erp) and `workspace` (`ws_enabled()`), and marks the saved templates too.
-- Gallery (`templateCard()`, `workspace_flow.js`): class `is-off`, `aria-disabled`, icons, name, line and counts at .55 opacity, the sentence with a lock in place of Use; a saved one keeps edit and delete (`savedTools()`).
+- Gallery (`templateCard()` on `offerCard()`, `workspace_flow.js`): class `is-off`, `aria-disabled`, icons, name, line and counts at .55 opacity, the sentence with a lock in place of Use; a saved one keeps edit and delete (`savedTools()`).
 - `GET /workspace/flow-templates` and its MCP tool: `usable` (boolean), `unusable_code` and `unusable_reason` (null while usable) in `WorkspaceFlowTemplate`.
 
 ## How is creating refused?
-- Setup panel (`ws_flow_template_setup()`) and `ws_api_flow_from_template()` (POST /workspace/flows, a flow proposal's draft): 422, field `key` / `template`, the error the template's `unusable_reason`.
+- (The quick setup's recipes use the same reader: [[workspace-flows-recipe-format]].) Setup panel (`ws_flow_template_setup()`) and `ws_api_flow_from_template()` (POST /workspace/flows, a flow proposal's draft): 422, field `key` / `template`, the error the template's `unusable_reason`.
 
 ## Tests?
 - `tests/workspace_flow_templates_usable_test.php`.

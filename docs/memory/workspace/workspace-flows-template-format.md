@@ -4,12 +4,12 @@ description: Flow templates (G1 #2161, flow_templates.php): format, the schedule
 ---
 
 ## Where is it?
-- `includes/workspace/flow_templates.php`: `ws_flow_templates($fill)` (pure), `ws_flow_template_build()`, `ws_flow_template_categories()` (team, site, sales), `ws_flow_template_setting_types()`. Tests `tests/workspace_flow_templates_test.php`.
+- `includes/workspace/flow_templates.php`: `ws_flow_templates($fill)` (pure; texts: `ws_flow_templates_specs()`), `ws_flow_template_build()`, `ws_flow_template_categories()` (team, site, sales), `ws_flow_template_setting_types()`. Tests `tests/workspace_flow_templates_test.php`.
 - Served in `ws_flow_js_config()` (mode flows, builders only) as `templates` and `template_categories`, filled for the viewer: me, channel 0, site and e-mail of `ws_scheduled_js_config()`, the counts they may read, recap_ai, join, events (`ws_flow_templates_for()`); the API lists them too (`workspace-flows-api-templates.md`).
 
 ## What is a template?
 - key (the scheduled template's, or its own), category, title, help (one line), icon, start (kind of the first box), graph (`ws_flow_graph_normalize()` shape, boxes in columns of 256, follow-ups stacked 112 apart), boxes, threads (count of `{{node.ID.FIELD}}` in its configs), settings `[{type, targets: [[node, key], …]}]` (a box spec gives `setting` [type, key] or `settings`, a list, as the approval box: channel and people).
-- Setting types: channel (id), person (id list), time (HH:MM), url, address, table, form, cells, roles (a column or status choice per role, `workspace-flows-template-roles.md`), text (the words of `channel_message`'s post box, `workspace-scheduling-one-place.md`); the setup panel asks them (`workspace-flows-template-setup.md`). Each template also carries `motion`.
+- Setting types: channel (id), person (id list), time (HH:MM), url, address, table, form, cells, roles (`workspace-flows-template-roles.md`), text (the words of `channel_message`'s post box, `workspace-scheduling-one-place.md`); the setup panel asks them (`workspace-flows-template-setup.md`). Each template also carries `motion`.
 
 ## Which came over, and how?
 - From the form's ready ones (`saTemplates()`, removed in R3a): task_mail, morning, digest, uptime, ssl, overdue, stock, invoices, monthly. Titles and texts are the same `sa_tpl_*` sentences.
@@ -20,7 +20,10 @@ description: Flow templates (G1 #2161, flow_templates.php): format, the schedule
 - Event templates with a wait, an approval or a follow-up: `workspace-flows-template-events.md`.
 
 ## Which day does a start box get?
-- A day of the site's calendar, as the scheduler reads date + time: from `today` (`date('Y-m-d')`) at noon in UTC (`DateTimeImmutable`). `strtotime('next monday')` in PHP's zone gave the Sunday before east of UTC (PR #2230); tested in five zones.
+- A day of the site's calendar, as the scheduler reads date + time: from `today` (`date('Y-m-d')`) at noon in UTC (`DateTimeImmutable`). `strtotime('next monday')` in PHP's zone gave the Sunday before (#2230).
+
+## Which language?
+- What goes to a customer: the site's own ([[workspace-flows-recipe-format]]).
 
 ## Which are saved on the site?
 - Staff-saved ones, category `saved`, key `site_<id>`: `workspace-flows-template-saved.md`.
@@ -35,5 +38,5 @@ description: Flow templates (G1 #2161, flow_templates.php): format, the schedule
 - forms, orders and chain (R1b): `workspace-flows-template-last-day.md`.
 
 ## How does the canvas use it?
-- "New flow" opens `showGallery(null)` in place of the canvas: Empty canvas, the assistant's card, the cards by category; Use creates a flow named after the template.
+- "New flow" opens `showGallery(null)`: Empty canvas, the assistant's card, the cards by category; Use creates a flow named after the template.
 - The box list shows "Start from a template" while the flow has no boxes; Use opens that flow again and places the graph (a flow that got boxes meanwhile gets a new flow instead), saved as any change; then the motion and the setup panel (`workspace-flows-template-setup.md`).

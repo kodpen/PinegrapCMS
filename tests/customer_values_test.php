@@ -484,7 +484,7 @@ function test_customer_values_report_names_hidden()
 
 	$screen = (string) file_get_contents(PG_FUNCTIONS_DIR . '/view_customer_report.php');
 	pg_assert_contains('validate_contacts_access($user, true)', $screen, 'the screen asks for the contacts right');
-	pg_assert_contains('pg_customer_value_order_names(', $screen);
+	pg_assert_contains('pg_customer_value_top_names($summary)', $screen);
 	pg_assert_true(strpos($screen, 'validate_ecommerce_report_access()') !== false, 'commerce reports right');
 }
 
@@ -508,6 +508,31 @@ function test_customer_values_names_of_a_shared_number()
 	pg_assert_contains("status IN ('complete', 'exported')", $sql, 'only counted orders');
 	pg_assert_contains('order_number IN (?, ?)', $sql);
 	pg_assert_same(array(1002, 1007), $params);
+}
+
+// orders.order_number has no index: looked up by it, the names of a few
+// dozen customers read every order of the shop at each opening of the
+// report. The rebuild keeps the ids, and the names are read by them.
+function test_customer_values_names_are_read_by_order_id()
+{
+	list($sql, $params) = pg_customer_value_order_names_query(array(1002 => 2, 1007 => 9), 'id');
+
+	pg_assert_contains("status IN ('complete', 'exported')", $sql, 'still only counted orders');
+	pg_assert_contains('AND (id IN (?, ?))', $sql, 'found by the primary key');
+	pg_assert_true(strpos($sql, 'order_number IN') === false, 'not by the number');
+	pg_assert_same(array(2, 9), $params);
+
+	pg_assert_same(array(1002, 1007, 1002), pg_customer_value_top_numbers(array('top' => array('all' => array(array(1002, 16000, 2), array(1007, 9000, 1)), 'year' => array(array(1002, 16000, 2))))));
+
+	$job = cv_test_function_source('pg_customer_value_job_run');
+	pg_assert_contains("\$summary['top_orders'] = pg_customer_value_top_orders(\$summary);", $job, 'the rebuild keeps the ids');
+	pg_assert_contains("!array_key_exists('top_orders', \$summary)) ? null", $job, 'a summary without them is rebuilt at the next run');
+
+	$names = cv_test_function_source('pg_customer_value_top_names');
+	pg_assert_contains("pg_customer_value_order_names_query(\$summary['top_orders'], 'id')", $names);
+
+	$api = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/api/resources/reports.php');
+	pg_assert_contains('pg_customer_value_top_names($summary)', $api, 'the API answers the same way');
 }
 
 // An order with no date (order_date 0, as a marketplace order without its

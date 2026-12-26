@@ -1023,6 +1023,29 @@ function erp_alert_invoice_repeat($recurrence_id, $kind, $date)
 }
 
 /**
+ * The notice of a repeating expense left out because the books are locked for
+ * its day. The run moves the repeat past the date before it tells, so each
+ * date is told once. No switch of its own: it comes with the repeat.
+ *
+ * @param int    $recurrence_id
+ * @param string $date  Y-m-d, the date left out
+ * @return int  The notification's id, 0 when none was written
+ */
+function erp_alert_expense_repeat($recurrence_id, $date)
+{
+    // As erp_alert_invoice_repeat(): title is the kind, form_id the repeat
+    // and order_total the date; the expense is read when the bell is drawn.
+    return erp_alert_create(array(
+        'action' => 'erp_expense_repeat',
+        'type' => 'warning',
+        'title' => 'skipped',
+        'form_id' => (int) $recurrence_id,
+        'order_total' => (string) $date,
+        'user' => 'system',
+    ), false);
+}
+
+/**
  * What one run's unsent invoice e-mails make of the bell: a notice of their
  * own, or a higher count on the one before it. Pure.
  *

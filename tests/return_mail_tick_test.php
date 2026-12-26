@@ -4,7 +4,8 @@
  *
  * Tests for the tick "Tell the customer by e-mail" on a return
  * (includes/fn/return_mail_tick.php): each press with it on, off and left
- * out, the line for a present, and which refund e-mail names an amount.
+ * out, the line for goods that went to somebody else, and which refund e-mail
+ * names an amount.
  *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
@@ -18,7 +19,7 @@ if (!defined('PG_TEST_RUNNER')) {
 
 require_once PG_FUNCTIONS_DIR . '/includes/fn/return_mail_tick.php';
 
-function return_mail_tick_test_run()
+function return_mail_tick_test_run($part = 'tick')
 {
 	static $out = null;
 
@@ -27,10 +28,10 @@ function return_mail_tick_test_run()
 		$at = strpos($text, '@@RESULT@@');
 		$run = ($at === false) ? null : json_decode(substr($text, $at + 10), true);
 		pg_assert_true(is_array($run), 'the helper ran: ' . substr($text, 0, 800));
-		$out = $run['tick'];
+		$out = $run;
 	}
 
-	return $out;
+	return $out[$part];
 }
 
 // One press three ways: the move is the same each time, only the e-mail is not.
@@ -71,9 +72,9 @@ function test_return_mail_tick_without_the_goods()
 	return_mail_tick_test_press('refund_without_goods');
 }
 
-// Money that went to the buyer is named; money recorded by hand is not, as
-// nobody knows whom it went to.
-function test_return_mail_tick_refund_names_only_the_buyers_money()
+// The goods went to the buyer, so every refund names its amount; one recorded
+// by hand its way and its reference too.
+function test_return_mail_tick_refund_names_the_amount()
 {
 	if (!extension_loaded('pdo_sqlite')) {
 		return;
@@ -88,14 +89,45 @@ function test_return_mail_tick_refund_names_only_the_buyers_money()
 
 	pg_assert_contains('store credit of 22.59', return_mail_tick_test_run()['refund_credit']['on']['mails'][0][1]);
 
-	foreach (array('refund_reference', 'refund_by_hand') as $name) {
+	foreach (array('refund_reference' => true, 'refund_by_hand' => false) as $name => $typed) {
 		$mail = return_mail_tick_test_press($name)['mails'][0];
 
-		pg_assert_same('Your return for order #1042 is settled', $mail[0], $name);
-		pg_assert_contains('The return is settled.', $mail[1], $name);
+		pg_assert_same('Your refund for order #1042', $mail[0], $name);
+		pg_assert_contains('refunded 22.59', $mail[1], $name);
+		pg_assert_contains('by bank transfer', $mail[1], $name);
+		pg_assert_same($typed, strpos($mail[1], 'Gift card 77') !== false, $name);
+		pg_assert_same($typed, strpos($mail[1], 'Refund reference') !== false, $name . ': no empty reference');
+		pg_assert_false(strpos($mail[1], 'the way you paid'), $name);
+	}
+}
 
-		foreach (array('22.59', 'refund', 'Gift card 77', 'the way you paid') as $said) {
-			pg_assert_false(stripos(implode(' ', $mail), $said), $name . ' does not say: ' . $said);
+// Whether a refund by hand names its amount: what the press said, else whom
+// the goods went to. Money sent through the payment service or given as store
+// credit is the buyer's whatever was said.
+function test_return_mail_tick_money_that_went_elsewhere()
+{
+	if (!extension_loaded('pdo_sqlite')) {
+		return;
+	}
+
+	$told = return_mail_tick_test_run('whose_money');
+
+	foreach (array('buyer' => array('left_out' => true, 'to_buyer' => true, 'elsewhere' => false), 'other' => array('left_out' => false, 'to_buyer' => true, 'elsewhere' => false)) as $who => $ways) {
+		foreach ($ways as $said => $named) {
+			$mail = $told[$who][$said]['manual'];
+			$case = $who . ', ' . $said;
+
+			pg_assert_same($named ? 'Your refund for order #1042' : 'Your return for order #1042 is settled', $mail[0], $case);
+
+			foreach (array('22.59', 'refund', 'TR-551', 'bank transfer') as $word) {
+				pg_assert_same($named, stripos(implode(' ', $mail), $word) !== false, $case . ': ' . $word);
+			}
+
+			foreach (array('driver', 'credit') as $method) {
+				pg_assert_same('Your refund for order #1042', $told[$who][$said][$method][0], $case . ', ' . $method);
+				pg_assert_contains('refunded 22.59', $told[$who][$said][$method][1], $case . ', ' . $method);
+				pg_assert_false(strpos($told[$who][$said][$method][1], 'TR-551'), $case . ', ' . $method . ': the reference is of a refund by hand');
+			}
 		}
 	}
 }
@@ -114,11 +146,13 @@ function test_return_mail_tick_refund_of_nothing()
 
 function test_return_mail_tick_settled_body()
 {
-	$settled = pg_return_refund_mail_body(array('order_number' => '9', 'amount' => '89.90', 'without_goods' => true));
+	$settled = pg_return_refund_mail_body(array('order_number' => '9', 'amount' => '89.90', 'by_hand' => true, 'reference' => 'TR-1', 'settled' => true, 'without_goods' => true));
 
 	pg_assert_contains('You do not need to send anything back.', $settled);
 	pg_assert_contains('Your return was settled', $settled);
 	pg_assert_false(strpos($settled, '89.90'), 'an amount handed over all the same is not printed');
+	pg_assert_false(strpos($settled, 'TR-1'), 'nor the reference');
+	pg_assert_contains('TR &lt;1&gt;', pg_return_refund_mail_body(array('order_number' => '9', 'amount' => '89.90', 'by_hand' => true, 'reference' => 'TR <1>')));
 }
 
 function test_return_mail_tick_posted()
@@ -126,6 +160,10 @@ function test_return_mail_tick_posted()
 	pg_assert_true(pg_return_mail_asked(array('notify_asked' => '1', 'notify' => '1')), 'ticked');
 	pg_assert_false(pg_return_mail_asked(array('notify_asked' => '1')), 'taken out');
 	pg_assert_true(pg_return_mail_asked(array()), 'a form without the tick mails as before');
+
+	pg_assert_same(false, pg_return_money_to_buyer_posted(array('not_to_buyer_asked' => '1', 'not_to_buyer' => '1')));
+	pg_assert_same(true, pg_return_money_to_buyer_posted(array('not_to_buyer_asked' => '1')), 'taken off');
+	pg_assert_same(null, pg_return_money_to_buyer_posted(array()), 'a form without it says nothing');
 }
 
 function test_return_mail_tick_present_for()
@@ -141,6 +179,9 @@ function test_return_mail_tick_present_for()
 	pg_assert_same('', pg_return_present_for($sent('ann  FOX', 'myself'), 'Ann Fox'));
 	pg_assert_same('', pg_return_present_for($sent('Ann Mary Fox'), 'Ann Fox'));
 	pg_assert_same('', pg_return_present_for($sent('', 'myself'), 'Ann Fox'));
+	pg_assert_same('', pg_return_present_for($sent('Ann Fox'), 'Ann Fox · Acme'), 'a buyer with a company');
+	pg_assert_same('', pg_return_present_for($sent('Acme'), 'Ann Fox · Acme'), 'sent to the company');
+	pg_assert_same('Ella Stone', pg_return_present_for($sent('Ella Stone'), 'Ann Fox · Acme'));
 	pg_assert_same('', pg_return_present_for($sent('', ''), 'Ann Fox'), 'a counter sale');
 	pg_assert_same('', pg_return_present_for($sent('Ella Stone'), ''), 'no buyer to compare with');
 	pg_assert_same('', pg_return_present_for(null, 'Ann Fox'), 'the delivery is gone');
@@ -156,12 +197,16 @@ function test_return_mail_tick_html()
 
 	$present = pg_return_mail_tick_html(true, false, 'Ella <b>');
 	pg_assert_false(strpos($present, ' checked'), 'as a refused post had it');
-	pg_assert_contains('The order was a present for Ella &lt;b&gt;. The e-mail goes to the buyer, who paid.', $present);
+	pg_assert_contains('The goods went to Ella &lt;b&gt;; the e-mail goes to the buyer, who paid.', $present);
 	pg_assert_contains('aria-describedby="notify_help"', $present);
 
 	$nobody = pg_return_mail_tick_html(false, true, 'Ella');
 	pg_assert_false(strpos($nobody, '<input'), 'nobody to write to: no tick');
 	pg_assert_contains('cannot be told by e-mail', $nobody);
+
+	pg_assert_contains(' checked', pg_return_not_to_buyer_html(true, true));
+	pg_assert_false(strpos(pg_return_not_to_buyer_html(true, false), ' checked'));
+	pg_assert_same('', pg_return_not_to_buyer_html(false, true), 'no e-mail, nothing to ask');
 }
 
 function test_return_mail_tick_notice()

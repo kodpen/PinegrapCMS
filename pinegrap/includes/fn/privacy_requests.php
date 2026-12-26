@@ -864,13 +864,15 @@ function pg_privacy_request_gather_lists($mode, array $raw, $own = 0)
         foreach ((isset($raw['tables']) && is_array($raw['tables'])) ? $raw['tables'] : array() as $key => $table) {
             // A copy of the name the software made and cleaned is no record
             // kept of the person.
-            if (in_array($key, array('site_log', 'product_audit', 'import_reports', 'webhook_queue', 'public_addresses', 'erp_bank_ledger', 'erp_bank_cash'), true)) {
+            if (in_array($key, array('site_log', 'product_audit', 'import_reports', 'import_items', 'import_files', 'key_code_notes', 'erp_reconciliation_log', 'order_vat_ids', 'subscription_vat_checks', 'invoice_vat_notes', 'order_line_watchers', 'webhook_queue', 'public_addresses', 'erp_bank_ledger', 'erp_bank_cash'), true)) {
                 continue;
             }
 
             $rows = (int) ($table['rows'] ?? 0) - (($key === 'privacy_requests') ? max(0, (int) $own) : 0);
 
-            if ($rows > 0) {
+            // No law keeps a row another record keeps: "Where the name may still
+            // stand" lists it.
+            if (($rows > 0) && ($key !== 'shared_rows')) {
                 // A submission other people answered stays for them, not
                 // because a law keeps it.
                 $list = ($key === 'kept_forms') ? 'answered' : ((($table['action'] ?? '') === 'delete') ? 'deleted' : 'kept');
@@ -940,7 +942,7 @@ function pg_privacy_request_gather(array $request, array $operator, array $choic
         return array('people' => $dry['found']['people'] ?? array(), 'choice' => $choice, 'left' => (int) ($dry['left'] ?? 0), 'mode' => $mode, 'status' => $dry['status'], 'lists' => pg_privacy_request_gather_lists($mode, $dry, 1), 'raw' => array('tables' => $dry['tables'] ?? array()), 'own' => 1, 'requests' => isset($dry['requests']) ? $dry['requests'] : array(), 'links' => isset($dry['links']) ? $dry['links'] : array(),
             'threads' => $dry['threads'], 'bookings' => $dry['bookings'], 'coming' => $dry['coming'], 'unsure_forms' => $dry['unsure_forms'],
             'gifts' => !empty($dry['gifts']) ? pg_privacy_gift_html($dry['gifts'], 'tick') : '',
-            'names_left' => !empty($dry['names_left']) ? pg_privacy_names_left_html($dry['names_left'], $dry['scope'], (int) ($operator['role'] ?? 3), array(), false) : '');
+            'names_left' => (!empty($dry['names_left']) || !empty($dry['scope']['vat_unshown'])) ? pg_privacy_names_left_html($dry['names_left'], $dry['scope'], (int) ($operator['role'] ?? 3), array(), false) : '');
     }
 
     $found = pg_privacy_export_find($input);
@@ -1172,6 +1174,7 @@ function pg_privacy_request_answer_stepper(array $steps, $open, array $items)
  */
 function _pg_privacy_request_gather_notes(array $gathered)
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/booking_agenda.php');
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/privacy_kept_threads.php');
 
     $lines = array_values(array_filter(pg_privacy_thread_notes((array) ($gathered['threads'] ?? array())), 'strlen'));

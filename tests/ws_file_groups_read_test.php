@@ -95,7 +95,8 @@ function test_ws_file_group_rules_are_wired()
 	pg_assert_true(strpos($messages, 'ws_file_group_message_deleted($message);') !== false, 'a deleted head takes its files');
 	pg_assert_true(strpos($read('files.php'), "'file_group' => \$group_head,") !== false, 'the member is written into its group');
 	pg_assert_true(strpos($read('channels.php'), "ws_file_group_counted_sql('msg')") !== false, 'channel unread counts a group once');
-	pg_assert_same(3, substr_count($read('threads.php'), 'ws_file_group_counted_sql()'), 'discussion unread counts and the reply count count a group once');
+	// ws_threads_counts() builds the reply count and the unread count on one condition.
+	pg_assert_same(2, substr_count($read('threads.php'), 'ws_file_group_counted_sql()'), 'the unread count of the list, and the counts of a discussion, count a group once');
 	pg_assert_same(2, substr_count($read('briefing.php'), 'ws_file_group_counted_sql()'), 'the briefing and its recap count a group once');
 	pg_assert_true(strpos($read('home.php'), 'ws_file_group_counted_sql()') !== false, 'the last line is the head');
 	pg_assert_contains('ws_file_group_counted_sql()', pg_test_function_source('ws_messages_typed_lately'), 'the message rate limit counts a group once');

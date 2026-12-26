@@ -26,10 +26,10 @@ if (!class_exists('PDO') || !in_array('sqlite', PDO::getAvailableDrivers(), true
 	exit;
 }
 
-$pg_unasked_db = new PDO('sqlite::memory:');
-$pg_unasked_db->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
-$pg_unasked_db->sqliteCreateFunction('UNIX_TIMESTAMP', function () { return 500; }, 0);
-$pg_unasked_db->sqliteCreateFunction('IF', function ($is, $then, $else) { return $is ? $then : $else; }, 3);
+require_once(__DIR__ . '/sqlite.php');
+$pg_unasked_db = pg_test_sqlite();
+pg_test_sqlite_function($pg_unasked_db, 'UNIX_TIMESTAMP', function () { return 500; }, 0);
+pg_test_sqlite_function($pg_unasked_db, 'IF', function ($is, $then, $else) { return $is ? $then : $else; }, 3);
 $pg_unasked_db->exec('CREATE TABLE contacts (id INTEGER PRIMARY KEY, email_address TEXT, opt_in INT NOT NULL DEFAULT 1, user INT DEFAULT 0, timestamp INT DEFAULT 0'
 	. ', ' . implode(' TEXT, ', array('first_name', 'last_name', 'company', 'business_address_1', 'business_address_2', 'business_city', 'business_state', 'business_country', 'business_zip_code', 'business_phone', 'mobile_phone', 'description')) . ' TEXT'
 	. ($pg_unasked_input['ready'] ? ', opt_in_unasked INT NOT NULL DEFAULT 0' : '') . ')');

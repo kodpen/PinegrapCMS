@@ -32,11 +32,11 @@
  * Templates whose counts or events the person may not read are not offered.
  * A template whose box needs what this site does not have (the Workspace,
  * the online store, the ERP module, Pinegrap AI, a list page and a contact
- * group, an event or count not installed yet) stays in the list with usable
+ * group, an event or count not installed yet, a start it never raises) stays in the list with usable
  * false and one sentence on what to turn on (ws_flow_template_usable());
  * Use and the API refuse it with that sentence.
- * A flow counts new forms and orders over the last day, not since its last
- * run, so those templates run once a day and their texts say so.
+ * A flow counts new forms and orders since its last run
+ * (ws_flow_count_window()), so those templates tell each once.
  *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
@@ -108,11 +108,31 @@ function ws_flow_template_setting_types()
  *                    assist (the templates with the assistant box:
  *                    ws_flow_templates_assist()); what the site has, read
  *                    by ws_flow_template_usable(): site_events,
- *                    site_metrics, modules, workspace
+ *                    site_metrics, starts_off, modules, workspace
  * @return array[] see the file's docblock, each marked usable or not
  *                 (ws_flow_templates_marked())
  */
 function ws_flow_templates($fill)
+{
+    require_once(__DIR__ . '/flow_site_words.php');
+
+    // What they write to somebody outside the shop is in the site's own
+    // language; site_language of $fill names it, else pg_tr_source_language().
+    $specs = ws_flow_site_worded(function () use ($fill) {
+        return ws_flow_templates_specs($fill);
+    }, (string) ($fill['site_language'] ?? ''));
+
+    return ws_flow_templates_marked(array_map('ws_flow_template_build', $specs), $fill);
+}
+
+/**
+ * The templates before they are laid out (ws_flow_template_build()), every
+ * text in the language the request speaks. Pure.
+ *
+ * @param array $fill ws_flow_templates()'s
+ * @return array[] what ws_flow_template_build() takes
+ */
+function ws_flow_templates_specs($fill)
 {
     $me = (int) ($fill['me'] ?? 0);
     $channel = (int) ($fill['channel'] ?? 0);
@@ -286,27 +306,26 @@ function ws_flow_templates($fill)
         ),
         'edges' => array(array('start', 'any', 'next'), array('any', 'tell', 'yes')));
 
-    // A flow counts the last day, so the forms and orders come once a day
-    // where the scheduled ones looked every hour since their last run.
+    // Once a day, counted since the run before.
     $out[] = array('key' => 'forms', 'category' => 'site', 'icon' => 'bi-ui-checks',
         'title' => lang('New form submissions every day'),
-        'help' => lang('Every morning says how many forms visitors and customers sent in the last day, when there are any.'),
+        'help' => lang('Every morning says how many forms visitors and customers sent since its last run, when there are any.'),
         'boxes' => array(
             'start' => $start($tomorrow, '09:00', 'daily') + array('setting' => array('time', 'time')),
             'any'   => $count('forms_new'),
-            'tell'  => $tell(lang('{{count:forms_new}} new form submissions in the last day.')),
+            'tell'  => $tell(lang('{{count:forms_new}} new form submissions since the last run.')),
         ),
         'edges' => array(array('start', 'any', 'next'), array('any', 'tell', 'yes')));
 
     // In the evening, so the day's sales are the day's.
     $out[] = array('key' => 'orders', 'category' => 'sales', 'icon' => 'bi-bag-check',
         'title' => lang('New orders to a chat service'),
-        'help' => lang('Every evening sends the orders of the last day and the day\'s sales to a chat service, when there are any.'),
+        'help' => lang('Every evening sends the orders since its last run and the day\'s sales to a chat service, when there are any.'),
         'boxes' => array(
             'start' => $start($today, '18:00', 'daily') + array('setting' => array('time', 'time')),
             'any'   => $count('orders_new'),
             'tell'  => array('kind' => 'webhook', 'config' => array('url' => '', 'format' => 'text',
-                'text' => lang('{{count:orders_new}} new orders in the last day. Sales today: {{count:sales_today}}.')), 'setting' => array('url', 'url')),
+                'text' => lang('{{count:orders_new}} new orders since the last run. Sales today: {{count:sales_today}}.')), 'setting' => array('url', 'url')),
         ),
         'edges' => array(array('start', 'any', 'next'), array('any', 'tell', 'yes')));
 
@@ -389,7 +408,7 @@ function ws_flow_templates($fill)
 
     $out[] = array('key' => 'stock_event', 'category' => 'sales', 'icon' => 'bi-box-seam',
         'title' => lang('Task when stock runs low'),
-        'help' => lang('A product that falls to the site\'s low-stock threshold becomes a task to restock it.'),
+        'help' => lang('A product that falls to its minimum, or to the shop\'s low-stock threshold, becomes a task to restock it.'),
         'boxes' => array('start' => $on('stock.low'), 'task' => $task(lang('Restock {{record_title}}'), 'high')),
         'edges' => array(array('start', 'task', 'next')));
 
@@ -644,11 +663,9 @@ function ws_flow_templates($fill)
                 'text' => '{{node.read.answers}}', 'classes' => array(lang('Sale'), lang('Help'), lang('Complaint')), 'closes_in' => 24)),
             'lead'      => array('kind' => 'lead', 'config' => array('private' => false, 'user_ids' => array())),
             'sale'      => $follow(lang('Answer the sales question {{record_title}}'), 'high'),
-            'mail'      => array('kind' => 'email', 'config' => pg_site_lang(function () {
-                return array('to' => '', 'recipient' => 'record_person', 'purpose' => 'info', 'page_id' => 0,
-                    'subject' => lang('We received your message'),
-                    'body' => lang('Hello,') . "\n\n" . lang('Thank you for writing to us. We received your message and will answer soon.'));
-            })),
+            'mail'      => array('kind' => 'email', 'config' => array('to' => '', 'recipient' => 'record_person', 'purpose' => 'info', 'page_id' => 0,
+                'subject' => lang('We received your message'),
+                'body' => lang('Hello,') . "\n\n" . lang('Thank you for writing to us. We received your message and will answer soon.'))),
             'help'      => $follow(lang('Answer the support request {{record_title}}'), 'normal'),
             'ask'       => array('kind' => 'approval', 'config' => array('channel_id' => $channel, 'title' => lang('Take up the complaint {{record_title}}?'),
                 'text' => '{{record}}' . "\n" . lang('Approve it to open a task for it.'), 'approvers' => array($me), 'rule' => 'any', 'closes_in' => 48),
@@ -855,9 +872,7 @@ function ws_flow_templates($fill)
         'edges' => array(array('start', 'read', 'next'), array('read', 'none', 'done'), array('none', 'stop', 'yes'), array('none', 'mail', 'no')));
 
     // The ready flows with an assistant, in a group of their own.
-    $out = array_merge($out, ws_flow_templates_assist($fill, array('today' => $today, 'tomorrow' => $tomorrow, 'monday' => $monday, 'month' => $first_of_month)));
-
-    return ws_flow_templates_marked(array_map('ws_flow_template_build', $out), $fill);
+    return array_merge($out, ws_flow_templates_assist($fill, array('today' => $today, 'tomorrow' => $tomorrow, 'monday' => $monday, 'month' => $first_of_month)));
 }
 
 /**
@@ -946,13 +961,18 @@ function ws_flow_template_need_module($need)
  * must be turned on, set up or made to use it.
  *
  * @param string $code   workspace | store | erp | ai | posts | records |
- *                       form_rows | roles | update
+ *                       form_rows | roles | update, or one of ws_flow_starts_off()
  * @param string $detail for posts why there is no place (ws_step_post_box_empty()),
  *                       for roles the columns asked (ws_flow_template_roles_names())
  * @return string
  */
 function ws_flow_template_unusable_reason($code, $detail = '')
 {
+    // A start the site offers and never raises says what to set.
+    if (ws_flow_start_off_text($code) !== '') {
+        return ws_flow_start_off_text($code);
+    }
+
     switch ((string) $code) {
         case 'workspace':
             return lang('Turn on the Workspace to use this template.');
@@ -979,13 +999,15 @@ function ws_flow_template_unusable_reason($code, $detail = '')
  * Whether a template can be used here: ok; hidden when it needs an event or
  * a count the site has but the person may not read (a built-in template is
  * left out then, as before; a saved one is kept, publish decides); off when
- * the site lacks what one of its boxes needs, with the code of the first
+ * the site lacks what one of its boxes needs, or never raises its start,
+ * with the code of the first
  * such need and its sentence. A fill without site_events or site_metrics
  * counts a missing event or count as the person's (hidden). Pure.
  *
  * @param array $template ws_flow_template_build() entry
  * @param array $fill     events, metrics (the person's), site_events,
- *                        site_metrics (the site's, optional), join,
+ *                        site_metrics (the site's, optional), starts_off
+ *                        (ws_flow_starts_off(), none when not given), join,
  *                        recap_ai, posts_why (no place when not given),
  *                        records_mail, form_rows, tables, modules (store, erp: bool
  *                        each, on when not given), workspace (on when not
@@ -1018,6 +1040,8 @@ function ws_flow_template_usable($template, $fill)
             $key = (string) substr($need, strpos($need, ':') + 1);
 
             if (in_array($key, (array) ($fill[$list] ?? array()), true)) {
+                $code = ($list === 'events') ? (string) ($fill['starts_off'][$key] ?? '') : '';
+                $off = ($off === '') ? $code : $off;
                 continue;
             }
 
@@ -1026,6 +1050,8 @@ function ws_flow_template_usable($template, $fill)
                     return array('state' => 'hidden', 'code' => '', 'reason' => '');
                 }
 
+                $code = ($list === 'events') ? (string) ($fill['starts_off'][$key] ?? '') : '';
+                $off = ($off === '') ? $code : $off;
                 continue;
             }
 
@@ -1915,6 +1941,7 @@ function ws_flow_templates_for($viewer, $scheduled = null, $lists = array())
         // out (ws_flow_template_usable()).
         'site_events'  => ws_flow_templates_site_events(),
         'site_metrics' => function_exists('ws_scheduled_metrics') ? array_keys(ws_scheduled_metrics()) : array(),
+        'starts_off'   => ws_flow_starts_off_here(),
         'modules'  => array(
             'store' => defined('ECOMMERCE') && (ECOMMERCE === true),
             'erp'   => defined('ERP_ENABLED') && ERP_ENABLED,

@@ -266,6 +266,7 @@ PHP
 function test_hand_over_an_opened_private_channel_is_not_open_to_the_colleague()
 {
 	$out = user_hand_over_test_run(<<<'PHP'
+$_SESSION['sessionuserid'] = 1;
 $_SESSION['software']['ws_audit'][6] = 1;
 db("UPDATE user SET user_role = 2 WHERE user_id = 6");
 db("DELETE FROM ws_channel_members WHERE channel_id = 6 AND user_id = 5");

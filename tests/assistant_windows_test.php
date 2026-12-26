@@ -48,11 +48,13 @@ function assistant_windows_load()
 		return;
 	}
 
+	require_once(PG_FUNCTIONS_DIR . '/includes/fn/picture_drawing_3d.php');
+
 	$copied = array('ws_ai_tools', 'ws_mail_ai_offered', 'ws_search_ai_offered', 'ws_runs_ai_base_offered', 'ws_runs_ai_flows_offered', 'ws_runs_ai_waiting_offered',
 		'ws_report_ai_offered', 'ws_canvas_ai_offered', 'ws_page_ai_offered', 'pg_design_ai_tools_allowed', 'ws_flow_ai_offered', 'ws_scheduled_draft_ai_offered',
 		'ws_ai_channel_of_request', 'ws_ai_channel_tools', 'ws_ai_allowance_offered', 'ws_ai_allowance_tools', 'ws_ai_feedback_tools',
 		'ws_ai_own_plans_offered', 'ws_ai_own_plans_tools', 'ws_ai_screen_offered', 'ws_ai_screen_tools', 'ws_ai_request_channel',
-		'ws_assistant_window_of', 'ws_ai_tool_run', 'ws_canvas_ai_drawing_tools', 'ws_canvas_design3d_tools');
+		'ws_assistant_window_of', 'ws_ai_tool_run', 'ws_canvas_ai_drawing_tools', 'ws_canvas_design3d_tools', 'pg_picture_drawing_3d_tools');
 
 	$answers = array(
 		'ws_channel'                   => 'return $GLOBALS["awt_channels"][(int) func_get_arg(0)] ?? null;',
@@ -311,16 +313,14 @@ function test_assistant_windows_wired()
 	}
 }
 
-// A task's and a note's answer may link a screen; the Studio's may not.
+// Every window's answer may link a screen.
 function test_assistant_windows_screens()
 {
 	$kinds = ws_assistant_window_kinds();
 
-	foreach (array('talk', 'canvas', 'channel', 'task', 'note') as $kind) {
+	foreach (array('talk', 'canvas', 'studio', 'channel', 'task', 'note') as $kind) {
 		pg_assert_true(!isset($kinds[$kind]['screen']), $kind . ' finds screens');
 	}
-
-	pg_assert_true(isset($kinds['studio']['screen']));
 }
 
 // A tool that is not offered is refused when it is called by its name, by the

@@ -42,6 +42,7 @@ if (!defined('PG_FUNCTIONS_DIR')) {
 }
 
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/ini_set.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/install_language.php');
 
 // ─── Disabled functions ──────────────────────────────────────────────────────
 //
@@ -1116,7 +1117,7 @@ function install_lock_message() {
 
 	if (is_array($marker) && !empty($marker['started'])) {
 
-		$since = date('H:i:s', (int) $marker['started']);
+		$since = pg_install_short_time_text((int) $marker['started']);
 
 	}
 
@@ -1735,17 +1736,7 @@ function install_run_upgrades($versions, $from_key, $options = array()) {
 
 			if ($has_function) {
 
-				if (function_exists('get_install_schema_note')) {
-
-					$detail = get_install_schema_note($number);
-
-				}
-
-				if ($detail == '') {
-
-					$detail = lang('the database is updated');
-
-				}
+				$detail = pg_install_schema_note($number);
 
 				$counts = $install_runner['executed'] + $install_runner['skipped'];
 
@@ -1958,7 +1949,12 @@ function install_heavy_tables() {
 		// visitors.ip_match and its index (11.0.375), and
 		// erp_stock_moves.stock_changed (11.0.376), one row per stock move,
 		// copy their tables where the server cannot add them in place.
-		'2026.11.0' => array('products', 'page', 'style', 'comments', 'order_items', 'contacts', 'ship_tos', 'contacts_contact_groups_xref', 'forms', 'orders', 'shipping_tracking_numbers', 'user', 'files', 'erp_account_transactions', 'erp_cash_transactions', 'perf_stats', 'address_book', 'visitors', 'erp_stock_moves'),
+		// On a site installed or restored before the installer kept the
+		// columns' own character sets, the tables of pg_exact_columns() are
+		// copied once (11.0.392); those that grow with visits, searches,
+		// orders and messages are listed. iyzipay_3ds_state, a row per
+		// payment, is copied where its created_at takes NULL.
+		'2026.11.0' => array('products', 'page', 'style', 'comments', 'order_items', 'contacts', 'ship_tos', 'contacts_contact_groups_xref', 'forms', 'orders', 'shipping_tracking_numbers', 'user', 'files', 'erp_account_transactions', 'erp_cash_transactions', 'perf_stats', 'address_book', 'visitors', 'erp_stock_moves', 'seo_search_daily', 'page_click_daily', 'lead_browsers', 'erp_order_profit', 'ws_reactions', 'iyzipay_3ds_state'),
 	);
 
 }

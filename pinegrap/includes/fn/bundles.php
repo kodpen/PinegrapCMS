@@ -1464,10 +1464,12 @@ function pg_bundle_check_inventory($liveform, $order_id, $bundle_ids)
  * @param int    $quantity bundles to put back
  * @param string $source   the writer, for pg_product_stock_changed()
  * @param string $note     the stock moves' note
- * @param int    $sent     bundles that left the shop and stay out
+ * @param int    $sent     bundles that left the shop
+ * @param int    $settled  bundles a return said where they went
+ * @param array  $parts    which units go back (pg_order_stock_put_back())
  * @return int|false the units put back; false when the line was not sold as a bundle
  */
-function pg_bundle_return_stock($order_item_id, $quantity, $source, $note = '', $sent = 0)
+function pg_bundle_return_stock($order_item_id, $quantity, $source, $note = '', $sent = 0, $settled = 0, array $parts = array('here' => true, 'sent' => false))
 {
     if (!pg_bundles_ready()) {
         return false;
@@ -1497,13 +1499,14 @@ function pg_bundle_return_stock($order_item_id, $quantity, $source, $note = '', 
 
         // Only what the sale took goes back (stock_taken); nothing taken,
         // nothing written and nothing announced.
-        $units = pg_stock_put_back_here(pg_stock_taken_put_back($component['stock_taken'], max(1, (int) $component['quantity']) * max(0, (int) $quantity)), $component['quantity'], $sent);
+        $held = pg_stock_taken_put_back($component['stock_taken'], max(1, (int) $component['quantity']) * max(0, (int) $quantity));
+        $units = pg_stock_put_back_asked(pg_stock_put_back_parts($held, $component['quantity'], $sent, $settled), $parts);
 
         if ($units === 0) {
             continue;
         }
 
-        $put_back += pg_stock_put_back_units('order_item_components', $component['id'], $component['product_id'], $units, $location_id, $source, $ref, $note);
+        $put_back += pg_stock_put_back_units('order_item_components', $component['id'], $component['product_id'], $units, $location_id, $source, $ref, $note, $held);
     }
 
     return $put_back;

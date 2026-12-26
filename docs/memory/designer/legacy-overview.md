@@ -22,6 +22,6 @@ description: Start file for moving classic styles to the visual designer: owner 
 ## What is still open?
 - A style moved alone: the run writes no stylesheet or script rows, so the classic head's other files are missing (`legacy-design-theme.md`). A set's design has them (`pg_ltd_set_assets()`).
 - Ad regions and comments blocks take the editor's own look in a moved design (the dry run lists them): `legacy-moved-look.md`.
-- The types step converts no page: every posted starter is refused by `_validate_and_clean_tree_json()`, which takes a widget's own lists for lists standing outside a widget (seen 2026-12-25, home-1 set: 71 pages "keeps its System region"). Those starters are Bootstrap 5: letting them through changes the look of the pages.
+- The types step converts no page type in 2026.11.0, by rule: `legacy-types-measured.md`.
 - The Bootstrap 5.3.8 helper (#8856, LB1-LB7, built): `legacy-bootstrap-overview.md`.
 - A design left with no page after Back to classic stays until deleted; a later move makes a new one (`legacy-to-classic.md`).

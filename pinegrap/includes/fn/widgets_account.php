@@ -162,14 +162,27 @@ function _pg_sw_order_receipt_email_page_ids()
 // legacy screen's own address. $page_id is the page asked for: a site with
 // two designs has a sign-in page in each, and the one of that page's design
 // is the one that looks like it and links to its own sign-up and account
-// pages. On a page drawn in another language the sign-in page is that
+// pages. That one may be a classic page of $legacy_type (a design moved from
+// classic styles has one): it comes before another design's designed page.
+// The legacy screen draws one page of the type for the whole site, so it
+// answers only when that is the page; else the page's own address does.
+// On a page drawn in another language the sign-in page is that
 // language's (_pg_sw_page_base()).
 function pg_sw_sign_in_url($send_to, $fallback, $legacy_type = 'login', $designed_first = false, $page_id = 0)
 {
     if (function_exists('pg_multi_page_design_ready') && !pg_multi_page_design_ready()) return $fallback;
     if (!$designed_first && pg_page_type_live_row($legacy_type) !== null) return $fallback;
     $style_id = ((int)$page_id > 0) ? (int)db_value("SELECT page_style FROM page WHERE page_id = '" . (int)$page_id . "' LIMIT 1") : 0;
-    $name = _pg_sw_open_widget_page_name('login_form', $style_id);
+    $found_style = 0;
+    $name = _pg_sw_open_widget_page_name('login_form', $style_id, $found_style);
+    if ($style_id > 0 && $found_style !== $style_id) {
+        $own = _pg_sw_open_classic_page($legacy_type, $style_id);
+        if ($own !== null) {
+            $drawn = pg_page_type_live_row($legacy_type);
+            if ($drawn !== null && (int)$drawn['page_id'] === (int)$own['page_id']) return $fallback;
+            $name = (string)$own['page_name'];
+        }
+    }
     if ($name === '') return $fallback;
     $url = _pg_sw_page_base() . encode_url_path($name);
     return ((string)$send_to === '') ? $url : $url . '?send_to=' . urlencode((string)$send_to);
@@ -190,8 +203,9 @@ function _pg_sw_page_base()
 // visitor may open, or ''. A page in a folder that itself asks for a sign-in
 // does not count: sending a signed-out visitor there to sign in would send
 // them round in a circle. $style_ids (one id or a list) names the designs
-// whose pages come first, in that order.
-function _pg_sw_open_widget_page_name($type, $style_ids = 0)
+// whose pages come first, in that order; $found_style is the design of the
+// page named, 0 for none.
+function _pg_sw_open_widget_page_name($type, $style_ids = 0, &$found_style = 0)
 {
     $open = array();
     foreach (pg_sw_widget_pages($type) as $p) {
@@ -200,7 +214,25 @@ function _pg_sw_open_widget_page_name($type, $style_ids = 0)
         $open[] = array('page_name' => (string)$p['page_name'], 'page_folder' => (int)$row['page_folder'], 'page_style' => (int)$row['page_style']);
     }
     $page = pg_sw_first_viewable_page($open, function () { return true; }, (array)$style_ids);
+    $found_style = ($page === null) ? 0 : (int)$page['page_style'];
     return ($page === null) ? '' : (string)$page['page_name'];
+}
+
+// The first classic page of $page_type in the design $style_id that the
+// visitor may open (page_id, page_name, page_folder), or null: not one in the
+// Drafts folder or the Recycle Bin, nor, as above, one that itself asks for a
+// sign-in.
+function _pg_sw_open_classic_page($page_type, $style_id)
+{
+    $off = array_map('intval', pg_page_off_site_folder_ids());
+    $rows = db_items("SELECT page_id, page_name, page_folder FROM page
+                      WHERE page_type = '" . e($page_type) . "' AND page_style = '" . (int)$style_id . "'"
+                      . ($off ? " AND page_folder NOT IN (" . implode(',', $off) . ")" : '') . "
+                      ORDER BY page_id");
+    foreach ((is_array($rows) ? $rows : array()) as $row) {
+        if (pg_preview_as_view_access($row['page_folder'])) return $row;
+    }
+    return null;
 }
 
 // Where a screen of the software directory sends its visitor on a site that
@@ -923,6 +955,7 @@ function _render_system_widget_account_profile($tree_json, $widget_id, $cfg = ar
     pg_sa_state_list_fit($tree, 'business_state');
     $place = _pg_acct_states();
     pg_sa_address_labels($tree, 'business_', $values['business_country']);
+    pg_address_phone_errors_tree_mark($tree, $lf);
     pg_bi_fit_tax_number($tree, (string)pg_erp_store_country());
     $fill = $values;
     unset($fill['business_state']);
@@ -1323,6 +1356,7 @@ function _render_system_widget_address_book($tree_json, $widget_id, $cfg = array
     pg_sa_state_list_fit($tree, 'state');
     $place = _pg_acct_states();
     pg_sa_address_labels($tree, '', $values['country']);
+    pg_address_phone_errors_tree_mark($tree, $lf);
     // A long address leaves no room for its buttons on a phone.
     pg_sw_fit_rows($tree, array('__recipient_edit_url', '__recipient_remove_url'));
     $fill = $values;
@@ -2406,7 +2440,7 @@ function _pg_my_account_extras($logged_in, $cfg = array())
             $out['sections']['order_history'] = pg_acct_order_history_html(pg_sw_list_account_rows(0, $orders, $view, pg_sw_default_date_format('date'))['account.orders'][0],
                 $view !== '', array_map(function ($o) {
                     // An order kept in another currency than the base, in it.
-                    return (pg_order_currency_code($o['charged_currency'] ?? '') !== '') ? pg_sw_list_account_order_total($o) : $o['total'];
+                    return (pg_order_currency_code(pg_order_in_move($o)['charged_currency'] ?? '') !== '') ? pg_sw_list_account_order_total($o) : $o['total'];
                 }, $orders));
             $out['orders']         = $orders;
             $newest('orders', count($orders), pg_acct_newest_total(count($orders), 50, "SELECT COUNT(*) FROM orders WHERE " . $history_sql));
@@ -2444,7 +2478,8 @@ function _pg_my_account_extras($logged_in, $cfg = array())
             isset($_SESSION['software']['token']) ? (string)$_SESSION['software']['token'] : '');
         $out['sections']['subscriptions'] = pg_subscription_customer_view_html($out['subscriptions']);
         $out['flags']['has_subscriptions'] = !empty($out['subscriptions']);
-        $newest('subscriptions', count($out['subscriptions']), pg_subscription_customer_count($viewer['id'], count($out['subscriptions'])));
+        list($listed, $total) = pg_subscription_customer_over_count($viewer['id'], $out['subscriptions']);
+        $newest('subscriptions', $listed, $total);
     }
     if (($viewer['id'] > 0) && pg_shop_part_open('orders')) {
         // Orders that hold event tickets, each with its signed tickets link.
@@ -2521,6 +2556,16 @@ function pg_acct_bought_access_html($rows)
                . '<span class="text-body-secondary small">' . h(pg_order_access_bought_until($row)) . '</span></div>';
     }
     return $html . '</div></div>';
+}
+
+// Puts the member's store credit (pg_credit_account_section_html()) under the
+// orders of a My Account tree that names it nowhere, with a heading; the
+// saved tree is not written. A tree with a place of its own, a member with no
+// credit and no points to convert, and a page header's greeting are left alone.
+function pg_acct_place_store_credit(&$tree, $html)
+{
+    if ($html === '' || !is_array($tree) || strpos((string)json_encode($tree), 'store_credit') !== false) return false;
+    return pg_acct_place_bought_access($tree, '<div class="mb-5"><h2 class="h5 mb-3">' . h(lang('Store credit')) . '</h2>' . $html . '</div>');
 }
 
 /**

@@ -2836,6 +2836,31 @@ function validate_product_for_destination($product_id, $country_code, $state_cod
     return (bool) array_intersect($zones, get_valid_zones_for_destination($country_code, $state_code));
 }
 
+/**
+ * validate_product_for_destination() of the lines a page draws for one
+ * recipient: the products' zones and the address's are read once for all.
+ *
+ * @param array  $product_ids
+ * @param string $country_code
+ * @param string $state_code
+ * @return array product id => bool
+ */
+function pg_products_for_destination($product_ids, $country_code, $state_code)
+{
+    $product_ids = array_unique(array_map('intval', $product_ids));
+
+    return pg_db_keeping(function () use ($product_ids, $country_code, $state_code) {
+        pg_product_shipping_zones_keep($product_ids);
+        $may_go = array();
+
+        foreach ($product_ids as $product_id) {
+            $may_go[$product_id] = validate_product_for_destination($product_id, $country_code, $state_code);
+        }
+
+        return $may_go;
+    });
+}
+
 // The condition that keeps a query to the lines that are in the cart. A line
 // the shopper saved for later (order_items.saved_for_later, cart_action.php)
 // stays on the order but is not listed, totalled, taxed, counted towards an
@@ -6604,10 +6629,41 @@ function pg_order_installment_charge($lines, $discount, $charges, $installment, 
 }
 
 /**
+ * Whether a line's row holds exactly the tax update_order_item_taxes() would
+ * write to it. A column the database does not have yet is no difference; one
+ * that is NULL is. Pure.
+ *
+ * @param array  $row       held_tax_total, held_tax and, where the columns
+ *                          exist, held_tax_rate and held_tax_country, as read
+ * @param int    $tax_total
+ * @param float  $rate
+ * @param string $country   pg_tax_line_country()
+ * @return bool
+ */
+function pg_order_line_tax_held(array $row, $tax_total, $rate, $country)
+{
+    $written = array(
+        'held_tax_total' => (string) (int) $tax_total,
+        'held_tax' => '0',
+        'held_tax_rate' => number_format((float) $rate, 3, '.', ''),
+        'held_tax_country' => (string) $country,
+    );
+
+    foreach (array_intersect_key($written, $row) as $column => $value) {
+        if (($row[$column] === null) || ((string) $row[$column] !== $value)) {
+            return false;
+        }
+    }
+
+    return true;
+}
+
+/**
  * Takes the tax of every line of the session's order and writes it to
- * order_items.tax_total (and tax_rate): a line with a recipient on the
- * recipient's address, a line without one on the billing address. Its named
- * parts are written beside it (pg_order_line_tax_parts_save()).
+ * order_items.tax_total (and tax_rate) where the row holds another: a line
+ * with a recipient on the recipient's address, a line without one on the
+ * billing address. Its named parts are written beside it
+ * (pg_order_line_tax_parts_save()).
  *
  * @param array $ship_to_addresses ship_to_id => [country, state] taken instead of the
  *                                 stored ship_tos address. The express order widget passes
@@ -6684,6 +6740,10 @@ function update_order_item_taxes($ship_to_addresses = array())
         // recipient, and whether it is charged with the order: the taxes are
         // then taken together (pg_order_line_taxes()).
         $lines = array();
+        // What each line's row holds of its tax now.
+        $held = array();
+        $with_rate = pg_schema_has('order_items', 'tax_rate');
+        $with_country = pg_schema_has('order_items', 'tax_country');
         $with_saved = pg_schema_has('order_items', 'saved_for_later');
         $clearcommerce = defined('ECOMMERCE_CREDIT_DEBIT_CARD') && ECOMMERCE_CREDIT_DEBIT_CARD
             && defined('ECOMMERCE_PAYMENT_GATEWAY') && (ECOMMERCE_PAYMENT_GATEWAY == 'ClearCommerce');
@@ -6744,7 +6804,15 @@ function update_order_item_taxes($ship_to_addresses = array())
 
                         order_items.quantity,
 
-                        order_items.recurring_start_date," . ($with_saved ? "
+                        order_items.recurring_start_date,
+
+                        order_items.tax_total AS held_tax_total,
+
+                        order_items.tax AS held_tax," . ($with_rate ? "
+
+                        order_items.tax_rate AS held_tax_rate," : "") . ($with_country ? "
+
+                        order_items.tax_country AS held_tax_country," : "") . ($with_saved ? "
 
                         order_items.saved_for_later," : "") . "
 
@@ -6781,6 +6849,7 @@ function update_order_item_taxes($ship_to_addresses = array())
                 // base is the whole line, not one unit: rounding a unit and then
                 // multiplying gives a different answer above quantity one.
                 $line_quantity = max(1, (int) $order_item['quantity']);
+                $held[(int) $order_item['id']] = $order_item;
                 $lines[(int) $order_item['id']] = array(
                     'amount' => (int) $order_item['price'] * $line_quantity,
                     'country' => ($line_mode === 'exempt') ? '' : $line_country,
@@ -6808,6 +6877,12 @@ function update_order_item_taxes($ship_to_addresses = array())
         $taxes = pg_order_line_taxes($lines, pg_order_money_step($taxed_order_id), pg_order_include_tax($taxed_order_id));
 
         foreach ($lines as $id => $line) {
+            // A page that only shows the cart again works out what the row
+            // holds already: that is not written.
+            if (pg_order_line_tax_held($held[$id], (int) $taxes[$id], $line['rate'], pg_tax_line_country(pg_tax_switched_on(), false, $line['country'], $today))) {
+                continue;
+            }
+
             $query = "UPDATE order_items
 
                      SET tax_total = ?, tax = '0'" . $rate_sql($line['rate']) . $country_sql($line['country']) . "
@@ -14831,79 +14906,73 @@ function pg_key_code_export_line($key_code)
         '"' . csv_cell($key_code['last_modified_username']) . '"' . "\n";
 }
 
-// Gets flat array of product groups for menu on catalog and catalog detail pages.
+// Gets flat array of product groups for menu on catalog and catalog detail pages:
+// the group 'id' and what is below it, depth first, each with its level. The
+// groups are read a level at a time, so a menu of many groups costs as many
+// queries as it is deep. 'address' adds each group's address_name.
 function get_product_groups($properties)
 {
     $id = $properties['id'];
     $display_type = $properties['display_type'] ?? '';
-    if (isset($properties['level'])) {
-        $level = $properties['level'];
-    } else {
-        $level = 0;
-    }
     $status = $properties['status'] ?? '';
+    $columns = 'id, name' . (!empty($properties['address']) ? ', address_name' : '');
+    // Get info for this product group.
+    $product_group = db_item("SELECT $columns FROM product_groups WHERE id = '" . e($id) . "'");
+    $sql = '';
+    if ($status != '') {
+        $sql .= " AND (enabled = '" . (($status == 'enabled') ? 1 : 0) . "')";
+    }
+    if ($display_type) {
+        $sql .= " AND (display_type = '" . e($display_type) . "')";
+    }
     // 'live' leaves the groups in the Recycle Bin (and so everything under
     // them) out of the subtree.
-    $live = !empty($properties['live']);
-    // The groups above this one on the walk. A parent_id ring, which a
+    if (!empty($properties['live'])) {
+        $sql .= pg_catalog_bin_live_sql('product_groups');
+    }
+    // A group already read is not read again: a parent_id ring, which a
     // hand-edited database or an old save could leave behind, would otherwise
-    // recurse until the request dies.
-    $seen = $properties['seen'] ?? array();
-    $seen[(int) $id] = true;
-    // Get info for this product group.
-    $product_group = db_item("SELECT
-
-            id,
-
-            name
-
-        FROM product_groups
-
-        WHERE id = '" . e($id) . "'");
-    $product_group['level'] = $level;
-    $product_groups = array();
-    $product_groups[] = $product_group;
-    $sql_status = "";
-    if ($status != '') {
-        if ($status == 'enabled') {
-            $sql_status = "AND (enabled = '1')";
-        } else {
-            $sql_status = "AND (enabled = '0')";
+    // keep the walk going until the request dies.
+    $seen = array((int) $id => true);
+    $children = array();
+    $parents = array((int) $id);
+    while ($parents) {
+        $next = array();
+        foreach (array_chunk($parents, 1000) as $ids) {
+            foreach ((array) db_items("SELECT $columns, parent_id
+                FROM product_groups
+                WHERE (parent_id IN (" . implode(',', $ids) . "))$sql
+                ORDER BY sort_order, name, id") as $child) {
+                if (!isset($seen[(int) $child['id']])) {
+                    $seen[(int) $child['id']] = true;
+                    $next[] = (int) $child['id'];
+                    $parent_id = (int) $child['parent_id'];
+                    unset($child['parent_id']);
+                    $children[$parent_id][] = $child;
+                }
+            }
         }
+        $parents = $next;
     }
-    $sql_display_type = "";
-    if ($display_type) {
-        $sql_display_type = "AND (display_type = '" . e($display_type) . "')";
-    }
-    $child_product_groups = db_items("SELECT id
-
-        FROM product_groups
-
-        WHERE
-
-            (parent_id = '" . e($id) . "')
-
-            $sql_status
-
-            $sql_display_type
-
-            " . ($live ? pg_catalog_bin_live_sql('product_groups') : '') . "
-
-        ORDER BY sort_order, name");
-    foreach ((array) $child_product_groups as $product_group) {
-        if (isset($seen[(int) $product_group['id']])) {
-            continue;
+    $product_group['level'] = $properties['level'] ?? 0;
+    $product_groups = array($product_group);
+    // The groups still to be listed, the next one last.
+    $waiting = array();
+    $below = (int) $id;
+    $level = $product_group['level'];
+    while (true) {
+        foreach (array_reverse($children[$below] ?? array()) as $child) {
+            $child['level'] = $level + 1;
+            $waiting[] = $child;
         }
-        $product_groups = array_merge($product_groups, get_product_groups(array(
-            'id' => $product_group['id'],
-            'level' => $level + 1,
-            'display_type' => $display_type,
-            'status' => $status,
-            'live' => $live,
-            'seen' => $seen
-        )));
+        if (!$waiting) {
+            return $product_groups;
+        }
+        $product_group = array_pop($waiting);
+        $product_groups[] = $product_group;
+        $below = (int) $product_group['id'];
+        $level = $product_group['level'];
     }
-    return $product_groups;
 }
 // Returns an SQL filter to only get non-protected shipping methods for visitors that should not
 // have access to protected shipping methods.
@@ -14973,11 +15042,11 @@ function get_protected_shipping_method_filter()
  *                                 detail-screen modal, where the operator has
  *                                 explicitly confirmed "void the payment".
  *                                 Pass FALSE to suppress it.
- * @param bool|null $put_stock_back NULL (default) puts back what the sale
- *                                 took unless a parcel of the order left
- *                                 (pg_order_cancel_puts_stock_back());
- *                                 TRUE / FALSE force it. A marketplace's own
- *                                 cancel passes TRUE.
+ * @param bool|null $put_stock_back the units that have not left the shop:
+ *                                 NULL (default) and TRUE put them back,
+ *                                 FALSE does not
+ *                                 (pg_order_cancel_stock_back()). Those that
+ *                                 left: 'sent_stock_back' in $ask.
  * @param bool|null $cancel_subscriptions NULL (default) or TRUE cancels the
  *                                 running subscriptions the order started
  *                                 (subscriptions.order_id) with it; FALSE,
@@ -15004,7 +15073,10 @@ function get_protected_shipping_method_filter()
  *                                 order's payment is recorded;
  *                                 'fee_record_deleted' TRUE beside it: the
  *                                 order is the unpaid fee of a form record
- *                                 its sender just deleted, and goes with it.
+ *                                 its sender just deleted, and goes with it;
+ *                                 'sent_stock_back' TRUE puts back the units
+ *                                 that left the shop too, for goods that came
+ *                                 back (a marketplace's own cancel does).
  *                                 NULL (default): none of them.
  * @return array also 'stock_put_back' => units put back (0 on every answer
  *               but 'success') and, on 'success', 'subscriptions' => the
@@ -15305,15 +15377,13 @@ function process_order_cancellation_locked($order_id, $reason = '', $is_admin = 
     // ── Put the order's stock back ─────────────────────────────────────
     // Only what the sale took, once: the guarded status write above lets one
     // request through, and the put-back records the units on the line
-    // (stock_returned), which a restore takes again. Without a caller's
-    // choice an order with a parcel that left keeps its stock.
-    $stock_put_back = 0;
-    if (pg_order_cancel_puts_stock_back($put_stock_back, _order_has_shipped($order_id))) {
-        // A marketplace's own cancel (no user) keeps its source, so the
-        // other marketplaces hear of the stock first in their queue.
-        $stock_source = (((string) $order['type'] === 'marketplace') && ((int) $user_id === 0)) ? 'marketplace' : 'cancel';
-        $stock_put_back = (int) pg_order_stock_put_back($order_id, $stock_source);
-    }
+    // (stock_returned), which a restore takes again. The units that left the
+    // shop stay out unless the caller asked for them. A marketplace's own
+    // cancel (no user) keeps its source, so the other marketplaces hear of
+    // the stock first in their queue.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_cancel_stock.php');
+    $stock_source = (((string) $order['type'] === 'marketplace') && ((int) $user_id === 0)) ? 'marketplace' : 'cancel';
+    $stock_put_back = pg_order_cancel_stock_back($order_id, $put_stock_back, !empty($ask['sent_stock_back']), $stock_source);
     if ($stock_put_back > 0) {
         log_activity(pg_log_lang(array(
             'string' => 'Order #{var:1}: stock put back: {var:2} units.',
@@ -16503,45 +16573,6 @@ function pg_gift_card_expiration_before_cancel($notes, $order_number, $templates
     }
 
     return null;
-}
-
-/**
- * Has this order physically gone out?
- *
- * The operator's workflow is the source of truth here: an order counts as
- * shipped the moment a TRACKING NUMBER is recorded — not when a ship_date is
- * filled in — and with a label bought here once its parcel moved or was
- * marked as shipped (pg_order_parcels_left()). ship_tos.ship_date is a *planned* dispatch date that gets set at
- * order time on many configurations, so gating on it blocked cancellation of
- * orders that had not left the building yet. It is deliberately ignored.
- *
- * The numbers live in shipping_tracking_numbers, one row per parcel, hanging
- * off the ship_to rather than the order: an order can go to several addresses
- * and an address can take several parcels.
- *
- * orders.tracking_code is NOT consulted, though it was until 2026.4.4. That
- * column is the campaign code the visitor arrived with (get_tracking_code(),
- * the ?t= parameter, stored beside referral_source_code and the utm_* fields)
- * and has nothing to do with a carrier. Reading it here meant every order
- * placed through a campaign link counted as shipped from the second it was
- * placed, and the customer was told "already shipped" when they tried to
- * cancel it.
- *
- * What a cancel does with the stock asks this
- * (pg_order_cancel_puts_stock_back()); it blocks no cancel. What a customer
- * may cancel is pg_customer_order_cancel_answer().
- *
- * @param  int  $order_id
- * @return bool
- */
-function _order_has_shipped($order_id)
-{
-    $order_id = (int) $order_id;
-    if ($order_id <= 0) return false;
-
-    require_once(PG_FUNCTIONS_DIR . '/includes/fn/units_to_send.php');
-
-    return pg_order_parcels_left($order_id)['left'] !== array();
 }
 
 /**
@@ -17988,6 +18019,14 @@ function pg_products_import_price_read($value, $comma = false)
     $refused = array('cents' => null, 'too_large' => false);
     $too_large = array('cents' => null, 'too_large' => true);
     $value = trim((string) $value);
+
+    // A price a spreadsheet took for a date: Ara.50 was 12.50, and its
+    // letters would be left out below like a currency's.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/sheet_import.php');
+
+    if (pg_sheet_date_cell($value)) {
+        return $refused;
+    }
 
     if ($comma) {
         $value = pg_products_import_comma_cell($value);

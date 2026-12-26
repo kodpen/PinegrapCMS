@@ -46,6 +46,8 @@ if (!defined('PG_FUNCTIONS_DIR')) {
     exit;
 }
 
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_line_title.php');
+
 /**
  * Whether the review columns of 2026.11.0 (11.0.14) are there.
  *
@@ -966,7 +968,7 @@ function pg_review_request_targets($order_id)
         "SELECT
             order_items.product_id,
             products.name AS product_name,
-            products.short_description AS product_short_description,
+            " . pg_order_line_title_sql() . " AS product_short_description,
             products.address_name AS product_address_name,
             products.enabled AS product_enabled,
             products.selection_type AS product_selection_type,

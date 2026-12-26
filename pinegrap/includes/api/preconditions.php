@@ -27,6 +27,8 @@ if (!defined('PG_API_ENTRY') && !defined('PG_API_PANEL')) {
 	exit;
 }
 
+require_once(dirname(__FILE__) . '/route_files.php');
+
 // Whether a route changes an existing record: it is reached by PATCH or PUT,
 // as its own method or beside POST ('also_accepts').
 function api_route_is_update($route) {
@@ -224,6 +226,8 @@ function api_current_read($get_route, $path_values) {
 		$checked = api_validate_collect($get_route, array(), array());
 
 		if (empty($checked['errors'])) {
+
+			api_route_load($get_route);
 
 			call_user_func($get_route['handler'], $checked['values']);
 

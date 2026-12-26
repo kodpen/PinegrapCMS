@@ -16,7 +16,7 @@ description: Complex flow templates, with branches, a wait and a follow-up: Mess
 
 ## In which language does a template write?
 - Architect (2026-12-25): what a template sends to somebody outside the shop (a buyer, a subscriber, a visitor who wrote) is written in the site's own language, never in the panel language of the person who presses "Use"; what it writes for the shop's own people stays in that person's language.
-- In code: the mail's subject and body are built inside `pg_site_lang()`, the rest by plain `lang()`; what the model is told of a post visitors read also in the site's language. The words of the mail stand in every shipped language pack (`core/customer-mails-every-pack.md`).
+- In code: every text by plain `lang()`; `ws_flow_site_worded()` puts the mail's subject and body into the site's language (`workspace-flows-recipe-format.md`). What the model is told of a post visitors read stands inside `pg_site_lang()`, as that rule covers only what a box sends. The words of the mail stand in every shipped language pack (`core/customer-mails-every-pack.md`).
 
 ## What does "Content calendar from a table" do?
 - `content_calendar` (category Site, PR #21171): Monday 08:00 → Read rows (at most 5 with the status planned and a topic) → For each: Write a post (a draft, never live) → the row gets the drafted status and the draft's link → an approval in the channel → approved: the row's status and a message with the link; rejected, expired, taken back or not asked: a task for the person, with the link.
@@ -26,6 +26,6 @@ description: Complex flow templates, with branches, a wait and a follow-up: Mess
 - The reason of a rejection is not in the task: an approval gives it as a value only with a written answer, which approving would then need too. The task says where it stands.
 
 ## What does the third of them wait for?
-- "The shop's weekly round": architect (2026-12-25): it waits for a box "Find records", a step of its own after the release; today's boxes only count overdue invoices, low stock and unanswered messages.
+- "The shop's weekly round": architect (2026-12-25): it waits for a box "Find records", a step of its own (RS9); today's boxes only count overdue invoices, low stock and unanswered messages.
 
 Related: docs/memory/workspace/workspace-flows-template-adding.md, docs/memory/workspace/workspace-flows-template-roles.md, docs/memory/workspace/workspace-flows-template-form-sort.md

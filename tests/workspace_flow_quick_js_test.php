@@ -243,7 +243,67 @@ function test_workspace_flow_quick_js_recipe_opening()
 		return;
 	}
 
-	pg_assert_same(array('event:order.created', null, null, null), $out);
+	pg_assert_same(array('event:order.created', '', null, null), $out, 'one for any record asks for its start');
+}
+
+// The ready setups: the most used the site can run first, then every one by
+// its area; the search reads title, line, start and area, once each; one
+// that cannot run is listed, never opened and offered under no start.
+function test_workspace_flow_quick_js_ready_setups()
+{
+	$out = workspace_flow_quick_js_test_run('C.recipe_areas = [{ key: "orders", label: "Orders" }, { key: "forms", label: "Forms" }];
+		C.first = ["reply", "thank", "off"];
+		C.recipes = [
+			{ key: "thank", title: "Teşekkür et", help: "At once", area: "orders", fits: ["event:order.created"], start: "event:order.created", usable: true, steps: [] },
+			{ key: "off", title: "By text message", help: "", area: "orders", fits: ["event:order.created"], start: "", usable: false, steps: [] },
+			{ key: "reply", title: "Confirm", help: "", area: "forms", fits: ["event:form.submitted"], start: "event:form.submitted", usable: true, steps: [] }
+		];
+		var keys = function (list) { return list.map(function (r) { return r.key; }); };
+		return [
+			Q.readyGroups(C).map(function (g) { return [g.key].concat(keys(g.recipes)); }),
+			keys(Q.searchReady(C, "tesekkur")),
+			keys(Q.searchReady(C, "orders")),
+			keys(Q.searchReady(C, "form is sent")),
+			keys(Q.searchReady(C, " ")),
+			Q.recipeOpening(C, "off"),
+			keys(Q.recipesFor(C, "event:order.created")),
+			Q.readyGroups({})
+		];');
+
+	if ($out === null) {
+		return;
+	}
+
+	pg_assert_same(array(array('', 'reply', 'thank'), array('orders', 'thank', 'off'), array('forms', 'reply')), $out[0]);
+	pg_assert_same(array('thank'), $out[1], 'Turkish letters as their twins');
+	pg_assert_same(array('thank', 'off'), $out[2], 'by the area, a dimmed one too');
+	pg_assert_same(array('reply'), $out[3], 'by what starts it');
+	pg_assert_same(array(), $out[4]);
+	pg_assert_same(null, $out[5]);
+	pg_assert_same(array('thank'), $out[6]);
+	pg_assert_same(array(), $out[7]);
+}
+
+// A setup brings its start box's settings and its conditions; a condition
+// with no value is asked, and only it.
+function test_workspace_flow_quick_js_fresh_from_a_setup()
+{
+	$out = workspace_flow_quick_js_test_run('var recipe = { config: { time: "09:00" }, only_when: [{ field: "record.total", op: "gt", value: "" }, { field: "record.status", op: "not_empty", value: "" }],
+			steps: [{ kind: "notify", config: {} }] };
+		var made = Q.fresh("event:order.created", recipe);
+		var before = made.only_when.map(Q.asks);
+		made.only_when[0].value = "500";
+		made.config.time = "10:00";
+		var plain = Q.fresh("manual");
+		return [made.start, before, made.only_when.map(Q.asks), Q.sent(C, made).only_when, recipe.config.time, made.steps[0].id, plain.only_when, plain.steps, Q.asks({ op: "eq", value: "" }), Q.fresh("manual", { config: [], steps: [] }).config];');
+
+	if ($out === null) {
+		return;
+	}
+
+	pg_assert_same(array('event:order.created', array(true, false), array(false, false)), array_slice($out, 0, 3));
+	pg_assert_same(array(array('field' => 'record.total', 'op' => 'gt', 'value' => '500'), array('field' => 'record.status', 'op' => 'not_empty', 'value' => '')), $out[3]);
+	pg_assert_same(array('09:00', 'step1', array(), array(), false, array()), array_slice($out, 4), 'the setup itself is not changed; a row the person adds is not asked');
 }
 
 // A new step takes the first free id, never the start's or its read box's;
