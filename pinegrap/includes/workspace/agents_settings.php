@@ -770,7 +770,7 @@ function ws_agents_settings_facts_html($agent, $counts, $now)
         return '<div class="ws-agent-card-row' . $class . '"><span class="ws-agent-card-key">' . h($key) . '</span><span class="ws-agent-card-value">' . $value_html . '</span></div>';
     };
     $rows = $row(lang('State now'), '<span class="pg-pill ' . $state['tone'] . '">' . h($state['words']) . '</span>')
-        . $row(lang('Waiting for it'), h(lang(array('string' => '{var:1} requests', 'vars' => (int) $mine['queued']))), ' pg-tabular');
+        . $row(lang('Waiting for it'), h(lang(array('string' => '{var:1} request{suffix:1}', 'vars' => (int) $mine['queued'], 'suffix' => ((int) $mine['queued'] === 1) ? '' : 's'))), ' pg-tabular');
 
     if ($state['seen'] !== '') {
         $rows .= $row(lang('Last seen'), h($state['seen']));

@@ -11,7 +11,7 @@ description: File Manager delete window: a files-only move to the Recycle Bin as
 - Owner (2026-12-01): "Evet, dosyada yalnız düğme" (`workflow/decisions-made-product-135.md`).
 
 ## Which deletes open the window at all?
-- `deleteSelection()` moves a single file or page, or an empty folder, straight to the bin with the "Undo" notice; the window opens for several items or a non-empty folder among them. A lone non-empty folder asks for its own name (`openDeleteFolderModal()`).
+- `deleteSelection()` moves a single file or page, or an empty folder, straight to the bin with the "Undo" notice; the window opens for several items, a non-empty folder among them, or a page a live flow sends as an e-mail (`platform/page-delete-names-flows.md`). A lone non-empty folder asks for its own name (`openDeleteFolderModal()`).
 - Emptying the whole bin is the browser's short question (`emptyRecycleBin()`), unchanged.
 
 ## What did not change?

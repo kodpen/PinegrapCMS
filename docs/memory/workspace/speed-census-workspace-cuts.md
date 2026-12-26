@@ -11,7 +11,7 @@ Figures: [[speed-census-workspace]]. Sizes after a cut are estimates; PRs as on 
 - **C. Discussions.** `ws_thread_present()` asks about 20 a discussion, most in `ws_thread_follow_last()` and `ws_agent_reach_rows()` (`agent_queue.php`); the API builds `ws_threads_map()` twice. Cut: by list, map once: 1,082 → ~170, 1,894 → ~130, 982 → ~60. One discussion opened: `ws_thread_about()` draws the parent message whole, 51.
 - **D. Tasks.** `ws_task_brief()` (`tasks.php`, #20853) calls `ws_people()` a task; `ws_task_card_html()` asks five a card, without `ws_tasks_with_parts()`; `ws_api_task_present()` (#20874) four a task. Cut: 366 → ~150, 218 → ~50, 88 → ~45.
 - **E. Files, mails.** Cut (#21053, `channel-messages-read-together.md`): files 262 → 162, mails 261 → 131. Left: the versions and tables of a live page card.
-- **F. One read a row.** Cut in the panel (#21053): polls, approvals, receipts, agent requests, questions 653 → 375. Left: the API's agent requests (`ws_api_claude_request_present()`, `api_claude.php`, #20866 beside it), 174 → ~35; the quiet hours of each person an agent question asks (`ws_quiet_hours_delay()`).
+- **F. One read a row.** Cut in the panel (#21053): polls, approvals, receipts, agent requests, questions 653 → 277. The API's agent requests: 340 → 140 (`api-agent-requests-read-together.md`); left there: the task of each request.
 - **G. Whole counts.** `ws_channels_for()` counts every unread message: with 100,000 unread a look takes 192 ms, not 65; cap it as `WS_SIDE_UNREAD_CAP` does. `ws_flow_task_field_lists()` (#20584) runs it for ids alone, half of the Flows page's time. "Has more" in `ws_channel_open` and `ws_messages_before` (`actions.php`, #20843, #20864) counts all older messages, 22 ms: `LIMIT 1`. Search is a `LIKE` over all messages, 86 ms or more.
 - **H. One a person or channel.** `ws_capacity()`, `ws_user_department_ids()` in `ws_board()`: 126 → ~45. `ws_settings_candidates()`. `ws_library_postable()` on a Data table: 115 → ~70.
 - **I. Fixed cost of opening.** `ws_channel_detail()` 42, `ws_message_payloads()` 39, `ws_channel_briefing()` 19.
@@ -25,4 +25,4 @@ Figures: [[speed-census-workspace]]. Sizes after a cut are estimates; PRs as on 
 - Decisions needs none: `ws_timeline_left_people()` scans twice, 34 ms each; `FORCE INDEX (idx_kind)` 0.6 ms.
 
 ## What was not measured?
-- Calls, voice, canvases, assistant talks, Claude's request list, the API's direct messages, a user-role reader, MySQL; the state after #20813.
+- Calls, voice, canvases, assistant talks, the API's direct messages, a user-role reader, MySQL; the state after #20813.

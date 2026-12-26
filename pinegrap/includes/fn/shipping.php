@@ -2942,6 +2942,8 @@ function pg_shipment_timeline_steps($addresses)
  */
 function pg_shipment_address_progress($address)
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/shipment_returned.php');
+
     $parcels = isset($address['parcels']) ? (array) $address['parcels'] : array();
     $lines = isset($address['lines']) ? (array) $address['lines'] : array();
     $left = array_filter($parcels, function ($parcel) { return $parcel['left'] ?? true; });

@@ -25,6 +25,7 @@ if (!defined('PG_SETTINGS_ENTRY')) {
 require_once(PG_FUNCTIONS_DIR . '/includes/settings/fold.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/integrations_settings_fold.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/maintenance_settings_open.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/settings_home_lines.php');
 
 // Each part: its card's markup and its row's line, pill and attention.
 $integrations_parts = array();
@@ -93,7 +94,7 @@ $integrations_parts['api'] = array('html' => '
                             <i class="bi bi-key me-1" aria-hidden="true"></i>' . lang(array(
                                 'string' => 'Application keys and permissions are managed on the {var:1} screen.',
                                 'vars'   => array('<a href="api_settings.php">' . lang('Application Access') . '</a>'))) . '
-                        </p>
+                        </p>' . ($api_settings_ready ? pg_settings_home_line('browser_origins', lang(array('string' => 'The web pages that may call the API from a browser are listed under {var:1}.', 'vars' => array('{link}'))), lang('Allowed browser origins'), $user) : '') . '
                     </div>
                 </div>
             </div>

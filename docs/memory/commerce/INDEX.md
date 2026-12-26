@@ -386,6 +386,7 @@
 - ebay-order-pull-resume.md: eBay order pull keeps its unfinished window and offset in the credentials (order_pull_resume), resumes it next pass, steps back by orders that left; stale or refused state halves the window
 - ebay-orders.md: eBay orders read on the schedule (getOrders by last modification) into mp_import_order() in the order's own currency, and a parcel reported back with carrier and tracking number
 - ebay-stock-price.md: eBay stock and price through the queue: bulkUpdatePriceQuantity 25 SKUs a call, offer looked up first, price in the site currency to the cent, per-SKU verdicts
+- edit-product-attribute-kinds.md: Edit Product and an attribute's kind and use: an option's dot, the number box, a view's slots bound to the product's own pictures, who keeps the binding, a quality on Create Product, the API's image
 - edit-product-undrawn-columns-kept.md: Edit Product's save leaves out the shipping, customs, zone, gift card and unlabelled custom-field columns the screen does not draw.
 - escape-room-hunt.md: Bug hunt of an escape room's autumn (2026-12-25): rooms booked by the hour, a deposit, a voucher, a school's invoice, a broken room, a consent form; fixed, read clean, left
 - etsy-categories.md: Etsy categories and properties on the Listings view: the seller taxonomy under the provider's key (etsy), nested nodes flattened, a leaf's properties as attribute rows, scales named on values
@@ -403,6 +404,7 @@
 - event-changed-notice-sms.md: "Notify the people who reserved" by text message: whose order has no e-mail address is texted about a moved, cancelled or put-back date; its words, its length, the list of those staff have to call
 - event-changed-notice.md: "Notify the people who reserved": the e-mail to those holding places when an event is moved, deleted or one of its dates is removed; the switch, who gets it, when, what it says, how it is sent
 - event-check-in-awaiting-payment.md: Ticket check-in marks a ticket whose order awaits its payment (#20509): the list, the answer to a code, the file, the API's order_awaiting_payment; check-in is as before [decision: decisions-made-product-363.md]
+- event-check-in-dates-together.md: The date select of Ticket check-in reads its dates together: about ten queries however many dates hold tickets, what is read once, when a date says "Ended", the figures
 - event-check-in-day.md: Ticket check-in for the whole day (TT4): the choice "Today, all entries", the strip "Entries of the day", early and late, the day that changes while the page is open
 - event-check-in-list.md: Ticket check-in lists who reserved the picked date (#19623): the filters All, Not checked in and Checked in, Load more, the row's Check in and Undo, the file, the link on Edit Event
 - event-check-in-member.md: Ticket check-in finds a member by the whole member number: the card with the name, the membership's state and its end; several contacts of one number; what it never shows
@@ -610,7 +612,7 @@
 - my-account-hunt.md: Bug hunt of My Account and the address book as a member sees them (2026-12-15): the two faults fixed, what read clean, what was left
 - my-account-lists-newest.md: My Account's orders and tickets list the newest 50, subscriptions the newest 50 that are over, and say when there are more: sentences, values, flags, the note of a page saved before
 - my-account-phone-hunt.md: Bug hunt (2026-12-25) of the customer's own pages on a phone (My Account, View Order, receipt, returns, subscriptions, address book, bookings, tickets, quotes): what was fixed, what read clean
-- my-account-subscriptions-all-charging.md: My Account lists every subscription that can still charge the customer, first and uncut; the 50 counts the cancelled and ended ones alone; where the states come from, and the reads in one set [decision: here]
+- my-account-subscriptions-all-charging.md: My Account lists every subscription that can still charge, first and uncut; the 50 and a designed list's own limit count the cancelled and ended ones alone; the states, the reads in one set [decision: here]
 - n11-api-facts.md: n11 REST API facts for the connector: headers, connection test, async price/stock task flow, REJECT vs IN_QUEUE, order endpoints and page cap, GMT+3 dates, discount fields, stockCode.
 - n11-hunt.md: Bug hunt of the n11 connector: the empty country of imported addresses (now TR), what read clean, what was left unverified
 - n11-old-address-order.md: The 2026.11.0 data step 11.0.138 that swaps old n11-imported ship_tos rows (province in city, town in state) into the checkout's order (#3836) [decision: decisions-made-product-12.md]
@@ -734,6 +736,7 @@
 - order-line-proofs-widget.md: The proofs card of the designed order page: the list order.proofs, its tokens and flag, who sees it, and how a shop with a saved design adds it from the palette
 - order-list-product-filter.md: All Orders' exact product filter (product_id=) beside the Product Name search; what Edit Product's Performance card links open (#13145)
 - order-long-words.md: A long product code, answer or address without a space breaks inside its cell on View Order, the receipt page, My Account's order and the receipt e-mail (PR #18537)
+- order-made-form-record-link.md: An order line and the form record it made name each other: forms.made_by_order_item_id, who sees the link on View Order, on Edit Submitted Form and in the API, what a deletion and a copy do
 - order-mail-button-account.md: The "View your order" button of an order's mails, drawn only when the order has an account; a visitor an order or a page refused signs in or signs up and comes back to it (pg_sign_in_refused())
 - order-mails-contact-address.md: Which address each e-mail of an order goes to when the order stores none (a counter sale) or the customer has another since; the mails that ask it, those that do not; a counter sale paid later
 - order-mails-follow-its-state.md: A cancelled order's waiting automatic e-mails stop and start again on Restore Order with their own times; a restore tells the customer the order stands; an order paid at the door is asked for a review
@@ -820,7 +823,7 @@
 - order-several-addresses-hunt.md: Bug hunt of one order sent to several recipients (2026-12-23, PR #18493), from the cart to the invoice, delivery note, labels, reports and Site API; the faults fixed, what read clean, what was left
 - order-ship-date-shipping-day.md: On which day an order with a Requested Arrival Date ships: the last day the shipping method ships on (its Shipping Days, no excluded date) that still arrives in time; one rule with arrival at once
 - order-ship-mark-hunt.md: Bug hunt of View Order's "Mark as shipped" for one address (#16440): label parcel and second address fixed, carrier select kept, numbers once; what read clean, what was left [decision: decisions-made-product-7.md]
-- order-shipped-from-facts.md: When an order reads Shipped, Partially shipped or Delivered, or is To ship: parcels, shipped quantities, refunds by lines, several addresses, never a date; who reads the rule [decision: decisions-made-product-325.md]
+- order-shipped-from-facts.md: When an order reads Shipped, Partially shipped or Delivered, or is To ship: parcels, shipped quantities, refunds by lines, several addresses, never a date; who reads the rule [decision: decisions-made-product-325.md, decisions-made-product-398.md]
 - order-status-moves.md: pg_order_status_move(), the one order status rule the API and the Workspace follow; cancel only through process_order_cancellation(), restore only through its helper; full refund cancels (PR #1500)
 - order-stock-taken.md: order_items.stock_taken and stock_returned (steps 11.0.268, 11.0.299): what a sale took, who writes it, the put-back that gives only that and records it, the take again on restore [decision: decisions-made-product-141.md, decisions-made-product-181.md, decisions-made-product-214.md, decisions-made-schema-62.md]
 - order-summary-sheet.md: The buyer's printed sheet and its button on the order page read Order summary, not Invoice; the sheet's payment state is the order page's; when the button reads Invoice and opens the ERP document [decision: here]
@@ -859,6 +862,7 @@
 - panel-commerce-speed-census.md: Speed census of the panel's commerce lists and editors (2026-12-25): queries, CPU, time with 1 row and 40 or more, what grows with the rows, in which function, the cut and its size [decision: decisions-made-product-357.md, decisions-made-product-359.md, decisions-made-schema-113.md]
 - panel-draws-no-deleted-picture.md: How a panel list draws a product's picture whose file was deleted: pg_product_rows_pictures_shown() asks the File Manager once for all rows and the list keeps its icon; which lists ask (#20378)
 - papers-a-year-later-hunt.md: Bug hunt (2026-12-25, #20732) of papers asked for 14 months after the sale, in a shop that changed since: how the clock was set back, what was fixed, what read clean, what was left [decision: decisions-made-product-357.md]
+- parcel-carries-what-is-here.md: A line of 60 with 36 in the shop: its label declares 36, and when the first parcel leaves 36 is written as shipped, so the 24 go on waiting; which doors do it, what is left alone [decision: here]
 - parcel-not-collected-hunt.md: Bug hunt (2026-12-25) of a parcel nobody collected: sent again, refunded or left; which parcel a date, an e-mail and a label speak of beside a returned one; what read clean, what was left
 - parse-amount-thousands-group.md: How pg_parse_amount() reads one mark with three digits after it: a thousands group only after 1–3 digits with no leading zero, so 0,025 and 1234.567 are decimals (#15144)
 - payment-asked-before-close.md: A payment that was started is always asked about before its order is closed: which doors ask (checkout, form fee, deposit, deletion), PayTR's status inquiry, what staff read when nobody knows
@@ -888,7 +892,7 @@
 - payment-iyzico-threeds-return.md: How the iyzico card driver's complete() finishes the 3-D Secure return (PR #1710): the iyzipay_3ds_state row and its claim, the instalment limit, the amount check, the totals the order keeps (#1422)
 - payment-local-methods-hunt.md: Bug hunt of the Stripe local payment methods (LP1 to LP3, 2026-11-29, PR #12364): two refusal sentences fixed, one issue opened, what was read clean
 - payment-lost-answers.md: A payment service's answer lost or given twice: the earlier payment asked about first, a charge repeated under its key, "do not pay again", the second payment alert
-- payment-method-lists.md: One list of checkout payment methods (pg_payment_checkout_methods(), PR #1743): screens that read it, what a redirect driver still needs by hand, the Pay With Iyzico gaps kept [decision: decisions-made-product.md]
+- payment-method-lists.md: One list of checkout payment methods (pg_payment_checkout_methods(), PR #1743): screens that read it, what a redirect driver still needs by hand, the Pay With Iyzico gaps kept [decision: decisions-made-product-397.md]
 - payment-method-pages.md: Whether the site's checkout pages draw a payment method that is switched on (pg_payment_method_pages()); a page's own layout must loop $payment_driver_methods; what Connections says of it (#21027)
 - payment-no-payment-unheard.md: A second payment of an order (Stripe, PayTR, PayPal, iyzico) is told to the store: which driver says what, how another store on the same account is told apart, one alert a payment [decision: here]
 - payment-pay-with-iyzico-return.md: What the Pay With Iyzico return checks before the order is paid: token and order, iyzico's paymentStatus and fraudStatus, the amount; the unpaid order it once completed (iyzico bug hunt)
@@ -920,6 +924,7 @@
 - pick-pack-bundles.md: A bundle line picked and packed as its components: units multiplied, a product also sold alone summed, old orders unchanged (#15115) [decision: here]
 - pick-pack-hunt.md: Bug hunt of pick and pack (2026-12-11): stale pick list after a cancel, untick place, a tick reopening a closed wave; bundles now picked as their products (#15115); what read clean
 - pick-pack-label-gate.md: The site switch "Create a label only after the pack is checked" (PP4b): its config_text row, the one check every outbound label path reads, the not_packed refusal and API 409 pack_not_checked
+- pick-pack-line-state.md: What packers read about a line that is not in the shop (pre-order, back order) or not paid (a trial box): the one rule, each screen, what stays as it was [decision: here]
 - pick-pack-notes.md: The Pack screen shows the order's note and the form answers above the lines, a product form's in its line; no e-mail address for the packing right alone; a wave marks orders with a note [decision: here]
 - pick-pack-pack.md: Orders › Pack (pack.php): access, the order code and the address list, a scan's verdict and its words, the checked pack's label, marketplace accept, audit line and order.packed [decision: decisions-made-product-311.md]
 - pick-pack-recipient.md: How a pick wave's Addresses, the printed pick list and Pack name an address: the person and the firm on one line, their order by country, the "Ship to" name, right-to-left names
@@ -1069,6 +1074,7 @@
 - product-screen-save-checks.md: Product add/edit save checks (counts, weight, quantity range, variant set clash, unticked attributes, BCC), matrix esc(), long catalog names, duplicate options, binned duplicate
 - product-screen-typed-figures.md: What the Tax Rate, variant Unit Price and bundle discount boxes of Create / Edit Product read and refuse, and which quick edits of the Products list queue the marketplaces
 - product-screen-units-and-commission.md: Product screen weight and dimensions (lb/in stored, shown in the site's units), the commission rate limit (decimal(5,2), #2056), stored "no limit" zeros shown blank, boxes sized to their columns [decision: decisions-made-schema-60.md]
+- product-set-part-off-listed.md: A set's page lists every part its sale hands over: one switched off or in the Recycle Bin by name and quantity alone, its link drawn as text; which readers follow (#21335) [decision: here]
 - product-set-shown-whole.md: A product set (bundle) shown by what it holds: the design templates' product pages, a return's parts and those the buyer kept, minimum stock ordering the parts, never the set (#21217)
 - product-shipping-zones-default.md: Shipping zones of a new product or variant whose maker names none (every zone, pg_pb_new_product_zone_ids()); zone_ids in the API and a product change; finding products in no zone
 - product-shown-in.md: A product on sale in no product group: "Shown in" on Create Product, the sentence and its button after a save and on the product's screen, the view "On sale, in no group", the assistants' card [decision: here]
@@ -1259,6 +1265,7 @@
 - storefront-quantity-boxes-text.md: Every quantity box a buyer types into (cart, Express Order, order form, product page) is a text box, so "1,5" is refused and not sold as 15 (#19859); its limits are held on the server
 - storefront-whole-number-boxes.md: Number of Payments, the points to convert and the quantity of a return request are read as typed: "1,5" is refused with its box named and kept, "1.250" is 1250 where the site groups that way
 - stripe-driver-hunt.md: Bug hunt of the Stripe PaymentIntents driver (2026-12-12): UGX/ISK amounts, Checkout locale of the card update page, classic charge refunds by webhook; what read clean and what was left
+- struck-price-whole-units.md: In a currency without decimals (yen) every "was" price the shop's pages and mails print is a whole unit: a placed order's struck price, the reference price, a set's saving (#21282)
 - subscriber-card-expires-hunt.md: Bug hunt of a subscriber whose card expires (2026-12-23, #18846): charged on the day named, a new iyzico card beside the old one, the renewal line's schedule, a paused row's date
 - subscription-price-rise-hunt.md: Bug hunt of a shop that raises the price of its running subscriptions (2026-12-25): who pays what from when, who was told, a price typed wrong, 300 renewals on one day, the figures afterwards
 - subscriptions-account.md: The customer's subscriptions in My Account (slice 5a): the my_account "subscriptions" section, pause/resume/cancel at period end/update card, ownership, events, the job ending cancelled rows [decision: decisions-made-product-316.md, decisions-made-product-5.md]
@@ -1373,7 +1380,7 @@
 - two-tabs-orders-export.md: Commerce > Orders in two browser tabs: Export, the summary, the links and the filters go on from the filters their own tab shows (list_tab); an export whose filters are no longer known is refused
 - typed-price-one-reading.md: Every box a shop price is typed in reads it through pg_amount_typed_figure() and refuses a third decimal (0.085, 1.085 on a point site): the doors, the refusal, files, /price, what is no price [decision: here]
 - typed-whole-amounts.md: Panel forms refuse a typed fraction in a currency without decimals (JPY, KRW, CLP, VND), naming it; an old stored one still saves; import, bulk price changes and variant rules round
-- units-to-send.md: The one reader of what has left the shop and what is still to send, per order line: pg_units_to_send(), pg_orders_units_to_send(); what counts as sent, refunded before sending, not known
+- units-to-send.md: The one reader of what has left the shop and what is still to send, per order line: pg_units_to_send(), pg_orders_units_to_send(); what counts as sent, refunded before sending, not known [decision: decisions-made-product-398.md]
 - user-delete-store-credit.md: Deleting a user account voids its open store credit (note "Account deleted", audit revoke) and releases the closed cards; a card that lost the void race stays bound (#9016) [decision: decisions-made-product-27.md, decisions-made-product-52.md]
 - variant-price-rules.md: How variant prices are computed from attribute price rules (base, multiplier, delta), the fixed order and rounding, the top a rule price may reach, the single compute function and its JS preview twin.
 - variant-set-api-rows.md: POST /product-groups/variant-sets holds its variant rows against each other (#12556): every row names each attribute, no two rows share options

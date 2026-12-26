@@ -297,6 +297,38 @@ function pg_product_attribute_option_number($option, $comma = null)
 }
 
 /**
+ * The option a typed number names: the one with that very label, else the one
+ * with that amount. An option whose label is no number has the amount 0 and
+ * stands for no number. Pure when the decimal mark is given.
+ *
+ * @param string    $typed
+ * @param array     $options id, label, amount, in their order
+ * @param bool|null $comma   whether the decimal mark is a comma, null to read it
+ * @return int 0 when none does
+ */
+function pg_product_attribute_number_option($typed, $options, $comma = null)
+{
+    $typed = trim((string) $typed);
+
+    foreach ($options as $option) {
+        if (trim((string) $option['label']) === $typed) {
+            return (int) $option['id'];
+        }
+    }
+
+    $number = pg_product_attribute_label_number($typed, $comma)['number'];
+
+    foreach (($number === null) ? array() : $options as $option) {
+        if ((pg_product_attribute_amount_text((string) ($option['amount'] ?? '')) === $number)
+            && (($number !== '0') || (pg_product_attribute_label_number($option['label'], $comma)['number'] === '0'))) {
+            return (int) $option['id'];
+        }
+    }
+
+    return 0;
+}
+
+/**
  * Why an attribute of this kind cannot have these options, '' when it can. A
  * label stored before stops only a change of the kind.
  *

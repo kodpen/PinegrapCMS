@@ -166,10 +166,11 @@ function workspace_answers_record_names_test_task_requests()
 
 // $open: whether the folder of the page is open to the person the job runs
 // for. $more: how many further pages the job took. $gone: the page is no more.
-function workspace_answers_record_names_test_run($open, $more = 0, $gone = false)
+// $status: how the page's question stands.
+function workspace_answers_record_names_test_run($open, $more = 0, $gone = false, $status = 'question')
 {
 	static $answers = array();
-	$key = (int) $open . '-' . $more . '-' . (int) $gone;
+	$key = (int) $open . '-' . $more . '-' . (int) $gone . '-' . $status;
 
 	if (isset($answers[$key])) {
 		return $answers[$key];
@@ -187,7 +188,8 @@ function workspace_answers_record_names_test_run($open, $more = 0, $gone = false
 	}
 
 	$item = array('id' => 1, 'job_id' => 1, 'position' => 1, 'record_type' => 'page', 'record_id' => 4, 'title' => 'Aboutpage', 'status' => 'question',
-		'question' => json_encode(array('text' => 'Which?', 'choices' => array())), 'answer' => '', 'tokens' => 0);
+		'question' => json_encode(array('text' => 'Which?', 'choices' => array())), 'answer' => '', 'note' => '', 'tokens' => 0);
+	$asked = array('status' => $status, 'question' => json_encode(array('text' => 'Askwords', 'choices' => array('Choicewords'))), 'answer' => 'Answerwords', 'note' => 'Itemnote') + $item;
 	$person = array('id' => 1, 'role' => 0, 'member' => true, 'ecommerce' => true, 'contacts' => true);
 	$other = array('id' => 5, 'role' => 3, 'ecommerce' => false) + $person;
 
@@ -236,8 +238,8 @@ function workspace_answers_record_names_test_run($open, $more = 0, $gone = false
 				array('id' => 3, 'task_id' => 2, 'note_text' => 'Earlierask', 'note_reply' => 'Earlierwords', 'status' => 'answered', 'answered_at' => $at) + $request,
 			),
 			'ws_assist_jobs' => array(array('id' => 1, 'flow_id' => 1, 'run_id' => 1, 'node_id' => 'job', 'channel_id' => 1, 'message_id' => 1, 'step_id' => 1, 'actor_id' => 5, 'assistant' => 'claude', 'mode' => 'single', 'trial' => 0,
-				'status' => 'waiting', 'outcome' => '', 'error' => '', 'config' => '{}', 'log' => $log, 'summary' => '', 'created_at' => $at, 'started_at' => $at, 'updated_at' => $at)),
-			'ws_assist_items' => array($item, array('id' => 2, 'position' => 2, 'record_type' => 'product', 'record_id' => 7, 'title' => 'Bluebike') + $item,
+				'status' => 'waiting', 'outcome' => '', 'error' => '', 'config' => '{}', 'log' => $log, 'summary' => 'Sumwords', 'created_at' => $at, 'started_at' => $at, 'updated_at' => $at)),
+			'ws_assist_items' => array($asked, array('id' => 2, 'position' => 2, 'record_type' => 'product', 'record_id' => 7, 'title' => 'Bluebike') + $item,
 				array('id' => 3, 'position' => 3, 'record_type' => 'comment', 'record_id' => 9, 'title' => 'Nicewords') + $item),
 		),
 	);
@@ -260,6 +262,12 @@ function workspace_answers_record_names_test_run($open, $more = 0, $gone = false
 		$ask['tables']['page'][] = array('page_id' => $id, 'page_name' => 'Page' . $id, 'page_folder' => 3);
 		$ask['tables']['ws_assist_items'][] = array('id' => $id, 'position' => $id, 'record_id' => $id, 'title' => 'Page' . $id, 'status' => 'failed') + $item;
 	}
+
+	// The page of a trial of the box, asked about or noted.
+	$trial = array('question' => array('kind' => 'question', 'values' => array('record_type' => 'page', 'record_id' => 4, 'text' => 'Askwords'), 'item' => 51));
+	$ask['tables']['ws_assist_jobs'][] = array_merge($ask['tables']['ws_assist_jobs'][0], array('id' => 2, 'run_id' => 0, 'step_id' => 0, 'message_id' => 0, 'trial' => 1, 'status' => 'done', 'config' => json_encode(array('trial_flow' => 1)),
+		'log' => isset($trial[$status]) ? json_encode(array('t' => $at, 'tokens' => 0) + $trial[$status]) . "\n" : ''));
+	$ask['tables']['ws_assist_items'][] = array('id' => 51, 'job_id' => 2) + $asked;
 
 	foreach ($ask['tables']['ws_assist_items'] as $index => $row) {
 		$ask['tables']['ws_assist_items'][$index] = array_merge($item, $row);
@@ -396,7 +404,7 @@ function test_workspace_answers_record_names_every_door()
 			pg_assert_same($row[2], strpos($given, $of[1]) !== false, $door . ', ' . $row[0] . ', ' . $row[1] . ': ' . mb_substr($given, 0, 300));
 
 			if (!$row[2] && ($of[0] === 'moment') && ($row[0] !== 'narrow')) {
-				pg_assert_contains('A record', $given, $door . ', ' . $row[0] . ', ' . $row[1]);
+				pg_assert_contains((($row[0] === 'wide') && ($door === 'a job over the API')) ? 'Page #4' : 'A record', $given, $door . ', ' . $row[0] . ', ' . $row[1]);
 			}
 		}
 	}
@@ -481,4 +489,108 @@ function test_workspace_answers_record_names_job_queries()
 	pg_assert_same(43, count($many['person']['jobs']['questions']));
 	pg_assert_same($few['person']['jobs_queries'], $many['person']['jobs_queries'], 'a person');
 	pg_assert_same($few['narrow']['jobs_queries'], $many['narrow']['jobs_queries'], 'an application');
+}
+
+// ── The words of a record ──────────────────────────────────────────────
+
+// Each door that tells what was asked, answered or noted of a record: how the
+// question stands, its words, and what it gives a reader.
+function workspace_answers_record_names_test_word_doors()
+{
+	$json = function ($door) {
+		return function ($given) use ($door) {
+			return json_encode($given[$door], JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
+		};
+	};
+
+	return array(
+		'the work card, asked'     => array('question', array('Askwords'), $json('card')),
+		'the work card, answered'  => array('answered', array('Answerwords', 'Itemnote'), $json('card')),
+		'a trial, asked'           => array('question', array('Askwords'), $json('trial')),
+		'a trial, noted'           => array('nothing', array('Itemnote'), $json('trial')),
+		'a job over the API'       => array('answered', array('Askwords', 'Choicewords', 'Answerwords'), $json('jobs')),
+		'the values of a box'      => array('question', array('Askwords'), $json('values')),
+	);
+}
+
+// The words follow the name: one rule, the reader's access at the moment.
+function test_workspace_answers_record_names_words_follow_the_name()
+{
+	// The job runs for "other"; "person" is an administrator.
+	$rows = array(
+		array('person', 'open', true), array('other', 'open', true), array('wide', 'open', true), array('narrow', 'open', false),
+		array('other', 'closed', false), array('person', 'closed', true), array('narrow', 'closed', false),
+		array('person', 'gone', false), array('other', 'gone', false), array('wide', 'gone', false),
+	);
+
+	foreach (workspace_answers_record_names_test_word_doors() as $door => $of) {
+		foreach ($rows as $row) {
+			$run = workspace_answers_record_names_test_run($row[1] !== 'closed', 0, $row[1] === 'gone', $of[0]);
+			$given = call_user_func($of[2], $run[$row[0]]);
+
+			foreach ($of[1] as $word) {
+				pg_assert_same($row[2], strpos($given, $word) !== false, $door . ', ' . $word . ', ' . $row[0] . ', ' . $row[1] . ': ' . mb_substr($given, 0, 400));
+			}
+		}
+	}
+}
+
+// The row of an answered record still says that it was answered.
+function test_workspace_answers_record_names_answered_row()
+{
+	$card = workspace_answers_record_names_test_run(false, 0, false, 'answered')['other']['card'];
+
+	pg_assert_contains('Answered', $card);
+	pg_assert_same(false, strpos($card, 'Nothing to do'));
+}
+
+// Without the key's scope for the record, or without the person's access to
+// it, an application is told its kind and number and nothing more.
+function test_workspace_answers_record_names_words_of_a_job()
+{
+	$open = workspace_answers_record_names_test_run(true, 0, false, 'answered');
+	$gone = workspace_answers_record_names_test_run(true, 0, true, 'answered');
+	$bare = array('item_id' => 1, 'position' => 1, 'record' => array('type' => 'page', 'id' => 4, 'name' => 'Page #4'), 'question' => '', 'choices' => array(), 'answer' => '', 'open' => false);
+
+	pg_assert_same($bare, $open['narrow']['jobs']['questions'][0], 'without the scope');
+	pg_assert_same($bare, $gone['wide']['jobs']['questions'][0], 'without the access');
+	pg_assert_same('A record', $gone['person']['jobs']['questions'][0]['record']['name'], 'a person');
+
+	$told = array('Aboutpage', 'Askwords', 'Answerwords');
+	pg_assert_same($told, array($open['wide']['jobs']['questions'][0]['record']['name'], $open['wide']['jobs']['questions'][0]['question'], $open['wide']['jobs']['questions'][0]['answer']), 'with both');
+	pg_assert_same('Askwords', $open['narrow']['own']['questions'][0]['question'], 'the job\'s own token reads as the person it runs for');
+
+	pg_assert_same(array('Sumwords', '', 'Sumwords'), array($open['person']['jobs']['summary'], $open['narrow']['jobs']['summary'], $open['wide']['jobs']['summary']), 'the summary, to a reader of every record');
+}
+
+// The titles an assistant box kept in its step's result, where a run's values
+// are printed, in the boxes that hold them whole too.
+function test_workspace_answers_record_names_step_values()
+{
+	$open = workspace_answers_record_names_test_run(true);
+	$closed = workspace_answers_record_names_test_run(false);
+
+	pg_assert_same($open['stored_values'], $open['person']['values'], 'a reader of every record is given what is stored, to the letter');
+	pg_assert_contains('Aboutpage', json_encode($open['stored_values']));
+
+	foreach (array('job', 'loop', 'end', 'keep') as $box) {
+		pg_assert_contains('Aboutpage', json_encode($open['other']['values'][$box]), $box . ': a record that is open');
+		pg_assert_same(false, strpos(json_encode($closed['other']['values'][$box]), 'Aboutpage'), $box . ': one that is not');
+		pg_assert_same(false, strpos(json_encode($open['narrow']['values'][$box]), 'Aboutpage'), $box . ': an application without the scope');
+		pg_assert_contains('Page #4', json_encode($closed['other']['values'][$box]), $box . ': kind and number');
+	}
+
+	$data = $closed['other']['values']['job']['data'];
+	pg_assert_same("Page #4: Has a question\nProduct #7: Has a question\nComment #9: Has a question", $data['report']);
+	pg_assert_same(array('title' => 'Page #4', 'action' => 'read', 'record_type' => 'page', 'record_id' => 4, 'url' => '', 'state' => 'question'), json_decode($data['items'], true)[0]);
+	pg_assert_same(array('', '', ''), array($data['summary'], $data['answer'], $data['questions']), 'the job\'s own words');
+	pg_assert_same($open['stored_values']['job']['data']['looked'], $data['looked'], 'the counts stay');
+	pg_assert_same(array(null, $data['report']), json_decode($closed['other']['values']['end']['data']['list'], true));
+	pg_assert_same('Yes', $closed['other']['values']['other']['data']['answer'], 'a box of its own words is left alone');
+
+	foreach (array('ws_api_flow_run_present', 'ws_flow_box_try') as $function) {
+		pg_assert_contains('ws_assist_steps_as_read($viewer, ', pg_test_function_source($function), $function);
+	}
+
+	pg_assert_same(false, strpos(pg_test_function_source('ws_step_run_values'), 'as_read'), 'a box inside the run is handed what is stored');
 }

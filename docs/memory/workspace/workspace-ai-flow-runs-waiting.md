@@ -5,7 +5,7 @@ description: Pinegrap AI's read_flow_runs (a flow's last runs, the failed box an
 
 ## Where are they? (PR AR6)
 - `includes/workspace/runs_ai.php` (prefix `ws_runs_ai_`), loaded through `ai_tool_files.php`. Both are in `ws_ai_tool_names()`, offered by `ws_ai_tools()` and run by `ws_ai_tool_run()`, which asks the gate again; model assistants take the same list.
-- Offered to a person's request (also on a task or a note) while Pinegrap AI's key holds `workspace:read`, the scope of the flow run, approval and inbox routes (`ws_runs_ai_base_offered()`). Never in a flow's assistant job or to an MCP server's alias. `read_flow_runs` also needs flows (`ws_flows_ready()`) and `ws_can_schedule()` for the asker, as `read_flow` does.
+- Offered to a person's request (also on a task or a note) while Pinegrap AI's key holds `workspace:read`, the scope of the flow run, approval and inbox routes (`ws_runs_ai_base_offered()`). Never to an MCP server's alias; a flow's job reads flow runs, not what waits (`workspace-flows-assist-reading.md`). `read_flow_runs` also needs flows (`ws_flows_ready()`) and `ws_can_schedule()` for the asker, as `read_flow` does.
 
 ## What does read_flow_runs answer?
 - `flow` is the id (`12`, `#12`) or the whole name among `ws_flows_list()`; a word of the name is `read_flow`'s search. Several flows of one name: an error. View access through `ws_flow_for()`; a binned flow is no flow.

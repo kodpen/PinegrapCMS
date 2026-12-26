@@ -256,13 +256,13 @@ function test_workspace_ai_mail_tools_draft_offer()
 	pg_assert_same('Hello Ali', ws_mail_triage_draft_of("<@user:4> Here is a reply:\n```\nHello Ali\n```"), 'the answer\'s closing block');
 }
 
-// A flow's "Complete with an assistant" job keeps its own tools: mail is
-// not among them yet.
-function test_workspace_ai_mail_tools_not_in_a_job()
+// A flow's "Complete with an assistant" job reads mail only behind its own
+// gate, under the Workspace area; the window's offer still leaves it out.
+function test_workspace_ai_mail_tools_in_a_job_stand_under_an_area()
 {
-	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/workspace/assist_jobs.php');
+	require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_reading.php');
 
 	foreach (ws_mail_ai_tool_names() as $name) {
-		pg_assert_true(strpos($source, "'" . $name . "'") === false, 'a job does not offer ' . $name);
+		pg_assert_same(array('area' => 'workspace', 'about' => ''), ws_assist_reading_of($name), $name . ' is asked of the Workspace area');
 	}
 }

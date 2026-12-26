@@ -81,6 +81,8 @@
 
         values.forEach(function (value, index) {
             text = text.split('{' + (index + 1) + '}').join(String(value));
+            // {s1}: the English plural's ending beside the count {1}.
+            text = text.split('{s' + (index + 1) + '}').join((String(value) === '1') ? '' : 's');
         });
 
         return text;

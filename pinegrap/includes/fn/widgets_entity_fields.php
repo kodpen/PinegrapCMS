@@ -386,6 +386,8 @@ function pg_sw_entity_value($spec, $row, $ctx = array())
             }
             $symbol = array_key_exists('currency_symbol', $ctx) ? $ctx['currency_symbol'] : null;
             $suffix = defined('VISITOR_CURRENCY_CODE_FOR_OUTPUT') ? (string)VISITOR_CURRENCY_CODE_FOR_OUTPUT : '';
+            // A product's price as the cart charges it.
+            if ($column === 'product_price') $value = pg_market_own_minor((int)$value);
             return pg_money_text(pg_money_converted(pg_visitor_price((int)$value / 100)), $symbol, $suffix);
         case 'stamp':
             if ((int)$value <= 0) return '';

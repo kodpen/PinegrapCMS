@@ -387,17 +387,49 @@ function test_tax_report_csv_is_the_table()
 		array('Country', 'Name', 'Rate', 'Taxable', 'Tax', 'Back', 'Left'),
 		array('CA', 'GST', '5', '100.00', '5.00', '0.00', '5.00'),
 		array('CA', 'QST', '9.975', '100.00', '9.98', '0.00', '9.98'),
-		array('CA', 'Tax', '0', '50.00', '0.00', '0.00', '0.00'),
+		array('CA', 'VAT', '0', '50.00', '0.00', '0.00', '0.00'),
 		array('Total', '', '', '150.00', '14.98', '0.00', '14.98'),
 	), $answer['csv']);
 
 	// The charges' column stands only where a charge holds tax.
 	$case['order_tax_parts'][] = array('order_id' => 1, 'order_item_id' => null, 'name' => '', 'rate' => '5.000', 'amount' => 35);
-	pg_assert_same(array('CA', 'Tax', '5', '0.00', '0.00', '0.35', '0.00', '0.35'), tax_report_run($case, 1498)['csv'][4], 'and a charge\'s tax without a name has the site\'s word');
+	pg_assert_same(array('CA', 'Other tax', '5', '0.00', '0.00', '0.35', '0.00', '0.35'), tax_report_run($case, 1498)['csv'][3], 'a charge\'s tax without a name beside named ones');
 
 	// A name a spreadsheet would run as a formula is written as text.
 	$case['order_tax_parts'][] = array('order_id' => 1, 'order_item_id' => null, 'name' => '=1+1', 'rate' => '5.000', 'amount' => 35);
 	pg_assert_contains("'=1+1", json_encode(tax_report_run($case, 1498)['csv']), 'a formula in a name is guarded');
+}
+
+function test_tax_report_words_of_a_tax_without_a_name()
+{
+	// One order with names, its last goods from a zone without them; one order that keeps no name at all.
+	$case = tax_report_quebec(array('tax' => 1748, 'total' => 16748));
+	$case['order_items'][1] = array('tax_total' => 250, 'tax_rate' => '5.000') + $case['order_items'][1];
+	$named = tax_report_run($case, 1748);
+	pg_assert_same(array('GST', 'QST', 'Other tax', ''), array_column(array_slice($named['csv'], 1), 1));
+	pg_assert_same(false, $named['unnamed'], 'every order of the period keeps its names');
+
+	$case['orders'][] = array('id' => 2, 'order_date' => tax_report_day('2026-11-11 12:00'), 'tax' => 500, 'total' => 10500);
+	$case['order_items'][] = array('id' => 21, 'order_id' => 2, 'price' => 10000, 'quantity' => 1, 'tax_total' => 500, 'tax_rate' => '5.000', 'tax_country' => '');
+	$both = tax_report_run($case, 2248);
+	pg_assert_same(array(
+		array('CA', 'GST', '5', '100.00', '5.00', '0.00', '5.00'),
+		array('CA', 'QST', '9.975', '100.00', '9.98', '0.00', '9.98'),
+		array('CA', 'Other tax', '5', '50.00', '2.50', '0.00', '2.50'),
+		array('CA', 'VAT', '5', '100.00', '5.00', '0.00', '5.00'),
+		array('Total', '', '', '250.00', '22.48', '0.00', '22.48'),
+		array('The line about VAT', '', '', '', '', '', ''),
+	), array_slice($both['csv'], 1));
+	pg_assert_same(true, $both['unnamed']);
+
+	// Goods sold without tax have no name to miss.
+	$case = array('orders' => array(array('id' => 1, 'order_date' => tax_report_day('2026-11-10 12:00'), 'total' => 5000)), 'order_items' => array(array('id' => 11, 'order_id' => 1, 'price' => 5000, 'tax_rate' => '0.000')));
+	pg_assert_same(false, tax_report_run($case, 0)['unnamed']);
+
+	// The refund of such an order in a later period is told as well.
+	$case = array('from' => '2026-12-01', 'to' => '2026-12-31', 'orders' => array(array('id' => 1, 'order_date' => tax_report_day('2026-11-10 12:00'), 'tax' => 500, 'total' => 10500)),
+		'order_items' => array(array('id' => 11, 'order_id' => 1, 'price' => 10000, 'tax_total' => 500, 'tax_rate' => '5.000')), 'order_refunds' => array(tax_report_refund('2026-12-03', 10500)));
+	pg_assert_same(true, tax_report_run($case, 0)['unnamed']);
 }
 
 function test_tax_report_period()

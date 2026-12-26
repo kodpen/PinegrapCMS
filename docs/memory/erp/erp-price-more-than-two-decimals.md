@@ -20,6 +20,9 @@ description: A price such as 0.085 a word in the ERP: refused by name at the lin
 ## What is not covered?
 - 1.085 on a line where the site writes a point: still 1,085.00, while the shop's boxes refuse it (`commerce/typed-price-one-reading.md`). The API takes whole minor units.
 
+## Will the ERP take 0.085 as a price?
+- The columns and functions for it are there, no box takes it yet: `erp-fine-unit-price-model.md`.
+
 Tests: `tests/erp_unit_price_decimals_test.php`.
 
 Related: docs/memory/erp/erp-number-input-and-display.md, docs/memory/commerce/three-decimal-currencies.md

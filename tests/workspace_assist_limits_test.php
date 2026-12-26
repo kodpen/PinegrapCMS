@@ -214,7 +214,7 @@ function test_workspace_assist_limits_overlap()
 function test_workspace_assist_limits_report()
 {
 	// Show progress live: off, a record read does not redraw the card.
-	pg_assert_contains("in_array((string) \$kind, array('record_read', 'skipped', 'memory_read'), true)", workspace_assist_limits_test_source('ws_assist_log'));
+	pg_assert_contains("in_array((string) \$kind, array('record_read', 'skipped', 'memory_read', 'looked'), true)", workspace_assist_limits_test_source('ws_assist_log'));
 	pg_assert_contains('if ($progress && !ws_assist_card_live($job_id))', workspace_assist_limits_test_source('ws_assist_card_touch'));
 
 	$job = array('id' => 4, 'status' => 'running', 'mode' => 'list', 'outcome' => '', 'config' => json_encode(array('live' => false)));

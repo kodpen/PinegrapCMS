@@ -28,7 +28,7 @@ description: What Pinegrap AI and Claude are told of a person's talk with them: 
 - Limit (`value`): '' says it, `off` takes it back (0), a number of at least 1,000 sets it (a separator only between 3-digit groups).
 
 ## What is the Context figure?
-- `ws_talk_context($talk, $viewer, $screen)`: Conversation (the block), This screen (given by the caller), Tools (the definitions a request is sent, not every tool; 0 with Claude) against the limit, percent capped at 100, amber from 80, `shortened`; `usage` is `pg_design_ai_usage()` with Pinegrap AI, null with Claude.
+- `ws_talk_context($talk, $viewer, $screen)`: what the next step sends against the assistant's window, and the conversation against the limit above; `assistant-context-figure.md`.
 
 ## Where is it tested?
 - `tests/workspace_assistant_talk_told_test.php`, `…_hunt_test.php`.

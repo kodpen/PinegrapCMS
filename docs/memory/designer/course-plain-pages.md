@@ -15,7 +15,7 @@ module: course_blocks
 - The whole drawn page is judged, so a block in a shared region, a page region or a widget is never doubled. Comments, scripts and `<template>`s do not count.
 - Place: the end of the last `<main>`, else before the page's `<footer>`, else before `</body>`; inside a `container` when the place is not one. Bootstrap classes of the site, texts through `lang()`.
 - Markup is the palette block's (`style_designer_blocks_course.js`), so `pg_course.js` fills it from `course_action.php`: same press, same refusals, same row; a quiz lesson names its quiz.
-- The wrappers are `<div class="my-4">`, not `<section>`: older site themes pad every `<section>` widely. The older starter themes (`theme-foundrygreen.css` and its siblings) also set `.progress` to `height: auto`, which hides an empty bar, so the standard bar states its height; the palette's "Course progress" block does not, and its bar is not seen on those themes.
+- The wrappers are `<div class="my-4">`, not `<section>`: older site themes pad every `<section>` widely. The older starter themes (`theme-foundrygreen.css` and its siblings) also set `.progress` to `height: auto`, which hides an empty bar, so the standard bar states its height; the palette's bar is 12 px there too (`designer-blocks-course.md`, #21274).
 - The three functions are listed in `bs6_site_functions()` (`tools/bs6_rules.php`): their markup is Bootstrap 5.
 - The same call gives `pg_course.js` to a page whose block came from a region drawn after `get_page_content.php` looked for one.
 

@@ -24,7 +24,7 @@ description: What the e-mail consent log writers leave unrecorded or record unas
 
 ## Open for the owner?
 - Boxes start ticked (registration, membership, widgets; checkout from `orders.opt_in` DEFAULT 1): untick?
-- A signed-in buyer whose card is not updated (every member on a designed express order without an `update_contact` control, the default tree included) keeps the old `contacts.opt_in`, so a refusal there is neither stored nor logged: write an asked answer to the contact anyway?
+- A signed-in buyer whose card is not updated (every member on a designed express order without an `update_contact` control, the default tree included) keeps the old `contacts.opt_in`, so a refusal there is neither stored nor logged: write an asked answer to the contact anyway? (asked, poll 570)
 - Contacts a form, an affiliate sign-up or Create Campaign made at the column's 1 before PR #19764 have no row: step 5 must not push them to İYS as consent.
 
 Related: docs/memory/core/consent-log-writers.md, docs/memory/platform/sms-and-iys-rules.md

@@ -35,6 +35,11 @@ $commerce_on = ($ecommerce_on_or_off == 1);
 // end in pg_commerce_fold_order().
 $commerce_parts = array();
 
+// The lines to what is set on another screen: both screens answer only while
+// the store is on and are changed by a Manager and above.
+$commerce_may_lead = pg_customer_rhythm_may_change($user);
+$commerce_folder = OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY;
+
 // ── Enable Commerce ──
 // The module's switch stands above the rows, with its line while the store
 // is off: the rows' settings are kept but nothing on the site uses them.
@@ -215,6 +220,7 @@ $commerce_parts['store'] = array('html' => '
                         </select>
                     </div>' . $store_custom_fields
                     . $customer_order_rows
+                    . pg_commerce_settings_rhythm_lead($commerce_on && $commerce_may_lead && pg_customer_rhythm_ready(), $commerce_folder)
                     . (($pack_before_label_row !== '') ? pg_commerce_settings_group(lang('Labels')) . $pack_before_label_row : '') . '
                 </div>
             </div>
@@ -282,10 +288,12 @@ $commerce_parts['shipping'] = array('html' => '
                         array('single recipient', 'single_recipient', lang('Single recipient'), $ecommerce_recipient_mode_single_recipient),
                         array('multi-recipient', 'multirecipient', lang('Several recipients'), $ecommerce_recipient_mode_multirecipient),
                     ))) . '
-                    </div>' . (pg_schema_has('config', 'ecommerce_metric_units') ? pg_commerce_settings_choice('ecommerce_metric_units', lang('Units of measure'), array(
-                        array('value' => '1', 'label' => lang('Kilograms and centimetres'), 'line' => '', 'on' => $ecommerce_metric_units),
-                        array('value' => '0', 'label' => lang('Pounds and inches'), 'line' => '', 'on' => !$ecommerce_metric_units),
-                    ), lang('Figures are stored in pounds and inches; this changes what the panel shows and takes.')) : '') . pg_commerce_settings_group('USPS') . '
+                    </div>' . (pg_schema_has('config', 'ecommerce_metric_units') ? '
+                    <div class="col-12">' . pg_commerce_settings_seg(lang('Units of measure'), 'ecommerce_metric_units', array(
+                        array('value' => '1', 'id' => 'ecommerce_metric_units_1', 'label' => lang('Kilograms and centimetres'), 'on' => $ecommerce_metric_units),
+                        array('value' => '0', 'id' => 'ecommerce_metric_units_0', 'label' => lang('Pounds and inches'), 'on' => !$ecommerce_metric_units),
+                    ), lang('Figures are stored in pounds and inches; this changes what the panel shows and takes.')) . '
+                    </div>' : '') . pg_commerce_settings_group('USPS') . '
                     ' . pg_carrier_api_settings_fields('usps', $usps_legacy_set)
                     . pg_commerce_settings_switch('ecommerce_address_verification', $ecommerce_address_verification_checked !== '', lang('Verify US addresses'), lang('Uses the USPS Addresses API with the consumer key and secret on USPS\'s page of Connections.')) . '
                     <div class="col-12">' . pg_commerce_settings_seg(lang('Enforcement'), 'ecommerce_address_verification_enforcement_type', $commerce_seg_options('ecommerce_address_verification_enforcement_type', array(
@@ -307,6 +315,7 @@ $commerce_parts['shipping'] = array('html' => '
                         <input type="text" name="fedex_account" id="fedex_account" class="form-control" value="' . h($fedex_account) . '" maxlength="100"/>
                     </div>' . pg_carrier_api_test_button('fedex')
                     . pg_label_settings_rows()
+                    . pg_commerce_settings_delivery_lead($commerce_on && $commerce_may_lead && pg_delivery_tower_ready(), $commerce_folder)
                     . pg_commerce_settings_group(lang('Messages')) . '
                     <div class="col-12">
                         <label for="ecommerce_product_restriction_message" class="form-label">' . lang('Product restriction message') . '</label>
@@ -476,7 +485,7 @@ $commerce_parts['giftcards'] = array('html' => '
                         <label for="ecommerce_gift_card_validity_days" class="form-label">' . lang('Validity length') . '</label>
                         <label class="form-control form-adorn form-adorn-end">
                             <span class="form-adorn-text" aria-hidden="true">' . lang('day(s)') . '</span>
-                            <input type="text" name="ecommerce_gift_card_validity_days" id="ecommerce_gift_card_validity_days" class="form-ghost text-end" value="' . $ecommerce_gift_card_validity_days . '" size="7" maxlength="7" inputmode="numeric" data-inputmask-alias="decimal" aria-describedby="ecommerce_gift_card_validity_days_help"/>
+                            <input type="text" name="ecommerce_gift_card_validity_days" id="ecommerce_gift_card_validity_days" class="form-ghost text-end" value="' . $ecommerce_gift_card_validity_days . '" size="7" maxlength="7" inputmode="numeric" data-inputmask-alias="integer" aria-describedby="ecommerce_gift_card_validity_days_help"/>
                         </label>
                         <div class="form-text" id="ecommerce_gift_card_validity_days_help">' . lang('Leave blank for no expiry.') . '</div>
                     </div>'
@@ -511,7 +520,7 @@ $commerce_parts['rewards'] = array('html' => '
                         <label for="ecommerce_reward_program_points" class="form-label">' . lang('Goal') . '</label>
                         <label class="form-control form-adorn form-adorn-end">
                             <span class="form-adorn-text" aria-hidden="true">' . lang('point(s)') . '</span>
-                            <input value="' . $ecommerce_reward_program_points . '" type="text" name="ecommerce_reward_program_points" id="ecommerce_reward_program_points" class="form-ghost text-end" size="6" maxlength="6" inputmode="numeric" data-inputmask-alias="decimal" data-inputmask-placeholder="0" />
+                            <input value="' . $ecommerce_reward_program_points . '" type="text" name="ecommerce_reward_program_points" id="ecommerce_reward_program_points" class="form-ghost text-end" size="6" maxlength="6" inputmode="numeric" data-inputmask-alias="integer" data-inputmask-placeholder="0" />
                         </label>
                     </div>
                     <div class="pg-f-xs">
@@ -534,7 +543,7 @@ $commerce_parts['rewards'] = array('html' => '
                         <label for="ecommerce_reward_program_membership_days" class="form-label">' . lang('Membership length') . '</label>
                         <label class="form-control form-adorn form-adorn-end">
                             <span class="form-adorn-text" aria-hidden="true">' . lang('day(s)') . '</span>
-                            <input value="' . $ecommerce_reward_program_membership_days . '" type="text" name="ecommerce_reward_program_membership_days" id="ecommerce_reward_program_membership_days" class="form-ghost text-end" size="5" maxlength="5" inputmode="numeric" data-inputmask-alias="decimal" data-inputmask-placeholder="0" aria-describedby="ecommerce_reward_program_membership_days_help"/>
+                            <input value="' . $ecommerce_reward_program_membership_days . '" type="text" name="ecommerce_reward_program_membership_days" id="ecommerce_reward_program_membership_days" class="form-ghost text-end" size="5" maxlength="5" inputmode="numeric" data-inputmask-alias="integer" data-inputmask-placeholder="0" aria-describedby="ecommerce_reward_program_membership_days_help"/>
                         </label>
                         <div class="form-text" id="ecommerce_reward_program_membership_days_help">' . lang('Leave blank for lifetime membership.') . '</div>
                     </div>'

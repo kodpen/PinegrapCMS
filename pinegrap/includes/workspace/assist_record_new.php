@@ -184,7 +184,7 @@ function ws_assist_checks_row($mark)
 
     return array(
         'pill' => array('label' => $count, 'tone' => ($met >= $of) ? 'teal' : 'amber'),
-        'line' => ($met >= $of) ? lang(array('string' => '{var:1} checks met', 'vars' => $count)) : (string) ($mark['missed'] ?? ''),
+        'line' => ($met >= $of) ? lang(array('string' => '{var:1} check{suffix:1} met', 'vars' => $count, 'suffix' => ($of === 1) ? '' : 's')) : (string) ($mark['missed'] ?? ''),
     );
 }
 
@@ -784,7 +784,7 @@ function ws_assist_rn_tool($changes, $which = 'record')
             'answers' => array('type' => 'object', 'additionalProperties' => array('type' => 'string'), 'description' => 'For record_new: field name => answer.'),
             'fields'  => array('type' => 'object', 'additionalProperties' => array('type' => 'string'), 'description' => 'For product_new: field => value; name (its Product ID / SKU, a code) is required, short_description is its Product Name, which customers see; images is a JSON list of file names already on the site, the main picture first; zone_ids is a JSON list of shipping zone ids, every zone when left out; options is a JSON list of {"attribute_id": n, "option_id": n}, one per attribute, or a row for each option of an attribute a product can have several of; market_prices is a JSON object of market id: minor units; compare_at_price is the "was" price in minor units; address is the last part of the page address. enabled: true only when the instruction asks for the product on sale: such a proposal always waits for a person.'),
             'reason'  => array('type' => 'string', 'description' => 'One line on why.'),
-            'rule'    => array('type' => 'string', 'description' => 'The title of the memory entry whose rule this follows, when one does.'),
+            'rule'    => array('type' => 'string', 'description' => 'Title of the memory entry whose rule this follows.'),
         ), 'required' => array('type')),
     ));
 }
