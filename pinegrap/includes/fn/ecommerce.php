@@ -3950,9 +3950,10 @@ function pg_product_stock_changed($product_id, $before, $after, $source, $locati
         }
     }
 
-    // A location ran out, or has units again, while others kept the total up:
-    // the stored pages say the other.
-    if (pg_stock_web_place_flips($before, $after, $location) && (pg_stock_web_asked('public') !== null) && function_exists('pg_page_cache_mark_dirty')) {
+    // The product ran out or came back, or a location did while others kept
+    // the total up: the stored pages say the other.
+    if (((($before !== null) && (((int) $before <= 0) !== ((int) $after <= 0)))
+        || (pg_stock_web_place_flips($before, $after, $location) && (pg_stock_web_asked('public') !== null))) && function_exists('pg_page_cache_mark_dirty')) {
         pg_page_cache_mark_dirty();
     }
 
@@ -4928,6 +4929,10 @@ function pg_catalog_variant_set_create($data, $user = null, $opts = array())
     if (!empty($data['price_rules'])) {
         pg_variant_price_rules_store($group_id, $data['price_rules'], $data['price_base']);
     }
+
+    // The search pages' tag clouds offer the set's own keywords.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/tag_cloud_products.php');
+    pg_tag_cloud_follow_set($group_id);
 
     return array('group_id' => $group_id, 'product_ids' => $product_ids, 'name' => $name, 'errors' => array(),
         'parent_note' => ($open['reason'] !== '') ? pg_catalog_restore_note($name, $open, $open['live'], $open['binned']) : '');
@@ -7930,6 +7935,7 @@ function pg_offer_customer_conditions_met($offer_id)
     }
     $user_id = (!pg_offer_guest_view() && defined('USER_ID') && USER_ID) ? (int) USER_ID : 0;
     $met = true;
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_follow_counts.php');
     foreach ($conditions as $condition) {
         switch ($condition['type']) {
             case 'new customer':
@@ -7942,7 +7948,7 @@ function pg_offer_customer_conditions_met($offer_id)
 
                         " . $customer_orders . "
 
-                        AND (orders.status IN ('complete', 'exported'))
+                        AND (orders.status IN ('complete', 'exported'))" . pg_order_own_sale_sql() . "
 
                     LIMIT 1");
                 $registered_recently = false;
@@ -8008,17 +8014,19 @@ function pg_offer_customer_conditions_met($offer_id)
 // The shopper's orders are pg_offer_current_customer_orders_sql(); a visitor
 // who is neither signed in nor has given an address yet cannot be recognised,
 // and the per-customer limit does not hold them back.
-// Finished orders do not change while a request runs, so this is read once.
-function pg_offer_usage_counts($offer_id)
+// Finished orders do not change while a request runs, so this is read once;
+// $anew counts again, for the request that finished one itself.
+function pg_offer_usage_counts($offer_id, $anew = false)
 {
     static $answers = array();
     $offer_id = (int) $offer_id;
     $who = pg_offer_current_customer_orders_sql();
     $key = $offer_id . ':' . $who;
-    if (isset($answers[$key])) {
+    if (!$anew && isset($answers[$key])) {
         return $answers[$key];
     }
-    $used = "(orders.status IN ('complete', 'exported'))
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_follow_counts.php');
+    $used = "(orders.status IN ('complete', 'exported'))" . pg_order_own_sale_sql() . "
 
         AND (
             (orders.discount_offer_id = '" . e($offer_id) . "')
@@ -15436,6 +15444,12 @@ function process_order_cancellation_locked($order_id, $reason = '', $is_admin = 
 
         return array('status' => 'already', 'message' => lang('Order was already cancelled.'), 'refund_status' => '', 'order_id' => $order_id);
     }
+
+    // A cancelled order gives back what it held on public pages: pieces, a
+    // date's or a pre-order's place, an offer's use, and its reviews no
+    // longer count. The customer's own cancellation empties the page cache
+    // here alone, as the job's does.
+    pg_page_cache_mark_dirty();
 
     // ── Cancel the pending review request ───────────────────────────────
     // Staff may cancel an order after it shipped, while its review request

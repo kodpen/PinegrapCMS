@@ -471,10 +471,11 @@ function pg_dashboard_v2_pipeline_step($key, $user, $win)
                 pg_dashboard_v2_pipeline_carts_url($start, $stop));
 
         case 'orders':
+            require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_follow_counts.php');
             $points = pg_dashboard_v2_pipeline_spans('orders', 'order_date', pg_dashboard_v2_pipeline_orders_sql(), $edges);
             $average = (int) round((float) db_value(pg_dashboard_v2_pipeline_average_sql($start, function ($expr) {
                 return pg_order_base_sql($expr);
-            })));
+            }, pg_order_own_sale_sql())));
             // A worked-out mean, not a stored amount: a currency without
             // decimals takes it in whole units.
             $average = pg_round_to_step($average, pg_currency_minor_step(BASE_CURRENCY_CODE));
@@ -578,12 +579,14 @@ function pg_dashboard_v2_pipeline_orders_sql()
  *
  * @param int      $start unix time
  * @param callable $base  (string $expr) => SQL of the amount in base
+ * @param string   $own   pg_order_own_sale_sql(): goods sent again at no
+ *                        charge are no order of 0
  * @return string SQL
  */
-function pg_dashboard_v2_pipeline_average_sql($start, $base)
+function pg_dashboard_v2_pipeline_average_sql($start, $base, $own = '')
 {
     return "SELECT AVG(" . $base('orders.total') . ") FROM orders WHERE orders.order_date >= " . (int) $start
-        . " AND orders.status IN ('complete', 'exported')";
+        . " AND orders.status IN ('complete', 'exported')" . $own;
 }
 
 /**

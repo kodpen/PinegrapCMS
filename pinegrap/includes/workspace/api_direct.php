@@ -211,7 +211,7 @@ function ws_api_direct_lines($viewer, $entries)
     $hidden = ws_message_hidden_ids((int) $viewer['id'], $ids);
     $lines = array();
 
-    foreach ((array) db_items("SELECT id, sender_kind, sender_id, body, file_name, deleted_at, created_at FROM ws_messages WHERE id IN (" . implode(',', $ids) . ")") as $row) {
+    foreach (ws_rows_as_read($viewer, (array) db_items("SELECT id, sender_kind, sender_id, body, file_name, deleted_at, created_at FROM ws_messages WHERE id IN (" . implode(',', $ids) . ")")) as $row) {
         $id = (int) $row['id'];
         $shown = !isset($hidden[$id]) && ((int) $row['deleted_at'] === 0);
 

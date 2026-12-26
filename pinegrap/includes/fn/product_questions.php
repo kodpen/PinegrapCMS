@@ -981,10 +981,11 @@ function pg_product_question_page_has_widget($page_id)
 {
     $page_id = (is_scalar($page_id) && !is_bool($page_id)) ? (int) $page_id : 0;
 
-    if (($page_id <= 0) || !function_exists('pg_comments_component_census')) {
+    if ($page_id <= 0) {
         return false;
     }
 
+    pg_widget_load('comments');
     $census = pg_comments_tree_census(json_decode((string) pg_page_tree_json($page_id), true));
 
     if (!$census['refs']) {

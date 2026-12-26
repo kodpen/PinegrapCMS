@@ -77,6 +77,7 @@
 - agent-page-card.md: The card of an agent's live page (#8851): Open, Full screen, View source and versions, Download, "Edited by" and Undo; runs only when opened, stops when the channel is left
 - agent-page-libraries.md: The site's libraries a live page names (Chart.js #8830, the chart_guide preset DG5): the list, how a call names one, how live_page.php puts the site's own copy in, never an address [decision: decisions-made-workspace-27.md]
 - agent-page.md: Live pages an agent makes (#8815): what one is for and is not, the routes, the mark of a page without a column, versions (20 kept), 409, who may [decision: decisions-made-workspace-16.md]
+- agent-poll-votes.md: How an agent votes in a poll of its agent channel (poll_agent_votes.php): the doors, whose vote it is, people and agents told apart, anonymous polls, the wake and the request's poll block [decision: decisions-made-workspace-23.md]
 - agent-progress-note.md: An app agent's progress note on a request it holds: the progress route, its refusals and 30 s brake, kept in ai_state, shown with "since HH:MM", cleared on close (AF2 #9782) [decision: decisions-made-workspace-33.md, decisions-made-workspace-34.md]
 - agent-push-door-guide.md: GET /workspace/agent-door, the push door's guide an app agent reads with its own key (knock, receiver, listener, secret, the person's steps); the drawer's "Push door text for the agent" box [decision: here]
 - agent-question-answer-limit.md: An answer to Claude's or Pinegrap AI's own question always wakes it: the answerer's per-person limit (5) is not counted; a wake that still fails writes a system line (#9808)
@@ -155,6 +156,7 @@
 - assistant-booking-move.md: The assistants propose a booking's move or hand-over as a change card (staff_id, start_at, notify): free times they read, whose rights count, when the card is out of date, no undo
 - assistant-bulk-work.md: Work given out or changed as one bulk card (AA5): task and plan_item rows, tasks changed by filter or hand-over, refused rows named, one row applied alone, Undo of the whole card
 - assistant-canvas-3d-drawings.md: Pinegrap AI draws in 3D on the open Artifact Canvas: read_3d_guide, draw_3d, the add drawing3d of change_canvas, words on a thing (on), names d1 d2, the limits, what is told where 3D is off
+- assistant-canvas-live.md: change_canvas on the canvas a person has open is applied by their browser inside the request: the ask, who takes it, the wait and its ends, what the assistant is told, and what is late
 - assistant-canvas-photos.md: Free photos for both assistants' canvases: Pinegrap AI's find_photos, Claude's canvas-photos route, an add of type photo by source and id on the open canvas and on a talk's design, six an answer [decision: decisions-made-product-254.md]
 - assistant-canvas-picture.md: Both assistants see the open Artifact Canvas as a picture: the rules that bind it, Claude's canvas-picture route, and the words on laying a design over a photo [decision: here]
 - assistant-chain-apply.md: How a chain of proposed changes is proposed, checked and applied step by step: what is refused, what a step waits on, naming an earlier step's record, who applies it, stop and go on
@@ -225,6 +227,7 @@
 - assistant-screen-list-order.md: A list screen's Sort: and Rows shown: in a talk's screen block, read from the list when the line goes; the answer names the order it read when its tool cannot sort so [decision: here]
 - assistant-screen-look.md: Looking at the screen again while a request runs: look_at_screen and Claude's /screen route, the switch stamp, the ask answered by the column's next sync [decision: decisions-made-product-389.md]
 - assistant-screen-mcp.md: The open panel screen over MCP: workspace.screen.get and workspace.screen.fill for a person's own connection, the screen permission, the card "Claude has 12 fields for this screen", what is refused
+- assistant-screen-named.md: A screen an assistant's answer names in bold or quotes without a link is linked, so its button stands under the answer; which names count
 - assistant-screen-overview.md: Start file of the assistant-screen files: what an assistant knows of the panel screen, sees with "Watch my screen", links to and fills, and which file holds which part
 - assistant-screen-picture.md: "Also as a picture" beside "Watch my screen": the browser's own sharing of this tab, one frame a line and a look, secrets covered, kept as a file, shown to Pinegrap AI as an image part [decision: decisions-made-product-389.md]
 - assistant-screen-rights.md: Whose rights decide the panel screens an assistant's talk links and find_screen offer, and the shape the user row must come in; everybody was offered an administrator's (#17616)
@@ -247,7 +250,7 @@
 - assistant-talk-canvas-notes.md: The notes pinned on the Artifact Canvas that a talk line carries in its outline: their shape, limits, refusals, and how both assistants are told
 - assistant-talk-canvas-photo.md: A photo open on the Artifact Canvas has no board: the outline says photo or blank canvas, and change_canvas refuses background, scene, size and look on a photo at the tool call (#17223)
 - assistant-talk-canvas-picture-ratio.md: A picture of Files added by a talk's design edit with only w or only h keeps its own ratio; both sides are kept as given
-- assistant-talk-canvas.md: The canvas outline a talk line from the Artifact Canvas's Assistant tab carries, and change_canvas, the operations Pinegrap AI answers with [decision: decisions-made-product-335.md]
+- assistant-talk-canvas.md: The canvas outline a talk line from the Artifact Canvas's Assistant tab carries, and change_canvas, the operations Pinegrap AI changes it with [decision: decisions-made-product-335.md]
 - assistant-talk-cards-hunt.md: Bug hunt of what stands under an assistant answer (work list, proposal cards, Apply all, link buttons): what was read, what was fixed, what holds
 - assistant-talk-cards-read.md: An assistant reads back a card it made in a talk (PP15): the card handles in the told block, Pinegrap AI's read_card, Claude's talk/cards/{handle} route, the scope [decision: here]
 - assistant-talk-channel-consent.md: A channel's first naming of Pinegrap AI or Claude: the card only the writer sees, the held request, the choice kept, Channel info's group, what a channel request is told and reads [decision: here]
@@ -945,7 +948,7 @@
 - workspace-app-mention-unread-line.md: A person who mentions an application that may not read the channel gets a line only they see; the app learns nothing (PR #8494)
 - workspace-app-mentioned-webhook.md: workspace.app.mentioned (PR #809): an app mentioned with <@app:N> is told through its own subscriptions only, where it may read the channel; self, assistants, expired keys, privacy, payload
 - workspace-app-record-names.md: An application reads a record's name in any Workspace answer (tags, decisions, searches, choice lists, requests, jobs) by the scope that reads the record: ws_viewer_scoped(), ws_rows_as_read() [decision: here]
-- workspace-app-text-names.md: "What an application reads names a record only with the scope that reads it: ws_app_text_as_read() and ws_app_answer_as_read() for a text whose record cannot be looked up any more"
+- workspace-app-text-names.md: "Who reads the record name in a stored text or a change request's title: ws_app_text_as_read(), ws_app_answer_as_read(), ws_titles_open()"
 - workspace-approval-decide-checks.md: What ws_approval_decide_check() refuses before a team member's answer to an approval request, shared by the panel, the external API and its dry run
 - workspace-assistant-discussions.md: An assistant asked in a discussion: what it reads about it (Claude's context thread, PR #1121; Pinegrap AI's first message), where it may be asked, following [decision: decisions-made-workspace-12.md]
 - workspace-assistant-keys.md: Create on the Claude and Pinegrap AI cards, Claude's "Reset secret": the row made, scopes, config link, who sees it, one-time window, a key never given a secret [decision: here]
@@ -1298,6 +1301,7 @@
 - workspace-flows-member-canvas.md: The Flows screen for a role-3 member building their own flows (#3345 R2): the entry, the palette from ws_flow_member_kinds(), refused boxes marked, no home or shares, staff-only templates and AI draft [decision: decisions-made-workspace-3.md]
 - workspace-flows-member-change.md: The change box of a role-3 member's flow (R3 #3438, decided in #3345): proposes its change on an approval request to its owner, writes only once approved, fails when refused or expired [decision: decisions-made-workspace-3.md]
 - workspace-flows-member.md: A role-3 member's own flows (#3345 narrow, R1 #3397, flow_member.php): who builds, the kinds of box allowed, no home channel or shares, caps 10 flows and 20 starts an hour, kinds re-checked at run [decision: decisions-made-workspace-3.md]
+- workspace-flows-mention-list.md: The flows in the "@" list of a channel composer: which ones are offered, where the names come from
 - workspace-flows-mention-start.md: Flow start "when the flow is mentioned in a channel" (PR #7466, decision B): @ and the flow's name in the box's channel, composer only, one start per person a minute, outputs
 - workspace-flows-name-window.md: The Flows editor with nothing chosen (FE3, #11165): no panel; the flow's facts, home channel and keys under the name's chevron; the problems as a list under their button
 - workspace-flows-no-order-start.md: Flows start "a customer has not ordered for N days" (CRM seams 10.2, decided in #3416, PR #3522): hourly anchor, threshold window, start key per customer and last order, budget, outputs, rights [decision: decisions-made-workspace-3.md, decisions-made-workspace-4.md]
@@ -1350,6 +1354,7 @@
 - workspace-flows-run-lists.md: Flow runs and a count's runs in the Flows canvas's side panel share one load, More, Try again and late-answer rule (loadRunList(), sideRunList() in workspace_flow.js); what each list keeps
 - workspace-flows-run-notice.md: A flow run's inbox line opens that run (?flow=&run=), a failed run's own title and icon, box titles with values named, the live-flow hint, the cancel sentence by box kind and the cancel dialog (#3514) [decision: decisions-made-workspace-4.md]
 - workspace-flows-run-now.md: Run now on the canvas of a live flow that starts at a time (PR #8443): who sees it, how it starts the flow through its anchor by hand, the token that makes a second click find the run, what is refused
+- workspace-flows-run-rounds.md: The rounds of a loop in the run view of the Flows canvas: how a box run more than once is counted, how an earlier round is picked, what follows the pick and which round Try again and Skip act on
 - workspace-flows-run-starter.md: Who a flow run says started it (ws_flow_run_starter()): a person, or nobody for one begun on its own; lists, API and webhooks read it, rights read the column
 - workspace-flows-run-tell-choice.md: The start box's "Tell me" choice (every run / only failures / never) decides whether a run's end writes or updates the owner's flow_finished line, alone and in a chain (#3526 step 2, PR #3566, #3371) [decision: decisions-made-workspace-4.md]
 - workspace-flows-run-values.md: What GET /workspace/flow-runs/{id} gives per box beyond its status (A5, #2284): threads_in as the walk reads them, outputs from the result's data, what a reader without edit does not get [decision: here]
@@ -1368,6 +1373,7 @@
 - workspace-flows-shipment-start-values.md: Values a flow started by "Order shipped" or "Order delivered" gives its e-mail: tracking, recipient_names (not in webhooks), ^^tracking_numbers^^; shipments with no number
 - workspace-flows-shipment-untold.md: A shipment recorded with the e-mail kept back (import, API notify, ShipWorks) starts no flow made from an "Order Shipped" profile; who still hears it (#20315, PR #20324)
 - workspace-flows-side-panel.md: The chosen box's panel of the Flows editor (FW3 #9196; a card over the canvas, FE3 #11165): head, tabs, foot line, Duplicate, Close, Esc, F6, a box brought out from under it, phone sheet [decision: decisions-made-workspace-22.md]
+- workspace-flows-small-words.md: What the flow screens say about a far date, a redirect, a closed approval and an outcome, whom an approval box offers, and which records "Change a record" lists
 - workspace-flows-sms-box.md: Flows' Send an SMS box (kind sms, #9290): the record's person's mobile or a typed number, info (SMS kind flow) or marketing with consent, queued by pg_sms_enqueue()
 - workspace-flows-split-box.md: The Split box of flows (kind split, FE12, #11410): two to five arms with whole-percent shares adding up to 100, one arm picked at random and kept on the step, arms as named arrows, trial, try, canvas
 - workspace-flows-start-gone.md: A live flow whose start names a deleted record (form, contact group, table, column, channel, board column): Problems, the Flows list's mark, one bell line, the Recycle Bin (#19187) [decision: here]

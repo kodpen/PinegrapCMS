@@ -122,6 +122,26 @@ function test_tag_cloud_follow_costs_the_same_in_any_shop()
 	pg_assert_true($out['many']['statements'] <= 30, '600 products take ' . $out['many']['statements'] . ' statements');
 }
 
+// A set just made comes in alone: no page is built for it.
+function test_tag_cloud_holds_a_new_variant_set()
+{
+	if (!($out = tag_cloud_follows_group_test_run())) {
+		return;
+	}
+
+	pg_assert_same(array('new set', 'two'), $out['new_set']['words'], 'its own keywords');
+	pg_assert_same(array(100, 200, 500), $out['new_set']['pages'], 'on each page that lists it');
+	pg_assert_same(0, $out['new_set']['browse'], 'a browse group has no words of its own');
+	pg_assert_same(true, $out['new_set']['as_built'], 'as a build of the pages gives it');
+	pg_assert_true($out['new_set']['statements'] <= 13, 'both calls take ' . $out['new_set']['statements'] . ' statements');
+
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/ecommerce.php');
+	$start = strpos($source, 'function pg_catalog_variant_set_create(');
+	$body = substr($source, $start, strpos($source, "\n}\n", $start) - $start);
+	pg_assert_true(strpos($body, 'pg_tag_cloud_follow_set($group_id);') > strpos($body, 'pg_pb_create_group('), 'the maker of a set calls it');
+	pg_assert_false(strpos($body, 'pg_catalog_group_clouds('), 'and builds no page');
+}
+
 function test_tag_cloud_product_words()
 {
 	pg_assert_same(array('a', 'A', 'b c'), pg_tag_cloud_product_words(' a,A , ,b c,a'), 'trimmed, once, letter case kept');

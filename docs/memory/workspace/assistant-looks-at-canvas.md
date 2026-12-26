@@ -30,6 +30,9 @@ description: After draw_canvas and edit_canvas an assistant gets the picture and
 ## Over the API and MCP?
 - `warnings` of the canvas routes carry the check; Claude's `…/requests/{id}/canvas` answers `look` and `warnings` with the same two rounds.
 
+## And the canvas a person has open?
+- The same check and rounds, on what their browser says (`assistant-canvas-live.md`).
+
 ## What does it cost?
 - With a stand-in for the model: a clean drawing 2 calls instead of 1 when the assistant sees, 1 when it does not; one mended once 3 calls. A real model's figures are not measured.
 

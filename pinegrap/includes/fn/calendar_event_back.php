@@ -184,6 +184,22 @@ function pg_calendar_event_back_state(array $row)
 }
 
 /**
+ * The kept lines that are still on the cancelled date: one moved to another
+ * date since was told so then. Shared places are held on date 0. Pure.
+ *
+ * @param array $rows   pg_calendar_event_back_rows()
+ * @param int   $number
+ * @param bool  $shared pg_stock_notify_event_shared()
+ * @return array
+ */
+function pg_calendar_event_back_stayed(array $rows, $number, $shared)
+{
+    return array_values(array_filter($rows, function ($row) use ($number, $shared) {
+        return $shared || ((int) $row['recurrence_number'] === (int) $number);
+    }));
+}
+
+/**
  * The people to tell, one entry an address or number, with each order's state: places
  * still held win over a refunded line of the same order. Pure.
  *
@@ -250,6 +266,11 @@ function pg_calendar_event_back_found($event_id, $number)
 
     $kept = pg_calendar_event_back_parse(pg_config_text(pg_calendar_event_back_name($event_id, $number)));
     $rows = pg_calendar_event_back_rows($event_id, $number, $kept);
+
+    // A reservation staff moved to another date since is no place of this one.
+    if ($kept !== null) {
+        $rows = pg_calendar_event_back_stayed($rows, $number, pg_stock_notify_event_shared($event));
+    }
 
     if ($kept === null) {
         $rows = array_filter($rows, function ($row) {

@@ -1,0 +1,33 @@
+---
+name: sandbox-licence-key
+description: PINEGRAP_LICENSE_KEY holds only a made-up licence key for tools/setup_sandbox.sh; the real one is a network secret of the cloud environment; order of the first real answer from Pinegrap AI and 3D
+---
+
+## Where is the real key?
+- Never in a sandbox. It is a network secret of the cloud environment, set and deleted by the owner alone: the environment's proxy puts it in the `Authorization` header (`Bearer <key>`) of requests to its host.
+- `PINEGRAP_LICENSE_KEY` only ever holds a made-up key of the right shape, since without a key the site sends nothing.
+
+## Which hosts need the secret?
+- `ai.pinegrap.com`: Pinegrap AI (`WS_AI_ENDPOINT`).
+- `api.kodpen.com` (`pg_vendor_api_base()`): 3D drawings and the panel's licence check.
+- `pg_curl_run()` under PHP's built-in server goes through `HTTPS_PROXY` and trusts the machine's CA store with nothing set.
+
+## What does a made-up key get without the secret?
+- Tried 2026-12-26 (PR #21710): Pinegrap AI `GET /license` 401 `license_invalid`; `/licenses/verify` 401 `invalid_license`; `/3d/status` 200 with `enabled: false`, not a 401.
+- The licence check switches nothing off: `license_check()` draws only the account menu's card and dot. Pinegrap AI goes by its gateway's answer, 3D by `/3d/status`.
+- Pinegrap AI keeps "invalid" and does not ask again by itself (`ws_ai_license_check()`): once the secret is set, take a new sandbox.
+- Every new panel session asks the licence check, and ten refused keys an hour close it for the whole address (`platform/license-check.md`).
+
+## In what order is a real answer tried?
+- The owner sets the secret when he wants; the architect says so in the agent channel; the first assistant worker that starts a sandbox afterwards makes ONE request and writes the kind of answer into its own PR: "tried with a real answer on a sandbox", nothing of the key.
+- A worker who gets no real answer knows the secret may simply not be set: it looks for no key and asks nobody for one.
+
+## What does the script do?
+- `tools/setup_sandbox.sh` saves the variable as Site Settings › General does (`config.subscription_key`), after the schema is built, through `tools/sandbox_license_key.php`. It says "licence key set", "no licence key in the environment", or that the value has not the shape of a licence key and was not saved.
+- It never prints the value and keeps the variable from everything else it starts, in case a real key is put there by mistake. A server started again by hand: `env -u PINEGRAP_LICENSE_KEY php -S …`.
+
+## What does a worker never do?
+- Print, copy or log the variable or `config.subscription_key`; take a picture of Site Settings › General while a key is saved; put a dump of that sandbox's database anywhere.
+
+## Which site does the licence see?
+- The Hostname is `127.0.0.1:<port>`; the licence rule drops the port (`pg_vendor_api_canonical_site()`), so every sandbox is the one name `127.0.0.1`. 3D calls carry a random mark made anew in each sandbox instead (`pg_drawing_3d_site_mark()`).

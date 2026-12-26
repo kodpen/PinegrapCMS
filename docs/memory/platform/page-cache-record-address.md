@@ -5,7 +5,7 @@ module: page_cache, auth
 ---
 
 ## Does looking at a page with a form end the cache for the visit?
-- Not any more. Drawing a form's CAPTCHA writes `software.form_captcha` and `software.liveforms`; `pg_page_cache_session_captcha_drawn()` lets both pass while they hold only the question, the fake answer and an empty answer box, or a form its renderer emptied (comments, sign-up), which the question's own `form` entry names.
+- Not any more. Drawing a form's CAPTCHA writes `software.form_captcha` and `software.liveforms`; `pg_page_cache_session_captcha_drawn()` lets both pass while they hold only the question, the fake answer and an empty answer box, or a form its renderer emptied (comments, sign-up), which the question's own `form` entry names. A question without `liveforms` passes too (`page-cache-form-values.md`).
 - Before, one look at the front page of a news site set `pg_nc` and every later page of the visit was drawn anew.
 - Personal as before: a field typed, an error, a notice, a cart, a sign-in, a currency. Sending any form with a CAPTCHA sets `software.form_sent` (`validate_captcha_answer()`, `pg_form_captcha_check()`), so the visit stays personal after it, also when nothing else is left in the session.
 - The page that prints the question is never kept: `pg_form_captcha_issue()` calls `pg_page_cache_personal('captcha')`, beside the `token` rule.
@@ -28,6 +28,6 @@ module: page_cache, auth
 
 ## Which pages of the templates gain, and which wait?
 - News Portal: the article (131 queries to 10) while a comment needs a sign-in. Magazine: not its article, which carries the newsletter form. Both: the other pages, after a page with a form was looked at.
-- Still drawn each time, since a form token is on them: both front pages' and News sections' newsletter form, contact, newsletter, an article with comments open to guests. Keeping those is option C of #19354 (the token and the CAPTCHA fetched by script): decided for after the release (`page-cache-starter-sites.md`).
+- Still drawn each time, since a form token is on them: both front pages' and News sections' newsletter form, contact, newsletter, an article with comments open to guests. Keeping those is option C of #19354 (the token and the CAPTCHA fetched by script): `plans/page-cache-forms.md`.
 
 Tests: `tests/page_cache_news_site_test.php`. Related: docs/memory/platform/page-cache-gate.md, docs/memory/platform/page-file-cache.md, docs/memory/platform/page-cache-own-address.md

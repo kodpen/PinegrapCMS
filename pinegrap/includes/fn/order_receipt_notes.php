@@ -426,14 +426,17 @@ function pg_order_receipt_return_shipping($order_id)
  * @return array members (pg_order_receipt_member_lines()), no_renewal (bool),
  *               card_saved (pg_order_receipt_card_saved_text()),
  *               return_shipping (pg_order_receipt_return_shipping()),
+ *               withdrawal_url (pg_withdrawal_receipt_url()),
  *               booking (pg_booking_deposit_of_order(), null for none),
  *               contents (pg_bundle_order_contents())
  */
 function pg_order_receipt_notes($order_id)
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/withdrawal_links.php');
+
     $order_id = (int) $order_id;
     $lines = pg_order_receipt_note_lines($order_id);
-    $notes = array('members' => array(), 'no_renewal' => false, 'card_saved' => '', 'return_shipping' => pg_order_receipt_return_shipping($order_id), 'booking' => pg_booking_deposit_of_order($order_id), 'contents' => pg_bundle_order_contents($order_id));
+    $notes = array('members' => array(), 'no_renewal' => false, 'card_saved' => '', 'return_shipping' => pg_order_receipt_return_shipping($order_id), 'withdrawal_url' => pg_withdrawal_receipt_url($order_id), 'booking' => pg_booking_deposit_of_order($order_id), 'contents' => pg_bundle_order_contents($order_id));
 
     if ($lines === array()) {
         return $notes;
@@ -608,7 +611,7 @@ function pg_order_receipt_member_words(array $note)
 
 /**
  * What a custom layout prints above the order: the subscription's sentence,
- * who pays for sending goods back,
+ * who pays for sending goods back, the link to withdraw,
  * and the member, booking and contents lines when the page's own layout file
  * does not print them under the item ($item['member_line']). Pure.
  *
@@ -628,6 +631,11 @@ function pg_order_receipt_layout_messages(array $notes, $own_code)
 
     if ((string) ($notes['return_shipping'] ?? '') !== '') {
         $messages['return_shipping'] = '<p>' . h($notes['return_shipping']) . '</p>';
+    }
+
+    if ((string) ($notes['withdrawal_url'] ?? '') !== '') {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/withdrawal_links.php');
+        $messages['withdrawal'] = '<p>' . pg_withdrawal_mail_line($notes['withdrawal_url'], 'html') . '</p>';
     }
 
     // Every line of an order carries the same number and place.

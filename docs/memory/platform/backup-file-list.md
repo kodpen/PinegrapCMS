@@ -22,7 +22,7 @@ module: backup_file_list
 
 ## What does it not see?
 - A file longer than listed, or of the right length with other bytes: name and size only.
-- The copy on FTP or object storage after its upload is not compared.
+- The remote copy is compared by size when it is sent, not later: `backup-remote-copy-whole.md`.
 
 ## Why?
 - A folder copied to another server with one file cut short was restored as whole: the short file took the place of the site's good one and the result said complete.

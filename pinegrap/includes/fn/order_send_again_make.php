@@ -178,6 +178,12 @@ function pg_order_send_again_make(array $order, array $sent)
     }) . (($checked['note'] !== '') ? ': ' . $checked['note'] : '');
 
     pg_audit_record('create', 'orders', $out['order_id']);
+
+    if ($checked['note'] !== '') {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_staff_note.php');
+        pg_order_staff_note_add($out['order_id'], $checked['note']);
+    }
+
     log_activity(pg_log_lang(array(
         'string' => 'goods of order ({var:1}) were sent again with order ({var:2}); reason: {var:3}',
         'vars'   => array(pg_order_log_number($order), pg_order_log_number($new), $reason),

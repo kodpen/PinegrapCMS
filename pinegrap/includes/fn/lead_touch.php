@@ -176,7 +176,9 @@ function pg_lead_touch_earlier($kind, $contact_id, $act, $ref_id)
                 AND source IN ('" . implode("', '", pg_lead_touch_booking_sources()) . "')" . $not('booking')) > 0);
     }
 
-    if ((int) db_value("SELECT COUNT(*) FROM orders WHERE contact_id = '" . $contact_id . "' AND status IN ('complete', 'exported')" . $not('order')) > 0) {
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_follow_counts.php');
+
+    if ((int) db_value("SELECT COUNT(*) FROM orders WHERE contact_id = '" . $contact_id . "' AND status IN ('complete', 'exported')" . pg_order_own_sale_sql() . $not('order')) > 0) {
         return true;
     }
 
@@ -735,8 +737,10 @@ function pg_lead_customer_orders(array $rows)
         }
     }
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_follow_counts.php');
+
     foreach (array_chunk(array_keys($contacts), 500) as $chunk) {
-        foreach ((array) db_items("SELECT " . $columns . " FROM orders WHERE contact_id IN (" . implode(',', $chunk) . ") AND status IN ('complete', 'exported')") as $order) {
+        foreach ((array) db_items("SELECT " . $columns . " FROM orders WHERE contact_id IN (" . implode(',', $chunk) . ") AND status IN ('complete', 'exported')" . pg_order_own_sale_sql()) as $order) {
             $out['others'][(int) $order['contact_id']][] = $order;
         }
     }
@@ -775,10 +779,11 @@ function pg_lead_sources_read($from, $to, $touch)
 
     if ($commerce) {
         require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_insights.php');
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_follow_counts.php');
         $counted = pg_product_insights_counted_sql(pg_schema_has('orders', 'cancelled_at'), pg_schema_has('orders', 'refunded_amount'));
         $earlier = " OR (j.kind = " . $customer . " AND j.detail = 'order' AND j.at < '" . $from . "'
                 AND EXISTS (SELECT 1 FROM orders WHERE orders.id = j.ref_id AND NOT (" . $counted . "))
-                AND EXISTS (SELECT 1 FROM orders WHERE orders.contact_id = j.contact_id AND orders.id <> j.ref_id AND " . $counted . "
+                AND EXISTS (SELECT 1 FROM orders WHERE orders.contact_id = j.contact_id AND orders.id <> j.ref_id AND " . $counted . pg_order_own_sale_sql() . "
                     AND orders.order_date >= '" . $from . "' AND orders.order_date < '" . $to . "'))";
     }
 

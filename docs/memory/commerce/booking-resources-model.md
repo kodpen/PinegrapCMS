@@ -6,8 +6,8 @@ module: booking_resources
 
 ## Which tables hold the rooms and devices?
 - `booking_resources` (a room or device), `booking_service_resources` (what a service needs, `need_group`), `booking_resource_uses` (what a booking took). The shape: `workflow/decisions-made-schema-105.md`.
-- Two files name the three tables: `includes/fn/booking_resources.php` reads them, `includes/fn/booking_resource_take.php` writes the uses. `tests/booking_resources_test.php` refuses another; the settings' writer extends its list.
-- How a booking takes them, the locks and the deletes: `commerce/booking-resources-taken.md`. Callers load a file with `require_once` after `bookings.php`; neither is in the list of `functions.php`.
+- Three files name the three tables: `includes/fn/booking_resources.php` reads them, `booking_resource_take.php` writes the uses, `booking_resource_settings.php` writes resources and needs for Settings › Bookings (`ui/booking-settings-rooms-rows.md`). `tests/booking_resources_test.php` refuses another.
+- How a booking takes them, the locks and the deletes: `commerce/booking-resources-taken.md`. Callers load a file with `require_once` after `bookings.php`; none is in the list of `functions.php`.
 
 ## When is a resource free?
 - `pg_booking_resource_busy()` gives each one's busy ranges in the shape `pg_booking_overlaps()` reads: its live bookings with their service's buffers, so the larger buffer of the two counts, and its days out of use.

@@ -298,6 +298,26 @@ function ws_flow_mention_waiting($channel_id)
 }
 
 /**
+ * The names the "@" list of a channel offers for its flows: those a mention
+ * there starts, in the order of the alphabet. Nothing is asked of the flows
+ * while none waits for a mention.
+ *
+ * @param array $channel ws_channel()
+ * @return string[]
+ */
+function ws_flow_mention_picker($channel)
+{
+    if ((ws_flow_mention_refusal($channel, true) !== '') || !function_exists('ws_events_awaited') || !in_array(WS_FLOW_MENTION_EVENT, ws_events_awaited(), true)) {
+        return array();
+    }
+
+    $names = array_values(array_unique(array_filter(array_map('trim', ws_flow_mention_waiting($channel['id'])), 'strlen')));
+    natcasesort($names);
+
+    return array_values($names);
+}
+
+/**
  * Did this person start a flow by a mention in the last minute? Read from
  * the mentions kept (ws_events_in), whose JSON starts with the author.
  *

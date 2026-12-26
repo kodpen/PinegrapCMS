@@ -444,7 +444,8 @@ function pg_product_insights_revenue_sql($expr, $base, $has_type, $charged_ready
 /**
  * Units, revenue and orders of the period, the earlier period and the chart.
  * Revenue sums every line without its tax in base units
- * (pg_product_insights_revenue_sql()); units and orders count every order;
+ * (pg_product_insights_revenue_sql()); units and orders count every sale of
+ * its own (pg_order_own_sale_sql());
  * web_orders, for the conversion, counts only orders placed on the site
  * (pg_product_insights_web_order_sql()).
  *
@@ -462,10 +463,13 @@ function pg_product_insights_sales($product_id, $window)
             pg_line_amount_without_tax_sql('CAST(order_items.price AS SIGNED) * CAST(order_items.quantity AS SIGNED)', 'order_items.tax_total'), $from),
         defined('BASE_CURRENCY_CODE') ? BASE_CURRENCY_CODE : '', $has_type, pg_order_charged_ready());
 
-    $result = db_q("SELECT " . $slot . " AS slot, SUM(order_items.quantity) AS units,
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_follow_counts.php');
+    $own = "CASE WHEN 1 = 1" . pg_order_own_sale_sql() . " THEN ";
+
+    $result = db_q("SELECT " . $slot . " AS slot, SUM(" . $own . "order_items.quantity ELSE 0 END) AS units,
             SUM(" . $revenue . ") AS revenue,
-            COUNT(DISTINCT order_items.order_id) AS orders,
-            COUNT(DISTINCT CASE WHEN " . pg_product_insights_web_order_sql($has_type) . " THEN order_items.order_id END) AS web_orders
+            COUNT(DISTINCT " . $own . "order_items.order_id END) AS orders,
+            COUNT(DISTINCT CASE WHEN " . pg_product_insights_web_order_sql($has_type) . pg_order_own_sale_sql() . " THEN order_items.order_id END) AS web_orders
         " . pg_product_insights_sales_from($product_id, $from) . "
         GROUP BY slot");
 
@@ -518,9 +522,10 @@ function pg_product_insights_in_bundles($product_id, $window)
         return null;
     }
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_follow_counts.php');
     $pieces = (int) db_value("SELECT SUM(order_item_components.quantity * order_items.quantity) "
         . pg_product_insights_in_bundles_from($product_id, (int) $window['start'],
-            pg_product_insights_counted_sql(pg_schema_has('orders', 'cancelled_at'), pg_schema_has('orders', 'refunded_amount')),
+            pg_product_insights_counted_sql(pg_schema_has('orders', 'cancelled_at'), pg_schema_has('orders', 'refunded_amount')) . pg_order_own_sale_sql(),
             pg_order_item_active_sql('order_items')));
 
     return (($pieces > 0) || pg_bundle_ids_containing($product_id)) ? $pieces : null;
@@ -534,7 +539,9 @@ function pg_product_insights_in_bundles($product_id, $window)
  */
 function pg_product_insights_last_sale($product_id)
 {
-    return (int) db_value("SELECT MAX(orders.order_date) " . pg_product_insights_sales_from($product_id, 0));
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_follow_counts.php');
+
+    return (int) db_value("SELECT MAX(orders.order_date) " . pg_product_insights_sales_from($product_id, 0) . pg_order_own_sale_sql());
 }
 
 /**

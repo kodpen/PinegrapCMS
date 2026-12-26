@@ -17,7 +17,7 @@ module: page_cache, widgets
 - Figures per template: [[page-cache-starter-figures]].
 
 ## Will a page with a form be kept?
-- Owner (2026-12-26): "Üç adım da yayından önce". Yes, before the 2026.11.0 release, in three steps, each its own PR, by a plan of its own that the architect reads before the first step: first the Add to Cart form (336 pages carry nothing else), then the site form with its CAPTCHA (with it up to 952 more pages, 96%), then `?id=` of a public event (72). Until then the gate's rule stands: a page with a form is never kept.
+- Owner (2026-12-26): "Üç adım da yayından önce". Yes, before the 2026.11.0 release, by the plan `plans/page-cache-forms.md`: first the Add to Cart form (336 pages carry nothing else), then the site form with its CAPTCHA (612 more, 96% with it), then `?id=` of a public event (72, 99%). Until then the gate's rule stands: a page with a form is never kept.
 - What binds the steps: no token and no CAPTCHA state in a copy. The site's own `no-store` address hands them out, answers only the page's own request and starts the session there. The server's checks do not change.
 - Values that cannot be fetched draw the page fresh with what was typed; a press before they arrive waits, then sends. One setting keeps today's gate while the steps land. Each step is measured on the same 2,197 addresses.
 - Not taken: a link in the templates' footer in place of the form (new sites only, another look).

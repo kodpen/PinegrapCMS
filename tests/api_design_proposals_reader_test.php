@@ -35,7 +35,7 @@ function api_design_proposals_reader_load()
 
 	$copied = array('api_design_reader', 'api_design_user_of', 'api_design_proposal_or_fail', 'api_design_proposals_list', 'api_design_proposals_get',
 		'api_design_proposals_apply', 'api_design_proposal_out', 'api_design_pages_pending', 'pg_design_ai_ws_action', 'pg_design_ai_proposal_open',
-		'pg_design_ai_proposals_open', 'pg_design_ai_made_by', 'pg_design_ai_left_in_channel', 'pg_design_ai_words_open');
+		'pg_design_ai_proposals_open', 'pg_design_ai_made_by', 'pg_design_ai_proposal_app', 'pg_design_ai_left_in_channel', 'pg_design_ai_words_open');
 	$stop = 'throw new RuntimeException(json_encode(array(__FUNCTION__ => func_get_args())));';
 	$answers = array(
 		'api_design_ready'         => '',
@@ -177,6 +177,39 @@ function test_api_design_proposals_reader_list_and_get()
 	// One the caller reads and did not make keeps the apply's own refusal.
 	api_design_proposals_reader_site(4, 9);
 	pg_assert_same('proposal_not_yours', api_design_proposals_reader_call('api_design_proposals_apply', array('id' => 12))['reads_api_fail'][1]);
+}
+
+// The site's own assistant made 21 (a talk), 22 (a public channel), 23 (a
+// private one) and 24 (a model assistant's, asked in the Studio's tab) for
+// person 3, writing through application 7. Each is that person's: the
+// application reads what its owner reads, and its own 25 as before.
+function test_api_design_proposals_reader_of_the_sites_assistant()
+{
+	$places = array(21 => array(11, 'ai'), 22 => array(12, 'ai'), 23 => array(13, 'ai'), 24 => array(11, 'model:5'), 25 => array(11, 'claude'));
+	$callers = array(
+		'its application'                        => array(array(5, 7), array(25 => 'the answer', 23 => '', 22 => 'the answer')),
+		'its application, of the person who asked' => array(array(3, 7), array(25 => 'the answer', 24 => 'the answer', 23 => 'the answer', 22 => 'the answer', 21 => 'the answer')),
+	);
+
+	foreach ($callers as $label => $caller) {
+		call_user_func_array('api_design_proposals_reader_site', $caller[0]);
+		$rows = $GLOBALS['reads']['proposals'];
+		$GLOBALS['reads']['proposals'] = array();
+
+		foreach ($places as $id => $of) {
+			$GLOBALS['reads']['proposals'][$id] = array('id' => $id, 'agent' => $of[1]) + $rows[$of[0]];
+		}
+
+		pg_assert_same($caller[1], api_design_proposals_reader_list(), $label);
+		pg_assert_same(count($caller[1]), reads_api_design_pages_pending(array(array('page_id' => '4')))[0]['pending_proposals'], $label . ': pending_proposals');
+
+		$missing = api_design_proposals_reader_call('api_design_proposals_get', array('id' => 999));
+
+		foreach (array_keys($places) as $id) {
+			pg_assert_same(!isset($caller[1][$id]), api_design_proposals_reader_call('api_design_proposals_get', array('id' => $id)) === $missing, $label . ' ' . $id);
+			pg_assert_same(!isset($caller[1][$id]), api_design_proposals_reader_call('api_design_proposals_apply', array('id' => $id)) === $missing, $label . ' ' . $id . ': apply');
+		}
+	}
 }
 
 // The 50 are counted among what the caller reads, newest first.

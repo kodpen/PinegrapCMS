@@ -14,6 +14,8 @@ description: Both assistants see the open Artifact Canvas as a picture: the rule
 ## How does Claude read it?
 - `GET /workspace/claude/requests/{id}/canvas-picture` (`ws_api_claude_canvas_picture()`, `api_claude.php`): the kept JPEG as its own bytes (`binary`, `api_send_file()`), `workspace:read`, `mcp` false, open to the asker's own session (`ws_api_claude_session_routes()`).
 - Through `ws_api_claude_talk_request()`: 409 `closed` / `not_talk`; 409 `not_canvas` without `canvas_asked`; 404 `not_found` when no picture is kept, or the line is not the asker's, or they may no longer read the talk (`ws_talk_canvas_picture_file()`, shared with Pinegrap AI's `ws_talk_canvas_picture_url()`).
+- After steps the canvas took, the kept file is the canvas as it is then (`assistant-canvas-live.md`).
+- The file is read inside `ws_talk_answering()`: before, Claude's own application read no talk there and the route always answered 404.
 - Claude's brief (`ws_talk_canvas_parts($row, true)`) ends with `ws_talk_canvas_picture_words($meta, true, $route)`: read the picture at that address before any step, its size, and the boxes' scale and offset. No picture kept: the same "only by the outline" sentence Pinegrap AI gets.
 - The routine's text (`ws_claude_routine_text()`, `claude.php`) names the route beside canvas-steps.
 
@@ -24,7 +26,6 @@ description: Both assistants see the open Artifact Canvas as a picture: the rule
 - `ws_talk_canvas_over_photo_text()`, inside `ws_talk_canvas_ops_text()`, so change_canvas's description and Claude's brief both carry it: look at the picture first, find the subject and the quiet areas; keep text and shapes clear of the subject; a ground (a shape with some opacity, or glass) behind text where the photo is busy; say in the answer what was seen and where each thing went; with no picture, say the photo could not be seen.
 
 ## What is not taken up?
-- A picture of the canvas after the steps ran: the next line carries the new one.
 - Pictures attached in a channel: #17190.
 
 ## Tests?
