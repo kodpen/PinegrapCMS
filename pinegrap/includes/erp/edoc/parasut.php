@@ -1588,7 +1588,8 @@ function erp_edoc_parasut_invoice_payload($invoice, $lines, $contact_id)
 
     // What the invoice's sale already took out of Pinegrap's count, per
     // product: a card a line opens starts from the stock before the invoice.
-    $taken = erp_edoc_parasut_pieces_taken($lines, parasut_invoice_stock_taken($invoice, $lines));
+    $taken = parasut_invoice_stock_taken($invoice, $lines);
+    $taken = erp_edoc_parasut_pieces_taken($lines, $taken);
     $skus = erp_line_product_codes($lines);
 
     foreach ($lines as $index => $line) {
