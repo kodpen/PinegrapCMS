@@ -63,7 +63,6 @@ foreach (array(
 	'includes/fn/privacy_copied_texts.php'  => null,
 	'includes/fn/privacy_names_left.php'    => null,
 	'includes/fn/privacy_workspace_names.php' => null,
-	'includes/fn/privacy_flows.php'         => array('pg_privacy_flow_names_person'),
 	'includes/fn/privacy_webhook_queue.php' => null,
 ) as $file => $names) {
 	$source = str_replace("\r\n", "\n", (string) file_get_contents($root . '/' . $file));

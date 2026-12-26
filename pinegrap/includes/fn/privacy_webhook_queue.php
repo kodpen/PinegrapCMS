@@ -9,6 +9,10 @@
  * address it names, never by the name alone. One already delivered is gone
  * from the queue.
  *
+ * pg_privacy_webhook_names_person() is the one rule that says whether an
+ * event is about a person, wherever it waits: here, or as what a flow heard,
+ * is to start with or runs on (includes/fn/privacy_flows.php).
+ *
  * Loaded where it is needed (require_once), not by functions.php.
  *
  * @author      Erdal Güral (Kodpen)
@@ -22,7 +26,6 @@ if (!defined('PG_FUNCTIONS_DIR')) {
 }
 
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/privacy_copied_texts.php');
-require_once(PG_FUNCTIONS_DIR . '/includes/fn/privacy_flows.php');
 
 /**
  * What an event about the person says of them, by the start of its name:
@@ -62,6 +65,49 @@ function pg_privacy_webhook_fields($event)
 }
 
 /**
+ * Whether a record is one of the person's, or what an event carries names one
+ * of their contacts or orders under its own name, a contact, an order or a
+ * submission linked in a table row's cell, or is one of their addresses. Pure.
+ *
+ * @param array $data
+ * @param array $scope   see pg_privacy_erase_scope()
+ * @param array $record  type (contact, order, form), id
+ * @return bool
+ */
+function pg_privacy_event_names_record(array $data, array $scope, array $record = array('', 0))
+{
+    $lists = array('contact' => 'contact_ids', 'order' => 'order_ids', 'form' => 'form_ids');
+    $holds = function ($list, $id) use ($scope) {
+        return ((int) $id > 0) && in_array((int) $id, array_map('intval', (array) ($scope[$list] ?? array())), true);
+    };
+    $records = array($record, array($data['record_type'] ?? '', $data['record_id'] ?? 0));
+
+    foreach ((array) ($data['cells'] ?? array()) as $cell) {
+        $records[] = is_array($cell) ? array($cell['kind'] ?? '', $cell['id'] ?? 0) : array('', 0);
+    }
+
+    foreach ($records as $one) {
+        if (is_scalar($one[0]) && isset($lists[(string) $one[0]]) && $holds($lists[(string) $one[0]], $one[1])) {
+            return true;
+        }
+    }
+
+    $emails = pg_email_spellings((array) ($scope['plain_emails'] ?? array()));
+    $keys = array('contact_id' => 'contact_ids', 'customer_id' => 'contact_ids', 'order_id' => 'order_ids');
+    $found = false;
+
+    array_walk_recursive($data, function ($value, $key) use ($holds, $keys, $emails, &$found) {
+        if ((is_int($value) || (is_string($value) && ctype_digit($value))) && isset($keys[(string) $key]) && $holds($keys[(string) $key], $value)) {
+            $found = true;
+        } elseif (is_string($value) && ($value !== '') && in_array(mb_strtolower(trim($value)), $emails, true)) {
+            $found = true;
+        }
+    });
+
+    return $found;
+}
+
+/**
  * Whether an event is about the person: the record it is about or names is
  * theirs, or one of its values is or holds their address or is their number.
  * Pure.
@@ -69,15 +115,18 @@ function pg_privacy_webhook_fields($event)
  * @param string $event
  * @param array  $data   the event's data
  * @param array  $scope  see pg_privacy_erase_scope()
+ * @param bool   $theirs  only one that is theirs: an address inside a longer
+ *                        text does not count, as the event may be another
+ *                        person's whose words mention them
  * @return bool
  */
-function pg_privacy_webhook_names_person($event, array $data, array $scope)
+function pg_privacy_webhook_names_person($event, array $data, array $scope, $theirs = false)
 {
     $records = array('customer.' => 'contact', 'affiliate.' => 'contact', 'order.' => 'order', 'form.' => 'form', 'application.' => 'form');
     $id = (int) ($data['id'] ?? 0);
 
     foreach ($records as $start => $type) {
-        if ((strpos((string) $event, $start) === 0) && pg_privacy_flow_names_person($event, array(), $scope, array($type, $id))) {
+        if ((strpos((string) $event, $start) === 0) && pg_privacy_event_names_record(array(), $scope, array($type, $id))) {
             return true;
         }
     }
@@ -90,6 +139,9 @@ function pg_privacy_webhook_names_person($event, array $data, array $scope)
         array('booking.', 'user_id', 'user_ids'),
         array('course.', 'user_id', 'user_ids'),
         array('credit.', 'account_id', 'user_ids'),
+        array('contact_group.joined', 'id', 'contact_ids'),
+        array('marketplace.order.imported', 'id', 'order_ids'),
+        array('shipment.problem', 'id', 'order_ids'),
         array('erp.account.', 'id', 'account_ids'),
         array('erp.', 'account_id', 'account_ids'),
         array('prototype.', 'link_id', 'prototype_link_ids'),
@@ -101,12 +153,14 @@ function pg_privacy_webhook_names_person($event, array $data, array $scope)
         }
     }
 
-    if (pg_privacy_flow_names_person($event, $data, $scope)) {
+    $record = (((string) $event === 'content.review_due') && (($data['kind'] ?? '') === 'record')) ? array('form', $id) : array('', 0);
+
+    if (pg_privacy_event_names_record($data, $scope, $record)) {
         return true;
     }
 
     // An address inside a longer text, and a number that is theirs alone.
-    $address = pg_privacy_addresses_pattern((array) ($scope['plain_emails'] ?? array()));
+    $address = $theirs ? '' : pg_privacy_addresses_pattern((array) ($scope['plain_emails'] ?? array()));
     $meant = $scope['number_meant'] ?? null;
     $phones = (is_array($meant) && empty($meant['address_only'])) ? (array) $meant['own'] : (array) ($scope['phones'] ?? array());
     $found = false;

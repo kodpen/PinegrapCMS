@@ -1201,6 +1201,11 @@ function pg_privacy_erase_tables()
         'ws_events_in'                 => array('find' => array('id' => 'flow_event_ids'), 'action' => 'delete', 'fields' => array()),
         'ws_scheduled_queue'           => array('find' => array('id' => 'flow_start_ids'), 'action' => 'delete', 'fields' => array()),
         'ws_flow_runs_open'            => array('table' => 'ws_flow_runs', 'find' => array('id' => 'flow_open_ids'), 'action' => 'anonymise', 'fields' => array('status' => 'cancelled')),
+        // Other people's that mention the person in their words go on without
+        // the mention.
+        'ws_events_in_said'            => array('table' => 'ws_events_in', 'find' => array('id' => 'flow_said_event_ids'), 'action' => 'anonymise', 'fields' => array('payload' => '{name}')),
+        'ws_scheduled_queue_said'      => array('table' => 'ws_scheduled_queue', 'find' => array('id' => 'flow_said_start_ids'), 'action' => 'anonymise', 'fields' => array('context' => '{name}')),
+        'ws_flow_runs_said'            => array('table' => 'ws_flow_runs', 'find' => array('id' => 'flow_said_run_ids'), 'action' => 'anonymise', 'fields' => array('context' => '{name}')),
         // The records an assistant's job worked on and the lines of its log,
         // then the changes proposed to the contact or the person's current
         // account in the Workspace, a card of many records included: who,
@@ -1787,6 +1792,9 @@ function pg_privacy_erase_labels()
         'ws_events_in'                 => lang('Events waiting for flows'),
         'ws_scheduled_queue'           => lang('Queued starts of flows'),
         'ws_flow_runs_open'            => lang('Flow runs still open, cancelled'),
+        'ws_events_in_said'            => lang('Other events waiting for flows that mention the person'),
+        'ws_scheduled_queue_said'      => lang('Other queued starts of flows that mention the person'),
+        'ws_flow_runs_said'            => lang('Other flow runs that mention the person'),
         'ws_assist_items'              => lang('Records assistants worked on in the Workspace'),
         'ws_assist_jobs'               => lang('Logs of the assistants\' jobs in the Workspace'),
         'ws_ai_changes'                => lang('Changes proposed in the Workspace, emptied of values'),
