@@ -154,24 +154,41 @@ function test_feedback_report_total_least_answers()
 		}
 
 		pg_assert_same(
-			array('staff' => $case[1], 'staff_total' => $case[2], 'total' => $case[3]),
+			array('rows' => array_map('strval', $case[1]), 'table' => $case[2], 'total' => $case[3]),
 			pg_feedback_report_hold(PG_FEEDBACK_NPS, $cells, array_sum($case[0])),
 			$case[4]
 		);
 	}
 }
 
+// The rows of another grouping, by their answers and by those of the staff
+// members who have no one to hide behind.
+function test_feedback_report_rows_least_answers()
+{
+	$cases = array(
+		array(array('5' => 40, '6' => 1), array(), array(), false, 'nobody to hide: a row shows from one answer on'),
+		array(array('5' => 3), array('5' => 3), array('5'), true, 'one row of that person alone, so is the Total'),
+		array(array('booking' => 3, 'periodic' => 10, 'form' => 20), array('booking' => 3), array('booking', 'periodic'), false, 'the next smallest row with it'),
+		array(array('booking' => 3, 'form' => 1), array('booking' => 3), array('booking', 'form'), true, 'too few with it'),
+		array(array('2026-02' => 13, '2026-03' => 4), array('2026-02' => 3), array(), false, 'a row with enough other answers shows'),
+		array(array('5' => 2, '6' => 1, '7' => 0), array('5' => 2, '6' => 1), array('5', '6'), true, 'two rows of that person alone'),
+	);
+
+	foreach ($cases as $case) {
+		pg_assert_same(array('rows' => $case[2], 'table' => $case[3]), pg_feedback_report_hold_rows($case[0], $case[1]), $case[4]);
+	}
+}
+
 function test_feedback_report_row_held()
 {
-	$hold = array('staff' => array(8, 7), 'staff_total' => false, 'total' => false);
+	$hold = array('rows' => array('8', '7'), 'table' => false, 'total' => false);
 	$row = array('answered' => 40);
 
 	pg_assert_true(pg_feedback_report_row_held($hold, 'staff', '7', $row), 'the further person');
 	pg_assert_false(pg_feedback_report_row_held($hold, 'staff', '9', $row), 'another one shows');
 	pg_assert_true(pg_feedback_report_row_held($hold, 'staff', '9', array('answered' => 0)), 'one with no answer reads as few');
-	pg_assert_false(pg_feedback_report_row_held($hold, 'service', '7', array('answered' => 1)), 'a service shows from one answer on');
-	pg_assert_true(pg_feedback_report_row_held(array('total' => true) + $hold, 'service', '7', $row), 'but not while the totals are held back');
-	pg_assert_true(pg_feedback_report_row_held(array('staff' => null) + $hold, 'staff', '9', $row), 'a read that failed holds everybody back');
+	pg_assert_false(pg_feedback_report_row_held($hold, 'service', '9', array('answered' => 1)), 'a service shows from one answer on');
+	pg_assert_true(pg_feedback_report_row_held(array('rows' => null) + $hold, 'service', '9', $row), 'a read that failed holds every row back');
 }
 
 function test_feedback_report_band_key()
@@ -366,6 +383,6 @@ function test_feedback_report_figures_count_every_send()
 		}));
 		pg_assert_same(1, count($whole), $grouping . ': one count reads every send');
 		pg_assert_same($second ? array() : null, $run['report']['whole'], $grouping . ': the whole cells');
-		pg_assert_same(array('staff' => null, 'staff_total' => true, 'total' => true), $run['report']['hold'], $grouping . ': figures that were not read are held back');
+		pg_assert_same(array('rows' => null, 'table' => true, 'total' => true), $run['report']['hold'], $grouping . ': figures that were not read are held back');
 	}
 }

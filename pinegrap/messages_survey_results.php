@@ -60,9 +60,10 @@ $fold = pg_feedback_report_fold($kind, $report['cells']);
 // held back: that member's row, a further one's, the totals.
 $hold = $report['hold'];
 $held = $hold['total'];
-$held_total = ($grouping === 'staff') ? $hold['staff_total'] : $held;
-$held_text = lang('Would tell the score of a staff member with fewer than 5 answers');
-$further = false;
+$held_total = $hold['table'];
+$held_text = lang('Score held back');
+$held_reason = lang('Held back: it would tell the score of a staff member with fewer than 5 answers.');
+$notes_held = array();
 $labels = pg_feedback_report_labels($grouping, array_keys($fold['rows']));
 $comments = pg_feedback_report_comments($scope, $touchpoint, $bounds, $band);
 $first_lang = array_keys(pg_feedback_survey_languages())[0];
@@ -82,6 +83,10 @@ $row_name = function ($key) use ($labels, $grouping) {
     return ($grouping === 'touchpoint') ? (string) $key : '#' . $key;
 };
 
+if ($held || $held_total) {
+    $notes_held[1] = $held_reason;
+}
+
 // The table's rows, best scores first, as shown and as written to Excel.
 $lines = array();
 
@@ -89,11 +94,12 @@ foreach ($fold['rows'] as $key => $row) {
     $few = '';
 
     if (pg_feedback_report_row_held($hold, $grouping, (string) $key, $row)) {
-        $few = ($grouping === 'staff') ? lang('Fewer than 5 answers') : $held_text;
+        $few = pg_feedback_report_few($grouping, $row) ? lang('Fewer than 5 answers') : $held_text;
 
-        if (($grouping === 'staff') && !pg_feedback_report_few($grouping, $row)) {
-            $few = lang('Held back');
-            $further = true;
+        if (($grouping === 'staff') && ($few === $held_text)) {
+            $notes_held[0] = lang('A further person\'s score is held back as well, so that nobody\'s can be reckoned from the total.');
+        } elseif ($grouping !== 'staff') {
+            $notes_held[1] = $held_reason;
         }
     }
 
@@ -118,12 +124,12 @@ if (($_GET['export'] ?? '') === 'xlsx') {
     foreach ($lines as $line) {
         $row = $line['row'];
         $table[] = ($line['few'] !== '')
-            ? array($line['name'], $row['sent'], null, null, $line['few'], null)
+            ? array($line['name'], $row['sent'], null, null, ($grouping === 'staff') ? $line['few'] : $held_reason, null)
             : array($line['name'], $row['sent'], $row['answered'], $row['rate'], pg_feedback_report_score_text($kind, $row['sum']), $row['low']);
     }
 
     $table[] = $held_total
-        ? array(lang('Total'), $fold['total']['sent'], null, null, $held_text, null)
+        ? array(lang('Total'), $fold['total']['sent'], null, null, $held_reason, null)
         : array(lang('Total'), $fold['total']['sent'], $fold['total']['answered'], $fold['total']['rate'], pg_feedback_report_score_text($kind, $fold['total']['sum']), $fold['total']['low']);
     $notes = array();
 
@@ -279,8 +285,8 @@ $body = pg_feedback_segments_html('results', $user) . $output_tools . '
                 <tbody>' . $output_rows . '</tbody>
             </table>
         </div>
-    </section>' . ($further ? '
-    <p class="fg-secondary small">' . h(lang('A further person\'s score is held back as well, so that nobody\'s can be reckoned from the total.')) . '</p>' : '') . '
+    </section>' . ($notes_held ? '
+    <p class="fg-secondary small">' . h(implode(' ', $notes_held)) . '</p>' : '') . '
     <div class="row g-5 mb-5">
         <div class="lg:col-8">
             <section class="pg-card p-5 h-100" aria-labelledby="feedback_comments_title">

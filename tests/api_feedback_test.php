@@ -138,7 +138,7 @@ function test_api_feedback_summary_present()
 		'ready' => true, 'kind' => PG_FEEDBACK_NPS, 'survey_id' => 0, 'touchpoint' => '', 'period' => 'year',
 		'months' => array('2025-12', '2026-01', '2026-11'), 'group' => 'staff', 'fold' => $fold,
 		'labels' => array('8' => 'ayse'), 'open' => 2, 'words' => array('slow' => 4, 'kind' => 2),
-		'hold' => array('staff' => array(7, 8), 'staff_total' => false, 'total' => false),
+		'hold' => array('rows' => array('7', '8'), 'table' => false, 'total' => false),
 	));
 
 	pg_assert_same(array_keys(api_feedback_summary_schema()), array_keys($out), 'the declared fields in order');
@@ -175,7 +175,7 @@ function test_api_feedback_summary_total_held()
 		'ready' => true, 'kind' => PG_FEEDBACK_NPS, 'survey_id' => 0, 'touchpoint' => '', 'period' => 'month',
 		'months' => array('2026-11'), 'group' => 'touchpoint', 'labels' => array(), 'open' => 2, 'words' => array(),
 		'fold' => pg_feedback_report_fold(PG_FEEDBACK_NPS, array(array('k' => 'booking', 's' => 3, 'a' => 1, 'n' => 3))),
-		'hold' => array('staff' => array(7), 'staff_total' => true, 'total' => true),
+		'hold' => array('rows' => array('booking'), 'table' => true, 'total' => true),
 	));
 
 	pg_assert_same(array_keys(api_feedback_summary_schema()), array_keys($out), 'the declared fields in order');
@@ -197,7 +197,7 @@ function test_api_feedback_summary_present_csat_has_average()
 	$out = api_feedback_summary_present(array(
 		'ready' => true, 'kind' => PG_FEEDBACK_CSAT, 'survey_id' => 3, 'touchpoint' => 'booking', 'period' => 'month',
 		'months' => array('2026-11'), 'group' => 'touchpoint', 'fold' => $fold, 'labels' => array(), 'open' => 0, 'words' => array(),
-		'hold' => array('staff' => array(), 'staff_total' => false, 'total' => false),
+		'hold' => array('rows' => array(), 'table' => false, 'total' => false),
 	));
 
 	pg_assert_same('csat', $out['kind']);
@@ -256,7 +256,7 @@ function test_api_feedback_summary_rows_order()
 			'ready' => true, 'kind' => PG_FEEDBACK_NPS, 'survey_id' => 0, 'touchpoint' => '', 'period' => 'year',
 			'months' => array('2025-12', '2026-11'), 'group' => $group, 'fold' => pg_feedback_report_fold(PG_FEEDBACK_NPS, $cells),
 			'labels' => $labels, 'open' => 0, 'words' => array(),
-			'hold' => array('staff' => array(), 'staff_total' => false, 'total' => false),
+			'hold' => array('rows' => array(), 'table' => false, 'total' => false),
 		));
 
 		return array_column($out['rows'], 'key');

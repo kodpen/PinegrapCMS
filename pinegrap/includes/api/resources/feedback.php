@@ -357,7 +357,7 @@ function api_feedback_summary($params) {
 
 	$open = 0;
 
-	$hold = array('staff' => array(), 'staff_total' => false, 'total' => false);
+	$hold = array('rows' => array(), 'table' => false, 'total' => false);
 
 	$labels = array();
 
@@ -475,7 +475,7 @@ function api_feedback_figures_held(array $figures) {
 // The answer of GET /feedback/summary. Pure: $report holds ready, kind,
 // survey_id, touchpoint, period, months, group, fold
 // (pg_feedback_report_fold()), labels (key => name), open, words
-// (word => comments), hold (pg_feedback_report_hold()).
+// (word => comments), hold (pg_feedback_report_read()).
 function api_feedback_summary_present(array $report) {
 
 	$kind = (int)$report['kind'];
