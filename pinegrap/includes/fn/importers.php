@@ -326,15 +326,16 @@ function pg_import_writer_load($kind)
 
 /**
  * Why the writer of $kind would skip an item, '' when it would write it or
- * has no check of its own (pg_import_precheck_<kind>($item) in its file):
- * the dry run asks it so an item the run will refuse (an e-mail address or
+ * has no check of its own (pg_import_precheck_<kind>($item, $import) in its file):
+ * the dry run and the run both ask it, so an item the run will refuse (an e-mail address or
  * a SKU the site holds already) is not counted as new.
  *
  * @param string $kind
  * @param array  $item
+ * @param array  $import pg_import_get()
  * @return string
  */
-function pg_import_precheck($kind, $item)
+function pg_import_precheck($kind, $item, $import = array())
 {
     $check = 'pg_import_precheck_' . $kind;
 
@@ -342,7 +343,7 @@ function pg_import_precheck($kind, $item)
         return '';
     }
 
-    return trim((string) call_user_func($check, $item));
+    return trim((string) call_user_func($check, $item, $import));
 }
 
 /**
@@ -379,27 +380,60 @@ function pg_import_counts_empty()
 }
 
 /**
- * Adds one result to the tally. Pure.
+ * Adds one result to the tally: skipped counts every item left out, seen
+ * those of them imported already. A tally stored before seen was counted has
+ * no such key. Pure.
  *
  * @param array  $counts
  * @param string $kind
  * @param string $result made, skipped or failed
+ * @param bool   $seen   skipped because it was imported already
  * @return array
  */
-function pg_import_tally($counts, $kind, $result)
+function pg_import_tally($counts, $kind, $result, $seen = false)
 {
     $counts = is_array($counts) ? $counts : array();
     $kind = (string) $kind;
 
     if (!isset($counts[$kind]) || !is_array($counts[$kind])) {
-        $counts[$kind] = array('made' => 0, 'skipped' => 0, 'failed' => 0);
+        $counts[$kind] = array('made' => 0, 'skipped' => 0, 'failed' => 0, 'seen' => 0);
     }
 
-    if (isset($counts[$kind][$result])) {
-        $counts[$kind][$result]++;
+    if (in_array($result, array('made', 'skipped', 'failed'), true)) {
+        $counts[$kind][$result] = (int) ($counts[$kind][$result] ?? 0) + 1;
+    }
+
+    if ($seen && ($result === 'skipped')) {
+        $counts[$kind]['seen'] = (int) ($counts[$kind]['seen'] ?? 0) + 1;
     }
 
     return $counts;
+}
+
+/**
+ * The tally of a finished run in the groups the check before it names: made,
+ * imported already, skipped for another reason, failed. Pure.
+ *
+ * @param array $counts
+ * @return array|null null for a run counted before the two were told apart
+ */
+function pg_import_result_groups($counts)
+{
+    $groups = array();
+    $told = !$counts;
+
+    foreach ((array) $counts as $kind => $row) {
+        $told = $told || isset($row['seen']);
+        $seen = (int) ($row['seen'] ?? 0);
+        $groups[$kind] = array(
+            'made'    => (int) ($row['made'] ?? 0),
+            'seen'    => $seen,
+            'skipped' => max(0, (int) ($row['skipped'] ?? 0) - $seen),
+            'failed'  => (int) ($row['failed'] ?? 0),
+        );
+    }
+
+    return $told ? $groups : null;
 }
 
 /**
@@ -1058,12 +1092,13 @@ function pg_import_skipped_answer($answer, $item, $import)
 
 /**
  * One item through its writer: skipped when these imports wrote its source
- * key already, else written and, when made, listed in import_items.
+ * key already (seen) or for the reason the check names, else written and,
+ * when made, listed in import_items.
  *
  * @param array $import
  * @param int[] $related
  * @param array $item
- * @return array{result:string,id:int,reason:string,tax_exempt?:int}
+ * @return array{result:string,id:int,reason:string,seen?:bool,tax_exempt?:int}
  */
 function pg_import_write($import, $related, $item)
 {
@@ -1081,9 +1116,14 @@ function pg_import_write($import, $related, $item)
     $seen = pg_import_seen($import, $related, $item);
 
     try {
-        $answer = ($seen !== null)
-            ? array('result' => 'skipped', 'id' => 0, 'reason' => pg_import_seen_reason($seen))
-            : pg_import_writer_answer(call_user_func('pg_import_write_' . $kind, $item, $import));
+        if ($seen !== null) {
+            $answer = array('result' => 'skipped', 'id' => 0, 'reason' => pg_import_seen_reason($seen), 'seen' => true);
+        } elseif (($refusal = pg_import_precheck($kind, $item, $import)) !== '') {
+            $answer = array('result' => 'skipped', 'id' => 0, 'reason' => $refusal);
+        } else {
+            $answer = pg_import_writer_answer(call_user_func('pg_import_write_' . $kind, $item, $import));
+        }
+
         $answer = pg_import_skipped_answer($answer, $item, $import);
     } catch (\Throwable $error) {
         $answer = array('result' => 'failed', 'id' => 0, 'reason' => $error->getMessage());
@@ -1196,7 +1236,7 @@ function pg_import_run($import_id, $budget)
 
         $state['position']++;
         $result = pg_import_write($import, $related, (array) $item);
-        $state['counts'] = pg_import_tally($state['counts'], (string) ($item['kind'] ?? ''), $result['result']);
+        $state['counts'] = pg_import_tally($state['counts'], (string) ($item['kind'] ?? ''), $result['result'], !empty($result['seen']));
         $state['report'] = pg_import_report_add($state['report'], $result['result'], (array) $item, $result['reason']);
         $state['report'] = pg_import_report_count($state['report'], (string) ($result['counted'] ?? ''));
 
@@ -1294,12 +1334,18 @@ function pg_import_dry_run($import_id, $budget, $sample = 50)
         $item_kind = (string) ($item['kind'] ?? '');
         $before = pg_import_seen($import, $related, (array) $item);
         $seen = ($before !== null);
-        $refusal = $seen ? '' : pg_import_precheck($item_kind, $item);
+        $refusal = $seen ? '' : pg_import_precheck($item_kind, $item, $import);
 
         // The dry run's tally: made is new, skipped imported already, and
         // failed what the writer will refuse (shown as "Will be skipped").
         $dry['counts'] = pg_import_tally($dry['counts'], $item_kind, $seen ? 'skipped' : (($refusal !== '') ? 'failed' : 'made'));
         $dry['tax_exempt'] += (($item_kind === 'contact') && !empty($item['data']['tax_exempt'])) ? 1 : 0;
+
+        // Every page is refused for the same reason, and the first lines may
+        // hold no page: the screen names it under the table.
+        if (($item_kind === 'page') && ($refusal !== '')) {
+            $dry['page_refusal'] = $refusal;
+        }
 
         if (count($dry['lines']) < $sample) {
             $line = (array) call_user_func('pg_import_' . $kind . '_plan', $item);

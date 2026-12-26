@@ -693,11 +693,14 @@ function pg_backup_zip_entry_name($root, $path)
  *
  * @param string $folder   the backup folder
  * @param string $zip_path where to write the archive; replaced if it exists
+ * @param string $disk_message set to the sentence for the person when the
+ *                             disk was full, '' otherwise
  * @return int|false how many files went in; false when the folder cannot be
  *                   read or the archive cannot be written
  */
-function pg_backup_folder_zip_write($folder, $zip_path)
+function pg_backup_folder_zip_write($folder, $zip_path, &$disk_message = '')
 {
+    $disk_message = '';
     $root = realpath($folder);
 
     if (($root === false) || !is_dir($root) || !class_exists('ZipArchive')) {
@@ -723,6 +726,7 @@ function pg_backup_folder_zip_write($folder, $zip_path)
     }
 
     $added = 0;
+    $bytes = 0;
 
     try {
         $iterator = new RecursiveIteratorIterator(
@@ -747,6 +751,7 @@ function pg_backup_folder_zip_write($folder, $zip_path)
                 $zip->addEmptyDir($name);
             } elseif ($item->isFile() && is_readable($item_path)) {
                 $zip->addFile($item_path, $name);
+                $bytes += (float) $item->getSize();
                 $added++;
             }
         }
@@ -755,12 +760,57 @@ function pg_backup_folder_zip_write($folder, $zip_path)
         return false;
     }
 
-    // A failed close() also raises a warning; the return value is what counts.
-    if (!@$zip->close() || !is_file($zip_path)) {
+    // Everything is written at close(). A failed one raises a warning, the
+    // only place where the system's reason stands.
+    $warning = '';
+
+    set_error_handler(function ($level, $text) use (&$warning) {
+        $warning = (string) $text;
+        return true;
+    });
+
+    try {
+        $closed = $zip->close();
+    } finally {
+        restore_error_handler();
+    }
+
+    if (!$closed || !is_file($zip_path)) {
+        $free = function_exists('disk_free_space') ? @disk_free_space(dirname($zip_path)) : false;
+        $disk_message = pg_backup_zip_disk_message($warning, $bytes, $free);
+
         return false;
     }
 
     return $added;
+}
+
+
+/**
+ * What the person is told when an archive could not be written because the
+ * disk, or the account's share of it, is full; '' for any other reason. Pure.
+ *
+ * @param string          $warning what the failed close() said
+ * @param int|float       $needed  bytes of the files before they are packed
+ * @param int|float|false $free    bytes free on that disk, false when unknown
+ * @return string plain text
+ */
+function pg_backup_zip_disk_message($warning, $needed, $free)
+{
+    if (!preg_match('/no space left|quota exceeded/i', (string) $warning)) {
+        return '';
+    }
+
+    // More free than needed: a quota is full, and the disk's figures would
+    // only puzzle.
+    if (($free === false) || ((float) $free >= (float) $needed)) {
+        return lang('The server\'s disk is full, so the archive could not be made. The backup itself is unchanged. Free some disk space and try again.');
+    }
+
+    return lang(array(
+        'string' => 'The server\'s disk is full, so the archive could not be made: it may need up to {var:1}, and {var:2} is free. The backup itself is unchanged. Free some disk space and try again.',
+        'vars' => array(convert_bytes_to_string($needed, 'auto'), convert_bytes_to_string($free, 'floor')),
+    ));
 }
 
 
