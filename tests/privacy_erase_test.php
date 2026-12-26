@@ -40,6 +40,7 @@ function privacy_erase_test_scope()
 		'user_ids'         => array(7),
 		'contact_ids'      => array(12),
 		'emails'           => array('ali@example.com'),
+		'plain_emails'     => array('ali@example.com'),
 		'actors'           => array('https://mastodon.example/users/ali'),
 		'tokens'           => array(str_repeat('a', 64)),
 		'phones'           => array('905321234567'),
@@ -112,7 +113,7 @@ function test_privacy_erase_tables_are_pinned()
 	pg_assert_same(
 		array(
 			'ship_tos' => 'anonymise', 'order_documents' => 'anonymise',
-			'order_returns' => 'anonymise', 'order_refunds' => 'anonymise', 'shipment_labels' => 'anonymise', 'ad_conversion_events' => 'delete', 'gift_cards' => 'anonymise', 'order_item_gift_cards' => 'anonymise', 'store_credit' => 'anonymise', 'subscriptions' => 'anonymise', 'site_log' => 'anonymise', 'product_audit' => 'anonymise', 'public_addresses' => 'delete', 'import_reports' => 'anonymise', 'import_items' => 'anonymise', 'import_files' => 'delete', 'key_code_notes' => 'anonymise', 'erp_reconciliation_log' => 'anonymise', 'order_vat_ids' => 'anonymise', 'subscription_vat_checks' => 'anonymise', 'invoice_vat_notes' => 'anonymise', 'order_line_watchers' => 'anonymise', 'webhook_queue' => 'anonymise', 'erp_audit_log' => 'anonymise', 'erp_bank_ledger' => 'anonymise', 'erp_bank_cash' => 'anonymise', 'erp_accounts' => 'anonymise',
+			'order_returns' => 'anonymise', 'order_refunds' => 'anonymise', 'shipment_labels' => 'anonymise', 'ad_conversion_events' => 'delete', 'gift_cards' => 'anonymise', 'order_item_gift_cards' => 'anonymise', 'store_credit' => 'anonymise', 'subscriptions' => 'anonymise', 'site_log' => 'anonymise', 'product_audit' => 'anonymise', 'public_addresses' => 'delete', 'import_reports' => 'anonymise', 'import_items' => 'anonymise', 'import_files' => 'delete', 'waiting_imports' => 'delete', 'key_code_notes' => 'anonymise', 'erp_reconciliation_log' => 'anonymise', 'order_vat_ids' => 'anonymise', 'subscription_vat_checks' => 'anonymise', 'invoice_vat_notes' => 'anonymise', 'order_line_watchers' => 'anonymise', 'webhook_queue' => 'anonymise', 'erp_audit_log' => 'anonymise', 'erp_bank_ledger' => 'anonymise', 'erp_bank_cash' => 'anonymise', 'erp_accounts' => 'anonymise',
 			'erp_invoices' => 'anonymise', 'erp_quotes' => 'anonymise', 'erp_waybills' => 'anonymise', 'erp_cash_transactions' => 'anonymise', 'erp_cheques' => 'anonymise', 'erp_document_mails' => 'anonymise',
 			'order_item_proofs' => 'anonymise',
 			'comments' => 'anonymise', 'prototype_comments' => 'anonymise', 'prototype_verdicts' => 'anonymise', 'prototype_link_approvers' => 'anonymise', 'remote_comments' => 'delete', 'ap_followers' => 'delete', 'ap_reactions' => 'delete', 'consent_log' => 'anonymise', 'ws_approval_guests' => 'anonymise', 'ws_events' => 'anonymise', 'ws_personal_plans' => 'anonymise', 'cart_quotes' => 'anonymise', 'privacy_requests' => 'anonymise',
@@ -262,6 +263,7 @@ function test_privacy_erase_find_columns_are_pinned()
 			'import_reports' => array('id' => 'import_report_ids'),
 			'import_items' => array('id' => 'import_item_ids'),
 			'import_files' => array('id' => 'import_file_ids'),
+			'waiting_imports' => array('email' => 'plain_emails'),
 			'key_code_notes' => array('id' => 'key_code_note_ids'),
 			'erp_reconciliation_log' => array('id' => 'reconciliation_letter_ids'),
 			'webhook_queue' => array('id' => 'webhook_event_ids'),
@@ -829,7 +831,7 @@ function test_privacy_erase_holds_for_an_open_request()
 {
 	$erase = pg_test_function_source('pg_privacy_erase');
 
-	pg_assert_contains('function pg_privacy_erase(array $input, array $operator, $apply = false, $let_through = 0)', $erase, 'a request let through');
+	pg_assert_contains('function pg_privacy_erase(array $input, array $operator, $apply = false, $let_through = 0', $erase, 'a request let through');
 	pg_assert_contains('$result[\'requests\'] = pg_privacy_erase_open_requests($scope, $let_through);', $erase, 'the reader');
 	pg_assert_contains("\$result['status'] = 'request';", $erase, 'its own status');
 	pg_assert_true(strpos($erase, "'request'") < strpos($erase, 'pg_privacy_erase_run($scope, false)'), 'before the dry run, so before the apply');

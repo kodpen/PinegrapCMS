@@ -2832,6 +2832,7 @@
     "{var:1} rows link to it: those links are cleared, and a restore does not bring them back.": "{var:1} filas enlazan con ella: esos enlaces se borran, y una restauración no los recupera.",
     "{var:1} rows loaded": "{var:1} filas cargadas",
     "{var:1} rows of their Record rows fields are deleted with them.": "{var:1} filas de sus campos Filas de registro se eliminan con ellos.",
+    "{var:1} rows skipped: the data of the people in them was erased.": "{var:1} filas omitidas: los datos de las personas que figuran en ellas se borraron.",
     "{var:1} rows were imported and {var:2} rows were changed by their key.": "Se importaron {var:1} filas y se cambiaron {var:2} filas por su clave.",
     "{var:1} rows were imported.": "Se importaron {var:1} filas.",
     "{var:1} rows were refused (the header is row 1):": "Se rechazaron {var:1} filas (la cabecera es la fila 1):",

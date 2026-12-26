@@ -2918,6 +2918,7 @@
     "Rows hold a choice this takes away. Send choice_targets with the key of the choice they take, or null to leave them empty.": "Zeilen enthalten eine Auswahl, die dies entfernt. Senden Sie choice_targets mit dem Schlüssel der Auswahl, die sie erhalten, oder null, um sie leer zu lassen.",
     "Rows in a workflow table's bin": "Zeilen im Papierkorb einer Workflow-Tabelle",
     "Rows in the list": "Zeilen in der Liste",
+    "Rows left out of imports that wait or run (number of imports)": "Zeilen, die wartende oder laufende Importe auslassen (Anzahl der Importe)",
     "Rows marked tax exempt that made no contact: {var:1}": "Als steuerbefreit gekennzeichnete Zeilen, aus denen kein Kontakt wurde: {var:1}",
     "Rows meet": "Zeilen erfüllen",
     "Rows of a contact, user, key code, submitted form or product import that was cut off, so that it can go on; offered to whoever started it, and an erasure reaches them": "Zeilen eines abgebrochenen Imports von Kontakten, Benutzern, Schlüsselcodes, gesendeten Formularen oder Produkten, damit er fortgesetzt werden kann; nur wer ihn begonnen hat, bekommt sie angeboten, und eine Löschung erreicht sie",

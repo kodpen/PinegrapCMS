@@ -1145,6 +1145,9 @@ function pg_privacy_erase_tables()
             'source_key' => '',
         )),
         'import_files' => array('files' => 'pg_privacy_import_files_delete', 'find' => array('id' => 'import_file_ids'), 'action' => 'delete', 'fields' => array()),
+        // An import that waits or runs leaves the person's rows out
+        // (includes/fn/privacy_waiting_imports.php).
+        'waiting_imports' => array('files' => 'pg_privacy_waiting_imports', 'find' => array('email' => 'plain_emails'), 'action' => 'delete', 'fields' => array()),
         // What was noted when something was sent: the number in a key code's
         // note, not the note, and the address of a reconciliation letter
         // (includes/fn/privacy_sent_copies.php).
@@ -1698,6 +1701,7 @@ function pg_privacy_erase_labels()
         'import_reports'               => lang('Reports of imports'),
         'import_items'                 => lang('Row keys of imports'),
         'import_files'                 => lang('Uploaded files of finished imports'),
+        'waiting_imports'              => lang('Rows left out of imports that wait or run (number of imports)'),
         'key_code_notes'               => lang('Notes of key codes'),
         'erp_reconciliation_log'       => lang('Addresses reconciliation letters were sent to'),
         'order_vat_ids'                => lang('EU VAT ids of orders'),
@@ -3093,7 +3097,7 @@ function pg_privacy_erase_run(array $scope, $apply, $only = null)
             require_once(PG_FUNCTIONS_DIR . '/includes/fn/record_import_erase.php');
             require_once(PG_FUNCTIONS_DIR . '/includes/fn/list_import_run_erase.php');
             require_once(PG_FUNCTIONS_DIR . '/includes/fn/privacy_public_addresses.php');
-            require_once(PG_FUNCTIONS_DIR . '/includes/fn/privacy_imports.php');
+            require_once(PG_FUNCTIONS_DIR . '/includes/fn/privacy_waiting_imports.php');
 
             // Called with nothing to find too: an erasure ends the previews
             // that wait, whose new lines name no record.
@@ -3177,6 +3181,8 @@ function pg_privacy_erase_run(array $scope, $apply, $only = null)
  * @param bool  $apply        false for the dry run
  * @param int   $let_through  the id of the request that asks for this
  *                            erasure, 0 for none
+ * @param array|null $held    what the first reading held back of the imports
+ *                            (pg_privacy_imports_hold()); given by itself
  * @return array  status (empty | refused | self | choose | request |
  *                link | not_found | ok), found, left (records left out as
  *                they name nobody), tables (see pg_privacy_erase_run()),
@@ -3192,9 +3198,9 @@ function pg_privacy_erase_run(array $scope, $apply, $only = null)
  *                audit trail lines that keep a shared address), names_left
  *                (pg_privacy_names_left()), scope (what it was read with),
  *                gifts (pg_privacy_gifts(); with refused in it nothing was
- *                erased)
+ *                erased), ran (the erasure was written)
  */
-function pg_privacy_erase(array $input, array $operator, $apply = false, $let_through = 0)
+function pg_privacy_erase(array $input, array $operator, $apply = false, $let_through = 0, $held = null)
 {
     $found = pg_privacy_export_find($input);
     $result = array('status' => 'ok', 'found' => $found, 'tables' => array(), 'wtables' => array(), 'threads' => array(), 'bookings' => array(), 'coming' => array(), 'unsure_forms' => array());
@@ -3302,9 +3308,17 @@ function pg_privacy_erase(array $input, array $operator, $apply = false, $let_th
 
     if (!$result['tables']) {
         $result['status'] = 'not_found';
+    } elseif ($apply && ($held === null) && (($held = pg_privacy_imports_hold($scope)) !== null)) {
+        // Everything is read once more: a running import wrote until now.
+        $result = pg_privacy_erase($input, $operator, true, $let_through, $held);
+
+        if (empty($result['ran'])) {
+            pg_privacy_imports_let_go($held);
+        }
     } elseif ($apply) {
+        $result['ran'] = true;
         pg_privacy_gift_write($result['gifts']['chosen'], true, lang('Deleted customer'));
-        $result['tables'] = pg_privacy_erase_run($scope, true);
+        $result['tables'] = pg_privacy_erase_run($scope, true) + (array) ($held['tables'] ?? array());
         _pg_privacy_erase_apply_webhook_queue('', array(), $scope, '');
         _pg_privacy_erase_unproven_requests($scope);
 

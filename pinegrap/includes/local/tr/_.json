@@ -2938,6 +2938,7 @@
     "{var:1} rows link to it: those links are cleared, and a restore does not bring them back.": "{var:1} satır buna bağlı: bu bağlantılar temizlenir ve geri yükleme onları geri getirmez.",
     "{var:1} rows loaded": "{var:1} satır yüklendi",
     "{var:1} rows of their Record rows fields are deleted with them.": "Kayıt satırları alanlarındaki {var:1} satır da onlarla birlikte silinir.",
+    "{var:1} rows skipped: the data of the people in them was erased.": "{var:1} satır atlandı: bu satırlardaki kişilerin verileri silindi.",
     "{var:1} rows were imported and {var:2} rows were changed by their key.": "{var:1} satır içe aktarıldı, {var:2} satır anahtarıyla değiştirildi.",
     "{var:1} rows were imported.": "{var:1} satır içe aktarıldı.",
     "{var:1} rows were refused (the header is row 1):": "{var:1} satır reddedildi (başlık 1. satırdır):",

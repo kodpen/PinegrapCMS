@@ -214,6 +214,7 @@
     "1 return stays open": "1 iade açık kalır",
     "1 row": "1 satır",
     "1 row of their Record rows fields is deleted with them.": "Kayıt satırları alanlarındaki 1 satır da onlarla birlikte silinir.",
+    "1 row skipped: this person's data was erased.": "1 satır atlandı: bu kişinin verileri silindi.",
     "1 rule": "1 kural",
     "1 run failed at “{var:1}” on these days and is tried again.": "Bu günlerde “{var:1}” kutusunda 1 çalıştırma başarısız oldu; tekrar denenir.",
     "1 running subscription is still charged through {var:1}. Keep its keys until it has ended or moved.": "Süren 1 aboneliğin ödemesi hâlâ {var:1} üzerinden alınıyor. Abonelik bitene ya da taşınana kadar anahtarlarını silmeyiniz.",

@@ -195,6 +195,7 @@
     "1 result · in every folder": "1 resultado · en todas las carpetas",
     "1 row": "1 fila",
     "1 row of their Record rows fields is deleted with them.": "1 fila de sus campos de filas de registro se elimina con ellos.",
+    "1 row skipped: this person's data was erased.": "1 fila omitida: los datos de esta persona se borraron.",
     "1 rule": "1 regla",
     "1 run failed at “{var:1}” on these days and is tried again.": "1 ejecución falló en “{var:1}” en estos días y se reintenta.",
     "1 running subscription is still charged through {var:1}. Keep its keys until it has ended or moved.": "1 suscripción activa todavía se cobra a través de {var:1}. Conserve sus claves hasta que termine o se traslade.",

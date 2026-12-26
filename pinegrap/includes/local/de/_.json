@@ -2832,6 +2832,7 @@
     "{var:1} rows link to it: those links are cleared, and a restore does not bring them back.": "{var:1} Zeilen verlinken darauf: Diese Links werden geleert, und eine Wiederherstellung bringt sie nicht zurück.",
     "{var:1} rows loaded": "{var:1} Zeilen geladen",
     "{var:1} rows of their Record rows fields are deleted with them.": "{var:1} Zeilen ihrer Felder Datensatzzeilen werden mit ihnen gelöscht.",
+    "{var:1} rows skipped: the data of the people in them was erased.": "{var:1} Zeilen übersprungen: Die Daten der Personen darin wurden gelöscht.",
     "{var:1} rows were imported and {var:2} rows were changed by their key.": "{var:1} Zeilen wurden importiert und {var:2} Zeilen über ihren Schlüssel geändert.",
     "{var:1} rows were imported.": "{var:1} Zeilen wurden importiert.",
     "{var:1} rows were refused (the header is row 1):": "{var:1} Zeilen wurden abgelehnt (die Kopfzeile ist Zeile 1):",

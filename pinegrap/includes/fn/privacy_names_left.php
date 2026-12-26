@@ -52,6 +52,7 @@ define('PG_PRIVACY_IMPORT_WAIT_KEEP', 604800);
  * goes:  the column of the row's time and how long it is kept by itself; a
  *        third value is the earliest time to count from.
  * said:  what is said of that day instead of the common sentence.
+ * by:    what the software does with them and what is left to do by hand.
  * ref:   the id the link opens; none for a list that opens no record.
  * url:   its screen, the id at the end. area: who may open it.
  *
@@ -64,6 +65,12 @@ function pg_privacy_names_left_kinds(array $scope)
     $of = function ($column, $table) use ($account) {
         return ($account === '') ? '' : $column . ' IN (SELECT id FROM ' . $table . ' WHERE ' . $account . ')';
     };
+
+    // An import that goes on leaves the person's rows out
+    // (includes/fn/privacy_waiting_imports.php).
+    $left_out = ($scope['plain_emails'] ?? array())
+        ? lang('The import leaves out the rows that hold this person\'s e-mail address. A row of theirs without it is not recognised: look for one yourself when the import is done.')
+        : lang('This person has no e-mail address of their own, so the import cannot leave their rows out: look for them yourself when it is done.');
 
     return array(
         'bank_lines' => array('label' => lang('Bank statement lines'), 'table' => 'erp_bank_statement_lines', 'texts' => array('description'),
@@ -129,9 +136,9 @@ function pg_privacy_names_left_kinds(array $scope)
         // An upload in use holds every person of its file until it goes.
         'import_files_running' => array('label' => lang('Uploaded files of imports still running'), 'table' => 'imports', 'texts' => array(), 'all' => true,
             'tied' => _pg_privacy_export_in('id', $scope['import_running_ids'] ?? array()), 'goes' => array('started_at', PG_PRIVACY_IMPORT_FILE_KEEP, time()),
-            'said' => lang(array('string' => 'The file of an import is deleted 30 days after the import ends: on {var:1} if it ends today.', 'vars' => array(pg_privacy_names_left_day(time() + PG_PRIVACY_IMPORT_FILE_KEEP)))), 'ref' => 'id', 'url' => 'import.php?id=', 'area' => 'manager'),
+            'said' => lang(array('string' => 'The file of an import is deleted 30 days after the import ends: on {var:1} if it ends today.', 'vars' => array(pg_privacy_names_left_day(time() + PG_PRIVACY_IMPORT_FILE_KEEP)))), 'by' => $left_out, 'ref' => 'id', 'url' => 'import.php?id=', 'area' => 'manager'),
         'import_files_waiting' => array('label' => lang('Uploaded files of imports not started yet'), 'table' => 'imports', 'texts' => array(), 'all' => true,
-            'tied' => _pg_privacy_export_in('id', $scope['import_waiting_ids'] ?? array()), 'goes' => array('created_at', PG_PRIVACY_IMPORT_WAIT_KEEP), 'ref' => 'id', 'url' => 'import.php?id=', 'area' => 'manager'),
+            'tied' => _pg_privacy_export_in('id', $scope['import_waiting_ids'] ?? array()), 'goes' => array('created_at', PG_PRIVACY_IMPORT_WAIT_KEEP), 'by' => $left_out, 'ref' => 'id', 'url' => 'import.php?id=', 'area' => 'manager'),
         'audit_lines' => array('label' => lang('Audit trail'), 'table' => 'audit_log', 'texts' => array('label', 'before_json', 'after_json'),
             'tied' => '', 'skip' => array_merge($scope['audit_ids'], $scope['product_audit_ids']), 'url' => 'view_audit_log.php', 'area' => 'manager'),
         'erp_audit_lines' => array('label' => lang('ERP audit trail'), 'table' => 'erp_audit_log', 'texts' => array('label', 'description', 'detail'),
@@ -395,6 +402,10 @@ function pg_privacy_names_left_html(array $left, array $scope, $role, array $not
             if (count($found['ids']) > PG_PRIVACY_NAMES_LEFT_LINKS) {
                 $links[] = h(lang(array('string' => 'and {var:1} more', 'vars' => array(pg_format_number(count($found['ids']) - PG_PRIVACY_NAMES_LEFT_LINKS, 0)))));
             }
+        }
+
+        if (isset($spec['by'])) {
+            $links[] = h($spec['by']);
         }
 
         if (isset($found['goes'])) {

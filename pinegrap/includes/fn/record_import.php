@@ -823,6 +823,9 @@ function pg_record_import_read_file($form, $path, $options, &$state, $add)
     fseek($handle, $start);
     $line = $first_line;
     $taken = array();
+    // What an erasure marked on the workbook while its sheet was not chosen.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/import_erased_marks.php');
+    $marks = pg_import_marks_of_workbook();
     $context = array('form' => $form, 'fields' => $fields, 'mapped' => $mapped, 'named_by' => $named_by, 'status_key' => $map['status_key'], 'empty' => !empty($options['empty_cells']), 'add_new' => $state['add_new']);
 
     do {
@@ -841,7 +844,11 @@ function pg_record_import_read_file($form, $path, $options, &$state, $add)
             $ids = $index[$key] ?? array();
             $reason = '';
 
-            if ($key === '=') {
+            if (pg_import_marked($marks, $row)) {
+                $reason = pg_import_erased_reason();
+                $shown = '';
+                $ids = array();
+            } elseif ($key === '=') {
                 $reason = lang('The line does not say which record it is: the value is empty.');
             } elseif ($seen[$key][1] > 0) {
                 $other = ($seen[$key][0] === $at) ? $seen[$key][1] : $seen[$key][0];
