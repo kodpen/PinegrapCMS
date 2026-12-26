@@ -117,6 +117,7 @@
 - cron-jobs-start-together.md: Many sites on one hosting account: their cron jobs start on the same second every five minutes and hit the account's CPU limit; what was read on one account (2026-12-21) and what follows
 - cron-page-render-request-url.md: Which cron jobs define REQUEST_URL before they draw a page as an e-mail, and why a job without it died on a custom form.
 - cron-start-wait.md: Cron jobs run from the command line wait 0-40 s fixed for the install before init.php, so sites on one hosting account do not start together; --now skips it
+- csv-rows-in-one-cell.md: A comma CSV export a spreadsheet with a semicolon list separator saved with each row in one cell: how pg_csv_open() takes the rows apart again, when it refuses the file, which importers read it
 - curl-run-callers.md: Which outgoing calls use pg_curl_run(), what moving each changed (VERIFYHOST, proxy, http refused, TLS settings), which stay raw and why.
 - curl-run-wrapper.md: pg_curl_run() for fixed vendor hosts: what it sets, its answer, the opt-in address rule and allow_http, where its callers are listed.
 - custom-form-upload-placement.md: Custom form file uploads (custom_form.php): an upload error code is refused at validation; every file is copied and given its files row before the forms row, and a failed copy sends the form back.
