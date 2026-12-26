@@ -482,6 +482,9 @@ function ws_ai_draft_reads_pages_scope($asker)
  */
 function ws_ai_draft_reads_change_lines($ops)
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/content_proposals.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/content_proposals_compare.php');
+
     $lines = array();
     $add = function ($what, $now, $proposed) use (&$lines) {
         $cut = function ($value) {
