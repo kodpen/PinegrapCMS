@@ -278,7 +278,7 @@ function ws_change_attribute_title($axis)
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_attributes.php');
     $id = (int) ($axis['attribute_id'] ?? 0);
     $name = trim((string) ($axis['attribute'] ?? ''));
-    $row = (($id > 0) || ($name !== ''))
+    $row = ((($id > 0) || ($name !== '')) && pg_schema_has('product_attributes'))
         ? db_item("SELECT name, label FROM product_attributes WHERE " . (($id > 0) ? "id = '" . $id . "'" : "name = '" . e($name) . "' ORDER BY id LIMIT 1"))
         : null;
     $title = is_array($row) ? rtrim(pg_product_attribute_title($row['label'], $row['name']), ': ') : $name;
