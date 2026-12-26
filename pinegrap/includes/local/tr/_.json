@@ -1009,7 +1009,6 @@
     "{var:1} answered after you opened this conversation ({var:2}): {var:3}": "{var:1}, siz bu konuşmayı açtıktan sonra yanıt verdi ({var:2}): {var:3}",
     "{var:1} answered in your note": "{var:1} notunuzda yanıt verdi",
     "{var:1} answered in {var:2} ms, slower than {var:3} ms": "{var:1} {var:2} ms'de yanıt verdi; {var:3} ms sınırından yavaş",
-    "{var:1} answered in {var:2} seconds with the model {var:3}.": "{var:1}, {var:3} modeliyle {var:2} saniyede yanıt verdi.",
     "{var:1} answered later in another way": "{var:1} kişi sonradan başka bir yoldan yanıt verdi",
     "{var:1} answered on {var:2}": "{var:1}, {var:2} görevinde cevap verdi",
     "{var:1} answered that it saved the card, but the card could not be read back to check it. Read the card again.": "{var:1} kartı kaydettiğini bildirdi, ancak kontrol için kart geri okunamadı. Kartı yeniden okuyun.",

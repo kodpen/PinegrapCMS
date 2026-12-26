@@ -189,6 +189,10 @@ function ws_model_test_refusal($agent, $run = null)
         return lang('The assistant was changed while its test ran. Run the test again.');
     }
 
+    if (trim((string) $agent['model']) === '') {
+        return lang(array('string' => '{var:1} has no model to answer with.', 'vars' => (string) $agent['name']));
+    }
+
     $missing = ws_model_agent_missing($agent);
 
     return ($missing !== '') ? $missing : ws_agent_token_refusal($agent);

@@ -1651,6 +1651,7 @@
     "Loading the sound...": "Ton wird geladen...",
     "Loading...": "Wird geladen...",
     "Loading…": "Wird geladen…",
+    "Loads a tool it was not given at first": "Lädt ein Werkzeug, das er anfangs nicht hatte",
     "Loads after every stylesheet and overrides the variables below.": "Wird nach jedem Stylesheet geladen und überschreibt die Variablen unten.",
     "Loads after every stylesheet of the design.": "Wird nach jedem Stylesheet des Designs geladen.",
     "Loads and weights": "Lasten und Gewichte",

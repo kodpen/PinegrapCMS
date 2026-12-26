@@ -3788,6 +3788,7 @@
     "Proposed · {var:1} words": "Önerilen · {var:1} kelime",
     "Proposed: {var:1} instead of {var:2}": "Önerilen: {var:2} yerine {var:1}",
     "Proposes": "Önerir",
+    "Proposes a change and leaves it to the person": "Değişikliği önerir ve kararı kişiye bırakır",
     "Proposes a reply to new comments; it is published once approved.": "Yeni yoruma cevap önerir, onayla yayınlanır.",
     "Proposes redirects from the list of addresses not found.": "Bulunamayan adresler listesinden yönlendirme önerir.",
     "Protected": "Korumalı",

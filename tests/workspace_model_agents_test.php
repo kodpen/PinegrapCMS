@@ -806,20 +806,6 @@ function test_workspace_model_cancelled_requests_are_closed()
 	pg_assert_false(strpos(workspace_model_agents_test_source('ws_model_watchdog') . workspace_model_agents_test_source('ws_model_kick'), "SET status = 'cancelled'") !== false, 'no bare cancel left');
 }
 
-// The card's Try says what still keeps the assistant from answering
-// requests: before, it said the model answered while the assistant had no
-// application (its requests then waited a day unanswered), and a key that
-// could not be read came back as the provider refusing it.
-function test_workspace_model_try_names_what_is_missing()
-{
-	pg_assert_same('', ws_model_test_note(''), 'nothing missing');
-	pg_assert_same(' It does not answer requests yet: It is paused.', ws_model_test_note('It is paused.'), 'the missing sentence follows');
-
-	$try = workspace_model_agents_test_source('ws_model_agent_test');
-	pg_assert_contains('ws_model_test_note(ws_model_agent_missing($agent))', $try, 'the answer names what is missing');
-	pg_assert_true(strpos($try, 'ws_model_agent_key($agent) === \'\'') < strpos($try, 'ws_model_http('), 'no call without a key');
-}
-
 function test_workspace_model_run_as_puts_back_after_a_throw()
 {
 	ws_model_running(null);

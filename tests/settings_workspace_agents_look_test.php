@@ -109,11 +109,11 @@ function test_settings_workspace_agents_look_drawer_foot()
 {
 	$foot = ws_agents_settings_buttons(settings_workspace_agents_look_test_agent(array('kind' => 'model')), true, 'pg_settings_modal_form');
 
-	foreach (array('ws_agent_save', 'ws_agent_test', 'ws_agent_delete') as $name) {
+	foreach (array('ws_agent_save', 'ws_agent_delete') as $name) {
 		pg_assert_contains('name="' . $name . '" value="7" form="pg_settings_modal_form"', $foot, $name . ' keeps its name and value');
 	}
 
-	pg_assert_false(strpos(ws_agents_settings_buttons(settings_workspace_agents_look_test_agent(), true, 'f'), 'ws_agent_test') !== false, 'Try only for a model agent');
+	pg_assert_false(strpos($foot, 'ws_agent_test') !== false, 'the ability test has a card of its own');
 	pg_assert_false(strpos(ws_agents_settings_buttons(settings_workspace_agents_look_test_agent(array('kind' => 'claude')), true, 'f'), 'ws_agent_delete') !== false, 'Claude is not deleted here');
 	pg_assert_same('', ws_agents_settings_buttons(settings_workspace_agents_look_test_agent(), false, 'f'), 'nothing for a viewer who cannot change agents');
 

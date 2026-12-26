@@ -185,6 +185,7 @@ function ws_ai_finish_answer($row, $state, $text, $steps, $content = '', $id = '
 	return 'done';
 }
 function ws_model_test_passed($assistant, $part = '') { return (int) db_value("SELECT COUNT(*) FROM ws_model_tests" . (($assistant !== '') ? " WHERE assistant = '" . e($assistant) . "'" : '')) > 0; }
+function ws_ai_test_site($row = array(), $set = null) { return false; }
 function ws_model_agent_row($id) { return db_item("SELECT * FROM ws_agents WHERE id = " . (int) $id); }
 function ws_model_agent_missing($agent) { return ($agent['status'] === 'active') ? '' : 'off'; }
 function ws_model_channel_verdict($channel, $reach) { return true; }

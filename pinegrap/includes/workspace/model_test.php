@@ -21,88 +21,92 @@ if (!defined('PG_FUNCTIONS_DIR')) {
     exit;
 }
 
-/**
- * The kept results: the config_text row ws_model_tests, one JSON object for
- * all assistants. Written only by a run that finished (ws_model_test_keep()).
- *
- * @param string $text the row's value, null to read it
- * @return array[] ws_agents.id => provider, model, base, version, at, by, ok,
- *                 pictures, passed (job keys), failed (job key => what came)
- */
-function ws_model_test_results($text = null)
-{
-    $rows = json_decode(($text === null) ? pg_config_text('ws_model_tests') : (string) $text, true);
+// Loaded where it is asked (ws_talk_model_rows()); a test that answers for
+// the model assistants itself defines ws_model_test_passed() first.
+if (!function_exists('ws_model_test_passed')) {
+    /**
+     * The kept results: the config_text row ws_model_tests, one JSON object for
+     * all assistants. Written only by a run that finished (ws_model_test_keep()).
+     *
+     * @param string $text the row's value, null to read it
+     * @return array[] ws_agents.id => provider, model, base, version, at, by, ok,
+     *                 pictures, passed (job keys), failed (job key => what came)
+     */
+    function ws_model_test_results($text = null)
+    {
+        $rows = json_decode(($text === null) ? pg_config_text('ws_model_tests') : (string) $text, true);
 
-    return is_array($rows) ? array_filter($rows, 'is_array') : array();
-}
+        return is_array($rows) ? array_filter($rows, 'is_array') : array();
+    }
 
-/**
- * Does a kept result hold for the assistant as it is set now? A changed
- * provider, model or address asks for the test again; an older version of
- * the test does not. Pure.
- *
- * @param array|null $result one of ws_model_test_results()
- * @param array|null $agent  provider, model, door_url as they are now
- * @return bool
- */
-function ws_model_test_holds($result, $agent)
-{
-    return is_array($result) && is_array($agent) && (($result['ok'] ?? 0) === 1)
-        && ((string) ($result['provider'] ?? '') === (string) $agent['provider'])
-        && ((string) ($result['model'] ?? '') === (string) $agent['model'])
-        && ((string) ($result['base'] ?? '') === (string) $agent['door_url']);
-}
+    /**
+     * Does a kept result hold for the assistant as it is set now? A changed
+     * provider, model or address asks for the test again; an older version of
+     * the test does not. Pure.
+     *
+     * @param array|null $result one of ws_model_test_results()
+     * @param array|null $agent  provider, model, door_url as they are now
+     * @return bool
+     */
+    function ws_model_test_holds($result, $agent)
+    {
+        return is_array($result) && is_array($agent) && (($result['ok'] ?? 0) === 1)
+            && ((string) ($result['provider'] ?? '') === (string) $agent['provider'])
+            && ((string) ($result['model'] ?? '') === (string) $agent['model'])
+            && ((string) ($result['base'] ?? '') === (string) $agent['door_url']);
+    }
 
-/**
- * Does the test of a model assistant hold now?
- *
- * With an empty $assistant: has any model assistant passed? Asked first,
- * so a site where none did reads no list of them. The answer is read
- * anew once a running request asks its rights again (ws_person_asks,
- * ws_person_ask_again()), and the read never runs the test.
- *
- * @param string $assistant "model:<id>"; '' for any of them
- * @param string $part      '' the talk as a whole; 'pictures' whether it
- *                          is shown pictures and the screen
- * @return bool
- */
-function ws_model_test_passed($assistant, $part = '')
-{
-    static $passed = null;
-    static $held = null;
-    static $read_at = 0;
+    /**
+     * Does the test of a model assistant hold now?
+     *
+     * With an empty $assistant: has any model assistant passed? Asked first,
+     * so a site where none did reads no list of them. The answer is read
+     * anew once a running request asks its rights again (ws_person_asks,
+     * ws_person_ask_again()), and the read never runs the test.
+     *
+     * @param string $assistant "model:<id>"; '' for any of them
+     * @param string $part      '' the talk as a whole; 'pictures' whether it
+     *                          is shown pictures and the screen
+     * @return bool
+     */
+    function ws_model_test_passed($assistant, $part = '')
+    {
+        static $passed = null;
+        static $held = null;
+        static $read_at = 0;
 
-    $asks = (int) ($GLOBALS['ws_person_asks'] ?? 0);
+        $asks = (int) ($GLOBALS['ws_person_asks'] ?? 0);
 
-    if (($passed === null) || ($read_at !== $asks)) {
-        if ($passed !== null) {
-            $kept = &pg_config_texts_kept();
-            unset($kept['ws_model_tests']);
+        if (($passed === null) || ($read_at !== $asks)) {
+            if ($passed !== null) {
+                $kept = &pg_config_texts_kept();
+                unset($kept['ws_model_tests']);
+            }
+
+            $passed = array_filter(ws_model_test_results(), function ($result) {
+                return ($result['ok'] ?? 0) === 1;
+            });
+            $held = null;
+            $read_at = $asks;
         }
 
-        $passed = array_filter(ws_model_test_results(), function ($result) {
-            return ($result['ok'] ?? 0) === 1;
-        });
-        $held = null;
-        $read_at = $asks;
-    }
+        if (empty($passed) || ((string) $assistant === '')) {
+            return !empty($passed);
+        }
 
-    if (empty($passed) || ((string) $assistant === '')) {
-        return !empty($passed);
-    }
+        // One query for all of them: the picker asks each in turn.
+        if ($held === null) {
+            $held = array();
 
-    // One query for all of them: the picker asks each in turn.
-    if ($held === null) {
-        $held = array();
-
-        foreach ((array) db_items("SELECT id, provider, model, door_url FROM ws_agents WHERE kind = 'model' AND id IN ('" . implode("', '", array_map('intval', array_keys($passed))) . "')") as $row) {
-            if (ws_model_test_holds($passed[(int) $row['id']] ?? null, $row)) {
-                $held['model:' . (int) $row['id']] = $passed[(int) $row['id']];
+            foreach ((array) db_items("SELECT id, provider, model, door_url FROM ws_agents WHERE kind = 'model' AND id IN ('" . implode("', '", array_map('intval', array_keys($passed))) . "')") as $row) {
+                if (ws_model_test_holds($passed[(int) $row['id']] ?? null, $row)) {
+                    $held['model:' . (int) $row['id']] = $passed[(int) $row['id']];
+                }
             }
         }
+
+        $result = $held[(string) $assistant] ?? null;
+
+        return ($result !== null) && (((string) $part !== 'pictures') || !empty($result['pictures']));
     }
-
-    $result = $held[(string) $assistant] ?? null;
-
-    return ($result !== null) && (((string) $part !== 'pictures') || !empty($result['pictures']));
 }

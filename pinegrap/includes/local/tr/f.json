@@ -846,6 +846,7 @@
     "Finding your channels…": "Kanallarınız bulunuyor…",
     "Finding your folders…": "Klasörleriniz bulunuyor…",
     "Findings": "Bulgular",
+    "Finds a record, reads it and answers from it": "Bir kaydı bulur, okur ve ondan yanıt verir",
     "Finds and updates issues, projects and comments in Linear.": "Linear'daki iş kayıtlarını, projeleri ve yorumları bulur, günceller.",
     "Finds in the text the value the prompt names; gives it as an answer and as a number, and found 1 or 0.": "İstemin adını verdiği değeri metinde bulur; onu yanıt ve sayı olarak, ayrıca bulundu 1 veya 0 olarak verir.",
     "Finds records ({var:1}), at most {var:2} in its list.": "Kayıtları bulur ({var:1}), listesinde en fazla {var:2} kayıt olur.",

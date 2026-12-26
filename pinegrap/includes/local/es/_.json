@@ -986,7 +986,6 @@
     "{var:1} answered HTTP {var:2}.": "{var:1} respondió HTTP {var:2}.",
     "{var:1} answered after you opened this conversation ({var:2}): {var:3}": "{var:1} respondió después de que usted abriera esta conversación ({var:2}): {var:3}",
     "{var:1} answered in {var:2} ms, slower than {var:3} ms": "{var:1} respondió en {var:2} ms, más lento que {var:3} ms",
-    "{var:1} answered in {var:2} seconds with the model {var:3}.": "{var:1} respondió en {var:2} segundos con el modelo {var:3}.",
     "{var:1} answered on {var:2}": "{var:1} respondió en {var:2}",
     "{var:1} answered that it saved the card, but the card could not be read back to check it. Read the card again.": "{var:1} respondió que guardó la ficha, pero no se pudo volver a leer para comprobarla. Vuelva a leer la ficha.",
     "{var:1} answered that it saved the card, but these fields read back unchanged: {var:2}. Check them in {var:1}.": "{var:1} respondió que guardó la ficha, pero estos campos volvieron sin cambios: {var:2}. Compruébelos en {var:1}.",
