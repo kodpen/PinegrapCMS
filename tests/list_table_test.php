@@ -121,7 +121,7 @@ function test_list_table_keyset_ascending_and_descending()
 	$keyset = pg_list_table_keyset_where($source, array('values' => array('150', 'Bag'), 'id' => '42'));
 
 	pg_assert_same(
-		'((item.price > ?) OR (item.price = ? AND (item.name < ? OR item.name IS NULL)) OR (item.price = ? AND item.name = ? AND item.id < ?))',
+		'((item.price > ?) OR (item.price = ? AND (item.name < ? OR item.name <=> NULL)) OR (item.price = ? AND item.name = ? AND item.id < ?))',
 		$keyset['sql']);
 	pg_assert_same(array('150', '150', 'Bag', '150', 'Bag', '42'), $keyset['params']);
 }
@@ -132,14 +132,14 @@ function test_list_table_keyset_null_values()
 	$source = pg_test_list_table_source(array(array('sort' => 'price', 'order' => 'asc')));
 	$keyset = pg_list_table_keyset_where($source, array('values' => array(null), 'id' => '7'));
 
-	pg_assert_same('((item.price IS NOT NULL) OR (item.price IS NULL AND item.id < ?))', $keyset['sql']);
+	pg_assert_same('((item.price IS NOT NULL) OR (item.price <=> NULL AND item.id < ?))', $keyset['sql']);
 	pg_assert_same(array('7'), $keyset['params']);
 
 	// Descending: NULL is the highest value, nothing is after it but the id.
 	$source = pg_test_list_table_source(array(array('sort' => 'price', 'order' => 'desc')));
 	$keyset = pg_list_table_keyset_where($source, array('values' => array(null), 'id' => '7'));
 
-	pg_assert_same('((item.price IS NULL AND item.id < ?))', $keyset['sql']);
+	pg_assert_same('((item.price <=> NULL AND item.id < ?))', $keyset['sql']);
 	pg_assert_same(array('7'), $keyset['params']);
 }
 

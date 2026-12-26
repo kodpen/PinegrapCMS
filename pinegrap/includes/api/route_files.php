@@ -129,6 +129,7 @@ function api_route_files() {
 		'storefront.customer.me'             => 'storefront_account',
 		'storefront.customer.order'          => 'storefront_account',
 		'storefront.customer.orders'         => 'storefront_account',
+		'storefront.customer.proofs.'        => 'storefront_proofs',
 		'storefront.customer.returns.'       => 'storefront_addresses_returns',
 		'storefront.customer.update'         => 'storefront_account',
 		'subscriptions.'                     => 'subscriptions',

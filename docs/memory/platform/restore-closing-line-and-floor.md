@@ -20,11 +20,12 @@ module: backup_restore, backup
 - A table may join the list only when no migration creates it (a test checks), or an old backup would be refused.
 
 ## When is a restore called complete?
-- After the swap `pg_restore_count_error()` counts the tables in the database against the ones loaded, with the empty ones made for an accepted loss, and against the announced number. Short of it the run stops with an error and stays unfinished.
+- After the swap `pg_restore_count_error()` counts the tables in the database against the ones loaded, with the empty ones made for an accepted loss, and against the announced number. Short of it the run stops with an error, and the site stays closed.
 
 ## What if the server stops after the swap, before the files are copied?
 - Symptom: the site ran on the backup's database with its old files and no screen said so.
-- `pg_restore_unfinished()` names phase `swapped` too: Backup Manager and the installation screen say the database is in place and the files may be missing. Choosing the same backup finishes it; "Discard" only forgets it.
+- The site answers 503 until tables and files are both in and counted, and the installation screen goes on from there; when it may be discarded: `restore-files-placement.md`.
+- `pg_restore_unfinished()` names phase `swapped` too, also when only the last steps (settings, `config.php`) are left: then the site is open, and "Discard" only forgets the record.
 - A `swapped` record of an earlier version (no `dump_announced` in it) is not offered: that site has been in use since, and finishing would put the backup's files over its own.
 
 Related: docs/memory/platform/restore-cut-off-backup.md
