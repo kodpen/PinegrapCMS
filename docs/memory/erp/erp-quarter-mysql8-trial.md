@@ -1,9 +1,36 @@
 ---
 name: erp-quarter-mysql8-trial
-description: Trial of the ERP on MySQL 8.0 before the release (2026-12-26): one shop's quarter, every report added up against SQL; what stood, what was mended, what was not tried
+description: Trial of the ERP on MySQL 8.0 before the release (2026-12-26): one shop's quarter, every report added up against SQL; what stood, the one fault found, what was not tried
 ---
 
-## What was walked?
-- One shop's quarter on a sandbox with MySQL 8.0.46 and PHP 8.6, base currency the lira, one customer in euros and one in yen, in Turkish and English.
+## What was walked, and on what?
+- MySQL 8.0.46 and MariaDB 10.11.14 beside each other, PHP 8.6, the development code of 2026-12-26 (2026.11.0), base currency the lira, one customer in euros and one in yen, Turkish and English. The same steps on both.
+- One quarter by the screens and the API: accounts with opening balances, purchases and a purchase return, orders, quote, delivery note, invoices, a sales return, receipts and payments, a cheque passed on, transfers between tills of two currencies, a bank statement, expenses, a stock count, two stock places.
+- Each result was read on the screen, in the rows and in what leaves the site (PDF, Excel, CSV, the accountant's pack, the API's answer, the mail as a file).
 
-Related: docs/memory/erp/importer-quarter-hunt.md, docs/memory/erp/erp-long-lists-hunt.md
+## What stood?
+- Every sum equals plain SQL to the cent, in each currency, and both servers answer the same: VAT by month and rate, profit and loss, profitability, aging, cash flow, tills, account statements, reconciliation letters, stock value, ERP home.
+- No statement of the software failed on MySQL where the record was read (`performance_schema.events_statements_summary_by_digest`, `sum_errors`): after the buying and selling, and over the lists, reports, rights and jobs. The bank statement, the stock count and the exports ran between two readings: only their results were checked. The server logs hold no warning. The only warnings are the old `VALUES()` in `ON DUPLICATE KEY UPDATE`, which MySQL 8.0 still takes.
+- MySQL's strict mode and its group rule do not reach the software: each connection sets its own `sql_mode`. A query typed in the `mysql` client does meet them (`0000-00-00` is refused there).
+- The jobs, switched on: overdue reminders (the shop's list and the customer's mail, through the mail queue), low stock, the accountant's month, repeats, stock plan, order profit.
+
+## What about rights?
+- 73 ERP addresses were opened as an ERP user without the money right, a read-only one, one with the money right, a user without the ERP and nobody: tills, receipts, cheques, bank statements and cash flow open for the money right alone, and the pack and the exports leave those sheets out. Forged posts of a receipt, transfer and till were refused; an expense sent as paid without the money right is stored unpaid.
+- API: a key without the ERP scope gets 403 on all 95 ERP routes; a key with `erp:read` alone gets it on every `erp_cash` and every write route.
+
+## How fast is it with a few thousand rows?
+- 1,500 accounts, 5,000 invoices (10,000 lines), 4,000 receipts, 1,500 expenses, 5,000 stock movements: none of 43 screens passes 0.6 s on either server. MySQL is 0.01 to 0.04 s slower. The slowest, MySQL / MariaDB: a till's whole book 0.59 / 0.56 s, the VAT report of the quarter 0.44 / 0.41 s, Delivery Notes 0.32 / 0.30 s. What grows and why: `erp-screens-speed-census.md`.
+
+## How do the screens stand on a phone?
+- 14 screens at 390 px, light and dark, Turkish and English: none scrolls sideways, no text under 4.5:1 but the day in the calendar icon, no script error, no word left untranslated.
+
+## What was found?
+- #21486: the Allocate boxes of a receipt write the proposed amount with a dot on a site with a decimal comma; looks only, saved rightly. Nothing was mended here.
+
+## What was not tried?
+- MySQL 8.4, an update from an older version on MySQL, PHP 7.1 with MySQL. (A new installation on 8.0 went through.)
+- Real e-document, bank, exchange rate and mail accounts.
+- Wages (no such part yet) and made products (#20547).
+- Returns, struck prices, fees and renewals of a shop: a trial of their own (#21430).
+
+Related: `importer-quarter-hunt.md`, `erp-long-lists-hunt.md`
