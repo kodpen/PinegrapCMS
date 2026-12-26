@@ -257,7 +257,7 @@ function pg_shipment_lookup_throttled()
     }
 
     if (function_exists('waf_log_event') && isset(db::$con) && db::$con) {
-        waf_log_event('rate', 'rate-shipment-lookup', 'rate', 5, 'track_shipment.php', PG_SHIPMENT_LOOKUP_LIMIT . '/60min');
+        waf_log_event('rate', 'rate-shipment-lookup', 'rate', 5, basename((string) ($_SERVER['SCRIPT_NAME'] ?? 'track_shipment.php')), PG_SHIPMENT_LOOKUP_LIMIT . '/60min');
     }
 
     if (function_exists('waf_text_log')) {
@@ -331,7 +331,7 @@ function pg_shipment_lookup_email_locked($email)
     }
 
     if (function_exists('waf_log_event')) {
-        waf_log_event('rate', 'rate-shipment-lookup-email', 'rate', 5, 'track_shipment.php', PG_SHIPMENT_LOOKUP_EMAIL_LIMIT . '/24h');
+        waf_log_event('rate', 'rate-shipment-lookup-email', 'rate', 5, basename((string) ($_SERVER['SCRIPT_NAME'] ?? 'track_shipment.php')), PG_SHIPMENT_LOOKUP_EMAIL_LIMIT . '/24h');
     }
 
     if (function_exists('waf_text_log') && function_exists('waf_client_ip')) {
@@ -360,17 +360,16 @@ function pg_shipment_lookup_email_failed($email)
 }
 
 /**
- * The parcels of the order the number and address name, or null when they
- * name none (the same for a wrong number and a wrong address).
+ * The placed order a number and an address name.
  *
- * @param  string     $number pg_shipment_lookup_order_number()
- * @param  string     $email  pg_shipment_lookup_email()
- * @return array|null
+ * @param  string $number pg_shipment_lookup_order_number()
+ * @param  string $email  pg_shipment_lookup_email()
+ * @return int    0 for none, the same for a wrong number and a wrong address
  */
-function pg_shipment_lookup($number, $email)
+function pg_shipment_lookup_order_id($number, $email)
 {
     if (($number === '') || ($email === '')) {
-        return null;
+        return 0;
     }
 
     $orders = db_items(
@@ -378,13 +377,18 @@ function pg_shipment_lookup($number, $email)
          WHERE order_number = '" . e($number) . "' AND status != 'incomplete'
          ORDER BY id DESC LIMIT 20");
 
-    $order_id = pg_shipment_lookup_pick_order($orders, $email);
+    return pg_shipment_lookup_pick_order($orders, $email);
+}
 
-    if ($order_id <= 0) {
-        return null;
-    }
-
-    $methods = pg_shipment_methods(array_column(db_items("SELECT id FROM ship_tos WHERE order_id = '" . $order_id . "' ORDER BY id ASC"), 'id'));
+/**
+ * The parcels of an order the visitor has proved.
+ *
+ * @param  int   $order_id
+ * @return array pg_shipment_lookup_parcels()
+ */
+function pg_shipment_lookup($order_id)
+{
+    $methods = pg_shipment_methods(array_column(db_items("SELECT id FROM ship_tos WHERE order_id = '" . (int) $order_id . "' ORDER BY id ASC"), 'id'));
     $rows = array();
 
     foreach (array_keys($methods) as $ship_to_id) {

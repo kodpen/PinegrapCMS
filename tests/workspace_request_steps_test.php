@@ -717,6 +717,10 @@ function ws_step_row_kinds() { return array(); }
 function ws_step_url_refusal() { return ''; }
 function ws_scheduled_action_text() { return 'Writes there.'; }
 function ws_flow_hours_try($answer) { return $answer; }
+function ws_step_person_check($check, $owner, $graph, $node, $by_agent, $channel_id) { return $check; }
+function ws_flow_run_by_agent($context) { return false; }
+function ws_flow_run_context($run) { return array(); }
+function ws_flow_run_channel_id($run) { return 0; }
 $flow = function ($home) { return array('id' => 40, 'owner_id' => 4, 'channel_id' => $home, 'draft_rev' => 1, 'access' => 'edit', 'graph' => array('nodes' => array(array('id' => 'm', 'kind' => 'message', 'config' => array())))); };
 $_SESSION = array('sessionuserid' => 4, 'software' => array('ws_audit' => array(13 => 1)));
 $ask = function () use ($flow) {
@@ -1012,7 +1016,7 @@ function test_workspace_request_steps_caches_follow_the_round()
 		'ws_wtable_link_table_read' => 'ws_person_key(', 'ws_change_person' => 'ws_person_key(', 'ws_note_lock_has' => 'ws_person_asks', 'ws_thread_row_key' => 'ws_person_asks', 'ws_thread' => 'ws_thread_row_key(', 'ws_threads_hold' => 'ws_thread_row_key(', 'ws_threads_read' => 'ws_person_key(',
 		'ws_talk_assistant_on' => 'ws_person_asks', 'ws_channel_has_staff' => 'ws_person_asks', 'ws_flow_share_cache' => 'ws_person_asks', 'ws_flow_share_owner_kind' => 'ws_person_asks', 'ws_wtable_home_channel' => 'ws_person_asks',
 		'ws_wtable_owner_present' => 'ws_person_asks', 'pg_folder_access_tree' => 'ws_person_asks', 'get_access_control_type' => 'ws_person_asks',
-		'ws_talk_model_rows' => 'ws_person_asks',
+		'ws_talk_model_rows' => 'ws_person_asks', 'pg_contact_group_rights_kept' => 'ws_person_asks',
 	) as $function => $key) {
 		pg_assert_contains($key, pg_test_function_source($function), $function);
 	}

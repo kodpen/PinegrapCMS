@@ -7,7 +7,7 @@ Letters belong to the table in [[speed-census-panel-content]]. A cut not marked 
 
 ## Which cuts serve several screens?
 - B, folder rights: `pg_folder_edit_access()` (`includes/authentication.php`) walks to the root with one or two queries a folder, asked again for each form, page or comment. Submitted Forms: 883 of 1,089, the whole folder tree four times. Cut: the user's `aclfolder` rows and the folder parents read once a request. It takes any user id: key by user, drop after a write.
-- C, `validate_contact_group_access()`, `validate_calendar_access()`, `validate_calendar_event_access()` (`auth.php`): one query a group or calendar, up to four times each. Cut: the user's ids read once.
+- C, `validate_calendar_access()`, `validate_calendar_event_access()` (`auth.php`): one query a calendar, up to four times each. Cut: the user's ids read once. The same of `validate_contact_group_access()`: done, `core/contact-group-rights-read-once.md`.
 
 ## Which are one screen's?
 - A, Calendars: `get_calendar_event()` (`calendar.php`) runs three queries a date: the event, its places left, its locations. 60 daily events on 34 days are 3 x 2,040 (6,159 in all, a User 6,349; an earlier reading gave 6,397). The event and locations are 60 distinct questions.

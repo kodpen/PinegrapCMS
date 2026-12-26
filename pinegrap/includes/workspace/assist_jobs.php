@@ -164,6 +164,9 @@ function ws_assist_gate($job, $record_type, $action, $record_id, $fields = array
             || ws_change_form_waits($type, $action, array_map('strval', (array) $fields))),
     );
 
+    // So does every field asked every time (agent_tiers.php).
+    $facts['person'] = $facts['person'] || ($change && ws_change_asks_always($type, $action, (array) $fields, $types));
+
     // An app agent's job: no more than the lower of its tier and this.
     return function_exists('ws_assist_agents_cap') ? ws_assist_agents_cap($job, ws_assist_gate_answer($facts), (int) $facts['tier']) : ws_assist_gate_answer($facts);
 }
