@@ -29,6 +29,8 @@ function api_route_files() {
 		'auth.'                              => 'account',
 		'batch'                              => 'batch',
 		'bookings.'                          => 'bookings',
+		'bookings.resources.'                => 'booking_rooms',
+		'bookings.services.'                 => 'booking_rooms',
 		'calendars.'                         => 'calendars',
 		'calendars.event_tickets'            => 'event_tickets',
 		'campaigns.'                         => 'campaigns',

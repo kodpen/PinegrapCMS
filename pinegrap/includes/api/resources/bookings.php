@@ -29,12 +29,14 @@ if (!defined('PG_API_ENTRY') && !defined('PG_API_PANEL')) {
 
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/booking_agenda.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/booking_move.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/booking_resources.php');
 require_once(dirname(dirname(__FILE__)) . '/list_order.php');
 
 // A booking row as the API shows it. $services and $staff are
-// pg_booking_agenda_services() and pg_booking_agenda_staff(). The manage
-// token never leaves the site. Pure.
-function api_booking_present($row, $services, $staff) {
+// pg_booking_agenda_services() and pg_booking_agenda_staff(), $took the rooms
+// and devices of this booking (pg_booking_resource_uses()). The manage token
+// never leaves the site. Pure.
+function api_booking_present($row, $services, $staff, $took = array()) {
 
 	$service_id = (int)$row['service_id'];
 
@@ -73,6 +75,11 @@ function api_booking_present($row, $services, $staff) {
 		'paid_at'      => ($deposit['paid_at'] > 0) ? api_time($deposit['paid_at']) : null,
 		'deposit_state'    => pg_booking_deposit_state_name($deposit),
 		'deposit_refunded' => ($deposit['order_id'] > 0) ? (int)($deposit['back']['back'] ?? 0) : null,
+		'resources'    => array_map(function ($resource) {
+
+			return array('id' => (int)$resource['id'], 'name' => (string)$resource['name'], 'customer_sees' => ((int)$resource['customer_sees'] === 1));
+
+		}, array_values((array)$took)),
 		'created_at'   => api_time($row['created_at']),
 		'updated_at'   => api_time($row['updated_at']),
 	);
@@ -103,8 +110,21 @@ function api_booking_schema() {
 		'paid_at'      => 'datetime?',
 		'deposit_state'    => 'string?',
 		'deposit_refunded' => 'integer?',
+		'resources'    => 'BookingTaken[]',
 		'created_at'   => 'datetime?',
 		'updated_at'   => 'datetime?',
+	);
+
+}
+
+// A room or device a booking took. customer_sees false: its name is for the
+// staff alone.
+function api_booking_taken_schema() {
+
+	return array(
+		'id'            => 'integer',
+		'name'          => 'string',
+		'customer_sees' => 'boolean',
 	);
 
 }
@@ -253,7 +273,9 @@ function api_booking_answer($id, $scope, $status_code = 200) {
 	$row = api_booking_load_or_fail($id, $scope);
 	$row = pg_booking_deposit_rows(array($row))[0];
 
-	api_ok(api_booking_present($row, pg_booking_agenda_services(), pg_booking_agenda_staff()), $status_code);
+	$took = pg_booking_resource_uses(array((int)$row['id']));
+
+	api_ok(api_booking_present($row, pg_booking_agenda_services(), pg_booking_agenda_staff(), $took[(int)$row['id']] ?? array()), $status_code);
 
 }
 
@@ -320,6 +342,12 @@ function api_bookings_list_for($owner, $params) {
 
 	}
 
+	if (isset($params['resource_id'])) {
+
+		$where[] = pg_booking_row_took_sql($params['resource_id']);
+
+	}
+
 	if (isset($params['from'])) {
 
 		$where[] = "bookings.start_at >= '" . (int)$params['from'] . "'";
@@ -367,11 +395,13 @@ function api_bookings_list_for($owner, $params) {
 
 	$staff = pg_booking_agenda_staff();
 
+	$took = pg_booking_resource_uses(array_column($rows, 'id'));
+
 	$out = array();
 
 	foreach (pg_booking_deposit_rows($rows) as $row) {
 
-		$out[] = api_booking_present($row, $services, $staff);
+		$out[] = api_booking_present($row, $services, $staff, $took[(int)$row['id']] ?? array());
 
 	}
 

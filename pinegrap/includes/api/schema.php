@@ -8015,11 +8015,12 @@ function api_schema() {
 			'returns' => array('list' => 'Booking'),
 			'summary' => 'Appointment bookings',
 			'description' => 'The bookings of the staff agenda by start time, earliest first, cursor paged. status: held (a visitor\'s slot kept ten minutes while the form is filled, until hold_until), requested, confirmed, cancelled, no_show or done; without status every one but held is listed. Times are ISO-8601 UTC. source: site, panel or api. A booking of a service with a deposit gives order_id, order_number and paid_at of its deposit order. An owner with the user role reaches only their own staff member\'s bookings.',
-			'details' => 'The site\'s zone is site.timezone of GET /meta. source site is the booking widget, panel the agenda. order_id, order_number and paid_at are null without a deposit; paid_at is set once the deposit order is paid and stays when the money goes back. deposit_state says what became of it, by the order\'s own records: unpaid, paid, refund_due (paid after its time was given away), refunded, partly_refunded or order_cancelled (cancelled, and what was paid is still owed), null without a deposit; deposit_refunded is what went back so far, in minor units of the order\'s currency. The booking of GET /orders/{id} carries deposit_state too. 503 service_unavailable until the database update that adds bookings has run.',
+			'details' => 'The site\'s zone is site.timezone of GET /meta. source site is the booking widget, panel the agenda. order_id, order_number and paid_at are null without a deposit; paid_at is set once the deposit order is paid and stays when the money goes back. deposit_state says what became of it, by the order\'s own records: unpaid, paid, refund_due (paid after its time was given away), refunded, partly_refunded or order_cancelled (cancelled, and what was paid is still owed), null without a deposit; deposit_refunded is what went back so far, in minor units of the order\'s currency. The booking of GET /orders/{id} carries deposit_state too. resources names the rooms and devices the booking took, an empty list when it took none; a cancelled booking keeps them as a record while they are free again. Where customer_sees is false the name is for the staff: do not tell it to the customer. 503 service_unavailable until the database update that adds bookings has run.',
 			'params'  => array(
 				array('name' => 'status',     'in' => 'query', 'type' => 'string', 'max_length' => 100, 'description' => 'One status or a comma list of them.'),
 				array('name' => 'staff_id',   'in' => 'query', 'type' => 'int', 'min' => 1),
 				array('name' => 'service_id', 'in' => 'query', 'type' => 'int', 'min' => 1),
+				array('name' => 'resource_id', 'in' => 'query', 'type' => 'int', 'min' => 1, 'description' => 'Only bookings that took this room or device.'),
 				array('name' => 'from',       'in' => 'query', 'type' => 'datetime', 'description' => 'Only bookings that start at or after this moment.'),
 				array('name' => 'to',         'in' => 'query', 'type' => 'datetime', 'description' => 'Only bookings that start at or before this moment; a bare day counts whole.'),
 				array('name' => 'limit',      'in' => 'query', 'type' => 'int', 'min' => 1, 'max' => 250, 'default' => 50),
@@ -8043,6 +8044,68 @@ function api_schema() {
 				array('name' => 'staff',   'in' => 'query', 'type' => 'int', 'min' => 1, 'description' => 'The staff member\'s id; every one by default.'),
 				array('name' => 'day',     'in' => 'query', 'type' => 'string', 'max_length' => 10, 'required' => true, 'description' => 'YYYY-MM-DD in the site\'s zone.'),
 				array('name' => 'booking', 'in' => 'query', 'type' => 'int', 'min' => 1, 'description' => 'A booking\'s id: the times it may move to.')
+			)
+		),
+
+		array(
+			'id'      => 'bookings.resources.list',
+			'method'  => 'GET',
+			'path'    => '/bookings/resources',
+			'scope'   => 'bookings:read',
+			'handler' => 'api_booking_rooms_list',
+			'returns' => array('list' => 'BookingResource'),
+			'summary' => 'Rooms and devices of bookings',
+			'description' => 'The rooms and devices a booked service may need, switched off ones included, in the order the site picks them: of each need a booking takes the first free one. days_out_of_use holds the days it cannot be booked; with hours, it is in use for those alone. An empty list: the site has none.',
+			'details' => 'The row Rooms and equipment of Site Settings, Bookings. customer_sees says whether messages to the customer name it. 503 service_unavailable until the database update that adds bookings has run.',
+			'params'  => array(
+				array('name' => 'limit',  'in' => 'query', 'type' => 'int', 'min' => 1, 'max' => 250, 'default' => 50),
+				array('name' => 'cursor', 'in' => 'query', 'type' => 'string', 'max_length' => 200)
+			)
+		),
+
+		array(
+			'id'      => 'bookings.resources.get',
+			'method'  => 'GET',
+			'path'    => '/bookings/resources/{id}',
+			'scope'   => 'bookings:read',
+			'handler' => 'api_booking_rooms_get',
+			'returns' => 'BookingResource',
+			'summary' => 'One room or device',
+			'description' => 'As in the list.',
+			'params'  => array(
+				array('name' => 'id', 'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true)
+			)
+		),
+
+		array(
+			'id'      => 'bookings.resources.day',
+			'method'  => 'GET',
+			'path'    => '/bookings/resources/{id}/day',
+			'scope'   => 'bookings:read',
+			'handler' => 'api_booking_rooms_day',
+			'returns' => 'BookingResourceDay',
+			'summary' => 'A day of a room or device',
+			'description' => 'When it is taken on a day of the site\'s zone (named in timezone): bookings lists what holds it, earliest first, out_of_use the hours it cannot be booked. Between two bookings the larger of the two buffers stays free. An owner with the user role reads of other staff members\' bookings only when they are. For the times a service can be booked, use GET /bookings/slots.',
+			'details' => 'A cancelled booking, a no-show and a hold that ran out hold nothing and are left out. One switched off (enabled false) is offered at no time, whatever its day says.',
+			'params'  => array(
+				array('name' => 'id',  'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true),
+				array('name' => 'day', 'in' => 'query', 'type' => 'string', 'max_length' => 10, 'required' => true, 'description' => 'YYYY-MM-DD in the site\'s zone.')
+			)
+		),
+
+		array(
+			'id'      => 'bookings.services.list',
+			'method'  => 'GET',
+			'path'    => '/bookings/services',
+			'scope'   => 'bookings:read',
+			'handler' => 'api_booking_services_list',
+			'returns' => array('list' => 'BookingService'),
+			'summary' => 'Bookable services and what they need',
+			'description' => 'The services of the staff agenda, switched off ones included, each with its needs of rooms and devices: every need takes one of its resource_ids for each booking. A service without needs has an empty list. can_be_met false: no resource of the need is switched on, so the service has no free time.',
+			'details' => 'The Needs of a service in Site Settings, Bookings. names holds the names of resource_ids in the site\'s order.',
+			'params'  => array(
+				array('name' => 'limit',  'in' => 'query', 'type' => 'int', 'min' => 1, 'max' => 250, 'default' => 50),
+				array('name' => 'cursor', 'in' => 'query', 'type' => 'string', 'max_length' => 200)
 			)
 		),
 

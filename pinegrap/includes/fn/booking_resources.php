@@ -71,6 +71,20 @@ function pg_booking_row_takes_sql()
 }
 
 /**
+ * The condition that a row of bookings took a resource, for a list of one
+ * room's bookings.
+ *
+ * @param int $resource_id
+ * @return string SQL
+ */
+function pg_booking_row_took_sql($resource_id)
+{
+    return pg_booking_resources_ready()
+        ? "EXISTS (SELECT 1 FROM booking_resource_uses WHERE booking_resource_uses.booking_id = bookings.id AND booking_resource_uses.resource_id = '" . (int) $resource_id . "')"
+        : '0';
+}
+
+/**
  * The statement that deletes bookings with what they took.
  *
  * @param string $where condition on bookings
@@ -354,8 +368,9 @@ function pg_booking_service_needs($service_ids)
  * @param int   $until   its unix end
  * @param array $service the service to be booked, with buffer_before, buffer_after
  * @param int   $except  a booking id to leave out (0: none)
- * @return array rows with resource_id, start_at, end_at, status, hold_until,
- *               buffer_before, buffer_after
+ * @return array rows with resource_id, booking_id, service_id, staff_id,
+ *               start_at, end_at, status, hold_until, buffer_before,
+ *               buffer_after
  */
 function pg_booking_resource_rows($resource_ids, $from, $until, $service, $except = 0)
 {
@@ -369,7 +384,7 @@ function pg_booking_resource_rows($resource_ids, $from, $until, $service, $excep
     $after = isset($service['buffer_after']) ? (int) $service['buffer_after'] * 60 : 0;
 
     return (array) db_items(
-        "SELECT booking_resource_uses.resource_id, bookings.start_at, bookings.end_at, bookings.status, bookings.hold_until,
+        "SELECT booking_resource_uses.resource_id, bookings.id AS booking_id, bookings.service_id, bookings.staff_id, bookings.start_at, bookings.end_at, bookings.status, bookings.hold_until,
             COALESCE(booking_services.buffer_before, 0) AS buffer_before,
             COALESCE(booking_services.buffer_after, 0) AS buffer_after
         FROM booking_resource_uses
