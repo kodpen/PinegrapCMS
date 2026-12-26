@@ -226,6 +226,32 @@ function ws_assist_card_stop_reason($log, $name = '')
 }
 
 /**
+ * Why something the job made was not saved, from its last refused save: the
+ * folder was opened to visitors or closed to the person the flow runs for.
+ * '' when none was refused. Pure but for lang().
+ *
+ * @param array $log ws_assist_log_lines()
+ * @return string
+ */
+function ws_assist_card_unsaved($log)
+{
+    $why = '';
+
+    foreach ((array) $log as $line) {
+        if (((string) ($line['kind'] ?? '') === 'refused') && ((string) ($line['values']['tool'] ?? '') === 'made_folder')) {
+            $why = (string) ($line['values']['why'] ?? 'right');
+        }
+    }
+
+    if ($why === '') {
+        return '';
+    }
+
+    return ($why === 'public') ? lang('What it made was not saved: any visitor may open the folder now.')
+        : lang('What it made was not saved: the person the flow runs for may not add files to the folder.');
+}
+
+/**
  * The tile of a row by its record kind: a page, a submitted form, a
  * question. Pure.
  *
@@ -430,6 +456,9 @@ function ws_assist_card_data($job, $items, $changes, $entries, $reader, $now)
         return $card;
     }
 
+    // A made file that could not be saved is told before anything else.
+    $unsaved = ws_assist_card_unsaved(ws_assist_log_lines((string) ($job['log'] ?? '')));
+
     if ($state === 'waiting') {
         $card['line'] = lang(array('string' => 'Looked at {var:1} record{suffix:1}: {var:2} waiting for a yes, {var:3} up to date.',
             'vars' => array((int) $counts['looked'] + $skipped, (int) $counts['pending'], $current + $skipped),
@@ -442,6 +471,8 @@ function ws_assist_card_data($job, $items, $changes, $entries, $reader, $now)
         if (in_array('stopped', array_column($log, 'kind'), true)) {
             $card['line'] = ws_assist_card_stop_reason($log, (string) ($reader['stopped_by'] ?? '')) . ' ' . $card['line'];
         }
+
+        $card['line'] = trim($unsaved . ' ' . $card['line']);
         $approve = 0;
         $dismiss = 0;
 
@@ -470,7 +501,8 @@ function ws_assist_card_data($job, $items, $changes, $entries, $reader, $now)
 
     if ($state === 'empty') {
         $summary = ($list || !ws_assist_records_open($reader, $items)) ? '' : ws_assist_two_sentences((string) ($job['summary'] ?? ''));
-        $card['line'] = ($summary !== '') ? $summary : lang('There was nothing to look at in this run.');
+        $card['line'] = ($summary !== '') ? $summary : (($unsaved !== '') ? '' : lang('There was nothing to look at in this run.'));
+        $card['line'] = trim($unsaved . ' ' . $card['line']);
         $card['foot']['run_url'] = (string) ($reader['run_url'] ?? '');
 
         return $card;
@@ -483,6 +515,8 @@ function ws_assist_card_data($job, $items, $changes, $entries, $reader, $now)
     } elseif (!$list && ws_assist_records_open($reader, $items)) {
         $card['line'] = ws_assist_two_sentences((string) ($job['summary'] ?? ''));
     }
+
+    $card['line'] = trim($unsaved . ' ' . $card['line']);
 
     // The foot line: what was looked at, the tokens, the time it took and
     // what waits for the next run; a zero is left out.

@@ -173,6 +173,9 @@ function test_workspace_assist_making_folder_closed_in_between()
 		pg_assert_contains('can no longer be saved', (string) ($answer['error'] ?? ''), json_encode($closed));
 		pg_assert_same(array(array(), array()), array($GLOBALS['wamt']['saved'], $GLOBALS['wamt']['config']['made']), 'nothing saved, its place given back');
 		pg_assert_same('refused', $GLOBALS['wamt']['log'][0][0]);
+		$public = isset($closed['access']);
+		pg_assert_same($public ? 'public' : 'right', $GLOBALS['wamt']['log'][0][1]['why'] ?? null, 'what the card says');
+		pg_assert_same($public, strpos((string) $answer['error'], 'any visitor may open') !== false);
 	}
 
 	// The person left while it was drawn; the channel closed to them.

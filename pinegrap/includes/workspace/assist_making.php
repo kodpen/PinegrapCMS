@@ -135,9 +135,12 @@ function ws_assist_made_place($job)
     }
 
     if ($refused) {
-        ws_assist_log((int) $job['id'], 'refused', array('tool' => 'made_folder', 'action' => 'create'));
+        // The card says which of the two it was (ws_assist_card_unsaved()).
+        $open = ($folder_id > 0) && function_exists('get_access_control_type') && in_array(get_access_control_type($folder_id), array('public', 'guest'), true);
+        ws_assist_log((int) $job['id'], 'refused', array('tool' => 'made_folder', 'action' => 'create', 'why' => $open ? 'public' : 'right'));
 
-        return array('error' => 'Files of this job can no longer be saved: the person the flow runs for may not add files to its folder. Nothing was saved; make nothing more and say so in your answer.');
+        return array('error' => 'Files of this job can no longer be saved: ' . ($open ? 'any visitor may open its folder now' : 'the person the flow runs for may not add files to its folder')
+            . '. Nothing was saved; make nothing more and say so in your answer.');
     }
 
     return array('actor' => $actor, 'channel' => $channel, 'folder' => $folder_id);

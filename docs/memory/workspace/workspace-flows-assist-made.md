@@ -11,7 +11,7 @@ description: What the assistant job of a flow box makes (photos, a picture, a ca
 ## Which settings, and where?
 - Area `makes` "Pictures and designs" on the Permissions tab: Off or Makes (stored `off` / `propose`). "Content editor" and "Full access" have Makes, "Reads only" Off; a box saved before keeps what its preset means.
 - "Save what it makes in" (`made_folder_id`, 0 = the report channel's folder) and "Made things a run" (`made_max` 5, 1 to 20) stand in the Report group of the tab "Limits and approval", under Report to. All live in the step's `config`.
-- A public folder and the Workspace's own folders are neither offered nor accepted: nothing made is public by itself.
+- A public folder and the Workspace's own folders are neither offered nor accepted: nothing made is public by itself. A folder opened to visitors after the box was saved is refused as the file is written: nothing is saved and the card says why (`ws_assist_card_unsaved()`), also where "No card when there is nothing to do" is on.
 
 ## Who is asked, in which order?
 - `ws_assist_gate()` for the area first, then the tokens (the day, the job's budget), `made_max`, and the person's upload right on the folder: before drawing and again as the file is written. A missing function refuses.
@@ -28,7 +28,7 @@ description: What the assistant job of a flow box makes (photos, a picture, a ca
 - A job that only made things ends `changed`, with the pill "Made".
 
 ## What is refused?
-- A picture or design this server cannot draw (`platform/image-server-draw.md`): nobody's browser stands behind a job. Fonts are Google families with a file on the server, Roboto among them; svg shapes need its SVG reader.
+- A picture or design this server cannot draw (`platform/image-server-draw.md`): nobody's browser stands behind a job. It is refused in words, not saved and not counted. Fonts are Google families with a file on the server, Roboto among them; svg shapes need its SVG reader.
 - An Unsplash photo (only a browser draws it), a 3D drawing, a file of Files unless the box's area Files is on, a table's rows while its area Workspace is Off, a design somebody moved to another folder.
 - A trial holds the makers and makes nothing; the second pair of eyes has none of them.
 

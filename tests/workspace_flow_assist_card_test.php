@@ -404,6 +404,27 @@ function test_workspace_flow_assist_card_stop_keeps_what_is_done()
 	pg_assert_contains('2 left for the next run', $card['foot']['stats']);
 }
 
+// A made file that was not saved: the card says why in every state it can end
+// in, and says nothing of another refusal.
+function test_workspace_flow_assist_card_says_why_a_file_was_not_saved()
+{
+	$log = function ($values) {
+		return ws_assist_log_line(array('t' => 1, 'kind' => 'refused', 'values' => $values, 'tokens' => 0, 'item' => 0));
+	};
+	$line = function ($job, $items = array()) {
+		return ws_assist_card_data(workspace_flow_assist_card_test_job($job + array('finished_at' => 1010)), workspace_flow_assist_card_test_items($items), array(), array(), workspace_flow_assist_card_test_reader(), 2000)['line'];
+	};
+	$public = $log(array('tool' => 'made_folder', 'action' => 'create', 'why' => 'public'));
+	$right = $log(array('tool' => 'made_folder', 'action' => 'create', 'why' => 'right'));
+
+	foreach (array(array('done', 'nothing', array()), array('done', 'nothing', array(array('nothing'))), array('done', 'partial', array(array('left'))), array('failed', 'failed', array()), array('waiting', '', array(array('nothing')))) as $end) {
+		$job = array('status' => $end[0], 'outcome' => $end[1]);
+		pg_assert_contains('any visitor may open the folder now.', $line($job + array('log' => $public), $end[2]), json_encode($end));
+		pg_assert_contains('may not add files to the folder.', $line($job + array('log' => $right), $end[2]), json_encode($end));
+		pg_assert_false(strpos($line($job + array('log' => $log(array('tool' => 'draw_picture', 'action' => 'create'))), $end[2]), 'was not saved'));
+	}
+}
+
 // The box's values: every declared one, the items a For each box walks, the
 // texts within the runner's limits, the card's message.
 function test_workspace_flow_assist_card_outputs()

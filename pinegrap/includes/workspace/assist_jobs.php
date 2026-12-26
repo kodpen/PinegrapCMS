@@ -2261,8 +2261,10 @@ function ws_assist_job_settle($job_id)
     ws_assist_log((int) $job['id'], 'ended', array('outcome' => $outcome));
 
     // "No card when there is nothing to do": the card of a job that ended
-    // on nothing is taken away; the run's record keeps what it looked at.
-    if (($outcome === 'nothing') && !empty(ws_assist_job_settings($job)['quiet_nothing'])) {
+    // on nothing is taken away; the run's record keeps what it looked at. A
+    // card that says why a made file was not saved stays.
+    if (($outcome === 'nothing') && !empty(ws_assist_job_settings($job)['quiet_nothing'])
+        && (ws_assist_card_unsaved(ws_assist_log_lines((string) db_value("SELECT log FROM ws_assist_jobs WHERE id = '" . (int) $job['id'] . "'"))) === '')) {
         ws_assist_card_remove($job);
     }
 

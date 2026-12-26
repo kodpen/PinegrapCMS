@@ -209,7 +209,9 @@ function ws_assist_record_sentence($line, $context)
             // A making tool names no record (assist_making.php).
             if (in_array((string) ($values['tool'] ?? ''), array('made_folder', 'find_photos', 'draw_picture', 'draw_canvas', 'read_canvas', 'edit_canvas'), true)) {
                 return array('text' => lang('Outside its permission'), 'detail' => array(
-                    ((string) $values['tool'] === 'made_folder') ? lang('wanted to save a file where the person the flow runs for may not') : lang('wanted to make a picture or a design'),
+                    ((string) $values['tool'] === 'made_folder')
+                        ? (((string) ($values['why'] ?? '') === 'public') ? lang('wanted to save a file in a folder any visitor may open') : lang('wanted to save a file where the person the flow runs for may not'))
+                        : lang('wanted to make a picture or a design'),
                     lang('not done'),
                 ));
             }
