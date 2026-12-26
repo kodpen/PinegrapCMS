@@ -25,6 +25,7 @@ if (!defined('PG_TEST_RUNNER')) {
 function workspace_task_bin_census_allowed()
 {
 	return array(
+		'includes/erp/hours_list.php::erp_hours_list_may_read'           => 'an invoice bills the hours of a binned task too, and only the people of its channel may read them',
 		'includes/fn/ws_task_bin.php::ws_task_binned'                    => 'reads the bin itself: restore and the purge',
 		'includes/fn/ws_task_bin.php::ws_task_bin_purge'                 => 'the sweep reads the binned tasks whose days are over',
 		'includes/fn/ws_task_bin.php::ws_task_bin_list'                  => 'the "Deleted tasks" view reads the bin itself',

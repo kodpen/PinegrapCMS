@@ -39,6 +39,9 @@ function h($text) { return htmlspecialchars((string) $text, ENT_QUOTES); }
 function pg_error_throws($set = null) { if ($set !== null) { $GLOBALS['throws'] = $set; } return $GLOBALS['throws']; }
 function pg_restore_discard() {}
 function pg_restore_state_error() { return 'the progress cannot be written'; }
+function pg_restore_disk_error($error) { return strpos($error, 'No space left') !== false; }
+function pg_restore_prefix_new() { return 'pgr_new_'; }
+function pg_restore_tables($prefix) { return array(); }
 function get_install_log_username() { return ''; }
 function db_values($sql) { return ($GLOBALS['log'] === 'none') ? array() : array('log'); }
 function log_activity($text, $user = '') {

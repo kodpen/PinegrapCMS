@@ -19,7 +19,8 @@
  * The channel's Summary tab adds up the time on the channel's tasks, per
  * person, this month and unbilled. Where the channel's customer is an ERP
  * current account, someone with the ERP's invoice right turns the unbilled
- * billable rows into a draft invoice - one line per task, the hours as the
+ * billable rows into a draft invoice - one line per task, or per task and
+ * person where their rates differ (task_time_rates.php), the hours as the
  * quantity - and the rows remember the draft (invoice_id), so the same hour
  * is not billed twice.
  *
@@ -1503,11 +1504,20 @@ function ws_task_time_invoice_tax($rate, $label)
  * never mixed up. Pure.
  *
  * @param int $task_id
- * @return string
+ * @param int $user_id whose hours alone the line bills, 0 for everybody's
+ * @return string 16 characters at most, what the column holds
  */
-function ws_task_time_line_key($task_id)
+function ws_task_time_line_key($task_id, $user_id = 0)
 {
-    return 'task' . (int) $task_id;
+    if ((int) $user_id <= 0) {
+        return 'task' . (int) $task_id;
+    }
+
+    $packed = function ($id) {
+        return str_pad(base_convert((string) (int) $id, 10, 36), 7, '0', STR_PAD_LEFT);
+    };
+
+    return 't' . $packed($task_id) . 'u' . $packed($user_id);
 }
 
 /**
@@ -1515,25 +1525,38 @@ function ws_task_time_line_key($task_id)
  * An invoice none of whose lines names a task says nothing: its draft was
  * made before lines did, or was written again over the API. A line given
  * back whole with a return bills nobody either, so its task counts as one
- * without a line. Pure.
+ * without a line. A line for one person bills that person's time alone. Pure.
  *
- * @param array $minutes  task id => its time on the invoice
+ * @param array $minutes  task id, or "task id:user id" => its time on the invoice
  * @param array $keys     source_line of the invoice's lines
  * @param array $returned source_line of those given back whole
- * @return array the tasks of $minutes without a line
+ * @return array those of $minutes without a line
  */
 function ws_task_time_lineless($minutes, $keys, $returned = array())
 {
-    $named = array_filter(array_map('erp_source_line_task', $keys));
+    $read = function ($sources) {
+        $named = array();
+
+        foreach ($sources as $source_line) {
+            if (($task_id = erp_source_line_task($source_line)) > 0) {
+                $named[] = $task_id . ':' . erp_source_line_person($source_line);
+            }
+        }
+
+        return $named;
+    };
+    $named = $read($keys);
 
     if (empty($named)) {
         return array();
     }
 
-    $billed = array_diff($named, array_filter(array_map('erp_source_line_task', $returned)));
+    $billed = array_diff($named, $read($returned));
 
-    return array_filter($minutes, function ($task_id) use ($billed) {
-        return !in_array((int) $task_id, $billed, true);
+    return array_filter($minutes, function ($whose) use ($billed) {
+        list($task_id, $user_id) = array_map('intval', explode(':', $whose . ':0'));
+
+        return !in_array($task_id . ':0', $billed, true) && !in_array($task_id . ':' . $user_id, $billed, true);
     }, ARRAY_FILTER_USE_KEY);
 }
 
@@ -1556,8 +1579,9 @@ function ws_task_time_line_returned($line)
  *
  * @param int   $channel_id
  * @param int[] $invoice_ids
- * @return array invoice id => task id => entries, minutes, returned (its
- *               line stands on the invoice and was given back)
+ * @return array invoice id => task id => entries, minutes, people (whose
+ *               time it is), returned (its line stands on the invoice and
+ *               was given back)
  */
 function ws_task_time_lineless_of($channel_id, $invoice_ids)
 {
@@ -1567,14 +1591,15 @@ function ws_task_time_lineless_of($channel_id, $invoice_ids)
         return array();
     }
 
+    $times = array();
     $tasks = array();
     $keys = array();
     $returned = array();
 
-    foreach ((array) db_items("SELECT tt.invoice_id, tt.task_id, COUNT(*) AS entries, SUM(tt.minutes) AS minutes FROM ws_task_time tt
+    foreach ((array) db_items("SELECT tt.invoice_id, tt.task_id, tt.user_id, COUNT(*) AS entries, SUM(tt.minutes) AS minutes FROM ws_task_time tt
         INNER JOIN ws_tasks t ON t.id = tt.task_id AND t.channel_id = '" . (int) $channel_id . "'
-        WHERE tt.invoice_id IN (" . $ids . ") GROUP BY tt.invoice_id, tt.task_id ORDER BY tt.task_id") as $row) {
-        $tasks[(int) $row['invoice_id']][(int) $row['task_id']] = array('entries' => (int) $row['entries'], 'minutes' => (int) $row['minutes']);
+        WHERE tt.invoice_id IN (" . $ids . ") GROUP BY tt.invoice_id, tt.task_id, tt.user_id ORDER BY tt.task_id, tt.user_id") as $row) {
+        $times[(int) $row['invoice_id']][(int) $row['task_id'] . ':' . (int) $row['user_id']] = array('entries' => (int) $row['entries'], 'minutes' => (int) $row['minutes']);
     }
 
     foreach ((array) db_items("SELECT invoice_id, source_line, quantity, returned_qty FROM erp_invoice_items WHERE invoice_id IN (" . $ids . ") AND source_line <> ''") as $row) {
@@ -1585,16 +1610,23 @@ function ws_task_time_lineless_of($channel_id, $invoice_ids)
         }
     }
 
-    foreach ($tasks as $invoice_id => $times) {
-        $given_back = array_map('erp_source_line_task', $returned[$invoice_id] ?? array());
-        $tasks[$invoice_id] = ws_task_time_lineless($times, $keys[$invoice_id] ?? array(), $returned[$invoice_id] ?? array());
+    foreach ($times as $invoice_id => $rows) {
+        $lines = $keys[$invoice_id] ?? array();
+        $given_back = $returned[$invoice_id] ?? array();
 
-        foreach ($tasks[$invoice_id] as $task_id => $time) {
-            $tasks[$invoice_id][$task_id]['returned'] = in_array((int) $task_id, $given_back, true);
+        foreach (ws_task_time_lineless($rows, $lines, $given_back) as $whose => $time) {
+            list($task_id, $user_id) = array_map('intval', explode(':', $whose));
+            $task = $tasks[$invoice_id][$task_id] ?? array('entries' => 0, 'minutes' => 0, 'people' => array(), 'returned' => false);
+
+            $task['entries'] += $time['entries'];
+            $task['minutes'] += $time['minutes'];
+            $task['people'][] = $user_id;
+            $task['returned'] = $task['returned'] || !empty(array_intersect(array(ws_task_time_line_key($task_id), ws_task_time_line_key($task_id, $user_id)), $given_back));
+            $tasks[$invoice_id][$task_id] = $task;
         }
     }
 
-    return array_filter($tasks);
+    return $tasks;
 }
 
 /**
@@ -1786,9 +1818,26 @@ function ws_task_time_account_texts($first, $last, $language)
 }
 
 /**
+ * A channel's unbilled billable time between two days, from the FROM clause on.
+ *
+ * @param int    $channel_id
+ * @param string $from Y-m-d
+ * @param string $to   Y-m-d
+ * @return string SQL; the time is tt
+ */
+function ws_task_time_unbilled_sql($channel_id, $from, $to)
+{
+    return "FROM ws_task_time tt
+        INNER JOIN ws_tasks t ON t.id = tt.task_id AND t.channel_id = '" . (int) $channel_id . "' AND " . ws_task_live_sql('t') . "
+        WHERE tt.minutes > 0 AND tt.billable = 1 AND tt.invoice_id = 0
+        AND tt.worked_on >= '" . e($from) . "' AND tt.worked_on <= '" . e($to) . "'";
+}
+
+/**
  * Turns the channel's unbilled billable time between two days into an ERP
- * invoice draft: one line per task (the days worked on it, the hours rounded
- * to four decimals, the hourly rate typed in), the VAT rate typed in. The rows
+ * invoice draft: one line per task, or per task and person where the rates
+ * typed in differ (ws_task_time_bill_lines()), with the days worked, the hours
+ * rounded to four decimals, the rate and the VAT rate typed in. The rows
  * are locked while it is written and take the draft's id in the same
  * transaction; a refused draft leaves them as they were. The channel gets a
  * locked decision line, the audit trail who made the draft.
@@ -1796,7 +1845,8 @@ function ws_task_time_account_texts($first, $last, $language)
  * @param array $viewer
  * @param array $user    validate_user()
  * @param array $channel
- * @param array $data    from, to (Y-m-d), rate (typed money), tax_rate
+ * @param array $data    from, to (Y-m-d), rate (typed money), rates (user id
+ *                       => typed money, that person's own), tax_rate
  * @return array ok, error, field, invoice_id, entries, minutes
  */
 function ws_task_time_invoice($viewer, $user, $channel, $data)
@@ -1812,6 +1862,8 @@ function ws_task_time_invoice($viewer, $user, $channel, $data)
     if (!function_exists('erp_invoice_draft_save')) {
         require_once(PG_FUNCTIONS_DIR . '/includes/erp/bootstrap.php');
     }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/task_time_rates.php');
 
     list(, $account_id) = ws_channel_customer_of($channel);
 
@@ -1829,14 +1881,10 @@ function ws_task_time_invoice($viewer, $user, $channel, $data)
         return $fail(lang('The first day cannot be after the last.'), 'from');
     }
 
-    $rate = erp_kurus((string) ($data['rate'] ?? ''));
+    $rates = ws_task_time_rates_read((string) ($data['rate'] ?? ''), $data['rates'] ?? array(), erp_base_currency());
 
-    if ($rate <= 0) {
-        return $fail(lang('Write the hourly rate.'), 'rate');
-    }
-
-    if (($refusal = erp_price_decimals_refusal(lang('Hourly rate'), $data['rate'] ?? '', erp_base_currency())) !== '') {
-        return $fail($refusal, 'rate');
+    if (!$rates['ok']) {
+        return $fail($rates['error'], $rates['field']);
     }
 
     $typed_tax_rate = $data['tax_rate'] ?? '0';
@@ -1853,10 +1901,7 @@ function ws_task_time_invoice($viewer, $user, $channel, $data)
 
     // Locked until the draft's id is on them: a second request for the same
     // rows waits here, then finds them taken.
-    $rows = (array) db_items("SELECT tt.id, tt.task_id, tt.minutes, tt.worked_on FROM ws_task_time tt
-        INNER JOIN ws_tasks t ON t.id = tt.task_id AND t.channel_id = '" . (int) $channel['id'] . "' AND " . ws_task_live_sql('t') . "
-        WHERE tt.minutes > 0 AND tt.billable = 1 AND tt.invoice_id = 0
-        AND tt.worked_on >= '" . e($from) . "' AND tt.worked_on <= '" . e($to) . "'
+    $rows = (array) db_items("SELECT tt.id, tt.task_id, tt.user_id, tt.minutes, tt.worked_on " . ws_task_time_unbilled_sql($channel['id'], $from, $to) . "
         ORDER BY tt.task_id, tt.id
         FOR UPDATE");
 
@@ -1866,33 +1911,28 @@ function ws_task_time_invoice($viewer, $user, $channel, $data)
         return $fail(lang('There is no unbilled billable time on the channel\'s tasks in those days.'), 'from');
     }
 
-    $per_task = array();
-    $days = array();
-    $entry_ids = array();
-    $minutes = 0;
+    if (ws_task_time_rates_missing($rows, $rates['rates']) > 0) {
+        erp_tx_rollback();
 
-    foreach ($rows as $row) {
-        $per_task[(int) $row['task_id']] = ($per_task[(int) $row['task_id']] ?? 0) + (int) $row['minutes'];
-        $days[(int) $row['task_id']][] = (string) $row['worked_on'];
-        $entry_ids[] = (int) $row['id'];
-        $minutes += (int) $row['minutes'];
+        return $fail(lang('Write the hourly rate.'), 'rate');
     }
 
+    $entry_ids = array_map('intval', array_column($rows, 'id'));
+    $minutes = array_sum(array_map('intval', array_column($rows, 'minutes')));
+    $days = array_column($rows, 'worked_on');
     $lines = array();
     $language = erp_account_language((int) $account_id);
 
-    foreach ($per_task as $task_id => $task_minutes) {
+    foreach (ws_task_time_bill_lines($rows, $rates['rates']) as $line) {
         $lines[] = array(
-            'description' => mb_substr(ws_task_time_account_texts(min($days[$task_id]), max($days[$task_id]), $language)['line'], 0, 255),
-            'quantity'    => ws_task_time_hours($task_minutes),
+            'description' => mb_substr(ws_task_time_account_texts($line['first'], $line['last'], $language)['line'], 0, 255),
+            'quantity'    => ws_task_time_hours($line['minutes']),
             'unit_code'   => 'HUR',
-            'unit_price'  => $rate,
+            'unit_price'  => $line['rate'],
             'tax_rate'    => $tax_rate,
-            'source_line' => ws_task_time_line_key($task_id),
+            'source_line' => ws_task_time_line_key($line['task_id'], $line['user_id']),
         );
     }
-
-    $all_days = array_merge(...array_values($days));
 
     $saved = erp_invoice_draft_save(array(
         'direction'  => 'sales',
@@ -1900,7 +1940,7 @@ function ws_task_time_invoice($viewer, $user, $channel, $data)
         'issue_date' => date('Y-m-d'),
         'due_date'   => '',
         'series'     => defined('ERP_DEFAULT_SERIES') ? ERP_DEFAULT_SERIES : 'PGF',
-        'notes'      => ws_task_time_account_texts(min($all_days), max($all_days), $language)['note'],
+        'notes'      => ws_task_time_account_texts(min($days), max($days), $language)['note'],
         'lines'      => $lines,
         'created_by' => (int) $viewer['id'],
     ), 0);
@@ -1995,7 +2035,9 @@ function ws_task_time_unlink($viewer, $channel, $invoice_id)
 
     $rows = "ws_task_time tt INNER JOIN ws_tasks t ON t.id = tt.task_id AND t.channel_id = '" . (int) $channel['id'] . "'";
     $where = " WHERE tt.invoice_id = '" . $invoice_id . "'"
-        . ($lineless ? ' AND tt.task_id IN (' . implode(',', array_keys($lineless)) . ')' : '');
+        . ($lineless ? ' AND (' . implode(' OR ', array_map(function ($task_id, $task) {
+            return "(tt.task_id = '" . (int) $task_id . "' AND tt.user_id IN (" . implode(',', array_map('intval', $task['people'])) . '))';
+        }, array_keys($lineless), $lineless)) . ')' : '');
     $minutes = (int) db_value("SELECT COALESCE(SUM(tt.minutes), 0) FROM " . $rows . $where);
 
     db("UPDATE " . $rows . " SET tt.invoice_id = 0" . $where);
@@ -2379,7 +2421,11 @@ function ws_task_time_js_strings()
         'tt_unlink'          => lang('Undo the tie'),
         'tt_unlinked'        => lang('The tie was undone.'),
         'tt_invoice'         => lang('Create an invoice draft'),
-        'tt_invoice_help'    => lang('The unbilled billable time between the two days, one line per task, the hours as the quantity. The draft is not issued.'),
+        'tt_invoice_help'    => lang('The unbilled billable time between the two days, the hours as the quantity. The draft is not issued.'),
+        'tt_lines_task'      => lang('One line for each task.'),
+        'tt_lines_person'    => lang('One line for each task and person, as the rates differ.'),
+        'tt_person_rates'    => lang('A rate of their own'),
+        'tt_person_rates_help' => lang('Used on this draft alone. An empty box takes the hourly rate above.'),
         'tt_from'            => lang('First day'),
         'tt_to'              => lang('Last day'),
         'tt_rate'            => ws_js_template('Hourly rate ({var:1})', 1),

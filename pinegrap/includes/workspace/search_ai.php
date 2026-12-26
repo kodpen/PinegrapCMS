@@ -481,8 +481,8 @@ function ws_search_ai_order_sql($query, $filter, $limit, $offset = 0, $total = '
     if (preg_match('/^[0-9][0-9-]{0,30}$/', $number)) {
         $where[] = "(o.order_number LIKE '" . e(escape_like($number)) . "%'" . (ctype_digit($number) ? " OR o.id = '" . (int) $number . "'" : '') . ")";
     } elseif ($query !== '') {
-        $like = e(escape_like($query));
-        $where[] = "(o.billing_first_name LIKE '%" . $like . "%' OR o.billing_last_name LIKE '%" . $like . "%' OR o.billing_company LIKE '%" . $like . "%')";
+        $where[] = '(' . pg_name_search_sql('o.billing_first_name', $query) . ' OR ' . pg_name_search_sql('o.billing_last_name', $query)
+            . ' OR ' . pg_name_search_sql('o.billing_company', $query) . ')';
     }
 
     if (in_array((string) ($filter['status'] ?? ''), ws_search_ai_order_statuses(), true)) {
@@ -588,9 +588,9 @@ function ws_search_ai_customer_sql($query, $filter, $limit, $offset = 0, $total 
     if ($query !== '') {
         $like = e(escape_like($query));
         $join = ' JOIN contacts c ON c.id = o.contact_id';
-        $where[] = "(c.first_name LIKE '%" . $like . "%' OR c.last_name LIKE '%" . $like . "%'"
-            . " OR CONCAT(c.first_name, ' ', c.last_name) LIKE '%" . $like . "%'"
-            . " OR c.company LIKE '%" . $like . "%' OR c.email_address LIKE '%" . $like . "%'"
+        $where[] = '(' . pg_name_search_sql('c.first_name', $query) . ' OR ' . pg_name_search_sql('c.last_name', $query)
+            . ' OR ' . pg_name_search_sql("CONCAT(c.first_name, ' ', c.last_name)", $query)
+            . ' OR ' . pg_name_search_sql('c.company', $query) . " OR c.email_address LIKE '%" . $like . "%'"
             . pg_email_search_or_sql(array('c.email_address'), $query) . pg_phone_search_or_sql(array('c.mobile_phone', 'c.business_phone', 'c.home_phone'), $query) . ")";
     }
 

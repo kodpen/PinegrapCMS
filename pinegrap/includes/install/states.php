@@ -105,6 +105,18 @@ function pg_install_ui_cut_unready()
         . '<div>' . h(lang('Its texts, region or design may be missing. If the window it was started in is still open, go on there. Otherwise install the site again below.')) . '</div>', 'pg_install_cut_notice') . '</div>';
 }
 
+// The page in the installer's place while the database that data/config.php
+// names cannot be reached: what happened, what to do, and last what the file
+// is kept for. $words: pg_install_database_fault_words(); $address: this page.
+function pg_install_ui_database_fault($words, $address)
+{
+    $foot = '<div class="pg-install-foot"><span></span>'
+        . '<a class="pg-button pg-button-fill" href="' . h($address) . '"><i class="bi bi-arrow-clockwise" aria-hidden="true"></i>' . h(lang('Try again')) . '</a>'
+        . '</div>';
+
+    return pg_install_ui_state('pg_install_database_fault', lang('The database of this site cannot be reached'), $words['happened'], '<p>' . h($words['todo']) . '</p><p>' . h($words['keep']) . '</p>', $foot);
+}
+
 // The answer a demonstration site gives to a submitted form.
 function pg_install_ui_demo()
 {

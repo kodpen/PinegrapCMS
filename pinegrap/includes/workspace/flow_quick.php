@@ -113,7 +113,7 @@ function ws_flow_quick_groups()
     return array(
         'message' => array('label' => lang('Message'), 'kinds' => array('email', 'sms', 'whatsapp', 'notify', 'post', 'report')),
         'people'  => array('label' => lang('People'), 'kinds' => array('task_open', 'task', 'approval', 'lead', 'checkin', 'task_digest')),
-        'records' => array('label' => lang('Records'), 'kinds' => array('change', 'contact_group', 'record_get', 'list_records', 'row_add', 'row_set', 'row_get', 'rows_get')),
+        'records' => array('label' => lang('Records'), 'kinds' => array('change', 'contact_group', 'record_get', 'records_find', 'list_records', 'row_add', 'row_set', 'row_get', 'rows_get')),
         'logic'   => array('label' => lang('Logic'), 'kinds' => array('delay', 'condition', 'split', 'for_each')),
         'system'  => array('label' => lang('System'), 'kinds' => array('ai', 'write_post', 'agent', 'webhook', 'web_check', 'start_flow', 'mcp')),
     );

@@ -1544,7 +1544,6 @@
     "{var:1} files": "{var:1} Dateien",
     "{var:1} files could not be copied into the backup ({var:2}), so it was removed. Free some disk space and try again.": "{var:1} Dateien konnten nicht in die Sicherung kopiert werden ({var:2}), daher wurde sie entfernt. Geben Sie Speicherplatz frei und versuchen Sie es erneut.",
     "{var:1} files could not be copied into the new backup ({var:2}). The earlier backup was kept. Free some disk space and try again.": "{var:1} Dateien konnten nicht in das neue Backup kopiert werden ({var:2}). Das frühere Backup wurde behalten. Geben Sie Speicherplatz frei und versuchen Sie es erneut.",
-    "{var:1} files could not be copied: {var:2}": "{var:1} Dateien konnten nicht kopiert werden: {var:2}",
     "{var:1} files have been uploaded.": "{var:1} Dateien wurden hochgeladen.",
     "{var:1} files inside the folders": "{var:1} Dateien in den Ordnern",
     "{var:1} files were changed: {var:2}.": "{var:1} Dateien wurden geändert: {var:2}.",

@@ -303,7 +303,8 @@ function test_returns_stock_reason_stands_beside_the_unfit_units()
 	$lines = returns_stock_test_lines(array('set' => array('fit_quantity' => 0), 'moves' => array(returns_stock_test_move(73, 1, 2, 'return:12:51'))));
 	$audit = pg_return_stock_audit(array(51 => $lines[51]), array(51 => array('reason' => 'Glass cracked')));
 
-	pg_assert_same('Cup: ' . $nowhere . '; Pot: ' . $fit(2, 1), pg_return_stock_line_text($lines[51]));
+	$either = lang(array('string' => '{var:1} in no stock: kept by the buyer or thrown away', 'vars' => array(4)));
+	pg_assert_same('Cup: ' . $either . '; Pot: ' . $fit(2, 1), pg_return_stock_line_text($lines[51]), 'read back later, no move says which');
 	pg_assert_same('Cup: ' . $nowhere . ' (Glass cracked); Pot: ' . $fit(2, 1), $audit['stock'][51]);
 
 	// Sets counted without their parts have no words of their own for the

@@ -968,6 +968,7 @@
         var words = el('div', 'pg-guest-poll-other');
         var field = el('textarea', 'pg-input pg-guest-words');
         var send = el('button', 'pg-button pg-button-quiet', t('send'));
+        var shown = null;
 
         field.rows = 1;
         field.maxLength = 255;
@@ -981,6 +982,10 @@
 
         function showWords() {
             words.hidden = !(other && chosen[other.id]);
+
+            if (shown) {
+                shown.hidden = words.hidden;
+            }
         }
 
         // The "Other" row goes only with words; without them the field asks.
@@ -994,7 +999,7 @@
                 return;
             }
 
-            vote(poll.id, chosen, (other && chosen[other.id]) ? text : '');
+            vote(poll.id, chosen, (other && chosen[other.id]) ? text : '', poll.anonymous);
         }
 
         send.addEventListener('click', submit);
@@ -1039,6 +1044,11 @@
             }
 
             var text = el('span', 'pg-guest-poll-label', option.label);
+
+            // An anonymous poll's words, nobody's name with them.
+            (option.words || []).forEach(function (line) {
+                text.appendChild(el('span', 'pg-guest-poll-word', line));
+            });
             row.appendChild(text);
             row.appendChild(el('span', 'pg-guest-poll-count', option.count + (total ? ' · %' + share : '')));
 
@@ -1058,6 +1068,14 @@
         if (open && other) {
             showWords();
             box.appendChild(words);
+
+            if (poll.anonymous) {
+                shown = el('div', 'pg-guest-poll-shown', t('poll_other_shown'));
+                shown.id = 'pg-guest-poll-shown-' + poll.id;
+                field.setAttribute('aria-describedby', shown.id);
+                shown.hidden = words.hidden;
+                box.appendChild(shown);
+            }
         }
 
         var foot = [(poll.voters === 1) ? t('poll_voters_one') : t('poll_voters', poll.voters)];
@@ -1081,10 +1099,11 @@
         return box;
     }
 
-    function vote(pollId, chosen, otherText) {
+    // told: the words field stood over the sentence that says they are shown.
+    function vote(pollId, chosen, otherText, told) {
         var ids = Object.keys(chosen).filter(function (key) { return chosen[key]; }).map(Number);
 
-        post('vote', { poll_id: pollId, option_ids: ids, other_text: otherText || '' }).then(function (data) {
+        post('vote', { poll_id: pollId, option_ids: ids, other_text: otherText || '', other_shown: told ? 1 : 0 }).then(function (data) {
             if (data && data.status === 'ok') {
                 state.signature = '';
             }

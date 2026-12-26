@@ -1357,6 +1357,7 @@
     "Do not change": "Nicht ändern",
     "Do not clear": "Nicht löschen",
     "Do not count": "Nicht zählen",
+    "Do not empty data/config.php to get past this screen: it holds the key that opens the encrypted data of this site, and without that key the data cannot be read again. The file is emptied only to install a new site here, and only after a copy of it is kept somewhere else.": "Leeren Sie data/config.php nicht, um an dieser Seite vorbeizukommen: Die Datei enthält den Schlüssel, der die verschlüsselten Daten dieser Website öffnet, und ohne ihn lassen sich diese Daten nicht mehr lesen. Die Datei wird nur geleert, um hier eine neue Website zu installieren, und erst, nachdem eine Kopie an einem anderen Ort aufbewahrt wurde.",
     "Do not enable Secure Mode yet.": "Aktivieren Sie den sicheren Modus noch nicht.",
     "Do not miss": "Nicht verpassen",
     "Do not modify. Auto-generated during install.": "Nicht ändern. Wird bei der Installation automatisch erzeugt.",

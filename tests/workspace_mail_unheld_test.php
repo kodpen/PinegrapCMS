@@ -59,12 +59,12 @@ function db_value($sql) {
 	}
 	if (preg_match("/SELECT read_at FROM ws_inbox WHERE id = '(\d+)'/", $sql, $m)) { return $inbox[$m[1]]['read_at']; }
 	if (preg_match("/SELECT COUNT\(\*\) FROM ws_inbox WHERE user_id = '(\d+)'/", $sql, $m)) { return count(array_filter($inbox, function ($row) use ($m) { return ($row['user_id'] == $m[1]) && !$row['read_at']; })); }
-	if (strpos($sql, 'SELECT message_id FROM ws_mail_conversations') !== false) { return $GLOBALS['conversation']['message_id']; }
 	return 0;
 }
 function db_values($sql) {
 	if (strpos($sql, 'FROM ws_channel_members') !== false) { return (strpos($sql, "notify = 'all'") !== false) ? array('1', '2', '5', '6') : array('1', '2', '3', '4', '5', '6'); }
 	if (strpos($sql, 'SELECT DISTINCT user_id FROM ws_inbox') !== false) { return array_values(array_unique(array_map(function ($row) { return $row['user_id']; }, array_filter($GLOBALS['inbox'], function ($row) { return !$row['read_at']; })))); }
+	if (strpos($sql, 'SELECT message_id FROM ws_mail_conversations') !== false) { return array($GLOBALS['conversation']['message_id']); }
 	return array();
 }
 function db_item($sql) { return (strpos($sql, 'FROM ws_mail_conversations') !== false) ? $GLOBALS['conversation'] : null; }
@@ -74,9 +74,9 @@ function db($sql) {
 	if (preg_match("/UPDATE ws_inbox SET created_at = '\d+' WHERE id = '(\d+)'.*created_at <= '(\d+)'/s", $sql, $m)) {
 		$touched = (($inbox[$m[1]]['created_at'] <= (int) $m[2]) && !$inbox[$m[1]]['read_at']) ? 1 : 0;
 		if ($touched) { $inbox[$m[1]]['created_at'] = time(); }
-	} elseif (preg_match("/UPDATE ws_inbox SET read_at = '\d+' WHERE user_id (?:IN \(([\d,]+)\)|= '(\d+)').*message_id = '(\d+)'/s", $sql, $m)) {
+	} elseif (preg_match("/UPDATE ws_inbox SET read_at = '\d+' WHERE user_id (?:IN \(([\d,]+)\)|= '(\d+)').*message_id (?:= '|IN \()(\d+)/s", $sql, $m)) {
 		$touched = 0;
-		foreach ($inbox as $id => $row) { if (in_array((string) $row['user_id'], explode(',', $m[1] . $m[2]), true) && ((preg_match("/kind (?:= |IN \()([^)]*?)\)? AND message_id = '/", $sql, $of) && (strpos($of[1], "'" . $row['kind'] . "'") !== false)) ? ($row['message_id'] == $m[3]) : (($row['kind'] === 'mail_customer') && (strpos($sql, "kind = 'mail_customer' AND message_id IN (SELECT message_id FROM ws_mail_items WHERE conversation_id = '40')") !== false)))) { $inbox[$id]['read_at'] = time(); $touched++; } }
+		foreach ($inbox as $id => $row) { if (in_array((string) $row['user_id'], explode(',', $m[1] . $m[2]), true) && ((preg_match("/kind (?:= |IN \()([^)]*?)\)? AND message_id (?:= '|IN \(\d)/", $sql, $of) && (strpos($of[1], "'" . $row['kind'] . "'") !== false)) ? ($row['message_id'] == $m[3]) : (($row['kind'] === 'mail_customer') && (strpos($sql, "kind = 'mail_customer' AND message_id IN (SELECT message_id FROM ws_mail_items WHERE conversation_id IN (40))") !== false)))) { $inbox[$id]['read_at'] = time(); $touched++; } }
 	} elseif (preg_match("/INSERT INTO ws_inbox .*VALUES \('(\d+)', '(\w+)', '\d+', '(\d+)'/s", $sql, $m)) {
 		$inbox[$next] = array('id' => $next, 'user_id' => (int) $m[1], 'kind' => $m[2], 'message_id' => (int) $m[3], 'read_at' => 0, 'created_at' => time());
 		$next++;
@@ -240,7 +240,7 @@ function test_workspace_mail_unheld_wiring()
 	pg_assert_true(strpos(pg_test_function_source('ws_mail_auto_reply_send'), 'ws_mail_notice_answered') === false, 'an automatic answer is none');
 	pg_assert_contains('ws_mail_notice_tell($conversation_id, $channel, (int) $message_id, $opened, ws_mail_notice_phone_facts($message));', pg_test_function_source('ws_mail_phone_ingest'), 'WhatsApp and SMS');
 	pg_assert_contains("ws_mail_notice_read((int) \$viewer['id'], (int) \$pane['conversation']['id']);", pg_test_function_source('ws_mail_pane_open'), 'opened on the E-mails screen');
-	pg_assert_contains("ws_mail_notice_read((int) \$viewer['id'], (int) \$row['conversation_id']);", pg_test_function_source('ws_mail_read_rows'), 'shown in its channel');
+	pg_assert_contains("ws_mail_notice_read((int) \$viewer['id'], array_keys(\$newest));", pg_test_function_source('ws_mail_read_rows'), 'shown in its channel');
 	pg_assert_contains("ws_mail_notice_read((int) \$viewer['id'], (int) \$conversation['id']);", (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/api_mail.php'), 'marked read in an app');
 	pg_assert_contains('ws_mail_notice_read($user_id, 0);', pg_test_function_source('ws_mail_read_all'), 'Mark all as read');
 	pg_assert_true(strpos(pg_test_function_source('ws_mail_ingest'), 'ws_mail_notice_tell(') > strpos(pg_test_function_source('ws_mail_ingest'), 'ws_mail_rules_run('), 'after the rules');
