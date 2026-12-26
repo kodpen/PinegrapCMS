@@ -1,6 +1,6 @@
 ---
 name: erp-repeat-and-signature-notices
-description: Bell notices of a repeating invoice (erp_invoice_repeat), a repeating expense left out by the lock (erp_expense_repeat) and a quote signed by link (erp_quote_signed); the days to pay a repeat keeps
+description: Bell notices of a repeating invoice (erp_invoice_repeat) or expense (erp_expense_repeat) that ended, waits or was left out, a quote signed by link (erp_quote_signed); a repeat's days to pay
 ---
 
 ## When does a repeating invoice ring the bell? (#19308)
@@ -11,10 +11,11 @@ description: Bell notices of a repeating invoice (erp_invoice_repeat), a repeati
 - The row keeps codes: `title` the kind, `form_id` the repeat, `order_total` the date. The sentence and the link (`edit_erp_invoice.php?id=<source>#erp-recurring`) are made in `pg_notification_display()`. For users with `manage_erp`.
 
 ## When does a repeating expense ring it? (#21244)
-- When its date falls into the locked period and is left out: `erp_alert_expense_repeat($recurrence_id, $date)`, called by `erp_expense_recurring_run()` after the commit that moved the date on, so once a date and never again by a later run.
-- Before, only the repeat's card said it: a rent missing from the books was seen by nobody who did not open that expense.
-- Same row as the invoice's (`title` is `skipped`, `form_id` the repeat, `order_total` the date), same readers (`manage_erp`); the link is `edit_erp_expense.php?id=<source>#erp-recurring`. The name is the supplier, else the description, else the category.
-- Not told: a date that waits (a till, a rate, a category) and the end of the repeat; those stand on the card.
+- As the invoice's, by the same function body (`erp_alert_repeat()`): `erp_alert_expense_repeat($recurrence_id, $kind, $date)`, called by `erp_expense_recurring_run()` for each kind in the answer's `tell`, after the date's commit or its rollback.
+- `skipped`: the date falls into the locked period. `failed`: the write was refused (a till or a category switched off, no rate); told once per date, the reason is on the repeat's card. `ended`: the last date was written or left out.
+- No `stopped`: cancelling the source stops the repeat in the cancel itself, which says so to whoever pressed it (erp-expense-recurring-source-cancelled.md); an expense is never deleted. Stopping a repeat by hand tells nothing.
+- Before, a waiting date and the end stood only on the repeat's card: a rent missing from the books was seen by nobody who did not open that expense.
+- Same row and readers (`manage_erp`) as the invoice's; the link is `edit_erp_expense.php?id=<source>#erp-recurring`. The name is the supplier, else the description, else the category.
 
 ## When does a signed quote ring it?
 - `erp_alert_quote_signed()` after the commit of `erp_quote_link_accept()`. A quote signed or accepted on the panel rings nothing: whoever pressed it knows. Declining it or asking for a change through the link rings too: erp-quote-link-decline-and-change.md.
