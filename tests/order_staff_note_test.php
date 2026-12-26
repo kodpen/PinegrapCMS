@@ -200,7 +200,8 @@ function test_order_staff_note_is_in_no_flow_and_unnamed_before_a_customer()
 {
 	pg_assert_contains("!in_array(\$field[3] ?? '', array('staff_note'), true)", pg_test_function_source('ws_scheduled_record_types'));
 
-	pg_assert_contains("unset(\$allowed['staff_note']);", pg_test_function_source('ws_scheduled_action_input'), 'nor writes over it');
+	pg_assert_contains("array('staff_note' => true)", pg_test_function_source('ws_scheduled_change_fields'), 'nor writes over it');
+	pg_assert_contains('ws_scheduled_change_fields($allowed)', pg_test_function_source('ws_scheduled_action_input'), 'as the step\'s input asks');
 
 	require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_names.php');
 
