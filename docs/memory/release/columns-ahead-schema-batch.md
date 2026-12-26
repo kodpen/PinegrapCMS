@@ -25,6 +25,7 @@ description: Tables and columns 2026.11.0 adds in one PR (#21213) before the job
 | `order_items.tax_reason` | poll 545 | #21157 |
 | table `order_refund_attempts` | poll 501 | #21172 |
 | `product_attribute_options.meaning_value` | poll 548 | branch `feature/attribute-option-meaning-value` |
+| table `order_return_item_parts`; its `kept_amount`; `order_item_components.unit_price` | polls 552; 553 | the return of a set by its parts |
 
 ## What does a job do when it lands?
 - It drops its own step, its `baseline.sql` lines and its entry in `install/index.php`, all here already, and takes its row out of this table and of `left-out-install-notes.md`.

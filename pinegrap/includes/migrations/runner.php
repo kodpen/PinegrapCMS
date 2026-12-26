@@ -1965,11 +1965,12 @@ function install_heavy_tables() {
 		// payment, is copied where its created_at takes NULL.
 		// erp_invoice_items.unit_price_fine and on_behalf (11.0.904, 11.0.906)
 		// and erp_expenses.on_behalf copy their tables there too, and so does
-		// the new unique key of erp_settlements (11.0.902).
-		// The indexes of 11.0.920 are built over the page views per hour, the
+		// the new unique key of erp_settlements (11.0.902) and
+		// order_item_components.unit_price (11.0.920), one row a part of a set.
+		// The indexes of 11.0.922 are built over the page views per hour, the
 		// campaign recipients and the Workspace messages; writes go on where
 		// the server builds an index in place, else the table is copied.
-		'2026.11.0' => array('products', 'page', 'style', 'comments', 'order_items', 'contacts', 'ship_tos', 'contacts_contact_groups_xref', 'forms', 'orders', 'shipping_tracking_numbers', 'user', 'files', 'erp_account_transactions', 'erp_cash_transactions', 'perf_stats', 'address_book', 'visitors', 'erp_stock_moves', 'seo_search_daily', 'page_click_daily', 'lead_browsers', 'erp_order_profit', 'ws_reactions', 'iyzipay_3ds_state', 'visitor_content_hourly', 'email_recipients', 'ws_messages', 'erp_invoice_items', 'erp_expenses', 'erp_settlements'),
+		'2026.11.0' => array('products', 'page', 'style', 'comments', 'order_items', 'contacts', 'ship_tos', 'contacts_contact_groups_xref', 'forms', 'orders', 'shipping_tracking_numbers', 'user', 'files', 'erp_account_transactions', 'erp_cash_transactions', 'perf_stats', 'address_book', 'visitors', 'erp_stock_moves', 'seo_search_daily', 'page_click_daily', 'lead_browsers', 'erp_order_profit', 'ws_reactions', 'iyzipay_3ds_state', 'visitor_content_hourly', 'email_recipients', 'ws_messages', 'erp_invoice_items', 'erp_expenses', 'erp_settlements', 'order_item_components'),
 	);
 
 }

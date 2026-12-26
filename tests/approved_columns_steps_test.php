@@ -73,6 +73,7 @@ function approved_columns_test_steps()
 		'upgrade_2026_11_0_order_own_tax_number' => array('orders' => array('tax_number' => "varchar(20) NOT NULL DEFAULT ''", 'tax_office' => "varchar(100) NOT NULL DEFAULT ''")),
 		'upgrade_2026_11_0_ws_agent_hourly_max' => array('ws_agents' => array('hourly_max' => 'smallint(5) unsigned NOT NULL DEFAULT 30')),
 		'upgrade_2026_11_0_order_line_tax_reason' => array('order_items' => array('tax_reason' => "varchar(16) CHARACTER SET ascii COLLATE ascii_bin NOT NULL DEFAULT ''")),
+		'upgrade_2026_11_0_component_unit_price' => array('order_item_components' => array('unit_price' => 'bigint(20) NOT NULL DEFAULT 0')),
 		'upgrade_2026_11_0_attribute_option_meaning' => array('product_attribute_options' => array('meaning_value' => "varchar(24) CHARACTER SET ascii COLLATE ascii_general_ci NOT NULL DEFAULT ''")),
 	);
 }
@@ -229,6 +230,7 @@ function test_approved_columns_steps_have_a_label_of_their_own()
 	$steps[] = 'upgrade_2026_11_0_forms_made_by_order';
 	$steps[] = 'upgrade_2026_11_0_invoice_tax_parts';
 	$steps[] = 'upgrade_2026_11_0_refund_attempts';
+	$steps[] = 'upgrade_2026_11_0_return_item_parts';
 
 	foreach ($steps as $step) {
 		pg_assert_same(1, preg_match('#\t' . $step . '\(\);\s+// (11\.0\.\d+)\n#', $entry[1], $label), $step . ' is called with its number');
@@ -580,6 +582,7 @@ function test_approved_columns_new_tables_are_the_baselines()
 		'email_confirmations' => 'email_confirmations',
 		'invoice_tax_parts' => 'erp_invoice_tax_parts',
 		'refund_attempts' => 'order_refund_attempts',
+		'return_item_parts' => 'order_return_item_parts',
 	);
 	$baseline = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/install/baseline.sql');
 	$installer = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/install/index.php');

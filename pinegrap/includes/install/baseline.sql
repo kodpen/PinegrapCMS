@@ -4427,6 +4427,7 @@ CREATE TABLE `order_item_components` (
   `unit_cost` bigint(20) NOT NULL DEFAULT 0,
   `stock_taken` int(10) unsigned DEFAULT NULL,
   `stock_returned` int(10) unsigned DEFAULT NULL,
+  `unit_price` bigint(20) NOT NULL DEFAULT 0,
   PRIMARY KEY (`id`),
   KEY `idx_order_item` (`order_item_id`),
   KEY `idx_order` (`order_id`)
@@ -4622,6 +4623,17 @@ CREATE TABLE `order_reports` (
   `last_modified_user_id` int(10) unsigned NOT NULL DEFAULT 0,
   `last_modified_timestamp` int(10) unsigned NOT NULL DEFAULT 0,
   PRIMARY KEY (`id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+CREATE TABLE `order_return_item_parts` (
+  `id` int(10) unsigned NOT NULL AUTO_INCREMENT,
+  `return_item_id` int(10) unsigned NOT NULL DEFAULT 0,
+  `product_id` int(10) unsigned NOT NULL DEFAULT 0,
+  `quantity` int(10) unsigned NOT NULL DEFAULT 0,
+  `kept_quantity` int(10) unsigned NOT NULL DEFAULT 0,
+  `fit_quantity` int(10) unsigned DEFAULT NULL,
+  `kept_amount` int(11) NOT NULL DEFAULT 0,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uq_return_item_part` (`return_item_id`,`product_id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 CREATE TABLE `order_return_items` (
   `id` int(10) unsigned NOT NULL AUTO_INCREMENT,

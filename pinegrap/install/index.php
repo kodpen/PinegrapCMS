@@ -9230,6 +9230,7 @@ function get_tables() {
 		'order_refund_attempts',
 		'order_report_filters',
 		'order_reports',
+		'order_return_item_parts',
 		'order_return_items',
 		'order_returns',
 		'order_tax_parts',

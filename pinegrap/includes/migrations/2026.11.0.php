@@ -398,7 +398,9 @@ function upgrade_to_2026_11_0() {
 	upgrade_2026_11_0_order_line_tax_reason();  // 11.0.917
 	upgrade_2026_11_0_refund_attempts();        // 11.0.918
 	upgrade_2026_11_0_attribute_option_meaning(); // 11.0.919
-	upgrade_2026_11_0_list_reader_indexes();    // 11.0.920
+	upgrade_2026_11_0_component_unit_price();   // 11.0.920
+	upgrade_2026_11_0_return_item_parts();      // 11.0.921
+	upgrade_2026_11_0_list_reader_indexes();    // 11.0.922
 
 }
 
@@ -3617,7 +3619,8 @@ function upgrade_2026_11_0_product_bundles() {
 	) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci");
 
 	// stock_taken: the units the sale took from the stock; stock_returned: those
-	// a cancel put back. NULL is not recorded.
+	// a cancel put back. NULL is not recorded. unit_price: the price of the part
+	// itself at the sale, 0 not kept.
 	install_create_table('order_item_components', "CREATE TABLE order_item_components (
 		id             INT UNSIGNED NOT NULL AUTO_INCREMENT,
 		order_id       INT UNSIGNED NOT NULL DEFAULT 0,
@@ -3627,6 +3630,7 @@ function upgrade_2026_11_0_product_bundles() {
 		unit_cost      BIGINT NOT NULL DEFAULT 0,
 		stock_taken    INT UNSIGNED NULL DEFAULT NULL,
 		stock_returned INT UNSIGNED NULL DEFAULT NULL,
+		unit_price     BIGINT NOT NULL DEFAULT 0,
 		PRIMARY KEY (id),
 		KEY idx_order_item (order_item_id),
 		KEY idx_order (order_id)
@@ -14322,7 +14326,44 @@ function upgrade_2026_11_0_attribute_option_meaning() {
 
 }
 
-// 11.0.920 - Seven indexes for lists and counts that read a whole table.
+// 11.0.920 - What a part of a set cost by itself when the set was sold:
+// order_item_components.unit_price, typed as unit_cost beside it. 0 says it was
+// not kept, as for every set sold before the step; none is filled.
+function upgrade_2026_11_0_component_unit_price() {
+
+	if (install_pass_spent() && install_table_exists('order_item_components') && !install_column_exists('order_item_components', 'unit_price')) {
+
+		install_pause(lang(array('string' => 'The column {var:1} follows in the next pass', 'vars' => 'order_item_components.unit_price')));
+
+	}
+
+	install_add_column('order_item_components', 'unit_price', "BIGINT NOT NULL DEFAULT 0");
+
+}
+
+// 11.0.921 - The parts of a set that came back on a return:
+// order_return_item_parts, one row a part of a returned line. quantity is the
+// part's units that the returned sets held when they were sold, kept_quantity
+// those the buyer keeps, kept_amount what is held back for them, in minor units
+// as order_items.price, fit_quantity those fit for sale, NULL while it was not
+// said. A return recorded before the step has no row.
+function upgrade_2026_11_0_return_item_parts() {
+
+	install_create_table('order_return_item_parts', "CREATE TABLE order_return_item_parts (
+		id              INT UNSIGNED NOT NULL AUTO_INCREMENT,
+		return_item_id  INT UNSIGNED NOT NULL DEFAULT 0,
+		product_id      INT UNSIGNED NOT NULL DEFAULT 0,
+		quantity        INT UNSIGNED NOT NULL DEFAULT 0,
+		kept_quantity   INT UNSIGNED NOT NULL DEFAULT 0,
+		fit_quantity    INT UNSIGNED NULL DEFAULT NULL,
+		kept_amount     INT NOT NULL DEFAULT 0,
+		PRIMARY KEY (id),
+		UNIQUE KEY uq_return_item_part (return_item_id, product_id)
+	) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci");
+
+}
+
+// 11.0.922 - Seven indexes for lists and counts that read a whole table.
 // visitor_content_hourly.idx_item_date_views answers the views of one kind of
 // content over some days from the index alone; idx_item is its first two
 // columns, so it goes, and only once the longer index is there: a run cut off
