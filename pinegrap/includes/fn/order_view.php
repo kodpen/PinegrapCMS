@@ -1875,6 +1875,8 @@ function pg_order_view_shipping_shown($shipping_on, array $order)
  *   'mails'        the customer is e-mailed (the setting, the order's kind,
  *                  an address and the site's sender)
  *   'gift_cards'   gift cards the order issued that are still usable
+ *   'gift_cards_spent' the used ones of its cards, a lang() argument each
+ *                  (pg_order_refund_cards_spent_texts())
  *   'commissions'  affiliate commissions and recurring commission profiles
  *                  the cancel voids
  *   'event_places' event places the order holds that are given back
@@ -1946,6 +1948,10 @@ function pg_order_cancel_effects(array $facts)
     $gift_cards = (int) ($facts['gift_cards'] ?? 0);
     if ($gift_cards > 0) {
         $add('gift_cards', 'secondary', 'bi-gift', array('string' => 'The {var:1} gift card{suffix:1} this order issued stop working.', 'vars' => array($gift_cards), 'suffix' => array(($gift_cards === 1) ? '' : 's')));
+    }
+
+    foreach ((array) ($facts['gift_cards_spent'] ?? array()) as $spent) {
+        $add('gift_card_spent', 'warning', 'bi-gift', $spent);
     }
 
     if ((int) ($facts['commissions'] ?? 0) > 0) {

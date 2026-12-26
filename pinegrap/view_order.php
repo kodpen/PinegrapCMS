@@ -660,7 +660,7 @@ if (!$_POST) {
                 <div class="pg-order-pay-method">
                     <span class="pg-icon-tile pg-icon-tile-lg pg-tone-blue" aria-hidden="true"><span class="bi ' . ((($payment_method == 'Credit/Debit Card') && !$paid_with_method) ? 'bi-credit-card' : ($order_on_account ? 'bi-journal-text' : 'bi-wallet2')) . '"></span></span>
                     <div class="pg-order-pay-method-text">
-                        <strong class="pg-list-row-title">' . h($order_on_account ? lang('Put on account') : lang($payment_method)) . '</strong>
+                        <strong class="pg-list-row-title">' . h($order_on_account ? lang('Put on account') : pg_payment_method_label($payment_method)) . '</strong>
                         ' . (($output_card_line !== '') ? '<span class="pg-text-meta">' . $output_card_line . '</span>' : '') . '
                     </div>
                 </div>
@@ -2220,7 +2220,7 @@ if (!$_POST) {
         // switch and sentence, the amount or the quantities only when they, or
         // the sentence, are what was refused. The dialog opens again then.
         $refund_refused = $liveform->check_form_errors()
-            && ($liveform->get_field_value('submit_payment_refund') === 'refund')
+            && in_array($liveform->get_field_value('submit_payment_refund'), array('refund', 'record'), true)
             && ((int) $liveform->get_field_value('id') === (int) $id);
         $refund_reopen = $refund_refused
             && ($liveform->check_field_error('refund_message') || $liveform->check_field_error('refund_amount') || $liveform->check_field_error('refund_qty'));
@@ -2269,11 +2269,19 @@ if (!$_POST) {
             $erp_refund_dialog = erp_order_refund_dialog($erp_refund, $id, $refunded_amount_cents, $refund_remaining_cents, $charged_code);
         }
 
-        // An amount names no line, so what the lines gave stays.
+        // An amount names no line, so what the lines gave stays; what was
+        // spent from a gift card stays spent whichever amount goes back.
         $refund_stays_text = ($erp_refund_dialog === '') ? pg_order_refund_amount_text($id) : '';
         $output_payment_refund_body = ($erp_refund_dialog !== '')
             ? $erp_refund_dialog
             : $output_payment_refund_body . (($refund_stays_text !== '') ? '<p class="small fg-secondary mt-3 mb-0">' . h($refund_stays_text) . '</p>' : '');
+        foreach (($erp_refund_dialog === '') ? pg_order_refund_cards_spent_texts($id) : array() as $refund_card_spent) {
+            $output_payment_refund_body .= '<p class="small fg-emphasis-warning mt-3 mb-0">' . h(lang($refund_card_spent)) . '</p>';
+        }
+
+        // The last refund got no clear answer: once staff found it on the
+        // service's own screen it is recorded, with nothing sent.
+        $refund_unclear = pg_order_refund_unclear($head_order);
 
         $output_payment_refund_modal =
             '<dialog class="dialog" id="payment-refund-modal" aria-labelledby="payment-refund-modal-label">
@@ -2282,12 +2290,13 @@ if (!$_POST) {
                         <input type="hidden" name="id" value="' . h($id) . '">
                         <input type="hidden" name="send_to" value="' . h($_GET['send_to'] ?? '') . '">
                         <input type="hidden" name="refunded_was" value="' . (int) $refunded_amount_cents . '" autocomplete="off">
+                        ' . (($refund_unclear !== null) ? '<input type="hidden" name="refund_unclear" value="' . (int) $refund_unclear['id'] . '" autocomplete="off">' : '') . '
                             <div class="dialog-header">
                                 <h5 class="dialog-title" id="payment-refund-modal-label">' . lang(array('string' => 'Refund via {var:1}', 'vars' => h($refund_service))) . '</h5>
                                 <button type="button" class="btn-close" data-bs-dismiss="dialog" aria-label="' . lang('Close') . '"></button>
                             </div>
                             <div class="dialog-body">
-                                ' . ($refunded_amount_cents > 0 ?
+                                ' . (($refund_unclear !== null) ? pg_order_refund_unclear_note($refund_unclear) : '') . ($refunded_amount_cents > 0 ?
                                     '<p class="fg-secondary small">' . lang('Total Refunded') . ': ' . $refund_refunded_formatted . '</p>'
                                 : '') . (($refund_reopen && $liveform->check_field_error('refund_qty'))
                                     ? '<div class="alert theme-danger small py-3" role="alert">' . implode(' ', $liveform->get_errors()) . '</div>'
@@ -2299,6 +2308,7 @@ if (!$_POST) {
                                 <p class="small fg-secondary me-auto mb-0" id="payment-refund-status" role="status" aria-live="polite"></p>
                                 <button type="button" class="btn btn-solid theme-secondary" data-bs-dismiss="dialog">' . lang('Close') . '</button>
                                 <button type="submit" name="submit_payment_refund" value="refund" class="btn btn-solid theme-primary">' . lang('Confirm Refund') . '</button>
+                                ' . (($refund_unclear !== null) ? '<button type="submit" name="submit_payment_refund" value="record" class="btn btn-outline theme-primary">' . h(pg_order_refund_record_label()) . '</button>' : '') . '
                             </div>
                     </form>
             </dialog>
@@ -2321,7 +2331,8 @@ if (!$_POST) {
                     if (event.defaultPrevented) { return; }
                     payment_refund_sent = true;
                     dialog.setAttribute("aria-busy", "true");
-                    if (status) { status.textContent = "' . escape_javascript(lang('Sending the refund. Wait for the answer before leaving this page.')) . '"; }
+                    var recording = event.submitter && (event.submitter.value === "record");
+                    if (status) { status.textContent = recording ? "' . escape_javascript(lang('Recording the refund.')) . '" : "' . escape_javascript(lang('Sending the refund. Wait for the answer before leaving this page.')) . '"; }
                 });
                 window.addEventListener("pageshow", function (event) {
                     if (!event.persisted) { return; }
@@ -2618,6 +2629,9 @@ if (!$_POST) {
             'credit_offer' => $cancel_credit_offer,
             'labels' => $cancel_labels,
             'mails' => $cancel_mails,
+            'gift_cards_spent' => array_map(function ($spent) {
+                return array('vars' => array_map('h', $spent['vars'])) + $spent;
+            }, pg_order_refund_cards_spent_texts($cancel_order_id)),
             'gift_cards' => (int) db_value("SELECT COUNT(*) FROM gift_cards WHERE (order_id = '" . $cancel_order_id . "') AND ((expiration_date = '0000-00-00') OR (expiration_date > '" . $cancel_yesterday . "'))"),
             'commissions' => $cancel_commissions,
             'event_places' => $cancel_event_places,
@@ -3420,8 +3434,9 @@ if (!$_POST) {
 
         go(URL_SCHEME . HOSTNAME . OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/view_order.php?id=' . $order_id . '&send_to=' . urlencode($liveform->get_field_value('send_to')));
 
-    // if the user submitted the refund modal
-    } elseif ($liveform->get_field_value('submit_payment_refund') == 'refund') {
+    // if the user submitted the refund modal, to send a refund or only to
+    // record one that went out without a clear answer
+    } elseif (in_array($liveform->get_field_value('submit_payment_refund'), array('refund', 'record'), true)) {
 
         $order_id = $id;
         $typed_refund_amount = pg_normalize_amount($liveform->get_field_value('refund_amount'));
@@ -3440,7 +3455,8 @@ if (!$_POST) {
         // ERP on the refund is chosen by line and quantity, and its amount is
         // worked out there, never taken from the page.
         $refund_by_lines = ($liveform->get_field_value('refund_mode') == 'lines') && pg_order_refund_by_lines($user);
-        $refund_done = pg_order_refund_send($order_id, array(
+        $refund_record_only = ($liveform->get_field_value('submit_payment_refund') === 'record');
+        $refund_ask = array(
             'cents'           => (!$refund_by_lines && is_numeric($typed_refund_amount)) ? (int) round((float) $typed_refund_amount * 100) : null,
             // As it was typed: a third decimal is gone from the cents.
             'typed'           => $refund_by_lines ? null : $liveform->get_field_value('refund_amount'),
@@ -3448,7 +3464,10 @@ if (!$_POST) {
             'user'            => $user,
             'refunded_was'    => $_POST['refunded_was'] ?? null,
             'money_elsewhere' => pg_refund_elsewhere_posted($_POST),
-        ));
+        );
+        $refund_done = $refund_record_only
+            ? pg_order_refund_record($order_id, $refund_ask, array('id' => (int) ($_POST['refund_unclear'] ?? 0)))
+            : pg_order_refund_send($order_id, $refund_ask);
 
         if (!$refund_done['ok']) {
             if ($refund_done['code'] === 'not_found') {
@@ -3459,13 +3478,13 @@ if (!$_POST) {
             // refunded until the screen has asked once more.
             if ($refund_done['code'] === 'money_elsewhere') {
                 pg_refund_elsewhere_keep('view_order.php', $order_id, $_POST, $refund_done['elsewhere'], array(
-                    'title'  => lang('Refund it all the same?'),
-                    'button' => lang('Confirm Refund'),
+                    'title'  => $refund_record_only ? lang('Record it all the same?') : lang('Refund it all the same?'),
+                    'button' => $refund_record_only ? lang('Record the refund') : lang('Confirm Refund'),
                 ));
-                $liveform->add_warning(h($refund_done['error']) . ' ' . h(lang('Nothing has been refunded yet.')));
+                $liveform->add_warning(h($refund_done['error']) . ' ' . h($refund_record_only ? lang('Nothing has been recorded yet.') : lang('Nothing has been refunded yet.')));
             } else {
                 $refund_fields = array('amount' => 'refund_amount', 'lines' => 'refund_qty');
-                $liveform->mark_error($refund_fields[$refund_done['field']] ?? '_error', h($refund_done['error']));
+                $liveform->mark_error($refund_fields[$refund_done['field']] ?? '_error', h($refund_done['error'] . ($refund_done['unclear'] ? ' ' . pg_order_refund_unclear_hint() : '')));
             }
 
             go(URL_SCHEME . HOSTNAME . OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/view_order.php?id=' . $order_id . '&send_to=' . urlencode($liveform->get_field_value('send_to')));
@@ -3516,7 +3535,9 @@ if (!$_POST) {
         // operator checks it and saves. Nothing is issued without them.
         if ($refund_to_return) {
             $liveform_return = new liveform('add_erp_return');
-            $liveform_return->add_notice(lang(array('string' => 'The card refund of {var:1} has been processed. Issue the return invoice for the same lines to finish.', 'vars' => h(pg_order_money($order_row, $refund_done['cents'])))));
+            $liveform_return->add_notice(lang(array('string' => $refund_record_only
+                ? 'The card refund of {var:1} has been recorded. Issue the return invoice for the same lines to finish.'
+                : 'The card refund of {var:1} has been processed. Issue the return invoice for the same lines to finish.', 'vars' => h(pg_order_money($order_row, $refund_done['cents'])))));
             if ($refund_told_warning !== '') {
                 $liveform_return->add_warning(h($refund_told_warning));
             } elseif ($refund_told !== null) {
@@ -3529,7 +3550,7 @@ if (!$_POST) {
             )));
         }
 
-        $liveform->add_notice(lang('The refund has been processed.') . (($refund_told !== null) && $refund_told['mailed'] ? ' ' . lang('The buyer was told by e-mail.') : ''));
+        $liveform->add_notice(($refund_record_only ? lang('The refund has been recorded; nothing was sent to the payment service.') : lang('The refund has been processed.')) . (($refund_told !== null) && $refund_told['mailed'] ? ' ' . lang('The buyer was told by e-mail.') : ''));
         if ($refund_told_warning !== '') {
             $liveform->add_warning(h($refund_told_warning));
         }

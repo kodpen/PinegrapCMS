@@ -404,3 +404,17 @@ function test_currency_sign_no_place_writes_it_by_itself()
 		pg_assert_same($count, count($found[$path] ?? array()), $path . ': as many as named here');
 	}
 }
+
+// The installer stores "AED" with a no-break space after it, which trim()
+// leaves on: a sign after the figure ended in a blank.
+function test_currency_sign_stored_with_a_no_break_space()
+{
+	foreach (array("AED\u{00A0}", 'AED ', 'AED&nbsp;', 'AED&#160;') as $stored) {
+		pg_assert_same("29.31\u{00A0}AED", pg_money_placed('29.31', $stored, '', '', "-1\u{00A0}¤"), 'after the figure');
+		pg_assert_same("AED\u{00A0}-29.31", pg_money_placed('29.31', $stored, '', '-', "¤\u{00A0}-1"), 'before it, with the language\'s own space');
+	}
+
+	pg_assert_same("AED\u{00A0}29.31", pg_money_placed('29.31', "AED\u{00A0}", '', '', '-¤1'), 'right before the figure the blank stays');
+	pg_assert_same('&#8380;', pg_money_symbol_bare('&#8380;'), 'a sign without a blank');
+	pg_assert_same("\xA0x", pg_money_symbol_bare("\xA0x "), 'text that is not UTF-8');
+}

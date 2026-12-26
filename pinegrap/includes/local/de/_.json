@@ -2679,6 +2679,7 @@
     "{var:1} product{suffix:1} will have no other zone and cannot be shipped, and {var:2} shipping method{suffix:2} will have no other zone and will never be offered.": "{var:1} Produkt(e) haben keine andere Zone mehr und können nicht versandt werden, und {var:2} Versandart(en) haben keine andere Zone mehr und werden nie angeboten.",
     "{var:1} product{suffix:1} will have no other zone and cannot be shipped.": "{var:1} Produkt(e) haben keine andere Zone mehr und können nicht versandt werden.",
     "{var:1} product{suffix:1} {suffix:2} down to the last few, though not out yet.": "{var:1} Produkt(e) sind fast ausverkauft, aber noch nicht ganz.",
+    "{var:1} product{suffix:1} {suffix:2} running low in stock.": "Bei {var:1} Produkt(en) wird der Bestand knapp.",
     "{var:1} product{suffix:1} {var:2}.": "{var:1} Produkt(e) {var:2}.",
     "{var:1} promoted result{suffix:1}": "{var:1} hervorgehobene(s) Ergebnis(se)",
     "{var:1} proposal": "{var:1} Vorschlag",

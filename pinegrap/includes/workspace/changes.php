@@ -5174,6 +5174,8 @@ function ws_changes_map($viewer, $ids, $by = 'message_id')
             $warning = lang('The product goes on sale in the shop as soon as this is applied.');
         } elseif ($sees && $pending && ($type === 'variant_set') && ($action === 'update')) {
             $warning = ws_change_vs_warning((int) $row['record_id'], $values);
+        } elseif ($sees && $pending && ($action === 'update') && (($renamed = ws_ai_setting_renamed($type, (int) $row['record_id'], (string) (array_column($fields, 'from', 'name')['name'] ?? ''), $values)) !== '')) {
+            $warning = $renamed;
         } elseif ($sees && $pending && (ws_ai_tw_warning($type) !== '')) {
             $warning = ws_ai_tw_warning($type);
         } elseif ($sees && ($board['warning'] !== '')) {
@@ -6736,9 +6738,9 @@ function ws_change_write_stock($viewer, $action, $record, $values)
     ));
 
     // Crossing the low-stock line, announced once.
-    $threshold = (defined('ECOMMERCE_LOW_STOCK_THRESHOLD') && ((int) ECOMMERCE_LOW_STOCK_THRESHOLD > 0)) ? (int) ECOMMERCE_LOW_STOCK_THRESHOLD : 0;
+    $threshold = pg_product_stock_low_line_of((int) $record['id']);
 
-    if (($threshold > 0) && ($quantity <= $threshold) && (((int) $record['inventory'] !== 1) || ((int) $record['inventory_quantity'] > $threshold))) {
+    if (pg_product_stock_low_crossed($threshold, ((int) $record['inventory'] === 1) ? (int) $record['inventory_quantity'] : null, $quantity)) {
         pg_announce('stock.low', array(
             'product_id' => (int) $record['id'],
             'name'       => (string) $record['name'],

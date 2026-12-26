@@ -559,18 +559,18 @@ function pg_dashboard_ops_refunds()
 }
 
 /**
- * The condition of a product running low, or '' when the shop has set no
- * threshold.
+ * The condition of a product running low, or '' when the shop has neither a
+ * threshold nor a product with a minimum.
  *
  * @return string
  */
 function pg_dashboard_ops_low_stock_where()
 {
-    // Running low, only where the shop has set a threshold of its own: a
-    // made-up line would call a shop that keeps two of everything short of
-    // stock every day. The products list's "Running low" view reads the
-    // same condition.
-    return pg_product_low_stock_where(pg_product_stock_threshold());
+    // Running low, only where the shop has set a threshold or a product has a
+    // minimum of its own: a made-up line would call a shop that keeps two of
+    // everything short of stock every day. The products list's "Running low"
+    // view reads the same condition.
+    return pg_product_low_stock_site_where();
 }
 
 /**

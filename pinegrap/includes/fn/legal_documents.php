@@ -1197,7 +1197,7 @@ function pg_legal_document_payment_methods()
         'Credit/Debit Card'       => lang('Credit/Debit Card'),
         'PayPal Express Checkout' => lang('PayPal Express Checkout'),
         'Offline Payment'         => lang('Offline Payment'),
-        'Pay With Iyzico'         => lang('Pay With Iyzico'),
+        'Pay With Iyzico'         => lang('Pay with iyzico'),
     );
 
     // Each redirect driver's method, under the name the service writes.
