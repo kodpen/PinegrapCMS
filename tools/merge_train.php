@@ -946,44 +946,6 @@ function merge_train_wait_wakes($key, $since)
 	return ($key !== '') && ($key !== $since);
 }
 
-// The --wait settings from its arguments: 'since' a key --wait printed (12
-// hex digits) or '', 'interval' and 'timeout' in seconds, the interval at
-// least MERGE_TRAIN_WAIT_MIN_INTERVAL so the polling stays well inside
-// GitHub's hourly request budget, 'error' '' or what is wrong.
-function merge_train_wait_settings(array $arguments)
-{
-	$settings = array('since' => '', 'interval' => MERGE_TRAIN_WAIT_INTERVAL, 'timeout' => MERGE_TRAIN_WAIT_TIMEOUT, 'error' => '');
-
-	foreach ($arguments as $argument) {
-		if (!preg_match('/^--(since|interval|timeout)=(.*)$/', (string) $argument, $match)) {
-			$settings['error'] = "Unknown argument: $argument";
-
-			return $settings;
-		}
-
-		if ($match[1] === 'since') {
-			if (($match[2] !== '') && !preg_match('/^[0-9a-f]{12}$/', $match[2])) {
-				$settings['error'] = '--since takes the key --wait printed (12 hex digits).';
-
-				return $settings;
-			}
-
-			$settings['since'] = $match[2];
-		} elseif (!ctype_digit($match[2]) || ((int) $match[2] < 1)) {
-			$settings['error'] = '--' . $match[1] . ' takes a number of seconds.';
-
-			return $settings;
-		} else {
-			$settings[$match[1]] = (int) $match[2];
-		}
-	}
-
-	$settings['interval'] = max(MERGE_TRAIN_WAIT_MIN_INTERVAL, $settings['interval']);
-
-	return $settings;
-}
-
-// The test runner loads this file for the functions above.
 // The PRs a train took from `git log --first-parent --format="%P|%s"`, by
 // number: the head each was merged with, or '' for one taken as a squash,
 // whose commit does not name it.
@@ -1042,6 +1004,44 @@ function merge_train_label_taken_off(array $events)
 	return $off;
 }
 
+// The --wait settings from its arguments: 'since' a key --wait printed (12
+// hex digits) or '', 'interval' and 'timeout' in seconds, the interval at
+// least MERGE_TRAIN_WAIT_MIN_INTERVAL so the polling stays well inside
+// GitHub's hourly request budget, 'error' '' or what is wrong.
+function merge_train_wait_settings(array $arguments)
+{
+	$settings = array('since' => '', 'interval' => MERGE_TRAIN_WAIT_INTERVAL, 'timeout' => MERGE_TRAIN_WAIT_TIMEOUT, 'error' => '');
+
+	foreach ($arguments as $argument) {
+		if (!preg_match('/^--(since|interval|timeout)=(.*)$/', (string) $argument, $match)) {
+			$settings['error'] = "Unknown argument: $argument";
+
+			return $settings;
+		}
+
+		if ($match[1] === 'since') {
+			if (($match[2] !== '') && !preg_match('/^[0-9a-f]{12}$/', $match[2])) {
+				$settings['error'] = '--since takes the key --wait printed (12 hex digits).';
+
+				return $settings;
+			}
+
+			$settings['since'] = $match[2];
+		} elseif (!ctype_digit($match[2]) || ((int) $match[2] < 1)) {
+			$settings['error'] = '--' . $match[1] . ' takes a number of seconds.';
+
+			return $settings;
+		} else {
+			$settings[$match[1]] = (int) $match[2];
+		}
+	}
+
+	$settings['interval'] = max(MERGE_TRAIN_WAIT_MIN_INTERVAL, $settings['interval']);
+
+	return $settings;
+}
+
+// The test runner loads this file for the functions above.
 if (defined('PG_TEST_RUNNER')) {
 	return;
 }
