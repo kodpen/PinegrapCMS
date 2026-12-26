@@ -388,6 +388,7 @@ $mail_request = function () use ($mail_box, $mail_line, $span, $bind, $sample_ki
         $mail_line(lang('Topic'), array($span($sample_topic, '', lang('Topic'), $bind('topic')))),
         $mail_line(lang('Neighbourhood'), array($span($sample_neighbourhood, '', lang('Neighbourhood'), $bind('neighbourhood')))),
         $mail_line(lang('Place'), array($span($sample_place, '', lang('Place'), $bind('place')))),
+        $mail_line(lang('Photo or Document'), array($span('street-light.jpg', '', lang('Value'), $bind('photo__file_name')))),
     ), lang('Request'));
 };
 $mail_meeting = function () use ($mail_box, $mail_line, $span, $bind, $sample_subject, $sample_time, $sample_days) {
@@ -769,8 +770,11 @@ $request_widgets = array(
                     // file itself is the value the row is judged by.
                     $span('street-light.jpg', 'pg-field-value d-none', lang('Value'), $bind('photo')),
                     $link('street-light.jpg', '#', '', array(), array('target' => '_blank', 'rel' => 'noopener',
-                        '_bindings' => array('href' => 'photo', 'text' => 'photo'))),
+                        '_bindings' => array('href' => 'photo', 'text' => 'photo__file_name'))),
                 ), true),
+                $detail(lang('Contact by'), '', lang('Contact by'), $bound(lang('E-mail'), 'contact_method')),
+                $detail(lang('Email'), 'text-break', lang('Email'), $bound('jane.cooper@example.com', 'email')),
+                $detail(lang('Phone'), '', lang('Phone'), $bound('+90 555 000 00 00', 'phone')),
                 $detail(lang('Reference Code'), 'mb-0 font-monospace', lang('Reference Code'), $bound('ABC123', 'reference_code'))
             ),
             'words_label'   => lang('Your request'),
@@ -847,6 +851,9 @@ $request_widgets = array(
                 $detail(lang('Preferred Days'), '', lang('Preferred Days'), $bound($sample_days, 'preferred_days')),
                 $detail(lang('Resident'), '', lang('Resident'), $resident_name(), true),
                 $detail(lang('Organisation'), '', lang('Organisation'), $bound(lang('Linden Street Association'), 'organisation')),
+                $detail(lang('Contact by'), '', lang('Contact by'), $bound(lang('E-mail'), 'contact_method')),
+                $detail(lang('Email'), 'text-break', lang('Email'), $bound('jane.cooper@example.com', 'email')),
+                $detail(lang('Phone'), '', lang('Phone'), $bound('+90 555 000 00 00', 'phone')),
                 $detail(lang('Reference Code'), 'mb-0 font-monospace', lang('Reference Code'), $bound('ABC123', 'reference_code'))
             ),
             'words_label'   => lang('What would you like to talk about?'),

@@ -165,6 +165,9 @@ function ws_step_kinds()
         // Its fields follow from the kind of record it reads (ws_step_outputs()).
         'record_get' => array('label' => lang('Read a record'), 'type' => 'record_get', 'texts' => array('id'), 'lines' => array('id'),
             'outputs' => array($number('record_id', lang('Record')), $number('found', lang('Record found (1 or 0)')))),
+        // The records of the site that meet conditions (flow_records_find.php).
+        'records_find' => array('label' => lang('Find records'), 'type' => 'records_find', 'texts' => array('where'), 'lines' => array(),
+            'outputs' => ws_step_records_find_outputs()),
         // The records a list page's feed gives, or those new since the last
         // run (flow_records.php).
         'list_records' => array('label' => lang('Read the records of a list'), 'type' => 'list_records', 'texts' => array(), 'lines' => array(),
@@ -209,7 +212,7 @@ function ws_step_kinds()
 function ws_step_outputs_held()
 {
     return array('change' => array('*'), 'start_flow' => array('*'), 'webhook' => array('body'), 'mcp' => array('result'),
-        'row_add' => array('*'), 'row_set' => array('*'), 'row_get' => array('*'), 'rows_get' => array('*'), 'record_get' => array('*'), 'contact_group' => array('*'), 'ai' => array('*'), 'write_post' => array('*'), 'agent' => array('*'), 'assist' => array('*'), 'for_each' => array('items'), 'for_each_end' => array('list'));
+        'row_add' => array('*'), 'row_set' => array('*'), 'row_get' => array('*'), 'rows_get' => array('*'), 'record_get' => array('*'), 'records_find' => array('*'), 'contact_group' => array('*'), 'ai' => array('*'), 'write_post' => array('*'), 'agent' => array('*'), 'assist' => array('*'), 'for_each' => array('items'), 'for_each_end' => array('list'));
 }
 
 /**
@@ -431,6 +434,7 @@ function ws_step_outcomes()
  *            another), id (the record's id, or one value such as
  *            {{trigger.record_id}}), page_id (with record form, the page of
  *            the form whose answers it gives one by one, 0 for none)
+ * records_find: ws_step_records_find_normalize()
  * contact_group: ws_step_contact_group_normalize()
  * list_records: ws_flow_records_normalize()
  *
@@ -690,6 +694,9 @@ function ws_step_config_normalize($kind, $config)
                 'page_id' => ($record === 'form') ? $number($config['page_id'] ?? 0) : 0,
             );
 
+        case 'records_find':
+            return ws_step_records_find_normalize($config);
+
         case 'contact_group':
             return ws_step_contact_group_normalize($config);
 
@@ -932,6 +939,16 @@ function ws_step_config_problems($kind, $config, $name, $joined = false)
 
             break;
 
+        // A box that finds records names their kind, and its conditions if any.
+        case 'records_find':
+            if ($config['record'] === '') {
+                $problems[] = lang(array('string' => 'The box {var:1} needs the kind of record it finds.', 'vars' => $name));
+            }
+
+            $problems = array_merge($problems, ws_step_where_problems($config, $name, false, true));
+
+            break;
+
         case 'sms':
             $problems = ws_step_sms_problems($config, $name);
             break;
@@ -1095,6 +1112,10 @@ function ws_step_check($viewer, $kind, $config, $joined = false)
 
     if ($kind === 'record_get') {
         return ws_step_record_get_check($viewer, ws_step_config_normalize('record_get', $config));
+    }
+
+    if ($kind === 'records_find') {
+        return ws_step_records_find_check($viewer, ws_step_config_normalize('records_find', $config));
     }
 
     if ($kind === 'contact_group') {
@@ -1605,6 +1626,7 @@ function ws_step_fill_target($kind, $action)
         case 'row_get':
         case 'rows_get':
         case 'record_get':
+        case 'records_find':
         case 'contact_group':
             return 'json';
     }
@@ -2032,7 +2054,7 @@ function ws_step_idempotency_key($run_id, $node_id, $pass)
  * the record, the value and the count it looked at (ws_flow_graph_present()
  * keeps them back the same way), a start box's the flow it started, a table
  * box's the table and its columns (a box reading a row, its cells): only whoever may change the flow reads
- * them; everybody else reads that a change was made, or not.
+ * them; everybody else reads that the box ran, or could not.
  * Pure.
  *
  * @param string $kind    the box's kind
@@ -2043,7 +2065,7 @@ function ws_step_idempotency_key($run_id, $node_id, $pass)
  */
 function ws_step_result_shown($kind, $outcome, $text, $edit)
 {
-    if ($edit || !in_array((string) $kind, array('change', 'condition', 'start_flow', 'row_add', 'row_set', 'row_get', 'rows_get', 'record_get', 'contact_group', 'ai', 'write_post', 'agent', 'assist'), true) || ((string) $text === '')) {
+    if ($edit || !in_array((string) $kind, array('change', 'condition', 'start_flow', 'row_add', 'row_set', 'row_get', 'rows_get', 'record_get', 'records_find', 'contact_group', 'ai', 'write_post', 'agent', 'assist'), true) || ((string) $text === '')) {
         return (string) $text;
     }
 
@@ -2072,6 +2094,11 @@ function ws_step_result_shown($kind, $outcome, $text, $edit)
     // stay back.
     if ((string) $kind === 'record_get') {
         return ((string) $outcome === 'done') ? lang('A record was read.') : lang('No record was read.');
+    }
+
+    // So may the records found, and how many they are.
+    if ((string) $kind === 'records_find') {
+        return ((string) $outcome === 'done') ? lang('Records were looked for.') : lang('No records were looked for.');
     }
 
     // The contact may be one the reader does not reach.
@@ -2112,7 +2139,9 @@ function ws_step_result_shown($kind, $outcome, $text, $edit)
         return ((string) $outcome === 'yes') ? lang('The condition held.') : lang('The condition did not hold.');
     }
 
-    return ((string) $outcome === 'done') ? lang('The change was made.') : lang('The change could not be made.');
+    // A record that already held the values was not changed: whether it was is
+    // the owner's to read.
+    return ((string) $outcome === 'done') ? lang('A change box ran.') : lang('The change could not be made.');
 }
 
 /**
@@ -2140,15 +2169,26 @@ function ws_step_settlement($ok, $failed_routed)
  * read as before it was converted. Any other run is the flow's name as the
  * run started and the run's number for {{run}}; a change posts its decision
  * under a scheduled action's card in that action's channel, and such a box
- * has neither: its run's result says what it changed. Pure.
+ * has neither: its run's result says what it changed. count_of names the run,
+ * whose window a count "since the last run" is counted in
+ * (ws_flow_count_window()). Pure.
  *
  * @param array      $run     ws_flow_runs row
  * @param array      $context ws_flow_run_context()
  * @param array|null $anchor  ws_scheduled() of the context's anchor_id
- * @return array id, message_id, channel_id, name, run_count, last_run_at
+ * @return array id, message_id, channel_id, name, run_count, count_of
  */
 function ws_step_action_row($run, $context, $anchor)
 {
+    $count_of = array(
+        'run'        => (int) $run['id'],
+        'flow_id'    => (int) ($run['flow_id'] ?? 0),
+        'version_id' => (int) ($run['version_id'] ?? 0),
+        'started_at' => (int) ($run['started_at'] ?? 0),
+        'sched_run'  => (int) ($context['sched_run'] ?? 0),
+        'event'      => ((string) ($context['event'] ?? '') !== ''),
+    );
+
     if (is_array($anchor) && ws_scheduled_anchor_converted($anchor) && ((int) $anchor['id'] === (int) ($context['anchor_id'] ?? 0))) {
         return array(
             'id'          => (int) $anchor['id'],
@@ -2156,7 +2196,7 @@ function ws_step_action_row($run, $context, $anchor)
             'channel_id'  => (int) ($anchor['channel_id'] ?? 0),
             'name'        => (string) $anchor['name'],
             'run_count'   => max(0, (int) ($anchor['run_count'] ?? 0) - 1),
-            'last_run_at' => (int) ($anchor['last_run_at'] ?? 0),
+            'count_of'    => $count_of,
         );
     }
 
@@ -2166,14 +2206,12 @@ function ws_step_action_row($run, $context, $anchor)
         'channel_id'  => 0,
         'name'        => (string) ($context['flow_name'] ?? ''),
         'run_count'   => max(0, (int) $run['id'] - 1),
-        'last_run_at' => 0,
+        'count_of'    => $count_of,
     );
 }
 
 /**
- * The converted scheduled action a run started from, as its steps count
- * from it: the action's run that started this one has already counted as
- * its last, so "since the last run" counts from the run before it.
+ * The converted scheduled action a run started from.
  *
  * @param array $context ws_flow_run_context()
  * @return array|null ws_scheduled(), null for a run no action started
@@ -2182,14 +2220,7 @@ function ws_step_run_anchor($context)
 {
     $anchor = ((int) ($context['anchor_id'] ?? 0) > 0) ? ws_scheduled((int) $context['anchor_id']) : null;
 
-    if (!is_array($anchor)) {
-        return null;
-    }
-
-    $anchor['last_run_at'] = (int) db_value("SELECT MAX(started_at) FROM ws_scheduled_runs
-        WHERE action_id = '" . (int) $anchor['id'] . "' AND id < '" . (int) ($context['sched_run'] ?? 0) . "'");
-
-    return $anchor;
+    return is_array($anchor) ? $anchor : null;
 }
 
 /**
@@ -2288,9 +2319,12 @@ function ws_step_run($run, $step, $node, $graph, $owner)
         $refusal = ($person['error'] === '') && (($config['purpose'] ?? '') === 'marketing') ? ws_flow_mail_marketing_refusal($person['email']) : '';
 
         // A run that joining a contact group started writes no marketing
-        // to a contact who opted out of that group's e-mail.
+        // to a contact who opted out of that group's e-mail; one a delivery
+        // started, none about an order that no longer stands or that this
+        // box has written about.
         if (($person['error'] === '') && ($refusal === '') && (($config['purpose'] ?? '') === 'marketing')) {
             $refusal = ws_flow_mail_group_refusal($run);
+            $refusal = ($refusal !== '') ? $refusal : ws_flow_mail_delivery_refusal($run, (string) $node['id']);
         }
 
         if (($person['error'] !== '') || ($refusal !== '')) {
@@ -2395,6 +2429,14 @@ function ws_step_run($run, $step, $node, $graph, $owner)
         $end = ws_step_settlement(false, $routed);
         ws_flow_step_settle($step, 'running', $end['status'], $end['outcome'], $refusal);
 
+        return;
+    }
+
+    // A flow writes so many messages in an hour: the box that would write the
+    // next one writes nothing and the run stops there, whole.
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/flow_message_ceiling.php');
+
+    if (ws_flow_messages_stop($run, $step, $kind, $check['action'], $row)) {
         return;
     }
 
@@ -2504,6 +2546,8 @@ function ws_step_run($run, $step, $node, $graph, $owner)
         $done = ws_step_rows_get_do($owner, $action);
     } elseif ($kind === 'record_get') {
         $done = ws_step_record_get_do($owner, $action);
+    } elseif ($kind === 'records_find') {
+        $done = ws_step_records_find_do($owner, $action);
     } elseif ($kind === 'sms') {
         $done = ws_step_sms_do($action, $step_context + array('viewer' => $owner, 'row' => $row), ws_step_sms_reference($run['id'], $step['node_id'], $step['pass'] ?? 0));
     } elseif ($kind === 'whatsapp') {
@@ -2535,8 +2579,9 @@ function ws_step_run($run, $step, $node, $graph, $owner)
     // An approval box asked: it waits for the request to end
     // (flow_runs.php). So does an MCP box that asked, its arguments kept
     // beside its values for the call (ws_step_mcp_asked_arguments()), and a
-    // change box that proposed its change.
-    if ((($kind === 'approval') || $asks) && !empty($done['ok'])) {
+    // change box that proposed its change. One whose record already holds the
+    // values asked nobody (held) and ends here.
+    if ((($kind === 'approval') || $asks) && !empty($done['ok']) && empty($done['held'])) {
         ws_flow_approval_wait($step, (int) ($done['approval_id'] ?? 0), (string) ($done['text'] ?? ''), ws_step_result_data($kind, $node['config'], $done) + array_intersect_key($done, array('call' => true)), $kind);
         return;
     }
@@ -2720,6 +2765,7 @@ function ws_flow_box_try($viewer, $flow, $data)
 
             if (($person['error'] === '') && ($refusal === '') && (($config['purpose'] ?? '') === 'marketing')) {
                 $refusal = ws_flow_mail_group_refusal($run);
+                $refusal = ($refusal !== '') ? $refusal : ws_flow_mail_delivery_refusal($run, (string) $node['id']);
             }
 
             if (($person['error'] !== '') || ($refusal !== '')) {
@@ -2845,7 +2891,11 @@ function ws_flow_box_try($viewer, $flow, $data)
             $action['text'] = lang(array('string' => 'Flow “{var:1}”: {var:2}', 'vars' => array((string) $flow['name'], $action['text'])));
         }
 
-        if ($kind === 'mcp') {
+        $held = ($kind === 'change') ? ws_scheduled_change_held($owner, 0, $action) : '';
+
+        if ($held !== '') {
+            $said = $held;
+        } elseif ($kind === 'mcp') {
             $said = ws_step_mcp_text($action);
         } elseif (($kind === 'change') && !empty($action['asks'])) {
             $said = ws_step_change_ask_said(ws_step_change_told($owner, $action)['text'], (string) $action['channel_name']);
@@ -2857,6 +2907,8 @@ function ws_flow_box_try($viewer, $flow, $data)
             $said = ws_step_rows_get_text($action);
         } elseif ($kind === 'record_get') {
             $said = ws_step_record_get_text($action);
+        } elseif ($kind === 'records_find') {
+            $said = ws_step_records_find_text($action);
         } elseif ($kind === 'sms') {
             $said = ws_step_sms_text($action);
         } elseif ($kind === 'whatsapp') {
@@ -2910,7 +2962,10 @@ function ws_flow_box_try($viewer, $flow, $data)
             return array('outcome' => ws_flow_condition_settlement($held['holds'])['outcome'], 'said' => $held['text']) + $answer;
         }
 
-        $held = ws_scheduled_rules_hold($owner, array($check['rule']), array('last_run_at' => 0));
+        // A count is read in the window of the run chosen; without one, in
+        // that of a run starting now.
+        $counted = ($run_id > 0) ? $run : array('id' => 0, 'flow_id' => (int) $flow['id']);
+        $held = ws_scheduled_rules_hold($owner, array($check['rule']), ws_step_action_row($counted, ($run_id > 0) ? ws_flow_run_context($run) : array(), null));
         $end = ws_flow_condition_settlement(!empty($held['ok']));
 
         return array(
@@ -3470,7 +3525,7 @@ function ws_step_mcp_ask($owner, $action, $flow_name, $starter_id)
         'approvers' => array((int) $owner['id']),
         'rule'      => 'any',
         'closes_at' => (int) ($action['closes_at'] ?? 0),
-    ));
+    ), 0, true, true);
 
     if (!$created['ok']) {
         return $fail(lang(array('string' => 'Could not ask for approval in #{var:1}: {var:2}', 'vars' => array($channel['name'], $created['error']))));
@@ -3804,7 +3859,8 @@ function ws_step_change_ask_said($change, $channel)
  * @param array  $action     the checked change, with asks, channel_id, closes_at
  * @param string $flow_name  the flow's name, as the run started
  * @param int    $starter_id who started the run
- * @return array ok, text, data; approval_id, message_id
+ * @return array ok, text, data; approval_id, message_id; held where nobody
+ *               was asked, as the record already holds the values
  */
 function ws_step_change_ask($owner, $action, $flow_name, $starter_id)
 {
@@ -3812,6 +3868,13 @@ function ws_step_change_ask($owner, $action, $flow_name, $starter_id)
 
     if (!$channel) {
         return array('ok' => false, 'text' => lang('The channel to write in is gone.'), 'data' => array());
+    }
+
+    // A record that already holds the values leaves nothing to approve.
+    $held = ws_scheduled_change_held($owner, 0, $action);
+
+    if ($held !== '') {
+        return array('ok' => true, 'text' => $held, 'data' => array('record_id' => (int) $action['id']), 'held' => true);
     }
 
     $told = ws_step_change_told($owner, $action);
@@ -3825,7 +3888,7 @@ function ws_step_change_ask($owner, $action, $flow_name, $starter_id)
         'approvers' => array((int) $owner['id']),
         'rule'      => 'any',
         'closes_at' => (int) ($action['closes_at'] ?? 0),
-    ));
+    ), 0, true, true);
 
     if (!$created['ok']) {
         return array('ok' => false, 'text' => lang(array('string' => 'Could not ask for approval in #{var:1}: {var:2}', 'vars' => array($channel['name'], $created['error']))), 'data' => array());
@@ -4508,8 +4571,9 @@ function ws_step_row_check($viewer, $kind, $config)
     $table = ws_wtable((int) $config['table_id']);
     $gate = $table ? ws_wtable_flow_check($viewer, (int) $table['id'], 'edit') : 'refused';
 
+    // Not by its name: whoever asks may not reach the table.
     if ($gate === 'paused') {
-        return $refuse(lang(array('string' => 'The owner of the table “{var:1}” has left the team: nothing is written in it until they are back.', 'vars' => (string) $table['name'])), true);
+        return $refuse(lang('The owner of this table has left the team: nothing is written in it until they are back.'), true);
     }
 
     if ($gate !== '') {

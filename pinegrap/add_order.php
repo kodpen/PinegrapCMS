@@ -67,6 +67,17 @@ $liveform = new liveform('add_order');
 $user = validate_user();
 validate_ecommerce_access($user);
 
+// The counter sells while the shop is on, and while it is off on a site that
+// keeps its books here (the ERP). The product search answers either way: the
+// Bundle card of the product screen asks it.
+if (!pg_shop_part_open('counter') && ($request !== 'search_products')) {
+    if ($ajax) {
+        add_order_json(array('ok' => false, 'code' => 'shop_off', 'message' => lang('E-commerce is not enabled on this site.')), 403);
+    }
+
+    pg_shop_off_refuse();
+}
+
 require_once(PG_FUNCTIONS_DIR . '/includes/local_sale.php');
 
 /* ---------------------------------------------------------
@@ -85,7 +96,7 @@ if ($request === 'search_products') {
     // in a bundle, rather than a save refused on an error page.
     $rows = db_items(
         "SELECT id, name, short_description, inventory, inventory_quantity, backorder, price, taxable, tax_rate, gift_card,
-            selection_type, recurring"
+            selection_type, recurring" . pg_shop_tax_class_sql()
             . pg_product_gift_select_sql('products')
             . (pg_bundles_ready() ? ', bundle' : '')
             . (pg_schema_has('products', 'recycled') ? ', recycled' : '') . "
@@ -96,8 +107,11 @@ if ($request === 'search_products') {
          LIMIT 10"
     );
     $results = array();
+    $exempt = local_sale_tax_exempt();
+    $include = pg_prices_include_tax();
     foreach ((array) $rows as $row) {
-        $rate = local_sale_tax_exempt() ? 0.0 : local_sale_line_rate($row);
+        $rate = $exempt ? 0.0 : local_sale_line_rate($row);
+        $price = pg_price_without_tax(pg_local_order_round($row['price']), pg_local_order_untaxed_rate($row, $exempt, $include), pg_local_order_step());
         $results[] = array(
             'id' => (int) $row['id'],
             'name' => (string) $row['name'],
@@ -108,7 +122,7 @@ if ($request === 'search_products') {
             'inventory_quantity' => ((int) $row['inventory'] === 1) ? local_sale_product_stock($row) : 0,
             // Sold past its stock (local_sale_stock_error()).
             'backorder' => (int) $row['backorder'],
-            'price_text' => local_sale_money_text(local_sale_prices_net() ? pg_local_order_round($row['price']) : pg_local_order_unit_gross($row['price'], $rate)),
+            'price_text' => local_sale_money_text(pg_local_order_unit_shown($price, $rate, $include, local_sale_prices_net())),
             // Shown under the name instead of being added (a gift card).
             'refusal' => local_sale_product_refusal($row),
             // Why the Bundle card cannot add it, '' when it can.

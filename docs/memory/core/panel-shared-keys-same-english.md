@@ -24,3 +24,4 @@ module: ad_conversions_log
 - The advertising settings said "etkinlik" for a sent event, their log "olay"; all say "olay" now. A tab of Meta's or TikTok's own screen is quoted as "Test events". `Key events` keeps "Önemli etkinlikler", Google Analytics' own name.
 
 - Held by `tests/technical_events_word_test.php`, which reads the call sites and every sentence with "event" on the integration screens.
+- The Page Design Studio's labels do the same with `_sdT`'s third argument: [[panel-shared-keys-designer]].

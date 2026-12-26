@@ -32,7 +32,9 @@ function get_shopping_cart($properties) {
 
     // A cart in a market prints its amounts as they are, in its currency.
     $display = pg_market_cart_display_begin();
-    $output = get_shopping_cart_content($properties);
+    $output = pg_db_keeping(function () use ($properties) {
+        return get_shopping_cart_content($properties);
+    });
     pg_order_display_end($display);
 
     return $completed_order_line . $output;
@@ -88,6 +90,8 @@ function get_shopping_cart_content($properties) {
     $_SESSION['ecommerce']['billing_information_page_id'] = $next_page_id_without_shipping;
     
     $form = new liveform('shopping_cart');
+
+    pg_checkout_gone_tell($form);
     
     // If a reference code was passed in the query string, then retrieve order.
 
@@ -2188,6 +2192,10 @@ function get_shopping_cart_content($properties) {
             $date_and_time_fields = array();
             $time_fields = array();
 
+            // The products' pictures, read once for all recipients: none whose file
+            // was deleted.
+            $line_pictures = pg_shop_order_pictures($order_id);
+
             foreach ($recipients as $key => $recipient) {
 
                 $recipient['shipping'] = false;
@@ -2405,6 +2413,8 @@ function get_shopping_cart_content($properties) {
                     }
 
                     $item['image_url'] = '';
+
+                    $item['image_name'] = $line_pictures[$item['product_id']] ?? '';
 
                     if ($item['image_name'] != '') {
                         $item['image_url'] = pg_product_picture_url($item['image_name'], PATH);
@@ -2730,6 +2740,7 @@ function get_shopping_cart_content($properties) {
                                                 WHERE
                                                     page_id = '" . $submitted_form['page_id'] . "'
                                                     AND (rss_field = 'title')
+                                                    AND (office_use_only = 0)
                                                 ORDER BY sort_order");
 
                                             $title = get_submitted_form_title($submitted_form['id']);

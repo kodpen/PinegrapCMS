@@ -7,7 +7,8 @@
  * its own so its stubs meet no other test's functions. $shop['steps'] is a
  * list of SQL statements, the word "run" and the words "forget rates" (a shop
  * from before the pass kept the rates it had seen); prints one JSON list, what
- * each run did and left, for tests/erp_order_profit_cost_later_test.php.
+ * each run did and left, for tests/erp_order_profit_cost_later_test.php and
+ * tests/erp_profit_service_without_cost_test.php.
  *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
@@ -40,7 +41,8 @@ $pdo = new PDO('sqlite::memory:');
 $pdo->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
 
 $tables = array(
-    'products' => 'id INTEGER PRIMARY KEY, name, short_description, tax_rate, start DEFAULT 0, selection_type DEFAULT \'\', gift_card INTEGER DEFAULT 0',
+    'products' => 'id INTEGER PRIMARY KEY, name, short_description, tax_rate, start DEFAULT 0, selection_type DEFAULT \'\', gift_card INTEGER DEFAULT 0,'
+        . ' shippable INTEGER DEFAULT 1, inventory INTEGER DEFAULT 1, bundle INTEGER DEFAULT 0',
     'orders' => 'id INTEGER PRIMARY KEY, order_number, status DEFAULT \'complete\', order_date INTEGER, subtotal INTEGER DEFAULT 0, discount INTEGER DEFAULT 0,'
         . ' tax INTEGER DEFAULT 0, shipping INTEGER DEFAULT 0, surcharge INTEGER DEFAULT 0, installment_charges INTEGER DEFAULT 0, total INTEGER DEFAULT 0,'
         . ' gift_card_discount INTEGER DEFAULT 0, refunded_amount INTEGER DEFAULT 0, payment_method DEFAULT \'\', erp_invoice_id INTEGER DEFAULT 0,'
@@ -60,6 +62,8 @@ $tables = array(
         . ' line_total INTEGER DEFAULT 0, discount_amount INTEGER DEFAULT 0, parent_line_id INTEGER DEFAULT 0,'
         . ' tax_rate REAL DEFAULT 0, tax_total INTEGER DEFAULT 0, withholding_code DEFAULT \'\', withholding_rate REAL DEFAULT 0',
     'erp_stock_moves' => 'id INTEGER PRIMARY KEY, invoice_id INTEGER, line_id INTEGER, product_id INTEGER, kind, quantity REAL DEFAULT 1, cost_total INTEGER',
+    'product_bundle_items' => 'bundle_id INTEGER, product_id INTEGER, quantity INTEGER DEFAULT 1',
+    'erp_invoice_item_components' => 'line_id INTEGER, product_id INTEGER, quantity INTEGER DEFAULT 1',
     'erp_product_costs' => 'product_id INTEGER PRIMARY KEY, avg_cost INTEGER, last_cost INTEGER DEFAULT 0, updated_at INTEGER DEFAULT 0',
     'erp_account_transactions' => 'id INTEGER PRIMARY KEY, kind, direction, doc_date, amount_base INTEGER, doc_type, doc_id INTEGER',
     'erp_cash_transactions' => 'id INTEGER PRIMARY KEY, doc_type, doc_id INTEGER, direction, doc_date, amount_base INTEGER',
@@ -110,16 +114,19 @@ $texts = array();
 function pg_config_text($key) { global $texts; return $texts[$key] ?? ''; }
 function pg_config_text_save($key, $value) { global $texts; $texts[$key] = (string) $value; return true; }
 function erp_shipping_taxed() { return false; }
+function pg_orders_units_to_send(array $order_ids, $now = null) { return array(); }
 function erp_stock_ready() { return true; }
 function pg_returns_ready() { return false; }
 function pg_stock_ready() { return false; }
-function erp_stock_cost($product_id) { return db_item("SELECT avg_cost, last_cost FROM erp_product_costs WHERE product_id = '" . (int) $product_id . "'") ?: array('avg_cost' => 0, 'last_cost' => 0); }
+function erp_stock_cost($product_id) { return db_item("SELECT avg_cost, last_cost FROM erp_product_costs WHERE product_id = '" . (int) $product_id . "'") ?: null; }
+function erp_stock_bundles_ready() { return true; }
+function pg_bundle_items($bundle_id) { return db_items("SELECT product_id, quantity FROM product_bundle_items WHERE bundle_id = '" . (int) $bundle_id . "'"); }
 function pg_base_move_erp_refusal() { return ''; }
 function pg_list_search_fold($text) { return strtolower((string) $text); }
 // The report's small remainders, closed on invoices: this shop closed none.
 function erp_remainder_profit(&$totals, &$months, $from, $to) {}
 
-foreach (array('fn/ecommerce', 'fn/order_discount_donation', 'erp/money', 'erp/fx', 'erp/order_bridge', 'erp/accountant', 'erp/vat_report', 'erp/cash_rounding', 'erp/profit', 'erp/order_profit', 'erp/profitability', 'erp/order_profit_view') as $file) {
+foreach (array('fn/ecommerce', 'fn/tax_inside', 'fn/order_discount_donation', 'erp/money', 'erp/fx', 'erp/order_bridge', 'erp/accountant', 'erp/vat_report', 'erp/cash_rounding', 'erp/profit', 'erp/order_profit', 'erp/profitability', 'erp/order_profit_view') as $file) {
     require_once(PG_FUNCTIONS_DIR . '/includes/' . $file . '.php');
 }
 
@@ -149,6 +156,9 @@ foreach ($shop['steps'] as $step) {
     $groups = erp_profitability_report('2026-01-01', '2026-12-31')['groups'];
     $out[] = array('done' => (int) $run['done'], 'reason' => (string) $run['reason'], 'orders' => $orders,
         'report' => array((int) $report['totals']['cogs'], (int) $report['totals']['net'], (int) $report['uncosted_lines']),
+        'zero_cost' => (int) ($report['zero_cost_lines'] ?? 0),
+        'incomplete' => array_column($groups, 'incomplete', 'product_id'),
+        'break_even' => array_map(function ($even) { return $even['price']; }, erp_profitability_break_evens('2026-03-31', null)),
         'profitability' => array(array_sum(array_column($groups, 'cost_product')), array_sum(array_column($groups, 'net'))));
 }
 

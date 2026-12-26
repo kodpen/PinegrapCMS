@@ -102,6 +102,7 @@ $checkout = isset($_POST['submit_checkout']);
 if ((isset($_POST['submit_update_cart']) || $checkout) && $oid > 0) {
     $qty_arr = (isset($_POST['quantities']) && is_array($_POST['quantities'])) ? $_POST['quantities'] : array();
     $applied = 0;
+    $shipping_due = array();
     foreach ($qty_arr as $iid => $q) {
         $iid = (int)$iid;
         // Only a whole number is a quantity (pg_cart_posted_quantity()): an
@@ -147,11 +148,14 @@ if ((isset($_POST['submit_update_cart']) || $checkout) && $oid > 0) {
             // A recipient that already has an address and a shipping method
             // is charged for what it now holds.
             if (($q != (int)$line['quantity']) && $line['ship_to_id'] && ($line['complete'] == 1)) {
-                require_once(PG_FUNCTIONS_DIR . '/shipping.php');
-                update_shipping_cost_for_ship_to($line['ship_to_id']);
+                $shipping_due[] = $line['ship_to_id'];
             }
             $applied++;
         }
+    }
+    if ($shipping_due) {
+        require_once(PG_FUNCTIONS_DIR . '/shipping.php');
+        pg_shipping_costs_update($shipping_due);
     }
     // ── Donation rows ──────────────────────────────────────────────────
     // Products with selection_type='donation' have no meaningful quantity —
@@ -641,7 +645,9 @@ if (!$add_held && !empty($_POST['quick_add']) && $oid > 0 && function_exists('ad
                 default_quantity, inventory, " . pg_stock_web_sql('products') . " AS inventory_quantity, backorder
          FROM products WHERE id = '" . e($qa_pid) . "' LIMIT 1") : null;
 
-    if (!$qa_product) {
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/catalog_reach.php');
+
+    if (!$qa_product || pg_catalog_product_closed($qa_pid)) {
         $lf->mark_error('quick_add_product_id', lang('The item that you selected could not be found. Please select a different item to add.'));
     } elseif (($qa_product['enabled'] != 1)
               || (($qa_product['inventory'] == 1) && ($qa_product['inventory_quantity'] <= 0) && ($qa_product['backorder'] != 1))) {

@@ -64,6 +64,24 @@ function test_print_order_tracking_text_every_parcel_with_carrier()
 	pg_assert_same('', pg_print_order_tracking_text(array()), 'no parcels');
 }
 
+// The paper a shop shows a bank says on which day the goods arrived; the
+// planned delivery date above it is no proof.
+function test_print_order_tracking_text_says_the_day_of_delivery()
+{
+	$at = mktime(12, 0, 0, 12, 4, 2026);
+	$day = pg_shipment_delivered_day(array('status' => 'delivered', 'delivered_at' => (string) $at));
+
+	pg_assert_contains('2026', $day);
+	pg_assert_same('', pg_shipment_delivered_day(array('status' => 'in_transit', 'delivered_at' => (string) $at)), 'not marked delivered');
+	pg_assert_same('', pg_shipment_delivered_day(array('status' => 'delivered', 'delivered_at' => '0')), 'day not known');
+
+	pg_assert_same('1Z999 (UPS), ' . h(lang(array('string' => 'delivered on {var:1}', 'vars' => array($day)))),
+		pg_print_order_tracking_text(array(array('number' => '1Z999', 'carrier_name' => 'UPS', 'delivered_on' => $day))));
+	pg_assert_same('1Z999 (UPS)', pg_print_order_tracking_text(array(array('number' => '1Z999', 'carrier_name' => 'UPS', 'delivered_on' => ''))));
+
+	pg_assert_contains("'delivered_on' => pg_shipment_delivered_day(\$shipment_row)", print_order_shipping_card_source(), 'the printed order hands it over');
+}
+
 // The card goes above each real recipient's items; the "no shipping"
 // recipient (ship_to_id 0) and an order with no recipient print as before.
 function test_print_order_prints_card_per_real_recipient()

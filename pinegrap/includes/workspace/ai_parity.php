@@ -85,7 +85,7 @@ function ws_ai_parity()
             'label'  => 'The talk: documents, cards read back, the work list and link buttons',
             'area'   => 'workspace',
             'routes' => array('workspace.claude.requests.talk', 'workspace.claude.requests.talk.card', 'workspace.claude.requests.document', 'workspace.claude.requests.work'),
-            'tools'  => array('read_talk', 'read_card', 'write_document'),
+            'tools'  => array('read_talk', 'read_card', 'write_document', 'ask_person'),
         ),
         'pins' => array(
             'label'  => 'Pins',
@@ -125,7 +125,7 @@ function ws_ai_parity()
             'tools'  => array('search_records', 'read_record', 'propose_change'),
         ),
         'canvas' => array('channel_tool' => 'canvas', 'label' => 'Canvas', 'area' => 'workspace', 'routes' => array('workspace.canvas.*', 'workspace.canvases.*', 'workspace.messages.canvas.*'), 'tools' => array('change_canvas', 'find_photos', 'edit_live_page', 'propose_change')),
-        'page' => array('channel_tool' => 'page', 'label' => 'Live page', 'area' => 'workspace'),
+        'page' => array('channel_tool' => 'page', 'label' => 'Live page', 'area' => 'workspace', 'routes' => array('workspace.claude.requests.page')),
         'flows' => array(
             'label'  => 'Flows and their runs',
             'area'   => 'workspace',

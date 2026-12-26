@@ -52,7 +52,7 @@ function test_returns_given_back_staff_actions()
 	pg_assert_same(array('closed', 'given_back'), pg_return_staff_actions('received', returns_given_back_test_row('received')));
 	pg_assert_same(array('closed'), pg_return_staff_actions('received'));
 	pg_assert_same(array('given_back'), pg_return_staff_actions('closed', returns_given_back_test_row('closed')));
-	pg_assert_same(array(), pg_return_staff_actions('closed', returns_given_back_test_row('closed', 0)));
+	pg_assert_same(array('received'), pg_return_staff_actions('closed', returns_given_back_test_row('closed', 0)), 'its parcel may still arrive');
 	pg_assert_same(array(), pg_return_staff_actions('given_back', returns_given_back_test_row('given_back')), 'an end');
 	pg_assert_false(pg_return_can_move('closed', 'given_back', 'customer'), 'staff say it');
 }

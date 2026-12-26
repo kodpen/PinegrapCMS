@@ -285,6 +285,50 @@ function test_api_returns_ship_keeps_the_approvals_carrier_when_none_is_sent()
 	pg_assert_false(array_key_exists('carrier', $checked['options']));
 }
 
+// Whether the buyer got the money of a refund by hand: passed on as said, left
+// to the write function when it is not, and nothing a driver refund reads.
+function test_api_returns_money_to_buyer()
+{
+	$context = array('plan' => array('driver' => 'iyzico', 'remaining' => 5000));
+	$options = function ($sent) use ($context) {
+		$checked = api_return_action_check(api_returns_test_row('received'), array('action' => 'refund', 'amount' => 100) + $sent, $context);
+		pg_assert_true($checked['ok'], $checked['message']);
+
+		return $checked['options'];
+	};
+
+	pg_assert_same(false, $options(array('method' => 'manual', 'money_to_buyer' => false))['money_to_buyer']);
+	pg_assert_same(true, $options(array('method' => 'manual', 'money_to_buyer' => true))['money_to_buyer']);
+	pg_assert_false(array_key_exists('money_to_buyer', $options(array('method' => 'manual'))));
+	pg_assert_false(array_key_exists('money_to_buyer', $options(array('method' => 'driver', 'money_to_buyer' => false))));
+
+	$checked = api_return_action_check(api_returns_test_row('requested'), array('action' => 'approve', 'money_to_buyer' => false), array());
+	pg_assert_same(array(false, 'money_to_buyer'), array($checked['ok'], $checked['field']));
+}
+
+// notify is optional on the actions that mail, and read by no other.
+function test_api_returns_notify_is_the_callers_choice()
+{
+	$context = array('suggested' => array('carrier' => 'yurtici', 'carrier_code' => 'Y-100'), 'codes' => array(),
+		'plan' => array('driver' => 'iyzico', 'remaining' => 5000));
+
+	foreach (array('approve' => 'requested', 'reject' => 'requested', 'without_goods' => 'requested', 'refund' => 'received') as $action => $status) {
+		$call = array('action' => $action) + (($action === 'refund') ? array('amount' => 100, 'method' => 'manual') : array('note' => 'x'));
+
+		$checked = api_return_action_check(api_returns_test_row($status), $call, $context);
+		pg_assert_true($checked['ok'], $action . ' ' . $checked['message']);
+		pg_assert_false(array_key_exists('notify', $checked['options']), $action . ': left out, it mails');
+
+		foreach (array(true, false) as $notify) {
+			$checked = api_return_action_check(api_returns_test_row($status), $call + array('notify' => $notify), $context);
+			pg_assert_same($notify, $checked['options']['notify'], $action);
+		}
+	}
+
+	$checked = api_return_action_check(api_returns_test_row('approved'), array('action' => 'ship', 'notify' => false), array());
+	pg_assert_same(array(false, 'notify'), array($checked['ok'], $checked['field']));
+}
+
 function test_api_returns_refund_checks()
 {
 	$plan = array('driver' => 'iyzico', 'remaining' => 5000);

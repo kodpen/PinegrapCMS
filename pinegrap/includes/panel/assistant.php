@@ -20,8 +20,8 @@
  *                                   answered, its waiting fill drawn or decided
  *   pg_panel_assistant_talk_leave   a button of a job's leave card
  *   pg_panel_assistant_talk_piece   a piece drawn in the background by this tab
- *   pg_panel_assistant_channel_sync  the reader's pieces waiting in a channel
- *   pg_panel_assistant_channel_again "Draw again" under an answer in a channel
+ *   pg_panel_assistant_channel_sync  the reader's pieces waiting in a channel or on a task
+ *   pg_panel_assistant_channel_again "Draw again" under an answer in a channel or a run on a task
  *   pg_panel_assistant_talk_download a design's, a presentation's or a document's download
  *
  * Every role with a seat in the Workspace may use them: they are exempt
@@ -108,6 +108,7 @@ function pg_panel_assistant_talk_plans($request, $action)
     validate_token();
     $user = pg_panel_assistant_gate(true);
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_own_plans.php');
     respond(array('status' => 'success', 'data' => array('on' => ws_ai_own_plans_keep_switch(!empty($request['on']), (int) $user['id']))));
 }
 
@@ -130,6 +131,8 @@ function pg_panel_assistant_line_fields($answer, $request)
 {
     global $user;
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_screen_fill.php');
+
     if ((($answer['status'] ?? '') === 'success') && function_exists('ws_ai_fill_line_keep')) {
         ws_ai_fill_line_keep((int) ($answer['data']['message_id'] ?? 0), (int) ($user['id'] ?? 0), $request);
     }
@@ -142,6 +145,7 @@ function pg_panel_assistant_talk_filled($request, $action)
     pg_panel_assistant_session();
     validate_token();
     $user = pg_panel_assistant_gate();
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_screen_fill.php');
     respond(ws_ai_fill_report(ws_viewer($user), $request));
 }
 
@@ -150,6 +154,7 @@ function pg_panel_assistant_screen($request, $action)
     pg_panel_assistant_session();
     validate_token();
     $user = pg_panel_assistant_gate();
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_screen_outside.php');
     respond(ws_ai_outside_act(ws_viewer($user), $request));
 }
 
@@ -202,6 +207,13 @@ function pg_panel_assistant_permission_give($request, $action)
         : array('status' => $done['card'] ? 'success' : 'error', 'message' => $done['error'], 'data' => array('card' => $done['card'], 'refused' => $done['error'])));
 }
 
+function pg_panel_assistant_talk_answers($request, $action)
+{
+    pg_panel_assistant_session();
+    validate_token();
+    respond(pg_assistant_talk_answers(pg_panel_assistant_gate(), $request));
+}
+
 function pg_panel_assistant_talk_leave($request, $action)
 {
     pg_panel_assistant_session();
@@ -222,6 +234,7 @@ function pg_panel_assistant_channel_sync($request, $action)
     validate_token();
     // Loads the module, before a function of it is called.
     $user = pg_panel_assistant_gate();
+    ws_ai_cards_load();
     respond(ws_ai_made_sync($user, $request));
 }
 
@@ -230,7 +243,9 @@ function pg_panel_assistant_channel_again($request, $action)
     pg_panel_assistant_session();
     validate_token();
     $user = pg_panel_assistant_gate();
-    $done = ws_ai_made_again($user, (int) ($request['message_id'] ?? 0));
+    ws_ai_cards_load();
+    $done = ((int) ($request['request_id'] ?? 0) > 0) ? ws_ai_made_again_task($user, (int) $request['request_id'])
+        : ws_ai_made_again($user, (int) ($request['message_id'] ?? 0));
     respond(array('status' => $done['ok'] ? 'success' : 'error', 'message' => $done['error']));
 }
 

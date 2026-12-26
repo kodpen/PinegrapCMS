@@ -89,7 +89,7 @@ $post_own = function ($submitter, $watcher) {
 $post_byline = function ($sample, $class) use ($el, $link, $page_link) {
     return $el('span', 'pg-hide-if-empty', lang('Author'), array(
         $link($sample, '#', $class, array(),
-            array_merge($page_link('member', array('member' => 'submitter_name')), array('_bindings' => array('text' => 'submitter_name', 'href' => '__page_link')))),
+            array_merge($page_link('member', array('member' => 'submitter_name', 'member_id' => 'submitter_user_id')), array('_bindings' => array('text' => 'submitter_name', 'href' => '__page_link')))),
     ));
 };
 

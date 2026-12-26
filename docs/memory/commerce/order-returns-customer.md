@@ -10,16 +10,16 @@ description: Customer side of returns in My Account's order view: the switch, __
 - Scope: order-returns-scope.md. Staff answer the requests on the panel (PR #808): commerce/order-returns-panel.md.
 
 ## What does the order view widget give?
-- `__returns`: every request of the order with its status badge, lines, reason, both notes, the carrier and return code once approved, the tracking number, the refund due date and the customer's moves. `__return_form`: one form per delivery, a quantity box per line up to what is left, the reason, a note. Pre-built HTML from `pg_returns_list_html()` / `pg_return_form_html()` (pure, `tests/returns_test.php`).
+- `__returns`: every request with its status badge, lines, reason, both notes, the carrier and return code once approved, the tracking number, the refund due date ([[return-payment-not-recorded]]: none before a payment), the customer's moves. `__return_form`: one form per delivery, a quantity box per line, at most what is left of those sent ([[order-returns-only-what-was-sent]]), the reason, a note. HTML from `pg_returns_list_html()` / `pg_return_form_html()` (pure, `tests/returns_test.php`).
 - Flags `show_returns` (list or form), `can_request_return`, `has_returns`. The starter tree has a "Returns Card" in the left column after the notes.
 - The list shows whatever the setting says; the form and the moves need it. Guests who just ordered and the receipt e-mail see nothing.
 - A layout that places neither token (every design made before) is given the returns card at its end, shown while the setting is on (flag `show_returns_card`, [[widget-default-parts-order]]).
 
 ## What does order_return.php do?
-- POST with the CSRF token: `action=request` (ship_to_id, `qty[<order item>]`, reason, note), `withdraw` and `shipped` (return_id, tracking_number). Owner check on `orders.user_id`; anybody else gets one answer whether or not the order exists; a return of another order is "not found"; a move the customer may no longer make is refused in plain words.
+- POST with the CSRF token: `action=request` (ship_to_id, `qty[<order item>]`, reason, note), `withdraw` and `shipped` (return_id, tracking_number). Owner check on `orders.user_id`; anybody else gets one answer whether or not the order exists; a move no longer open is refused in plain words.
 - Answers through liveform `order_receipt`, the widget's messages node, with `h()` on every message; goes back to `send_to` through `pg_safe_redirect_path()`.
 - An emptied quantity box (`qty[<id>]=`) counts as 0 in `pg_return_check_lines()` (#857). Pieces: order-returns-pieces.md.
-- Ten actions an hour per customer (`waf_rate_exceeded('return|<user id>', 'order_return', 10, 3600)`): a withdrawn request can be made again, and each one mails and rings.
+- Ten actions an hour per customer (`pg_return_customer_limited()`, shared with the storefront API): a withdrawn request can be made again, and each one mails and rings.
 
 ## What does the same form sent twice do?
 - Symptom (#856): two clicks on "İade talep et" saved two identical requests (two mails, two bells, the second unit "Zaten iadede"). Inside the order lock and before the quantity check, `pg_return_create()` now looks for a `requested` return of the same order, delivery, source and person from the last `PG_RETURN_REPEAT_SECONDS` (60) with the same reason, note and lines (`pg_return_repeat_of()`, pure); found, it answers `ok` with that id and `repeat => true`, and `order_return.php` only says "received", without mail, bell or log.
@@ -30,4 +30,4 @@ description: Customer side of returns in My Account's order view: the switch, __
 - Activity log lines for the request, the withdrawal and the parcel sent back.
 
 ## And the classic order view?
-- The legacy `view order` page shows the same list and form (PR #1617): commerce/order-returns-classic-view.md.
+- The same list and form (PR #1617): [[order-returns-classic-view]].

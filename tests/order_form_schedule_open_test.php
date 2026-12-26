@@ -305,7 +305,7 @@ function of_schedule_test_node($script)
 	if ($code !== 0) {
 		return null;
 	}
-	$head = "function _sdT(s) { return s; }\nfunction _sdAnyParent() { return null; }\nfunction esc(s) { return s; }\n"
+	$head = "function _sdT(s, v, plain) { return plain || s; }\nfunction _sdAnyParent() { return null; }\nfunction esc(s) { return s; }\n"
 		. "function _getSystemWidgetRegionType() { return 'order_form'; }\n"
 		. "function createNode(type, props, children) { return { type: type, props: props || {}, children: children || [] }; }\n";
 	foreach (array('_sdPartEl', '_sdOrderFormPart', '_sdOrderFormOpens', '_sdOrderFormSectionToTree', '_sdOrderFormSectionSample') as $fn) {

@@ -18,8 +18,7 @@ description: A price such as 0.085 a word in the ERP: refused by name at the lin
 - Twins: `longFraction()` in `erp_invoice_editor.js`, the readers in `add_erp_expense.php` and `add_erp_transfer.php`.
 
 ## What is not covered?
-- `/price` in the Workspace reads 0.085 as 85.00 and shows it before it writes; `tests/three_decimal_currencies_test.php` holds that reading.
-- A product's Unit Price box (`pg_pb_price_to_cents()`) still reads 0.085 as 85.00. The API takes whole minor units.
+- 1.085 on a line where the site writes a point: still 1,085.00, while the shop's boxes refuse it (`commerce/typed-price-one-reading.md`). The API takes whole minor units.
 
 Tests: `tests/erp_unit_price_decimals_test.php`.
 

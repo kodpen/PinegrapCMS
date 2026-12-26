@@ -89,6 +89,7 @@ function pg_contact_import_refuse_address($address, $contact_id, array $unaudite
     db("UPDATE contacts SET opt_in = 0 WHERE email_address = '" . e($address) . "'");
     return $ids;
 }
+function pg_catalog_product_binned($id) { return false; }
 function pg_import_column_lengths($rows) { return array(); }
 function pg_not_found_log_item_named($name) { return $name === 'news/hello'; }
 function pg_sw_request_segment($name) { return substr($name, strpos($name, '/') + 1); }

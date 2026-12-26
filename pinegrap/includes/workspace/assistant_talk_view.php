@@ -250,6 +250,12 @@ function ws_talk_view_lines($viewer, $rows, $extras = true)
         $out[] = ws_talk_line($payload, ($tag !== '') ? $places[$tag] : '', $now, $parsed ? $parsed['origin'] : '',
             ($parent_id > 0) ? ($quotes[$parent_id] ?? ws_talk_line_quote(array('id' => $parent_id, 'deleted_at' => 1), '', '')) : null);
 
+        // The line of an answered question opens to its question and answer
+        // (ws_agent_question_lines_map()).
+        if (!empty($payload['answer_line'])) {
+            $out[count($out) - 1]['answer'] = $payload['answer_line'];
+        }
+
         if (!empty($payload['changes'])) {
             $changes[(int) $payload['id']] = $payload['changes'];
         }
@@ -460,6 +466,13 @@ function ws_talk_stop($viewer, $channel)
 {
     $reason = lang(array('string' => 'Stopped by {var:1}.', 'vars' => ws_person_name((int) $viewer['id'])));
     $stopped = 0;
+
+    // Questions asked before a job go with it: an answer to them wakes
+    // nobody (assistant_talk_questions.php).
+    if (ws_talk_questions_on()) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assistant_talk_questions.php');
+        $stopped += (ws_talk_questions_withdraw((int) $channel['id'], (int) $viewer['id']) > 0) ? 1 : 0;
+    }
 
     foreach (ws_talk_open_requests($viewer, $channel) as $id) {
         $stopped += ws_agent_request_cancel($id, $reason) ? 1 : 0;

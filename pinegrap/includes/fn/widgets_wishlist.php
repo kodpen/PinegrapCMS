@@ -556,7 +556,12 @@ function _render_system_widget_wishlist($tree_json, $widget_id, $cfg = array(), 
                 ORDER BY wishlist_items.added_at DESC, wishlist_items.id DESC
                 LIMIT " . (int)$limit);
 
-            if (!is_array($rows)) $rows = array();
+            // Without what only pages closed to the visitor list.
+            require_once(PG_FUNCTIONS_DIR . '/includes/fn/catalog_reach.php');
+            $rows = pg_catalog_open_items((array)$rows);
+
+            // No picture whose file was deleted, asked once for the list.
+            $rows = is_array($rows) ? pg_shop_rows_pictures($rows) : array();
         }
     }
 

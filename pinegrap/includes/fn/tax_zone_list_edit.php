@@ -22,7 +22,8 @@ if (!defined('PG_FUNCTIONS_DIR')) {
 }
 
 /**
- * The quick edit fields. The name is the screen's 50-character field; the
+ * The quick edit fields; the rate of a zone with named taxes is their sum and
+ * is changed on the screen. The name is the screen's 50-character field; the
  * rate is read by parse_tax_rate() on the write, as the screen reads it.
  * Pure but for lang().
  *
@@ -34,6 +35,76 @@ function pg_tax_zone_quick_edit_columns()
         'name' => array('type' => 'text', 'label' => lang('Name'), 'max' => 50, 'required' => true),
         'tax_rate' => array('type' => 'decimal', 'label' => lang('Tax Rate')),
     );
+}
+
+/**
+ * The provincial taxes of the store's country that no zone holds yet, for the
+ * sentence above the list: '' in a country whose region file names none
+ * (includes/install/regions/, 'provincial_taxes': Canada's alone).
+ *
+ * @param array $zones  the list's rows: id, tax_rate, taxes (pg_zone_taxes())
+ * @return string plain text
+ */
+function pg_tax_zone_provincial_note($zones)
+{
+    $country = (string) pg_erp_store_country();
+
+    if ($country !== 'CA') {
+        return '';
+    }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/install_region.php');
+
+    $states = array();
+
+    foreach ((array) db_items("SELECT tax_zones_states_xref.tax_zone_id, states.code
+        FROM tax_zones_states_xref
+        INNER JOIN states ON states.id = tax_zones_states_xref.state_id
+        INNER JOIN countries ON countries.id = states.country_id
+        WHERE countries.code = '" . e($country) . "'") as $row) {
+        $states[(int) $row['tax_zone_id']][] = (string) $row['code'];
+    }
+
+    return pg_tax_zone_provincial_text($zones, $states, pg_install_region_data(strtolower($country)));
+}
+
+/**
+ * The sentence that tells a shop which provincial tax it may have to add, with
+ * each rate. A province is named while a zone that lists it charges no more
+ * than one tax, at no more than the rate the region file starts it with; a
+ * zone with the province's tax, by name or in one rate, is left out. Pure but
+ * for lang().
+ *
+ * @param array $zones   the list's rows: id, tax_rate, taxes
+ * @param array $states  zone id => the codes of the country's states it lists
+ * @param array $region  pg_install_region_data()
+ * @return string plain text, '' when there is nothing to add
+ */
+function pg_tax_zone_provincial_text($zones, $states, $region)
+{
+    $names = array_column($region['states'] ?? array(), 'name', 'code');
+    $starts = array();
+    $lines = array();
+
+    foreach ($region['tax_zones'] ?? array() as $zone) {
+        foreach ($zone['states'][$region['country']] ?? array() as $code) {
+            $starts[$code] = (float) $zone['tax_rate'];
+        }
+    }
+
+    foreach ($region['provincial_taxes']['taxes'] ?? array() as $tax) {
+        foreach ($zones as $zone) {
+            if (in_array($tax['state'], $states[(int) $zone['id']] ?? array(), true)
+                && (count($zone['taxes']) < 2) && ((float) $zone['tax_rate'] <= ($starts[$tax['state']] ?? 0))) {
+                $lines[] = ($names[$tax['state']] ?? $tax['state']) . ' ' . pg_zone_taxes_text(array($tax));
+                break;
+            }
+        }
+    }
+
+    return $lines
+        ? lang(array('string' => 'Registered for a provincial sales tax? Add it to that province\'s zone: {var:1}.', 'vars' => array(implode(', ', $lines))))
+        : '';
 }
 
 /**
@@ -107,7 +178,8 @@ function pg_tax_zone_quick_value($field, array $row, $decimal = '.')
  *
  * @param array  $row        pg_tax_zone_list_sql() row, with 'countries'
  *                           and 'states' (pg_zone_list_places()) when
- *                           the list shows them
+ *                           the list shows them, and 'taxes'
+ *                           (pg_zone_taxes()), named beside the rate
  * @param array  $quick_edit field => definition, empty for none
  * @param string $decimal    the panel's decimal separator
  * @return array key => pg_list_cell()
@@ -127,6 +199,11 @@ function pg_tax_zone_list_cells(array $row, array $quick_edit, $decimal = '.')
     $tax_rate = format_tax_rate($row['tax_rate']);
     $tax_rate_decimals = (strpos($tax_rate, '.') === false) ? 0 : strlen($tax_rate) - strpos($tax_rate, '.') - 1;
 
+    // Named taxes under their sum, which is not typed here.
+    $taxes = (array) ($row['taxes'] ?? array());
+    $output_taxes = $taxes ? '<div class="small fg-secondary">' . h(pg_zone_taxes_text($taxes)) . '</div>' : '';
+    $rate_sort = array('data-pg-sort-value' => $tax_rate);
+
     // A zone with no country taxes no address, whatever states it lists;
     // the pill has a line of its own under the name, as on All Shipping
     // Zones.
@@ -137,7 +214,7 @@ function pg_tax_zone_list_cells(array $row, array $quick_edit, $decimal = '.')
     return array(
         'name' => pg_list_cell('<a href="edit_tax_zone.php?id=' . $id . '" data-pg-open>' . h($row['name']) . '</a>' . $output_no_country, 'align-middle', $attributes('name', array('data-pg-sort-value' => (string) $row['name']))),
         // The file writes the rate in per cent, without the sign.
-        'tax_rate' => pg_list_cell_export(pg_list_cell(h(lang(array('string' => '{var:1}%', 'vars' => array(pg_format_number($tax_rate, $tax_rate_decimals))))), 'align-middle', $attributes('tax_rate', array('data-pg-sort-value' => $tax_rate))), 'number', (float) $tax_rate),
+        'tax_rate' => pg_list_cell_export(pg_list_cell(h(lang(array('string' => '{var:1}%', 'vars' => array(pg_format_number($tax_rate, $tax_rate_decimals))))) . $output_taxes, 'align-middle', $taxes ? $rate_sort : $attributes('tax_rate', $rate_sort)), 'number', (float) $tax_rate),
         'countries' => pg_zone_list_place_cell((array) ($row['countries'] ?? array())),
         'states' => pg_zone_list_place_cell((array) ($row['states'] ?? array())),
         'last_modified' => pg_list_table_when_cell($row['last_modified_timestamp'], (string) $row['last_modified_username']),
@@ -185,9 +262,10 @@ function pg_tax_zone_quick_saved(array $cells, $field)
 /**
  * The name and rate the screen would save for a change made on the list:
  * the stored zone with the one changed value, checked as the screen checks
- * it (pg_tax_zone_form_name_error(), parse_tax_rate()). Pure but for lang().
+ * it (pg_tax_zone_form_name_error(), parse_tax_rate()). The rate of a zone
+ * with named taxes is refused: it is their sum. Pure but for lang().
  *
- * @param array  $stored 'name', 'tax_rate'
+ * @param array  $stored 'name', 'tax_rate', 'taxes' (pg_zone_taxes())
  * @param string $field  'name' or 'tax_rate'
  * @param mixed  $value  pg_list_edit_request()'s value
  * @return array array('ok' => bool, 'name', 'tax_rate', 'message')
@@ -200,6 +278,10 @@ function pg_tax_zone_quick_change(array $stored, $field, $value)
     if ($field === 'name') {
         $name = trim((string) $value);
     } elseif ($field === 'tax_rate') {
+        if (!empty($stored['taxes'])) {
+            return array('ok' => false, 'name' => $name, 'tax_rate' => null, 'message' => lang('This zone has named taxes: open it to change their rates.'));
+        }
+
         $raw_rate = (string) $value;
     }
 
@@ -211,7 +293,7 @@ function pg_tax_zone_quick_change(array $stored, $field, $value)
 
     $tax_rate = parse_tax_rate($raw_rate);
 
-    if ($tax_rate === NULL) {
+    if (($tax_rate === NULL) || (pg_tax_rate_problem($raw_rate) !== '')) {
         return array('ok' => false, 'name' => $name, 'tax_rate' => null, 'message' => lang('Enter a tax rate between 0 and 100.'));
     }
 
@@ -243,6 +325,7 @@ function pg_tax_zone_quick_update($id, $field, $value, array $user, array $quick
         return $refuse(lang('Record not found.'));
     }
 
+    $stored['taxes'] = pg_zone_taxes($id);
     $change = pg_tax_zone_quick_change($stored, $field, $value);
 
     if (!$change['ok']) {
@@ -263,6 +346,8 @@ function pg_tax_zone_quick_update($id, $field, $value, array $user, array $quick
     if (!$row) {
         return array('ok' => true, 'value' => (string) $value);
     }
+
+    $row['taxes'] = $stored['taxes'];
 
     return pg_tax_zone_quick_saved(pg_tax_zone_list_cells($row, $quick_edit, pg_number_separators()['decimal']), $field);
 }

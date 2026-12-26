@@ -18,6 +18,28 @@
 
 // Various functions related to shipping
 
+/**
+ * update_shipping_cost_for_ship_to() for the recipients whose lines a save
+ * changed, each once after its last line is written: the cost is of all a
+ * recipient holds, and asking a carrier once a line made the visitor wait. A
+ * recipient that has gone meanwhile, or has no address and method yet, is
+ * left alone.
+ *
+ * @param array $ship_to_ids
+ */
+function pg_shipping_costs_update($ship_to_ids) {
+
+    $ids = array_filter(array_unique(array_map('intval', $ship_to_ids)));
+
+    if (!$ids) {
+        return;
+    }
+
+    foreach (db_values("SELECT id FROM ship_tos WHERE (id IN (" . implode(',', $ids) . ")) AND (complete = 1) ORDER BY id") as $ship_to_id) {
+        update_shipping_cost_for_ship_to($ship_to_id);
+    }
+}
+
 function update_shipping_cost_for_ship_to($ship_to_id) {
 
     // get info for this ship to
@@ -311,7 +333,9 @@ function get_delivery_date($properties) {
     $response = get_ship_date(array(
         'preparation_time' => $preparation_time,
         'shipping_method' => $shipping_method,
-        'excluded_transit_dates' => $excluded_transit_dates
+        'excluded_transit_dates' => $excluded_transit_dates,
+        // A pre-order is handled once its goods are there.
+        'from' => pg_preorder_address_days($ship_to_id)['last']
     ));
 
     // A ship date error carries no delivery date; every caller reads one.
@@ -1650,7 +1674,7 @@ function get_shipping_methods($properties) {
 
     // The public API passes its request body here as it came: a value sent
     // as a list counts as empty (trim() threw a TypeError, a 500).
-    foreach (array('ship_to_id', 'address_1', 'state', 'zip_code', 'country', 'arrival_date_id', 'arrival_date') as $key) {
+    foreach (array('ship_to_id', 'address_1', 'state', 'zip_code', 'country', 'arrival_date_id', 'arrival_date', 'chosen_method_id') as $key) {
         if (isset($properties[$key]) && !is_scalar($properties[$key])) {
             $properties[$key] = '';
         }
@@ -1817,20 +1841,23 @@ function get_shipping_methods($properties) {
     // get valid zones
     $zones = get_valid_zones($ship_to_id, $country, $state);
 
+    // The methods each of these zones allows, read once for all of them.
+    $zone_methods = array();
+
+    if ($zones) {
+        foreach (db_items("SELECT zone_id, shipping_method_id FROM shipping_methods_zones_xref WHERE zone_id IN (" . implode(',', array_map('intval', $zones)) . ")") as $row) {
+            $zone_methods[(int) $row['zone_id']][(int) $row['shipping_method_id']] = true;
+        }
+    }
+
     // foreach valid shipping method
     foreach ($shipping_methods as $key => $shipping_method_id) {
         $zone_found = false;
 
         // foreach valid zone
         foreach ($zones as $zone_id) {
-            // see if this zone is allowed for this shipping method
-            $query = "SELECT shipping_method_id
-                     FROM shipping_methods_zones_xref
-                     WHERE (shipping_method_id = ?) AND (zone_id = ?)";
-            $result = db_q($query, array((int) $shipping_method_id, (string) $zone_id)) or output_error('Query failed.');
-
             // if this zone is allowed for this shipping method, remember that
-            if (mysqli_num_rows($result) > 0) {
+            if (isset($zone_methods[(int) $zone_id][(int) $shipping_method_id])) {
                 $zone_found = true;
                 // we have found a valid zone for this shipping method, so the shipping method is valid, so break
                 break;
@@ -1856,14 +1883,12 @@ function get_shipping_methods($properties) {
         */
         
         $zones_for_destination = get_valid_zones_for_destination($country, $state);
-        
+        $methods_by_zones = array();
+
         foreach ($items as $key => $value) {
             
             // Get zones that are allowed for this item.
-            $zones_for_order_item = db_values(
-                "SELECT zone_id
-                FROM products_zones_xref
-                WHERE product_id = '" . e($items[$key]['product_id']) . "'");
+            $zones_for_order_item = pg_product_shipping_zone_ids($items[$key]['product_id']);
             
             // Get zones that are valid for both item and destination.
             $valid_zones = array_intersect($zones_for_order_item, $zones_for_destination);
@@ -1900,14 +1925,18 @@ function get_shipping_methods($properties) {
                         AND ($address_type = 1)
                         AND (shipping_methods.available_on_" . $day_of_week . " = '1')
                         AND ((shipping_methods.available_on_" . $day_of_week . "_cutoff_time = '00:00:00') OR (shipping_methods.available_on_" . $day_of_week . "_cutoff_time > CURRENT_TIME()))";
-            $result = mysqli_query(db::$con, $query) or output_error('Query failed.');
-            
+
+            // Lines that go to the same zones have the same methods.
+            if (!isset($methods_by_zones[$sql_zones])) {
+                $methods_by_zones[$sql_zones] = db_items($query);
+            }
+
             // get prepared to store shipping methods for this order item
             $items[$key]['shipping_methods'] = array();
             
             $largest_transit_for_order_item = 0;
             
-            while ($row = mysqli_fetch_assoc($result)) {
+            foreach ($methods_by_zones[$sql_zones] as $row) {
                 $shipping_method_id = $row['shipping_method_id'];
                 $base_transit_days = $row['base_transit_days'];
                 
@@ -2088,16 +2117,9 @@ function get_shipping_methods($properties) {
 
         // loop through all valid zones in order to find a zone that is allowed for this shipping method
         foreach ($zones as $zone_id) {
-            $query = "SELECT shipping_method_id
-                     FROM shipping_methods_zones_xref
-                     WHERE (shipping_method_id = ?) AND (zone_id = ?)";
-            $result = db_q($query, array((string) $shipping_method_id, (string) $zone_id)) or output_error('Query failed.');
-
-            if (mysqli_num_rows($result) > 0) {
+            if (isset($zone_methods[(int) $zone_id][(int) $shipping_method_id])) {
                 // get zone info
-                $query = "SELECT base_rate, primary_weight_rate, secondary_weight_rate, item_rate FROM zones WHERE id = ?";
-                $result = db_q($query, array((string) $zone_id)) or output_error('Query failed.');
-                $row = mysqli_fetch_assoc($result);
+                $row = db_item("SELECT base_rate, primary_weight_rate, secondary_weight_rate, item_rate FROM zones WHERE id = '" . (int) $zone_id . "'");
 
                 $zone_base_rate = $row['base_rate'];
                 $zone_primary_weight_rate = $row['primary_weight_rate'];
@@ -2269,12 +2291,27 @@ function get_shipping_methods($properties) {
 
     $shipping_methods = $shipping_methods_for_output;
 
+    // Which of them the page ticks, going by the one the buyer chose, and what it says when that
+    // one is not offered any more.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/shipping_method_choice.php');
+    $choice = pg_shipping_method_choice_for(
+        array_column($shipping_methods, 'id'),
+        $properties['chosen_method_id'] ?? '',
+        array(
+            'ship_to_id' => $ship_to_id,
+            'address_1' => $address_1,
+            'state' => $state,
+            'zip_code' => $zip_code,
+            'country' => $country,
+            'arrival_date' => $arrival_date));
+
     // We return the arrival date, so that the JS code can determine if the at once arrival date
     // was selected and so therefore it needs to get an estimated delivery date.
 
     return array(
         'status' => 'success',
         'shipping_methods' => $shipping_methods,
+        'choice' => $choice,
         'arrival_date' => $arrival_date);
 }
 
@@ -2282,6 +2319,8 @@ function get_shipping_methods($properties) {
 // if we should allow it to be selected for a recipient.
 
 function check_shipping_method($properties) {
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/shipping_method_choice.php');
 
     $shipping_method_id = $properties['shipping_method_id'];
     $ship_to_id = $properties['ship_to_id'];
@@ -2403,11 +2442,31 @@ function check_shipping_method($properties) {
                 'status' => 'success',
                 'shipping_method' => $shipping_method);
 
-        // Otherwise the method is not valid, so return error.
+        // Otherwise the method is not valid, so return error: the day takes it away when the same
+        // address is offered it without one, else the address does.
         } else {
+            $code = 'address';
+
+            if ($arrival_date and $arrival_date != '0000-00-00') {
+                $response = get_shipping_methods(array(
+                    'ship_to_id' => $ship_to_id,
+                    'address_1' => $address_1,
+                    'state' => $state,
+                    'zip_code' => $zip_code,
+                    'country' => $country));
+
+                if (
+                    !empty($response['shipping_methods'])
+                    and array_finder($response['shipping_methods'], 'id', $shipping_method['id'])
+                ) {
+                    $code = 'arrival_date';
+                }
+            }
+
             return array(
                 'status' => 'error',
-                'message' => lang('Sorry, that shipping method is not allowed for the recipient because the recipient\'s address and/or items are not supported by the method. Please select a different method.'));
+                'code' => $code,
+                'message' => pg_shipping_method_gone_text($code));
         }
     }
 
@@ -2431,7 +2490,8 @@ function check_shipping_method($properties) {
     if ($cutoff and $cutoff <= date('Y-m-d H:i:s')) {
         return array(
             'status' => 'error',
-            'message' => lang('Sorry, the shipping method is no longer available for that arrival date. The cut-off time has passed. You might try selecting a different arrival date or shipping method.'));
+            'code' => 'arrival_date',
+            'message' => pg_shipping_method_gone_text('arrival_date'));
     }
 
     // A cut-off that is still ahead decides alone, as in get_shipping_methods(): the preparation
@@ -2458,7 +2518,8 @@ function check_shipping_method($properties) {
     if (!$delivery_date or $delivery_date > $arrival_date or pg_stock_pickup_closed_on($shipping_method['id'], $arrival_date)) {
         return array(
             'status' => 'error',
-            'message' => lang('Sorry, the shipping method cannot guarantee delivery of the shipment by the requested arrival date. You might try selecting a different arrival date or shipping method.'));
+            'code' => 'arrival_date',
+            'message' => pg_shipping_method_gone_text('arrival_date'));
     }
 
     // If we have gotten here then the shipping method is valid, so return success
@@ -2719,6 +2780,7 @@ function verify_address($properties) {
 }
 
 // Used to figure out the ship date for a product preparation time and method handling time.
+// 'from' (Y-m-d, optional) is the day the goods are there: nothing is handled before it.
 
 function get_ship_date($properties) {
 
@@ -2822,7 +2884,9 @@ function get_ship_date($properties) {
     } else {
         $date = date('Y-m-d', strtotime('+1 day'));
     }
-    
+
+    $date = max($date, (string) ($properties['from'] ?? ''));
+
     $count = 0;
     $handle_count = 0;
     

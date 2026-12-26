@@ -17,7 +17,8 @@
  * A file and a signature are what the customer sent: they are not changed
  * here. No e-mail goes out.
  *
- * Loaded by its callers (view_order.php, edit_order_answers.php), not by
+ * Loaded by its callers (view_order.php, edit_order_answers.php and the
+ * external API's includes/api/resources/order_answers.php), not by
  * functions.php.
  *
  * @author      Erdal Güral (Kodpen)
@@ -29,6 +30,8 @@
 if (!defined('PG_FUNCTIONS_DIR')) {
     exit;
 }
+
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_line_title.php');
 
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/units_to_send.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_form_pieces.php');
@@ -116,7 +119,7 @@ function pg_order_line_answers_line($order_id, $order_item_id, $units = null)
 {
     $row = db_item(
         "SELECT order_items.id, order_items.order_id, order_items.ship_to_id, order_items.quantity, order_items.product_name,
-            orders.order_number, orders.status, products.short_description, products.form_quantity_type
+            orders.order_number, orders.status, " . pg_order_line_title_sql() . " AS short_description, products.form_quantity_type
         FROM order_items
         INNER JOIN orders ON orders.id = order_items.order_id
         LEFT JOIN products ON products.id = order_items.product_id
@@ -161,8 +164,9 @@ function pg_order_line_answers_line($order_id, $order_item_id, $units = null)
  * @param array $options field id => form_field_options rows: id, label, value
  * @return array field id => id, name, label, type, wysiwyg, multiple,
  *               required, maxlength, size, rows, cols, options, order_id,
- *               ids (the rows), editable, shown (a string, or a list where
- *               the field takes several choices)
+ *               ids (the rows), stored (their data as it is), editable,
+ *               shown (a string, or a list where the field takes several
+ *               choices)
  */
 function pg_order_line_answers_from_rows(array $rows, array $options = array())
 {
@@ -192,12 +196,14 @@ function pg_order_line_answers_from_rows(array $rows, array $options = array())
                 'options' => pg_cf_type_has_options($type) ? array_values((array) ($options[$id] ?? array())) : array(),
                 'order_id' => (int) $row['order_id'],
                 'ids' => array(),
+                'stored' => array(),
                 'editable' => !in_array($type, array('file upload', 'signature', 'information'), true),
                 'shown' => array(),
             );
         }
 
         $fields[$id]['ids'][] = (int) $row['id'];
+        $fields[$id]['stored'][] = (string) $row['data'];
         $fields[$id]['shown'][] = (string) $row['data'];
 
         if ((int) $row['file_id'] > 0) {
@@ -281,8 +287,32 @@ function pg_order_line_answers_fields($order_item_id, $piece)
         return array();
     }
 
+    $read = pg_order_line_answers_read("(form_data.order_item_id = '" . (int) $order_item_id . "') AND (form_data.quantity_number = '" . (int) $piece . "')");
+    $fields = $read[(int) $order_item_id][(int) $piece] ?? array();
+
+    foreach ($fields as $id => $field) {
+        if ($field['file'] !== null) {
+            $fields[$id]['file_html'] = pg_pfu_order_answer_html($field['file']['file_name'], 'backend', $field['file']['file_given']);
+        }
+    }
+
+    return $fields;
+}
+
+/**
+ * The stored answers of product forms, read in two queries however many
+ * lines and pieces they are of.
+ *
+ * @param string $where SQL on form_data
+ * @return array order item id => piece => pg_order_line_answers_from_rows(),
+ *               each field with 'file': file_name and file_given of its last
+ *               row with a file, null without one
+ */
+function pg_order_line_answers_read($where)
+{
     $rows = (array) db_items(
-        "SELECT form_data.id, form_data.order_id, form_data.data, form_data.type AS data_type, form_data.file_id, form_data.form_field_id,
+        "SELECT form_data.id, form_data.order_id, form_data.order_item_id, form_data.quantity_number, form_data.data, form_data.type AS data_type,
+            form_data.file_id, form_data.form_field_id,
             " . pg_form_data_name_sql() . " AS name,
             " . pg_pfu_order_file_name_sql() . " AS file_name,
             " . pg_pfu_order_file_given_sql() . " AS file_given,
@@ -290,7 +320,7 @@ function pg_order_line_answers_fields($order_item_id, $piece)
             form_fields.maxlength, form_fields.size, form_fields.rows, form_fields.cols
         FROM form_data
         LEFT JOIN form_fields ON form_fields.id = form_data.form_field_id
-        WHERE (form_data.order_item_id = '" . (int) $order_item_id . "') AND (form_data.quantity_number = '" . (int) $piece . "') AND (form_data.form_id = '0')
+        WHERE " . $where . " AND (form_data.form_id = '0')
         ORDER BY IFNULL(form_fields.sort_order, 65536), form_data.id");
 
     $options = array();
@@ -306,15 +336,31 @@ function pg_order_line_answers_fields($order_item_id, $piece)
         }
     }
 
-    $fields = pg_order_line_answers_from_rows($rows, $options);
+    $pieces = array();
 
     foreach ($rows as $row) {
-        if ((int) $row['file_id'] > 0) {
-            $fields[(int) $row['form_field_id']]['file_html'] = pg_pfu_order_answer_html($row['file_name'], 'backend', $row['file_given']);
+        $pieces[(int) $row['order_item_id']][(int) $row['quantity_number']][] = $row;
+    }
+
+    foreach ($pieces as $item => $of_line) {
+        foreach ($of_line as $piece => $of_piece) {
+            $fields = pg_order_line_answers_from_rows($of_piece, $options);
+
+            foreach ($fields as $id => $field) {
+                $fields[$id]['file'] = null;
+            }
+
+            foreach ($of_piece as $row) {
+                if ((int) $row['file_id'] > 0) {
+                    $fields[(int) $row['form_field_id']]['file'] = array('file_name' => $row['file_name'], 'file_given' => $row['file_given']);
+                }
+            }
+
+            $pieces[$item][$piece] = $fields;
         }
     }
 
-    return $fields;
+    return $pieces;
 }
 
 /**
@@ -457,9 +503,8 @@ function pg_order_line_answers_audit(array $line, $piece, array $fields, array $
 }
 
 /**
- * Corrects answers of a piece, under the lock its shipping is written under:
- * a parcel marked sent in the same second is seen, and of two people saving
- * the second meets what the first one wrote.
+ * What a save would do now, writing nothing: the piece's refusal, then
+ * pg_order_line_answers_plan() of its stored answers.
  *
  * @param int   $order_id
  * @param int   $order_item_id
@@ -468,38 +513,56 @@ function pg_order_line_answers_audit(array $line, $piece, array $fields, array $
  * @param array $was
  * @param array $opened
  * @return array refusal ('' or a word of pg_order_line_answers_refusal_text()),
+ *               line (pg_order_line_answers_line()), fields (as they are
+ *               stored), changes, errors, conflicts
+ */
+function pg_order_line_answers_check($order_id, $order_item_id, $piece, array $posted, array $was = array(), array $opened = array())
+{
+    $line = pg_order_line_answers_line($order_id, $order_item_id);
+    $refusal = $line ? pg_order_line_answers_refusal($line['status'], $piece, $line['pieces'], $line['units']) : 'missing';
+    $fields = ($refusal === '') ? pg_order_line_answers_fields($order_item_id, $piece) : array();
+
+    return array('refusal' => $refusal, 'line' => $line, 'fields' => $fields) + pg_order_line_answers_plan($fields, $posted, $was, $opened);
+}
+
+/**
+ * Corrects answers of a piece, under the lock its shipping is written under:
+ * a parcel marked sent in the same second is seen, and of two people saving
+ * the second meets what the first one wrote.
+ *
+ * @param int    $order_id
+ * @param int    $order_item_id
+ * @param int    $piece
+ * @param array  $posted see pg_order_line_answers_plan()
+ * @param array  $was
+ * @param array  $opened
+ * @param string $log      the Activity Log's line; '' writes the panel's
+ * @param string $log_user whose line it is; '' the person signed in
+ * @return array refusal ('' or a word of pg_order_line_answers_refusal_text()),
  *               changed (how many answers), errors, conflicts, fields (as
  *               stored when the save was checked)
  */
-function pg_order_line_answers_save($order_id, $order_item_id, $piece, array $posted, array $was = array(), array $opened = array())
+function pg_order_line_answers_save($order_id, $order_item_id, $piece, array $posted, array $was = array(), array $opened = array(), $log = '', $log_user = '')
 {
-    $result = array('refusal' => '', 'changed' => 0, 'errors' => array(), 'conflicts' => array(), 'fields' => array());
-
     if (!pg_order_ship_mark_lock($order_id)) {
-        return array('refusal' => 'busy') + $result;
+        return array('refusal' => 'busy', 'changed' => 0, 'errors' => array(), 'conflicts' => array(), 'fields' => array());
     }
 
-    $line = pg_order_line_answers_line($order_id, $order_item_id);
-    $result['refusal'] = $line ? pg_order_line_answers_refusal($line['status'], $piece, $line['pieces'], $line['units']) : 'missing';
+    $plan = pg_order_line_answers_check($order_id, $order_item_id, $piece, $posted, $was, $opened);
+    $result = array('refusal' => $plan['refusal'], 'changed' => 0, 'errors' => $plan['errors'], 'conflicts' => $plan['conflicts'], 'fields' => $plan['fields']);
 
-    if ($result['refusal'] === '') {
-        $result['fields'] = pg_order_line_answers_fields($order_item_id, $piece);
-        $plan = pg_order_line_answers_plan($result['fields'], $posted, $was, $opened);
-        $result['errors'] = $plan['errors'];
-        $result['conflicts'] = $plan['conflicts'];
+    if (($plan['refusal'] === '') && $plan['changes'] && !$plan['errors'] && !$plan['conflicts']) {
+        $line = $plan['line'];
+        $stored = pg_order_line_answers_write($line, $piece, $plan['fields'], $plan['changes']);
 
-        if ($plan['changes'] && !$plan['errors'] && !$plan['conflicts']) {
-            $stored = pg_order_line_answers_write($line, $piece, $result['fields'], $plan['changes']);
+        if ($stored === null) {
+            $result['refusal'] = 'failed';
+        } else {
+            $result['changed'] = count($plan['changes']);
+            $audit = pg_order_line_answers_audit($line, $piece, $plan['fields'], $plan['changes'], $stored);
 
-            if ($stored === null) {
-                $result['refusal'] = 'failed';
-            } else {
-                $result['changed'] = count($plan['changes']);
-                $audit = pg_order_line_answers_audit($line, $piece, $result['fields'], $plan['changes'], $stored);
-
-                pg_audit('update', 'order', $line['order_id'], $audit['before'], $audit['after'], $line['order_number']);
-                log_activity(lang(array('string' => 'The product form answers of an item in order ({var:1}) were corrected.', 'vars' => array($line['order_number']))));
-            }
+            pg_audit('update', 'order', $line['order_id'], $audit['before'], $audit['after'], $line['order_number']);
+            log_activity(($log !== '') ? $log : lang(array('string' => 'The product form answers of an item in order ({var:1}) were corrected.', 'vars' => array($line['order_number']))), $log_user);
         }
     }
 

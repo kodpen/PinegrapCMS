@@ -211,7 +211,7 @@ $homeservices_css = implode("\n", array(
 
 return array(
     'name'        => lang('Home Services'),
-    'version'     => '2.2.10',
+    'version'     => '2.2.13',
     'framework'   => 'bootstrap5',
     'order'       => 123,
     'icon'        => 'bi-tools',

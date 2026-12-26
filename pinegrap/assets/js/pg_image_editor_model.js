@@ -165,15 +165,15 @@
     // ---- tools ----
 
     var PROFILES = {
-        photo: ['select', 'photos', 'crop', 'artboard', 'adjust', 'draw', 'text', 'redact', 'area', 'sticker', 'frame', 'vector', 'scissors', 'warp', 'puppet', 'builder', 'motion'],
-        canvas: ['select', 'photos', 'crop', 'adjust', 'artboard', 'draw', 'text', 'sticker', 'vector', 'scissors', 'warp', 'puppet', 'builder', 'frame', 'motion'],
+        photo: ['select', 'photos', 'drawing3d', 'crop', 'artboard', 'adjust', 'draw', 'text', 'redact', 'area', 'sticker', 'frame', 'vector', 'scissors', 'warp', 'puppet', 'builder', 'motion'],
+        canvas: ['select', 'photos', 'drawing3d', 'crop', 'adjust', 'artboard', 'draw', 'text', 'sticker', 'vector', 'scissors', 'warp', 'puppet', 'builder', 'frame', 'motion'],
         annotate: ['arrow', 'rect', 'text', 'pen', 'redact'],
         optimise: ['export']
     };
 
     // Tools a caller may name: the rail's and the marking tools of the mini
     // bar (one draw kind each).
-    var TOOLS = ['select', 'photos', 'crop', 'adjust', 'draw', 'text', 'redact', 'area', 'sticker', 'frame', 'vector', 'scissors', 'warp', 'puppet', 'builder', 'artboard', 'image', 'export', 'motion',
+    var TOOLS = ['select', 'photos', 'drawing3d', 'crop', 'adjust', 'draw', 'text', 'redact', 'area', 'sticker', 'frame', 'vector', 'scissors', 'warp', 'puppet', 'builder', 'artboard', 'image', 'export', 'motion',
         'arrow', 'line', 'rect', 'ellipse', 'pen'];
 
     // The tools of one call: the caller's list (known names, first mention
@@ -212,9 +212,10 @@
     // Rail items that hold several tools, each a mode of the item's switch
     // at the top of its panel, in the switch's order. Photos (free photos
     // and the ways a picture comes in) is the Photo item's first mode on
-    // every canvas.
+    // every canvas; 3D is there while the site offers it
+    // (pg_image_editor_drawing3d.js).
     var RAIL_GROUPS = {
-        photo: ['photos', 'crop', 'adjust', 'redact', 'area', 'frame'],
+        photo: ['photos', 'drawing3d', 'crop', 'adjust', 'redact', 'area', 'frame'],
         vectors: ['vector', 'scissors', 'builder', 'warp', 'puppet']
     };
 
@@ -4015,6 +4016,13 @@
             return null;
         }
 
+        // Words on a thing of a 3D drawing keep to their place on it.
+        var laid = (layers[at].on && api.drawing3dRoom) ? api.drawing3dRoom(layers, layers[at]) : null;
+
+        if (laid) {
+            return laid;
+        }
+
         var a = s.rot * Math.PI / 180, cos = Math.cos(a), sin = Math.sin(a), cx = s.x + s.w / 2, cy = s.y + s.h / 2;
         var gap = Math.max(0, Number(layers[at].size) || 0) / 2, mine = roomCorners(s), picture = [[0, 0], [W, 0], [W, H], [0, H]];
         var planes = [], blocks = [];
@@ -4224,6 +4232,11 @@
             }
 
             var fit = languageFit(before.w, before.h, wide.w, wide.h, src.size, side, roomW, roomH);
+
+            // On a thing: under its floor rather than past its place.
+            if (fit.mark && room && room.tight) {
+                fit.scale = Math.floor(Math.min(roomW / wide.w, roomH / wide.h) * 10000) / 10000;
+            }
 
             l.size = Math.round((Number(src.size) || 1) * fit.scale * 100) / 100;
 
@@ -4909,7 +4922,7 @@
 
     var ARTBOARD = {
         LANGUAGE_FLOOR: LANGUAGE_FLOOR, languageAnimSet: languageAnimSet, languageAnimStep: languageAnimStep, languageAnimWork: languageAnimWork, languageFloor: languageFloor, languageFit: languageFit, languageRoom: languageRoom, languagePlace: languagePlace,
-        languageWrap: languageWrap, languageWraps: languageWraps, languageFitted: languageFitted, languageDoc: languageDoc,
+        languageWrap: languageWrap, languageWraps: languageWraps, languageWrapped: languageWrapped, languageFitted: languageFitted, languageDoc: languageDoc,
         languageScenes: languageScenes, languageNodeId: languageNodeId, languageKeyScale: languageKeyScale, sha1Hex: sha1Hex,
         languageCorrection: languageCorrection, languageCorrect: languageCorrect, languageCorrected: languageCorrected, languageDrawable: languageDrawable, languagesToDraw: languagesToDraw,
         languageCorrectedPut: languageCorrectedPut, languagePast: languagePast, languageCorrectionAt: languageCorrectionAt, languageView: languageView,
@@ -10363,6 +10376,29 @@
         return (c.presentation || ((Number(c.scenes) || 0) > 1)) ? 'pptx' : 'png';
     }
 
+    // What a save of a document nothing was changed in does (c: { mode,
+    // blank, reopened, doc }): over its file the canvas stays as it is
+    // (stay); one opened for another place (url) closes (close), but a new
+    // canvas is sent when it opened with something on it (save) and says
+    // that it is empty when not (empty).
+    function saveUnchanged(c) {
+        c = c || {};
+
+        if (c.mode === 'replace') {
+            return 'stay';
+        }
+
+        if (c.mode !== 'url') {
+            return 'save';
+        }
+
+        if (!c.blank || c.reopened) {
+            return 'close';
+        }
+
+        return (((c.doc || {}).layers || []).length || (sceneCount(c.doc) > 1)) ? 'save' : 'empty';
+    }
+
     // Whether a canvas kept as a .png that gained a second scene is told,
     // once an editor (c.said), it can be saved as a presentation.
     function pptxNoticeDue(c) {
@@ -10520,7 +10556,7 @@
 
     var SCENES = {
         sceneStripPlace: sceneStripPlace, sceneStripFolded: sceneStripFolded, sceneStripScroll: sceneStripScroll, scenesPdfOffered: scenesPdfOffered, sceneStillNote: sceneStillNote,
-        canvasSaveKind: canvasSaveKind, pptxNoticeDue: pptxNoticeDue, saveArrowRows: saveArrowRows, slideBoxes: slideBoxes,
+        canvasSaveKind: canvasSaveKind, saveUnchanged: saveUnchanged, pptxNoticeDue: pptxNoticeDue, saveArrowRows: saveArrowRows, slideBoxes: slideBoxes,
         SCENE_MAX: SCENE_MAX, SCENE_LAYERS_MAX: SCENE_LAYERS_MAX, SCENE_TRANSITIONS: SCENE_TRANSITIONS, SCENE_TRANSITION_MIN: SCENE_TRANSITION_MIN,
         SCENE_TRANSITION_MAX: SCENE_TRANSITION_MAX, sceneCount: sceneCount, sceneIndex: sceneIndex, sceneTransition: sceneTransition, sceneList: sceneList,
         sceneStart: sceneStart, sceneOpen: sceneOpen, sceneAdd: sceneAdd, sceneDelete: sceneDelete, sceneMove: sceneMove, sceneSet: sceneSet,
@@ -13396,6 +13432,11 @@
 
         end = c.start + (c.to - c.from) / c.speed;
 
+        // A 3D drawing's loop starts again until the timeline ends.
+        if (l && l.loop3d && (t >= end) && (end > c.start)) {
+            t = c.start + (t - c.start) % (end - c.start);
+        }
+
         if ((t < c.start) || (t >= end)) {
             return null;
         }
@@ -14169,6 +14210,12 @@
     // over the first ms of the next one; no clip's span changes.
     function clipShowAt(layers, l, t) {
         var at = clipAt(l, t), other, ms, p, states, idx;
+
+        // The loop of a 3D drawing shows nothing over the drawing at rest,
+        // nor over a hidden one.
+        if (l.loop3d && (layers || []).some(function (o) { return o && (o.id === l.loop3d) && ((t === null) || (t === undefined) || !!o.hidden); })) {
+            return { at: null, state: null };
+        }
 
         if ((t === null) || (t === undefined)) {
             return { at: at, state: null };
@@ -18692,7 +18739,70 @@
         return colorMatrix(colorValues({ adjust: l.adjust || {}, filter: l.filter || 'none', duo: l.duo }));
     }
 
-    var FRAMES = { FRAME_ZOOM: FRAME_ZOOM, frameShapes: frameShapes, frameLayer: frameLayer, frameClear: frameClear, frameFill: frameFill,
+    // Whether a frame comes out empty: no photo in it, not hidden, and some
+    // of its turned box on the board (board: { x, y, w, h }).
+    function frameEmptyOn(l, board) {
+        var b;
+
+        if (!l || (l.type !== 'frame') || l.hidden || frameFit(l)) {
+            return false;
+        }
+
+        b = bounds([l]);
+
+        return (b.x < board.x + board.w) && (b.x + b.w > board.x) && (b.y < board.y + board.h) && (b.y + b.h > board.y);
+    }
+
+    // The empty frames a document would be drawn with, by scene in playing
+    // order: [{ index, id, name, ids }], only the scenes that have one (id ''
+    // without scenes); openOnly looks at the open scene alone.
+    function framesEmpty(doc, openOnly) {
+        var size, crop, board;
+
+        if (!doc) {
+            return [];
+        }
+
+        size = docSize(doc);
+        crop = (!doc.artboard && doc.geometry && doc.geometry.crop) || { x: 0, y: 0 };
+        board = { x: crop.x || 0, y: crop.y || 0, w: size.w, h: size.h };
+
+        return sceneList(doc).map(function (s, i) {
+            return { index: i, id: s.id, name: s.name, open: s.open, ids: s.layers.filter(function (l) { return frameEmptyOn(l, board); }).map(function (l) { return l.id; }) };
+        }).filter(function (s) {
+            return (s.ids.length > 0) && (!openOnly || s.open);
+        });
+    }
+
+    // Those frames (framesEmpty()'s answer) taken out of their scenes; a
+    // layer attached to one lets go where it stands. doc changed in place,
+    // returned.
+    function framesDrop(doc, found) {
+        var drop = function (layers, ids) {
+            return groupTidy(layers.filter(function (l) { return ids.indexOf(l.id) < 0; }));
+        };
+
+        found.forEach(function (f) {
+            var kept;
+
+            if (f.open) {
+                doc.layers = drop(doc.layers || [], f.ids);
+
+                return;
+            }
+
+            doc.scenes.forEach(function (s) {
+                if (s.id === f.id) {
+                    kept = { scene: s.id, layers: drop(s.layers || [], f.ids) };
+                    s.layers = attachKeep({ scene: s.id, layers: s.layers }, kept).layers;
+                }
+            });
+        });
+
+        return doc;
+    }
+
+    var FRAMES = { FRAME_ZOOM: FRAME_ZOOM, framesEmpty: framesEmpty, framesDrop: framesDrop, frameShapes: frameShapes, frameLayer: frameLayer, frameClear: frameClear, frameFill: frameFill,
         frameFit: frameFit, frameMove: frameMove, frameZoom: frameZoom,
         cropRefusal: cropRefusal, cropPhoto: cropPhoto, cropPoint: cropPoint, cropPlace: cropPlace, cropHeld: cropHeld, cropLayer: cropLayer,
         layerAdjustable: layerAdjustable, layerColor: layerColor,

@@ -129,16 +129,17 @@ function pg_credit_last_day_expires($last_day_raw, $now)
 /**
  * The sentence for an issue form error code.
  *
- * @param string $code pg_credit_staff_issue_input()'s error
+ * @param string $code  pg_credit_staff_issue_input()'s error
+ * @param mixed  $typed the text of the amount box
  * @return string
  */
-function pg_credit_staff_issue_error($code)
+function pg_credit_staff_issue_error($code, $typed = null)
 {
     switch ((string) $code) {
         case 'amount':
             return lang('Enter the amount of store credit, such as 25 or 25.50.');
         case 'fraction':
-            return pg_money_fraction_sentence(lang('Amount'), pg_shop_currency_code());
+            return pg_money_fraction_sentence(lang('Amount'), pg_shop_currency_code(), $typed);
         case 'date':
             return lang('The last day must be a date in the future, or left empty.');
         case 'reason':
@@ -428,7 +429,7 @@ function pg_credit_staff_post($user_id, array $post, $staff_id)
             $post['credit_amount'] ?? '', $post['credit_last_day'] ?? '', $post['credit_reason'] ?? '', time());
 
         if ($input['error'] !== '') {
-            return array('ok' => false, 'message' => pg_credit_staff_issue_error($input['error']), 'field' => pg_credit_staff_issue_field($input['error']));
+            return array('ok' => false, 'message' => pg_credit_staff_issue_error($input['error'], $post['credit_amount'] ?? null), 'field' => pg_credit_staff_issue_field($input['error']));
         }
 
         // The form sent again after Back is the same credit, not a second one.

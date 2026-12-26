@@ -1,14 +1,14 @@
 ---
 name: api-file-drawings
-description: POST /files/drawings (files:write, MCP tool): a picture with words into Files from an svg or layers, over a site picture or a colour; its words stay text layers
+description: POST /files/drawings (files:write, MCP tool): a picture with words into Files from an svg or layers, over a site picture, a 3D draft or a colour; its words stay text layers
 module: picture_drawing
 ---
 
 ## What does POST /files/drawings do?
 - One call draws a picture with words and files it: a document whose words are text layers, so the file opens in the Artifact Canvas with them and they enter the site's translation (`core/picture-text-overview.md`). Before it (#18882) an agent needed a channel's canvas and its save.
-- `svg` (its words apart, `workspace/agent-canvas-words-apart.md`) or `layers` (texts and shapes with the fields of draw_picture, at most 12), one of the two; `file` (id or address of a public picture of the site) under it, covering the board; `name`, `description`, `width`, `height` (16 to 4000), `background` (#rrggbb or transparent).
-- A size left out is the SVG's, else the file's (fitted into 4000), else 1200 x 600; with one side the other follows the shape. An SVG asked for in another size gets it on its root, its view box fitted (`pg_picture_drawing_svg()`).
-- The answer: `file`, `texts`, `texts_left`, `pictures_left`, `pending`, `layers_kept` and `layers_why`. Handler: `includes/api/resources/file_drawings.php`.
+- `svg` (its words apart, `workspace/agent-canvas-words-apart.md`) or `layers` (texts and shapes with the fields of draw_picture, at most 12), one of the two; `file` (id or address of a public picture of the site) under it, covering the board, or `drawing` in its place (the id of a 3D draft, `api-3d-drawings.md`; over the API alone); `name`, `description`, `width`, `height` (16 to 4000), `background` (#rrggbb or transparent).
+- A size left out is the SVG's, else the file's (fitted into 4000) or the 3D drawing's board, else 1200 x 600; with one side the other follows the shape. An SVG asked for in another size gets it on its root, its view box fitted (`pg_picture_drawing_svg()`).
+- The answer: `file`, `texts`, `texts_left`, `pictures_left`, `drawing` (`full`, `draft` or empty), `pending`, `layers_kept` and `layers_why`. Handler: `includes/api/resources/file_drawings.php`.
 
 ## What is refused?
 - An unknown field by its name, a layer's too (`layers[0].colour`). Any fault of a layer with its place.
@@ -16,6 +16,8 @@ module: picture_drawing
 - A picture written inside the SVG as data: the answer says to send it with `POST /files` and to name its address.
 - The folder is that of `POST /files` (`api_upload_folder_id`); the application's owner has to be allowed to edit it (403).
 - A rehearsal runs every check and writes no file, row or job.
+
+- `file` with `drawing`; an SVG over a drawing that paints its whole ground, which would hide it.
 
 ## Who writes the file?
 - `pg_picture_drawing_write()` (`includes/fn/picture_drawing.php`), for this route and the Studio's draw_picture (`designer/assistant-draw-picture.md`). A talk's draw_picture still writes its own, into the talk's private folder (`workspace/assistant-picture-card.md`).

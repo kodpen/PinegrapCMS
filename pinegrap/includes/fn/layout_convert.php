@@ -852,7 +852,8 @@ function pg_layout_convert_types()
  * holding it stands in the loop's place, the body is not read), or 'keep'
  * (a grouping the widget's list does not have: the body is read once),
  * 'widget' (rows the widget adds itself: the body is not read), or
- * 'source:<list>' (one of the widget's lists: its body is the list's row).
+ * 'source:<list>' (one of the widget's lists: its body is the list's row),
+ * or 'source:<list>:<flag>' (only the list's rows the flag holds for).
  *
  * Optional: 'forms' => 'strip' (the layout's <form> tags go: the widget
  * draws its own form around the tree), 'flag_list' => true (a flag may
@@ -882,7 +883,9 @@ function pg_layout_convert_types()
  * 'when' => array(flag => array('tokens' => list, 'op' => operator, 'value'
  * => operand)) (a flag of the map that is no widget flag: what it covers is
  * shown only when a value passes the test, show_if; several tokens are
- * joined by 'any', at most three).
+ * joined by 'any', at most three), 'named' => array(variable => rules)
+ * ('if' and 'loop' rules that stand before the map's own in a layout that
+ * names the variable).
  *
  * @param string $type
  * @return array|null
@@ -1214,7 +1217,7 @@ function _pg_lc_catalog_detail_map($none)
             // The lines of attributes a product can have several of: printed
             // only where the shop has one, and then said to be left out (the
             // widget's attribute list shows them).
-            '$qualities' => pg_product_attribute_several_ids() ? 'drop:value' : 'none',
+            '$qualities' => pg_product_attribute_role_ids(PG_ATTRIBUTE_ROLE_QUALITY) ? 'drop:value' : 'none',
         ),
         'if' => array(
             '$available_products' => array('becomes' => 'flag', 'flag' => 'has_products'),
@@ -1395,6 +1398,10 @@ function _pg_lc_express_order_map($none)
         '$tax_info' => 'token:__cart_tax',
         '$shipping_info' => 'token:__cart_shipping',
         '$gift_card_discount_info' => 'token:__cart_gift_card_discount',
+        '$plain_gift_card_info' => 'token:__cart_gift_card_discount',
+        '$store_credit_info' => 'token:__cart_store_credit',
+        'h($gift_card_label)' => 'text:Gift Cards',
+        'h($applied_gift_cards_label)' => 'text:Applied Gift Cards',
         '$surcharge_info' => 'token:__cart_surcharge',
         '$total_with_surcharge_info' => 'token:__cart_total_with_surcharge',
         'h($purchase_now_button_label)' => 'token:__purchase_now_button_label',
@@ -1429,6 +1436,8 @@ function _pg_lc_express_order_map($none)
         '$tax_info' => $flag('has_tax'),
         '$shipping_info' => $flag('has_shipping_cost'),
         '$gift_card_discount_info' => $flag('has_gift_card'),
+        '$plain_gift_card_info' => $flag('has_gift_card_line'),
+        '$store_credit_info' => $flag('has_store_credit_line'),
         '$number_of_applied_gift_cards > 1' => $keep,
         '$show_surcharge' => $flag('has_surcharge'),
         '$base_currency_total_info' => $flag('has_foreign_currency'),
@@ -1472,6 +1481,8 @@ function _pg_lc_express_order_map($none)
     $map['loop'] = array(
         '$payment_periods as $payment_period' => 'section:eo_payment_periods',
         '$applied_gift_cards as $gift_card' => 'source:checkout.gift_cards',
+        // The redirect drivers' rows: the widget copies a method's row.
+        '$payment_driver_methods as $payment_driver_method => $payment_driver_label' => 'widget',
     ) + $map['loop'];
     // The rows' boxes are named as the express order names them (a
     // donation's becomes its amount box); the buttons and the billing
@@ -1641,6 +1652,10 @@ function _pg_lc_order_preview_map($none)
         '$tax_info' => 'token:__cart_tax',
         '$shipping_info' => 'token:__cart_shipping',
         '$gift_card_discount_info' => 'token:__cart_gift_card_discount',
+        '$plain_gift_card_info' => 'token:__cart_gift_card_discount',
+        '$store_credit_info' => 'token:__cart_store_credit',
+        'h($gift_card_label)' => 'text:Gift Cards',
+        'h($applied_gift_cards_label)' => 'text:Applied Gift Cards',
         '$surcharge_info' => 'token:__cart_surcharge',
         'h($surcharge_percentage)' => 'token:__surcharge_percentage',
         '$total_info' => 'token:__cart_total',
@@ -1695,6 +1710,8 @@ function _pg_lc_order_preview_map($none)
             '$tax_info' => $flag('has_tax'),
             '$shipping_info' => $flag('has_shipping_cost'),
             '$gift_card_discount_info' => $flag('has_gift_card_discount'),
+            '$plain_gift_card_info' => $flag('has_gift_card_line'),
+            '$store_credit_info' => $flag('has_store_credit_line'),
             '$show_surcharge' => $flag('has_surcharge'),
             '$base_currency_total_info' => $flag('has_currency_disclaimer'),
             '$base_currency_total_with_surcharge_info' => $flag('has_currency_disclaimer'),
@@ -1818,6 +1835,10 @@ function _pg_lc_view_order_map($none)
         '$tax_info' => 'token:__order_tax',
         '$shipping_info' => 'token:__order_shipping',
         '$gift_card_discount_info' => 'token:__order_gift_card_discount',
+        '$plain_gift_card_info' => 'token:__order_gift_card_discount',
+        '$store_credit_info' => 'token:__order_store_credit',
+        'h($gift_card_label)' => 'text:Gift Cards',
+        'h($applied_gift_cards_label)' => 'text:Applied Gift Cards',
         '$surcharge_info' => 'token:__order_surcharge',
         'h($number_of_installment)' => 'token:__installment_count',
         '$installment_charges_info' => 'token:__installment_charges',
@@ -1907,7 +1928,9 @@ function _pg_lc_view_order_map($none)
             '$tax_info' => $flag('has_tax'),
             '$shipping_info' => $flag('has_shipping_cost'),
             '$gift_card_discount_info' => $flag('has_gift_card_discount'),
-            // The widget draws nothing while the shop is off.
+            '$plain_gift_card_info' => $flag('has_gift_card_line'),
+            '$store_credit_info' => $flag('has_store_credit_line'),
+            // The widget leaves the reorder link empty while the shop is off.
             '!pg_shop_off()' => $keep,
             '$number_of_applied_gift_cards > 1' => $keep,
             '$applied_offers' => $flag('has_applied_offers'),
@@ -2212,6 +2235,8 @@ function _pg_lc_my_account_map($none)
             '$complete_orders or $incomplete_orders' => $flag('has_orders'),
             '$complete_orders' => $flag('has_orders'),
             "\$order['view_url']" => $when('order_url'),
+            // Around the reorder button alone, which goes anyway.
+            '!pg_shop_off()' => $keep,
             // The store credit block: the widget's two sections.
             "!empty(\$store_credit['shown'])" => array('becomes' => 'section', 'section' => 'store_credit', 'flag' => array('has_store_credit'),
                 'inner' => '<h2>Store credit</h2>%s<pg-section data-section="store_credit_convert"></pg-section>'),
@@ -2219,8 +2244,27 @@ function _pg_lc_my_account_map($none)
         ),
         'else' => array("USER_EXPIRATION_DATE == '0000-00-00'" => 'when_expiry'),
         'loop' => array('$complete_orders as $order' => 'source:account.orders'),
+        // A layout with a block for the cancelled orders: two lists of the
+        // same rows, each showing its kind. One without it keeps every
+        // order in its one list, or the cancelled ones would be gone.
+        'named' => array('$canceled_orders' => array(
+            'if' => array(
+                '$complete_orders or $canceled_orders or $incomplete_orders' => $flag('has_orders'),
+                '$complete_orders or $canceled_orders' => $flag('has_orders'),
+                '$complete_orders' => $flag('has_complete_orders'),
+                '$canceled_orders' => $flag('has_cancelled_orders'),
+            ),
+            'loop' => array(
+                '$complete_orders as $order' => 'source:account.orders:when_order_stands',
+                '$complete_orders as $key => $order' => 'source:account.orders:when_order_stands',
+                '$canceled_orders as $order' => 'source:account.orders:when_order_cancelled',
+                '$canceled_orders as $key => $order' => 'source:account.orders:when_order_cancelled',
+            ),
+        )),
         'record' => true,
         'when' => array(
+            'when_order_stands' => array('tokens' => array('__order_is_cancelled'), 'op' => 'empty'),
+            'when_order_cancelled' => array('tokens' => array('__order_is_cancelled')),
             'when_name' => array('tokens' => array('first_name', 'last_name')),
             'when_job_title' => array('tokens' => array('__member_job_title')),
             'when_company' => array('tokens' => array('__member_company')),
@@ -2373,6 +2417,10 @@ function pg_layout_convert($type, $code, $ctx = array())
     $map = pg_layout_piece_map($type);
     $parts = ($map === null) ? null : pg_di_php_parts((string)$code);
     if ($parts === null) return $out;
+    foreach ((array)($map['named'] ?? array()) as $name => $over) {
+        if (strpos((string)$code, $name) === false) continue;
+        foreach ($over as $k => $rules) $map[$k] = $rules + (array)($map[$k] ?? array());
+    }
 
     $norm = function ($s) { return preg_replace('/\s+/', '', (string)$s); };
     $echo = array();
@@ -2478,6 +2526,28 @@ function pg_layout_convert($type, $code, $ctx = array())
         }
         $html .= $text;
     };
+    // The flagged branches of one if/else, written together. Branches that
+    // leave wrappers open share the closing tags after the block: a marker
+    // stands for them until the whole text is read ($shared). Ones that
+    // cannot be paired so are drawn as the first is, always, and reported;
+    // beside a branch that is itself drawn always ($rest) they are left out.
+    $shared = array();
+    $settle = function ($said, $cond, $rest = '') use (&$shared, $write, $drop) {
+        $kind = _pg_lc_branches_kind($said);
+        if ($kind === 'open' && count($said) === 1) $kind = 'loose';
+        if ($kind === 'open') {
+            $marker = '<pg-shared data-i="' . count($shared) . '" data-open="' . implode(' ', _pg_lc_open_tags($said[0]['text'])) . '">';
+            $shared[] = array('marker' => $marker, 'branches' => $said, 'cond' => $cond);
+            $write($marker);
+            return;
+        }
+        if ($kind === 'loose') {
+            $drop($cond['piece'], $cond['line'], 'condition');
+            if ($rest !== 'keep') $write($said[0]['text']);
+            return;
+        }
+        foreach ($said as $b) $write($b['open'] . $b['text'] . $b['close']);
+    };
 
     foreach ($parts as $p) {
         if ($p['kind'] === 'html') {
@@ -2504,6 +2574,7 @@ function pg_layout_convert($type, $code, $ctx = array())
             if (!$open_kept) { $stack[] = array('mode' => 'skip'); continue; }
             $fr = $branch($m[1], $at);
             $fr['chain'] = array($fr);
+            $fr['cond'] = array('piece' => $m[1], 'line' => $at);
             if (isset($fr['lead'])) $write($fr['lead']);
             if (($fr['mode'] ?? '') === 'flag') $fr['buf'] = '';
             elseif (isset($fr['open'])) $write($fr['open']);
@@ -2514,10 +2585,15 @@ function pg_layout_convert($type, $code, $ctx = array())
             if (!$stack) { if ($open_kept) $drop($src, $at, 'code'); continue; }
             $top = array_pop($stack);
             $outer = $kept();
-            if (isset($top['close']) && $outer) $write(($top['mode'] ?? '') === 'flag' ? $top['open'] . $top['buf'] . $top['close'] : $top['close']);
+            // A flagged branch's text waits for the block's end: whether its
+            // wrappers are closed there is known only with every branch.
+            $said = isset($top['said']) ? $top['said'] : array();
+            if (($top['mode'] ?? '') === 'flag') $said[] = array('text' => $top['buf'], 'open' => $top['open'], 'close' => $top['close']);
+            elseif (isset($top['close']) && $outer) $write($top['close']);
             if (($top['mode'] ?? '') === 'capture' && $outer) $out['cfg']['empty_message'] = _pg_lc_words($top['buf']);
             $chain = isset($top['chain']) ? $top['chain'] : array();
             if (!$outer || !$chain) { $stack[] = array('mode' => 'skip'); continue; }
+            $cond = isset($top['cond']) ? $top['cond'] : array('piece' => 'else', 'line' => $at);
             if (isset($m[2])) {
                 $fr = $branch($m[2], $at, true);
             } else {
@@ -2528,6 +2604,14 @@ function pg_layout_convert($type, $code, $ctx = array())
                 }
             }
             $fr['chain'] = array_merge($chain, array($fr));
+            $fr['cond'] = $cond;
+            if (($fr['mode'] ?? '') === 'flag') {
+                $fr['said'] = $said;
+            } else {
+                // A branch that is not flagged is written as it is read: the
+                // ones before it go first.
+                $settle($said, $cond, (string)($fr['mode'] ?? ''));
+            }
             if (isset($fr['lead'])) $write($fr['lead']);
             if (($fr['mode'] ?? '') === 'flag') $fr['buf'] = '';
             elseif (isset($fr['open'])) $write($fr['open']);
@@ -2547,7 +2631,8 @@ function pg_layout_convert($type, $code, $ctx = array())
                 $stack[] = array('mode' => 'keep');
             } elseif (strpos($lv, 'source:') === 0 && !$in_tag()) {
                 // One of the widget's further lists: the body is its row.
-                $write('<pg-source data-source="' . h(substr($lv, 7)) . '">');
+                $lv = explode(':', $lv);
+                $write('<pg-source data-source="' . h($lv[1]) . '"' . (isset($lv[2]) ? ' data-row-flag="' . h($lv[2]) . '"' : '') . '>');
                 $stack[] = array('mode' => 'list', 'close' => '</pg-source>');
             } elseif (strpos($lv, 'token:') === 0 && !$in_tag()) {
                 // Rows the widget prints whole: the value in their place.
@@ -2573,7 +2658,12 @@ function pg_layout_convert($type, $code, $ctx = array())
             if (!$stack) { if ($open_kept) $drop($src, $at, 'code'); continue; }
             $top = array_pop($stack);
             if ($kept()) {
-                if (isset($top['close'])) $write(($top['mode'] ?? '') === 'flag' ? _pg_lc_flag_wrap($top['buf'], $top['open'], $top['close'], count($top['chain'] ?? array()) === 1) : $top['close']);
+                if (($top['mode'] ?? '') === 'flag') {
+                    if (count($top['chain'] ?? array()) === 1) $write(_pg_lc_flag_wrap($top['buf'], $top['open'], $top['close']));
+                    else $settle(array_merge((array)($top['said'] ?? array()), array(array('text' => $top['buf'], 'open' => $top['open'], 'close' => $top['close']))), $top['cond']);
+                } elseif (isset($top['close'])) {
+                    $write($top['close']);
+                }
                 if (($top['mode'] ?? '') === 'capture') $out['cfg']['empty_message'] = _pg_lc_words($top['buf']);
             }
             continue;
@@ -2587,7 +2677,14 @@ function pg_layout_convert($type, $code, $ctx = array())
     // A flagged branch the layout never closed: what it holds, flagged.
     while ($stack) {
         $top = array_pop($stack);
-        if (($top['mode'] ?? '') === 'flag' && isset($top['buf']) && $kept()) $write($top['open'] . $top['buf'] . $top['close']);
+        if (($top['mode'] ?? '') !== 'flag' || !isset($top['buf']) || !$kept()) continue;
+        foreach ((array)($top['said'] ?? array()) as $b) $write($b['open'] . $b['text'] . $b['close']);
+        $write($top['open'] . $top['buf'] . $top['close']);
+    }
+    // The last block first: one inside another's shared part is settled by
+    // the time that part is copied.
+    foreach (array_reverse($shared, true) as $i => $b) {
+        if (!_pg_lc_shared_expand($html, $b['marker'], $b['branches'])) $drop($b['cond']['piece'], $b['cond']['line'], 'condition');
     }
 
     if (($map['forms'] ?? '') === 'strip') $html = preg_replace('~<form\b[^>]*>|</form\s*>~i', '', $html);
@@ -2624,6 +2721,12 @@ function pg_layout_convert($type, $code, $ctx = array())
     if (isset($out['cfg']['empty_message']) && $out['cfg']['empty_message'] === '') unset($out['cfg']['empty_message']);
     foreach ((array)($map['cfg_bound'] ?? array()) as $action => $set) {
         if (_pg_lc_bound(array('children' => $nodes), 'action', $action)) $out['cfg'] = (array)$set + $out['cfg'];
+    }
+    // The classic page writes the order's proofs after its layout, which holds
+    // no mark of them: the tree gets their card. Returns come by themselves
+    // (pg_sw_default_tail_parts()).
+    if ($type === 'view order') {
+        $nodes[] = pg_sw_part_el('div', 'container pb-4', 'Proofs', array('_bindings' => array('eo_visible_if' => 'has_proofs')), pg_sw_part_order_proofs());
     }
     $out['ok'] = true;
     $out['tree'] = pg_di_root($nodes);
@@ -2777,15 +2880,14 @@ function _pg_lc_echo($src, $echo, $norm, $ctx, $at, $drop)
     return '';
 }
 
-// A flagged branch's text in its flag's markers. A lone branch (an "if"
-// with no "else": $alone) that only opens wrappers (its other half closes them in a later branch on the same
-// condition) keeps them, drawn always; one that first closes wrappers
+// The text of a flagged "if" with no "else" in its flag's markers. One that
+// only opens wrappers (its other half closes them in a later branch on the
+// same condition) keeps them, drawn always; one that first closes wrappers
 // opened before it has those closing tags, and the ones it closes beyond
 // what it opens, put outside its markers, so the flag covers what it adds.
-function _pg_lc_flag_wrap($text, $open, $close, $alone = true)
+function _pg_lc_flag_wrap($text, $open, $close)
 {
     $text = (string)$text;
-    if (!$alone) return $open . $text . $close;
     $lead = $trail = '';
     if (preg_match('~^(\s*(?:</[a-z][a-z0-9-]*\s*>\s*)+)~i', $text, $m)) {
         $lead = $m[1];
@@ -2800,6 +2902,84 @@ function _pg_lc_flag_wrap($text, $open, $close, $alone = true)
         $net++;
     }
     return $lead . $open . $text . $close . $trail;
+}
+
+// What the flagged branches of one if/else are to each other: 'whole' (each
+// closes what it opens), 'open' (each leaves the same wrappers open, closed
+// by the tags after the block) or 'loose' (anything else).
+function _pg_lc_branches_kind($branches)
+{
+    $first = null;
+    foreach ($branches as $b) {
+        $open = _pg_lc_open_tags($b['text']);
+        if ($open === null || ($first !== null && $open !== $first)) return 'loose';
+        $first = $open;
+    }
+    return $first ? 'open' : 'whole';
+}
+
+// The names of the elements $text leaves open, outermost first, read as a
+// browser reads them (a closing tag closes what stands open inside it, one
+// with nothing to close is passed over); null when it closes an element
+// opened before it and leaves another open. With $open, the reading starts
+// inside those and ends where the last of them is closed: $end is the place
+// after that tag, null when the text ends first.
+function _pg_lc_open_tags($text, $open = array(), &$end = null)
+{
+    $end = null;
+    $until = count($open) > 0;
+    $stray = false;
+    $void = array('area', 'base', 'br', 'col', 'embed', 'hr', 'img', 'input', 'link', 'meta', 'source', 'track', 'wbr');
+    preg_match_all('~<!--.*?-->|<script\b.*?</script\s*>|<(/?)([a-z][a-z0-9-]*)((?:"[^"]*"|\'[^\']*\'|[^\'">])*)>~is', (string)$text, $m, PREG_SET_ORDER | PREG_OFFSET_CAPTURE);
+    foreach ($m as $t) {
+        if (!isset($t[2])) continue;
+        $name = strtolower($t[2][0]);
+        if ($name === 'pg-shared') {
+            // Another block's branches stand here: the wrappers they leave open.
+            if (preg_match('~data-open="([^"]*)"~', $t[3][0], $x)) $open = array_merge($open, explode(' ', $x[1]));
+            continue;
+        }
+        if (in_array($name, $void, true) || substr($t[3][0], -1) === '/') continue;
+        if ($t[1][0] === '') {
+            $open[] = $name;
+            continue;
+        }
+        $at = array_keys($open, $name, true);
+        if (!$at) {
+            $stray = true;
+            continue;
+        }
+        $open = array_slice($open, 0, end($at));
+        if ($until && !$open) {
+            $end = $t[0][1] + strlen($t[0][0]);
+            return array();
+        }
+    }
+    return ($stray && $open) ? null : $open;
+}
+
+// The marker of an if/else whose branches leave the same wrappers open, put
+// back into $html: what stands up to the shared closing tags is written once
+// in each branch's wrapper, under that branch's flag. A part holding one of
+// the widget's lists or sections is never written twice, and one whose
+// closing tags are not found cannot be: the first branch's wrappers are
+// then drawn always, and the answer is false.
+function _pg_lc_shared_expand(&$html, $marker, $branches)
+{
+    $at = strpos($html, $marker);
+    if ($at === false) return true;
+    $rest = (string)substr($html, $at + strlen($marker));
+    $head = (string)substr($html, 0, $at);
+    $end = null;
+    $left = _pg_lc_open_tags($rest, (array)_pg_lc_open_tags($branches[0]['text']), $end);
+    $part = ($left !== null && $end !== null) ? (string)substr($rest, 0, $end) : '';
+    if ($part === '' || preg_match('~<pg-(?!vis\b)~', $part)) {
+        $html = $head . $branches[0]['text'] . $rest;
+        return false;
+    }
+    foreach ($branches as $b) $head .= $b['open'] . $b['text'] . $part . $b['close'];
+    $html = $head . substr($rest, $end);
+    return true;
 }
 
 // Opening tags less closing tags in $text (void elements and comments not
@@ -2868,6 +3048,9 @@ function _pg_lc_finish($nodes, $row, $map = array())
             continue;
         }
         if ($tag === 'pg-source') {
+            // One kind of the list's rows.
+            $kind = (string)_pg_lfc_attr($n, 'data-row-flag');
+            if ($kind !== '') foreach ($kids as $i => $k) $kids[$i] = _pg_lc_flag($k, $kind);
             $out[] = pg_di_mk('loop_area', array('source' => (string)_pg_lfc_attr($n, 'data-source')), $kids);
             continue;
         }
@@ -3087,8 +3270,11 @@ function _pg_lc_flag($n, $flag, $on_list = false)
         foreach ($n['children'] as $i => $c) $n['children'][$i] = _pg_lc_flag($c, $flag);
         return $n;
     }
-    // The same flag again (a condition repeated inside its own branch).
-    if ((string)($n['props']['_bindings']['eo_visible_if'] ?? '') === (string)$flag) return $n;
+    // The same flag again (a condition repeated inside its own branch), or
+    // one that holds only while this one does.
+    $has = (string)($n['props']['_bindings']['eo_visible_if'] ?? '');
+    if ($has === (string)$flag) return $n;
+    if ($flag === 'has_orders' && in_array($has, array('has_complete_orders', 'has_cancelled_orders'), true)) return $n;
     if (isset($n['props']['_bindings']['eo_visible_if'])) {
         return pg_di_mk('semantic', array('tag' => 'div', 'cssClass' => '', '_bindings' => array('eo_visible_if' => $flag)), array($n));
     }

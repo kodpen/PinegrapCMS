@@ -182,12 +182,18 @@ function pg_payment_paytr_max_installment($value)
  * checkout page itself after a refusal, so the visitor can choose again, in the language the page was drawn in. Neither
  * address confirms anything.
  *
- * @param array $payment the checkout's values (basket_id: the checkout page)
+ * @param array $payment the checkout's values (basket_id: the checkout page,
+ *                       checkout_type: express_order or order_preview). A page
+ *                       that is no checkout any more gives way to the site's
+ *                       checkout, and its settings name no next page.
  * @return array ok_url, fail_url ('' when the page is not known)
  */
 function pg_payment_paytr_return_urls($payment)
 {
     $page_id = (is_array($payment) && isset($payment['basket_id'])) ? (int) $payment['basket_id'] : 0;
+    $type_value = (is_array($payment) && isset($payment['checkout_type'])) ? (string) $payment['checkout_type'] : '';
+    $served = ($type_value === '') || pg_checkout_page_serves($type_value, $page_id);
+    $page_id = ($type_value === '') ? $page_id : (int) pg_checkout_back_page_id($type_value, $page_id);
     $page_name = ($page_id > 0) ? (string) get_page_name($page_id) : '';
 
     if ($page_name === '') {
@@ -197,7 +203,7 @@ function pg_payment_paytr_return_urls($payment)
     // The pages in the language the order was placed in (pg_lang made it
     // LANGUAGE_PATH): their names are the same under its directory.
     $base = URL_SCHEME . HOSTNAME . (defined('LANGUAGE_PATH') ? LANGUAGE_PATH : PATH);
-    $row = function_exists('pg_order_checkout_page_row') ? pg_order_checkout_page_row($page_id) : null;
+    $row = ($served && function_exists('pg_order_checkout_page_row')) ? pg_order_checkout_page_row($page_id) : null;
     $next_id = pg_checkout_next_page_id('order', $page_id, is_array($row) ? $row['next_page_id'] : 0);
     $next_name = ($next_id > 0) ? (string) get_page_name($next_id) : '';
 
@@ -336,14 +342,33 @@ function pg_payment_paytr_oid_valid($oid)
 
 /**
  * The basket PayTR shows: [name, unit price as decimal text, quantity] per
- * order line with a price, base64 of the JSON.
+ * order line with a price, base64 of the JSON. Where the prices hold their
+ * tax the basket adds up to the amount charged: the discount, the shipping
+ * and a gift card's part are shared over the lines, each then one piece.
+ * Where no line has a price, what is charged is the delivery, the basket's
+ * only row.
  *
- * @param array $lines order lines as submit_order.php reads them
+ * @param array    $lines   order lines as submit_order.php reads them
+ * @param int|null $amount  what is charged, hundredths, for prices that hold
+ *                          their tax; null for a tax added to them
+ * @param string   $today   Y-m-d, today's date when ''
+ * @param int      $charged what is charged, hundredths, in either case
  * @return string
  */
-function pg_payment_paytr_basket($lines)
+function pg_payment_paytr_basket($lines, $amount = null, $today = '', $charged = 0)
 {
     $items = array();
+
+    if ($amount !== null) {
+        $shares = pg_payment_basket_shares($lines, $amount, $today);
+        $lines = array();
+
+        foreach ($shares as $share) {
+            list($line, $quantity, $cents) = $share;
+            $whole = $cents === (int) $line['price'] * $quantity;
+            $lines[] = array('price' => $whole ? $line['price'] : $cents, 'quantity' => $whole ? $quantity : 1, 'pieces' => $whole ? 1 : $quantity) + $line;
+        }
+    }
 
     foreach ((is_array($lines) ? $lines : array()) as $line) {
         $price = (isset($line['price']) && is_numeric($line['price'])) ? (int) round((float) $line['price']) : 0;
@@ -359,7 +384,14 @@ function pg_payment_paytr_basket($lines)
             $name = isset($line['product_name']) ? trim((string) $line['product_name']) : '';
         }
 
-        $items[] = array(($name !== '') ? $name : '-', pg_payment_decimal($price), $quantity);
+        $name = (($name !== '') ? $name : '-');
+        $items[] = array((($line['pieces'] ?? 1) > 1) ? $line['pieces'] . ' x ' . $name : $name, pg_payment_decimal($price), $quantity);
+    }
+
+    $charged = ($amount !== null) ? (int) $amount : (int) $charged;
+
+    if (empty($items) && ($charged > 0)) {
+        $items[] = array(lang('Shipping'), pg_payment_decimal($charged), 1);
     }
 
     return base64_encode((string) json_encode($items));
@@ -481,7 +513,8 @@ function pg_payment_paytr_token_fields($order, $amount, $payment, $settings, $oi
         'merchant_oid'      => $oid,
         'email'             => $value('billing_email_address'),
         'payment_amount'    => pg_payment_paytr_amount($amount),
-        'user_basket'       => pg_payment_paytr_basket(is_array($payment) && isset($payment['lines']) ? $payment['lines'] : array()),
+        'user_basket'       => pg_payment_paytr_basket(is_array($payment) && isset($payment['lines']) ? $payment['lines'] : array(),
+            (is_array($payment) && !empty($payment['prices_include_tax'])) ? (int) $amount : null, '', (int) $amount),
         // A single payment unless the store allows instalments; the token
         // hash covers both fields.
         'no_installment'    => ($installments > 0) ? '0' : '1',

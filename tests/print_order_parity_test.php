@@ -75,7 +75,7 @@ function test_print_order_parity_installments_gift_cards_and_forms()
 
 	pg_assert_contains("lang('Number of Installments')", $source, 'the installment count');
 	pg_assert_false(strpos($source, '$output_number_of_installment_row') !== false, 'no unused installment row');
-	pg_assert_contains("lang('Applied Gift Cards')", $source, 'the gift card heading');
+	pg_assert_contains("h(pg_credit_applied_heading(pg_credit_applied_cards(\$id)))", $source, 'the gift card heading');
 	pg_assert_contains("\$output_applied_gift_card_rows = '';", $source, 'the gift card rows initialised');
 	pg_assert_contains("(\$applied_gift_card['givex'] != 0)", $source, 'the Givex row only for Givex cards');
 	pg_assert_false(strpos($source, "'[no limit]'") !== false, 'no untranslated no limit');
@@ -135,6 +135,6 @@ function test_print_order_counter_sale_payment()
 	$source = print_order_parity_source();
 	pg_assert_contains("(\$ip_address != '') && ((string) \$order_type !== 'local')", $source, 'the till\'s address');
 	pg_assert_contains("lang('Sold by') : lang('User')", $source, 'the operator is the seller');
-	pg_assert_contains('pg_order_view_counter_receipts($order_invoice_id)', $source, 'the receipts the order screen reads');
-	pg_assert_contains('pg_order_view_counter_receipts($counter_invoice_id)', (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/view_order.php'), 'one reader');
+	pg_assert_contains('pg_order_view_counter_receipts($order_invoice_id, ', $source, 'the receipts the order screen reads');
+	pg_assert_contains('pg_order_view_counter_receipts($counter_invoice_id, ', (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/view_order.php'), 'one reader');
 }

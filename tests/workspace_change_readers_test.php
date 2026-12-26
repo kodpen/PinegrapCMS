@@ -22,6 +22,7 @@ if (!defined('PG_API_PANEL')) {
 }
 
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bootstrap.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_kind_files.php');
 require_once(__DIR__ . '/helpers/source_reader.php');
 
 // Whether a member reads the card of a change somebody asked for, with no
@@ -131,7 +132,56 @@ function test_workspace_change_readers_one_gate()
 {
 	pg_assert_contains('ws_change_reader_record($viewer, $type, ', pg_test_function_source('ws_change_sees'));
 	pg_assert_contains('ws_change_reader_record($viewer, $type, $id)', pg_test_function_source('ws_change_reader_name'));
-	pg_assert_contains('if (!$sees && (ws_change_decision_private($type) || ($right === \'\'))) {', pg_test_function_source('ws_changes_map'));
+	pg_assert_contains("if (!\$sees) {\n            \$label = '';", pg_test_function_source('ws_changes_map'));
+	pg_assert_same(false, strpos(pg_test_function_source('ws_guest_messages'), 'ws_changes_map('), 'a guest is given no change cards');
+	pg_assert_contains("if (!\$sees && (\$types[\$type]['right'] !== '')) {\n            \$record_html = '';", pg_test_function_source('ws_changes_map'));
+	pg_assert_contains("ws_change_kind_said(\$types[\$type]['label'], \$action,", pg_test_function_source('ws_changes_map'));
+}
+
+// A kind whose right is narrowed holds that right and has a gate for its
+// record; the card and the decision ask the same function.
+function test_workspace_change_readers_a_narrowed_right_asks_its_record()
+{
+	$places = pg_test_function_source('ws_change_place_reached');
+	$types = pg_test_ws_change_types() + ws_change_types() + ws_assist_rd_types();
+
+	foreach (ws_change_right_narrowed() as $type) {
+		pg_assert_contains("case '" . $type . "':", $places, $type);
+		pg_assert_false(in_array($type, workspace_change_readers_test_kinds(), true), $type . ' has a right');
+		pg_assert_true(!isset($types[$type]) || ((string) $types[$type]['right'] !== ''), $type);
+	}
+
+	pg_assert_contains('ws_change_people_open(array($viewer), $type, $ids)', $places, 'the card');
+	pg_assert_contains('ws_change_people_open(ws_change_channel_people($channel), $type, $ids)', pg_test_function_source('ws_change_readers_open'), 'the decision');
+	pg_assert_contains('ws_change_people_open(array($viewer), $type, $ids)', pg_test_function_source('ws_change_sees_many'), 'the card of many');
+}
+
+// Every kind a bulk change takes has a gate: its right, its rows kept to the
+// reader, or the records it is on.
+function test_workspace_change_readers_bulk_kinds()
+{
+	$viewer = array('id' => 5, 'role' => 3, 'member' => true);
+	$row = array('requested_by' => 6, 'fields' => '[]', 'snapshot' => '{}');
+
+	foreach (array_unique(array_merge(ws_bulk_types(), ws_bulk_create_types(), array('kind_added_later'))) as $type) {
+		$right = (string) ((ws_change_types() + pg_test_ws_change_types())[$type]['right'] ?? '');
+		$narrowed = in_array($type, array_merge(array('page', 'file'), ws_change_right_narrowed()), true);
+
+		if (!$narrowed) {
+			pg_assert_same($right !== '', ws_change_sees_many(array($right => true) + $viewer, $type, $right, $row), $type);
+		}
+
+		if ($right !== '') {
+			pg_assert_false(ws_change_sees_many($viewer, $type, $right, $row), $type . ' without its right');
+		} else {
+			pg_assert_true(ws_change_sees_many($viewer, $type, $right, array('requested_by' => 5) + $row), $type . ' for the person who asked');
+			pg_assert_true($narrowed || in_array($type, array('mail_state', 'task', 'plan_item', 'kind_added_later'), true), $type . ' has a gate of its own');
+		}
+	}
+
+	$map = pg_test_function_source('ws_changes_map');
+	pg_assert_contains('$sees = ws_change_sees_many($viewer, $type, $right, $row);', $map);
+	pg_assert_contains('$sees = !empty($bulk[\'sample\']);', $map, 'conversations, tasks and plan items by their rows');
 }
 
 // A change on a task, in another channel, on an e-mail conversation or on a
@@ -151,7 +201,7 @@ function test_workspace_change_readers_place_of_the_record()
 
 	$source = pg_test_function_source('ws_change_place_reached');
 
-	foreach (array('ws_ai_mk_sees($viewer, ', 'ws_can_read_channel($viewer, ', 'ws_can_see_task($viewer, ', "ws_change_allowed(\$viewer, 'page', \$id)", 'pg_folder_edit_access(') as $gate) {
+	foreach (array('ws_ai_mk_sees($viewer, ', 'ws_can_read_channel($viewer, ', 'ws_can_see_task($viewer, ', "ws_change_allowed(\$viewer, 'page', \$id)", 'ws_change_folder_reached($viewer, $type, $row)', 'ws_ai_content_menu_access($viewer, ') as $gate) {
 		pg_assert_contains($gate, $source, $gate);
 	}
 }

@@ -17,7 +17,7 @@ module: order_cancel_parts
 - `pg_order_cancel_parts_lines($parts, $money, $before)`: the box (`$before` true), the notice after the cancel, the Refund Pending banner, and the Orders list's row Cancel (`cancel_order.php`).
 - The box's store credit line appears only where the dialog will offer it: a customer account, a known rate, and no void. A successful void leaves the order `refunded`, which has no dialog.
 - `pg_order_cancel_parts_mail_html()`: the cancellation e-mail's rows "Refunded before the cancellation", "Gift card part still to be returned", "Store credit part still to be returned". An order with none of them gets the same mail as before.
-- The e-mail's "Payment refunds are processed manually" is left out when only card money is owed.
+- The e-mail's "Payment refunds are processed manually" follows the cancel's payment step, not these parts, and the card sentence stands on the customer's cancel form too ([[customer-cancel-refund-sentence]]).
 - Every door cancels through `process_order_cancellation()`, so all send this e-mail; a marketplace order sends none.
 
 ## Which figures stay in base money?

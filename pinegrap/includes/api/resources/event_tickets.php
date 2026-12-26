@@ -22,6 +22,7 @@ if (!defined('PG_API_ENTRY') && !defined('PG_API_PANEL')) {
 }
 
 require_once(dirname(dirname(__FILE__)) . '/list_order.php');
+require_once(dirname(__FILE__) . '/calendars.php');
 
 // The tickets table is there, or 503: an integration can tell "no tickets
 // sold" from "this site has not been updated yet".
@@ -231,7 +232,7 @@ function api_calendar_event_tickets($params) {
 			event_tickets.product_id, event_tickets.calendar_event_id, event_tickets.recurrence_number,
 			event_tickets.state, event_tickets.used_at, event_tickets.used_by, event_tickets.voided_at,
 			event_tickets.created_at, orders.order_number, orders.status,
-			orders.billing_first_name, orders.billing_last_name, " . pg_check_in_payment_columns_sql() . "
+			orders.billing_first_name, orders.billing_last_name, orders.billing_country, " . pg_check_in_payment_columns_sql() . "
 		FROM event_tickets
 		LEFT JOIN orders ON orders.id = event_tickets.order_id
 		WHERE " . implode(' AND ', $paged) . "

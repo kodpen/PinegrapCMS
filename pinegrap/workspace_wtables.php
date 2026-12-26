@@ -434,7 +434,14 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             } else {
                 $read = ($message_id > 0)
                     ? ws_wtable_import_message_read($viewer, $message_id, (int) $field('sheet'), ws_wtable_limits()['rows'] + 1, $field('encoding'))
-                    : ws_wtable_import_file_table($file['tmp_name'], pg_basename((string) $file['name']), ws_wtable_limits()['rows'] + 1) + array('name' => pg_basename((string) $file['name']), 'channel_id' => 0);
+                    : ws_wtable_import_file_table($file['tmp_name'], pg_basename((string) $file['name']), ws_wtable_limits()['rows'] + 1, 0, pg_csv_set_posted()) + array('name' => pg_basename((string) $file['name']), 'channel_id' => 0);
+
+                // The form comes back open, with the reason and the character
+                // set still chosen.
+                if (!$read['ok'] && ($message_id <= 0)) {
+                    $liveform->assign_field_value('encoding', pg_csv_set_posted());
+                    $liveform->assign_field_value('import_refused', $read['error']);
+                }
 
                 if (!$read['ok']) {
                     $liveform->add_error(h($read['error']));
@@ -789,7 +796,9 @@ if ($report) {
     unset($_SESSION['software']['ws_wtable_import_report']);
 }
 
-$import_upload = function ($table_id, $intro) use ($self_url) {
+$import_upload = function ($table_id, $intro) use ($self_url, $liveform) {
+    $refused_text = (string) $liveform->get_field_value('import_refused');
+
     return '
                     <form method="post" action="' . h($self_url) . '" class="disable_shortcut" enctype="multipart/form-data">
                         ' . get_token_field() . '
@@ -798,11 +807,20 @@ $import_upload = function ($table_id, $intro) use ($self_url) {
                         <p class="small fg-secondary">' . h($intro) . '</p>
                         <div class="mb-3">
                             <label class="pg-field-label" for="ws_wt_import_file">' . h(lang('File')) . '</label>
-                            <input type="file" class="pg-input pg-input-sm" name="file" id="ws_wt_import_file" accept=".csv,.xlsx,.xlsm,.xls,.ods" required>
+                            <input type="file" class="pg-input pg-input-sm" name="file" id="ws_wt_import_file" accept=".csv,.xlsx,.xlsm,.xls,.ods"' . (($refused_text !== '') ? ' aria-invalid="true" aria-describedby="ws_wt_import_refused"' : '') . ' required>
+                            ' . (($refused_text !== '') ? '<div class="pg-field-help pg-field-error" id="ws_wt_import_refused">' . h($refused_text) . '</div>' : '') . '
                             ' . pg_upload_limit_hint() . '
                         </div>
+                        ' . pg_csv_set_field($liveform->get_field_value('encoding'), false, true) . '
                         <button type="submit" class="pg-button pg-button-quiet pg-button-sm">' . h(lang('Read the file')) . '</button>
-                    </form>';
+                    </form>' . (($refused_text !== '') ? '
+                    <script>
+                        // A refused file: the window its form stands in opens again.
+                        window.addEventListener("load", function () {
+                            var box = document.getElementById("ws_wt_import_refused").closest("dialog");
+                            if (box && window.pgUI) { window.pgUI[box.classList.contains("drawer") ? "drawer" : "dialog"].show(box); }
+                        });
+                    </script>' : '');
 };
 
 // A note's table brought in the same way: one choice per table. Every note
@@ -2572,23 +2590,7 @@ $shell . '
     ' . $toolbar . '
     ' . $body . '
 
-        <input type="hidden" name="wt_kept" value="">
-    <form method="post" action="' . h($self_url) . '" id="ws_wt_action_form" class="disable_shortcut d-none">
-        ' . get_token_field() . '
-        <input type="hidden" name="wt_action" value="">
-        <input type="hidden" name="wt_table" value="' . ($table ? (int) $table['id'] : 0) . '">
-        <input type="hidden" name="wt_column" value="">
-        <input type="hidden" name="wt_row" value="">
-        <input type="hidden" name="wt_share" value="">
-        <input type="hidden" name="wt_bin" value="">
-        <input type="hidden" name="revision" value="">
-        <input type="hidden" name="position" value="">
-        <input type="hidden" name="after" value="' . (int) ($after ?? 0) . '">
-        <input type="hidden" name="after_id" value="' . (int) ($after_id ?? 0) . '">
-        <input type="hidden" name="wt_back" value="' . h($table ? ltrim((string) ($page_qs ?? ''), '&') : '') . '">
-        <input type="hidden" name="target" value="' . h($table ? '' : (string) ($scope ?? '')) . '">
-        <span class="ws-wt-bulk-ids"></span>
-    </form>
+    ' . ws_wtable_screen_action_form($self_url, $table ? (int) $table['id'] : 0, $after ?? 0, $after_id ?? 0, $page_qs ?? '', (string) ($scope ?? '')) . '
 </div>
 </div>
 </main>

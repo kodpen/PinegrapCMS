@@ -277,6 +277,14 @@ function api_store_shipping_method_schema() {
 
 }
 
+// What POST and PATCH /store/shipping-methods/{id} answer with: the method,
+// and what the write has to say beside it (api_answer_warnings()).
+function api_store_shipping_method_updated_schema() {
+
+	return api_store_shipping_method_schema() + array('warnings' => 'string[]');
+
+}
+
 function api_store_shipping_method_zone_ids($ids) {
 
 	$zones = array();
@@ -453,7 +461,8 @@ function api_store_zones_list($params) {
 
 /* ----- Tax zones ----------------------------------------------------------- */
 
-function api_store_tax_zone_present($row, $areas = array()) {
+// $taxes is pg_zone_taxes_by_zone(), or the zone's own under its id.
+function api_store_tax_zone_present($row, $areas = array(), $taxes = array()) {
 
 	$id = (int)$row['id'];
 
@@ -462,6 +471,9 @@ function api_store_tax_zone_present($row, $areas = array()) {
 		'name'          => (string)$row['name'],
 		// A percentage: 18 is 18%.
 		'rate'          => (float)$row['tax_rate'],
+		'taxes'         => array_map(function ($tax) {
+			return array('name' => (string)$tax['name'], 'rate' => (float)$tax['rate']);
+		}, isset($taxes[$id]) ? $taxes[$id] : array()),
 		'country_codes' => isset($areas[$id]['countries']) ? $areas[$id]['countries'] : array(),
 		'states'        => isset($areas[$id]['states']) ? $areas[$id]['states'] : array(),
 		'updated_at'    => api_time($row['timestamp'])
@@ -475,6 +487,7 @@ function api_store_tax_zone_schema() {
 		'id'            => 'integer',
 		'name'          => 'string',
 		'rate'          => 'number',
+		'taxes'         => array(array('name' => 'string', 'rate' => 'number')),
 		'country_codes' => 'string[]',
 		'states'        => 'StoreState[]',
 		'updated_at'    => 'datetime?'
@@ -488,11 +501,13 @@ function api_store_tax_zones_list($params) {
 
 	$areas = api_store_zone_areas('tax_zones', array_map(function ($row) { return $row['id']; }, $rows));
 
+	$taxes = pg_zone_taxes_by_zone();
+
 	$out = array();
 
 	foreach ($rows as $row) {
 
-		$out[] = api_store_tax_zone_present($row, $areas);
+		$out[] = api_store_tax_zone_present($row, $areas, $taxes);
 
 	}
 
@@ -890,7 +905,7 @@ function api_store_zone_answer($kind, $id, $status_code = 200) {
 
 	if ($kind === 'tax_zone') {
 
-		api_ok(api_store_tax_zone_present($row, api_store_zone_areas('tax_zones', array($id))), $status_code);
+		api_ok(api_store_tax_zone_present($row, api_store_zone_areas('tax_zones', array($id)), array((int)$id => pg_zone_taxes($id))), $status_code);
 
 	}
 
@@ -914,6 +929,52 @@ function api_store_tax_zones_get($params) {
 
 }
 
+// The rate and the named taxes a tax zone is saved with, from what was sent
+// over what it has: 'taxes' null leaves the names as they are. The rate is the
+// sum of the names, so a rate that is not their sum is refused, whether they
+// were sent with it or the zone has them already.
+function api_store_tax_zone_taxes($params, $stored_rate, $stored_taxes) {
+
+	$sent = array_key_exists('rate', $params) ? pg_zone_taxes_rate(array(array('rate' => $params['rate']))) : null;
+
+	if (isset($params['taxes']) && is_array($params['taxes']) && $params['taxes']) {
+
+		$typed = pg_zone_taxes_typed($params['taxes']);
+
+		if ($typed['errors']) {
+
+			$error = $typed['errors'][0];
+
+			api_fail_validation('taxes[' . $error['row'] . '].' . $error['field'] . ': ' . $error['message'], 'taxes');
+
+		}
+
+		if (($sent !== null) && ($sent !== $typed['rate'])) {
+
+			api_fail_validation(lang(array('string' => 'rate must be the sum of the rates in taxes, {var:1}. Leave it out, or send the sum.', 'vars' => format_tax_rate($typed['rate']))), 'rate');
+
+		}
+
+		return array('tax_rate' => $typed['rate'], 'taxes' => $typed['taxes']);
+
+	}
+
+	if (isset($params['taxes'])) {
+
+		return array('tax_rate' => ($sent !== null) ? $sent : $stored_rate, 'taxes' => array());
+
+	}
+
+	if (($sent !== null) && $stored_taxes && ($sent !== pg_zone_taxes_rate($stored_taxes))) {
+
+		api_fail_validation(lang('This tax zone has named taxes and its rate is their sum. Send taxes with each name and its rate, or [] with the rate to have one tax without a name.'), 'rate');
+
+	}
+
+	return array('tax_rate' => ($sent !== null) ? $sent : $stored_rate, 'taxes' => null);
+
+}
+
 // A create, or an update of the zone $row, checked and resolved before
 // anything is written: the fields sent over the stored ones, the countries
 // and states replaced only when their list is sent.
@@ -921,17 +982,12 @@ function api_store_zone_write_prepare($kind, $params, $row = null) {
 
 	if ($kind === 'tax_zone') {
 
-		$data = array('name' => ($row === null) ? '' : (string)$row['name'], 'tax_rate' => ($row === null) ? null : (float)$row['tax_rate']);
+		$data = array('name' => ($row === null) ? '' : (string)$row['name'])
+			+ api_store_tax_zone_taxes($params, ($row === null) ? null : (float)$row['tax_rate'], ($row === null) ? array() : pg_zone_taxes($row['id']));
 
 		if (array_key_exists('name', $params)) {
 
 			$data['name'] = trim((string)$params['name']);
-
-		}
-
-		if (array_key_exists('rate', $params)) {
-
-			$data['tax_rate'] = (float)$params['rate'];
 
 		}
 
@@ -977,7 +1033,7 @@ function api_store_zone_write_commit($kind, $prepared) {
 
 	if ($kind === 'tax_zone') {
 
-		$saved = pg_store_tax_zone_save($prepared['id'], $data['name'], $data['tax_rate'], $prepared['country_ids'], $prepared['state_ids'], (int)$app['owner']['id']);
+		$saved = pg_store_tax_zone_save($prepared['id'], $data['name'], $data['tax_rate'], $prepared['country_ids'], $prepared['state_ids'], (int)$app['owner']['id'], $data['taxes']);
 
 		$text = $created ? 'Tax zone ({var:1}) was created through the API by the application {var:2} (key {var:3}).' : 'Tax zone ({var:1}) was changed through the API by the application {var:2} (key {var:3}).';
 
@@ -1220,6 +1276,14 @@ function api_store_shipping_method_columns($row, $params) {
 	if (array_key_exists('carrier_tax_number', $params)) {
 
 		$number = trim((string)$params['carrier_tax_number']);
+
+		$refusal = pg_carrier_number_refusal($number);
+
+		if ($refusal !== '') {
+
+			return $fail('carrier_tax_number', $refusal);
+
+		}
 
 		$columns['carrier_vkn'] = ($number === '') ? '' : (string)pg_carrier_number_clean($number);
 
@@ -1578,7 +1642,17 @@ function api_store_shipping_methods_create($params) {
 
 function api_store_shipping_methods_update($params) {
 
-	$prepared = api_store_shipping_method_write_prepare($params, api_store_shipping_method_load_or_fail($params['id']));
+	require_once(PG_FUNCTIONS_DIR . '/includes/fn/shipping_method_rename.php');
+
+	$row = api_store_shipping_method_load_or_fail($params['id']);
+
+	$prepared = api_store_shipping_method_write_prepare($params, $row);
+
+	// Another name reaches the orders that already used the method: said in
+	// warnings, in a rehearsal too, and the change is made.
+	$renamed = pg_shipping_method_renamed_text($prepared['id'], (string)$row['name'], (string)$prepared['columns']['name']);
+
+	api_answer_warnings(($renamed !== '') ? array($renamed) : array());
 
 	api_dry_run_stop('updated', 'shipping_method', array('id' => $prepared['id'], 'name' => $prepared['columns']['name']));
 

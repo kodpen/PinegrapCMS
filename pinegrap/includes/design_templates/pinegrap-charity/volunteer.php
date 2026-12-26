@@ -373,6 +373,9 @@ $volunteer_widgets = array(
                             $request_detail(lang('City'), '', lang('City'), $request_bound(lang('Istanbul'), 'city')),
                             $request_detail(lang('Volunteer\'s name'), '', lang('Volunteer\'s name'), $request_person(), true),
                             $request_detail(lang('CV or certificate'), 'text-break', lang('Documents'), $request_file_link('cv', 'cv.pdf'), true),
+                            $request_detail(lang('Days I am usually free'), '', lang('Days'), $request_bound($volunteer_days[5], 'free_days')),
+                            $request_detail(lang('Email'), 'text-break', lang('Email'), $request_bound('jane.cooper@example.com', 'email')),
+                            $request_detail(lang('Phone'), '', lang('Phone'), $request_bound('+90 555 000 00 00', 'phone')),
                             $request_detail(lang('Reference Code'), 'mb-0 font-monospace', lang('Reference Code'), $request_bound('ABC123', 'reference_code'))
                         )),
                     )),
@@ -401,7 +404,9 @@ $volunteer_widgets = array(
             $mail_para(lang('It came from the volunteer page. Call the volunteer to talk about where they could help, then set the status on the offer\'s page; what you write under it reaches the volunteer by e-mail.')),
             $mail_volunteer(),
             $mail_sender(array(
+                $mail_line(lang('Days I am usually free'), array($span($volunteer_days[5], '', lang('Days I am usually free'), $bind('free_days')))),
                 $mail_line(lang('Your skills and experience'), array($span($sample_volunteer, '', lang('Text'), $bind('skills')))),
+                $mail_line(lang('CV or certificate'), array($span('cv.pdf', '', lang('Value'), $bind('cv__file_name')))),
             )),
             $mail_button(lang('Open the offer'), '{{page:volunteer_view}}?r=^^reference_code^^'),
             $mail_reference(),

@@ -157,7 +157,7 @@ function erp_account_form_cards($liveform, $with_opening = false, $currency_lock
                         'type' => 'text', 'id' => 'invoice_email', 'name' => 'invoice_email',
                         'class' => 'form-control', 'maxlength' => '255', 'autocomplete' => 'off',
                         'inputmode' => 'email', 'spellcheck' => 'false', 'autocapitalize' => 'off')) . '
-                    <div class="form-text">' . lang('Where invoices are e-mailed when that is not the account\'s e-mail address, such as the customer\'s accounts department. Empty uses the address under Contact Information.') . '</div>
+                    <div class="form-text">' . lang('Where invoices are e-mailed when that is not the account\'s e-mail address, such as the customer\'s accounts department. Empty uses the address under Contact Information.') . ' ' . lang('Quotes, purchase orders and reconciliation letters go here only when the account has no other address.') . '</div>
                 </div>
                 <div class="col-12 md:col-6 my-3">
                     <div class="form-label">' . lang('Invoices by e-mail') . '</div>
@@ -889,7 +889,7 @@ function erp_account_form_single_fields()
 {
     return array('title', 'kind', 'status', 'is_person', 'tax_number', 'tax_office', 'email', 'phone', 'address', 'district', 'city', 'state',
         'postcode', 'country_code', 'currency', 'contact_id', 'notes', 'payment_days', 'overdue_notify_days', 'overdue_notify_customer', 'lead_days', 'language',
-        'invoice_email', 'invoice_mail', 'credit_limit', 'opening_amount', 'opening_date');
+        'invoice_email', 'invoice_mail', 'credit_limit', 'opening_amount', 'opening_date', 'opened_values');
 }
 
 /**
@@ -1205,6 +1205,29 @@ function erp_account_form_check_days($liveform)
     }
 
     return array($payment_days, $overdue_notify_days);
+}
+
+/**
+ * The account's columns compared with what Edit Account was drawn with.
+ *
+ * @return array column => kind (includes/fn/form_opened_values.php)
+ */
+function erp_account_form_opened_kinds()
+{
+    return array_diff_key(pg_form_opened_kinds('erp_accounts'), array_flip(array(
+        'id', 'balance', 'balance_fc', 'balance_updated_at', 'created_by', 'created_at', 'updated_at')));
+}
+
+/**
+ * The fields nobody changed on Edit Account since it was drawn.
+ *
+ * @param liveform $liveform
+ * @param array    $fields erp_account_form_save_fields(), or some of them
+ * @return array column names
+ */
+function erp_account_form_untouched($liveform, array $fields)
+{
+    return pg_form_opened_untouched($liveform->get_field_value('opened_values'), $fields, erp_account_form_opened_kinds());
 }
 
 /**

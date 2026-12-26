@@ -89,6 +89,7 @@ function pg_consent_log_record(array $event)
 }
 
 function pg_booking_ready() { return pg_schema_has('bookings', 'hold_until'); }
+function pg_stock_notify_ready() { return pg_schema_has('stock_notify', 'sent_at'); }
 function pg_audit_ready() { return pg_schema_has('audit_log'); }
 
 function pg_audit_fetch_by($table, $column, $value)

@@ -21,13 +21,14 @@ if (PHP_SAPI !== 'cli') {
 
 define('PG_FUNCTIONS_DIR', dirname(dirname(__DIR__)) . '/pinegrap');
 
-$pg_pick_db = new PDO('sqlite::memory:');
-$pg_pick_db->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
-$pg_pick_db->sqliteCreateFunction('NOW', function () { return '2026-12-25 10:00:00'; });
-$pg_pick_db->sqliteCreateFunction('UNIX_TIMESTAMP', 'time');
+require_once(__DIR__ . '/sqlite.php');
+$pg_pick_db = pg_test_sqlite();
+pg_test_sqlite_function($pg_pick_db, 'NOW', function () { return '2026-12-25 10:00:00'; });
+pg_test_sqlite_function($pg_pick_db, 'UNIX_TIMESTAMP', 'time');
 $pg_pick_fail = '';
 $pg_pick_lock = 1;
 $pg_pick_log = array();
+$pg_pick_worked_out = array();
 
 function db_q($sql, array $params = array())
 {
@@ -81,8 +82,32 @@ function pg_config_text_save($name, $value) { return ($value === '') ? db_q('DEL
 
 function pg_audience_ready() { return true; }
 function pg_audience_dynamic_group_ids() { return pg_audience_ids("SELECT id FROM contact_groups WHERE kind = 'dynamic'", array()); }
-function pg_audience_dynamic_rules() { return array(); }
+function pg_audience_dynamic_rules() { return db_q("SELECT id, rules FROM contact_groups WHERE kind = 'dynamic'")->fetchAll(PDO::FETCH_KEY_PAIR); }
 function pg_audience_rules_refs($rules) { return array('contact_group' => array()); }
+// Stores who the rules select now as the group's members, as the pass does.
+function pg_audience_recompute($id, $budget)
+{
+	global $pg_pick_worked_out;
+	$pg_pick_worked_out[] = (int) $id;
+	db_q("DELETE FROM contacts_contact_groups_xref WHERE contact_group_id = ? AND source = 'rule'", array($id));
+	db_q("INSERT INTO contacts_contact_groups_xref SELECT rule_people.contact_id, contact_groups.id, 'rule' FROM contact_groups INNER JOIN rule_people ON rule_people.rule = contact_groups.rules WHERE contact_groups.id = ?", array($id));
+	db_q('UPDATE contact_groups SET computed_at = ? WHERE id = ?', array(time(), $id));
+
+	return array('done' => true);
+}
+function pg_email_address_sql($column, $address) { return $column . " = '" . $address . "'"; }
+function db_item($sql) { return db_q($sql)->fetch(PDO::FETCH_ASSOC); }
+
+// What the job does with the recipients the pick left: one who opted out
+// since is dropped.
+function send_check()
+{
+	foreach (db_q('SELECT * FROM email_recipients ORDER BY id')->fetchAll(PDO::FETCH_ASSOC) as $row) {
+		if (pg_email_campaign_recipient_opted_out($row['email_campaign_id'], 'manual', $row['contact_id'], $row['email_address'])) {
+			db_q('DELETE FROM email_recipients WHERE id = ?', array($row['id']));
+		}
+	}
+}
 function pg_audience_page_end($after) { return ($after === 0) ? array('upto' => 3, 'last' => false) : array('upto' => 4294967295, 'last' => true); }
 function pg_audience_ids($sql, array $params) { $result = db_q($sql, $params); return $result ? array_map('intval', $result->fetchAll(PDO::FETCH_COLUMN)) : null; }
 function pg_audience_sql_page($rules, $after, $upto, $now) { return array('sql' => 'SELECT contact_id FROM rule_people WHERE rule = ? AND contact_id > ? AND contact_id <= ?', 'params' => array($rules, $after, $upto)); }
@@ -129,4 +154,5 @@ echo json_encode(array(
 	'marks' => db_q("SELECT email_address, claim_token FROM email_recipients WHERE claim_token LIKE 'pick%'")->fetchAll(PDO::FETCH_KEY_PAIR),
 	'kept' => (int) db_q('SELECT COUNT(*) FROM config_text')->fetchColumn(),
 	'log' => $pg_pick_log,
+	'worked_out' => $pg_pick_worked_out,
 ));

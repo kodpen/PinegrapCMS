@@ -6,6 +6,7 @@ description: Goods lost in Profit and loss (includes/erp/profit_goods_lost.php):
 ## What counts as goods lost?
 - Architect (2026-12-25): a row under the cost of goods; the gross and the net profit fall by it, in past months too, as it is read and never booked.
 - Returns: the units said not fit, thrown away or at a location closed to sale, in the month the goods were received. The figure is Returns' "Lost on unfit goods" (`commerce/returns-goods-report.md`).
+- Returns refunded without the goods (`commerce/order-returns-without-goods.md`): every unit, in the month of the refund; a part of its own (`not_back`; API `without_goods`, `without_goods_in_cogs`).
 - Stock counts: the net difference of each applied count, in the month it was applied (`erp-stock-count-value.md`). Pieces found lower the row, so it can be below zero.
 - Short picks: moves of the stock history with the reason `count`, written only by a pack closed short (`commerce/pick-pack-short-count.md`). An ERP count writes `erp`.
 - At today's average cost. A line without a cost counts 0 and is in `uncosted_lines`.
@@ -14,6 +15,8 @@ description: Goods lost in Profit and loss (includes/erp/profit_goods_lost.php):
 ## When is a returned unit not counted?
 - While the cost of goods still holds it: the sale is in the report (its invoice stands, or "Count orders without an invoice" is on) and no return invoice took the unit back. Counted as well, its cost came off the profit twice.
 - `erp_profit_goods_lost_held()`: units taken back by return invoices cover the oldest return first, a set by its parts. Returns received before the period are read too, for the orders something was taken back of: without them February's report gave January's unit to February's return. The row's part names both figures; the API gives `returns_in_cogs`.
+
+- An order without an invoice holds no cost of a unit refunded before it was sent (`erp-profit-report-rows.md`), so such a unit that a return says is lost counts here: `erp_profit_goods_lost_unsent()`. The units that left are the first a return brings back. One refunded on the order screen without a return is no loss.
 
 ## Which stock moves stay out?
 - `checkout`, `local_sale`, `marketplace`: sales. `cancel`: units back in stock. `transfer`: the units are still the shop's. `return`: read from the return itself. `erp`: documents, in the cost of goods or the purchases already, and the ERP's counts, read from the count.

@@ -87,9 +87,9 @@ function test_api_names_an_answer_by_its_field_today()
 // visitors' files on the server, named by nothing.
 function test_designer_field_delete_takes_its_uploads_along()
 {
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/custom_form.php');
-	$start = (int) strpos($source, 'function pg_cf_sync_page_form(');
-	$body = substr($source, $start, (int) strpos($source, "\nfunction ", $start + 10) - $start);
+	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/form_answers.php');
+	$start = (int) strpos($source, 'function pg_form_answers_delete_field(');
+	$body = substr($source, $start, ((int) strpos($source . "\nfunction ", "\nfunction ", $start + 10)) - $start);
 	$files = strpos($body, 'pg_record_files_delete(');
 	$rows = strpos($body, 'DELETE FROM form_data');
 
@@ -127,5 +127,5 @@ function test_a_question_never_asked_is_not_required_of_staff()
 	pg_assert_true(!pg_submitted_form_not_asked('Web', array()), 'answered now');
 
 	$screen = (string) file_get_contents(PG_FUNCTIONS_DIR . '/edit_submitted_form.php');
-	pg_assert_contains('!($not_asked and $complete and $submitted_forms_manager)', $screen, 'staff on a complete submission only');
+	pg_assert_contains('|| ($not_asked && $complete && $submitted_forms_manager);', $screen, 'staff on a complete submission only');
 }

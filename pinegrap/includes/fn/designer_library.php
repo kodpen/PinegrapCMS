@@ -50,6 +50,8 @@ define('PG_LIBRARY_NAME_MAX', 60);
  */
 function pg_library_may($action, $user)
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/designer_access.php');
+
     $access = pg_designer_access($user);
     if ($action === 'use') {
         return $access === PG_DESIGNER_ACCESS_FULL || $access === PG_DESIGNER_ACCESS_CONTENT;

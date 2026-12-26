@@ -27,7 +27,7 @@ description: Decisions made, workspace part 93 (2026-12-24): the agent questions
 ## How did the architect settle it? (architect, 2026-12-24)
 - "Drops into the conversation" is a line written at the end of the question's conversation, "<name> answered" with the question and the answer, that everybody there reads. It is written wherever the answer is given, the stack or the box, so the two never differ.
 - The line is a system line, not a second decision: the answered question stays the one entry of the Decisions tab and the memory index. Until now an answer wrote no line (`workspace/poll-agent-question.md`).
-- The width is a poll's, 34rem (`--ws-flow-col`), at the message box's left edge.
+- The width is 38rem at most, at the message box's left edge, a little wider than a poll (34rem, `--ws-flow-col`): the owner found the card narrow on a live site (2026-12-25).
 - The question's own box in the conversation stays; the stack is a second place to give the same answer under the same rules.
 - No schema. The plan: `plans/agent-question-stack.md`, the drawing beside it until the screen is built.
 

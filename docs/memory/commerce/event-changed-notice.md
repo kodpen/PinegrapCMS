@@ -12,6 +12,7 @@ module: calendar_event_notice
 ## Who gets the e-mail?
 - The owners of the orders that function counts: placed, not cancelled, not wholly returned and refunded, on a date not yet over. The address the order's other mails go to (`pg_order_mail_address()`), else its account's, never the cashier's of a counter sale; one message an address, however many orders and dates. An order with no address is told by text, or listed for staff to call: `event-changed-notice-sms.md`.
 - One removed date: that date's owners. A series that shares its places (all held on date 0): everyone, and only the missing date is named.
+- A whole day closed at once: one message for all of a buyer's dates of it, with no switch (`calendar-close-a-day.md`).
 
 ## When does nothing go out, switch on?
 - When the start, the end, all day and the place (rooms included) are as before: a new name or description, the same save again, a longer series.
@@ -24,7 +25,7 @@ module: calendar_event_notice
 - `get_calendar_event()` does not return `show_start_time` and `show_end_time`: they are read beside it, or every time is missing from the message.
 
 ## How is it sent?
-- With a scheduled job running every message is queued (`mail_outbox`). Without one, ten go out in the request and the rest wait in Communication › Sends; staff read how many wait.
+- With a scheduled job running every message is queued (`mail_outbox`). Without one, ten go out in the request and the rest wait in Communication › Sends; staff read how many wait (confirmed 1, 2026-12-25).
 - The Site Log gets one line an action: how many were told by e-mail and by text, how many not (nothing to reach them by, or the mail server refused). A failure never stops the save.
 
 - Whom to refund after a delete: `order-screen-deleted-event.md`.

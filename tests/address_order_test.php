@@ -248,3 +248,40 @@ function test_address_order_data_file()
 		}
 	}
 }
+
+/**
+ * pg_person_name() writes a Hungarian or a Japanese buyer family name first
+ * only when it is told the country: a query that leaves the column out makes
+ * the same order read "Anna Kovács" in one place and "Kovács Anna" in another.
+ */
+function test_address_order_the_queries_read_the_country_the_name_is_written_by()
+{
+	$reads = array(
+		'includes/fn/returns.php'                => array('SELECT id, order_number, user_id, billing_first_name', 'order_returns.*,'),
+		'add_return.php'                         => array('SELECT id, order_number, status, type, payment_method, order_date,'),
+		'view_return.php'                        => array('SELECT id, order_number, status, (total + gift_card_discount) AS order_money'),
+		'includes/fn/customer_values.php'        => array("'SELECT id, order_number, billing_first_name"),
+		'includes/fn/delivery_problems.php'      => array('shipment_problems.*,'),
+		'includes/api/resources/event_tickets.php' => array('SELECT event_tickets.id, event_tickets.order_id'),
+		'includes/workspace/refs.php'            => array('SELECT id, order_number, status, total, billing_first_name'),
+		'includes/dashboard/widgets/widget_9.php' => array('AS gift_card_owed,'),
+	);
+
+	foreach ($reads as $file => $starts) {
+		$source = file_get_contents(PG_FUNCTIONS_DIR . '/' . $file);
+
+		foreach ($starts as $start) {
+			$at = strpos($source, $start);
+			pg_assert_true($at !== false, $file . ' holds the query');
+			// The columns stand before FROM; the refund list's marker is after the names.
+			$from = max(0, $at - (($start === 'AS gift_card_owed,') ? 700 : 0));
+			$query = substr($source, $from, strpos($source, 'FROM', $at) - $from);
+			pg_assert_contains('billing_last_name', $query, $file . ' reads the name');
+			pg_assert_contains('billing_country', $query, $file . ' reads the country beside the name');
+		}
+	}
+
+	foreach (array('includes/dashboard/widgets/widget_7.php') as $file) {
+		pg_assert_contains("\$row['billing_country'] ?? '')", file_get_contents(PG_FUNCTIONS_DIR . '/' . $file), $file . ' passes the country on');
+	}
+}

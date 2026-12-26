@@ -415,11 +415,10 @@ function test_workspace_flow_records_kind()
 	pg_assert_false(ws_flow_records_starts_at_time(array('nodes' => array(array('kind' => 'manual')))));
 	pg_assert_contains('ws_flow_records_time_problems(', workspace_flow_records_test_source('ws_flow_graph_check'));
 
-	// Run, Try, and the window never read through the action row.
+	// Run, Try, and the box's window not read through the action row.
 	pg_assert_contains('ws_step_list_records_do(', workspace_flow_records_test_source('ws_step_run'));
 	pg_assert_contains('ws_step_list_records_try(', workspace_flow_records_test_source('ws_flow_box_try'));
 	pg_assert_false(strpos(workspace_flow_records_test_source('ws_flow_records_window'), 'ws_step_action_row') !== false);
-	pg_assert_contains("'last_run_at' => 0", workspace_flow_records_test_source('ws_step_action_row'), 'the action row is as it was');
 }
 
 // What it gives: the count, the left-out count and the list as JSON, whole

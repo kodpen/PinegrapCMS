@@ -123,8 +123,8 @@ function test_reviews_purchase_stands_sql()
 		pg_assert_contains(pg_review_bought_sql(), $sql, 'a cancelled order does not');
 	}
 
-	pg_assert_contains('order_returns.refunded_at > 0', $with, 'a refunded return, closed later or not');
-	pg_assert_contains('order_items.quantity > (SELECT COALESCE(SUM(order_return_items.quantity), 0)', $with, 'only the whole quantity');
+	pg_assert_contains('rt.refunded_at > 0', $with, 'a refunded return, closed later or not');
+	pg_assert_contains('order_items.quantity > (SELECT COALESCE(SUM(ri.quantity), 0)', $with, 'only the whole quantity');
 	pg_assert_contains("(comments.item_type = 'product') AND (order_items.product_id = comments.item_id)", $with, 'the lines of the reviewed product');
 	pg_assert_contains('products_groups_xref.product_group = comments.item_id', $with, 'or of its group');
 	pg_assert_contains('order_items.saved_for_later = 0', $with);
@@ -150,14 +150,14 @@ function test_reviews_eligibility_purchase_stands()
 		pg_assert_contains(pg_review_item_lines_sql('product', 12), $sql, 'of the reviewed item, bought');
 	}
 
-	pg_assert_contains('order_returns.refunded_at > 0', $with, 'a refunded return');
-	pg_assert_contains('order_items.quantity > (SELECT COALESCE(SUM(order_return_items.quantity), 0)', $with, 'only the whole quantity');
+	pg_assert_contains('rt.refunded_at > 0', $with, 'a refunded return');
+	pg_assert_contains('order_items.quantity > (SELECT COALESCE(SUM(ri.quantity), 0)', $with, 'only the whole quantity');
 	pg_assert_false(strpos($without, 'order_return') !== false, 'no returns table before the step adds them');
 	pg_assert_contains("products_groups_xref.product_group = '7'", pg_review_order_item_stands_sql('product_group', 7, true), 'a group counts any of its products');
 	pg_assert_same('', pg_review_order_item_stands_sql('submitted_form', 7, true), 'no item, no condition');
 
 	// The refunded quantity is read as the review list reads it.
-	pg_assert_contains('order_returns.refunded_at > 0', pg_review_purchase_stands_sql(true));
+	pg_assert_contains('rt.refunded_at > 0', pg_review_purchase_stands_sql(true));
 
 	$function = new ReflectionFunction('pg_review_eligibility');
 	$lines = file($function->getFileName());
@@ -180,7 +180,7 @@ function test_reviews_purchase_change_refreshes()
 
 	pg_assert_contains('pg_review_refresh_order(', $source('process_order_cancellation_locked'), 'cancellation');
 	pg_assert_contains('pg_review_refresh_order(', $source('pg_order_restore_cancelled_locked'), 'restore');
-	pg_assert_contains('pg_review_refresh_products(', $source('pg_return_refund'), 'a refunded return');
+	pg_assert_contains('pg_review_order_refunded(', $source('pg_return_refund'), 'a refunded return');
 }
 
 // The markup carries a rating only when real reviews stand behind it.
@@ -452,7 +452,7 @@ function test_reviews_request_paths()
 
 	$comments = (string) file_get_contents($root . '/view_comments.php');
 
-	pg_assert_contains('pg_review_verified_filter_sql(', $comments, 'Comment Moderation filters verified purchases');
+	pg_assert_contains('pg_review_verified_filter_sql(', (string) file_get_contents($root . '/includes/fn/comment_list.php'), 'Comment Moderation filters verified purchases');
 	pg_assert_contains("pg_filter_select('verified'", $comments, 'with the toolbar\'s filter select');
 }
 

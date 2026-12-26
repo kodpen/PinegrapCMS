@@ -177,6 +177,21 @@ function test_api_product_fields_maximum_quantity_scope()
 	pg_assert_same(1, $route['params']['maximum_quantity_scope']['max'], 'one order or the customer');
 }
 
+// Off for a product made new and for the ones there were.
+function test_api_product_fields_proof_required()
+{
+	$ready = array('proof_ready' => true);
+
+	pg_assert_same(array(), api_product_fields_test_read(array('proof_required' => false), array(), $ready)['columns']);
+	pg_assert_same(array('proof_required' => '1'), api_product_fields_test_read(array('proof_required' => true), array(), $ready)['columns']);
+	pg_assert_same(false, api_product_fields_present(api_product_field_defaults())['proof_required']);
+
+	$before = array('proof_ready' => false);
+
+	pg_assert_same(array(), api_product_fields_test_read(array('proof_required' => false), array(), $before)['columns']);
+	api_product_fields_test_refused('proof_required', array('proof_required' => true), array(), $before);
+}
+
 // A field the screen hides says which setting it needs.
 function test_api_product_fields_hidden_by_a_setting()
 {

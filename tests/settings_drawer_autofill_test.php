@@ -108,9 +108,11 @@ function test_settings_drawer_autofill_dialog_and_page_stamp_what_cards_hand_ove
  * prints JSON.
  *
  * @param string $script
+ * @param bool $page the settings page's own guard as well, after a page of
+ *     two boxes and a clock the script winds (settings_drawer_autofill_test_page())
  * @return array|null null where Node cannot run
  */
-function settings_drawer_autofill_test_node($script)
+function settings_drawer_autofill_test_node($script, $page = false)
 {
 	if (!function_exists('exec')) {
 		return null;
@@ -141,6 +143,8 @@ function el(tag, type, extra) {
 	o.removeAttribute = function (k) { delete this.attrs[k]; };
 	o.getAttribute = function (k) { return (k in this.attrs) ? this.attrs[k] : null; };
 	o.closest = function (sel) { return (sel === '[data-pgro]') ? (('data-pgro' in this.attrs) ? this : null) : this; };
+	// :disabled also holds inside a disabled fieldset, where the property is false.
+	o.matches = function (sel) { return (sel === ':disabled') && (this.disabled || !!this.inDisabledFieldset); };
 	for (var k in (extra || {})) { o[k] = extra[k]; }
 	return o;
 }
@@ -152,7 +156,16 @@ JS;
 		return null;
 	}
 
-	file_put_contents($file, $stand_in . "\n" . substr($source, $start, $end - $start) . "\n})();\n" . $script);
+	$guard = '';
+
+	if ($page) {
+		$from = strpos($source, "(function () {\n", (int) strpos($source, " * A settings page's guard against a password manager's fill."));
+		$to = strpos($source, "    $(start);\n})();\n", (int) $from);
+		pg_assert_true(($from !== false) && ($to !== false), 'the settings page\'s guard is in backend.src.js');
+		$guard = settings_drawer_autofill_test_page() . substr($source, (int) $from, $to - $from) . "    $(start);\n})();\n";
+	}
+
+	file_put_contents($file, $stand_in . "\n" . substr($source, $start, $end - $start) . "\n})();\n" . $guard . $script);
 	$out = array();
 	@exec('node ' . escapeshellarg($file) . ' 2>&1', $out, $code);
 	@unlink($file);
@@ -192,6 +205,9 @@ out.writers = [F.writes(box), F.writes(security), F.writes(null), F.writes(port)
 var shut = el('INPUT', 'text', { readOnly: true });
 F.latch(host); F.latch(box); F.latch(security); F.latch(shut);
 out.latched = [host.readOnly, 'data-pgro' in host.attrs, box.readOnly, security.readOnly, 'data-pgro' in shut.attrs];
+var locked = el('INPUT', 'text', { inDisabledFieldset: true });
+F.latch(locked);
+out.locked = [locked.readOnly, 'data-pgro' in locked.attrs];
 F.unlatch(host);
 out.unlatched = [host.readOnly, 'data-pgro' in host.attrs];
 // The notice names the fields by their labels.
@@ -216,9 +232,141 @@ JS
 	pg_assert_true($result['select'], 'a browsed select is kept');
 	pg_assert_same(array(true, true, true, false, false, false), $result['writers'], 'what writes other fields');
 	pg_assert_same(array(true, true, false, false, false), $result['latched'], 'only text fields are shut, and not one the screen shut');
+	pg_assert_same(array(false, false), $result['locked'], 'a field of a disabled fieldset is left as it is');
 	pg_assert_same(array(false, false), $result['unlatched'], 'a person opens it');
 	pg_assert_same(array('Hostname', 'Username'), $result['names'], 'the fields by their labels');
 	pg_assert_same(array('Put back: Hostname, Username.', ''), $result['named']);
+}
+
+/**
+ * A page of three boxes for the settings page's guard, a clock wound by hand
+ * and the hands of a person and of a password manager. masked() types as an
+ * input mask does: the key is trusted, the script writes the box and raises
+ * an input event of its own, and no beforeinput tells of it.
+ *
+ * @return string
+ */
+function settings_drawer_autofill_test_page()
+{
+	return <<<'JS'
+
+var now = 100000, timers = [], heard = {}, toasts = [], sent = null;
+Date.now = function () { return now; };
+var window = {
+	setTimeout: function (run, wait) { timers.push({ at: now + wait, run: run }); return timers[timers.length - 1]; },
+	clearTimeout: function (timer) { timers = timers.filter(function (t) { return t !== timer; }); },
+	setInterval: function (run, every) { timers.push({ at: now + every, run: run, every: every }); },
+	pgToast: function (toast) { toasts.push(toast.message); }
+};
+var goal = el('INPUT', 'text', { name: 'goal', value: '0', offsetParent: {} });
+var days = el('INPUT', 'text', { name: 'days', value: '30', offsetParent: {} });
+var user = el('INPUT', 'text', { name: 'user', value: '', offsetParent: {} });
+var form = {
+	elements: [goal, days, user],
+	addEventListener: function (type, run) { sent = run; },
+	getAttribute: function (name) { return (name === 'data-pgfilled') ? 'Put back.' : ''; }
+};
+form.elements.forEach(function (control) { control.form = form; });
+var document = {
+	activeElement: null,
+	getElementById: function () { return form; },
+	addEventListener: function (type, run) { (heard[type] = heard[type] || []).push(run); }
+};
+function $(run) { run(); }
+function raise(type, target, trusted) {
+	(heard[type] || []).forEach(function (run) { run({ type: type, target: target, isTrusted: trusted }); });
+}
+function pass(ms) {
+	var end = now + ms;
+	for (;;) {
+		var due = timers.filter(function (t) { return t.at <= end; }).sort(function (a, b) { return a.at - b.at; })[0];
+		if (!due) { break; }
+		now = Math.max(now, due.at);
+		if (due.every) { due.at += due.every; } else { timers.splice(timers.indexOf(due), 1); }
+		due.run();
+	}
+	now = end;
+}
+// leaving(): what a mask does to its box as it is left; arriving(): what a
+// manager does when it hears of the focus, before anybody else does.
+function focus(control, leaving, arriving) {
+	if (document.activeElement) {
+		if (leaving) { leaving(); }
+		raise('focusout', document.activeElement, true);
+	}
+	document.activeElement = control;
+	if (arriving) { arriving(); }
+	raise('focusin', control, true);
+}
+function press(control, leaving, arriving) { raise('pointerdown', control, true); focus(control, leaving, arriving); }
+function tab(control, arriving) { raise('keydown', document.activeElement, true); focus(control, null, arriving); }
+function write(control, value) { control.value = value; raise('input', control, false); }
+function masked(control, text) {
+	for (var i = 1; i <= text.length; i++) { raise('keydown', control, true); write(control, text.slice(0, i)); pass(30); }
+}
+function seen() { var is = [goal.value, days.value, user.value, toasts.length]; toasts = []; return is; }
+
+JS;
+}
+
+function test_settings_drawer_autofill_a_number_typed_fast_is_kept()
+{
+	$result = settings_drawer_autofill_test_node(<<<'JS'
+var out = {};
+pass(1000);
+
+// A number typed into a masked box and left with Tab at once.
+press(goal); masked(goal, '2500'); tab(days); pass(1500);
+out.tab = seen();
+// Left with a press on another box.
+press(goal); masked(goal, '4800'); press(days); pass(1500);
+out.press = seen();
+// The mask tidies the box as the press takes the focus from it.
+press(goal); masked(goal, '12.'); press(days, function () { goal.value = '12'; }); pass(1500);
+out.tidied = seen();
+
+// A manager fills the box that takes the focus and its neighbour, and the
+// person tabs or types on before anything looked.
+press(goal); masked(goal, '100'); tab(days, function () { days.value = '77'; user.value = 'admin'; }); pass(20); tab(user); pass(1500);
+out.fill_tab = seen();
+press(goal); tab(days, function () { days.value = '77'; }); pass(20); masked(days, '5'); tab(user); pass(1500);
+out.fill_key = seen();
+// It writes the box that was just left.
+press(goal); masked(goal, '200'); tab(days, function () { goal.value = '99'; }); pass(1500);
+out.fill_back = seen();
+// It writes with nobody's hand on the page.
+raise('focusout', user, true); pass(3000); user.value = 'admin'; pass(1500);
+out.fill_idle = seen();
+
+// Enter sends the form from a box a fill was put back in before: what the
+// person has typed since goes with it, a fill of another box does not.
+press(user); pass(200); press(goal); masked(goal, '300'); raise('keydown', goal, true); user.value = 'admin'; sent();
+out.sent = seen();
+console.log(JSON.stringify(out));
+JS
+	, true);
+
+	if ($result === null) {
+		return;
+	}
+
+	pg_assert_same(array('2500', '30', '', 0), $result['tab'], 'a number left with Tab at once is whole, and nothing is said');
+	pg_assert_same(array('4800', '30', '', 0), $result['press'], 'and one left with a press');
+	pg_assert_same(array('12', '30', '', 0), $result['tidied'], 'a box its mask tidies on the way out keeps what the mask left');
+	pg_assert_same(array('100', '30', '', 1), array_merge(array_slice($result['fill_tab'], 0, 3), array(min(1, $result['fill_tab'][3]))), 'a fill is put back though the person tabs on at once');
+	pg_assert_same(array('100', '5', '', 1), $result['fill_key'], 'a fill is put back though the person types on at once');
+	pg_assert_same(array('200', '5', '', 1), $result['fill_back'], 'a fill of the box just left is put back');
+	pg_assert_same(array('200', '5', '', 1), $result['fill_idle'], 'a fill nobody led is put back');
+	pg_assert_same(array('300', '5', ''), array_slice($result['sent'], 0, 3), 'Enter sends what is typed, not what was filled');
+}
+
+function test_settings_drawer_autofill_the_dialog_settles_a_box_as_it_is_left()
+{
+	$js = settings_drawer_autofill_test_source('assets/js/backend.src.js');
+	$dialog = substr($js, (int) strpos($js, 'var pgSettingsModal = (function () {'), 60000);
+
+	pg_assert_same(2, substr_count($dialog, 'land(controlOf(event.target), '), 'a press and a key judge the changes before they claim a box');
+	pg_assert_same(1, preg_match("/addEventListener\('focusout', function \(event\) \{\s+var control = controlOf\(event\.target\);\s+if \(control && \(\(control === gestureControl\) \|\| \(control === gestureLeft\)\)\) \{\s+patrol\(control\);/", $dialog), 'and the box is judged as it is left');
 }
 
 function test_settings_drawer_autofill_dialog_and_page_share_the_rule()
@@ -226,7 +374,7 @@ function test_settings_drawer_autofill_dialog_and_page_share_the_rule()
 	$js = settings_drawer_autofill_test_source('assets/js/backend.src.js');
 
 	$dialog = strpos($js, 'var pgSettingsModal = (function () {');
-	$sweep = strpos($js, '    function sweep() {', (int) $dialog);
+	$sweep = strpos($js, '    function sweep(on) {', (int) $dialog);
 	$body = substr($js, (int) $sweep, 3000);
 	pg_assert_contains('pgSettingsFill.owns(control, hand)', $body, 'the dialog asks the shared rule');
 	pg_assert_false(strpos($body, 'var mine = (Date.now() - gesture) < 1200;') !== false, 'no change is adopted for the clock alone');
@@ -234,7 +382,7 @@ function test_settings_drawer_autofill_dialog_and_page_share_the_rule()
 
 	$page = strpos($js, " * A settings page's guard against a password manager's fill.");
 	pg_assert_true($page !== false, 'the settings page has the guard');
-	$guard = substr($js, (int) $page, 9000);
+	$guard = substr($js, (int) $page, 12000);
 	pg_assert_contains("form = document.getElementById('pg_settings_page_form');", $guard, 'on the page form');
 	pg_assert_contains('Array.prototype.slice.call(form.elements)', $guard, 'every control of the form, a drawer\'s form= fields too');
 	pg_assert_contains('controls().forEach(pgSettingsFill.latch);', $guard, 'held shut');

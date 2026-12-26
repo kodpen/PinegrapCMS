@@ -97,7 +97,7 @@ $accounting_parts['erp'] = array('html' => '
                         <input type="number" class="form-control" id="erp_default_due_days" name="erp_default_due_days" value="' . (int) $erp_default_due_days . '" min="0" max="3650" step="1" inputmode="numeric" autocomplete="off" aria-describedby="erp_default_due_days_help" />
                         <div class="form-text" id="erp_default_due_days_help">' . lang('A new invoice falls due this many days after its date, unless the account carries its own term. 0 means due on the invoice date.') . '</div>
                     </div>
-' . erp_next_number_other_fields($erp_default_series, $erp_number_style) . '
+' . erp_next_number_other_fields($erp_default_series, $erp_number_style) . erp_settings_phone_html($organization_phone, 'pane') . '
                 </div>
             </div>
         </div>
@@ -139,7 +139,9 @@ $accounting_parts['erp-sales'] = array('html' => '
                     </div>' . pg_accounting_settings_choice('local_sale_prices', lang('Prices on the till'), array(
                         array('value' => 'gross', 'label' => lang('With tax included (VAT countries)'), 'line' => lang('The local sale screen shows each price with its tax.'), 'on' => $local_sale_prices === 'gross'),
                         array('value' => 'net', 'label' => lang('Without tax, added at the total (sales-tax countries)'), 'line' => lang('The local sale screen shows prices without tax and adds the tax at the total.'), 'on' => $local_sale_prices === 'net'),
-                    ), lang('Product prices are kept without tax and the amount charged is the same.'))
+                    ), pg_prices_include_tax()
+                        ? lang('Product prices are kept with their tax and the amount charged is the same.')
+                        : lang('Product prices are kept without tax and the amount charged is the same.'))
                     . pg_accounting_settings_switch('erp_stock_documents', $erp_stock_documents_checked !== '', lang('Invoices change stock'), pg_accounting_help($accounting_guide, 'erp-sales', lang('Invoices change stock'), lang('Purchase invoices add to stock and ERP sales invoices take from it; off keeps only the costs.'), lang('On, a purchase invoice adds its products to stock and a sales invoice typed in the ERP takes them out; an order\'s invoice leaves stock alone, as the order already took them. Off, only the costs are kept.')))
                     . pg_cash_rounding_setting() . '
                 </div>

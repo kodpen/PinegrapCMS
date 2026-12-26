@@ -25,6 +25,7 @@ if (!defined('PG_FUNCTIONS_DIR')) {
 }
 
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/access.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/rows_ahead.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/frame.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/people.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/channels.php');
@@ -77,6 +78,7 @@ require_once(PG_FUNCTIONS_DIR . '/includes/workspace/guests.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/interact.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/poll_parts.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/poll_again.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/poll_anonymous.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/poll_picture.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/agent_question.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/agent_question_stack.php');
@@ -147,6 +149,7 @@ require_once(PG_FUNCTIONS_DIR . '/includes/workspace/flow_row_get.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/flow_failure_reason.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/flow_rows_get.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/flow_record_get.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/flow_records_find.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/flow_records.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/flow_contact_group.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/flow_ai_box.php');
@@ -227,11 +230,6 @@ require_once(PG_FUNCTIONS_DIR . '/includes/workspace/note_lock.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/note_lock_screen.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/notes_io.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/notes_import.php');
-require_once(PG_FUNCTIONS_DIR . '/includes/workspace/notes_enex.php');
-require_once(PG_FUNCTIONS_DIR . '/includes/workspace/notes_keep.php');
-require_once(PG_FUNCTIONS_DIR . '/includes/workspace/notes_html.php');
-require_once(PG_FUNCTIONS_DIR . '/includes/workspace/notes_notion.php');
-require_once(PG_FUNCTIONS_DIR . '/includes/workspace/notes_onenote.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/file_edits.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/canvas.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/canvas_templates_card.php');

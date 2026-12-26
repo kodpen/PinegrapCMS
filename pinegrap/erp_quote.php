@@ -98,6 +98,7 @@ $software = OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY;
 $version = function ($path) {
     return (string) @filemtime(PG_FUNCTIONS_DIR . $path);
 };
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/organization_address.php');
 $site = defined('ORGANIZATION_NAME') ? (string) ORGANIZATION_NAME : '';
 $card = '';
 $scripts = '';
@@ -199,7 +200,7 @@ if ($state === 'open') {
 }
 
 if ($state !== 'revoked') {
-    $card .= erp_quote_contact_html(erp_reconciliation_sender(), (string) $quote['full_number']);
+    $card .= erp_quote_contact_html(erp_reconciliation_sender(), (string) $quote['full_number'], pg_organization_phone());
 }
 
 // The browser names a saved PDF after the title: with its number, two quotes
@@ -219,7 +220,7 @@ echo '<!DOCTYPE html>
 <link rel="stylesheet" href="' . $software . '/assets/css/cart_quote.css?v=' . $version('/assets/css/cart_quote.css') . '">
 </head>
 <body class="pg-cart-quote">
-<main class="pg-cart-quote-card">
+<main class="pg-cart-quote-card pg-cart-quote-wide">
     <div class="pg-cart-quote-site"><i class="bi bi-file-earmark-text me-1" aria-hidden="true"></i>' . h(lang('Sales quote')) . (($site !== '') ? ' · ' . pg_rtl_isolate(h($site)) : '') . '</div>
     ' . $card . '
 </main>' . $scripts . '

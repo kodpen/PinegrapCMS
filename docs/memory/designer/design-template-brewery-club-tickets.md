@@ -11,6 +11,10 @@ module: designer
 ## How is a tasting sold?
 - The `tastings` group (`$tasting_tickets`: a guided flight, a beer and food pairing) with `gives_tickets`: the buyer gets a ticket with a code by e-mail, good on any evening the taproom is open, checked at the bar. The shop page lists them under Tasting Tickets (`tasting_catalog`). A private tasting is still booked on `book_online`.
 
+## Where does the buyer find the tickets again?
+- My Account lists them under My Tickets, above My Orders (2.2.13, #20805). The heading and the list leave the page of a member without tickets.
+- Its cost: no query more; 50 orders with tickets add about 21 KB to the page, and the list stops at 50 (`PG_EVENT_TICKETS_ACCOUNT_LIMIT`).
+
 ## Which sample events does the calendar open with?
 - Four (`events` key, calendar "Taproom Calendar"), only on a site with no calendar event to come.
 

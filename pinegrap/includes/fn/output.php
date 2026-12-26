@@ -236,6 +236,7 @@ function output_control_panel_header_includes($include_assistant = true, $help_t
         'Backup Manager' => lang('Backup Manager'),
         'Replace' => lang('Replace'),
         'The backup was not taken.' => lang('The backup was not taken.'),
+        'This button is answered now. If the answer to the button you pressed just before has not come, press that button again.' => lang('This button is answered now. If the answer to the button you pressed just before has not come, press that button again.'),
         "The server's answer to the backup step could not be read ({var}). The server's PHP error log may say why." => lang("The server's answer to the backup step could not be read ({var}). The server's PHP error log may say why."),
         'Label Designer' => lang('Label Designer'),
         'Library not loaded.' => lang('Library not loaded.'),
@@ -2594,6 +2595,23 @@ function pg_empty_state($icon, $title, $message = '', $action_label = '', $actio
 
 
 /**
+ * The row of a table that has nothing to list: the sentence in the middle of
+ * the visible part of the table (.pg-table-empty, backend.src.css). Centred
+ * over all columns it was cut on a phone, where the table scrolls sideways.
+ * The row keeps its place when the table is sorted. The table's parent is
+ * the element that scrolls.
+ *
+ * @param int    $columns  How many columns the table has
+ * @param string $html     The sentence, as HTML (lang() text)
+ * @return string
+ */
+function pg_table_empty_row($columns, $html)
+{
+    return '<tr data-pg-sort-fixed><td colspan="' . max(1, (int) $columns) . '" class="pg-table-empty"><div>' . $html . '</div></td></tr>';
+}
+
+
+/**
  * The empty state a dashboard widget shows when it has nothing to list.
  *
  * There were five of these before this function, invented separately by
@@ -3287,12 +3305,10 @@ function output_header($properties = false)
     // open or shut as the session keeps it, with its script (the
     // pg_assistant bundle). Not in the toolbar over a site page, nor where
     // the bar's controls stand in the main menu's drawer: that is the Page
-    // Design Studio, which has an Assistant of its own; nor on the
-    // Workspace screen, where the talk is a conversation of its own and the
-    // button leads to it. Read from the rights, the config row and the user
-    // row the header already holds, the person's "May use assistants" once
-    // the talk's schema step has run; a registered agent is asked once a
-    // session in a while
+    // Design Studio, which has an Assistant of its own. Read from the
+    // rights, the config row and the user row the header already holds, the
+    // person's "May use assistants" once the talk's schema step has run; a
+    // registered agent is asked once a session in a while
     // (pg_assistant_panel_agents()).
     $output_ask_button = '';
     $output_ask_drawer = '';
@@ -3306,16 +3322,8 @@ function output_header($properties = false)
         // The person's right first, read off the row validate_user()
         // loaded: the button's own question then finds the answer kept
         // and asks no query.
-        $output_ask_allowed = pg_assistant_panel_shown(true, $user)
+        $output_ask_shown = pg_assistant_panel_shown(true, $user)
             && (pg_assistant_panel_offered($output_workspace_rights, $output_ask_config, false) || pg_assistant_panel_agents());
-        $output_ask_shown = $output_ask_allowed && ($output_assistant_screen !== 'workspace.php');
-
-        // On the Workspace screen the button opens the talk there, a row
-        // of its list, and the talk is drawn by the same script.
-        if ($output_ask_allowed && !$output_ask_shown) {
-            $output_ask_button = pg_assistant_panel_workspace_button();
-            $output_ask_script = pg_js_bundle_tags_once('assets/js/pg_assistant.min.js');
-        }
     }
     if ($output_ask_shown) {
         $output_assistant_open = pg_assistant_panel_is_open();
@@ -3965,6 +3973,8 @@ function pg_account_menu($user, $options = array())
         }
 
         $help .= $row('https://kodpen.com/iletisim', 'bi-headset', lang('Developer Customer Support'), $new_tab, true);
+
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/vendor_feedback.php');
 
         // Send feedback: a window of the panel (pg_vendor_feedback_dialog(),
         // printed with the page), never in demo mode.
@@ -5138,6 +5148,7 @@ function output_menu($properties = false)
             $menu_items[15]['data-bs-content'] .= '<hr class=\'divider my-3\' />';
             $menu_items[15]['data-bs-content'] .= '<a href=\'' . OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/view_tax_zones.php\'' . $output_parent_target . ' class=\'btn btn-link pg-link-body-emphasis text-start text-decoration-none text-truncate bi bi-calculator bi-me-2\'>' . lang('All Tax Zones') . '</a>';
             $menu_items[15]['data-bs-content'] .= '<a href=\'' . OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/add_tax_zone.php\'' . $output_parent_target . ' class=\'btn btn-link pg-link-body-emphasis text-start text-decoration-none text-truncate bi bi-plus-lg bi-me-2\'>' . lang(array('string' => 'Create {var:1}', 'vars' => lang('Tax Zone'))) . '</a>';
+            $menu_items[15]['data-bs-content'] .= '<a href=\'' . OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/tax_report.php\'' . $output_parent_target . ' class=\'btn btn-link pg-link-body-emphasis text-start text-decoration-none text-truncate bi bi-percent bi-me-2\'>' . lang('Tax Report') . '</a>';
             $menu_items[15]['data-bs-content'] .= '<a href=\'' . OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/oss_report.php\'' . $output_parent_target . ' class=\'btn btn-link pg-link-body-emphasis text-start text-decoration-none text-truncate bi bi-globe-europe-africa bi-me-2\'>' . lang('One-Stop Shop Report') . '</a>';
             // ECOMMERCE > Referral Sources and Currencies. Site Settings › Store
             // Lists has them too, but a role 3 user does not get that row.
@@ -5169,9 +5180,20 @@ function output_menu($properties = false)
         }
     }
 
+    // The shop switched off with orders, returns or subscriptions left: their
+    // screens alone.
+    if ((ECOMMERCE !== true) && USER_MANAGE_ECOMMERCE) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/shop_owed.php');
+        $owed_row = pg_shop_owed_menu_row($output_parent_target, $menu_link_class);
+
+        if ($owed_row !== null) {
+            $menu_items[10] = $owed_row;
+        }
+    }
+
     // A user with the "Packing only" right and no store right: one row, Pick
     // waves, the screen that right opens.
-    if ((ECOMMERCE === true) && ($user['role'] == 3) && !USER_MANAGE_ECOMMERCE && !empty($user['manage_packing']) && pg_pick_waves_ready()) {
+    if (($user['role'] == 3) && !USER_MANAGE_ECOMMERCE && !empty($user['manage_packing']) && pg_pick_waves_ready() && pg_shop_part_open('orders')) {
         $menu_items[29]['id'] = 29;
         $menu_items[29]['href'] = 'view_pick_waves.php';
         $menu_items[29]['menu_icon'] = 'orders';
@@ -5649,6 +5671,7 @@ function output_menu($properties = false)
         case 'add_submitted_form.php':
         case 'edit_submitted_form.php':
         case 'import_submitted_forms.php':
+        case 'ticked_consents.php':
         case 'view_application_programs.php':
         case 'edit_application_program.php':
             $active_menu = 5;
@@ -5685,6 +5708,8 @@ function output_menu($properties = false)
         case 'view_users.php':
         case 'add_user.php':
         case 'edit_user.php':
+        case 'user_held.php':
+        case 'user_hand_over.php':
         case 'import_users.php':
             $active_menu = 8;
             break;
@@ -5805,6 +5830,7 @@ function output_menu($properties = false)
         case 'view_orders.php':
         case 'view_order.php':
         case 'edit_order_answers.php':
+        case 'order_proof.php':
         case 'view_orders_for_contact.php':
         case 'add_order.php':
         case 'view_parasut_inbox.php':
@@ -5898,6 +5924,7 @@ function output_menu($properties = false)
         case 'view_tax_zones.php':
         case 'add_tax_zone.php':
         case 'edit_tax_zone.php':
+        case 'tax_report.php':
         case 'oss_report.php':
         case 'view_countries.php':
         case 'add_country.php':

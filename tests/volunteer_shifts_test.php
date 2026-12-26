@@ -288,3 +288,43 @@ function test_volunteer_session_live_ids()
 	pg_assert_same(array(), pg_volunteer_session_live_ids('5', $rows));
 	pg_assert_same(array(), pg_volunteer_session_live_ids(array(5 => 1764000000), null));
 }
+
+// Hours are time that passed: a night the clocks change is seven or nine
+// hours of work, not the eight its clock times are apart.
+function test_volunteer_signup_minutes_over_a_clock_change()
+{
+	$zones = array(
+		'Europe/Berlin'    => array('2027-03-28' => -1, '2027-10-31' => 1),
+		'America/New_York' => array('2027-03-14' => -1, '2027-11-07' => 1),
+		'Australia/Sydney' => array('2027-10-03' => -1, '2027-04-04' => 1),
+		'Europe/Istanbul'  => array('2027-03-28' => 0, '2027-10-31' => 0),
+	);
+	$before = date_default_timezone_get();
+
+	try {
+		foreach ($zones as $zone => $days) {
+			date_default_timezone_set($zone);
+
+			foreach ($days as $day => $hour) {
+				$night = array('start' => date('Y-m-d', strtotime($day . ' 12:00 -1 day')) . ' 22:00:00', 'end' => $day . ' 06:00:00');
+				$worked = array('check_in' => $day . ' 00:30:00', 'check_out' => $day . ' 04:15:00');
+
+				pg_assert_same(480 + ($hour * 60), pg_volunteer_signup_minutes(array(), $night), $zone . ' ' . $day . ' the shift');
+				pg_assert_same(225 + ($hour * 60), pg_volunteer_signup_minutes($worked, $night), $zone . ' ' . $day . ' checked in and out');
+				pg_assert_same(180, pg_volunteer_signup_minutes(array(), array('start' => $day . ' 09:00', 'end' => $day . ' 12:00')), $zone . ' ' . $day . ' by day');
+			}
+		}
+	} finally {
+		date_default_timezone_set($before);
+	}
+}
+
+// A volunteer's hours of the year are the approved ones, as the certificate
+// has them, not the shift counted again.
+function test_volunteer_signup_minutes_shown()
+{
+	$shift = array('start' => '2026-12-07 09:00:00', 'end' => '2026-12-07 13:00:00');
+
+	pg_assert_same(200, pg_volunteer_signup_minutes_shown(array('approved_at' => 5, 'minutes' => 200), $shift), 'approved');
+	pg_assert_same(240, pg_volunteer_signup_minutes_shown(array('approved_at' => 0, 'minutes' => 0), $shift), 'waiting for approval');
+}

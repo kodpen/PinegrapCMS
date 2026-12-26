@@ -13,7 +13,8 @@ description: Testing the open version as a real upgrade: install the last releas
 
 ## How is it upgraded with today's files?
 - Point today's `pinegrap/data/config.php` at the old database (it is skip-worktree in the sandbox), then `php pinegrap/install/index.php automated_upgrade`: one line, `ok: 2026.4.10 -> 2026.11.0` or the failing statement.
-- Compare with the fresh install through `information_schema` (columns with type, NULL, default, charset, collation; statistics grouped per index; tables with engine), sorted: no line may differ.
+- Compare with the fresh install through `information_schema` (columns with type, NULL, default, charset, collation; statistics grouped per index; tables with engine), sorted: no line may differ. Try both starters: a difference may show on one alone (`updated-site-shape.md`).
+- With `SHOW CREATE TABLE` on MySQL 8.4 a new installation prints `CHARACTER SET utf8mb4` before the collation on about 660 text columns of some 110 tables where an updated site prints the collation alone: the same column, too many to list. Take `CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci` and the bare collation out of both sides first. MySQL 5.7 and MariaDB 10.3 and 10.11 print no difference (#21213).
 
 ## How are a cut-off run and a pause tried?
 - Cut off: a local, never committed line in `pg_db_run()` (`includes/fn/core.php`) that throws before the Nth write statement while the runner is active; restore the dump, run with the fault, run again without, compare schema and row counts with one clean run.

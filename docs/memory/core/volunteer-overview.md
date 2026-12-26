@@ -14,7 +14,7 @@ description: Start file of the volunteer cluster: what volunteer shifts are, whi
 - Pure rules (fit, waitlist, cut-off, call pick, show-up rate, token): `volunteer-shift-rules.md`; where the waitlist pass runs: `volunteer-waitlist-pass.md`. Tables, erasure, privacy: `volunteer-store.md`. A document's file: `volunteer-document-file.md`; its upload: `volunteer-document-upload.md`.
 - Panel: programmes, Set-up, applications, profile `volunteer-programmes.md`; the Shifts board `volunteer-board.md`; Hours and check-in `volunteer-hours.md`; Report `volunteer-report.md`.
 - The volunteer's side: `volunteer.php` and My Account `volunteer-signup.md`; the `account.volunteering` list `volunteer-account-list.md`; Pause and Leave by the volunteer `volunteer-self-move.md`; certificate and thank-you `volunteer-certificate.md`.
-- The job's calls, reminders and notices: `volunteer-messages.md`. Events: `volunteer-events.md`. API and MCP: `api/api-volunteers.md`.
+- The job's calls, reminders and notices: `volunteer-messages.md`; whom a channel reaches: `volunteer-message-reach.md`. Events: `volunteer-events.md`. API and MCP: `api/api-volunteers.md`.
 
 ## How is a new part added?
 - Functions in an `includes/fn/volunteer_<part>.php` module, behind `pg_volunteer_ready()`; a place moved under the shift's lock; an announcement after the lock is released; a new event goes through every catalogue in `volunteer-events.md`.

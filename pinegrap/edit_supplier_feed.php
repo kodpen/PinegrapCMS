@@ -124,7 +124,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $has_keys = ($feed_mapping['keys'] !== array());
         $posted_path = isset($_POST['record_path']) ? (string) $_POST['record_path'] : null;
         $path_changed = $has_keys && ($posted_path !== null) && ($posted_path !== $feed_mapping['record_path']) && in_array($posted_path, $feed_mapping['paths'], true);
-        $save_fields = isset($_POST['submit_save']) && $has_keys && !$path_changed;
+        // Another character set reads the feed again, as its headings may be
+        // other words then.
+        $posted_set = (isset($_POST['encoding']) && is_string($_POST['encoding'])) ? $_POST['encoding'] : $feed_mapping['encoding'];
+        $read_again = $path_changed || ($has_keys && ($posted_set !== $feed_mapping['encoding']));
+        $save_fields = isset($_POST['submit_save']) && $has_keys && !$read_again;
 
         if ($save_fields) {
             $feed_fields_posted = pg_supplier_feed_mapping_input((array) ($_POST['field'] ?? array()), $feed_mapping['keys']);
@@ -189,15 +193,18 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
             log_activity('supplier feed "' . $columns['name'] . '" was ' . (($feed_id > 0) ? 'modified' : 'created'));
 
-            if (isset($_POST['read_feed']) || $path_changed) {
+            if (isset($_POST['read_feed']) || $read_again) {
                 $saved = pg_supplier_feed_get($saved_id);
-                $read = pg_supplier_feed_first_read($saved, $path_changed ? $posted_path : (($feed_mapping['record_path'] !== '') ? $feed_mapping['record_path'] : null));
+                $read = pg_supplier_feed_first_read($saved, $path_changed ? $posted_path : (($feed_mapping['record_path'] !== '') ? $feed_mapping['record_path'] : null), $posted_set);
 
                 if ($read['ok']) {
                     // New fields wait for a person's Save before a pull uses them.
                     pg_supplier_feed_save($saved_id, array('mapping' => json_encode($read['mapping']), 'status' => ((int) $saved['status'] === 1) ? 0 : (int) $saved['status']), (int) $user['id']);
                     $liveform->add_notice(h(lang(array('string' => 'The feed was read: {var:1} records. Check the fields and save.', 'vars' => array($read['mapping']['records'])))));
                 } else {
+                    // The feed keeps the set it was read in; the form comes
+                    // back with the one just tried.
+                    $liveform->assign_field_value('encoding', $posted_set);
                     $liveform->add_error(h($read['error']));
                 }
             } else {
@@ -223,6 +230,7 @@ if ($feed_input !== null) {
     $values['auth'] = $feed_input['secret']['auth'];
 }
 
+$shown_set = $posted_set ?? ((string) $liveform->get_field_value('encoding') ?: $feed_mapping['encoding']);
 $fields_shown = ($feed_fields_posted !== null) ? $feed_fields_posted['fields'] : $feed_mapping['fields'];
 $has_keys = ($feed_mapping['keys'] !== array());
 $title = ($feed !== null) ? $feed['name'] : lang('Add supplier feed');
@@ -256,6 +264,9 @@ foreach (pg_supplier_feed_intervals() as $hours) {
     $interval_options .= $option($hours, ($hours === 1) ? lang('Every hour') : lang(array('string' => 'Every {var:1} hours', 'vars' => array($hours))), $values['interval_hours']);
 }
 
+// Said of the saved choice alone, not of one that was just refused.
+$set_told = ($shown_set === $feed_mapping['encoding']) ? pg_csv_set_told($feed_mapping['set']) : '';
+
 $output_feed_card = '
                         <div class="card mb-7">
                             <h2 class="card-header bg-reset border-0 pg-title-section">' . h(lang('Feed')) . '</h2>
@@ -275,6 +286,8 @@ $output_feed_card = '
                                         <label class="pg-field-label" for="sf_interval">' . h(lang('Pulled')) . '</label>
                                         <select class="pg-input" id="sf_interval" name="interval_hours">' . $interval_options . '</select>
                                     </div>
+                                    <div class="col-12">' . pg_csv_set_field($shown_set, false, false, lang('For a CSV feed whose letters come out wrong: choose the set the supplier saves it in. Another choice reads the feed again when you save.'))
+                                        . (($set_told !== '') ? '<div class="pg-field-help" id="sf_set_told">' . h($set_told) . '</div>' : '') . '</div>
                                 </div>
                             </div>
                         </div>';

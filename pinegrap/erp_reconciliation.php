@@ -126,7 +126,7 @@ $late_fee_from = function_exists('erp_late_fee_day') ? erp_late_fee_day($_GET['l
 $output_late_fee = function_exists('erp_late_fee_panel') ? erp_late_fee_panel($account, $options['from'], $options['as_of'], 'reconciliation', '', $late_fee_from, 'erp_reconciliation.php?' . $query) : '';
 
 if (!$liveform->field_in_session('to')) {
-    $liveform->assign_field_value('to', (string) $account['email']);
+    $liveform->assign_field_value('to', erp_mail_paper_recipient($account['email'], $account['invoice_email'] ?? ''));
 }
 
 $sender = erp_reconciliation_sender();
