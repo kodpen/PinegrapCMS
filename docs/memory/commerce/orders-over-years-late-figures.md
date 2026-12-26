@@ -20,15 +20,15 @@ module: order_list_figures, order_list_late_counts, list_table
 
 ## Which two forms does the To ship query have?
 - Order by order: the rule stands in the WHERE and is asked of each order of the period. Fast while the period is a small part of the shop.
-- From the lines: the lines the menu's count looks at give the orders once, then the same rule decides each. Its cost is the shop's, not the period's: 5 to 6 s at 1.72 M lines whatever the dates.
+- From the lines: the lines the menu's count looks at give the orders once, then the same rule decides each. Its cost is the shop's, not the period's: 7 to 8 s at 1.72 M lines whatever the dates.
 - `pg_order_list_from_lines()` takes the second when the period holds more than half of the shop's orders. The period before is always read order by order.
 - Neither copies the rule's arithmetic: `pg_order_list_quick_sql('to_ship', …)` and `pg_units_to_send()` stay the only places.
 - `test_order_list_to_ship_agrees_with_the_menu` holds the list, its next rows, both forms, the quick filter's number and the menu's count to the same orders: units left, one address sent of two, a pre-order not out.
 - `test_order_list_to_ship_alone_says_what_the_whole_reading_says` compares both forms with the whole reading.
 
 ## How long do they take?
-- Query, seconds, order by order / from the lines / the whole reading: 30 days 0.13 / 5.27 / 0.40, one year 2.18 / 5.60 / 3.45, three years 5.58 / 6.13 / 8.50, six years 10.1 / 6.14 / 16.4.
-- Page in a browser, seconds, rows usable / figures there. To ship: one year 1.8 / 6.4 (whole 6.9), six years 1.7 / 7.1 (whole 16.7). Shipped: 1.8 / 8.2 and 1.8 / 22 to 34. Delivered: 2.0 / 8.4 to 10.9 and 2.0 / 34.
+- Query, seconds, order by order / from the lines / the whole reading: 30 days 0.15 / 6.8 / 0.48, one year 2.7 / 7.5 / 4.1, three years 6.7 / 7.7 / 10.6, six years 12.9 / 8.2 / 19.7.
+- Page in a browser, seconds, rows usable / figures there. To ship: one year 2.2 / 8 to 12 (whole 10.4), six years 2.2 / 11 (whole 24). Shipped: 1.8 / 8.2 and 1.8 / 22 to 34. Delivered: 2.0 / 8.4 to 10.9 and 2.0 / 34.
 - 1.00 M orders, 1.72 M lines, MariaDB 10.11. Not on MySQL.
 
 ## What stays slow?
