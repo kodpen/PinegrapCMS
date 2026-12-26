@@ -2399,6 +2399,7 @@ function workspace_flows_parity_table()
 			array(array('lead'), 3, 'lead box (steps.php): a submitted form\'s customer into a channel, reused or opened with the New customer template'),
 		),
 		'step_options' => array(
+			array(array('change.approved'), 'form', 'no setting: ws_step_change_approved_write() adds it to the change a person has just approved'),
 			array(array('post.channel_id'), 3, 'post box: a channel, or the channel joined (-1)'),
 			array(array('post.body'), 3, 'post box: the message'),
 			array(workspace_flows_parity_prefixed('email', 'to subject body'), 3, 'email box: addresses, subject, text'),

@@ -231,67 +231,73 @@ function pg_submitted_form_complete_missing($id, $page_id, array $given = array(
 }
 
 /**
- * Whether completing a record of a form sends an e-mail: to the sender, to
- * the staff, or of an automatic campaign. Read as
- * pg_submitted_form_completed_actions() sends them.
+ * What goes out when a record of a form is completed: the e-mail to its
+ * sender, how many staff addresses the form's notification goes to, and
+ * whether an automatic campaign starts. Read as
+ * pg_submitted_form_completed_actions() sends them; counts alone, no
+ * address.
  *
  * @param int   $page_id
  * @param int   $id
  * @param int   $contact_id
  * @param array $given field id => the value being saved, over the stored one
- * @return bool
+ * @return array visitor (bool), staff (int), campaigns (bool)
  */
 function pg_submitted_form_completing_sends($page_id, $id, $contact_id, array $given = array())
 {
     $page_id = (int) $page_id;
+    $sends = array('visitor' => false, 'staff' => 0, 'campaigns' => false);
     $form = db_item("SELECT enabled, save, submitter_email, administrator_email, administrator_email_to_email_address, administrator_email_bcc_email_address
         FROM custom_form_pages WHERE page_id = '" . $page_id . "'");
 
     if (!$form || !$form['enabled']) {
-        return false;
+        return $sends;
     }
 
     // While a fee is owed the form's own e-mails wait for its payment.
     $owed = (pg_form_finish_staff_owed($page_id, $id, $given) !== null);
 
     if (!$owed && !$form['save']) {
-        return false;
+        return $sends;
     }
 
     if (!$owed && $form['administrator_email']) {
-        if (($form['administrator_email_to_email_address'] != '') || ($form['administrator_email_bcc_email_address'] != '')) {
-            return true;
-        }
+        $lists = array($form['administrator_email_to_email_address'], $form['administrator_email_bcc_email_address']);
 
         // The staff an answer names.
-        $answered = db_values("SELECT DISTINCT form_field_options.form_field_id
+        $stored = (array) db_items("SELECT form_field_options.form_field_id, form_field_options.email_address
             FROM form_field_options
             INNER JOIN form_data ON form_field_options.form_field_id = form_data.form_field_id
             WHERE (form_field_options.page_id = '" . $page_id . "') AND (form_data.form_id = '" . (int) $id . "')
                 AND (form_field_options.email_address != '') AND " . pg_cf_option_answer_sql($page_id));
 
-        if (array_diff((array) $answered, array_keys($given))) {
-            return true;
-        }
-
-        foreach ($given ? (array) db_items("SELECT form_field_id, value FROM form_field_options WHERE (page_id = '" . $page_id . "') AND (email_address != '')") : array() as $option) {
-            if (isset($given[$option['form_field_id']]) && ((string) $given[$option['form_field_id']] === (string) $option['value'])) {
-                return true;
+        foreach ($stored as $option) {
+            if (!array_key_exists($option['form_field_id'], $given)) {
+                $lists[] = $option['email_address'];
             }
         }
+
+        foreach ($given ? (array) db_items("SELECT form_field_id, value, email_address FROM form_field_options WHERE (page_id = '" . $page_id . "') AND (email_address != '')") : array() as $option) {
+            if (isset($given[$option['form_field_id']]) && ((string) $given[$option['form_field_id']] === (string) $option['value'])) {
+                $lists[] = $option['email_address'];
+            }
+        }
+
+        $sends['staff'] = count(array_unique(array_filter(array_map('trim', explode(',', strtolower(implode(',', $lists)))), 'strlen')));
     }
 
     if (!$owed && $form['submitter_email']) {
         $addresses = $given ? db_values("SELECT id FROM form_fields WHERE (page_id = '" . $page_id . "') AND ((type = 'email address') OR (contact_field = 'email_address'))") : array();
 
-        if ((get_submitter_email_address($id) !== '') || array_filter(array_intersect_key($given, array_flip((array) $addresses)), 'strlen')) {
-            return true;
-        }
+        $sends['visitor'] = (get_submitter_email_address($id) !== '')
+            || (bool) array_filter(array_intersect_key($given, array_flip((array) $addresses)), 'strlen');
     }
 
-    return ((int) $contact_id > 0)
+    $sends['campaigns'] = ((int) $contact_id > 0)
         && ((int) db_value("SELECT COUNT(*) FROM email_campaign_profiles
             WHERE (enabled = '1') AND (action = 'custom_form_submitted') AND (action_item_id = '" . $page_id . "')") > 0);
+
+    return $sends;
 }
 
 /**

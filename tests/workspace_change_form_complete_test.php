@@ -6,7 +6,9 @@
  * (includes/workspace/change_form_complete.php, ws_change_write_form() in
  * changes.php): it completes through pg_submitted_form_complete(), so an
  * empty required field refuses it before anything is written, what a
- * completed record sends goes out once, and one change is one revision.
+ * completed record sends goes out once, and one change is one revision. It
+ * writes to people, so a person applies it: no application, job, scheduled
+ * action or flow completes a submission without a press.
  *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
@@ -30,7 +32,7 @@ function workspace_change_form_complete_test_run($body)
 	return pg_test_php_run(<<<'PHP'
 define('PG_FUNCTIONS_DIR', $pg_dir);
 $log = array();
-$site = array('complete' => 0, 'answers' => array('1' => 'Ada', '2' => ''), 'hidden' => array(), 'sends' => true);
+$site = array('complete' => 0, 'answers' => array('1' => 'Ada', '2' => ''), 'hidden' => array(), 'sends' => array('visitor' => true, 'staff' => 2, 'campaigns' => true));
 
 function said($what) { $GLOBALS['log'][] = $what; }
 function lang($text) { return is_array($text) ? str_replace('{var:1}', is_array($text['vars']) ? $text['vars'][0] : $text['vars'], $text['string']) : $text; }
@@ -106,8 +108,8 @@ function take($file, array $names)
 }
 
 take('/includes/fn/submitted_form_list_edit.php', array('pg_submitted_form_quick_missing', 'pg_submitted_form_complete_missing', 'pg_submitted_form_complete'));
-take('/includes/workspace/changes.php', array('ws_change_write_form'));
-take('/includes/workspace/change_form_complete.php', array('ws_change_form_completes', 'ws_change_form_given', 'ws_change_form_complete_refusal', 'ws_change_form_complete_warning', 'ws_change_form_undo_notice'));
+take('/includes/workspace/changes.php', array('ws_change_write_form', 'ws_change_value'));
+take('/includes/workspace/change_form_complete.php', array('ws_change_form_finishes', 'ws_change_form_completes', 'ws_change_form_given', 'ws_change_form_complete_refusal', 'ws_change_form_complete_warning'));
 
 function record($complete = 0)
 {
@@ -153,6 +155,7 @@ function test_change_form_complete_counts_the_answers_given_with_it()
 	pg_assert_same('', $got['proposed'] ?? $got, 'the last required field filled by the change itself');
 	pg_assert_same('Full name is required.', $got['emptied'], 'an answer the change empties is empty');
 	pg_assert_true($got['written']['ok'], 'written');
+	pg_assert_same('To open the submission again, use Convert Incomplete on its own screen.', $got['written']['notice'], 'its result says where it is opened again');
 	pg_assert_same(array('taken', 'answer', 'address name', 'forms complete 1', 'revision workspace', 'status 0 1', 'sent 77', 'translated', 'log'), $got['log'],
 		'the answers are stored before the record is sent, in one revision');
 }
@@ -185,11 +188,11 @@ function test_change_form_complete_sends_to_the_account_that_stays()
 		return pg_assert_true(true, 'no second PHP here');
 	}
 
-	pg_assert_same('It left.', $got['written']['notice'] ?? $got, 'the sender\'s leaving is still said');
+	pg_assert_contains("\nIt left.", $got['written']['notice'] ?? '', 'the sender\'s leaving is still said');
 	pg_assert_true(array_search('sender left', $got['log'], true) < array_search('sent 88', $got['log'], true), 'the sender leaves first, and the contact is read again');
 }
 
-function test_change_form_incomplete_and_undo()
+function test_change_form_incomplete()
 {
 	$back = workspace_change_form_complete_test_run('$site["complete"] = 1; $out["written"] = write(array("complete" => false), 1);');
 
@@ -198,39 +201,30 @@ function test_change_form_incomplete_and_undo()
 	}
 
 	pg_assert_same(array('forms complete 0', 'revision workspace', 'status 1 0', 'log'), $back['log'] ?? $back, 'set back to incomplete as before');
-	pg_assert_same('', $back['written']['notice'], 'a person\'s own change says nothing of e-mails');
-
-	$undone = workspace_change_form_complete_test_run('
-		$out["said"] = write(array("complete" => false, "__back" => true), 1)["notice"];
-		$site["sends"] = false;
-		$out["silent"] = write(array("complete" => false, "__back" => true), 1)["notice"];');
-	pg_assert_same('What was sent when it was completed is not called back.', $undone['said'], 'the undo of a completion says what it leaves');
-	pg_assert_same('', $undone['silent'], 'unless the form had nothing to send');
-
-	// "Incomplete" undone: the record is complete again, as it was.
-	$again = workspace_change_form_complete_test_run('
-		$values = array("complete" => true, "__back" => true);
-		$out["check"] = ws_change_form_complete_refusal(record(), $values);
-		$out["warning"] = ws_change_form_complete_warning(record(), $values);
-		$out["ok"] = write($values)["ok"];');
-	pg_assert_same(array('', '', true), array($again['check'], $again['warning'], $again['ok']), 'put back without the check of a completion');
-	pg_assert_same(array('forms complete 1', 'revision workspace', 'status 0 1', 'log'), $again['log'], 'and without sending');
+	pg_assert_same('', $back['written']['notice'], 'and says nothing of a completion');
 }
 
 function test_change_form_complete_card_line()
 {
 	$got = workspace_change_form_complete_test_run('
-		$line = function ($values, $complete = 0) { return ws_change_form_complete_warning(record($complete), $values); };
+		$line = function ($values, $complete = 0) { return ws_change_form_complete_warning("update", record($complete), $values); };
 		$out["lines"] = array($line(array("complete" => true)), $line(array("complete" => false)), $line(array("answers" => array("City" => "x"))), $line(array("complete" => true), 1));
-		$site["sends"] = false;
-		$out["none"] = $line(array("complete" => true));');
+		$site["sends"] = array("visitor" => false, "staff" => 1, "campaigns" => false);
+		$out["staff"] = $line(array("complete" => true));
+		$site["sends"]["staff"] = 0;
+		$out["none"] = $line(array("complete" => true));
+		$new = function ($values) { return ws_change_form_complete_warning("create", null, $values); };
+		$out["new"] = array($new(array("form_id" => 6)), $new(array("complete" => true)), $new(array("complete" => false)));');
 
 	if ($got === null) {
 		return pg_assert_true(true, 'no second PHP here');
 	}
 
-	pg_assert_same(array('Completing it sends the form\'s e-mails.', '', '', ''), $got['lines'] ?? $got, 'said of a change that completes, and of no other');
+	pg_assert_same(array('Completing it writes to people. 1 e-mail goes to the visitor. 1 e-mail goes to 2 staff addresses. The form\'s automatic campaigns start.', '', '', ''), $got['lines'] ?? $got,
+		'said of a change that completes, and of no other: how many, to whom, no address');
+	pg_assert_same('Completing it writes to people. 1 e-mail goes to a staff address.', $got['staff']);
 	pg_assert_same('', $got['none'], 'nor of a form with none to send');
+	pg_assert_same(array('It is added as complete. No notification e-mail goes out.', 'It is added as complete. No notification e-mail goes out.', ''), $got['new'], 'a new one says that none goes out, but for one saved for later');
 }
 
 // $form: the form's row; $stored: what the queries for the staff an answer
@@ -241,8 +235,11 @@ function test_change_form_completing_sends()
 define('PG_FUNCTIONS_DIR', $pg_dir);
 function db_item($sql) { return $GLOBALS['form']; }
 function db_value($sql) { return $GLOBALS['stored']['campaigns']; }
-function db_values($sql) { return (strpos($sql, 'form_data') !== false) ? $GLOBALS['stored']['answered'] : array('8'); }
-function db_items($sql) { return array(array('form_field_id' => '7', 'value' => 'Sales')); }
+function db_values($sql) { return array('8'); }
+function db_items($sql)
+{
+	return (strpos($sql, 'form_data') !== false) ? $GLOBALS['stored']['answered'] : array(array('form_field_id' => '7', 'value' => 'Sales', 'email_address' => 'sales@example.com, A@example.com'));
+}
 function pg_cf_option_answer_sql($page_id) { return '1'; }
 function pg_form_finish_staff_owed($page_id, $id, $given) { return $GLOBALS['stored']['owed'] ? array('fee' => array()) : null; }
 function get_submitter_email_address($id) { return $GLOBALS['stored']['address']; }
@@ -250,13 +247,15 @@ $source = str_replace("\r\n", "\n", (string) file_get_contents(PG_FUNCTIONS_DIR 
 preg_match('/^function pg_submitted_form_completing_sends\(.*?^\}/ms', $source, $found);
 eval($found[0]);
 $out = array();
+$named = array('form_field_id' => '7', 'email_address' => 'sales@example.com');
 foreach (array(
 	'staff' => array(array('administrator_email' => 1, 'administrator_email_to_email_address' => 'a@example.com')),
 	'no draft kept' => array(array('save' => 0, 'administrator_email' => 1, 'administrator_email_to_email_address' => 'a@example.com')),
 	'off' => array(array('enabled' => 0, 'administrator_email' => 1, 'administrator_email_to_email_address' => 'a@example.com')),
+	'staff, copied' => array(array('administrator_email' => 1, 'administrator_email_to_email_address' => 'a@example.com', 'administrator_email_bcc_email_address' => 'c@example.com'), array(), array('7' => 'Sales')),
 	'staff of no answer' => array(array('administrator_email' => 1)),
-	'staff of an answer' => array(array('administrator_email' => 1), array('answered' => array('7'))),
-	'that answer changed' => array(array('administrator_email' => 1), array('answered' => array('7')), array('7' => 'Other')),
+	'staff of an answer' => array(array('administrator_email' => 1), array('answered' => array($named))),
+	'that answer changed' => array(array('administrator_email' => 1), array('answered' => array($named)), array('7' => 'Other')),
 	'staff of a given answer' => array(array('administrator_email' => 1), array(), array('7' => 'Sales')),
 	'sender without an address' => array(array('submitter_email' => 1)),
 	'sender' => array(array('submitter_email' => 1), array('address' => 'b@example.com')),
@@ -268,9 +267,10 @@ foreach (array(
 ) as $name => $case) {
 	$form = $case[0] + array('enabled' => 1, 'save' => 1, 'submitter_email' => 0, 'administrator_email' => 0, 'administrator_email_to_email_address' => '', 'administrator_email_bcc_email_address' => '');
 	$stored = ($case[1] ?? array()) + array('answered' => array(), 'address' => '', 'campaigns' => 0, 'owed' => false);
-	$out[$name] = pg_submitted_form_completing_sends(6, 4, $case[3] ?? 77, $case[2] ?? array());
+	$sends = pg_submitted_form_completing_sends(6, 4, $case[3] ?? 77, $case[2] ?? array());
+	$out[$name] = ($sends['visitor'] ? 'visitor ' : '') . $sends['staff'] . ($sends['campaigns'] ? ' campaigns' : '');
 }
-echo json_encode(array_keys(array_filter($out)));
+echo json_encode(array_diff($out, array('0')));
 PHP
 	);
 
@@ -278,8 +278,125 @@ PHP
 		return pg_assert_true(true, 'no second PHP here');
 	}
 
-	pg_assert_same(array('staff', 'staff of an answer', 'staff of a given answer', 'sender', 'sender given', 'campaign', 'fee owed, a campaign'), $got,
-		'the forms a completed record of which sends an e-mail; those of an owed fee wait for its payment');
+	pg_assert_same(array(
+		'staff' => '1',
+		'staff, copied' => '3',
+		'staff of an answer' => '1',
+		'staff of a given answer' => '2',
+		'sender' => 'visitor 0',
+		'sender given' => 'visitor 0',
+		'campaign' => '0 campaigns',
+		'fee owed, a campaign' => '0 campaigns',
+	), $got, 'what a completed record sends, an address counted once; the e-mails of an owed fee wait for its payment');
+}
+
+// The source of a function without its comments.
+function workspace_change_form_complete_test_source($name)
+{
+	$function = new ReflectionFunction($name);
+	$lines = file($function->getFileName());
+
+	return (string) preg_replace('~^\s*(//|\*|/\*).*$~m', '', implode('', array_slice($lines, $function->getStartLine() - 1, $function->getEndLine() - $function->getStartLine() + 1)));
+}
+
+function workspace_change_form_complete_test_row($action, array $values)
+{
+	return array('record_type' => 'form', 'action' => $action, 'record_id' => 4, 'fields' => json_encode(array_map(function ($name, $value) {
+		return array('name' => $name, 'from' => '', 'to' => $value);
+	}, array_keys($values), $values)));
+}
+
+function test_change_form_complete_is_irreversible()
+{
+	require_once(PG_FUNCTIONS_DIR . '/includes/workspace/api.php');
+	$types = ws_change_types();
+
+	foreach (array('ws_change_tier', 'ws_assist_change_tier') as $tier) {
+		pg_assert_same(3, $tier('form', 'update', array('complete'), $types), $tier . '(): a completed submission writes to people');
+		pg_assert_same(3, $tier('form', 'update', array('answers', 'complete'), $types));
+		pg_assert_same(3, $tier('form', 'create', array('form_id', 'answers'), $types), 'a new one is made complete');
+		pg_assert_same(2, $tier('form', 'update', array('answers'), $types), 'answers alone reach nobody');
+	}
+
+	pg_assert_same(null, ws_agent_undo_reverse(workspace_change_form_complete_test_row('update', array('complete' => true)), $types), 'no Undo');
+	pg_assert_same(null, ws_agent_undo_reverse(workspace_change_form_complete_test_row('update', array('answers' => 'x', 'complete' => true)), $types));
+}
+
+function test_change_form_finishes()
+{
+	require_once(PG_FUNCTIONS_DIR . '/includes/workspace/api.php');
+	require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_form_complete.php');
+
+	foreach (array(true, 1, '1', 'true', 'yes') as $yes) {
+		pg_assert_true(ws_change_form_finishes('form', 'update', array('complete' => $yes)), json_encode($yes));
+	}
+
+	foreach (array(false, 0, '0', 'false', 'no') as $no) {
+		pg_assert_same(false, ws_change_form_finishes('form', 'update', array('complete' => $no)), json_encode($no));
+		pg_assert_same(false, ws_change_form_finishes('form', 'create', array('complete' => $no)), 'saved for later');
+	}
+
+	pg_assert_true(ws_change_form_finishes('form', 'create', array('form_id' => 6)), 'a new one is complete unless it says otherwise');
+	pg_assert_same(false, ws_change_form_finishes('form', 'update', array('answers' => 'x')));
+	pg_assert_same(false, ws_change_form_finishes('form', 'delete', array()));
+	pg_assert_same(false, ws_change_form_finishes('order', 'update', array('complete' => true)), 'no other kind');
+}
+
+// Every way a change is written without a person's press.
+function test_change_form_complete_waits_for_a_person()
+{
+	require_once(PG_FUNCTIONS_DIR . '/includes/workspace/api.php');
+	$types = ws_change_types();
+	$row = 'workspace_change_form_complete_test_row';
+
+	// An application's proposal.
+	pg_assert_same(false, ws_agent_applies_at_once(array($row('update', array('complete' => true))), 3, $types));
+	pg_assert_same(false, ws_agent_applies_at_once(array($row('create', array('form_id' => 6))), 3, $types));
+	pg_assert_true(ws_agent_applies_at_once(array($row('update', array('complete' => false))), 3, $types), 'set back to incomplete, it sends nothing');
+	$apply = workspace_change_form_complete_test_source('ws_change_apply');
+	$gate = strpos($apply, "(\$by_kind !== '') && (\$type === 'form')");
+	pg_assert_true(($gate !== false) && (strpos($apply, 'ws_change_form_row_finishes($change)') > $gate) && (strpos($apply, 'ws_change_form_row_finishes($change)') < strpos($apply, 'UPDATE ws_ai_changes')), 'nor when a job\'s time ends: refused before the change is taken');
+
+	// A job proposes it at most.
+	pg_assert_true(ws_change_form_waits('form', 'update', array('complete')));
+	pg_assert_true(ws_change_form_waits('form', 'create', array()));
+	pg_assert_same(false, ws_change_form_waits('form', 'update', array('answers')));
+	pg_assert_contains('ws_change_form_waits(', workspace_change_form_complete_test_source('ws_assist_gate'));
+
+	// The writer itself, for whatever runs by itself; a person's approval of
+	// the change passes it.
+	foreach (array(array('update', array('id' => 4, 'complete' => 0), array('complete' => true)), array('create', null, array('form_id' => 6))) as $case) {
+		$written = ws_change_write(array('id' => 3), 'form', $case[0], $case[1], $case[2], true);
+		pg_assert_same(array(false, ws_change_form_job_refusal()), array($written['ok'], $written['error']), $case[0]);
+	}
+
+	// The person decides it themselves.
+	pg_assert_contains('ws_change_form_row_finishes($change)', workspace_change_form_complete_test_source('ws_api_proposal_decision_gate'));
+	pg_assert_contains('ws_step_change_asks_person($approval)', workspace_change_form_complete_test_source('ws_api_approvals_decide'));
+}
+
+function test_change_form_complete_by_a_flow_or_a_scheduled_action()
+{
+	require_once(PG_FUNCTIONS_DIR . '/includes/workspace/api.php');
+	$action = array('type' => 'change', 'record' => 'form', 'action' => 'update', 'id' => 4, 'fields' => array('complete' => true));
+
+	pg_assert_true(ws_scheduled_completes_form($action));
+	pg_assert_same(false, ws_scheduled_completes_form(array('fields' => array('answers' => 'x')) + $action));
+	pg_assert_same(false, ws_scheduled_completes_form(array('type' => 'message') + $action));
+
+	// A scheduled action is refused when it is saved, its follow-ups too.
+	$source = pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/workspace/scheduled.php');
+	pg_assert_same(2, substr_count($source, 'return $fail(ws_change_form_job_refusal(),'));
+
+	// A change box of anybody's flow asks; without a channel it is refused.
+	pg_assert_contains("ws_scheduled_completes_form(\$check['action'])", workspace_change_form_complete_test_source('ws_step_check'));
+	$asked = ws_step_change_ask_check(array('id' => 3), array('channel_id' => 0), $action);
+	pg_assert_same(array(false, 'Completing a submitted form writes to people, so you are asked to approve it first: choose the channel to ask in.'), array($asked['ok'], $asked['error']));
+
+	// Only the write that follows the approval says so to the writer.
+	pg_assert_contains("array('approved' => true) + \$check['action']", workspace_change_form_complete_test_source('ws_step_change_approved_write'));
+	pg_assert_contains("empty(\$action['approved']) ? true : 'approved'", workspace_change_form_complete_test_source('ws_scheduled_change'));
+	pg_assert_same(false, strpos(workspace_change_form_complete_test_source('ws_scheduled_action_input'), "'approved'"), 'no setting of a box gives it');
 }
 
 function test_change_form_complete_doors()
@@ -288,7 +405,4 @@ function test_change_form_complete_doors()
 	$check = substr($changes, strpos($changes, "\n        case 'form':"), 3500);
 	pg_assert_true(strpos($check, 'ws_change_form_complete_refusal(') !== false, 'asked when it is proposed and when it is applied');
 	pg_assert_true(strpos($changes, 'ws_change_form_complete_warning(') !== false, 'the card says it');
-
-	$undo = pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/workspace/agent_tiers.php');
-	pg_assert_true(strpos($undo, "\$back['undo'] = true;") !== false, 'an Undo is told from a new completion');
 }

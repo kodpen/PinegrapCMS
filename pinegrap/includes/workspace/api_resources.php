@@ -5905,6 +5905,11 @@ function ws_api_approvals_decide($params)
         ws_api_own_words_only(lang('Only the person\'s own team devices session (POST /auth/login) can answer an approval request an application made; an application key or an OAuth connection cannot, whichever application made it.'));
     }
 
+    // So is a flow's request to complete a submission.
+    if (ws_step_change_asks_person($approval)) {
+        ws_api_own_words_only(lang('Only the person\'s own team devices session (POST /auth/login) can apply or set aside this change; an application key or an OAuth connection cannot.'));
+    }
+
     // The checks ws_approval_decide() makes, made first so that a dry run
     // meets the same refusals. An answer after the request's time closes it,
     // as in the panel; a dry run leaves that to the next answer or the hourly
@@ -8356,7 +8361,9 @@ function ws_api_proposal_decision_gate($change)
 {
     // A kind a person presses every time takes no connection either,
     // whoever proposed it.
-    if (ws_change_person_only((string) $change['record_type'])) {
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_form_complete.php');
+
+    if (ws_change_person_only((string) $change['record_type']) || ws_change_form_row_finishes($change)) {
         ws_api_own_words_only(lang('Only the person\'s own team devices session (POST /auth/login) can apply or set aside this change; an application key or an OAuth connection cannot.'));
     }
 

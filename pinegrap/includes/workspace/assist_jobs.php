@@ -136,6 +136,8 @@ function ws_assist_gate($job, $record_type, $action, $record_id, $fields = array
         return 'off';
     }
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_form_complete.php');
+
     $facts = array(
         'may_read'     => ($id <= 0) || ($tag === '') || (ws_assist_record_ref($actor, $tag, $id) !== null),
         'may_change'   => $change && (($id > 0) || ($action === 'create')) && ws_change_allowed($actor, $type, $id),
@@ -152,8 +154,10 @@ function ws_assist_gate($job, $record_type, $action, $record_id, $fields = array
         // Line seven: publishing and "May publish" (assist_page_new.php).
         'publishes'    => $change && function_exists('ws_assist_pn_publishes') && ws_assist_pn_publishes($type),
         'may_publish'  => !empty($config['publish']),
-        // A new product put on sale waits for a person (assist_record_new.php).
-        'person'       => $change && function_exists('ws_assist_rn_on_sale') && ws_assist_rn_on_sale($type, $action, array_map('strval', (array) $fields)),
+        // A new product put on sale waits for a person (assist_record_new.php),
+        // and so does a submission's status (change_form_complete.php).
+        'person'       => $change && ((function_exists('ws_assist_rn_on_sale') && ws_assist_rn_on_sale($type, $action, array_map('strval', (array) $fields)))
+            || ws_change_form_waits($type, $action, array_map('strval', (array) $fields))),
     );
 
     // An app agent's job: no more than the lower of its tier and this.

@@ -1,6 +1,6 @@
 ---
 name: workspace-change-form-complete
-description: What an assistant's or application's proposed change (kind form) does when it marks a submitted form complete: the screen's own function, a missing required field, the e-mails, the revision, the Undo
+description: An assistant's or application's change (kind form) that completes a submitted form: a person applies it, the screen's own function, an empty required field, what its card names, no Undo
 ---
 
 ## What happens when a proposed change marks a submission complete?
@@ -12,15 +12,21 @@ description: What an assistant's or application's proposed change (kind form) do
 - An empty required field refuses it with the function's words ("City is required."), nothing written, neither the status nor an answer. An answer given in the same change counts as filled (`pg_submitted_form_complete_missing()`, third argument).
 - Asked when the change is proposed (Site API and MCP: 422), again before the write. A field emptied in between makes the card say "Could not be applied" with the reason.
 
+## Who applies it?
+- A person, with a press: a change that writes to people is asked of a person. Completing is tier 3 (`agent-risk-tiers.md`), a new submission made complete too, whatever the form's settings.
+- `ws_change_form_finishes()` says which change that is; the proposal, a job, a scheduled action ("Completing a submitted form writes to people, …") and a flow's change box (`workspace-flows-member-change.md`) ask it.
+- `ws_change_write()` refuses it for whatever runs by itself (`$as_job`), unless a person approved that change (`'approved'`).
+
 ## What does it send, and when nothing?
 - What the screen's button sends, once: only the request that takes the record to complete sends (`pg_submitted_form_take_complete()`). A record already complete, or completed by somebody else since, sends nothing; other answers of the change are still written.
-- The card says "Completing it sends the form's e-mails." when the form has any to send (`pg_submitted_form_completing_sends()`). A form whose fee is owed (`pg_form_finish_staff_owed()`) sends its own e-mails after the payment, so the line stays away unless a campaign starts.
+- The card names it before the press, counts and kinds without an address (`pg_submitted_form_completing_sends()`): "1 e-mail goes to the visitor.", "1 e-mail goes to 2 staff addresses.", "The form's automatic campaigns start.". A form with none to send has no line.
+- A form whose fee is owed (`pg_form_finish_staff_owed()`) sends its own e-mails after the payment, so only a campaign is named.
 - One change is one revision (source `workspace`).
 
-## What does the Undo give back?
-- The status and the answers. It sends nothing, asks for no required field, and its message says "What was sent when it was completed is not called back."
+## Has it an Undo?
+- No, as no tier 3 change has. The result says "To open the submission again, use Convert Incomplete on its own screen."
 
 ## Is a new submission the assistant makes the same?
-- No: `ws_ai_agenda_form_write()` (`ai_agenda_kinds.php`) announces `form.submitted` and sends none of the form's e-mails (`pinegrap-ai-agenda-writes.md`).
+- No: `ws_ai_agenda_form_write()` (`ai_agenda_kinds.php`) announces `form.submitted` and sends none of the form's e-mails (`pinegrap-ai-agenda-writes.md`). Its card says "It is added as complete. No notification e-mail goes out."; one saved for later has no line.
 
 Related: docs/memory/ui/list-table-quick-edit-submitted-forms.md, docs/memory/api/form-submitted-source.md, docs/memory/designer/typed-submission-fee.md

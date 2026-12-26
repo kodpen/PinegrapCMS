@@ -1229,6 +1229,10 @@ function ws_scheduled_input($viewer, $data, $existing = null)
         return $fail($action['error'], 'action');
     }
 
+    if (ws_scheduled_completes_form($action['action'])) {
+        return $fail(ws_change_form_job_refusal(), 'action');
+    }
+
     // What follows, by how the action went. The one "then" of 5.81 is a
     // follow-up done when it went well.
     $given = $data['follow'] ?? null;
@@ -1265,6 +1269,10 @@ function ws_scheduled_input($viewer, $data, $existing = null)
 
         if (!$checked['ok']) {
             return $fail($checked['error'], 'follow');
+        }
+
+        if (ws_scheduled_completes_form($checked['action'])) {
+            return $fail(ws_change_form_job_refusal(), 'follow');
         }
 
         $follow[] = array('on' => $on, 'do' => $checked['action']);
@@ -5990,6 +5998,21 @@ function ws_scheduled_change_held($viewer, $channel_id, $action, $input = null)
 }
 
 /**
+ * Whether a checked step completes a submitted form, which no action does by
+ * itself (change_form_complete.php). Pure.
+ *
+ * @param array $action ws_scheduled_action_input()
+ * @return bool
+ */
+function ws_scheduled_completes_form($action)
+{
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_form_complete.php');
+
+    return ((string) ($action['type'] ?? '') === 'change')
+        && ws_change_form_finishes($action['record'] ?? '', $action['action'] ?? 'update', (array) ($action['fields'] ?? array()));
+}
+
+/**
  * A change to a record, through the same checks and writers as a change
  * Claude proposes: checked again as the record is now, written with the
  * creator's rights, and - when the action was written in a channel - kept
@@ -5999,7 +6022,8 @@ function ws_scheduled_change_held($viewer, $channel_id, $action, $input = null)
  *
  * @param array $viewer
  * @param array $row
- * @param array $action record, action, id, fields
+ * @param array $action record, action, id, fields; approved: a person has
+ *                      approved this change (ws_step_change_approved_write())
  * @return array ok, text, message_id
  */
 function ws_scheduled_change($viewer, $row, $action)
@@ -6059,7 +6083,7 @@ function ws_scheduled_change($viewer, $row, $action)
     // the note on a deleted offer) name this action instead (ws_change_source()).
     $GLOBALS['ws_change_log_quiet'] = true;
     ws_change_source(array('kind' => 'scheduled', 'name' => (string) $row['name']));
-    $done = ws_change_write($viewer, $type, $change['action'], $record, $values, true);
+    $done = ws_change_write($viewer, $type, $change['action'], $record, $values, empty($action['approved']) ? true : 'approved');
     ws_change_source(false);
     $GLOBALS['ws_change_log_quiet'] = false;
 

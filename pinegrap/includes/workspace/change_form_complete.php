@@ -6,7 +6,7 @@
  * changes.php). It completes the record through pg_submitted_form_complete(),
  * as the submission screen and the list do; here is what stands around that:
  * the refusal asked when the change is proposed and again when it is applied,
- * the line of its card, and what an Undo says.
+ * that only a person's press applies it, and the lines of its card.
  *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
@@ -18,20 +18,85 @@ if (!defined('PG_FUNCTIONS_DIR')) {
     exit;
 }
 
-require_once(PG_FUNCTIONS_DIR . '/includes/fn/submitted_form_list_edit.php');
+/**
+ * Whether a change makes a submission complete, whatever the record holds
+ * now: an update that says so, and a new submission unless it is saved for
+ * later. Such a change writes to people, so a person applies it, with
+ * a press. Pure.
+ *
+ * @param string $type
+ * @param string $action
+ * @param array  $values the change's fields, as given or as read
+ * @return bool
+ */
+function ws_change_form_finishes($type, $action, $values)
+{
+    if (((string) $type !== 'form') || !in_array((string) $action, array('update', 'create'), true)) {
+        return false;
+    }
+
+    if (!array_key_exists('complete', (array) $values)) {
+        return (string) $action === 'create';
+    }
+
+    return ws_change_value(array('bool', 0, '', ''), $values['complete']) !== false;
+}
 
 /**
- * Whether a change completes a record that is not complete. An Undo that puts
- * a record back to complete does not: it was completed, and sent, before.
- * Pure.
+ * ws_change_form_finishes() of a stored proposal. Pure.
+ *
+ * @param array $row ws_ai_changes (record_type, action, fields as JSON)
+ * @return bool
+ */
+function ws_change_form_row_finishes($row)
+{
+    $values = array();
+    $fields = json_decode((string) ($row['fields'] ?? ''), true);
+
+    foreach (is_array($fields) ? $fields : array() as $item) {
+        $values[(string) ($item['name'] ?? '')] = $item['to'] ?? null;
+    }
+
+    return ws_change_form_finishes($row['record_type'] ?? '', $row['action'] ?? 'update', $values);
+}
+
+/**
+ * What an action that runs by itself is told of a change that completes a
+ * submission.
+ *
+ * @return string
+ */
+function ws_change_form_job_refusal()
+{
+    return lang('Completing a submitted form writes to people, so a person does it: on the submission\'s own screen or with the button on a card.');
+}
+
+/**
+ * Whether a job's change waits for a person, where only the names of its
+ * fields are known: every change of a submission's status, and every new
+ * one. Pure.
+ *
+ * @param string   $type
+ * @param string   $action
+ * @param string[] $fields
+ * @return bool
+ */
+function ws_change_form_waits($type, $action, $fields)
+{
+    return ((string) $type === 'form')
+        && (((string) $action === 'create') || (((string) $action === 'update') && in_array('complete', (array) $fields, true)));
+}
+
+/**
+ * Whether a change completes a record that is not complete. Pure.
  *
  * @param array $record ws_change_record('form')
- * @param array $values the change's fields; __back: written by an Undo
+ * @param array $values the change's fields
  * @return bool
  */
 function ws_change_form_completes($record, $values)
 {
-    return !empty($values['complete']) && empty($values['__back']) && empty($record['complete']);
+    return !empty($values['complete']) && empty($record['complete']);
 }
 
 /**
@@ -66,42 +131,53 @@ function ws_change_form_given($record, $values)
  */
 function ws_change_form_complete_refusal($record, $values)
 {
-    return (is_array($record) && ws_change_form_completes($record, $values))
-        ? pg_submitted_form_complete_missing($record['id'], $record['page_id'], ws_change_form_given($record, $values))
-        : '';
+    if (!is_array($record) || !ws_change_form_completes($record, $values)) {
+        return '';
+    }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/submitted_form_list_edit.php');
+
+    return pg_submitted_form_complete_missing($record['id'], $record['page_id'], ws_change_form_given($record, $values));
 }
 
 /**
- * The line of a waiting card whose change completes the record: applying it
- * sends the form's e-mails, when the form has any to send.
+ * The line of a waiting card whose change completes a submission: what goes
+ * out once it is applied, by how many and to which kind of receiver. No
+ * address: the whole channel reads the card. A new submission sends none of
+ * the form's notifications (ws_ai_agenda_form_write()).
  *
- * @param array|null $record
+ * @param string     $action
+ * @param array|null $record null for a new submission
  * @param array      $values
- * @return string
+ * @return string '' where nothing is completed or nothing goes out
  */
-function ws_change_form_complete_warning($record, $values)
+function ws_change_form_complete_warning($action, $record, $values)
 {
-    if (!is_array($record) || !ws_change_form_completes($record, $values)
-        || !pg_submitted_form_completing_sends($record['page_id'], $record['id'], $record['contact_id'], ws_change_form_given($record, $values))) {
+    if ((string) $action === 'create') {
+        return ws_change_form_finishes('form', 'create', $values) ? lang('It is added as complete. No notification e-mail goes out.') : '';
+    }
+
+    if (!is_array($record) || !ws_change_form_completes($record, $values)) {
         return '';
     }
 
-    return lang('Completing it sends the form\'s e-mails.');
-}
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/submitted_form_list_edit.php');
+    $sends = pg_submitted_form_completing_sends($record['page_id'], $record['id'], $record['contact_id'], ws_change_form_given($record, $values));
+    $lines = array();
 
-/**
- * What an Undo says of a completion it takes back.
- *
- * @param array $record the record as it was before the Undo
- * @param array $values
- * @return string
- */
-function ws_change_form_undo_notice($record, $values)
-{
-    if (empty($values['__back']) || !array_key_exists('complete', $values) || !empty($values['complete'])
-        || !pg_submitted_form_completing_sends($record['page_id'], $record['id'], $record['contact_id'])) {
-        return '';
+    if ($sends['visitor']) {
+        $lines[] = lang('1 e-mail goes to the visitor.');
     }
 
-    return lang('What was sent when it was completed is not called back.');
+    if ($sends['staff'] > 0) {
+        $lines[] = ($sends['staff'] === 1)
+            ? lang('1 e-mail goes to a staff address.')
+            : lang(array('string' => '1 e-mail goes to {var:1} staff addresses.', 'vars' => $sends['staff']));
+    }
+
+    if ($sends['campaigns']) {
+        $lines[] = lang('The form\'s automatic campaigns start.');
+    }
+
+    return $lines ? lang('Completing it writes to people.') . ' ' . implode(' ', $lines) : '';
 }

@@ -691,7 +691,7 @@ function ws_change_types()
                 'answers'       => array('answers', array(50, 10000), lang('Answers'), '__answers'),
                 'remove_sender' => array('bool', 0, lang('The account that sent it no longer sees the record'), ''),
             ),
-            'guide'   => 'A submitted form (a record of a form). A new one names form_id (the form\'s page) and answers (text field name => text); complete false saves it for later, else every required field needs an answer; contact_id (optional) is the customer it is typed in for, a contact with the e-mail address in answers: it ties the submission to that contact and never makes one. Fields other than text are filled on its screen. An update with complete true completes it as that screen does: every required field needs an answer, stored or given with it, and the form\'s e-mails go out. When the answer that is the sender\'s e-mail address changes, ask the person whether the account that sent the record goes on seeing it: an update takes remove_sender (true or false) beside answers, true when it no longer does; left out, it does. delete removes it with its files and comments',
+            'guide'   => 'A submitted form (a record of a form). A new one names form_id (the form\'s page) and answers (text field name => text); complete false saves it for later, else every required field needs an answer; contact_id (optional) is the customer it is typed in for, a contact with the e-mail address in answers: it ties the submission to that contact and never makes one. Fields other than text are filled on its screen. An update with complete true completes it as that screen does: every required field needs an answer, stored or given with it, and the form\'s e-mails go out; a person applies it, always. When the answer that is the sender\'s e-mail address changes, ask the person whether the account that sent the record goes on seeing it: an update takes remove_sender (true or false) beside answers, true when it no longer does; left out, it does. delete removes it with its files and comments',
         ),
         // An event of the site's calendars; repeats and reservations stay on
         // the event screen.
@@ -5196,9 +5196,9 @@ function ws_changes_map($viewer, $ids, $by = 'message_id')
             $warning = ws_change_vs_warning((int) $row['record_id'], $values);
         } elseif ($sees && $pending && ($action === 'update') && (($renamed = ws_ai_setting_renamed($type, (int) $row['record_id'], (string) (array_column($fields, 'from', 'name')['name'] ?? ''), $values)) !== '')) {
             $warning = $renamed;
-        } elseif ($sees && $pending && ($type === 'form') && !empty($values['complete'])) {
+        } elseif ($sees && $pending && ($type === 'form') && (($action === 'create') || !empty($values['complete']))) {
             require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_form_complete.php');
-            $warning = ws_change_form_complete_warning(ws_change_record('form', (int) $row['record_id']), $values);
+            $warning = ws_change_form_complete_warning($action, ($action === 'create') ? null : ws_change_record('form', (int) $row['record_id']), $values);
         } elseif ($sees && $pending && (ws_ai_tw_warning($type) !== '')) {
             $warning = ws_ai_tw_warning($type);
         } elseif ($sees && ($board['warning'] !== '')) {
@@ -5536,12 +5536,6 @@ function ws_change_apply_record_check($viewer, $change)
         $values[$item['name']] = $item['to'];
     }
 
-    // An Undo puts a submission back complete without completing it anew
-    // (change_form_complete.php).
-    if (!empty($change['undo']) && ($type === 'form')) {
-        $values['__back'] = true;
-    }
-
     // An Undo of a translation writes its texts back with their engines.
     if (isset(ws_assist_tr_kinds()[$type])) {
         $values = ws_assist_tr_values_engines($values, $fields);
@@ -5618,6 +5612,15 @@ function ws_change_apply($viewer, $change_id, $by_app = false)
     // a person presses every time.
     if (($by_kind !== '') && ws_change_person_only($type, $types)) {
         return $fail(lang('Only a person applies this change, with the button on its card.'));
+    }
+
+    // Nor for a completed submission, which writes to people.
+    if (($by_kind !== '') && ($type === 'form')) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_form_complete.php');
+
+        if (ws_change_form_row_finishes($change)) {
+            return $fail(lang('Only a person applies this change, with the button on its card.'));
+        }
     }
 
     // Taken before anything is checked, so two clicks cannot both apply it.
@@ -6134,6 +6137,16 @@ function ws_change_write($viewer, $type, $action, $record, $values, $as_job = fa
     // pressed for this record.
     if ($as_job && ws_change_person_only($type)) {
         return array('ok' => false, 'error' => lang('Only a person applies this change, with the button on its card.'), 'id' => 0);
+    }
+
+    // Completing a submission writes to people: a job does it only where a
+    // person approved this change, which $as_job then says as 'approved'.
+    if ($as_job && ($as_job !== 'approved') && ($type === 'form')) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_form_complete.php');
+
+        if (is_array($record) ? ws_change_form_completes($record, $values) : ws_change_form_finishes($type, $action, $values)) {
+            return array('ok' => false, 'error' => ws_change_form_job_refusal(), 'id' => 0);
+        }
     }
 
     $id = is_array($record) ? (int) ($record['id'] ?? 0) : 0;
@@ -8047,6 +8060,8 @@ function ws_change_write_form($viewer, $action, $record, $values)
     };
 
     if (ws_change_form_completes($record, $values)) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/submitted_form_list_edit.php');
+
         // As the submission screen's button and the list complete it.
         $refusal = pg_submitted_form_complete($record, (int) $viewer['id'], 'workspace',
             array('given' => ws_change_form_given($record, $values), 'write' => $write, 'leave' => $leave));
@@ -8056,10 +8071,9 @@ function ws_change_write_form($viewer, $action, $record, $values)
         }
 
         pg_tr_records_saved((int) $record['page_id'], (int) $viewer['id']);
+        // No Undo opens it again: what it sent is out.
+        $notice = implode("\n", array_filter(array(lang('To open the submission again, use Convert Incomplete on its own screen.'), $notice)));
     } else {
-        // Read before the status goes back.
-        $undone = ws_change_form_undo_notice($record, $values);
-
         // The item as it was, for its revision (collection items only;
         // includes/fn/record_revisions.php).
         $revision_before = pg_record_revision_before($id);
@@ -8076,7 +8090,6 @@ function ws_change_write_form($viewer, $action, $record, $values)
         }
 
         $leave();
-        $notice = implode("\n", array_filter(array($undone, $notice)));
     }
 
     ws_change_log(lang(array('string' => 'The submitted form ({var:1}) was changed in the Workspace, on Claude\'s proposal.', 'vars' => (string) $record['reference_code'])));
