@@ -8420,8 +8420,9 @@ function ws_api_change_refused($result, $change = null)
  */
 function ws_api_proposal_decision_gate($change)
 {
-    // A field asked every time is a person's press too (agent_tiers.php).
-    if (ws_change_row_asks_always($change)) {
+    // A field asked every time is a person's press too (agent_tiers.php), one
+    // somebody allowed an assistant for good as well.
+    if (ws_change_row_asks_always($change) || ws_agent_undo_asked($change)) {
         ws_api_own_words_only(lang('Only the person\'s own team devices session (POST /auth/login) can apply or set aside this change; an application key or an OAuth connection cannot.'));
     }
 

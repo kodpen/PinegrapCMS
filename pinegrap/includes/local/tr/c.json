@@ -1444,6 +1444,7 @@
     "Changes to published pages wait for approval": "Yayımlanmış sayfalardaki değişiklikler onay bekler",
     "Changes to the record": "Kayıttaki değişiklikler",
     "Changes to these terms": "Bu koşullardaki değişiklikler",
+    "Changes without asking": "Sormadan yapılan değişiklikler",
     "Changes you ask for are priced before we make them": "İstediğiniz değişiklikler yapılmadan önce fiyatlandırılır",
     "Changes {var:1} by a value of the run: choose a run to see it.": "{var:1} değişkenini çalışmanın bir değeriyle değiştirir: görmek için bir çalışma seçin.",
     "Changes {var:1} in a row of the table “{var:2}”.": "“{var:2}” tablosundaki bir satırda şunları değiştirir: {var:1}.",

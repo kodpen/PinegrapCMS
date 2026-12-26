@@ -2852,6 +2852,10 @@ function ws_api_claude_answer($params)
 
     db("UPDATE ws_ai_requests SET reply_message_id = '" . (int) $sent['message_id'] . "' WHERE id = '" . (int) $row['id'] . "'");
 
+    // What a permission given for good covers is applied without asking.
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/standing_leave.php');
+    ws_standing_run((int) $row['id']);
+
     // Asked in the person's talk: whether more steps follow is kept for
     // "Go on", and a leave given for the job applies the answer's changes
     // as they come (assistant_talk_leave.php).

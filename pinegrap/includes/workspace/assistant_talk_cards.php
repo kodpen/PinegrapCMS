@@ -696,7 +696,10 @@ function ws_talk_change_card($change, $icon)
     if (($status === 'applied') && $draft) {
         $line = ws_talk_decided_line('Opened as a flow', $by, $decided);
     } elseif ($status === 'applied') {
-        $line = ws_talk_decided_line('Applied', $by, $decided);
+        // The decision's own line is not drawn in a talk: the card names the
+        // permission nobody was asked under.
+        $stood = (string) ($change['stood_on'] ?? '');
+        $line = ($stood !== '') ? (($decided !== '') ? rtrim($stood, '.') . ' · ' . $decided : $stood) : ws_talk_decided_line('Applied', $by, $decided);
     } elseif ($status === 'dismissed') {
         // Set aside for its corrected proposal, or closed unanswered.
         $line = ((string) ($change['error'] ?? '') !== '') ? (string) $change['error'] : ws_talk_decided_line('Dismissed', $by, $decided);
@@ -843,6 +846,9 @@ function ws_talk_change_card($change, $icon)
         // Apply and Dismiss.
         'yes'         => (string) ($change['words']['apply'] ?? ''),
         'no'          => (string) ($change['words']['dismiss'] ?? ''),
+        // "Allow for good" beside them, and the sentence that says what it
+        // means (standing_leave.php).
+        'for_good'    => ($here && !$bulk && is_array($change['for_good'] ?? null)) ? $change['for_good'] : null,
         // The person who applied a bulk change carries it on a slice at a
         // time while the card is open (ws_ai_bulk_step); the screens' tick
         // and the Workspace job finish what a closed one left.
@@ -1262,6 +1268,9 @@ function ws_talk_decide($viewer, $talk, $change_id, $decision)
     } elseif (preg_match('/^apply:([a-z_]{1,40}(?:,[a-z_]{1,40}){0,9})$/D', (string) $decision, $match)) {
         $decision = 'apply';
         $given = array('choices' => explode(',', $match[1]));
+    } elseif (preg_match('/^for_good(?::([a-z_]{1,40}(?:,[a-z_]{1,40}){0,9}))?$/D', (string) $decision, $match)) {
+        $decision = 'for_good';
+        $given = array('for_good' => 1) + (isset($match[1]) ? array('choices' => explode(',', $match[1])) : array());
     }
 
     $row = ((int) $change_id > 0) ? db_item("SELECT id, channel_id, message_id, record_type, snapshot FROM ws_ai_changes WHERE id = '" . (int) $change_id . "'") : null;
@@ -1334,7 +1343,7 @@ function ws_talk_twin_lines($viewer, $talk, $message_id)
  */
 function ws_talk_decide_actions()
 {
-    return array('apply' => 'ws_ai_change_apply', 'dismiss' => 'ws_ai_change_dismiss', 'undo' => 'ws_agent_change_undo', 'open' => 'ws_flow_from_draft', 'step' => 'ws_ai_bulk_step', 'take_out' => 'ws_assist_change_edit', 'apply_row' => 'ws_assist_change_edit');
+    return array('apply' => 'ws_ai_change_apply', 'for_good' => 'ws_ai_change_apply', 'dismiss' => 'ws_ai_change_dismiss', 'undo' => 'ws_agent_change_undo', 'open' => 'ws_flow_from_draft', 'step' => 'ws_ai_bulk_step', 'take_out' => 'ws_assist_change_edit', 'apply_row' => 'ws_assist_change_edit');
 }
 
 /**

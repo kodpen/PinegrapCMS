@@ -3742,6 +3742,10 @@ function ws_ai_deliver($row, $text, $proposals)
 
     ws_ai_log(ws_ai_log_answered($channel));
 
+    // What a permission given for good covers is applied without asking.
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/standing_leave.php');
+    ws_standing_run((int) $row['id']);
+
     // A flow's agent box waiting on a model agent's request goes on
     // (flow_agent_box.php).
     if (function_exists('ws_step_agent_request_closed')) {

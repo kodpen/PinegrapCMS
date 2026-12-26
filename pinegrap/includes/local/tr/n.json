@@ -3796,6 +3796,8 @@
     "Not in a channel": "Bir kanalda değil",
     "Not in a menu": "Menüde değil",
     "Not in an exhibition": "Bir sergide değil",
+    "Not in force now: whoever allowed it may not make this change any more.": "Şu an geçerli değil: izni veren kişi bu değişikliği artık yapamıyor.",
+    "Not in force now: {var:1} allowed it and may not make this change any more. Switch it off to take it back.": "Şu anda geçerli değil: izni veren {var:1} bu değişikliği artık yapamıyor. Geri çekmek için kapatın.",
     "Not in the cart: {var:1}, which it requires": "Gereken ürün sepette yok: {var:1}",
     "Not in the feed": "Beslemede yok",
     "Not in the file": "Dosyada yok",

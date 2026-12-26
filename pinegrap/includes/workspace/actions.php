@@ -5505,8 +5505,14 @@ function ws_handle_action($action, $request)
         // A record change Claude proposed: applied by the person who asked,
         // with their own rights, or set aside.
         case 'ws_ai_change_apply':
-            // choices: what the person set on the card (change_choices.php).
-            $result = ws_change_apply($viewer, (int) ($request['change_id'] ?? 0), false, $request['choices'] ?? array());
+            // choices: what the person set on the card (change_choices.php);
+            // for_good: "Allow for good" was pressed (standing_leave.php).
+            if (!empty($request['for_good'])) {
+                require_once(PG_FUNCTIONS_DIR . '/includes/workspace/standing_leave.php');
+                $result = ws_standing_allow($viewer, (int) ($request['change_id'] ?? 0), $request['choices'] ?? array());
+            } else {
+                $result = ws_change_apply($viewer, (int) ($request['change_id'] ?? 0), false, $request['choices'] ?? array());
+            }
 
             if (!$result['ok']) {
                 return ws_action_error($result['error']);
