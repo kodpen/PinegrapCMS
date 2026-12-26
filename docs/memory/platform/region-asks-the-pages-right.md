@@ -14,6 +14,8 @@ module: region_right_status
 ## What about e-mails?
 - `$sent` is true for an e-mail drawn to be sent: the site chose its page and the reader is the recipient, not whoever makes the request.
 - The sender says so itself: it gives `get_page_content()` the dynamic property `email_sent`. Nothing of the request sets it, and a drawing without it asks, whatever its mode. A new sender adds it to its call (`tests/page_answer_test.php` reads every call).
+- Architect (2026-12-26): the body of a campaign somebody makes from a page asks its maker, so what goes out is what they saw. `pg_email_campaign_page_body()` gives no `email_sent`: it runs in the request of whoever creates the campaign or presses "Take the design again". The stored body is what is tested and sent, whoever sends it.
+- An automatic campaign (a profile's page) and a flow's e-mail are drawn for their recipient, as form, order and account mails are.
 
 ## What about kept copies?
 - The page cache keeps only an anonymous visitor's page (`page-cache-gate.md`), and the search index is drawn signed out, so both hold what a signed-out visitor is shown. A folder changed in the panel makes the kept pages old (`page-cache-invalidation.md`).

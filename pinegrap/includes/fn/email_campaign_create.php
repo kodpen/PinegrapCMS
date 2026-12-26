@@ -491,6 +491,9 @@ function pg_email_campaign_text_create($user, $checked)
  * the sender's CSRF token that still reached the HTML, such as a link a
  * widget built with it, is removed (pg_email_campaign_without_token()).
  *
+ * A region that draws another page asks the right of whoever makes the
+ * campaign (pg_region_page_shown()): what goes out is what they see.
+ *
  * @param int|string $page_id
  * @return string
  */
@@ -498,7 +501,7 @@ function pg_email_campaign_page_body($page_id)
 {
     require_once(PG_FUNCTIONS_DIR . '/get_page_content.php');
 
-    $body = (string) get_page_content($page_id, '', '', 'preview', true, array('email_sent' => true));
+    $body = (string) get_page_content($page_id, '', '', 'preview', true);
 
     return pg_email_campaign_without_token($body, (string) ($_SESSION['software']['token'] ?? ''));
 }

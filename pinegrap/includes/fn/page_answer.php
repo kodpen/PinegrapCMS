@@ -105,7 +105,8 @@ function pg_page_for_visitor($page_id, $page_type, $signing_up = false)
  * @param int  $folder_id the named page's folder
  * @param bool $sent      true while an e-mail is drawn to be sent: its sender
  *                        gives get_page_content() the dynamic property
- *                        'email_sent', never anything of the request
+ *                        'email_sent', never anything of the request. The
+ *                        body of a campaign somebody makes asks its maker
  * @return bool
  */
 function pg_region_page_shown($folder_id, $sent = false)

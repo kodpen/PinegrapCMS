@@ -185,14 +185,15 @@ function test_region_right_every_sender_says_so()
 		preg_match_all('/get_page_content(\((?:[^()]++|(?1))*\))/', $source, $calls);
 
 		foreach ($calls[1] as $call) {
-			$sends = preg_match("/('preview',\s*true|\\\$email = true)\s*[,)]/", $call) === 1;
+			// A campaign's body is drawn for whoever makes it.
+			$sends = ($path !== 'includes/fn/email_campaign_create.php') && preg_match("/('preview',\s*true|\\\$email = true)\s*[,)]/", $call) === 1;
 			$senders += $sends ? 1 : 0;
 
 			pg_assert_same($sends, strpos($call, "array('email_sent' => true") !== false, $path . ': ' . $call);
 		}
 	}
 
-	pg_assert_true($senders >= 23, 'the senders are found');
+	pg_assert_true($senders >= 22, 'the senders are found');
 	pg_assert_contains("return get_page_content(\$page_id, '', '', \$view_page_mode, \$email_mode, array() , \$toolbar, \$device_type);", _page_answer_source('get_page.php'));
 }
 
