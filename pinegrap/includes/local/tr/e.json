@@ -131,6 +131,7 @@
     "E-mail watchers when a comment is published": "Bir yorum yayınlandığında izleyicilere e-posta gönder",
     "E-mail “{var:1}” to {var:2}": "“{var:1}” e-postasını {var:2} adresine gönder",
     "E-mail, 600 px wide": "E-posta, 600 px genişlik",
+    "E-mail, SMS and WhatsApp conversations": "E-posta, SMS ve WhatsApp konuşmaları",
     "E-mail, phone or text message": "E-posta, telefon veya kısa mesaj",
     "E-mail, phone, address, tax number and tax office left empty are filled in from the contact when the account is created.": "Boş bırakılan e-posta, telefon, adres, vergi numarası ve vergi dairesi, hesap oluşturulurken kişiden doldurulur.",
     "E-mail, when no message can go to a phone": "E-posta, telefona mesaj gidemediğinde",
