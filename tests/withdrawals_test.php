@@ -116,6 +116,7 @@ function test_withdrawals_state_of_the_lines()
 	pg_assert_same(array(false, 'ended', '2026-12-01', false), $state(array($ended, $exempt)));
 	pg_assert_same(array(false, 'exempt', '', false), $state(array($exempt, $exempt)));
 	pg_assert_same(array(false, 'nothing_left', '', false), $state(array($taken, $exempt)));
+	pg_assert_same(array(false, 'nothing_left', '', false), $state(array($ended, $taken)), 'a line whose period runs was named already: the period of the order has not ended');
 	pg_assert_same(array(false, 'nothing_left', '', false), $state(array()));
 }
 

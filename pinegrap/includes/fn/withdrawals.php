@@ -409,7 +409,8 @@ function pg_withdrawal_taken(array $statements, array $returns, array $refunds =
 /**
  * The order as a whole, from its lines: open while one line has pieces that
  * can be named, until the latest of those lines' days ('' while one of them
- * has none). Pure.
+ * has none). It has ended only where no line's period runs any more: one that
+ * is taken while it runs leaves nothing to name. Pure.
  *
  * @param array $lines pg_withdrawal_order_state()'s
  * @return array open, code ('' or why not), until, estimated
@@ -420,9 +421,11 @@ function pg_withdrawal_state_of_lines(array $lines)
     $ended = '';
     $dateless = false;
     $exempt = 0;
+    $runs = false;
 
     foreach ($lines as $line) {
         $exempt += ($line['exempt'] !== '') ? 1 : 0;
+        $runs = $runs || (($line['exempt'] === '') && $line['open']);
 
         if ($line['can'] > 0) {
             $state['open'] = true;
@@ -437,7 +440,7 @@ function pg_withdrawal_state_of_lines(array $lines)
     if ($state['open']) {
         $state['code'] = '';
         $state['until'] = $dateless ? '' : $state['until'];
-    } elseif ($ended !== '') {
+    } elseif (($ended !== '') && !$runs) {
         $state['code'] = 'ended';
         $state['until'] = $ended;
     } elseif ($lines && ($exempt === count($lines))) {
@@ -616,7 +619,7 @@ function pg_withdrawal_refusal($code, array $vars = array())
             return lang('Nothing in this order carries a right of withdrawal.');
 
         case 'nothing_left':
-            return lang('Everything in this order has already been withdrawn from, returned or refunded.');
+            return lang('There is nothing left in this order to withdraw from.');
 
         case 'name':
             return lang('Please enter your name.');
