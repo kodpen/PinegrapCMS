@@ -196,7 +196,7 @@ function ws_inbox_notices_ahead($of)
 
     // The kinds whose words stand beside the line.
     $noted = array_column($of(array_merge(ws_leave_kinds(),
-        array('scheduled_notice', 'flow_finished', 'flow_shared', 'flows_stopped', 'flow_taken_over', 'wtable_shared', 'note_group_shared', 'mail_app_limit', 'task_taken', 'work_handed'))), 'id');
+        array('scheduled_notice', 'flow_finished', 'flow_shared', 'flows_stopped', 'flow_taken_over', 'wtable_shared', 'wtable_taken', 'note_group_shared', 'mail_app_limit', 'task_taken', 'work_handed'))), 'id');
     $notices = ws_rows_ahead_read('notice', "SELECT n.inbox_id, n.action_id, n.text, a.name, a.channel_id, a.message_id
         FROM ws_scheduled_notices n
         LEFT JOIN ws_scheduled_actions a ON a.id = n.action_id", 'n.inbox_id', $noted, '', 'inbox_id');

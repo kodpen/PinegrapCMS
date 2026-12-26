@@ -51,6 +51,8 @@ define('PG_SHEET_IMPORT_ACCEPT', '.xlsx,.ods,.xls');
  */
 function pg_sheet_names($path, $kind, &$error)
 {
+    pg_office_load();
+
     $error = '';
     $path = (string) $path;
     $names = array();

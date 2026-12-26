@@ -27,7 +27,14 @@ require_once __DIR__ . '/helpers/file_loads.php';
 // loaded on the way it stands on, not only in another branch.
 function functions_manifest_load_test_out()
 {
-	return array('parasut');
+	return array(
+		'parasut',
+		// Loaded together by pg_office_load() (includes/fn/office_load.php).
+		'office', 'office_pptx_design', 'office_edit', 'office_formula', 'office_shift',
+		'office_sheets', 'office_format', 'office_size', 'office_docx_format',
+		'office_docx_kind', 'office_docx_paragraphs', 'office_docx_link',
+		'office_docx_table', 'office_docx_picture', 'office_new',
+	);
 }
 
 // Where a module is there by a way a reading of the lines does not follow, or

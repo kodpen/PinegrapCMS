@@ -1,6 +1,6 @@
 ---
 name: flow-ready-setups-steps
-description: Steps RS1-RS9 of the plan flow-ready-setups: the "Ready setups" entry, three rounds of recipes, the assistant as a recipe's step, two rounds of templates, the box Find records, close-out
+description: Steps RS1-RS10 of the plan flow-ready-setups: the "Ready setups" entry, three rounds of recipes, the assistant as a recipe's step, two rounds of templates, the box Find records, close-out
 ---
 
 ## How are the steps claimed?
@@ -15,6 +15,7 @@ description: Steps RS1-RS9 of the plan flow-ready-setups: the "Ready setups" ent
 - RS6 (M) after RS5: the other four complex templates and the eight plain ones. The same tests and walks; the gallery's speed with the longer list as its last check.
 - RS7 (S) after RS2-RS6: Pinegrap AI and a connection over MCP can name a ready setup or a template when a person asks for a flow: the lists in their catalogue and the Site API's template list, each with its help line and whether the site can run it. `check_api_schema.php`.
 - RS9 (M) `free`, beside RS5 (a new box file, the box list and its tests): a general box "Find records" (kind, conditions, a limit; gives a list "For each" walks; read with the access of the flow's other reading boxes). Its template "The shop's weekly round" comes after RS6, in the same file. Owner (2026-12-26): started now, not after the release.
+- RS10 (S) `free`: the e-mail, SMS and WhatsApp boxes know the person of an ERP quote (`ws_flow_mail_person_source()` knew order, form, booking, contact): the address the quote's own mail to the customer goes to, read by that screen's function; the flow's owner must be allowed to open the quote; a marketing box only where a contact said yes; no purchase order. With it the template "A quote asks for a change" and the recipe "A quote is accepted" where they were left out (architect, 2026-12-26).
 
 - RS8 (S) after all, by the architect: the lasting lines to `workspace/`, this plan and its three files deleted.
 
