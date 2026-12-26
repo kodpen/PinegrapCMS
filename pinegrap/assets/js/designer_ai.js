@@ -842,6 +842,11 @@
     }
 
     function attach(how) {
+        // The box takes nothing while the page cannot be asked about.
+        if (state.problem !== '') {
+            return;
+        }
+
         if (!attachRoom()) {
             attachFull();
             return;
@@ -912,7 +917,7 @@
             }
         };
 
-        post('ai_attach_folder', { page_id: state.pageId }).then(function (resp) {
+        post('ai_attach_folder', { page_id: state.pageId, component_id: componentAlone() }).then(function (resp) {
             var chain = Promise.resolve();
 
             files.forEach(function (file, i) {
@@ -1287,6 +1292,14 @@
         return true;
     }
 
+    // The shared component the editor holds on its own, 0 for none: its tab
+    // has no page to ask about (pg_design_ai_alone()).
+    function componentAlone() {
+        var b = bridge();
+
+        return (b && typeof b.component === 'function') ? b.component() : 0;
+    }
+
     function load() {
         var b = bridge();
         var page = b ? b.page() : null;
@@ -1296,11 +1309,12 @@
         state.toEnd = true;
         draw();
 
-        post('ai_state', { page_id: state.pageId, proposal_id: linkedId(), agent: state.agent || storeGet(AGENT_KEY) || '' }).then(function (resp) {
+        post('ai_state', { page_id: state.pageId, component_id: componentAlone(), proposal_id: linkedId(), agent: state.agent || storeGet(AGENT_KEY) || '' }).then(function (resp) {
             state.loaded = true;
             state.loading = false;
             state.agents = resp.agents || [];
             state.problem = resp.page_ok ? '' : (resp.problem || '');
+            state.problemPage = resp.problem_page || null;
             state.usage = resp.usage || null;
             // "May use assistants" switched off for the person: the note
             // stands in place of the writing box.
@@ -1318,6 +1332,7 @@
         }).catch(function (err) {
             state.loading = false;
             state.problem = problem(err);
+            state.problemPage = null;
             draw();
         });
     }
@@ -1477,7 +1492,7 @@
         // them with console_read, without asking (the list lives here only).
         var rows = (typeof b.consoleRows === 'function') ? b.consoleRows(60) : [];
 
-        post('ai_ask', Object.assign({ page_id: state.pageId, tree_json: b.treeJSON(), console_json: JSON.stringify(rows) }, fields)).then(function (resp) {
+        post('ai_ask', Object.assign({ page_id: state.pageId, component_id: componentAlone(), tree_json: b.treeJSON(), console_json: JSON.stringify(rows) }, fields)).then(function (resp) {
             state.sending = false;
 
             // Only the box asks with the picker's choice; "Go on" keeps the
@@ -2705,6 +2720,11 @@
 
         el.send.disabled = blocked;
         el.input.disabled = (state.problem !== '');
+
+        if (el.plus) {
+            el.plus.disabled = (state.problem !== '');
+        }
+
         el.send.classList.toggle('sd-ai-sending', state.sending);
         el.send.classList.toggle('sd-ai-stop', !!stop);
         el.send.innerHTML = state.sending
@@ -2717,6 +2737,13 @@
     // A refusal: a sentence on an amber ground, with what to do next.
     function note(text, link) {
         return '<div class="sd-ai-note" role="status"><span class="bi bi-exclamation-triangle" aria-hidden="true"></span><span>' + esc(text) + (link ? ' ' + link : '') + '</span></div>';
+    }
+
+    // The page a problem sends to, in a new window: a shared component's
+    // unsaved change stays in this one.
+    function problemLink(page) {
+        return page ? '<a class="sd-ai-link" href="' + esc(page.url) + '" target="_blank" rel="noopener">' + esc(t('open_page') + ' · ' + page.name) +
+            '<span class="bi bi-box-arrow-up-right" aria-hidden="true"></span></a>' : '';
     }
 
     // The start, while nothing was asked on this page: what it can do.
@@ -2789,10 +2816,14 @@
             el.form.hidden = off;
         }
 
+        // A shared component alone is no selection, page or design to ask
+        // about: its tab has no scope either.
+        var alone = componentAlone() > 0;
+
         // Flex boxes: [hidden] alone would not hide them.
         [el.scope, el.target, el.ctx].forEach(function (part) {
             if (part && part.style) {
-                part.style.display = off ? 'none' : '';
+                part.style.display = (off || (alone && part !== el.ctx)) ? 'none' : '';
             }
         });
     }
@@ -2830,7 +2861,7 @@
             }
 
             if (state.problem) {
-                html += note(state.problem);
+                html += note(state.problem, problemLink(state.problemPage));
             }
 
             if (none) {

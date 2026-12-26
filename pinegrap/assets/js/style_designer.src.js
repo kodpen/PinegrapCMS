@@ -115940,6 +115940,8 @@ const StyleDesigner = (function () {
                 var p = _pgActivePage();
                 return p ? { key: p.key, page_id: p.page_id || 0, page_name: p.page_name || '' } : null;
             },
+            // The shared component this editor holds on its own, 0 for none.
+            component: function () { return _sdComponentOnly() ? (parseInt(_design.componentOnly.id, 10) || 0) : 0; },
             mayEdit: function () { return !!_collab.mayEdit; },
             // The page lock's first answer has come (or the feature is
             // absent), and whether another person's editor holds the page.
