@@ -630,6 +630,7 @@ function pg_assistant_talk_open($user, $request)
     // A piece waiting to be drawn keeps the talk read (assistant_talk_pieces.php).
     $pieces = $talk ? ws_talk_pieces_sync((int) $viewer['id'], (int) $talk['id'], null) : array('waiting' => false, 'rows' => array());
     $data['running'] = (count($open) > 0) || $pieces['waiting'];
+    $data['resting'] = (count($open) === 0) && $pieces['waiting'];
     $data['work'] = array_merge(ws_talk_work_running($open), $pieces['rows']);
     // The assistant waits while its person edits the line that asked it.
     $data['held'] = ws_talk_held_name($open);
@@ -1000,6 +1001,8 @@ function pg_assistant_talk_sync($user, $request)
     $data = array(
         'lines'   => $lines,
         'running' => (count($open) > 0) || $pieces['waiting'] || (count($lines) < count($read)),
+        // Nothing but its pieces keeps the talk read: a new line may be asked.
+        'resting' => (count($open) === 0) && $pieces['waiting'] && (count($lines) >= count($read)),
         'work'    => array_merge(ws_talk_work_running($open), $pieces['rows']),
         'held'    => ws_talk_held_name($open),
         'pieces'  => $pieces['offered'],

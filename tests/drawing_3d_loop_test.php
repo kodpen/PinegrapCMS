@@ -568,3 +568,24 @@ function test_drawing_3d_loop_actions()
 	$bundle = pg_js_bundles()['assets/js/pg_image_editor.min.js'];
 	pg_assert_same(array_search('assets/js/pg_image_editor_drawing3dhand.js', $bundle, true) + 1, array_search('assets/js/pg_image_editor_drawing3dloop.js', $bundle, true));
 }
+
+// A loop is kept in Files: on a canvas of the Workspace, whose save goes to
+// an address of its own, none is ordered.
+function test_drawing_3d_loop_needs_files()
+{
+	$r = drawing_3d_loop_test_node(<<<'JS'
+var out = [];
+[{ fileId: 3 }, { save: { folderId: 5 } }, { save: { mode: 'url', url: '/save' } }].forEach(function (opts) { e.opts = opts; out.push(e.drawing3dLoopKeeps()); });
+e.drawing3dLoopMake('l1');
+wait(20).then(function () { tell({ keeps: out, orders: orders.length }); });
+JS
+	);
+
+	if ($r === null) {
+		return;
+	}
+
+	drawing_3d_layer_test_ran($r);
+	pg_assert_same(array(true, true, false), $r['keeps']);
+	pg_assert_same(0, $r['orders']);
+}

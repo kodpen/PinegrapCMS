@@ -288,6 +288,11 @@ function ws_talk_canvas_check($raw)
         'photo'    => isset($raw['photo']) ? $raw['photo'] : null,
     );
 
+    // Whether the canvas lies in Files, where a 3D drawing's loop is kept.
+    if (($raw['files'] ?? null) === true) {
+        $outline['files'] = true;
+    }
+
     if ($origin !== array(0, 0)) {
         $outline['origin'] = $origin;
     }
@@ -872,7 +877,8 @@ if (!defined('WS_TALK_CANVAS_OPS_CALL')) {
  * @param array $outline ws_talk_canvas_check()'s outline
  * @return array scope, chosen (ids), layers (id => name), kinds (id => kind),
  *               locked (ids; none when the outline did not say), photo (true, false, or null when the outline did not say),
- *               size (x, y, w, h: the board among the layers' places), drawings (layer id => a 3D drawing's recipe and places)
+ *               size (x, y, w, h: the board among the layers' places), drawings (layer id => a 3D drawing's recipe and places),
+ *               files (whether it lies in Files)
  */
 function ws_talk_canvas_asked_of($outline)
 {
@@ -897,7 +903,7 @@ function ws_talk_canvas_asked_of($outline)
         'locked' => $locked,
         'photo'  => is_bool($outline['photo'] ?? null) ? $outline['photo'] : null,
     ) + (isset($outline['size']) ? array('size' => array('x' => $outline['origin'][0] ?? 0, 'y' => $outline['origin'][1] ?? 0) + $outline['size']) : array())
-        + (empty($outline['drawings']) ? array() : array('drawings' => $outline['drawings']));
+        + (empty($outline['drawings']) ? array() : array('drawings' => $outline['drawings'])) + array('files' => !empty($outline['files']));
 }
 
 /**

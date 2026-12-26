@@ -313,6 +313,23 @@ function ws_talk_work_label($tool)
         return lang('Not drawn: the panel tab could not draw it.');
     }
 
+    // The loop of a 3D drawing on a talk's design (canvas_ai_loop3d.php).
+    if ($tool === 'piece_drawn_loop') {
+        return lang('Made the loop of the 3D drawing');
+    }
+
+    if ($tool === 'piece_stopped_loop') {
+        return lang('The loop was stopped: its drawing was changed or taken away.');
+    }
+
+    if ($tool === 'piece_used_loop') {
+        return lang('No loop was made: today\'s 3D drawings are used up.');
+    }
+
+    if (in_array($tool, array('piece_failed_loop', 'piece_ended_loop'), true)) {
+        return lang('No loop was made: the 3D drawing stays a still.');
+    }
+
     if ($tool === 'change_canvas') {
         return lang('Prepared changes for the canvas');
     }

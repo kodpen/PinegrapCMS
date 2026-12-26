@@ -394,6 +394,13 @@ function ws_canvas_ai_tool_run($row, &$state, $name, $args, $asker, $app = null,
             return array('error' => $refused);
         }
 
+        $loops = array('ids' => array(), 'told' => '');
+
+        if ($placing > 0) {
+            require_once(PG_FUNCTIONS_DIR . '/includes/workspace/canvas_ai_loop3d.php');
+            $loops = ws_canvas_loop3d_order($doc);
+        }
+
         $png = ws_canvas_blank_png($doc->artboard->width, $doc->artboard->height, $doc->artboard->background);
         $text = trim(mb_substr((string) ($args['text'] ?? ''), 0, 4000));
         $sent = $task
@@ -404,6 +411,10 @@ function ws_canvas_ai_tool_run($row, &$state, $name, $args, $asker, $app = null,
             ));
 
         if (empty($sent['ok']) && ((int) $sent['message_id'] <= 0)) {
+            if ($loops['ids']) {
+                ws_canvas_loop3d_stop($loops['ids']);
+            }
+
             return array('error' => (string) $sent['error']);
         }
 
@@ -411,10 +422,18 @@ function ws_canvas_ai_tool_run($row, &$state, $name, $args, $asker, $app = null,
         $why = 'failed';
 
         if ($pixels && $message && !ws_canvas_design3d_files($doc, $pixels, (int) db_value("SELECT folder FROM files WHERE id = '" . (int) $message['file_id'] . "'"), $writer)) {
+            if ($loops['ids']) {
+                ws_canvas_loop3d_stop($loops['ids']);
+            }
+
             return array('error' => 'The canvas was posted as an empty picture (message ' . (int) $message['id'] . '): the drawing\'s picture could not be kept. Say so in your answer and do not draw it again.');
         }
 
         if (!$message || !pg_image_editor_canvas_keep((int) $message['file_id'], $doc, (int) $writer['id'], 'agent', false, 0, $why)) {
+            if ($loops['ids']) {
+                ws_canvas_loop3d_stop($loops['ids']);
+            }
+
             return array('error' => 'The canvas was posted as an empty picture. ' . pg_image_editor_canvas_layers_why_text($why));
         }
 
@@ -425,6 +444,10 @@ function ws_canvas_ai_tool_run($row, &$state, $name, $args, $asker, $app = null,
             ws_talk_design_kept($row, $message, (int) $asker['id']);
         }
 
+        if ($loops['ids']) {
+            ws_canvas_loop3d_wait($row, $message, (int) $asker['id'], $loops['ids']);
+        }
+
         $state['canvas_done'] = 1;
 
         if (empty($sent['ok'])) {
@@ -432,7 +455,7 @@ function ws_canvas_ai_tool_run($row, &$state, $name, $args, $asker, $app = null,
         }
 
         return array('ok' => true, 'message_id' => (int) $message['id'], 'version' => 1,
-            'note' => ($task ? 'The canvas is attached to this task and shown under your answer: say so.' : 'The canvas is posted under the request; the server or members\' browsers draw its picture.') . ' Do not draw it again.') + ($made['words'] ?? array());
+            'note' => ($task ? 'The canvas is attached to this task and shown under your answer: say so.' : 'The canvas is posted under the request; the server or members\' browsers draw its picture.') . (($loops['told'] !== '') ? ' ' . $loops['told'] : '') . ' Do not draw it again.') + ($made['words'] ?? array());
     }
 
     $target = ws_canvas_ai_target($channel, (int) ($args['message_id'] ?? 0));
@@ -530,6 +553,7 @@ function ws_canvas_ai_tool_run($row, &$state, $name, $args, $asker, $app = null,
     }
 
     $message = $target['message'];
+    $loops = array('ids' => array(), 'told' => '');
 
     if ($placing > 0) {
         $pixels = ws_canvas_design3d_pixels($doc);
@@ -550,6 +574,9 @@ function ws_canvas_ai_tool_run($row, &$state, $name, $args, $asker, $app = null,
         if ($refused !== '') {
             return array('error' => $refused);
         }
+
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/canvas_ai_loop3d.php');
+        $loops = ws_canvas_loop3d_order($doc, array(), $target['doc']);
     }
 
     // Kept only over the version the edit was made against: a save made
@@ -561,6 +588,7 @@ function ws_canvas_ai_tool_run($row, &$state, $name, $args, $asker, $app = null,
 
         if ($placing > 0) {
             ws_canvas_design3d_placed((int) $row['id'], -$placing);
+            ws_canvas_loop3d_stop($loops['ids']);
         }
 
         return ($newest && ((int) $newest['version_no'] !== $target['version']))
@@ -570,6 +598,10 @@ function ws_canvas_ai_tool_run($row, &$state, $name, $args, $asker, $app = null,
 
     pg_file_versions_prune((int) $message['file_id']);
     ws_canvas_draw_now($message);
+
+    if ($loops['ids']) {
+        ws_canvas_loop3d_wait($row, $message, (int) $asker['id'], $loops['ids']);
+    }
 
     if ($photos['found']) {
         ws_canvas_ai_photo_added($row, $state, count($photos['found']));
@@ -595,5 +627,5 @@ function ws_canvas_ai_tool_run($row, &$state, $name, $args, $asker, $app = null,
 
     $state['canvas_done'] = 1;
 
-    return array('ok' => true, 'message_id' => (int) $message['id'], 'version' => $target['version'] + 1) + ($edited['words'] ?? array());
+    return array('ok' => true, 'message_id' => (int) $message['id'], 'version' => $target['version'] + 1) + (($loops['told'] !== '') ? array('note' => $loops['told']) : array()) + ($edited['words'] ?? array());
 }

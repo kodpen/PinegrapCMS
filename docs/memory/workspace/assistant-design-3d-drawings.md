@@ -20,7 +20,7 @@ description: 3D drawings on the canvases of a talk and a channel: draw_canvas wi
 - `read_canvas`, `read_3d_guide` and `draw_3d` with `message_id` and the layer, `edit_canvas` with `{"op":"redraw","layer","drawing"}`: one version. Box, looks, name and alt text stay; words with `on` follow (`ws_canvas_attach_keep()`).
 - `redraw` takes only a draft made from the layer as it is now: the draft keeps `sum`, a hash of the recipe and of `change`. So nothing a person changed in the panel is lost; a change not drawn yet goes into the draft.
 - Refused: another shape, a locked or missing layer, a layer that is no drawing, a stale version.
-- Of a loop the movements stay, its clip and layer go; the views of a turning object stay while the thing has the same shape and colours.
+- Of a loop the movements stay, its clip and layer go unless `seconds` orders it again (`assistant-3d-loops.md`); the views of a turning object stay while the thing has the same shape and colours.
 
 ## What is told of a drawing?
 - `read_canvas`, `GET /workspace/messages/{id}/canvas` and the open canvas's outline: at most 12 things with their boxes, how many places for words, the sides at least 20 % free; never the recipe. Under 800 characters.
