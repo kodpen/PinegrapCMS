@@ -41,7 +41,7 @@ function workspace_tasks_read_together_run($scenario)
 
 	foreach (array(
 		'access.php'         => array('ws_person_key', 'ws_can_read_channel', 'ws_channel', 'ws_channel_rows_held', 'ws_rows_ahead_store', 'ws_row_ahead', 'ws_channels_by_ids', 'ws_channels_hold', 'ws_channel_membership', 'ws_channel_membership_rows', 'ws_can_see_task', 'ws_can_edit_task', 'ws_task_assignee_ids'),
-		'frame.php'          => array('ws_thread', 'ws_thread_parent_channel', 'ws_channel_is_thread'),
+		'frame.php'          => array('ws_thread_row_key', 'ws_thread_rows', 'ws_thread', 'ws_thread_parent_channel', 'ws_channel_is_thread'),
 		'channel_stages.php' => array('ws_channel_stages', 'ws_channel_stages_read', 'ws_channel_stages_cache'),
 		'task_fields.php'    => array('ws_task_fields', 'ws_task_fields_read', 'ws_task_fields_cache'),
 		'tasks.php'          => array('ws_task_assignees_map', 'ws_tasks_ahead', 'ws_tasks_ahead_end', 'ws_tasks_list'),
