@@ -10,6 +10,7 @@ description: What a list of tasks (boards, task cards, the calendar, the API) re
 - `ws_task_cards($viewer, $rows)`: the task cards of a page of messages and of `ws_sync`'s changed cards, with the parts, the people and the covers read for all. A single card after a write is `ws_task_card_html()`.
 - `ws_api_tasks_present($viewer, $ids)`: the API's task list and the due tasks of My day. `ws_api_tasks_known($viewer, $tasks)` reads all `ws_api_task_present()` needs beside the row; one task is a list of one.
 - `ws_calendar()`: its tasks and the coming copies, with `$drawn` false, as it draws no column and no field.
+- "Deleted tasks" (`ws_task_bin_list()`, `includes/fn/ws_task_bin.php`), `$drawn` false: who deleted each (`ws_task_bin_deleters()`, one read of the channels' system lines) and which are on an invoice (`ws_task_bin_invoiced_ids()`) for all; 200 tasks 1062 → 16 queries. `ws_task_bin_mine_sql()` reads the channels it asks about the same way.
 
 ## What must a new list of tasks do?
 - Call `ws_tasks_ahead()` after the rows are read and `ws_tasks_ahead_end($before)` before anything is written. It puts back what a caller held, so lists may stand inside one another.
@@ -30,5 +31,4 @@ description: What a list of tasks (boards, task cards, the calendar, the API) re
 - Role 3: calendar 71 → 49, 322 → 49, 2,210 → 49 (227 → 60 ms); a channel of task cards 478 → 143 at each size; the live look with 200 changed cards (50 at 50 tasks) 778 → 140, 1,775 → 141, 1,775 → 141 (239 → 71 ms).
 
 ## What still reads a task at a time?
-- "Deleted tasks" in the panel: `ws_task_bin_list()` asks of each task who may bring it back.
 - The API's files: a message in a direct conversation or a discussion that is no listed task's channel is asked for its channel by itself (`ws_task_files_messages()`).

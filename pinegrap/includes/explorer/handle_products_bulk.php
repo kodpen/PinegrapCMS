@@ -915,6 +915,12 @@ function pg_explorer_handle_products_bulk_edit($type, $request, $user)
                     timestamp = UNIX_TIMESTAMP(),
                     user = '" . e($user['id']) . "'
                 WHERE id = '" . e($product_id) . "'");
+
+            if ($bulk_tax_sql !== '') {
+                require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_on_behalf.php');
+                pg_products_on_behalf_untax(array($product_id));
+            }
+
             pg_audit_record('update', 'products', $product_id, $audit_before);
 
             // Stock locations: rows follow the tracking chosen.

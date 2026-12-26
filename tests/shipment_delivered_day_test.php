@@ -53,7 +53,9 @@ function db_item($sql)
 	throw new Exception('unexpected db_item: ' . $sql);
 }
 
-function db_value($sql) { return ''; }
+// Before the upgrade adds ship_tos.delivered_told_at.
+function pg_schema_has($table, $column = '') { return false; }
+function db_value($sql) { return (strpos($sql, 'SELECT ship_tos.order_id') === 0) ? '3' : ''; }
 function db_items($sql) { return array(); }
 function pg_shipping_default_carrier() { return ''; }
 function pg_announce($event, $payload) { $GLOBALS['announced'][] = array($event, $payload); }

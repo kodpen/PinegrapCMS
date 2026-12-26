@@ -432,7 +432,7 @@ function pg_ap_delivery_inboxes($followers)
     foreach ((array) $followers as $follower) {
         $inbox = trim((string) (!empty($follower['shared_inbox']) ? $follower['shared_inbox'] : (isset($follower['inbox']) ? $follower['inbox'] : '')));
 
-        if (preg_match('#^https://#i', $inbox) && !in_array($inbox, $out, true)) {
+        if (preg_match('#^https://#i', $inbox) && !in_array($inbox = pg_ap_address($inbox), $out, true)) {
             $out[] = $inbox;
         }
     }
@@ -1209,6 +1209,8 @@ function pg_ap_queue($activity, $inboxes, $now = null, $logged = false)
     }
 
     foreach ((array) $inboxes as $inbox) {
+        $inbox = pg_ap_address($inbox);
+
         if (!$logged) {
             $waiting = db_q("SELECT id FROM ap_outbox WHERE activity_id = ? AND inbox = ? AND state = 'queued' LIMIT 1", array($id, $inbox));
 

@@ -132,16 +132,24 @@ function ws_claude_talk_reports($row, $asker)
 
 /**
  * What Claude's brief says of the document and the work list routes for a
- * request of a talk. Pure.
+ * request of a talk; of the Studio, what its other routes make beside the
+ * page. Pure.
  *
- * @param int $request_id
+ * @param int  $request_id
+ * @param bool $studio asked in the Page Design Studio
  * @return string
  */
-function ws_claude_talk_tools_told($request_id)
+function ws_claude_talk_tools_told($request_id, $studio = false)
 {
     $base = 'POST /workspace/claude/requests/' . (int) $request_id;
 
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_feedback.php');
+
+    if ($studio) {
+        return 'What the person asks for beside the page is kept in this talk and stands on a card of its own, apart from the page change: a document (a report, a letter, a list) with ' . $base . '/document (title, text in Markdown); a drawing, a diagram, a chart, a poster or slides with ' . $base . '/canvas (action draw, read, edit), with free photos from GET /workspace/claude/requests/' . (int) $request_id . '/canvas-photos; something people use (a filter, a calculator) that is no page of the site with ' . $base . '/page (action make, read, edit). Say in one short sentence what you made and do not repeat its text. '
+            . 'What the page itself should show is proposed for the page, a picture of it drawn with ' . $base . '/picture.'
+            . ws_claude_feedback_told($request_id, ws_ai_feedback_shown());
+    }
 
     return 'A document the person asks for (a report, a letter, a list, a plan) goes under your answer as its own card with ' . $base . '/document (title, text in Markdown): say in one short sentence what you wrote and do not repeat its text. '
         . 'The steps you took for the answer go in its work list with ' . $base . '/work (steps of kind read, search, report or proposal); a report step with its key (and page_id, from and to for the page report) gives the answer a button that opens that report\'s screen. A screen you link and a record you tag get their buttons without a step.'
@@ -156,7 +164,7 @@ function ws_api_claude_document($params)
 {
     ws_ai_cards_load();
     $viewer = ws_api_claude_guard('workspace.claude.requests.document');
-    $talk = ws_api_claude_talk_request($viewer, $params['id'], lang('A document is written this way only for a request of a channel, of a task, of a note or of a talk with an assistant.'), array('talk', 'channel', 'task', 'note'));
+    $talk = ws_api_claude_talk_request($viewer, $params['id'], lang('A document is written this way only for a request of a channel, of a task, of a note, of a talk with an assistant or of the Page Design Studio.'), array('talk', 'studio', 'channel', 'task', 'note'));
     $row = $talk['row'];
     $args = array('title' => (string) ($params['title'] ?? ''), 'text' => (string) ($params['text'] ?? ''));
     $document = ws_talk_document_clean($args);
@@ -175,7 +183,7 @@ function ws_api_claude_document($params)
         api_fail(500, 'server_error', lang('The document could not be kept.'));
     }
 
-    ws_talk_work_tool($row, 'write_document', $args, $written);
+    ws_api_claude_made_listed($row, 'write_document', $args, $written);
     ws_api_log(lang('Claude wrote a document'));
 
     api_ok(array('request_id' => (int) $row['id'], 'title' => $document['title'], 'length' => mb_strlen($document['text'])));

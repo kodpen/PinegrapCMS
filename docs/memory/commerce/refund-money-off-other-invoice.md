@@ -19,8 +19,7 @@ module: refund_money_elsewhere
 - API: `confirm_money_elsewhere: true` frees it too; there is no way to say no. Over a sign-in on MCP the refund is closed before the field is read.
 
 ## An allocation in a closed period?
-- It stays as it was filed, as "Free … from this invoice" leaves it: the refund goes through, nothing is lowered, no switch is offered and the question carries the period lock's sentence. With part of it in the open period only that part is taken off.
-- The note stays with its button disabled and the same sentence; once the lock is moved it can be pressed. `pg_refund_elsewhere_open()` is the one filter, `erp_refund_elsewhere_lower()` checks again under the row locks.
+- It stays as it was filed and the money comes off it on the first open day (`erp/erp-settlement-change-day.md`); the question, the switch and the note are those of an open one.
 
 ## And when nobody could be asked?
 - Nothing is undone. The other invoice and its account carry a note, "€40.00 on invoice INV-7 went back to the customer with the refund of order #1002", with the same button. After a customer's own cancel it says the refund is still to be made.

@@ -256,6 +256,57 @@ function pg_pack_lines_with_states(array $lines, array $states)
 }
 
 /**
+ * A wave's pick list with what is not in the shop, or not paid, beside each
+ * line. A closed wave picks nothing any more: all of it reads as here.
+ *
+ * @param array $wave     pg_pick_wave()
+ * @param array $refunded as pg_pick_wave_lines()
+ * @return array pg_pick_wave_lines() through pg_pack_lines_with_states()
+ */
+function pg_pick_wave_lines_here(array $wave, &$refunded = null)
+{
+    $lines = pg_pick_wave_lines($wave['id'], $refunded);
+    $ids = ($lines && ($wave['status'] !== PG_WAVE_CLOSED))
+        ? array_column((array) db_items("SELECT ship_to_id FROM pick_wave_orders WHERE wave_id = '" . (int) $wave['id'] . "' AND removed_at = 0"), 'ship_to_id')
+        : array();
+
+    return pg_pack_lines_with_states($lines, $ids ? pg_pack_line_states($ids) : array());
+}
+
+/**
+ * A wave as it is drawn now: its lines in shelf order, judged by
+ * pg_pick_lines_asked(). An open wave whose lines with goods here are all
+ * ticked becomes All picked on the way; the rest does not hold it.
+ *
+ * @param array $wave     pg_pick_wave_fresh(); its status follows
+ * @param array $refunded as pg_pick_wave_lines()
+ * @return array the lines
+ */
+function pg_pick_wave_now(array &$wave, &$refunded = null)
+{
+    $lines = pg_pick_wave_lines_here($wave, $refunded);
+
+    if (($wave['status'] === PG_WAVE_OPEN) && (pg_pick_wave_status_now(PG_WAVE_OPEN, $lines, $wave['picked']) === PG_WAVE_PICKED)) {
+        pg_pick_wave_status_sync($wave['id']);
+        $wave = pg_pick_wave($wave['id']) ?: $wave;
+    }
+
+    return pg_pick_lines_asked($lines, $wave['picked'], $wave['status']);
+}
+
+/**
+ * What the pick list says of a line, plain text: pg_pack_state_texts(), and
+ * that goods which came in after the wave was finished are not for it. Pure.
+ *
+ * @param array $line of pg_pick_wave_now()
+ * @return array of texts
+ */
+function pg_pick_line_texts(array $line)
+{
+    return array_merge(empty($line['later']) ? array() : array('later' => lang('For the next wave')), pg_pack_state_texts($line['state']));
+}
+
+/**
  * What a line's state reads, plain text: the pre-order with its day, the
  * units on back order, the trial box. Pure.
  *
@@ -302,9 +353,21 @@ function pg_pack_state_texts(array $state)
  */
 function pg_pack_state_pills(array $state, $attribute = '')
 {
+    return pg_pack_text_pills(pg_pack_state_texts($state), $attribute);
+}
+
+/**
+ * Such texts as pills.
+ *
+ * @param array  $texts     kind => plain text
+ * @param string $attribute as pg_pack_state_pills()
+ * @return string HTML, '' for none
+ */
+function pg_pack_text_pills(array $texts, $attribute = '')
+{
     $output = '';
 
-    foreach (pg_pack_state_texts($state) as $kind => $text) {
+    foreach ($texts as $kind => $text) {
         $output .= '<span class="pg-pill ' . (($kind === 'trial') ? 'pg-tone-violet' : 'pg-tone-amber') . ' h-auto max-w-100 py-1 lh-sm text-start text-wrap text-break"' . (($kind === 'waits') ? $attribute : '') . '>' . h($text) . '</span> ';
     }
 

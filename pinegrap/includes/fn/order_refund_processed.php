@@ -65,6 +65,7 @@ function pg_order_refund_shown_refusal(array $order, $owed, $shown)
  *                        money already pays another invoice
  *                        (pg_refund_elsewhere_asks())
  * @return array ok, code ('' or not_ready, not_found, not_waiting, changed,
+ *               refund_unclear: 'attempt' is the id of the open attempt,
  *               money_elsewhere: 'elsewhere' holds pg_refund_elsewhere()),
  *               error (plain text the caller escapes)
  */
@@ -86,6 +87,13 @@ function pg_order_refund_mark_processed($order_id, $reference = '', $shown = nul
 
     if (!pg_order_refund_waits($order['refund_status'])) {
         return $not_waiting;
+    }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_refund_attempts.php');
+    $attempt = pg_refund_attempt_open($order_id);
+
+    if ($attempt !== null) {
+        return array('ok' => false, 'code' => 'refund_unclear', 'error' => pg_refund_attempt_held_text($order, $attempt), 'attempt' => (int) $attempt['id']);
     }
 
     $owed = pg_order_cancel_refund_owed($order);

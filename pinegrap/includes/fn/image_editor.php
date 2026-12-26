@@ -3126,16 +3126,19 @@ function pg_file_versions_add($file_id, $source_path, $doc_json, $source, $user_
         return null;
     }
 
-    $saved = db_q("INSERT INTO file_versions (file_id, version_no, doc_json, doc_hash, stored_name, format, width, height, size, redacted, user_id, source, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, UNIX_TIMESTAMP())", array(
-        (int) $file_id, $version_no, (string) $doc_json, ($doc_json === '') ? '' : sha1($doc_json), $name, $formats[$size[2]],
-        (int) $size[0], (int) $size[1], $bytes, $redacted ? 1 : 0, (int) $user_id, (string) $source));
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/file_version_rows.php');
 
-    if (!$saved) {
+    $version_id = pg_file_version_insert(array(
+        'file_id' => (int) $file_id, 'version_no' => $version_no, 'doc_json' => (string) $doc_json, 'doc_hash' => ($doc_json === '') ? '' : sha1($doc_json),
+        'stored_name' => $name, 'format' => $formats[$size[2]], 'width' => (int) $size[0], 'height' => (int) $size[1], 'size' => $bytes,
+        'redacted' => $redacted ? 1 : 0, 'user_id' => (int) $user_id, 'source' => (string) $source));
+
+    if (!$version_id) {
         @unlink($path);
         return null;
     }
 
-    return pg_file_versions_row($file_id, mysqli_insert_id(db::$con));
+    return pg_file_versions_row($file_id, $version_id);
 }
 
 /**

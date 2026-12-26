@@ -210,7 +210,7 @@ function pg_feedback_followup_input(array $row, array $survey, $owner_id, $chann
         'channel_id'  => max(0, (int) $channel_id),
         'assignees'   => array((int) $owner_id),
         'priority'    => 'high',
-        'due_date'    => date('Y-m-d', (int) $now + PG_FEEDBACK_FOLLOWUP_DAYS * 86400),
+        'due_date'    => date('Y-m-d', pg_calendar_days_later(PG_FEEDBACK_FOLLOWUP_DAYS, (int) $now)),
     );
 }
 

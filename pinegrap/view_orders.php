@@ -380,7 +380,7 @@ if (pg_shipment_labels_ready() && (pg_shipment_label_drivers() || pg_shipment_la
     $output_shipment_label_buttons =
         '<button type="submit" formaction="view_orders.php" name="label_request" value="bulk_create" title="' . h(lang('Create Labels')) . '" class="btn btn-sm btn-solid theme-secondary" data-confirm-content="' . h($shipment_label_confirm) . '"><i class="bi bi-upc-scan me-1" aria-hidden="true"></i><span class="pg-btn-label">' . lang('Create Labels') . '</span></button>
         <button type="submit" formaction="view_orders.php" formtarget="_blank" name="label_request" value="bulk_print" title="' . h(lang('Print Labels')) . '" class="btn btn-sm btn-solid theme-secondary"><i class="bi bi-printer me-1" aria-hidden="true"></i><span class="pg-btn-label">' . lang('Print Labels') . '</span></button>
-        <button type="submit" formaction="view_orders.php" name="label_request" value="bulk_zpl" title="' . h(lang('Download ZPL Labels')) . '" class="btn btn-sm btn-solid theme-secondary"><i class="bi bi-download me-1" aria-hidden="true"></i><span class="pg-btn-label">' . lang('Download ZPL Labels') . '</span></button>';
+        <button type="submit" formaction="view_orders.php" name="label_request" value="bulk_zpl" data-pg-file title="' . h(lang('Download ZPL Labels')) . '" class="btn btn-sm btn-solid theme-secondary"><i class="bi bi-download me-1" aria-hidden="true"></i><span class="pg-btn-label">' . lang('Download ZPL Labels') . '</span></button>';
 }
 
 // A carrier pickup for the active labels of the selected orders: a dialog
@@ -682,9 +682,6 @@ if (($_GET['submit_data'] ?? '') == 'Export Orders (multiple files)') {
         // The picklists' selected marks: only the matching one is set below.
         $payment_method_any_selected = '';
         $payment_method_none_selected = '';
-        $payment_method_credit_debit_card_selected = '';
-        $payment_method_paypal_express_checkout_selected = '';
-        $payment_method_offline_selected = '';
         $opt_in_status_any_selected = '';
         $opt_in_status_opt_in_selected = '';
         $opt_in_status_opt_out_selected = '';
@@ -708,19 +705,13 @@ if (($_GET['submit_data'] ?? '') == 'Export Orders (multiple files)') {
             $payment_method_any_selected = ' selected="selected"';
         } elseif ((isset($_SESSION['software']['ecommerce']['view_orders']['payment_method']) == true) && (($_SESSION['software']['ecommerce']['view_orders']['payment_method'] ?? '') == '')) {
             $payment_method_none_selected = ' selected="selected"';
-        } elseif (($_SESSION['software']['ecommerce']['view_orders']['payment_method'] ?? '') == 'Credit/Debit Card') {
-            $payment_method_credit_debit_card_selected = ' selected="selected"';
-        } elseif (($_SESSION['software']['ecommerce']['view_orders']['payment_method'] ?? '') == 'PayPal Express Checkout') {
-            $payment_method_paypal_express_checkout_selected = ' selected="selected"';
-        } elseif (($_SESSION['software']['ecommerce']['view_orders']['payment_method'] ?? '') == 'Offline Payment') {
-            $payment_method_offline_selected = ' selected="selected"';
         }
 
-        // Each redirect driver's method after the built-in ones.
-        $output_payment_method_driver_options = '';
+        // Every method a checkout stores (pg_payment_method_values()).
+        $output_payment_method_options = '';
 
-        foreach (array_keys(pg_payment_driver_methods()) as $payment_method_driver) {
-            $output_payment_method_driver_options .= '<option value="' . h($payment_method_driver) . '"' . ((($_SESSION['software']['ecommerce']['view_orders']['payment_method'] ?? '') === $payment_method_driver) ? ' selected="selected"' : '') . '>' . h(pg_payment_method_label($payment_method_driver)) . '</option>';
+        foreach (pg_payment_method_values() as $payment_method_value) {
+            $output_payment_method_options .= '<option value="' . h($payment_method_value) . '"' . ((($_SESSION['software']['ecommerce']['view_orders']['payment_method'] ?? '') === $payment_method_value) ? ' selected="selected"' : '') . '>' . h(pg_payment_method_label($payment_method_value)) . '</option>';
         }
 
         if (AFFILIATE_PROGRAM == true) {
@@ -866,7 +857,7 @@ if (($_GET['submit_data'] ?? '') == 'Export Orders (multiple files)') {
                         <div class="col-12"><h3 class="pg-group-label mt-7 mb-3">' . lang('Payment') . '</h3></div>
                         <div class="col-12 sm:col-6 md:col-12 my-1">
                             <label for="filter_payment_method" class="pg-field-label">' . lang('Payment Method') . '</label>
-                            <select class="pg-input" id="filter_payment_method" name="payment_method"><option value="any"' . $payment_method_any_selected . '>' . lang('Any') . '</option><option value=""' . $payment_method_none_selected . '>' . lang('None') . '</option><option value="Credit/Debit Card"' . $payment_method_credit_debit_card_selected . '>' . lang('Credit/Debit Card') . '</option><option value="PayPal Express Checkout"' . $payment_method_paypal_express_checkout_selected . '>' . lang('PayPal Express Checkout') . '</option><option value="Offline Payment"' . $payment_method_offline_selected . '>' . lang('Offline Payment') . '</option>' . $output_payment_method_driver_options . '</select>
+                            <select class="pg-input" id="filter_payment_method" name="payment_method"><option value="any"' . $payment_method_any_selected . '>' . lang('Any') . '</option><option value=""' . $payment_method_none_selected . '>' . lang('None') . '</option>' . $output_payment_method_options . '</select>
                         </div>
                         <div class="col-12 sm:col-6 md:col-12 my-1">
                             <label for="filter_card_type" class="pg-field-label">' . lang('Card Type') . '</label>

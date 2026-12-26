@@ -3,7 +3,7 @@
  * Pinegrap - Enterprise Website Platform
  *
  * Workspace - the wait at an agent's hourly brake. The hour
- * (WS_AGENT_HOURLY_MAX) counts the wakes no person asked for: an
+ * (ws_agent_hourly_max()) counts the wakes no person asked for: an
  * application's message, an agent's answer, a message through an OAuth
  * connection, a scheduled wake, what a flow or a scheduled action writes in
  * its owner's name. A person's message, answer or
@@ -134,6 +134,19 @@ function ws_agent_hour_sql($where, $now)
 function ws_agent_hour_count($value, $now = null)
 {
     return (int) db_value(ws_agent_hour_sql("agent = '" . e((string) $value) . "'", ($now === null) ? time() : (int) $now));
+}
+
+/**
+ * How often the agent was woken in the last hour and how often it may be, in
+ * words. Pure but for lang().
+ *
+ * @param int $count ws_agent_hour_count()
+ * @param int $max   ws_agent_hourly_max()
+ * @return string
+ */
+function ws_agent_hour_text($count, $max)
+{
+    return lang(array('string' => 'Woken in the last hour: {var:1} ({var:2} at most)', 'vars' => array((int) $count, (int) $max)));
 }
 
 /**
@@ -445,7 +458,7 @@ function ws_agent_waiting_turn($wait, $knock = true)
     }
 
     foreach (ws_agent_wait_groups($left, $now) as $group) {
-        if (ws_agent_brake(0, ws_agent_hour_count($value, $now)) !== '') {
+        if (ws_agent_brake(0, ws_agent_hour_count($value, $now), ws_agent_hourly_max($agent)) !== '') {
             break;
         }
 

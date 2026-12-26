@@ -1083,6 +1083,16 @@ function test_order_list_to_ship_by_line_is_the_same_rule()
 				$menu = $db->query(pg_order_to_ship_menu_sql('2026-11-22', true, $status_ready, $refunds_known))->fetch(PDO::FETCH_ASSOC);
 				pg_assert_same(count($kept), (int) $menu['n'], $case . ': the menu\'s number');
 				pg_assert_same($kept ? 1000 + min($kept) : 0, (int) $menu['oldest'], $case . ': the oldest');
+				pg_assert_same(0, (int) $menu['older'], $case . ': none older without a window');
+
+				// The orders before a window are those the list keeps with the date
+				// beside its filter; the first moment of the window is inside it.
+				foreach ($kept ? array(min($kept), $kept[(int) (count($kept) / 2)], max($kept) + 1) : array(1) as $first) {
+					$since = 1000 + $first;
+					$older = $ids('SELECT orders.id FROM orders WHERE orders.order_date < ' . $since . ' AND ' . $quick('to_ship'));
+					$menu = $db->query(pg_order_to_ship_menu_sql('2026-11-22', true, $status_ready, $refunds_known, $since))->fetch(PDO::FETCH_ASSOC);
+					pg_assert_same(array(count($kept), count($older)), array((int) $menu['n'], (int) $menu['older']), $case . ': older than ' . $since);
+				}
 
 				if ($set === 2) {
 					pg_assert_true((count($kept) > 5) && (count($kept) < 560), $case . ': the seeded orders hold both answers');

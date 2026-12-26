@@ -251,12 +251,10 @@ function pg_form_gives_paid(array $record)
     $not_given = array('offer_off' => ($form['offer'] && (pg_form_give_key_code($form) === '')) ? $form['offer_id'] : 0);
 
     if (($contact_id > 0) || ($user_id > 0)) {
-        // Marketing e-mail refused since the send stays refused, whichever
-        // contact of the address the refusal was given on.
-        $token = ($contact_id > 0) ? pg_privacy_person_token(pg_fs_contact_email($contact_id)) : '';
-        $refused = ($contact_id > 0) && pg_consent_log_ready() && ((int) db_value(
-            "SELECT COUNT(*) FROM consent_log
-            WHERE ((contact_id = '" . $contact_id . "')" . (($token !== '') ? " OR (person_token = '" . e($token) . "')" : '') . ") AND (channel = 'email') AND (status = 'refused') AND (created_at > '" . (int) ($wait['at'] ?? 0) . "')") > 0);
+        // Marketing e-mail refused since the send stays refused, on another
+        // contact of the address too when the address was proven.
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/email_answers_unproven.php');
+        $refused = ($contact_id > 0) && pg_email_refused_since($contact_id, pg_fs_contact_email($contact_id), (int) ($wait['at'] ?? 0));
 
         $contact_id = (int) pg_form_contact_part($form, array(
             'user_id'             => $user_id,

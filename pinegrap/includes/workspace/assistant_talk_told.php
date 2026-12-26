@@ -779,7 +779,8 @@ function ws_talk_told_parts($asker, $channel, $row, $claude)
     // Claude's halves of write_document and of the work rows Pinegrap AI's
     // tool calls leave (api_claude_talk.php).
     if ($claude) {
-        $parts[] = ws_claude_talk_tools_told((int) $row['id']);
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assistant_windows.php');
+        $parts[] = ws_claude_talk_tools_told((int) $row['id'], ws_assistant_window_of($row) === 'studio');
     }
 
     // "Think deeply" was on (assistant_talk_think.php): Pinegrap AI gets it

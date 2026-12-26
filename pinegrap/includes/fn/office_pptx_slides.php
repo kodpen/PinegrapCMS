@@ -166,6 +166,8 @@ function pg_office_pptx_left_line($report)
  */
 function pg_office_pptx_slide_pictures($path, $slide, $stamp = null)
 {
+    pg_office_load();
+
     $n = (is_int($slide) || (is_string($slide) && ctype_digit($slide))) ? (int) $slide : 0;
 
     if (($n < 1) || ($n > PG_OFFICE_MAX_SLIDES)) {

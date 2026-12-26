@@ -129,6 +129,8 @@ function ws_api_message_file_version($version)
  */
 function ws_message_file_replace_name($old_name, $new_name)
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/office.php');
+
     $old_name = (string) $old_name;
     $extension = strtolower((string) pathinfo(((string) $new_name !== '') ? (string) $new_name : $old_name, PATHINFO_EXTENSION));
 

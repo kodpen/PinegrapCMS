@@ -342,6 +342,27 @@ function test_payment_stripe_webhook_refund_and_dispute_of_a_classic_charge()
 	pg_assert_true(!empty($none['raw']['ignored']));
 }
 
+function test_payment_stripe_webhook_refund_that_failed_later()
+{
+	$refund = array('id' => 're_9', 'object' => 'refund', 'amount' => 1250, 'currency' => 'try', 'status' => 'failed', 'payment_intent' => 'pi_3Abc',
+		'failure_reason' => 'expired_or_canceled_card', 'metadata' => array('order_id' => '438', 'refund_key' => str_repeat('a', 40)));
+
+	$answer = payment_stripe_webhook_test_notify(payment_stripe_webhook_test_event('refund.failed', $refund));
+	pg_assert_true($answer['success']);
+	pg_assert_same(array('failed', 'pi_3Abc', 1250), array($answer['status'], $answer['transaction_id'], $answer['amount']));
+	pg_assert_same(array('key' => str_repeat('a', 40), 'reference' => 're_9', 'message' => 'expired_or_canceled_card'), $answer['raw']['refund']);
+
+	// A refund made on Stripe's own screen carries no name of the store.
+	unset($refund['metadata']);
+	pg_assert_same('', payment_stripe_webhook_test_notify(payment_stripe_webhook_test_event('refund.failed', $refund))['raw']['refund']['key']);
+
+	$unnamed = payment_stripe_webhook_test_notify(payment_stripe_webhook_test_event('refund.failed', array_diff_key($refund, array('payment_intent' => 1))));
+	pg_assert_same(true, $unnamed['raw']['ignored'], 'a refund of no payment is not used');
+
+	$body = payment_stripe_webhook_test_event('refund.failed', $refund);
+	pg_assert_false(payment_stripe_webhook_test_notify($body, 1760950000, payment_stripe_webhook_test_header($body, 1760950000, 'whsec_other'))['success'], 'only a signed message counts');
+}
+
 function test_payment_stripe_webhook_other_events_are_acknowledged()
 {
 	foreach (array('customer.created', 'payment_intent.created', 'charge.succeeded') as $type) {

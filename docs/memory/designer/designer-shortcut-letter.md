@@ -25,7 +25,7 @@ description: Page Design Studio shortcuts with Shift, Caps Lock and non-Latin ke
 
 ## Which keys work in one place only?
 - The Overview's row keys (arrows, Alt with an arrow, Ctrl+X) need a focused row, B the Prototype view with Sketch on.
-- `designer_ai.js` reads Ctrl+J and Ctrl+U in the Assistant's own box by itself: right with Caps Lock, not on a non-Latin keyboard.
+- Ctrl+J and Ctrl+U in the Assistant's own box: `ctrlLetter()` in `designer_ai.js` takes the letter from the editor (`aiBridge().keyLetter`).
 
 Test: `tests/designer_shortcut_letter_test.php` (both handlers under Node).
 

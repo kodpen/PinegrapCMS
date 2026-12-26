@@ -4462,7 +4462,7 @@ function ws_flow_js_strings()
         'fl_email_purpose'    => lang('Why'),
         'fl_email_purpose_info' => lang('Information (an answer, a reminder)'),
         'fl_email_purpose_marketing' => lang('Marketing'),
-        'fl_email_purpose_help' => lang('The order\'s customer, the form\'s sender, the booking\'s guest or the e-mail\'s sender. Marketing goes only to a person who agreed to marketing e-mail, with an unsubscribe link; otherwise the box sends nothing and the run says why.'),
+        'fl_email_purpose_help' => lang('The order\'s customer, the form\'s sender, the booking\'s guest, the sales quote\'s customer or the e-mail\'s sender. Marketing goes only to a person who agreed to marketing e-mail, with an unsubscribe link; otherwise the box sends nothing and the run says why.'),
         'fl_email_person_info' => lang('To the record\'s person'),
         'fl_email_person_marketing' => lang('Marketing to the record\'s person'),
         'fl_email_subject'    => lang('Subject'),
@@ -4705,6 +4705,7 @@ function ws_flow_js_strings()
         'fl_tpl_cells_none'   => lang('Leave empty'),
         'fl_tpl_cells_help'   => lang('A column left empty can be filled in later on the canvas.'),
         'fl_tpl_set_roles'    => lang('Which column is which'),
+        'fl_tpl_set_place'    => lang('Where the post goes'),
         'fl_tpl_roles_first'  => lang('Choose the table first.'),
         'fl_tpl_roles_column' => lang('Choose a column'),
         'fl_tpl_roles_choice' => lang('Choose a status'),
@@ -5410,7 +5411,8 @@ function ws_flow_js_config($viewer, $mode)
 
     if ($staff_build && is_array($scheduled ?? null) && function_exists('ws_flow_templates_for')) {
         $templates = ws_flow_templates_for($viewer, $scheduled, array('reads' => $steps['reads'], 'tables' => $steps['tables'],
-            'posts_why' => (string) ($steps['posts_why']['text'] ?? '')));
+            'posts' => $steps['posts'], 'posts_why' => (string) ($steps['posts_why']['text'] ?? ''), 'groups' => $steps['groups'], 'no_order' => $steps['no_order'],
+            'sms' => $steps['sms'], 'assist' => $steps['assist']));
     }
 
     // What the quick setup offers the person (flow_quick.php), a role-3

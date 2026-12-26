@@ -18,6 +18,8 @@
 
 function get_calendar_event_view_screen_content($properties)
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/event_ticket_kinds.php');
+
     global $user;
 
     // A calendar event view page draws nothing while Calendars is switched
@@ -168,17 +170,18 @@ function get_calendar_event_view_screen_content($properties)
             && !pg_shop_off()
             && (strtotime($calendar_event['end_date_and_time']) >= time())
         ) {
+            // A date whose sale closed before its start is closed, never full.
+            if (!empty($calendar_event['sale_closed'])) {
+                $output_no_remaining_spots_message = '<p>' . h(pg_event_sale_closed_text()) . '</p>';
+
             // if reservations are not limited
-            // or the number of remaining spots is greater than 0
+            // or enough spots are left for one ticket
             // and inventory is disabled for product
             // or the inventory quantity is greater than 0
             // or the product is allowed to be backordered
             // then output reserve form
-            if (
-                (
-                    ($calendar_event['limit_reservations'] == 0)
-                    || ($calendar_event['number_of_remaining_spots'] > 0)
-                )
+            } elseif (
+                !pg_event_date_full($calendar_event)
                 &&
                 (
                     ($calendar_event['inventory'] == 0)
@@ -199,11 +202,8 @@ function get_calendar_event_view_screen_content($properties)
             
             // else reservation is not available, so output message(s)
             } else {
-                // if reservations are limited and the number of remaining spots is 0, then output no remaining spots message
-                if (
-                    ($calendar_event['limit_reservations'] == 1)
-                    && ($calendar_event['number_of_remaining_spots'] == 0)
-                ) {
+                // if no spot is left for a ticket, then output no remaining spots message
+                if (pg_event_date_full($calendar_event)) {
                     $output_no_remaining_spots_message = $calendar_event['no_remaining_spots_message']
                         . pg_stock_notify_event_line($calendar_event, (int) $recurrence_number, (int) $current_page_id, get_request_uri());
                 }

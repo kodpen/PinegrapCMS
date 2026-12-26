@@ -19,6 +19,7 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/clock_turn.php');
 require_once(__DIR__ . '/helpers/source_reader.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/erp/accounts.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/erp/order_bridge.php');
@@ -108,8 +109,10 @@ function test_parasut_order_shipment_body()
 	pg_assert_same('7001', $body['data']['relationships']['contact']['data']['id']);
 	pg_assert_same(1, count($body['data']['relationships']['stock_movements']['data']));
 
-	$today = parasut_order_shipment_body(array('order_number' => '1', 'order_date' => 0), '7001', array());
-	pg_assert_same(date('Y-m-d'), $today['data']['attributes']['issue_date'], 'no order date: today');
+	list($day, $today) = pg_test_in_one(PG_TEST_ONE_DAY, function () {
+		return array(date('Y-m-d'), parasut_order_shipment_body(array('order_number' => '1', 'order_date' => 0), '7001', array()));
+	});
+	pg_assert_same($day, $today['data']['attributes']['issue_date'], 'no order date: today');
 }
 
 // Only the order's outgoing document of that day and buyer matches; a stock

@@ -1085,6 +1085,12 @@ function pg_privacy_erase_tables()
             'decision_note' => '',
             'requested_by'  => 0,
         )),
+        // What a refund was for is emptied when it is settled; one that waits
+        // loses the shop's sentence to the buyer alone
+        // (_pg_privacy_erase_apply_order_refund_attempts()).
+        'order_refund_attempts' => array('find' => array('order_id' => 'order_ids'), 'action' => 'anonymise', 'fields' => array(
+            'message' => '',
+        )),
         'order_refunds' => array('find' => array('order_id' => 'order_ids'), 'action' => 'anonymise', 'fields' => array(
             'notes' => '',
         )),
@@ -1154,6 +1160,9 @@ function pg_privacy_erase_tables()
             'source_key' => '',
         )),
         'import_files' => array('files' => 'pg_privacy_import_files_delete', 'find' => array('id' => 'import_file_ids'), 'action' => 'delete', 'fields' => array()),
+        // An import that waits or runs leaves the person's rows out
+        // (includes/fn/privacy_waiting_imports.php).
+        'waiting_imports' => array('files' => 'pg_privacy_waiting_imports', 'find' => array('email' => 'plain_emails'), 'action' => 'delete', 'fields' => array()),
         // What was noted when something was sent: the number in a key code's
         // note, not the note, and the address of a reconciliation letter
         // (includes/fn/privacy_sent_copies.php).
@@ -1184,6 +1193,26 @@ function pg_privacy_erase_tables()
         // sent yet go out without them (includes/fn/privacy_webhook_queue.php).
         'webhook_queue' => array('table' => 'api_webhook_queue', 'find' => array('id' => 'webhook_event_ids'), 'action' => 'anonymise', 'fields' => array(
             'payload' => '{name}',
+        )),
+        // What flows hold of the person (includes/fn/privacy_flows.php): the
+        // events and starts no run has taken yet go, their runs still going
+        // are cancelled. Before the assistants' jobs, whose end moves an
+        // open run on; what the runs keep goes further down.
+        'ws_events_in'                 => array('find' => array('id' => 'flow_event_ids'), 'action' => 'delete', 'fields' => array()),
+        'ws_scheduled_queue'           => array('find' => array('id' => 'flow_start_ids'), 'action' => 'delete', 'fields' => array()),
+        'ws_flow_runs_open'            => array('table' => 'ws_flow_runs', 'find' => array('id' => 'flow_open_ids'), 'action' => 'anonymise', 'fields' => array('status' => 'cancelled')),
+        // The records an assistant's job worked on and the lines of its log,
+        // then the changes proposed to the contact or the person's current
+        // account in the Workspace, a card of many records included: who,
+        // when and which fields stay (includes/fn/privacy_ws_records.php).
+        'ws_assist_items' => array('find' => array('id' => 'ws_item_ids'), 'action' => 'anonymise', 'fields' => array(
+            'title' => '{name}', 'question' => '', 'answer' => '', 'note' => '',
+        )),
+        'ws_assist_jobs' => array('find' => array('id' => 'ws_job_ids'), 'action' => 'anonymise', 'fields' => array(
+            'log' => '{name}',
+        )),
+        'ws_ai_changes' => array('find' => array('id' => 'ws_change_ids'), 'action' => 'anonymise', 'fields' => array(
+            'fields' => '', 'snapshot' => '', 'reason' => '', 'error' => '',
         )),
         // The ERP audit trail's lines of the person's current account, and
         // those with their e-mail address: the name goes, the row stays (_pg_privacy_erase_apply_erp_audit_log()).
@@ -1275,6 +1304,16 @@ function pg_privacy_erase_tables()
             'answer_name' => '',
             'answer_note' => '',
         )),
+        // A statement of withdrawal stays with its order as the order does;
+        // one made for somebody else's order is found by its account or its
+        // address.
+        'order_withdrawals' => array('find' => array('order_id' => 'order_ids', 'user_id' => 'user_ids', 'email' => 'emails'), 'action' => 'anonymise', 'fields' => array(
+            'name'       => '{name}',
+            'email'      => '{token}',
+            'note'       => '',
+            'staff_note' => '',
+            'user_id'    => 0,
+        )),
         'comments' => array('find' => array('created_user_id' => 'user_ids'), 'action' => 'anonymise', 'fields' => array(
             'name'            => '',
             'created_user_id' => 0,
@@ -1327,6 +1366,24 @@ function pg_privacy_erase_tables()
         'ws_events' => array('find' => array('contact_id' => 'contact_ids'), 'action' => 'anonymise', 'fields' => array(
             'contact_id' => 0,
         )),
+        // The person's rooms in the Workspace stay with what was said in
+        // them; the names the software wrote there and the tie to the record
+        // that goes do not (pg_privacy_ws_names_scope()). An e-mail, SMS or
+        // WhatsApp conversation stays whole, so ws_mail_conversations and
+        // ws_mail_items are no entries.
+        // The lines read the guest's name and the room, the channel's name the
+        // guest's, the room is found by the channel's tie: hence the marks.
+        'ws_own_lines' => array('table' => 'ws_messages', 'find' => array('id' => 'ws_line_ids'), 'action' => 'anonymise', 'fields' => array(
+            'body' => '{name}',
+        )),
+        'ws_guest_sessions' => array('find' => array('guest_id' => 'ws_room_guest_ids'), 'action' => 'delete', 'fields' => array()),
+        'ws_channels' => array('last' => 1, 'find' => array('id' => 'ws_channel_ids'), 'action' => 'anonymise', 'fields' => array(
+            'name'       => '{name}',
+            'contact_id' => 0,
+        )),
+        'ws_guests' => array('last' => 2, 'find' => array('id' => 'ws_guest_ids'), 'action' => 'anonymise', 'fields' => array(
+            'name' => '{name}',
+        )),
         // A person's own plan made for the customer stays its owner's; it no
         // longer names the person.
         'ws_personal_plans' => array('find' => array('contact_id' => 'contact_ids'), 'action' => 'anonymise', 'fields' => array(
@@ -1355,13 +1412,9 @@ function pg_privacy_erase_tables()
         'audit_log' => array('last' => 1, 'find' => array('id' => 'audit_ids'), 'action' => 'anonymise', 'fields' => array(
             'label' => '',
         )),
-        // What flows hold of the person (includes/fn/privacy_flows.php): the
-        // events and starts no run has taken yet go, their runs still going
-        // are cancelled, and every run about them stays without its names
-        // and values. Before the records that find them.
-        'ws_events_in'                 => array('find' => array('id' => 'flow_event_ids'), 'action' => 'delete', 'fields' => array()),
-        'ws_scheduled_queue'           => array('find' => array('id' => 'flow_start_ids'), 'action' => 'delete', 'fields' => array()),
-        'ws_flow_runs_open'            => array('table' => 'ws_flow_runs', 'find' => array('id' => 'flow_open_ids'), 'action' => 'anonymise', 'fields' => array('status' => 'cancelled')),
+        // Every run of a flow about the person stays without its names and
+        // values (includes/fn/privacy_flows.php). Before the records that
+        // find them.
         'ws_flow_runs'                 => array('last' => 1, 'find' => array('id' => 'flow_run_ids'), 'action' => 'anonymise', 'fields' => array('subject_type' => '', 'subject_id' => 0, 'context' => '')),
         // The Data table rows a flow added for the person's submissions
         // carry a copy of the answers: they go with them, out of the table
@@ -1550,6 +1603,8 @@ function pg_privacy_erase_tables()
             'billing_phone_number'     => '',
             'billing_fax_number'       => '',
             'billing_email_address'    => '{token}',
+            'tax_number'               => '',
+            'tax_office'               => '',
             'cardholder'               => '',
             'card_number'              => '',
             'expiration_month'         => '',
@@ -1567,6 +1622,8 @@ function pg_privacy_erase_tables()
             // later reads it as the two required documents accepted.
             'legal_acceptance'         => null,
             'notes'                    => null,
+            // The person's own key code, whose notes may name them.
+            'key_code'                 => '',
             'user_id'                  => 0,
             'contact_id'               => 0,
         )),
@@ -1702,6 +1759,7 @@ function pg_privacy_erase_labels()
         'ship_tos'                     => lang('Shipping addresses'),
         'order_documents'              => lang('Accepted documents'),
         'order_returns'                => lang('Returns'),
+        'order_refund_attempts'        => lang('Refunds asked of the payment service'),
         'order_refunds'                => lang('Refunds'),
         'shipment_labels'              => lang('Shipping labels'),
         'ad_conversion_events'         => lang('Ad service events'),
@@ -1715,6 +1773,7 @@ function pg_privacy_erase_labels()
         'import_reports'               => lang('Reports of imports'),
         'import_items'                 => lang('Row keys of imports'),
         'import_files'                 => lang('Uploaded files of finished imports'),
+        'waiting_imports'              => lang('Rows left out of imports that wait or run (number of imports)'),
         'key_code_notes'               => lang('Notes of key codes'),
         'erp_reconciliation_log'       => lang('Addresses reconciliation letters were sent to'),
         'order_vat_ids'                => lang('EU VAT ids of orders'),
@@ -1722,6 +1781,12 @@ function pg_privacy_erase_labels()
         'invoice_vat_notes'            => lang('VAT ids in the notes of invoices'),
         'order_line_watchers'          => lang('Watchers named on order lines'),
         'webhook_queue'                => lang('Events waiting to be sent to applications'),
+        'ws_events_in'                 => lang('Events waiting for flows'),
+        'ws_scheduled_queue'           => lang('Queued starts of flows'),
+        'ws_flow_runs_open'            => lang('Flow runs still open, cancelled'),
+        'ws_assist_items'              => lang('Records assistants worked on in the Workspace'),
+        'ws_assist_jobs'               => lang('Logs of the assistants\' jobs in the Workspace'),
+        'ws_ai_changes'                => lang('Changes proposed in the Workspace, emptied of values'),
         'erp_audit_log'                => lang('ERP audit trail'),
         'erp_bank_ledger'              => lang('Account movements described by a bank line'),
         'erp_bank_cash'                => lang('Receipts and payments described by a bank line'),
@@ -1733,6 +1798,7 @@ function pg_privacy_erase_labels()
         'erp_cheques'                  => lang('Cheques and notes'),
         'erp_document_mails'           => lang('E-mails sent with accounting documents'),
         'order_item_proofs'            => lang('Proofs of order lines'),
+        'order_withdrawals'            => lang('Withdrawal statements'),
         'comments'                     => lang('Comments and reviews'),
         'prototype_comments'           => lang('Prototype comment answers'),
         'prototype_verdicts'           => lang('Prototype approvals'),
@@ -1743,13 +1809,14 @@ function pg_privacy_erase_labels()
         'consent_log'                  => lang('Consents'),
         'ws_approval_guests'           => lang('Workspace approvals'),
         'ws_events'                    => lang('Customer visits'),
+        'ws_own_lines'                 => lang('Lines the Workspace wrote with the name'),
+        'ws_guest_sessions'            => lang('Browser sessions of Workspace guests'),
+        'ws_channels'                  => lang('Workspace channels about the person'),
+        'ws_guests'                    => lang('Workspace guests'),
         'ws_personal_plans'            => lang('Roadmaps'),
         'cart_quotes'                  => lang('Cart quotes'),
         'privacy_requests'             => lang('Privacy requests'),
         'audit_log'                    => lang('Audit trail'),
-        'ws_events_in'                 => lang('Events waiting for flows'),
-        'ws_scheduled_queue'           => lang('Queued starts of flows'),
-        'ws_flow_runs_open'            => lang('Flow runs still open, cancelled'),
         'ws_flow_runs'                 => lang('Flow runs, emptied of names and values'),
         'ws_wtable_added'              => lang('Data table rows a flow added for the submissions'),
         'ws_wtable_bin_added'          => lang('Deleted Data table rows a flow had added for the submissions'),
@@ -3863,6 +3930,18 @@ function _pg_privacy_erase_apply_subscriptions($where, array $fields, array $sco
     }
 
     _pg_privacy_erase_write('subscriptions', $where, $fields, $name);
+}
+
+/**
+ * A refund that waits for a clear answer keeps its lines, which its booking
+ * needs, and loses the sentence written to the buyer.
+ */
+function _pg_privacy_erase_apply_order_refund_attempts($where, array $fields, array $scope, $name)
+{
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_refund_attempts.php');
+
+    pg_refund_attempts_forget_message($where);
+    _pg_privacy_erase_write('order_refund_attempts', $where, $fields, $name);
 }
 
 /**

@@ -216,13 +216,17 @@ foreach ($buckets as $key => $label) {
 // ---------------------------------------------------------- top overdue accounts
 $output_top = '';
 foreach ($receivables['top'] as $account) {
+    // Under the name, as the amount's column is too narrow for a line of words.
+    $held = '';
+    foreach (array('Unallocated: {var:1}' => (int) $account['unallocated'], 'Deposit held: {var:1}' => (int) $account['held_deposit']) as $words => $amount) {
+        $held .= ($amount > 0) ? '<div class="pg-text-meta fg-secondary fw-normal text-wrap">' . h(lang(array('string' => $words, 'vars' => erp_money_out($amount)))) . '</div>' : '';
+    }
+
     $output_top .= '
                         <tr>
-                            <th scope="row" class="text-wrap text-break"><a href="edit_erp_account.php?id=' . (int) $account['id'] . '" class="pg-link-body-emphasis">' . h($account['title']) . '</a></th>
+                            <th scope="row" class="text-wrap text-break"><a href="edit_erp_account.php?id=' . (int) $account['id'] . '" class="pg-link-body-emphasis">' . h($account['title']) . '</a>' . $held . '</th>
                             <td class="text-end text-nowrap fg-secondary" data-sort="' . (int) $account['oldest_days'] . '">' . h(lang(array('string' => '{var:1} day{suffix:1}', 'vars' => (int) $account['oldest_days'], 'suffix' => ((int) $account['oldest_days'] == 1) ? '' : 's'))) . '</td>
-                            <td class="text-end text-nowrap" data-sort="' . (int) $account['total'] . '"><a href="erp_invoices.php?filter=overdue&amp;direction=sales&amp;account_id=' . (int) $account['id'] . '" class="pg-link-body-emphasis">' . h(erp_money_out((int) $account['total'])) . '</a>' . (((int) $account['unallocated'] > 0)
-                                ? '<div class="pg-text-meta fg-secondary text-wrap">' . h(lang(array('string' => 'Unallocated: {var:1}', 'vars' => erp_money_out((int) $account['unallocated'])))) . '</div>'
-                                : '') . '</td>
+                            <td class="text-end text-nowrap" data-sort="' . (int) $account['total'] . '"><a href="erp_invoices.php?filter=overdue&amp;direction=sales&amp;account_id=' . (int) $account['id'] . '" class="pg-link-body-emphasis">' . h(erp_money_out((int) $account['total'])) . '</a></td>
                         </tr>';
 }
 if ($output_top === '') {

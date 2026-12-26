@@ -1011,6 +1011,13 @@ function pg_pb_update_row($table, $data, $id_column, $id, $guard = array())
         "UPDATE `" . $table . "`
         SET " . implode(', ', $assignments) . "
         WHERE `" . $id_column . "` = '" . (int) $id . "'" . $where);
+
+    // Only a write that names a tax or the mark asks, and none of those has
+    // a guard: mysqli_affected_rows() stays the caller's to read.
+    if (($table === 'products') && !$guard && array_intersect_key($data, array('on_behalf' => 1, 'taxable' => 1, 'tax_rate' => 1, 'tax_class' => 1))) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_on_behalf.php');
+        pg_products_on_behalf_untax(array($id));
+    }
 }
 
 
@@ -1273,6 +1280,12 @@ function pg_pb_common_from_post($metric = null)
     // "Needs a proof before it is made" (includes/fn/order_proofs.php).
     if (pg_schema_has('products', 'proof_required')) {
         $common['proof_required'] = $switch('proof_required');
+    }
+
+    // "Right of withdrawal" (includes/fn/withdrawals.php).
+    if (pg_schema_has('products', 'withdrawal_exempt')) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/withdrawals.php');
+        $common['withdrawal_exempt'] = (string) pg_withdrawal_exempt_code($post('withdrawal_exempt'));
     }
 
     /* ---------------------------------------------------- checkout */
@@ -1931,6 +1944,11 @@ function pg_pb_create_product($product, $relations = array())
 
     $product = pg_product_day_added_row($product, $product['timestamp']);
     $product_id = pg_pb_insert_row('products', $product);
+
+    if (!empty($product['on_behalf'])) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_on_behalf.php');
+        pg_products_on_behalf_untax(array($product_id));
+    }
 
     // The first price of the product starts its history, right after the row
     // exists so that a failure further down cannot leave it out. A variant
@@ -2841,6 +2859,8 @@ function pg_pb_delete_product($product_id)
     pg_wishlist_forget_product($product_id);
     pg_stock_notify_forget_product($product_id);
     pg_stock_hold_forget_product($product_id);
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/event_ticket_kinds.php');
+    pg_event_ticket_kinds_forget_product($product_id);
 
     // The "!= 0" guard is inherited from edit_products.php: product_id 0 means
     // "belongs to a page", and dropping that guard deletes every page form.
@@ -4226,6 +4246,64 @@ function pg_pb_render_preorder_row($v)
                     <div class="form-text" id="preorder_date_help">' . lang('Customers see this date, and cannot choose an earlier arrival at checkout.') . '</div>
                 </div>' . $limit,
         )));
+}
+
+/**
+ * The part "Right of withdrawal" of "After the sale": the buyer has it, or
+ * the reason the product has none (includes/fn/withdrawals.php). A reason
+ * that rests on the buyer's consent says so under the box, and a changed mark
+ * says that it reaches the orders already placed, where there are any.
+ *
+ * @param string $exempt     products.withdrawal_exempt, or what was typed
+ * @param int    $product_id 0 for a new product
+ * @return string HTML, '' before the update that adds the column
+ */
+function pg_pb_render_withdrawal_part($exempt, $product_id)
+{
+    if (!pg_schema_has('products', 'withdrawal_exempt')) {
+        return '';
+    }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/withdrawals.php');
+
+    $exempt = (string) pg_withdrawal_exempt_code($exempt);
+    $ordered = pg_withdrawal_product_ordered($product_id);
+    // A form that comes back with an error shows what was typed: whether the
+    // mark changed is asked of what is stored.
+    $stored = $ordered ? (string) db_value("SELECT withdrawal_exempt FROM products WHERE id = '" . (int) $product_id . "'") : $exempt;
+    $hints = '';
+
+    foreach (pg_withdrawal_exempt_conditions() as $code => $sentence) {
+        $hints .= '<div class="mt-2" data-pg-withdrawal-reason="' . h($code) . '"' . (($code === $exempt) ? '' : ' hidden') . '>' . h($sentence) . '</div>';
+    }
+
+    if ($ordered) {
+        $hints .= '<div class="mt-2 fg-warning" data-pg-withdrawal-stored="' . h($stored) . '"' . (($stored === $exempt) ? ' hidden' : '') . '>' . h(lang('This also holds for the orders already placed with this product.')) . '</div>';
+    }
+
+    return '<details class="accordion-item"' . ($exempt ? ' open' : '') . '>
+                                        <summary class="accordion-header"><i class="bi bi-arrow-counterclockwise me-3"></i>' . lang('Right of withdrawal') . ' <svg class="accordion-icon" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path d="m2 5 6 6 6-6"/></svg></summary>
+                                            <div class="accordion-body">
+                                                <div class="row">
+                                                    <div class="col-12 my-3">
+                                                        <label class="form-label" for="withdrawal_exempt">' . lang('Right of withdrawal') . '</label>
+                                                        <select id="withdrawal_exempt" name="withdrawal_exempt" class="form-control" aria-describedby="withdrawal_exempt_help">' . pg_withdrawal_exempt_options($exempt) . '</select>
+                                                        <div class="form-text" id="withdrawal_exempt_help">' . lang('A buyer may withdraw from what was bought at a distance within the legal period, without giving a reason. Choose a reason here only where the law of the countries you sell to leaves this product out.') . '</div>
+                                                        <div id="withdrawal_exempt_hints" class="small" role="status">' . $hints . '</div>
+                                                        <script>
+                                                            document.getElementById("withdrawal_exempt").addEventListener("change", function () {
+                                                                var value = this.value;
+                                                                document.querySelectorAll("#withdrawal_exempt_hints > div").forEach(function (hint) {
+                                                                    hint.hidden = hint.hasAttribute("data-pg-withdrawal-stored")
+                                                                        ? (hint.getAttribute("data-pg-withdrawal-stored") === value)
+                                                                        : (hint.getAttribute("data-pg-withdrawal-reason") !== value);
+                                                                });
+                                                            });
+                                                        </script>
+                                                    </div>
+                                                </div>
+                                            </div>
+                                    </details>';
 }
 
 /**
@@ -7282,6 +7360,7 @@ function pg_pb_render_product_screen($values = array(), $context = array())
                                             </div>
                                     </details>
     ' : '') . '
+    ' . pg_pb_render_withdrawal_part($v('withdrawal_exempt'), ($pg_mode === 'edit') ? (int) (isset($context['product_id']) ? $context['product_id'] : $v('id', 0)) : 0) . '
                                     <details class="accordion-item">
                                         <summary class="accordion-header"><i class="bi bi-bag-check me-3"></i>' . lang('Order Complete Options') . ' <svg class="accordion-icon" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path d="m2 5 6 6 6-6"/></svg></summary>
                                             <div class="accordion-body">
@@ -9895,6 +9974,12 @@ function pg_pb_quick_update($product_id, $field, $value, $user = null, $was = nu
         }
 
         pg_audit_record('update', 'products', $product_id, $audit_before);
+
+        // A product paid on the customer's behalf stays without tax: the
+        // list shows what was stored.
+        if ($field === 'taxable') {
+            $product['taxable'] = (string) db_value("SELECT taxable FROM products WHERE id = '" . (int) $product_id . "'");
+        }
 
         if ($field === 'price') {
             pg_price_history_record($product_id, 'panel');

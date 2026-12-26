@@ -294,6 +294,59 @@ function pg_email_answers_kept_apply($user_id)
 }
 
 /**
+ * Whether a refusal recorded for an address counts for a contact of it: one on
+ * the contact itself does, one given elsewhere when its address was proven.
+ *
+ * @param array  $row        consent_log row: contact_id, user_id, source
+ * @param int    $contact_id
+ * @param string $email      the contact's address
+ * @return bool
+ */
+function pg_email_refusal_counts(array $row, $contact_id, $email)
+{
+    // At these doors anyone can type any address in. The others are a mailed
+    // link, the confirmed account, staff, IYS or the provider.
+    if (((int) $row['contact_id'] === (int) $contact_id)
+        || !in_array($row['source'], array('account_unproven', 'signup', 'checkout', 'form'), true)) {
+        return true;
+    }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/email_address_moved.php');
+
+    return pg_email_address_proven_by($row['user_id'], $email);
+}
+
+/**
+ * Whether marketing e-mail was refused after a moment, for a contact: on the
+ * contact itself, or anywhere for its address by somebody who has proven it.
+ *
+ * @param int    $contact_id
+ * @param string $email  the contact's address
+ * @param int    $since  Unix time
+ * @return bool
+ */
+function pg_email_refused_since($contact_id, $email, $since)
+{
+    if (((int) $contact_id <= 0) || !pg_consent_log_ready()) {
+        return false;
+    }
+
+    $token = pg_privacy_person_token($email);
+    $rows = db_items(
+        "SELECT DISTINCT contact_id, user_id, source FROM consent_log
+        WHERE ((contact_id = '" . (int) $contact_id . "')" . (($token !== '') ? " OR (person_token = '" . e($token) . "')" : '') . ")
+            AND (channel = 'email') AND (status = 'refused') AND (created_at > '" . (int) $since . "')");
+
+    foreach (is_array($rows) ? $rows : array() as $row) {
+        if (pg_email_refusal_counts($row, $contact_id, $email)) {
+            return true;
+        }
+    }
+
+    return false;
+}
+
+/**
  * Writes one marketing answer to contacts, with an audit line for each that
  * changes.
  *
