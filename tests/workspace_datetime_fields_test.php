@@ -8,7 +8,7 @@
  * stays the ISO store its post reads, the fields are drawn once they are in
  * the page, a value a script writes is shown, and the control's files reach
  * every workspace screen: printed before the workspace script, or, on a
- * record's screen, fetched before it by the lazy loader (ws_record_loader()).
+ * record's screen, fetched before it at the drawer's first opening (workspace_record.js).
  *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
@@ -21,10 +21,6 @@ if (!defined('PG_TEST_RUNNER')) {
 }
 
 require_once(__DIR__ . '/helpers/source_reader.php');
-
-if (!function_exists('ws_record_loader')) {
-	require_once(PG_FUNCTIONS_DIR . '/includes/workspace/screen.php');
-}
 
 function workspace_datetime_source($path)
 {
@@ -59,20 +55,18 @@ function test_workspace_date_fields_are_drawn_and_redrawn()
 
 function test_workspace_record_loader_fetches_the_date_control_first()
 {
-	$out = ws_record_loader(array('/a/workspace.js?v=1'), '<script src="/a/pg_fields.js" data-pg-remove-label="Remove"></script>');
+	$screen = workspace_datetime_source('includes/workspace/screen.php');
+	$record = workspace_datetime_source('assets/js/workspace_record.js');
 
-	pg_assert_true(strpos($out, '<template id="ws-fields-assets"><script src="/a/pg_fields.js" data-pg-remove-label="Remove"></script></template>') !== false, 'the control\'s tags wait in a template');
-	pg_assert_true(strpos($out, 'document.getElementById("ws-fields-assets")') !== false && strpos($out, '!window.pgFields') !== false, 'they are fetched only when the screen has no control');
-	pg_assert_true(strpos($out, 'node.setAttribute(attr.name, attr.value);') !== false, 'a tag keeps its data attributes (the calendar\'s settings, the labels)');
-
-	pg_assert_same(false, strpos(ws_record_loader(array('/a/workspace.js?v=1')), '<template'), 'no template without the control\'s tags');
+	pg_assert_contains("'fields'  => get_date_picker_format() . pg_fields_script_tags(),", $screen, 'a record\'s drawer is answered the control without using up pg_fields_script()');
+	pg_assert_contains('window.pgFields ? [] : tags(answer.fields), tags(answer.scripts)', $record, 'fetched before the workspace script, only when the screen has no control');
+	pg_assert_contains('node.setAttribute(attr.name, attr.value);', $record, 'a tag keeps its data attributes (the calendar\'s settings, the labels)');
 }
 
 function test_workspace_screens_print_the_date_control()
 {
 	$src = workspace_datetime_source('includes/workspace/screen.php');
 
-	pg_assert_true(strpos($src, "ws_record_loader(pg_js_bundle_urls('assets/js/workspace.min.js'), get_date_picker_format() . pg_fields_script_tags())") !== false, 'a record\'s screen hands the control to the loader without using up pg_fields_script()');
 	$fields = strpos($src, "\$fields = pg_fields_script();");
 	$bundle = strpos($src, "\$output .= pg_js_bundle_tags('assets/js/workspace.min.js')");
 	pg_assert_true($fields !== false && $bundle !== false && $fields < $bundle, 'the other workspace screens print the control before the workspace script');

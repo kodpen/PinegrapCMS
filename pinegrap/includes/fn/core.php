@@ -1863,7 +1863,9 @@ function pg_csv_export_time($timestamp, $date_format = null, $time_format = null
 // $encoding is the character set a person picked, '' for none; a byte order
 // mark wins over it, and it wins over valid UTF-8 and the guess.
 // Returns the handle, or false with $error 'open' when the file cannot be
-// opened, 'write' when its copy does not fit the temporary folder, 'set' when
+// opened, 'write' when its copy does not fit the temporary folder, 'rows' when
+// a spreadsheet kept each row in one cell and one of them cannot be taken out
+// again (includes/fn/csv_rows_in_cells.php), 'set' when
 // the picked name is not one of the list and 'letters' when the file cannot
 // be in the picked set (pg_csv_open_message() has the sentence for each).
 // $read says what was read: pg_csv_read_state().
@@ -1915,7 +1917,7 @@ function pg_csv_open($path, &$error = '', $encoding = '', &$read = null)
     fseek($handle, $start);
 
     if (($cr === false) || (($lf !== false) && ($lf <= $cr + 1))) {
-        return $handle;
+        return pg_csv_rows_apart($handle, $error, $read);
     }
 
     $copy = fopen('php://temp', 'w+');
@@ -1944,9 +1946,28 @@ function pg_csv_open($path, &$error = '', $encoding = '', &$read = null)
 
     if (!$copy) {
         $error = $read['error'] = 'write';
+        return false;
     }
 
-    return $copy;
+    return pg_csv_rows_apart($copy, $error, $read);
+}
+
+// The handle of pg_csv_open() with each row in cells of its own, for a comma
+// separated file a spreadsheet opened with every row in one cell and saved so
+// (pg_csv_rows_in_cells_handle()). Any other file keeps its handle. False with
+// $error 'rows' and the line in $read when a row cannot be taken apart.
+function pg_csv_rows_apart($handle, &$error, &$read)
+{
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/csv_rows_in_cells.php');
+
+    $handle = pg_csv_rows_in_cells_handle($handle, $line);
+
+    if (!$handle) {
+        $error = $read['error'] = ($line > 0) ? 'rows' : 'write';
+        $read['line'] = $line;
+    }
+
+    return $handle;
 }
 
 // What a CSV file was read as: encoding ('windows-1252', as
@@ -1954,7 +1975,7 @@ function pg_csv_open($path, &$error = '', $encoding = '', &$read = null)
 // person's, 'utf-8' its bytes, 'answer' the server it was fetched from, 'guess'
 // the site's language), error (as
 // pg_csv_open()'s, '' when it was read) and line, the first line of the file
-// that is not in the picked set.
+// that is not in the picked set, or whose row cannot be taken out of its cell.
 function pg_csv_read_state($encoding = '', $source = '', $error = '', $line = 0)
 {
     return array('encoding' => $encoding, 'source' => $source, 'error' => $error, 'line' => $line);
@@ -1975,8 +1996,10 @@ function pg_csv_read_text($read)
 }
 
 // The sentence for a file pg_csv_open() refused; $read, as it set it, names
-// the set and the line of a pick the file cannot be in. Not escaped.
-function pg_csv_open_message($error, $read = null)
+// the set and the line of a pick the file cannot be in. $advice is what to do
+// about a file whose rows stand in one cell each ('rows'), where the importer
+// knows better than the general sentence. Not escaped.
+function pg_csv_open_message($error, $read = null, $advice = '')
 {
     if ($error === 'set') {
         return lang('That character set is not one a file can be read in here. Choose one from the list.');
@@ -1987,6 +2010,12 @@ function pg_csv_open_message($error, $read = null)
             pg_text_encoding_label(isset($read['encoding']) ? $read['encoding'] : ''),
             isset($read['line']) ? (int) $read['line'] : 0,
         )));
+    }
+
+    if ($error === 'rows') {
+        return lang(array('string' => 'The spreadsheet that saved this file kept each row in one cell, and line {var:1} cannot be taken apart again without a change to its text, so the file cannot be imported.', 'vars' => array(
+            isset($read['line']) ? (int) $read['line'] : 0,
+        ))) . ' ' . (($advice !== '') ? $advice : lang('Export the list again as an Excel workbook (.xlsx) and make your change in that file. If there is no such export, open the CSV file in Excel with Data > From Text/CSV and choose the comma as the delimiter.'));
     }
 
     return ($error === 'open')
@@ -2829,6 +2858,11 @@ function output_error($error_message, $response_code = 0)
         if (function_exists('pg_sw_error_context')) {
             pg_sw_error_context($error_message, $response_code);
         }
+        // While the site's pages are held there is no error page to draw it
+        // in (get_error_screen()): the notice stands under the site's name.
+        if (((int) $response_code === 503) && pg_page_type_screen_kept_to_panel()) {
+            $content = pg_maintenance_card($error_message, _pg_member_site_name());
+        }
         $screen = get_error_screen($content);
         // The screen leaves the way a page does (get_page.php): the language
         // of the site, or of the language the address was asked in with the
@@ -3480,7 +3514,7 @@ function pg_date_day_month($timestamp, $year = false, $language = null)
  * punctuation. The names it writes are English; the callers put in the
  * panel language's names after.
  *
- *   'long'  'l, j F, Y'  'l, F j, Y'  German 'l, j. F Y', Spanish 'l, j \d\e F \d\e Y',
+ *   'long'  'l, j F Y'   'l, F j, Y'  German 'l, j. F Y', Spanish 'l, j \d\e F \d\e Y',
  *                                     French 'l j F Y'
  *   'short' 'D j M Y'    'D M j Y'    German 'D., j. M Y'
  *   'plain' 'j M Y'      'M j Y'      German 'j. M Y'
@@ -3510,7 +3544,9 @@ function pg_date_pattern($size, $date_format = null, $year = true, $language = n
     if ($year && ($of !== '')) {
         $year_format = ' ' . $of . ' Y';
     } elseif ($year) {
-        $year_format = (($size === 'long') && !$dot && !$bare) ? ', Y' : ' Y';
+        // The comma before the year belongs to the month-first order alone:
+        // "December 25, 2026", but "25 December 2026".
+        $year_format = (($size === 'long') && ($date_format === 'month_day')) ? ', Y' : ' Y';
     }
     if ($size === 'long') {
         return ($bare ? 'l ' : 'l, ') . $day_and_month . $year_format;
@@ -3922,7 +3958,7 @@ function get_absolute_time($properties)
     $absolute_time = strtr($absolute_time, $names);
 
     // The long date and time: the translated date, then the time, joined in
-    // the language's words ("Saturday, 31 October, 2026 at 16:12 +03"). The
+    // the language's words ("Saturday, 31 October 2026 at 16:12 +03"). The
     // time is kept out of the name table, so a zone abbreviation is never
     // read as a day name.
     if ($long_time !== null) {

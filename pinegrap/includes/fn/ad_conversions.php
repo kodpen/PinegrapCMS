@@ -1255,11 +1255,22 @@ function pg_ad_conversion_dispatch($budget)
             continue;
         }
 
-        // The claim: a row another pass took is left to it.
-        db_q("UPDATE ad_conversion_events SET next_attempt_at = ? WHERE id = ? AND status = 1 AND next_attempt_at = ?",
-            array($now + 300, (int) $row['id'], (int) $row['next_attempt_at']));
+        // The claims alone have used up the attempts: the outcome of the last
+        // one was never written. Given up without a call.
+        if ((int) $row['attempts'] >= api_webhook_max_attempts()) {
+            db_q("UPDATE ad_conversion_events SET status = 3, ids = NULL, last_error = ? WHERE id = ? AND status = 1 AND next_attempt_at = ?",
+                array(((string) $row['last_error'] !== '') ? (string) $row['last_error'] : lang('The outcome of the last attempt was not recorded.'),
+                    (int) $row['id'], (int) $row['next_attempt_at']));
+            continue;
+        }
 
-        if (mysqli_affected_rows(db::$con) < 1) {
+        // The claim: a row another pass took is left to it. The attempt is
+        // counted here, before the call, so the limit holds when the outcome
+        // cannot be written; the outcome below writes the same number.
+        $claimed = db_q("UPDATE ad_conversion_events SET next_attempt_at = ?, attempts = attempts + 1 WHERE id = ? AND status = 1 AND next_attempt_at = ? AND attempts = ?",
+            array($now + 300, (int) $row['id'], (int) $row['next_attempt_at'], (int) $row['attempts']));
+
+        if (!$claimed || (mysqli_affected_rows(db::$con) < 1)) {
             continue;
         }
 

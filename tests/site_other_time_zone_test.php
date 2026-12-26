@@ -184,7 +184,7 @@ PHP
 		return;
 	}
 
-	pg_assert_contains('Friday, 8 January, 2027 10:00 - Monday, 11 January, 2027 10:00', (string) ($answer['subject'] ?? json_encode($answer)));
+	pg_assert_contains('Friday, 8 January 2027 10:00 - Monday, 11 January 2027 10:00', (string) ($answer['subject'] ?? json_encode($answer)));
 	pg_assert_true(strpos((string) ($answer['subject'] ?? '<'), '<') === false, 'no markup in the subject');
 	pg_assert_true(strpos((string) ($answer['body'] ?? '&lt;'), '&lt;') === false, 'no markup printed in the body');
 	pg_assert_same('', $answer['shared'] ?? null, 'shared places name no date');
@@ -204,5 +204,5 @@ PHP
 		return;
 	}
 
-	pg_assert_contains('Friday, 8 January, 2027 at 10:00', (string) ($answer['date'] ?? json_encode($answer)));
+	pg_assert_contains('Friday, 8 January 2027 at 10:00', (string) ($answer['date'] ?? json_encode($answer)));
 }

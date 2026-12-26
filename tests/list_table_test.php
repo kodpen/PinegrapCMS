@@ -598,3 +598,61 @@ function test_list_row_menu_is_placed_fixed()
 		pg_assert_true(strpos($source, '<ul class="menu pg-menu-end">') === false, $file . ': no copy of the old absolutely placed menu');
 	}
 }
+
+// Counting a list through the joins that only bring its rows' names took 21
+// seconds on MySQL over 394,000 customers, a third of a second without them.
+function test_list_table_counts_without_the_joins_of_the_names()
+{
+	$source = pg_list_table_source(array('from' => 'a LEFT JOIN b ON b.id = a.b_id', 'count_from' => 'a', 'id' => 'a.id'));
+
+	pg_assert_same('a', pg_list_table_count_from($source, false), 'nothing searched: the table alone');
+	pg_assert_same('a LEFT JOIN b ON b.id = a.b_id', pg_list_table_count_from($source, true), 'a search reads the names');
+	pg_assert_same('a', pg_list_table_count_from(pg_list_table_source(array('from' => 'a', 'id' => 'a.id')), false), 'a list that names none counts what it reads');
+	pg_assert_same('a', pg_list_table_count_from(array('from' => 'a'), false), 'as does a source made by hand');
+
+	$page = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/list_table.php');
+	pg_assert_contains("pg_list_table_count_from(\$source, \$search['sql'] !== '')", $page, 'the page counts in it');
+	$rhythm = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/customer_rhythm_report.php');
+	pg_assert_contains("'count_from' => 'customer_rhythm',", $rhythm, 'the Rhythm list says its table');
+}
+
+// A list that does not name count_from sends the count it always sent. Only
+// the Rhythm list names it.
+function test_list_table_other_lists_count_as_before()
+{
+	$naming = array();
+
+	foreach (pg_test_php_files_of_lists() as $file) {
+		if (strpos((string) file_get_contents($file), "'count_from' =>") !== false) {
+			$naming[] = basename($file);
+		}
+	}
+
+	sort($naming);
+	pg_assert_same(array('customer_rhythm_report.php', 'list_table.php'), $naming, 'the driver and the one list');
+
+	$from = 'orders LEFT JOIN contacts ON contacts.id = orders.contact_id';
+	$plain = pg_list_table_source(array('from' => $from, 'id' => 'orders.id'));
+	$branches = pg_list_table_source(array('branches' => array(array('sql' => 'SELECT id FROM a', 'params' => array()), array('sql' => 'SELECT id FROM b', 'params' => array())), 'id' => 'id', 'count_from' => 'a'));
+
+	foreach (array(false, true) as $searched) {
+		pg_assert_same($from, pg_list_table_count_from($plain, $searched), 'its own FROM, searched or not');
+		pg_assert_same($branches['from'], pg_list_table_count_from($branches, $searched), 'a list of branches keeps its UNION');
+	}
+}
+
+/** The files a list source can stand in: the screens and includes/. */
+function pg_test_php_files_of_lists()
+{
+	$files = (array) glob(PG_FUNCTIONS_DIR . '/*.php');
+
+	foreach (array('fn', 'panel', 'erp', 'workspace', 'dashboard', 'settings', 'visitors') as $folder) {
+		foreach (new RecursiveIteratorIterator(new RecursiveDirectoryIterator(PG_FUNCTIONS_DIR . '/includes/' . $folder, FilesystemIterator::SKIP_DOTS)) as $file) {
+			if ($file->getExtension() === 'php') {
+				$files[] = $file->getPathname();
+			}
+		}
+	}
+
+	return $files;
+}

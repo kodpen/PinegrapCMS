@@ -12,7 +12,7 @@ description: Which Workspace API reads need tasks:read for the tasks they carry 
 - GET /workspace/refs: `tasks` (ids) empty.
 - GET /workspace/channels/{id}/customer/history: `history_tasks` false (`workspace-customer-history.md`).
 - GET /workspace/channels/{id}/board (`workspace.channels.board.get`): the route's scope is `tasks:read`, since its whole answer is the channel's tasks; a key with `workspace:read` alone gets 403. Until the bug hunt of the Workspace API's gaps and channel reads it asked for `workspace:read` and handed every card (title, assignees, dates, labels) to such a key.
-- A request's `task` block (GET /workspace/claude/requests, /workspace/agent-requests): id, number, `channel_id` and `handed_over`; the rest empty.
+- Not asked for the task of a request, in its `task` block and its brief: the application the request is addressed to is given it by the hand-over (`task-run-read-scope.md`).
 - A task's tag in any text reads "Task #12" without `tasks:read`, and the briefs' list of open tasks is left out (`workspace-app-record-names.md`).
 
 ## Why does it matter for MCP?

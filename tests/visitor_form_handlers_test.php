@@ -110,7 +110,7 @@ function test_custom_form_guest_rows_bind_numbers()
 	$part = pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/form_gives.php');
 	pg_assert_contains("user = '\" . (int) \$user_id . \"',", $part, 'contact update');
 	pg_assert_contains("user = ?,\n                        timestamp = UNIX_TIMESTAMP()\";\n            \$result = db_q(\$query, array((int) \$user_id))", $part, 'new contact');
-	pg_assert_contains("description = '',\n                        \" . pg_cf_new_contact_opt_in_sql((int) \$contact_group_id)", $part, 'new contact names its description');
+	pg_assert_contains("description = '',\n                        \" . pg_cf_new_contact_opt_in_sql(\$sign_up_group_id)", $part, 'new contact names its description');
 	pg_assert_contains("\$expiration_date = '0000-00-00';", $part, 'offer code with no end date');
 	pg_assert_contains("'\" . (defined('USER_ID') ? (int) USER_ID : 0) . \"',", $part, 'offer code user');
 }
