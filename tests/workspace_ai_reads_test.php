@@ -232,6 +232,21 @@ function test_workspace_ai_reads_orders_as_the_orders_list()
 	}
 }
 
+// What was made in the Artifact Canvas is a kind of its own over the files
+// list, newest first, its status one of the list's artifact kinds.
+function test_workspace_ai_reads_artifacts()
+{
+	$kind = ws_ai_reads_catalogue()['artifacts'];
+	$params = array_column(workspace_ai_reads_routes()['files.list']['params'], null, 'name');
+
+	pg_assert_same(array('q' => 'poster', 'artifact_kind' => 'picture', 'artifact' => 'true', 'sort' => 'newest', 'limit' => '20'), ws_ai_reads_query($kind, array('search' => 'poster', 'status' => 'picture')), 'a word and a kind');
+	pg_assert_same(array('limit' => '20'), ws_ai_reads_query(ws_ai_reads_catalogue()['files'], array()), 'the files as before');
+	pg_assert_same('bool', $params['artifact']['type'] ?? '');
+	pg_assert_same(array('picture', 'animation', 'video', 'presentation'), $params['artifact_kind']['values'] ?? array());
+	pg_assert_contains('canvas_url', $kind['about'], 'the answer gives the link that opens it');
+	pg_assert_contains('Artifact Canvas', ws_ai_reads_group()['about'], 'found by load_tools');
+}
+
 // The newest row is an order not completed: the read leaves it out as the
 // Orders list does, and the answer says so in a line, naming it.
 function test_workspace_ai_reads_orders_left_out_said()
