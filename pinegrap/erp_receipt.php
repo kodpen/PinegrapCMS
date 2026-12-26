@@ -409,7 +409,7 @@ foreach (erp_txn_settlements($ledger_id, true) as $settlement) {
 }
 
 if ($output_allocation_rows === '') {
-    $output_allocation_rows = '<tr data-pg-sort-fixed><td colspan="5" class="text-center fg-secondary py-5">' . ($is_collection ? lang('This receipt has not been allocated to any invoice.') : lang('This payment has not been allocated to any invoice.')) . '</td></tr>';
+    $output_allocation_rows = pg_table_empty_row(5, $is_collection ? lang('This receipt has not been allocated to any invoice.') : lang('This payment has not been allocated to any invoice.'));
 }
 
 // What a return left on one of the invoices, more than it asks for.
