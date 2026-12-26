@@ -26676,11 +26676,11 @@ a.ws-tr-file-face:focus-visible {
     position: fixed;
     top: auto;
     right: 0;
-    bottom: 0;
+    bottom: var(--ws-tr-kb, 0px);
     left: 0;
     width: auto;
     max-width: none;
-    max-height: 80vh;
+    max-height: min(80vh, calc(100dvh - var(--ws-tr-kb, 0px) - 48px));
     padding: 16px;
     border-radius: 16px 16px 0 0;
   }
