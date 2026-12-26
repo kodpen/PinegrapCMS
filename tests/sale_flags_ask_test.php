@@ -333,6 +333,11 @@ function test_sale_flags_ask_card()
 	$map = pg_test_function_source('ws_changes_map');
 	pg_assert_contains('ws_change_row_asks_always($row, $types)', $map);
 	pg_assert_contains("'words'        => \$asks ? ws_change_asks_words() : null", $map);
+
+	// Many records at once: the same two answers.
+	pg_assert_contains("'words'        => (\$pending && ws_change_row_asks_always(\$row, \$types)) ? ws_change_asks_words() : null", $map);
+	$many = ws_talk_change_card(array('action' => 'bulk', 'count' => 3, 'bulk' => array('total' => 3)) + $entry + array('words' => ws_change_asks_words()), '');
+	pg_assert_same(array('Allow', 'No'), array($many['yes'], $many['no']));
 }
 
 // A flow whose box holds such a change is started by a person, however deep

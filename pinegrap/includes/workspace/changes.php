@@ -4981,6 +4981,8 @@ function ws_changes_map($viewer, $ids, $by = 'message_id')
                 'hidden'       => !$sees,
                 'reason'       => $sees ? ws_plain_text($viewer, (string) $row['reason'], $refs) : '',
                 'warning'      => '',
+                // Asked every time: the card's two answers.
+                'words'        => ($pending && ws_change_row_asks_always($row, $types)) ? ws_change_asks_words() : null,
                 'picture'      => ($pending && $sees) ? ws_picture_line_bulk($spec, $viewer) : null,
                 'off_sale'     => $sees ? ws_off_sale_line_bulk($spec, $row, $viewer) : null,
                 'bulk'         => array(
