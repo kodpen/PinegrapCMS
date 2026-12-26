@@ -34,6 +34,10 @@ description: How fast the screens of one record (page, product, contact, order, 
 ## What do the pickers send?
 - Options: Edit page 12,100 (1.7 MB), Add ERP receipt 20,000 accounts (1.2 MB, 1.9 s in the browser), Edit product 5,000, Add purchase order 4,300, Edit product group 2,900, Add short link 2,000.
 
+## And the "most read" lists?
+- 30,000 posts with 120 days of daily views, 3.6 M rows in `submitted_form_view_stats`. A designed list ordered by recent views: the one query 0.6 / 0.9 s for 7 days, 0.8 / 0.8 for 180; by all-time views or comments 0.1.
+- The classic Form View Directory, most viewed of 90 days: 1.4 / 1.2 s, 167 queries, one of them over all posts. It is one subquery a post, inside one query, not a query a post.
+
 ## Which traps did the seed hold?
 - A category of its own for each blog post: the list then took 11 s, with twelve categories 1.1. The loop copies the values met so far for each record; 4,000 different values took 1.9 s.
 - Two thirds of the invoices open: Aging sent 15 MB, with one in twenty open 1.5 MB.
