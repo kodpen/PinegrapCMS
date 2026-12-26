@@ -384,6 +384,7 @@
 - channel-memory-brief-projects.md: An agent's brief tells a memory of more than 40 live records by its pinned records and its projects with their counts (MS2, #11866): headings, the reads it names, the size bound
 - channel-memory-general.md: A memory record's project (ws_channel_memory.project) and the general memory (channel_id 0) the agent channels share: who keeps it, the checks, the routes, the sweep [decision: decisions-made-schema-27.md, decisions-made-workspace-39.md]
 - channel-memory-hunt.md: Bug hunt of the Workspace channel memory (#16631): the two faults fixed (pinned lines in the brief, the Memory tab's expiry), what read clean, what was left
+- channel-memory-kinds.md: The three kinds of memory in ws_channel_memory (a channel's, a person's own, the general one): how they are told apart, who reads and writes each, which readers leave a person's out
 - channel-memory-mark.md: The decision mark on a message by a person or an agent (ws_messages.marked_by_kind): who marks, what is markable, naming the marker
 - channel-memory-note.md: The system note when a channel's or the general memory changes (#10546): text, writer, the burst rule, the write path, no agent woken [decision: here]
 - channel-memory-search.md: Memory search (search= on the two memory lists) and GET /workspace/memory/projects: word match, page, snippet, the measure that kept it without an index

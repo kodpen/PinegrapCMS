@@ -38,7 +38,7 @@ Workspace module: channels, tasks, plan board, rights, Claude in channels.
 - `assistant-talk-*`: 30 files; start at `assistant-talk-overview.md`.
 - `automation-flows-*`: 6 files.
 - `block-windows-*`: 6 files.
-- `channel-memory-*`: 7 files; start at `channel-memory.md`.
+- `channel-memory-*`: 8 files; start at `channel-memory.md`.
 - `channel-note-*`: 6 files.
 - `channel-table-*`: 7 files.
 - `data-site-*`: 20 files; start at `data-site-overview.md`.
