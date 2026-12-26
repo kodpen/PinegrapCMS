@@ -277,6 +277,16 @@ JS
 	pg_assert_same(array(array('alert', 'This record has changed.', 3)), $typed['lines'], 'one line, with its button');
 	pg_assert_same(array(0, array()), array($typed['fetched'], $typed['said']));
 
+	$back = open_screen_follows_form(<<<'JS'
+		window.pgFormKeeper.saved(live);
+		live.elements[1].value = 'Typed'; await tell([{kind: 'product', id: 12}]);
+		var bar = live.lines[0], gone = 0; bar.parentNode = {removeChild: function () { gone++; bar.isConnected = false; }};
+		live.elements[1].value = 'Mug'; await tell([{kind: 'product', id: 12}]);
+		console.log(JSON.stringify({gone: gone, values: out().values}));
+JS
+	);
+	pg_assert_same(array(1, '1.500,00'), array($back['gone'], $back['values'][0]), 'what was typed is taken back: the next change is followed and the line goes');
+
 	$meanwhile = open_screen_follows_form(<<<'JS'
 		window.pgFormKeeper.saved(live);
 		var send = window.fetch; window.fetch = function () { live.elements[1].value = 'Typed'; return send(); };

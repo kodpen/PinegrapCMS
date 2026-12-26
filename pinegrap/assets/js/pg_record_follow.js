@@ -422,6 +422,11 @@
                 });
             });
             self.given = scripts;
+            // The line of an earlier change no longer holds.
+            if (self.bar && self.bar.isConnected) {
+                self.bar.parentNode.removeChild(self.bar);
+            }
+
             window.pgFormKeeper.saved(self.form);
             // Those among its cards were drawn anew with them.
             swap.forEach(function (name) {
