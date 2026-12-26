@@ -741,8 +741,10 @@ function ws_api_flows_create($params)
             $table = function_exists('ws_wtable') ? ws_wtable($table_id) : null;
 
             return $table ? ws_wtable_access($viewer, $table) : '';
-        }, function ($values) use ($viewer) {
-            return ws_flow_template_form_refusal($viewer, $values);
+        }, function ($values, $template) use ($viewer) {
+            $refused = ws_flow_template_form_refusal($viewer, $values);
+
+            return ($refused['error'] !== '') ? $refused : ws_flow_template_roles_refusal($template, $values);
         });
 
         if (!$made['ok']) {
@@ -1176,8 +1178,9 @@ function ws_api_flow_variables_update($params)
  * A table answered must be one the person reaches as far as the template's
  * boxes need (ws_flow_template_table_refusal()), as the panel's setup
  * refuses it, and a form answered one whose submissions they read, with
- * the fields and columns answered (ws_flow_template_form_refusal()); a
- * template kept without answers keeps its own table. A
+ * the fields and columns answered (ws_flow_template_form_refusal()), and a
+ * table with the columns and choices given for the roles
+ * (ws_flow_template_roles_refusal()); a template kept without answers keeps its own table. A
  * template this site cannot run (usable false) is refused with its
  * unusable_reason. Pure apart from $reach and $form.
  *
@@ -1187,7 +1190,8 @@ function ws_api_flow_variables_update($params)
  * @param array         $data      ws_api_flow_input() of the same call
  * @param callable|null $reach     table id => the person's access to it
  *                                 (ws_wtable_access()), '' for none
- * @param callable|null $form      the answers' values => error, status, field
+ * @param callable|null $form      the answers' values, template => error,
+ *                                 status, field
  * @return array ok, error, status, field, data
  */
 function ws_api_flow_from_template($templates, $params, $data, $reach = null, $form = null)
@@ -1236,7 +1240,7 @@ function ws_api_flow_from_template($templates, $params, $data, $reach = null, $f
             }
         }
 
-        $refusal = is_callable($form) ? $form($values) : array('error' => '');
+        $refusal = is_callable($form) ? $form($values, $template) : array('error' => '');
 
         if ($refusal['error'] !== '') {
             return $refused($refusal['error'], $refusal['status'], 'answers.' . $refusal['field']);
@@ -1266,6 +1270,11 @@ function ws_api_flow_template_present($template)
         'settings' => array_values(array_map(function ($setting) {
             return (string) $setting['type'];
         }, (array) $template['settings'])),
+        // What the answer "roles" names: a column of the table, or a choice
+        // of the status column given for the role in "of".
+        'roles'    => array_map(function ($role) {
+            return array('key' => (string) $role['key'], 'label' => (string) $role['label'], 'types' => array_values((array) ($role['types'] ?? array())), 'of' => isset($role['of']) ? (string) $role['of'] : null);
+        }, ws_flow_template_roles_of($template)),
         'graph'    => ws_api_flow_graph_present($template['graph'], true),
         // A template saved on the site: its own group and who may rename it.
         'saved'          => isset($template['saved']),
@@ -1292,6 +1301,7 @@ function ws_api_flow_template_schema()
         'boxes'    => 'integer',
         'threads'  => 'integer',
         'settings' => 'string[]',
+        'roles'    => array(array('key' => 'string', 'label' => 'string', 'types' => 'string[]', 'of' => 'string?')),
         'graph'    => 'WorkspaceFlowGraph',
         'saved'          => 'boolean',
         'saved_category' => 'string?',

@@ -505,6 +505,8 @@ function ws_quick_edit_save($viewer, $type, $id, $fields, $from = array(), $chan
         // this one logs its own line below.
         $GLOBALS['ws_change_log_quiet'] = true;
         ws_change_source(array('kind' => 'person', 'name' => $person));
+        ws_change_open_load();
+        $site = ws_change_site_before($row['type'], 'update', (int) $id);
         $done = ws_change_write($viewer, $row['type'], 'update', $check['record'], $values, false);
         ws_change_source(false);
         $GLOBALS['ws_change_log_quiet'] = false;
@@ -521,6 +523,10 @@ function ws_quick_edit_save($viewer, $type, $id, $fields, $from = array(), $chan
 
         $named = ws_change_decision_named($viewer, $row['type'], $check['record'], $channel, array('action' => 'update', 'id' => (int) $id, 'values' => $values));
         $all_named = $all_named && $named;
+        // What every visitor reads of it, for who may not open the record.
+        $site = ws_change_site_after($row['type'], 'update', (int) $id, $site);
+        $shown = $named ? array() : $site;
+        $told = array_merge($told, $shown ? ws_change_site_said($types[$row['type']], $row['type'], 'update', $row['fields'], $shown) : array());
 
         foreach ($row['fields'] as $item) {
             $field = ws_change_field($types[$row['type']], (string) $item['name']);
@@ -532,7 +538,7 @@ function ws_quick_edit_save($viewer, $type, $id, $fields, $from = array(), $chan
 
                 $says = ws_change_decision_says($row['type'], (string) $item['name'], 'update', $named, $own);
 
-                if ($says !== '') {
+                if (($says !== '') && !$shown) {
                     $told[] = ($says === 'label') ? ws_change_decision_label_line($field, $item['to'], $check['record']) : end($lines);
                 }
             }
@@ -544,6 +550,7 @@ function ws_quick_edit_save($viewer, $type, $id, $fields, $from = array(), $chan
             VALUES ('0', '" . (int) $channel_id . "', '0', '" . (int) $viewer['id'] . "', '" . e($row['type']) . "', 'update', '" . (int) $id . "',
                 '" . e(json_encode($row['fields'], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES)) . "', '', 'applied',
                 '" . (int) $viewer['id'] . "', '" . $now . "', '" . $now . "')");
+        ws_change_site_keep($site ? (int) mysqli_insert_id(db::$con) : 0, $site);
     }
 
     $name = ws_change_record_name($type, $check['record']);
@@ -1065,6 +1072,11 @@ function ws_quick_create_save($viewer, $type, $fields, $channel_id = 0, $decisio
         }
     }
 
+    // What every visitor reads of it, for who may not open the record.
+    ws_change_open_load();
+    $site = ws_change_site_after($type, 'create', $id, null);
+    $told = ($named || !$site) ? $told : ws_change_site_said($types[$type], $type, 'create', array(), $site);
+
     $now = time();
 
     // Kept with the proposals that were applied, as a create with no request
@@ -1073,6 +1085,7 @@ function ws_quick_create_save($viewer, $type, $fields, $channel_id = 0, $decisio
         VALUES ('0', '" . (int) $channel_id . "', '0', '" . (int) $viewer['id'] . "', '" . e($type) . "', 'create', '" . $id . "',
             '" . e(json_encode($input['row']['fields'], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES)) . "', '', 'applied',
             '" . (int) $viewer['id'] . "', '" . $now . "', '" . $now . "')");
+    ws_change_site_keep($site ? (int) mysqli_insert_id(db::$con) : 0, $site);
 
     // A contact may have only an address or a phone number, whose fields are
     // not named as their columns are.
