@@ -32,6 +32,9 @@ description: Visitors and Content review on a site with 50,000 pages and 6.5 mil
 - Eight writers at once, page views a second, median of 8 rounds, before and after: new rows 7,205 and 7,745 on MariaDB, 5,202 and 5,070 on MySQL; an hour already counted 10,065 and 10,873, 6,426 and 6,407. No difference beyond the spread.
 - Built in 8.9 / 6.4 s beside four writers: no write failed, the longest took 47 / 20 ms.
 
+## What is still slow?
+- The reads that need the name of every row, 30 days (1.45 M rows): `GET /reports/pages` 3.1 / 4.1 s and `GET /reports/top-content` 2.9 / 3.9 s with `idx_date_content`; the old code took 13.8 / 3.3 and 9.9 / 3.7 s. No index holds the name. Reading the rows by id instead of by date gained nothing.
+
 Tests: `tests/visitor_content_reads_test.php`, `tests/content_review_traffic_test.php`.
 
 Related: docs/memory/visitors/visitors-content.md, docs/memory/ui/list-table-branches.md, docs/memory/data/list-reader-indexes.md
