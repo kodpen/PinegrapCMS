@@ -82,7 +82,7 @@ foreach (array(
 	"CREATE TABLE order_item_components (id INT, order_item_id INT, product_id INT, quantity INT, stock_taken INT)",
 	"CREATE TABLE shipping_tracking_numbers (id INTEGER PRIMARY KEY, order_id INT, ship_to_id INT, number TEXT, carrier TEXT DEFAULT '', tracking_url TEXT DEFAULT '', source TEXT, status TEXT, status_at INT DEFAULT 0, shipped_at INT, delivered_at INT, created_at INT, format_warning INT DEFAULT 0)",
 	"CREATE TABLE order_refunds (id INTEGER PRIMARY KEY, order_id INT, refund_type TEXT, amount_cents INT, notes TEXT, created_at TEXT)",
-	"CREATE TABLE order_packs (order_id INT, ship_to_id INT, status INT, short_at INT, scanned INT, scan_lines TEXT, missing TEXT, wave_id INT DEFAULT 0, packer_id INT DEFAULT 0, started_at INT DEFAULT 0, packed_at INT DEFAULT 0, units INT DEFAULT 0, refused INT DEFAULT 0)",
+	"CREATE TABLE order_packs (id INTEGER PRIMARY KEY, order_id INT, ship_to_id INT, parcel_no INT DEFAULT 1, location_id INT DEFAULT 0, status INT, short_at INT, scanned INT, scan_lines TEXT, missing TEXT, wave_id INT DEFAULT 0, packer_id INT DEFAULT 0, started_at INT DEFAULT 0, packed_at INT DEFAULT 0, units INT DEFAULT 0, refused INT DEFAULT 0)",
 	"INSERT INTO products (id, inventory, name) VALUES (4, 1, 'Jar'), (5, 0, 'Lid'), (6, 1, 'Cup'), (9, 1, 'Set')",
 	"INSERT INTO products (id, inventory, name, preorder, preorder_date) VALUES (10, 1, 'Book', 1, '" . date('Y-m-d', time() + 30 * 86400) . "')",
 ) as $sql) {
