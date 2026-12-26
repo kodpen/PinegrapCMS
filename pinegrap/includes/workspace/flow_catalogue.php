@@ -100,6 +100,9 @@ function ws_flow_setting_values()
         'row_get.match'      => ws_wtable_where_joins(),
         'rows_get.match'     => ws_wtable_where_joins(),
         'rows_get.dir'       => ws_wtable_sort_directions(),
+        'records_find.match' => ws_wtable_where_joins(),
+        // The newest record first.
+        'records_find.dir'   => array_reverse(ws_wtable_sort_directions()),
         // A derived value box's rule: join first, as ws_flow_derived_normalize() keeps an unknown one.
         'value.rule'         => array_values(array_unique(array_merge(array('join'), array_keys(ws_flow_derived_rules())))),
         'value.op'           => ws_flow_derived_operators(),
@@ -385,6 +388,7 @@ function ws_flow_choice_kinds($kinds, $config)
         'row_set'       => !empty($edit_tables),
         'no_order'      => !empty($steps['no_order']),
         'record_get'    => $count('reads') > 0,
+        'records_find'  => $count('reads') > 0,
         'list_records'  => $count('list_pages') > 0,
         'contact_group' => $count('groups') > 0,
         'ai'            => !empty($steps['ai']),

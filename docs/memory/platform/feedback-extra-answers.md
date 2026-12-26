@@ -12,7 +12,7 @@ module: feedback
 
 ## Where are they shown?
 - Surveys › Results, "Comments": under the comment; an answer with no comment is listed too. The comment stands whole (it was cut after two lines, with no way to the rest).
-- Excel, sheet Comments: a column a question (`pg_feedback_report_notes()`), so an answer sorts and filters; past `PG_FEEDBACK_SHEET_QUESTIONS` columns the rest share "Other extra answers". Sheet Results holds figures, so it gets "Extra questions answered", how many answers of the row hold one; a staff member under 5 answers has none there.
+- Excel, sheet Comments: a column a question (`pg_feedback_report_notes()`), so an answer sorts and filters; past `PG_FEEDBACK_SHEET_QUESTIONS` columns the rest share "Other extra answers". Sheet Results holds figures, so it gets "Extra questions answered", how many answers of the row hold one; a row held back has none there (`feedback-report-totals.md`).
 - The contact card's "Scores", under each score. The card shows no comment.
 - The task drawer's "Survey answer" (`answers` of `pg_feedback_followup_part_present()`), under the comment. The task's description still quotes the comment alone: it is written once, often before the extra questions are answered.
 
