@@ -195,7 +195,13 @@ function test_email_unproven_every_door_asks_the_rule()
 {
 	$auth = _email_unproven_source('includes/fn/auth.php');
 
-	pg_assert_contains("\$opt_in_written = pg_email_unproven_opt_in(!empty(\$opts['opt_in_asked']), true, \$opt_in, \$email);", $auth, 'the registration, the Site API with it');
+	pg_assert_contains("\$opt_in_written = pg_email_unproven_opt_in(!empty(\$opts['opt_in_asked']), true, \$opt_in, \$email, \$proven ? false : null);", $auth, 'the registration, the Site API with it');
+	pg_assert_contains("\$proven = !empty(\$opts['email_proven']);", $auth, 'only the link of the e-mail proves it there');
+	pg_assert_same(array('includes/fn/email_confirmation.php', 'includes/fn/membership_activation.php'), array_values(array_filter(
+		array('registration_entrance.php', 'membership_entrance.php', 'includes/api/resources/storefront_customer.php', 'includes/fn/email_confirmation.php', 'includes/fn/membership_activation.php'),
+		function ($file) {
+			return strpos(_email_unproven_source($file), "'email_proven'") !== false;
+		})), 'and only the pages behind the links say so');
 	pg_assert_contains("&& pg_email_unproven_opt_in(!empty(\$opts['opt_in_asked']), false, \$opt_in, \$email)['kept'];", $auth, 'the membership activation');
 	pg_assert_contains('pg_member_register(', _email_unproven_source('includes/api/resources/storefront_customer.php'), 'the Site API has no writer of its own');
 	pg_assert_contains('pg_email_answers_kept_apply((int) $user_id);', $auth, 'the proof');

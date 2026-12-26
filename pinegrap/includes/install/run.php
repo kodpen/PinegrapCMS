@@ -66,8 +66,10 @@ function pg_install_ui_run_row($label, $detail, $seconds, $state = 'ok')
 // a line about the administrator, the actions ($actions, the primary one
 // first), what a copy of a site has to know ($copy, pg_install_ui_copy()) and
 // the notes under them. .pg-install-done is what the design
-// template's second half hides while it runs.
-function pg_install_ui_result($title, $line, $person, $actions, $notes, $copy = '')
+// template's second half hides while it runs. With steps left undone
+// ($undone, install_undone_texts()) what they lack stands in place of the
+// green line.
+function pg_install_ui_result($title, $line, $person, $actions, $notes, $copy = '', $undone = array())
 {
     $output_notes = '';
 
@@ -76,11 +78,11 @@ function pg_install_ui_result($title, $line, $person, $actions, $notes, $copy = 
     }
 
     return '<div class="pg-install-done pg-install-result">'
-        . '<div class="pg-result" role="status">'
+        . ($undone ? pg_install_ui_undone($undone) : '<div class="pg-result" role="status">'
         . '<span class="pg-icon-tile pg-icon-tile-lg pg-tone-teal" aria-hidden="true"><i class="bi bi-check-lg"></i></span>'
         . '<div><span class="pg-result-title">' . h($title) . '</span>'
         . (((string) $line !== '') ? '<span class="pg-result-line">' . h($line) . '</span>' : '')
-        . '</div></div>'
+        . '</div></div>')
         . (((string) $person !== '') ? '<p class="pg-install-result-person"><i class="bi bi-person-check" aria-hidden="true"></i> ' . h($person) . '</p>' : '')
         . $actions
         . $copy
@@ -103,7 +105,7 @@ function pg_install_ui_copy($from, $list, $base)
 // The result of a run the server finished after the web server had cut the
 // request off for the browser: the screen read the end from the progress
 // file, without the answer's own result, so it has the way on here.
-function pg_install_ui_cut_done()
+function pg_install_ui_cut_done($undone = array())
 {
     return pg_install_ui_result(
         lang('The installation is complete'),
@@ -113,8 +115,31 @@ function pg_install_ui_cut_done()
             '<a class="pg-button pg-button-fill" href="' . h(OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/') . '" target="_top"><i class="bi bi-arrow-right" aria-hidden="true"></i>' . h(lang('Control Panel')) . '</a>',
             '<a class="pg-button pg-button-quiet" href="' . h(OUTPUT_PATH) . '" target="_blank"><i class="bi bi-eye" aria-hidden="true"></i>' . h(lang('View site')) . '</a>'
         ),
-        array()
+        array(),
+        '',
+        $undone
     );
+}
+
+// How a run ended, in the words of its heading and its last step: complete,
+// or not when steps could not do their work ($undone).
+function pg_install_end_title($complete, $undone)
+{
+    return $undone ? lang('The update is not finished') : (string) $complete;
+}
+
+// The steps of the update that could not do their work, each saying what it
+// lacks, and how the update is run again. The page's script tells by the id
+// that the run did not end complete.
+function pg_install_ui_undone($undone)
+{
+    return '<div class="alert theme-warning d-flex gap-3 align-items-start mb-0" role="alert" id="pg_install_undone">'
+        . '<i class="bi bi-exclamation-triangle-fill" aria-hidden="true"></i>'
+        . '<div class="flex-grow-1 text-break"><b>' . h(pg_install_end_title('', $undone)) . '</b>'
+        . '<div class="small mt-1">' . h(lang('The site works, but these steps could not do their work:')) . '</div>'
+        . '<ul class="small my-1 ps-6"><li>' . implode('</li><li>', array_map('h', $undone)) . '</li></ul>'
+        . '<div class="small">' . h(lang('Run the update again: in the control panel open Settings, Jobs, Repair Software and choose "Run the database upgrade steps again". The next update runs them too.')) . '</div>'
+        . '</div></div>';
 }
 
 // A run that stopped: the red notice with what stopped it ($title), the
@@ -152,6 +177,10 @@ function pg_install_ui_restore_question($report, $id)
 
     if ($report['files']) {
         $body .= '<div class="small mt-1">' . h(lang(array('string' => 'The folder of the backup lacks {var:1} files that its own database names, and going on deletes them from this site: {var:2}', 'vars' => array(count($report['files']), implode(', ', array_slice($report['files'], 0, 5)) . ((count($report['files']) > 5) ? ', ...' : ''))))) . '</div>';
+    }
+
+    if (pg_restore_may_lack_emoji($report['version'])) {
+        $body .= '<div class="small mt-1">' . h(lang('Emoji in its texts may have been lost: a backup of version 2026.4.10 or older may hold a question mark in their place.')) . '</div>';
     }
 
     $body .= '<div class="small mt-1">' . h(lang('Nothing of the site has been changed yet.')) . '</div>';

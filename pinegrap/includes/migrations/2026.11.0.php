@@ -7191,7 +7191,7 @@ function upgrade_2026_11_0_ai_connections() {
 
 	if (!function_exists('pg_ai_connection_move') || !function_exists('pg_connect_schema_ready') || !pg_connect_schema_ready()) {
 
-		install_skipped('AI connections: the assistants\' keys were not moved, because includes/fn/ai_connections.php is out of date. Upload the files of this version again and run the upgrade.');
+		install_undone(__FUNCTION__, lang('AI connections: the assistants\' keys were not moved, a file (includes/fn/ai_connections.php) or a table of the connections is missing'));
 
 		return;
 
@@ -7199,7 +7199,11 @@ function upgrade_2026_11_0_ai_connections() {
 
 	if (!pg_connect_can_seal()) {
 
-		install_skipped('AI connections: this site has no encryption key, so the assistants keep their own keys.');
+		if ((int) db_value("SELECT COUNT(*) FROM ws_agents WHERE kind = 'model' AND key_sealed IS NOT NULL AND key_sealed <> ''") > 0) {
+
+			install_undone(__FUNCTION__, lang('AI connections: the assistants keep their own keys, the site has no encryption key yet'));
+
+		}
 
 		return;
 
@@ -7235,7 +7239,11 @@ function upgrade_2026_11_0_ai_connections() {
 		if ($move['store']) {
 
 			if (!pg_ai_connection_save($provider, isset($registry[$service]) ? $registry[$service]['name'] : $provider, $move['connection'])) {
+
+				install_undone(__FUNCTION__, lang('AI connections: a key could not be saved as the connection of its provider'));
+
 				continue;
+
 			}
 
 			$moved++;
@@ -7268,7 +7276,7 @@ function upgrade_2026_11_0_ai_connections_voice() {
 
 	if (!function_exists('pg_ai_connection_voice_move') || !function_exists('pg_connect_schema_ready') || !pg_connect_schema_ready() || !function_exists('pg_config_text')) {
 
-		install_skipped('AI connections: the voice keys were not moved, because includes/fn/ai_connections.php is out of date. Upload the files of this version again and run the upgrade.');
+		install_undone(__FUNCTION__, lang('AI connections: the voice keys were not moved, a file (includes/fn/ai_connections.php) or a table of the connections is missing'));
 
 		return;
 
@@ -7294,7 +7302,7 @@ function upgrade_2026_11_0_ai_connections_voice() {
 
 	if (!pg_connect_can_seal()) {
 
-		install_skipped('AI connections: this site has no encryption key, so voice transcripts keep their own key.');
+		install_undone(__FUNCTION__, lang('AI connections: voice transcripts keep their own key, the site has no encryption key yet'));
 
 		return;
 
@@ -7308,7 +7316,11 @@ function upgrade_2026_11_0_ai_connections_voice() {
 	));
 
 	if ($move['store'] && !pg_ai_connection_save('openai', 'OpenAI', $move['connection'])) {
+
+		install_undone(__FUNCTION__, lang('AI connections: a key could not be saved as the connection of its provider'));
+
 		return;
+
 	}
 
 	foreach ($move['empty'] as $name) {
@@ -13273,7 +13285,7 @@ function upgrade_2026_11_0_consent_from_trail() {
 
 		if (!install_table_exists($table)) {
 
-			install_skipped(lang(array('string' => '{var:1} does not exist, skipped', 'vars' => $table)));
+			install_undone(__FUNCTION__, lang(array('string' => 'Consent log: the answers of the audit trail were not copied, the table {var:1} is missing', 'vars' => $table)));
 
 			return;
 
@@ -13283,12 +13295,20 @@ function upgrade_2026_11_0_consent_from_trail() {
 
 	require_once(PG_FUNCTIONS_DIR . '/includes/fn/consent_trail.php');
 
-	$place = (string) db_value("SELECT value FROM config_text WHERE name = 'consent_from_trail'");
+	$place = install_place('consent_from_trail');
 
-	// Without the site's key no address has a token.
-	if (($place === 'done') || (pg_privacy_person_token('a@example.com') === '')) {
+	if (($place === 'done') || ((int) db_value("SELECT MAX(id) FROM audit_log") === 0)) {
 
 		install_skipped(lang('Consent log: no marketing answer is left in the audit trail alone'));
+
+		return;
+
+	}
+
+	// Without the site's key no address has a token.
+	if (pg_privacy_person_token('a@example.com') === '') {
+
+		install_undone(__FUNCTION__, lang('Consent log: the answers of the audit trail were not copied, the site has no encryption key yet'));
 
 		return;
 
@@ -13318,6 +13338,8 @@ function upgrade_2026_11_0_consent_from_trail() {
 		$rows = pg_consent_trail_copy($after, $to);
 
 		if (($rows === false) || !$keep($to)) {
+
+			install_undone(__FUNCTION__, lang(array('string' => 'Consent log: the answers of the audit trail were not all copied, the database refused from line {var:1} on', 'vars' => $after + 1)));
 
 			return;
 

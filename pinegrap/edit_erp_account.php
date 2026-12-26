@@ -415,6 +415,19 @@ if (!$_POST) {
                 <h2 class="card-header bg-reset border-0 pg-title-section">
                     ' . lang('Statement') . '
                 </h2>
+                <form method="get" action="get_erp_statement_pdf.php" target="_blank" class="pg-report-tools disable_shortcut erp-paper-off px-6" id="erp_statement_pdf">
+                    <input type="hidden" name="id" value="' . $account_id . '" />
+                    <span class="pg-report-field">
+                        <label class="pg-report-label" for="statement_from">' . lang('Start') . '</label>
+                        <input type="date" data-pg-date class="form-control" id="statement_from" name="from" value="" aria-describedby="statement_period_note" />
+                    </span>
+                    <span class="pg-report-field">
+                        <label class="pg-report-label" for="statement_to">' . lang('End') . '</label>
+                        <input type="date" data-pg-date class="form-control" id="statement_to" name="to" value="" aria-describedby="statement_period_note" />
+                    </span>
+                    <button type="submit" class="pg-button pg-button-quiet"><i class="bi bi-file-earmark-pdf" aria-hidden="true"></i>' . lang('PDF') . '</button>
+                    <span class="pg-report-label text-wrap" id="statement_period_note">' . lang('Leave the dates empty for every movement.') . '</span>
+                </form>
                 <div class="card-body p-0 position-relative table-responsive">
                     <table class="table table-hover align-middle mb-0" data-pg-sort>
                         <thead>
@@ -439,6 +452,7 @@ if (!$_POST) {
         </div>
     </div>
 </main>' .
+    get_date_picker_format() . pg_fields_script() .
     output_footer();
 
     $liveform->remove_form();

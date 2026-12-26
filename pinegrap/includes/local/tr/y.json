@@ -814,6 +814,7 @@
     "Your access to what you bought ended on {var:1}.": "Satın aldığınız içeriğe erişiminiz {var:1} tarihinde sona erdi.",
     "Your account": "Hesabınız",
     "Your account already has an active membership.": "Hesabınızın zaten geçerli bir üyeliği var.",
+    "Your account at {var:1}": "{var:1} sitesindeki hesabınız",
     "Your account can read the ERP but not change anything in it.": "Hesabınız ERP'yi okuyabilir ama içinde hiçbir şeyi değiştiremez.",
     "Your account has a saved cart.": "Hesabınızda kayıtlı bir sepet var.",
     "Your account has looked up too many members for now. It may again at {var:1}.": "Hesabınız şimdilik çok fazla üye aradı. {var:1} itibarıyla yeniden arayabilir.",

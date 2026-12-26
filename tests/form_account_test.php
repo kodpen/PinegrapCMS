@@ -109,11 +109,12 @@ function test_form_account_is_asked_before_the_user_is_read()
 
 function test_form_account_kiosk_signs_nobody_in()
 {
+	pg_assert_contains('$account_by_mail = $account_one_answer || pg_form_account_in_kiosk($_SESSION);', _form_account_source('custom_form.php'), 'the form in kiosk mode');
 	pg_assert_true(pg_form_account_in_kiosk(array('software' => array('kiosk' => array('enabled' => true)))));
 	pg_assert_false(pg_form_account_in_kiosk(array('software' => array())));
 	pg_assert_false(pg_form_account_in_kiosk(null));
 
-	pg_assert_contains("if (!USER_LOGGED_IN && !pg_form_account_in_kiosk(\$_SESSION)) {\n                pg_session_sign_in(", _form_account_source('custom_form.php'), 'the form');
+	pg_assert_contains("if (!USER_LOGGED_IN && !\$account_by_mail) {\n                pg_session_sign_in(", _form_account_source('custom_form.php'), 'the form');
 	pg_assert_contains("if (!\$ghost && !\$registration['account']['kiosk']) {\n\n                pg_session_sign_in(", _form_account_source('submit_order.php'), 'the checkout');
 }
 
