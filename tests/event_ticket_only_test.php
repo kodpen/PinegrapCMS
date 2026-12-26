@@ -195,7 +195,7 @@ $db->exec("INSERT INTO offer_actions VALUES ('add product', 1), ('add product', 
 $button = '<label for="q">Quantity</label><input id="q" name="quantity" value="1"><p><button class="btn a" data-pg-x="add">Add</button><button class="b">Other</button></p>';
 echo json_encode(array('removed' => $removed, 'notices' => $told->notices, 'refusal' => $refusal, 'html' => pg_event_ticket_only_html($refusal), 'other' => pg_event_ticket_only_html('A <b>'),
 	'none' => pg_event_ticket_only_refusal(2) . pg_event_ticket_only_refusal(3) . pg_event_ticket_only_reason(2), 'reason' => pg_event_ticket_only_reason(1),
-	'no_page' => pg_event_ticket_only_html(pg_event_ticket_only_refusal(4)), 'rows' => $rows, 'gift' => pg_event_ticket_only_gift_sql('gifts'),
+	'no_page' => pg_event_ticket_only_html(pg_event_ticket_only_refusal(4)), 'rows' => $rows, 'words' => pg_event_ticket_only_rows(array(array('id' => 1)), false)[0]['out_of_stock_message'], 'gift' => pg_event_ticket_only_gift_sql('gifts'),
 	'button' => pg_event_ticket_only_buttons($button, pg_event_ticket_only(array(1))[1], 'data-pg-x="add"')));
 PHP
 	);
@@ -215,6 +215,7 @@ PHP
 	pg_assert_false(strpos($found['no_page'], '<a '), 'no page shows the event: no link');
 	pg_assert_same(array(1, 0, '<p>' . $link . '</p>'), array($found['rows'][0]['inventory'], $found['rows'][0]['backorder'], $found['rows'][0]['out_of_stock_message']), 'no box, the link in its place');
 	pg_assert_same(array(0, 1, ''), array($found['rows'][1]['inventory'], $found['rows'][1]['backorder'], $found['rows'][1]['out_of_stock_message']), 'the other row as it was');
+	pg_assert_same('<p>Choose its date on the event&#039;s page.</p>', $found['words'], 'words alone in a drop-down');
 	pg_assert_same(' AND (gifts.id NOT IN (1))', $found['gift']);
 	pg_assert_same('<p><a href="/event?id=1&amp;recurrence_number=0" class="btn a">Choose a date</a><button class="b">Other</button></p>', $found['button']);
 }

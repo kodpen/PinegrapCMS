@@ -292,16 +292,17 @@ function pg_event_ticket_only_html($text)
  *
  * @param array $rows products rows with id, inventory, inventory_quantity,
  *                    backorder and out_of_stock_message
+ * @param bool  $linked false for a drop-down, whose options hold words alone
  * @return array
  */
-function pg_event_ticket_only_rows(array $rows)
+function pg_event_ticket_only_rows(array $rows, $linked = true)
 {
     $only = pg_event_ticket_only(array_column($rows, 'id'));
 
     foreach ($only ? $rows : array() as $key => $row) {
         if (isset($only[(int) $row['id']])) {
             $event = $only[(int) $row['id']];
-            $link = pg_event_ticket_only_link($event);
+            $link = $linked ? pg_event_ticket_only_link($event) : '';
             $rows[$key] = array(
                 'inventory'            => 1,
                 'inventory_quantity'   => 0,
