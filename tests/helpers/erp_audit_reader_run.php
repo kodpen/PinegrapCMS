@@ -85,7 +85,7 @@ function pg_error_throws($set = null) { return false; }
 function pg_error_record_throwable($error) { fwrite(STDERR, $error->getMessage() . ' ' . $error->getFile() . ':' . $error->getLine()); }
 function pg_ini_bytes($value) { return 1 << 30; }
 function pg_csv_formula_guard($value) { return (string) $value; }
-function pg_csv_escape_char() { return ''; }
+function pg_csv_escape_char() { return (PHP_VERSION_ID >= 70400) ? '' : '\\'; }
 
 foreach (array('lang_files', 'lang', 'ini_set', 'list_excel', 'xlsx_write') as $module) {
 	require_once(PG_FUNCTIONS_DIR . '/includes/fn/' . $module . '.php');
