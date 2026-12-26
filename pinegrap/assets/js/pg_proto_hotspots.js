@@ -2165,9 +2165,11 @@
     // What a key does on a link's mark ({ key, shiftKey, ctrlKey, metaKey,
     // altKey }): 'pick' for Enter or Space, 'menu' for L, the menu key or
     // Shift+F10 (the target menu, the keyboard's way to draw), '' else.
-    function markKey(event) {
+    // `letter` is the key's letter as the editor reads it (_sdKeyLetter(),
+    // which knows keyboards of another script); without it the key itself.
+    function markKey(event, letter) {
         var e = isObject(event) ? event : {};
-        var name = str(e.key).toLowerCase();
+        var name = letter || str(e.key).toLowerCase();
 
         if (e.key === 'Enter' || e.key === ' ') {
             return 'pick';
@@ -2874,12 +2876,12 @@
     // held down, not part of an IME composition, not taken by an earlier
     // listener, and not where it is typed (a field, a text written in) or
     // kept (BACK_SKIP).
-    function backKey(event) {
+    function backKey(event, letter) {
         if (!isObject(event) || event.ctrlKey || event.metaKey || event.altKey || event.repeat || event.isComposing || event.defaultPrevented) {
             return false;
         }
 
-        if (str(event.key).toLowerCase() !== BACK_KEY) {
+        if ((letter || str(event.key).toLowerCase()) !== BACK_KEY) {
             return false;
         }
 

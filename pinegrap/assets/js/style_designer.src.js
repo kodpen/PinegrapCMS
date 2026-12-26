@@ -7112,6 +7112,101 @@ const StyleDesigner = (function () {
     }
 
     /**
+     * Which letter a key stands for, in lower case; '' for a key that is no
+     * letter. Every shortcut asks here instead of comparing `e.key`, which is
+     * "Z" with Shift or Caps Lock: whether Shift is held is the event's
+     * shiftKey, never the letter's case.
+     *
+     * The letter is the one the keyboard types, so Z is where a Turkish F or
+     * a French keyboard has it. A keyboard of another script (Cyrillic,
+     * Greek, Arabic) types no Latin letter at all: there the key's place on a
+     * US keyboard counts, as in the browser's own shortcuts. A letter of the
+     * Latin script beyond a-z (ş, ü, ç) is itself and stands for no other.
+     */
+    function _sdKeyLetter(e) {
+        var k = String((e && e.key) || '');
+        if (/^[a-z]$/i.test(k)) return k.toLowerCase();
+        if (!/^[\u0370-\u1DFF\u2C80-\uFEFF]$/.test(k)) return '';
+        var place = /^Key([A-Z])$/.exec(String(e.code || ''));
+        return place ? place[1].toLowerCase() : '';
+    }
+
+    // Whether the key is typed into a field or a text being written, where
+    // it keeps doing what the browser does.
+    function _sdKeyTyped(e) {
+        var t = e.target;
+        return !!t && (!!t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName || ''));
+    }
+
+    // What a Ctrl or Cmd shortcut asks for, '' for a key that is none of
+    // them. Alt goes with P alone: Ctrl and Alt together are AltGr, which
+    // types a character.
+    function _sdCtrlKey(e) {
+        if (!(e.ctrlKey || e.metaKey)) return '';
+        var l = _sdKeyLetter(e);
+        if (e.altKey) return (l === 'p' && !e.shiftKey) ? 'preview' : '';
+        if (e.shiftKey) return l === 'z' ? 'redo' : (l === 'p' ? 'palette' : '');
+        if (e.key === ',') return 'settings';
+        return { z: 'undo', y: 'redo', d: 'duplicate', c: 'copy', v: 'paste', p: 'pages', f: 'find' }[l] || '';
+    }
+
+    // Runs a Ctrl shortcut for the canvas and for the editor around it alike;
+    // true when the key was one of them and was taken. The browser keeps a
+    // key that is typed into a text, and one with nothing to act on.
+    function _sdCtrlShortcut(e) {
+        var act = _sdKeyTyped(e) ? '' : _sdCtrlKey(e);
+        if (!act) return false;
+        if (act === 'copy') {
+            // Highlighted text (an options panel's label, a tree row) is the
+            // browser's to copy, not a node copy. Around the canvas a locked
+            // element is skipped.
+            var doc = e.target.ownerDocument || document;
+            if (_sdHasTextSelection(doc)) return false;
+            var nodes = selectedNodes.length > 1 ? selectedNodes.slice() : (selectedNode ? [selectedNode] : []);
+            if (doc === document) nodes = nodes.filter(function (n) { return !n.props._locked && !hasLockedAncestor(n); });
+            if (nodes.length) _sdClipCopy(nodes);
+            return nodes.length > 0;
+        }
+        if (act === 'paste') {
+            // When the copy reached the system clipboard, the `paste` event
+            // decides: it can see whether the clipboard still holds our nodes
+            // or markup from somewhere else. preventDefault here would cancel
+            // that event and make external paste impossible for the rest of
+            // the session.
+            if (_sdClipStamp || !clipboardNodes || !clipboardNodes.length) return false;
+            e.preventDefault();
+            _sdPasteNodes(clipboardNodes);
+            return true;
+        }
+        if (act === 'duplicate' && (!selectedNode || selectedNode.type === 'root')) return false;
+        if (act === 'find' || act === 'settings') {
+            // Not over a window that is open.
+            if (e.target.closest && e.target.closest('dialog, .sd-note-overlay')) return false;
+            if (act === 'settings' && !document.querySelector('[data-bs-target="#styleSettingsModal"]')) return false;
+        }
+        e.preventDefault();
+        if (act === 'undo') undo();
+        else if (act === 'redo') redo();
+        else if (act === 'duplicate') onDuplicate(selectedNode);
+        else if (act === 'pages') _pgPagesOpen();
+        else if (act === 'palette') openCommandPalette();
+        else if (act === 'preview') openPreview();
+        else if (act === 'find') openFindReplaceModal();
+        else if (act === 'settings') document.querySelector('[data-bs-target="#styleSettingsModal"]').click();
+        return true;
+    }
+
+    // O: the outline around every element, as the View menu's switch. Not in
+    // the Prototype view, which covers the canvas.
+    function _sdOutlineKey(e) {
+        if (e.ctrlKey || e.metaKey || e.altKey || e.shiftKey || _sdKeyLetter(e) !== 'o') return false;
+        var sw = document.getElementById('sd-vb-outline');
+        if (!sw || (_sdProto && _sdProto.open)) return false;
+        sw.click();
+        return true;
+    }
+
+    /**
      * Every editor shortcut, in one function.
      *
      * It has to be bound TWICE — to the canvas iframe's document and to
@@ -7125,13 +7220,12 @@ const StyleDesigner = (function () {
      * boundary: exactly one of the two documents sees any given press.
      */
     function _sdShortcutKeydown(e) {
-            var t = e.target;
-            var isInput = t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.tagName === 'SELECT' || t.isContentEditable;
+            var isInput = _sdKeyTyped(e);
 
             // Ctrl+S / Cmd+S in the canvas, in a text being written too: the
             // editor's document never sees a key pressed in the iframe, and
             // the browser would offer to save the canvas as a file.
-            if ((e.ctrlKey || e.metaKey) && !e.altKey && String(e.key || '').toLowerCase() === 's') {
+            if ((e.ctrlKey || e.metaKey) && !e.altKey && _sdKeyLetter(e) === 's') {
                 e.preventDefault();
                 _sdSaveShortcut();
                 return;
@@ -7141,7 +7235,7 @@ const StyleDesigner = (function () {
             // copy stay available — reading is not editing.
             if (!_collab.mayEdit) {
                 var mutates = (e.key === 'Delete' || e.key === 'Backspace')
-                           || ((e.ctrlKey || e.metaKey) && ['v', 'x', 'z', 'y', 'd'].indexOf(String(e.key).toLowerCase()) !== -1);
+                           || ((e.ctrlKey || e.metaKey) && ['v', 'x', 'z', 'y', 'd'].indexOf(_sdKeyLetter(e)) !== -1);
                 if (mutates && !isInput) { e.preventDefault(); _sdReadOnlyNudge(); return; }
             }
 
@@ -7150,7 +7244,7 @@ const StyleDesigner = (function () {
             // locked-out session is invited to do, and the notes panel has
             // been promising this key since it was written.
             if (!isInput && !e.ctrlKey && !e.metaKey && !e.altKey
-                && typeof e.key === 'string' && e.key.toLowerCase() === 'n') {
+                && _sdKeyLetter(e) === 'n') {
                 e.preventDefault();
                 _collabOpenNote();
                 return;
@@ -7167,7 +7261,7 @@ const StyleDesigner = (function () {
 
             // P — the Prototype view with the selected element's link picked
             // (PGProtoHotspots.backKey() says where the key is left alone).
-            if (window.PGProtoHotspots && window.PGProtoHotspots.backKey(e) && _sdProtoBack()) {
+            if (window.PGProtoHotspots && window.PGProtoHotspots.backKey(e, _sdKeyLetter(e)) && _sdProtoBack()) {
                 e.preventDefault();
                 return;
             }
@@ -7177,6 +7271,9 @@ const StyleDesigner = (function () {
 
             // S — Select similar for the one selected element.
             if (!isInput && _sdSimKey(e)) { e.preventDefault(); return; }
+
+            // O — the outline.
+            if (!isInput && _sdOutlineKey(e)) { e.preventDefault(); return; }
 
             // An element picked inside a text: Delete removes that element,
             // not the whole text, and Escape goes back to the text.
@@ -7222,28 +7319,8 @@ const StyleDesigner = (function () {
                 }
             }
 
-            // Copy (Ctrl+C) — highlighted text is the browser's to copy
-            if ((e.ctrlKey || e.metaKey) && e.key === 'c' && !isInput && !_sdHasTextSelection(t.ownerDocument || canvasDoc)) {
-                var _toCopy = selectedNodes.length > 1 ? selectedNodes.slice() : (selectedNode ? [selectedNode] : []);
-                if (_toCopy.length) _sdClipCopy(_toCopy);
-            }
-
-            // Paste (Ctrl+V)
-            if ((e.ctrlKey || e.metaKey) && e.key === 'v' && !isInput) {
-                // When the copy reached the system clipboard, the `paste`
-                // event decides: it can see whether the clipboard still holds
-                // our nodes or markup from somewhere else. preventDefault
-                // here would cancel that event and make external paste
-                // impossible for the rest of the session.
-                if (_sdClipStamp) return;
-                if (!clipboardNodes || !clipboardNodes.length) return;
-                e.preventDefault();
-                _sdPasteNodes(clipboardNodes);
-            }
-
-            // Undo / Redo (mirror main document shortcuts)
-            if ((e.ctrlKey || e.metaKey) && e.key === 'z' && !e.shiftKey && !isInput) { e.preventDefault(); undo(); }
-            if ((e.ctrlKey || e.metaKey) && (e.key === 'y' || (e.key === 'z' && e.shiftKey)) && !isInput) { e.preventDefault(); redo(); }
+            // Undo, redo, duplicate, copy, paste, the windows (_sdCtrlKey()).
+            if (_sdCtrlShortcut(e)) return;
 
             // Ctrl/Cmd + '+', '-', '0' — canvas zoom, as on the designer
             // document (initZoomBlock()); in the canvas the browser would
@@ -7254,17 +7331,12 @@ const StyleDesigner = (function () {
                 else if (e.key === '0') { e.preventDefault(); setCanvasZoom(1.0); }
             }
 
-            // Command Palette (Ctrl+Shift+P) — forward from iframe to main document handler
-            if ((e.ctrlKey || e.metaKey) && e.shiftKey && e.key.toLowerCase() === 'p' && !isInput) { e.preventDefault(); openCommandPalette(); }
-            // The Pages window (Ctrl+P), from the canvas too.
-            if ((e.ctrlKey || e.metaKey) && !e.shiftKey && !e.altKey && e.key.toLowerCase() === 'p' && !isInput) { e.preventDefault(); _pgPagesOpen(); }
-
             // Ctrl+G — exit designer back to send_to URL (mirror of the
             // frontend "open designer" shortcut in frontend.src.js). Works
             // from the canvas iframe AND the main designer document (a
             // sibling document-level listener is installed once below).
             // preventDefault stops Firefox's native "Find again" prompt.
-            if ((e.ctrlKey || e.metaKey) && !e.shiftKey && e.key.toLowerCase() === 'g' && !isInput) {
+            if ((e.ctrlKey || e.metaKey) && !e.shiftKey && _sdKeyLetter(e) === 'g' && !isInput) {
                 e.preventDefault();
                 if (typeof window._sdExitDesigner === 'function') window._sdExitDesigner();
             }
@@ -11284,8 +11356,7 @@ const StyleDesigner = (function () {
                 }
             };
             document.addEventListener('keydown', function (e) {
-                if (!(e.ctrlKey || e.metaKey) || e.shiftKey) return;
-                if (typeof e.key !== 'string' || e.key.toLowerCase() !== 'g') return;
+                if (!(e.ctrlKey || e.metaKey) || e.shiftKey || _sdKeyLetter(e) !== 'g') return;
                 var t = e.target;
                 var isInput = t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA'
                     || t.tagName === 'SELECT' || t.isContentEditable);
@@ -34776,9 +34847,9 @@ const StyleDesigner = (function () {
             });
         }
         // Ctrl+F (Cmd+F) with the pointer over the Overview, or the focus in
-        // it, goes to the tree search; elsewhere the browser's own find.
+        // it, goes to the tree search; elsewhere Find & Replace (initKeyboard()).
         document.addEventListener('keydown', function (e) {
-            if (!(e.ctrlKey || e.metaKey) || e.altKey || e.shiftKey || String(e.key).toLowerCase() !== 'f') return;
+            if (!(e.ctrlKey || e.metaKey) || e.altKey || e.shiftKey || _sdKeyLetter(e) !== 'f') return;
             var sec = document.getElementById('sd-overview-section');
             var inp = document.getElementById('sd-ov-search-input');
             if (!sec || !inp || !inp.offsetParent) return;
@@ -41705,7 +41776,7 @@ const StyleDesigner = (function () {
         if (!(k in arrows)) {
             if (e.altKey || e.shiftKey) return '';
             if (mod) {
-                var l = String(k || '').toLowerCase();
+                var l = _sdKeyLetter(e);
                 return l === 'x' ? 'cut' : (l === 'v' ? 'paste' : '');
             }
             return k === 'Escape' ? 'uncut' : '';
@@ -41846,7 +41917,7 @@ const StyleDesigner = (function () {
     // M: the "Move…" window for the selection. False when nothing is
     // selected that could move, so the key does what it did before.
     function _sdMoveKey(e) {
-        if (e.ctrlKey || e.metaKey || e.altKey || e.shiftKey || String(e.key) !== 'm') return false;
+        if (e.ctrlKey || e.metaKey || e.altKey || e.shiftKey || _sdKeyLetter(e) !== 'm') return false;
         if (!selectedNode || selectedNode.type === 'root') return false;
         _sdMoveOpen(selectedNodes.length > 1 ? selectedNodes : [selectedNode]);
         return true;
@@ -41872,7 +41943,7 @@ const StyleDesigner = (function () {
     // S: Select similar for the one selected element. False when several or
     // none are selected, so the key does nothing then.
     function _sdSimKey(e) {
-        if (e.ctrlKey || e.metaKey || e.altKey || e.shiftKey || String(e.key).toLowerCase() !== 's') return false;
+        if (e.ctrlKey || e.metaKey || e.altKey || e.shiftKey || _sdKeyLetter(e) !== 's') return false;
         if (!selectedNode || !_sdSimOffered(selectedNode)) return false;
         _sdSimOpen(selectedNode);
         return true;
@@ -41998,7 +42069,7 @@ const StyleDesigner = (function () {
         var act = _sdTreeRowKey(e);
         if (!act || ((act === 'paste' || act === 'uncut') && !_sdTreeCut)) {
             // A copy drops a cut: Ctrl+V pastes the copy again.
-            if ((e.ctrlKey || e.metaKey) && String(e.key).toLowerCase() === 'c') _sdTreeCutSet(null);
+            if ((e.ctrlKey || e.metaKey) && _sdKeyLetter(e) === 'c') _sdTreeCutSet(null);
             return;
         }
         e.preventDefault();
@@ -90997,7 +91068,7 @@ const StyleDesigner = (function () {
                 if (_sdSketchKey(event)) return true;
                 // The command palette, whose rows act on the selected
                 // sketch page too ("Page details").
-                if ((event.ctrlKey || event.metaKey) && event.shiftKey && String(event.key || '').toLowerCase() === 'p') { openCommandPalette(); return true; }
+                if ((event.ctrlKey || event.metaKey) && event.shiftKey && _sdKeyLetter(event) === 'p') { openCommandPalette(); return true; }
                 // Esc clears the path (or the wait for its page), else goes
                 // back from a frame zoomed to, else closes the view.
                 if (event.key === 'Escape') { if (!_sdProtoPathClear() && !_sdProtoFlowDone() && !_sdProtoZoomBack()) _sdProtoClose(); return true; }
@@ -91018,7 +91089,7 @@ const StyleDesigner = (function () {
                 if (event.key === '0') _sdProtoZoomForget();
                 // The open tab's undo history, as on the canvas; the map is
                 // read again after it.
-                var name = String(event.key || '').toLowerCase();
+                var name = _sdKeyLetter(event);
                 if ((event.ctrlKey || event.metaKey) && (name === 'z' || name === 'y')) {
                     if (name === 'y' || event.shiftKey) redo();
                     else undo();
@@ -91029,7 +91100,7 @@ const StyleDesigner = (function () {
                 // its link; L, the menu key or Shift+F10 opens its target
                 // menu, the keyboard's way to draw its arrow.
                 var hot = event.target.closest ? event.target.closest('.sd-proto-hot') : null;
-                var act = hot ? window.PGProtoHotspots.markKey(event) : '';
+                var act = hot ? window.PGProtoHotspots.markKey(event, _sdKeyLetter(event)) : '';
                 if (act === 'pick') { _sdProtoPickRow(hot); return true; }
                 if (act === 'menu') {
                     var link = _sdProtoHotLink(hot);
@@ -93502,8 +93573,9 @@ const StyleDesigner = (function () {
         if (event.key === 'Escape' && _sdPartLoaded('sketchai') && _sdPartApis.sketchai && _sdPartApis.sketchai.escape()) return true;
         var name = String(event.key || '');
         var ctrl = event.ctrlKey || event.metaKey;
-        if (ctrl && (name.toLowerCase() === 'z' || name.toLowerCase() === 'y')) {
-            return _sdSketchUndo(!(name.toLowerCase() === 'y' || event.shiftKey));
+        var letter = _sdKeyLetter(event);
+        if (ctrl && (letter === 'z' || letter === 'y')) {
+            return _sdSketchUndo(!(letter === 'y' || event.shiftKey));
         }
         var t = event.target;
         var boxEl = t && t.closest ? t.closest('.sd-sketch-box') : null;
@@ -93520,7 +93592,7 @@ const StyleDesigner = (function () {
         }
         // B on a selected sketch page (not on a box, where a letter starts
         // its heading) adds a box under the lowest one.
-        if (!boxEl && name.toLowerCase() === 'b' && !ctrl && !event.altKey) {
+        if (!boxEl && letter === 'b' && !ctrl && !event.altKey) {
             var onPage = frameEl ? frameEl.getAttribute('data-node') : _sdSketchSelected();
             if (onPage && _sdSketchPage(onPage)) return _sdSketchAddBox(onPage);
         }
@@ -95526,7 +95598,7 @@ const StyleDesigner = (function () {
             var change = function (anchor) { return _sdProtoMenuOpen(data.id, row.port, anchor); };
             // L, the menu key or Shift+F10: the target menu, as on the canvas.
             main.addEventListener('keydown', function (event) {
-                var name = String(event.key || '').toLowerCase();
+                var name = _sdKeyLetter(event);
                 var menuKey = (name === 'l' && !event.ctrlKey && !event.metaKey && !event.shiftKey && !event.altKey) || event.key === 'ContextMenu' || (event.key === 'F10' && event.shiftKey);
                 if (menuKey && row.drawable && change(main)) event.preventDefault();
             });
@@ -95881,7 +95953,7 @@ const StyleDesigner = (function () {
     function _sdProtoSearchKey(event) {
         var ui = _sdProto.ui;
         if (!_sdProto.open || !ui || event.defaultPrevented) return;
-        if (!(event.ctrlKey || event.metaKey) || event.altKey || event.shiftKey || String(event.key).toLowerCase() !== 'f') return;
+        if (!(event.ctrlKey || event.metaKey) || event.altKey || event.shiftKey || _sdKeyLetter(event) !== 'f') return;
         var act = document.activeElement;
         // The view: the map and its panels, and the canvas bar's Prototype
         // zones (.sd-bp-pv).
@@ -98495,7 +98567,7 @@ const StyleDesigner = (function () {
         overlay.addEventListener('click', function (e) { if (e.target === overlay) close(); });
         overlay.addEventListener('keydown', function (e) {
             if (e.key === 'Escape') { e.stopPropagation(); close(); }
-            else if ((e.ctrlKey || e.metaKey) && (e.key === 'Enter' || e.key === 's' || e.key === 'S')) {
+            else if ((e.ctrlKey || e.metaKey) && (e.key === 'Enter' || _sdKeyLetter(e) === 's')) {
                 e.preventDefault(); e.stopPropagation();
                 overlay.querySelector('#sd-note-save').click();
             }
@@ -106660,7 +106732,7 @@ const StyleDesigner = (function () {
         if (!window._sdSaveShortcutBound) {
             window._sdSaveShortcutBound = true;
             window.addEventListener('keydown', function (e) {
-                if (!(e.ctrlKey || e.metaKey) || e.altKey || String(e.key || '').toLowerCase() !== 's') return;
+                if (!(e.ctrlKey || e.metaKey) || e.altKey || _sdKeyLetter(e) !== 's') return;
                 var ae = document.activeElement;
                 if (ae && ae.closest && ae.closest('.sd-note-overlay, #pg_settings_modal, #pgCodeEditorModal')) return;
                 e.preventDefault();
@@ -110949,13 +111021,13 @@ const StyleDesigner = (function () {
                 return;
             }
             if (e.key === 'Escape') { _sdPalTipHide(); return; }
-            if (String(e.key).toLowerCase() === 'f' && _sdFavRowOf(row)) {
+            if (_sdKeyLetter(e) === 'f' && _sdFavRowOf(row)) {
                 e.preventDefault();
                 e.stopPropagation();
                 _sdFavToggleRow(row);
                 return;
             }
-            if (e.key === 'Delete' || e.key === 'Backspace' || String(e.key).toLowerCase() === 'n') e.stopPropagation();
+            if (e.key === 'Delete' || e.key === 'Backspace' || _sdKeyLetter(e) === 'n') e.stopPropagation();
         });
     }
 
@@ -112758,11 +112830,14 @@ const StyleDesigner = (function () {
             // match there, Ctrl+Z is its history); the designer's shortcuts
             // keep off it. Ctrl+S is caught before this listener and saves.
             if (e.target.closest && e.target.closest('.cm-editor')) return;
-            // Command palette (Ctrl+Shift+P)
-            if ((e.ctrlKey || e.metaKey) && e.shiftKey && e.key.toLowerCase() === 'p') { e.preventDefault(); e.stopPropagation(); openCommandPalette(); return; }
-            // The Pages window (Ctrl+P); the browser's print is not the
-            // editor's to give.
-            if ((e.ctrlKey || e.metaKey) && !e.shiftKey && !e.altKey && e.key.toLowerCase() === 'p') { e.preventDefault(); e.stopPropagation(); _pgPagesOpen(); return; }
+            // The command palette and the Pages window (Ctrl+P: the browser's
+            // print is not the editor's to give) change nothing by themselves,
+            // so before the view-mode guard; the key stops here, or the
+            // panel's own handlers would answer it as well.
+            if (['palette', 'pages'].indexOf(_sdCtrlKey(e)) !== -1) {
+                if (_sdCtrlShortcut(e)) e.stopPropagation();
+                return;
+            }
             // The Assistant's tab (Ctrl+J); the browser's downloads are not
             // the editor's to give.
             if (_sdAiKey(e)) { e.preventDefault(); e.stopPropagation(); return; }
@@ -112773,7 +112848,7 @@ const StyleDesigner = (function () {
             // the view-mode guard on purpose: leaving a note is the one thing
             // a locked-out session is invited to do.
             if (!e.ctrlKey && !e.metaKey && !e.altKey
-                && typeof e.key === 'string' && e.key.toLowerCase() === 'n'
+                && _sdKeyLetter(e) === 'n'
                 && !e.target.isContentEditable
                 && !(e.target.closest && e.target.closest('dialog, .sd-note-overlay'))) {
                 e.preventDefault();
@@ -112782,7 +112857,7 @@ const StyleDesigner = (function () {
             }
             // P — the Prototype view with the selected element's link picked,
             // as from the canvas (_sdShortcutKeydown()).
-            if (window.PGProtoHotspots && window.PGProtoHotspots.backKey(e) && _sdProtoBack()) {
+            if (window.PGProtoHotspots && window.PGProtoHotspots.backKey(e, _sdKeyLetter(e)) && _sdProtoBack()) {
                 e.preventDefault();
                 return;
             }
@@ -112796,12 +112871,17 @@ const StyleDesigner = (function () {
                 e.preventDefault();
                 return;
             }
+            // O — the outline, as from the canvas.
+            if (!e.target.isContentEditable && !(e.target.closest && e.target.closest('dialog, .sd-note-overlay')) && _sdOutlineKey(e)) {
+                e.preventDefault();
+                return;
+            }
             // View mode: the same guard as inside the canvas. Ctrl+S is left
             // alone — saveAjax() refuses with its own explanation, which is
             // more useful than a silently swallowed keystroke.
             if (!_collab.mayEdit) {
                 var _vmMut = (e.key === 'Delete')
-                          || ((e.ctrlKey || e.metaKey) && ['v', 'x', 'z', 'y', 'd'].indexOf(String(e.key).toLowerCase()) !== -1);
+                          || ((e.ctrlKey || e.metaKey) && ['v', 'x', 'z', 'y', 'd'].indexOf(_sdKeyLetter(e)) !== -1);
                 if (_vmMut && !e.target.isContentEditable) { e.preventDefault(); _sdReadOnlyNudge(); return; }
             }
             if (e.key === 'Delete' && !e.target.isContentEditable) {
@@ -112823,28 +112903,19 @@ const StyleDesigner = (function () {
                     onDelete(selectedNode);
                 }
             }
-            if ((e.ctrlKey || e.metaKey) && e.key === 'z' && !e.shiftKey) { e.preventDefault(); undo(); }
-            if ((e.ctrlKey || e.metaKey) && (e.key === 'y' || (e.key === 'z' && e.shiftKey))) { e.preventDefault(); redo(); }
-            if ((e.ctrlKey || e.metaKey) && e.key === 'd' && selectedNode && selectedNode.type !== 'root') { e.preventDefault(); onDuplicate(selectedNode); }
-            // Copy (Ctrl+C) — skip locked; highlighted text (an options-panel
-            // label, a tree row) is the browser's to copy, not a node copy
-            if ((e.ctrlKey || e.metaKey) && e.key === 'c' && !e.target.isContentEditable && !_sdHasTextSelection(document)) {
-                var _toCopy = (selectedNodes.length > 1 ? selectedNodes.slice() : (selectedNode ? [selectedNode] : []))
-                    .filter(function(n) { return !n.props._locked && !hasLockedAncestor(n); });
-                if (_toCopy.length) _sdClipCopy(_toCopy);
-            }
-            // Paste (Ctrl+V) — see the canvas handler for why this defers
-            // when the copy made it to the system clipboard.
-            if ((e.ctrlKey || e.metaKey) && e.key === 'v' && !e.target.isContentEditable) {
-                if (_sdClipStamp) return;
-                if (!clipboardNodes || !clipboardNodes.length) return;
-                e.preventDefault();
-                _sdPasteNodes(clipboardNodes);
-            }
-            // Preview (Ctrl+Alt+P)
-            if ((e.ctrlKey || e.metaKey) && e.altKey && !e.shiftKey && e.key.toLowerCase() === 'p') { e.preventDefault(); openPreview(); }
+            // Undo, redo, duplicate, copy, paste and the preview, as from the
+            // canvas; Ctrl+F waits for the searches below.
+            if (_sdCtrlKey(e) !== 'find') _sdCtrlShortcut(e);
         });
         document.addEventListener('keydown', _sdHelpKey, true);
+        // Ctrl+F: Find & Replace, unless the Overview's search or the code
+        // editor's (both on the document or below it) took the key. The
+        // Prototype view has a search of its own.
+        window.addEventListener('keydown', function (e) {
+            if (e.defaultPrevented || _sdCtrlKey(e) !== 'find' || (_sdProto && _sdProto.open)) return;
+            if (e.target.closest && e.target.closest('.cm-editor')) return;
+            _sdCtrlShortcut(e);
+        });
     }
 
     // The Help window (? or F1). Taken on the way down, before the panel's
@@ -114143,7 +114214,7 @@ const StyleDesigner = (function () {
 
     // Ctrl+J (Cmd+J) from the editor or the canvas.
     function _sdAiKey(e) {
-        if (!(e.ctrlKey || e.metaKey) || e.shiftKey || e.altKey || String(e.key || '').toLowerCase() !== 'j') return false;
+        if (!(e.ctrlKey || e.metaKey) || e.shiftKey || e.altKey || _sdKeyLetter(e) !== 'j') return false;
         if (!document.getElementById('sd-rcol-tab-assistant')) return false;
         _sdAiToggleTab();
         return true;
@@ -114609,7 +114680,7 @@ const StyleDesigner = (function () {
 
     // Shift+G, from the editor or the canvas; true when it was taken.
     function _sdLinesKey(e) {
-        if (!e.shiftKey || e.ctrlKey || e.metaKey || e.altKey || String(e.key || '').toLowerCase() !== 'g') return false;
+        if (!e.shiftKey || e.ctrlKey || e.metaKey || e.altKey || _sdKeyLetter(e) !== 'g') return false;
         var t = e.target;
         if (t && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName || ''))) return false;
         if (_sdGuidesOff() || !canvasDoc || (_sdProto && _sdProto.open) || !_sdPartUrls('guides')) return false;
