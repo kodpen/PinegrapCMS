@@ -12,7 +12,7 @@ description: Quick setup dialog (workspace_flow_quick.js, QS2 #9244, QS3 #9278):
 
 ## What does "Ready setups" do? (#21170)
 - The rail's first entry, where the dialog opens: every recipe, the six most used first (those the site can run), then by area; its search reads title, line, start and area (`readyGroups()`, `searchReady()`). Cards: the gallery's (`PGWsFlow.offerCard()`), dimmed with the sentence and without Use where the site lacks something.
-- Use (`begin()`) opens the recipe's steps, as `?quick=<key>` does. One for any start about a record asks for its start first (`state.pending`: only the starts it fits); one whose `only_when` has an empty value opens on the start, and Next waits for the value.
+- Use (`begin()`) opens the recipe's steps, as `?quick=<key>` does. One for any start about a record asks for its start first (`state.pending`: only the starts it fits); one whose `only_when` has an empty value opens on the start with that value focused, by `?quick=` too, and Next waits for it.
 
 ## What does the first stage do?
 - Rail: the catalogue's areas in order, a line where `part` changes, a count for the site's own areas; a given start opens its own area (never Often used).

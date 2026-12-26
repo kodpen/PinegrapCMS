@@ -601,3 +601,14 @@ function test_workspace_flow_quick_js_start_form()
 	pg_assert_false(isset($out[1][1]['page_id']));
 	pg_assert_same(array('event' => 'order.created'), $out[2][0]);
 }
+
+// A ready setup that asks for a value, opened by its address, opens on the
+// box that asks: it stands under all the start's cards. Nothing calls that
+// value optional while Next waits for it.
+function test_workspace_flow_quick_js_opens_on_the_value_asked()
+{
+	$script = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/workspace_flow_quick.js');
+
+	pg_assert_true(preg_match('~pgUI\.dialog\.show\(ui\.modal\);.*?only_when\.some\(asks\)\) \{\s*focusIn\(\'\.wsf-quick-when-value\'\);~s', $script) === 1);
+	pg_assert_true(preg_match('~if \(!state\.chosen\.only_when\.some\(asks\)\) \{\s*label\.appendChild\([^\n]*fl_quick_optional~', $script) === 1);
+}

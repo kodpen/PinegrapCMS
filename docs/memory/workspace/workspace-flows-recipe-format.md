@@ -11,6 +11,8 @@ description: How a ready setup (recipe) of Flows quick setup is written: one fil
 - `$make->recipe(key, title, icon, fits, steps, help, extra)`. `fits`: start keys (`event:order.created`, `schedule`, `no_order`), the first one the person has is taken; or `record`, any start about a record: the dialog then asks for the start.
 - Steps by the parts of `WsFlowRecipeParts` (`flow_recipes.php`): `mail()`, `sms()` (to the record's person), `task()`, `tell()`, `wait()`; any other box is `array('kind' => …, 'config' => …)`, a condition or loop with `steps` of its own.
 - `extra`: `config`, the start box's settings (`$make->daily('09:00')`, `weekly('09:00', 1)`, `monthly('09:00')` for a `schedule` start), and `only_when`, rows of field, op and value; a row with value '' is asked on the first stage, and Next waits for it.
+- A held step names an earlier one by the id the dialog gives: `step1`, `step2` … in order, held ones after their box (`form_join_list`: `{{node.step1.opt_in}}`). `{{node.read.…}}` is the start's own record.
+- A trigger value that is one of a few carries `values` in `ws_flow_event_outputs()`, so its condition reads in words: a parcel's `kind` (`ws_events_problem_kinds()`), a form's `source`, an application's `decision` (`ws_flow_application_decisions()`).
 - Texts in `lang()` with a literal, Turkish by `tools/tr_add.php`.
 
 ## Which language do its texts take?
@@ -23,6 +25,6 @@ description: How a ready setup (recipe) of Flows quick setup is written: one fil
 - `ws_flow_quick_recipe_usable()` lays the recipe as a graph and asks the templates' reader (`ws_flow_template_usable()`, [[workspace-flows-template-unusable]]); after it e-mail, SMS, WhatsApp and Pinegrap AI for "Write a post". Missing on the site: dimmed with one sentence. Not open to the person (an event, a kind of box): left out.
 - E-mail counts as set up while PHP's `mail()` is there: such a site sends today.
 
-Tests: `tests/workspace_flow_recipes_test.php`, `tests/workspace_flow_site_words_test.php`.
+Tests: `tests/workspace_flow_recipes_test.php`, `tests/workspace_flow_recipes_shop_test.php`, `tests/workspace_flow_site_words_test.php`.
 
-Related: docs/memory/workspace/workspace-flows-quick-setup.md, docs/memory/workspace/workspace-flows-quick-setup-dialog.md
+Related: docs/memory/workspace/workspace-flows-recipe-left-out.md, docs/memory/workspace/workspace-flows-quick-setup.md, docs/memory/workspace/workspace-flows-quick-setup-dialog.md

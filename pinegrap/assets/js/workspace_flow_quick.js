@@ -1116,7 +1116,10 @@
         var label = el('p', 'pg-field-label wsf-quick-when-label', t('fl_quick_only_when'));
         var rows = el('div', 'wsf-quick-when-rows');
 
-        label.appendChild(el('span', 'pg-field-label-note', ' · ' + t('fl_quick_optional')));
+        if (!state.chosen.only_when.some(asks)) {
+            label.appendChild(el('span', 'pg-field-label-note', ' · ' + t('fl_quick_optional')));
+        }
+
         box.appendChild(label);
         box.appendChild(rows);
 
@@ -1935,6 +1938,12 @@
 
         draw();
         pgUI.dialog.show(ui.modal);
+
+        // A ready setup that asks for a value opens on it: it stands under
+        // the start's cards, and Next waits for it.
+        if ((ui.state.stage === 'start') && ui.state.chosen.only_when.some(asks)) {
+            focusIn('.wsf-quick-when-value');
+        }
 
         return true;
     }
