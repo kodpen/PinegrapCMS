@@ -616,6 +616,10 @@ function ws_canvas_ai_tool_run($row, &$state, $name, $args, $asker, $app = null,
         ws_talk_design_pending($row, $message, (int) $asker['id']);
     }
 
+    // The answer says how many picture frames the canvas still shows empty.
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/canvas_empty_frames.php');
+    $edited['words'] = ws_canvas_empty_frames_told(count(ws_canvas_empty_frames($doc))) + ($edited['words'] ?? array());
+
     // A person's canvas: its author hears that an assistant changed it.
     if (($message['sender_kind'] === 'user') && ((int) $message['sender_id'] !== (int) $writer['id'])) {
         ws_notify((int) $message['sender_id'], 'canvas_edited', array('channel_id' => (int) $message['channel_id'], 'message_id' => (int) $message['id'], 'actor_id' => 0));

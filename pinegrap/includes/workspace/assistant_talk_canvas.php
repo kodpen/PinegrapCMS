@@ -1817,7 +1817,9 @@ function ws_talk_canvas_tool_run($row, &$state, $args)
 
     $placed = count(array_keys(array_column($checked['operations'], 'type'), 'drawing3d', true));
 
-    return array('ok' => true, 'operations' => count($checked['operations'])) + ($placed ? array('placed' => $placed) : array()) + array('note' => 'They are applied to the person\'s open canvas when your answer arrives; an operation the canvas refuses is listed to them with its reason.');
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/canvas_empty_frames.php');
+
+    return array('ok' => true, 'operations' => count($checked['operations'])) + ($placed ? array('placed' => $placed) : array()) + ws_canvas_empty_frames_told(ws_canvas_empty_frames_laid($checked['operations'])) + array('note' => 'They are applied to the person\'s open canvas when your answer arrives; an operation the canvas refuses is listed to them with its reason.');
 }
 
 /**
