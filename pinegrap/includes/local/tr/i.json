@@ -1974,6 +1974,7 @@
     "It was deleted from the mail queue before it was sent.": "Gönderilmeden önce e-posta kuyruğundan silindi.",
     "It was deleted from the queue before it was sent.": "Gönderilmeden önce kuyruktan silindi.",
     "It was made after the update.": "Güncellemeden sonra oluşturuldu.",
+    "It was not approved. A reason, when one was given, stands with the request in the channel.": "Onaylanmadı. Yazıldıysa nedeni, kanaldaki isteğin yanında durur.",
     "It was opened with this contact's member number and last name, and the contact has no e-mail address. Make sure it is the member: the account then reads the orders, the addresses and the membership of this contact, and the contact takes its e-mail address.": "Hesap bu kişinin üye numarası ve soyadıyla açıldı, kişinin ise e-posta adresi yok. Gerçekten üyenin kendisi olduğundan emin olun: onaylarsanız hesap bu kişinin siparişlerini, adreslerini ve üyeliğini görür, kişi de hesabın e-posta adresini alır.",
     "It was paid after its hold ran out, when the time had been taken. Get in touch with the customer: refund the deposit, or confirm this booking if its time is free again.": "Tutma süresi dolduktan sonra, saat başkasına geçmişken ödendi. Müşteriyle iletişime geçin: kaporayı iade edin ya da saati yeniden boşaldıysa bu randevuyu onaylayın.",
     "It was recorded that nothing was sent. The return no longer holds its goods.": "Hiçbir şey gönderilmediği kaydedildi. İade artık ürünlerini tutmuyor.",
