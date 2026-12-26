@@ -8,8 +8,11 @@ description: Visitors and Content review on a site with 50,000 pages and 6.5 mil
 - The raw reads of `visitors` (68 for one opening) took 2.8 s only while the daily summary was empty; filled, as on a real site, they take 0.14 s.
 
 ## How are the views read now?
-- `pg_visitors_content_read()` adds up by page or item id, then reads the names of the rows of the list (`pg_visitors_content_names()`). Pages without an id are read by name apart: at most one bucket an hour. The earlier period asks no names.
-- Where the name itself is the key (`pg_visitor_pages_views()`, `pg_visitor_top_content()`) the grouping is `pg_visitor_name_group_sql()`, checksums of the name as its collation compares it, and the name comes from the first row of the group.
+- `pg_visitors_content_lists()` adds each list up by page or item id (`pg_visitors_content_sums()`), then names all lists in one read (`pg_visitors_content_names()`). Pages without an id are read by name apart: at most one bucket an hour. The earlier period asks no names.
+- A product sum compares `CONCAT(item_type, '')`, so the server stays on `idx_date_content`; `idx_item_date_views` lacks the page, and MariaDB picked it at 7.5 s for 0.8.
+- The names go through the table by its id, first to last bucket of the listed rows, unless that passes more than 20 buckets for one asked (`pg_visitors_content_in_order()`): then by the index, a fetch for each bucket.
+- Where the name itself is the key (`pg_visitor_pages_views()`, `pg_visitor_top_content()`) the rows are first added up by page, item and plain checksums (`pg_visitor_content_parts_sql()`), then by `pg_visitor_name_group_sql()`, checksums of the name as its collation compares it; the name comes from the first row of the group.
+- Never put `item_type` itself in a grouping of many rows: MySQL 8 takes 4.7 s where `CRC32(item_type)` takes 1.3.
 - A result is never named as a column of the table: MariaDB warns 1052 (ambiguous) on every load.
 - A new list over this table: numbers in GROUP BY, names for the rows shown.
 
