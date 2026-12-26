@@ -3343,6 +3343,7 @@
     "{var:1} variant{suffix:1}": "{var:1} varyant",
     "{var:1} variant{suffix:1} updated.": "{var:1} varyant güncellendi.",
     "{var:1} vectors": "{var:1} vektör",
+    "{var:1} version(s)": "{var:1} sürüm",
     "{var:1} versions are applied": "{var:1} ara sürüm uygulanacak",
     "{var:1} versions were applied": "{var:1} ara sürüm uygulandı",
     "{var:1} via {var:2}": "{var:1} ({var:2} üzerinden)",

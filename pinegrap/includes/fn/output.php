@@ -6259,7 +6259,7 @@ function pg_menu_explorer_side($area, $user, $toolbar, &$menu_tail)
         'api'     => OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/api.php',
         'base'    => OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/',
         'target'  => ($toolbar == true) ? '_parent' : '',
-        'quick'   => pg_explorer_side_quick($area, (int) $user['role'], $erp),
+        'quick'   => pg_explorer_side_quick($area, (int) $user['role'], $erp, pg_schema_has('file_versions', 'artifact')),
         'loading' => lang('Loading…'),
         'error'   => lang('Something went wrong. Please try again.'),
         'retry'   => lang('Try again'),
