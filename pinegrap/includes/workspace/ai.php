@@ -933,6 +933,27 @@ function ws_ai_loop_channel_allowed($channel)
 }
 
 /**
+ * May what a channel holds go into an answer of whoever is asked? The
+ * channel the request was asked in: where they may be asked. Another one:
+ * only while it is open to Pinegrap AI too, as the answer is read by people
+ * who may not read that channel; an assistant's row there lets it be asked
+ * there, not tell elsewhere what is said there. For Pinegrap AI the two are
+ * one rule. Whether the person who asked reads the channel is asked apart.
+ *
+ * @param array $channel
+ * @param int   $asked_in the channel of the request, 0 when it is not known
+ * @return bool
+ */
+function ws_ai_loop_channel_told($channel, $asked_in = 0)
+{
+    if (((int) $asked_in > 0) && ((int) ($channel['id'] ?? 0) === (int) $asked_in)) {
+        return ws_ai_loop_channel_allowed($channel);
+    }
+
+    return ws_ai_channel_allowed($channel) && ws_ai_loop_channel_allowed($channel);
+}
+
+/**
  * The channel a request reads: the one it was asked in or, for a run on a
  * task (delegation.php), the task's channel where whoever answers may be
  * asked (ws_ai_loop_channel_allowed()) and the person who asked may read. A
@@ -6768,7 +6789,7 @@ function ws_ai_tool_run($row, &$state, $name, $args)
             return ws_talk_read_tool_run($row, $asker, (array) $args);
 
         case 'view_image':
-            return function_exists('ws_ai_view_image_run') ? ws_ai_view_image_run($asker, $state, (array) $args) : array('error' => 'Pictures cannot be shown here.');
+            return function_exists('ws_ai_view_image_run') ? ws_ai_view_image_run($asker, $state, (array) $args, (int) (ws_report_ai_request_channel($row)['id'] ?? 0)) : array('error' => 'Pictures cannot be shown here.');
 
         case 'read_card':
             return ws_ai_card_tool_run($row, $asker, (array) $args);

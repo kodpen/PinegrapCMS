@@ -131,8 +131,7 @@ function ws_record_ai_kinds($row, $asker)
 function ws_record_ai_channel_passes($asker, $channel)
 {
     return is_array($channel) && $channel
-        && ws_ai_channel_allowed($channel)
-        && ws_ai_loop_channel_allowed($channel)
+        && ws_ai_loop_channel_told($channel)
         && ws_can_read_channel($asker, $channel);
 }
 

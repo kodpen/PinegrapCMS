@@ -260,7 +260,7 @@ function ws_runs_ai_run_reached($run)
 
     $channel = ws_channel($channel_id);
 
-    return is_array($channel) && $channel && ws_ai_channel_allowed($channel) && ws_ai_loop_channel_allowed($channel);
+    return is_array($channel) && $channel && ws_ai_loop_channel_told($channel);
 }
 
 /**
@@ -404,8 +404,7 @@ function ws_runs_ai_channel_reached($asker, $channel)
         && ((string) ($channel['kind'] ?? '') !== 'direct')
         && !ws_channel_is_assistant_talk($channel)
         && !ws_channel_is_mailbox($channel)
-        && ws_ai_channel_allowed($channel)
-        && ws_ai_loop_channel_allowed($channel)
+        && ws_ai_loop_channel_told($channel)
         && ws_can_read_channel($asker, $channel);
 }
 
