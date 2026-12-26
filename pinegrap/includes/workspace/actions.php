@@ -1199,14 +1199,15 @@ function ws_handle_action($action, $request)
             return ws_action_ok(array('flow' => ws_flow_detail($viewer, ws_flow_for($viewer, $result['flow_id'], 'edit')),
                 'published' => $result['published'], 'publish_error' => $result['publish_error']));
 
-        // The Summary's dry check: what the same choices would leave
-        // unfinished in the draft, each with its box; nothing is saved.
+        // The Summary's dry check: what publishing the same choices would
+        // refuse, each with its box; nothing is saved.
         case 'ws_flow_quick_check':
             $result = ws_flow_quick_check($viewer, array(
                 'start'     => (string) ($request['start'] ?? ''),
                 'config'    => is_array($request['config'] ?? null) ? $request['config'] : array(),
                 'only_when' => is_array($request['only_when'] ?? null) ? $request['only_when'] : array(),
                 'steps'     => is_array($request['steps'] ?? null) ? $request['steps'] : array(),
+                'channel_id' => (int) ($request['channel_id'] ?? 0),
             ));
 
             if (!$result['ok']) {

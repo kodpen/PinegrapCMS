@@ -459,37 +459,6 @@ function test_workspace_flow_quick_wiring()
 	pg_assert_contains('ws_flow_publish($viewer, $flow,', $setup);
 }
 
-// The Summary's dry check: the draft problems the same choices would be
-// saved with, each with its box id, a notify step with nobody chosen among
-// them; a refused set of choices is refused as the setup refuses it.
-function test_workspace_flow_quick_check_problems()
-{
-	$catalogue = ws_flow_quick_test_catalogue();
-	$checked = ws_flow_quick_problems($catalogue, array('start' => 'manual', 'steps' => array(
-		array('kind' => 'notify', 'id' => 'tell', 'config' => array('text' => 'Hello')),
-		array('kind' => 'notify', 'config' => array('user_ids' => array(5), 'text' => 'Done')),
-	)));
-
-	pg_assert_true($checked['ok']);
-	pg_assert_same(array('tell'), array_values(array_unique(array_column($checked['problems'], 'node'))), 'only the step with nobody chosen');
-	pg_assert_same('bad_config', $checked['problems'][0]['code']);
-	pg_assert_contains('needs the people to tell', $checked['problems'][0]['text']);
-
-	$built = ws_flow_quick_graph($catalogue, array('start' => 'manual', 'steps' => array(array('kind' => 'notify', 'id' => 'tell', 'config' => array('text' => 'Hello')))));
-	pg_assert_same(count(ws_flow_problems($built['graph'])), count(ws_flow_quick_problems($catalogue, array('start' => 'manual',
-		'steps' => array(array('kind' => 'notify', 'id' => 'tell', 'config' => array('text' => 'Hello')))))['problems']), 'the problems the save reports');
-
-	$filled = ws_flow_quick_problems($catalogue, array('start' => 'manual', 'steps' => array(array('kind' => 'notify', 'config' => array('user_ids' => array(5), 'text' => 'Done')))));
-
-	pg_assert_same(array(), $filled['problems']);
-
-	$refused = ws_flow_quick_problems($catalogue, array('start' => 'manual', 'steps' => array()));
-
-	pg_assert_false($refused['ok']);
-	pg_assert_same('steps', $refused['field']);
-	pg_assert_same(array(), $refused['problems']);
-}
-
 // The dry check is one panel action beside the setup, with its gates, and
 // saves nothing.
 function test_workspace_flow_quick_check_wiring()
@@ -506,6 +475,8 @@ function test_workspace_flow_quick_check_wiring()
 	$check = pg_test_function_source('ws_flow_quick_check') . pg_test_function_source('ws_flow_quick_problems');
 
 	pg_assert_contains('ws_flow_quick_fill($viewer)', $check);
+	pg_assert_contains('ws_flow_publish_check($viewer,', $check, 'publishing\'s own check answers');
+	pg_assert_contains('ws_flow_publish_check($viewer,', pg_test_function_source('ws_flow_publish'));
 	pg_assert_false(strpos($check, 'ws_flow_save(') !== false, 'nothing saved');
 	pg_assert_false(strpos($check, 'ws_flow_publish(') !== false, 'nothing published');
 }

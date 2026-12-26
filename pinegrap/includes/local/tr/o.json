@@ -1444,6 +1444,7 @@
     "Only for a shape, a pen line or a path": "Yalnızca şekil, kalem çizgisi ya da yol için",
     "Only for a text layer": "Yalnızca metin katmanı için",
     "Only for an address Logo gave you specially. Empty is right: {var:1} for live, {var:2} for test.": "Yalnız Logo size özel bir adres verdiyse doldurun. Boş bırakmak doğrusu: canlıda {var:1}, testte {var:2}.",
+    "Only for an order whose total is at least the amount you give.": "Yalnızca toplamı sizin vereceğiniz tutar veya üzeri olan siparişler için.",
     "Only for buyers with a tax number": "Yalnız vergi numarası olan alıcılara",
     "Only for classic Form List View and Form Item View pages that use this design: they keep two layouts, A and B, and show the one chosen here. The widgets of the Page Design Studio draw their own layout and do not follow it.": "Yalnız bu tasarımı kullanan klasik Form Listesi Görünümü ve Form Öğesi Görünümü sayfaları için: bu sayfaların A ve B adında iki düzeni vardır ve burada seçileni gösterirler. Sayfa Tasarım Stüdyosu'nun widget'ları kendi düzenlerini çizer, bu ayarı izlemez.",
     "Only for customers with a certificate": "Yalnızca belgesi olan müşterilere",

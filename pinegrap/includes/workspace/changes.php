@@ -1476,6 +1476,11 @@ function ws_change_value_refusal($field, $value, $label)
             : lang(array('string' => '{var:1} is a figure with its unit, such as 30 cm or 12 in.', 'vars' => (string) $label));
     }
 
+    // One of the few, and none was chosen.
+    if (($field[0] === 'enum') && !is_array($value) && (trim((string) $value) === '')) {
+        return lang(array('string' => '{var:1}: choose a value.', 'vars' => (string) $label));
+    }
+
     return lang(array('string' => '{var:1} does not have a value of the right kind.', 'vars' => (string) $label));
 }
 

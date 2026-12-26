@@ -15917,9 +15917,18 @@
         var input;
 
         if (meta.kind === 'enum') {
-            input = K.select((meta.values || []).map(function (item) {
+            var offered = (meta.values || []).map(function (item) {
                 return [item, (meta.labels && meta.labels[item]) ? meta.labels[item] : item];
-            }), value);
+            });
+            var kept = (value === null || value === undefined) ? '' : String(value);
+
+            // A value that is none of the choices is said as it is, nothing
+            // chosen among them: the browser would show the first choice.
+            if ((meta.values || []).map(String).indexOf(kept) === -1) {
+                offered.unshift([kept, (kept === '') ? t('fl_cond_value_pick') : kept]);
+            }
+
+            input = K.select(offered, kept);
             input.addEventListener('change', function () { onChange(input.value); });
         } else if (meta.kind === 'bool') {
             input = K.select([['1', t('fl_change_yes')], ['0', t('fl_change_no')]], (value === true || value === 1 || value === '1') ? '1' : '0');
