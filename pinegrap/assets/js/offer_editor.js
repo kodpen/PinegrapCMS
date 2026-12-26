@@ -1416,7 +1416,7 @@
         var btn = $('#pg-if-save');
         btn.disabled = true;
         serverErrors = {};
-        api({ type: 'offer_save', offer: S.offer, conditions: S.conditions, actions: S.actions })
+        api({ type: 'offer_save', offer: S.offer, conditions: S.conditions, actions: S.actions, opened: S.opened })
             .then(function (res) {
                 saving = false;
                 if (res.status === 'success') {
@@ -1456,6 +1456,33 @@
             go();
         }
     }
+
+    // The offer was changed elsewhere while it is open here
+    // (pg_record_follow.js): with nothing typed the editor draws the page's
+    // own data again, with something typed a line says so.
+    root.pgRecordScreen = {
+        typed: function () { return dirty || saving; },
+        follow: function (fresh) {
+            var el = fresh.getElementById('pg-offer-editor-data');
+            if (!el) { return false; }
+            if (el.textContent === dataEl.textContent) { return null; }
+            dataEl.textContent = el.textContent;
+            D = JSON.parse(el.textContent);
+            S = D.state;
+            C = D.context;
+            PRODUCTS = D.products;
+            METHODS = D.shipping_methods;
+            GROUPS = D.product_groups || [];
+            CONTACT_GROUPS = D.contact_groups || [];
+            serverErrors = {};
+            render();
+        },
+        gone: function () {
+            dirty = false;
+            // Its buttons are no submit buttons.
+            $$('[data-on="save"], [data-on="delete"]').forEach(function (el) { el.disabled = true; show(el, false); });
+        }
+    };
 
     render();
 })();

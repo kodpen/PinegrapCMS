@@ -85,6 +85,7 @@ foreach ((array) db_items(pg_tax_zone_list_sql() . " ORDER BY " . $order_by) as 
 
 $list = pg_list_table_printed(array(
     'list' => 'view_tax_zones',
+    'records' => 'tax_zone',
     'columns' => pg_tax_zone_list_columns(true),
     'levels' => $sort_levels,
     'rows' => $list_rows,

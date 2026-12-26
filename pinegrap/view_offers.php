@@ -94,6 +94,7 @@ foreach ($offers as $offer) {
 
 $list = pg_list_table_printed(array(
     'list'    => 'view_offers',
+    'records' => 'offer',
     'columns' => pg_offer_list_columns(),
     'levels'  => $list_state['sorts'],
     'rows'    => $list_rows,

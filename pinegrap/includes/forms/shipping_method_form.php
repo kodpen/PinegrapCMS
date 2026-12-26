@@ -207,6 +207,40 @@ function pg_shipping_method_form_row_values($row, $excluded_transit_dates)
 }
 
 /**
+ * A stored method as Edit Shipping Method posts it, field => value: its form
+ * values with the zones, and the label's carrier and service as their one
+ * list and its code box hold them. Pure.
+ *
+ * @param array $values   pg_shipping_method_form_row_values()
+ * @param array $zone_ids its allowed zones
+ * @param array $drivers  pg_shipping_method_label_drivers()
+ * @return array
+ */
+function pg_shipping_method_form_now(array $values, array $zone_ids, array $drivers)
+{
+    $driver = $values['label_driver'];
+    $typed = ($driver !== '') && isset($drivers[$driver]) && !$drivers[$driver]['services'];
+    $values['label_link'] = ($driver === '') ? '' : $driver . ':' . ($typed ? '' : $values['label_service']);
+    $values['label_service_code'] = $typed ? $values['label_service'] : '';
+    $values['allowed_zones'] = $zone_ids;
+
+    return array_diff_key($values, array('label_driver' => true, 'label_service' => true));
+}
+
+/** The money boxes of the form, as pg_form_opened_field_kinds() takes them. */
+function pg_shipping_method_form_money()
+{
+    $boxes = array('base_rate', 'primary_weight_rate', 'secondary_weight_rate', 'item_rate');
+
+    for ($number = 2; $number <= 4; $number++) {
+        $boxes[] = 'base_rate_' . $number;
+        $boxes[] = 'base_rate_' . $number . '_subtotal';
+    }
+
+    return array_fill_keys($boxes, 'amount');
+}
+
+/**
  * The options of the allowed zones picker: the allowed zones first and
  * selected, then the others, each group in the order given.
  *

@@ -42,7 +42,7 @@ foreach ($rows as $row) {
     $status = $statuses[$row_state] ?? array($row_state, 'secondary');
 
     $output_rows .= '
-        <tr>
+        <tr data-pg-id="' . (int) $row['id'] . '">
             <td class="text-nowrap"><a class="pg-link-body-emphasis fw-semibold" href="edit_erp_quote.php?id=' . (int) $row['id'] . h('&send_to=' . urlencode(REQUEST_URL)) . '">' . h((string) $row['full_number']) . '</a></td>
             <td class="text-nowrap" data-sort="' . h(str_replace('-', '', (string) $row['issue_date'])) . '">' . h(prepare_form_data_for_output((string) $row['issue_date'], 'date')) . '</td>
             <td style="min-width:14rem;max-width:280px" class="text-break">' . h((string) $row['account_title']) . '</td>
@@ -131,7 +131,7 @@ pg_page_shell([
             <div class="card pg-card erp-list-card my-7">
                 ' . (($output_list !== '') ? $output_list : '
                 <div class="card-body p-0 table-responsive position-relative">
-                    <table class="table erp-list-table table-hover align-middle mb-0" data-pg-sort>
+                    <table class="table erp-list-table table-hover align-middle mb-0" data-pg-sort data-pg-records="erp_quote">
                         <thead>
                             <tr>
                                 <th>' . lang('Quote No') . '</th>

@@ -125,6 +125,7 @@ foreach ($methods as $row) {
 
 $list = pg_list_table_printed(array(
     'list' => 'view_shipping_methods',
+    'records' => 'shipping_method',
     'columns' => pg_commerce_list_specs(pg_shipping_method_list_columns($has_service), $sort_columns, $quick_edit),
     'levels' => $sort_levels,
     'rows' => $list_rows,

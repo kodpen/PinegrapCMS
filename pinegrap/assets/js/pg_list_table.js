@@ -3178,6 +3178,7 @@
             if (count) {
                 self.paint();
                 self.showDetails();
+                self.root.dispatchEvent(new CustomEvent('pg-list-table:again'));
                 self.say((count === 1) ? self.texts.rowOne : text(self.texts.rowMany, count));
             }
 

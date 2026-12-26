@@ -84,6 +84,7 @@ foreach ((array) db_items(pg_zone_list_sql() . " ORDER BY " . $order_by) as $zon
 
 $list = pg_list_table_printed(array(
     'list' => 'view_zones',
+    'records' => 'shipping_zone',
     'columns' => pg_zone_list_columns(true),
     'levels' => $sort_levels,
     'rows' => $list_rows,

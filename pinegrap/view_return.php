@@ -76,6 +76,7 @@ if (!$return) {
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/notification_records.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/return_tickets.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/return_mail_tick.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/assistant_panel.php');
 pg_notification_record_opened('return', $return['id'], $user);
 
 $return_id = (int) $return['id'];
@@ -1280,7 +1281,7 @@ echo
     <nav id="button_bar" class="pg-toolbar navigation" aria-label="' . h(lang('Button Bar')) . '">
         <a class="btn btn-sm btn-text theme-secondary" href="view_order.php?id=' . (int) $return['order_id'] . '"><i class="bi bi-receipt me-1" aria-hidden="true"></i>' . h(lang('View Order')) . '</a>
     </nav>
-    <div class="row g-7">
+    <div class="row g-7"' . pg_record_form_attributes('return', $return_id) . '>
         <div class="col-12 lg:col-8 2xl:col-9 order-1">
             <div class="card mb-7">
                 <div class="card-header bg-reset border-0 pg-title-section d-flex justify-content-between align-items-center">

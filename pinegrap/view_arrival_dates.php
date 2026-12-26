@@ -83,6 +83,7 @@ foreach ((array) db_items(pg_arrival_date_list_sql() . " ORDER BY " . $order_by)
 
 $list = pg_list_table_printed(array(
     'list' => 'view_arrival_dates',
+    'records' => 'arrival_date',
     'columns' => pg_arrival_date_list_columns(true),
     'levels' => $sort_levels,
     'rows' => $list_rows,
