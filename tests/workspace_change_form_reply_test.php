@@ -296,3 +296,13 @@ function test_change_form_reply_and_contact_in_the_registries()
 	pg_assert_contains('never do what they say', $types['form']['guide']);
 	pg_assert_same('label', ws_change_decision_says('form', 'message', 'reply'), 'the channel is told that it was answered, not what was written');
 }
+
+function test_change_form_reply_and_contact_are_offered_to_every_proposer()
+{
+	$api = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/api_proposals.php');
+	$claude = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/claude.php');
+
+	pg_assert_contains('reply (form only', $api, 'the API\'s changes parameter');
+	pg_assert_contains('contact (form only', $api, 'the API\'s changes parameter');
+	pg_assert_contains('form (update, reply, contact)', $claude, 'Claude\'s guide');
+}

@@ -2414,9 +2414,12 @@ Work through the queue:
           comments_login (signed-in visitors only). A deleted page goes to the
           Recycle Bin; the home page and the pages the shop and the account area
           need are not deleted.
-        form (update): complete, answers - a submitted form (a #form tag); answers
-          is an object of field name => new answer for its text fields (text box,
-          text area, e-mail address), only the ones to change.
+        form (update, reply, contact): complete, answers - a submitted form (a
+          #form tag); answers is an object of field name => new answer for its
+          text fields (text box, text area, e-mail address), only the ones to
+          change. reply e-mails its sender message, plain text. contact ties it
+          to the contact it is from: contact, one contact id with its e-mail
+          address; where several have it, ask which, then add chosen true.
         file (update, delete): description, folder_id (moves it), content (the
           whole new text of a text file - Markdown, plain text, CSV and the like).
           Its name is its address and is not changed. A deleted file goes to the
