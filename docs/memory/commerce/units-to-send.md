@@ -15,13 +15,13 @@ module: units_to_send
 - Where a shipped quantity was typed (`show_shipped_quantity`), that many, a typed 0 too. Where none was: all of the line once its address has a tracking number that left (below), less what was refunded before it did (`left-the-shop-counted-once.md`), else none.
 - A counter sale (`orders.type` `local`): all, handed over as it was paid.
 - `ship_date` and `delivery_date` are never read: the checkout fills them in as an estimate, and staff type real days into the same columns.
-- A line short of stock when its first parcel leaves gets what left written as its shipped quantity (`parcel-carries-what-is-here.md`). Open ends: a later number typed alone does not count the rest; the address reads Shipped, so the rest is not under "To ship".
+- A line short of stock when it is sent gets what left written as its shipped quantity (`parcel-carries-what-is-here.md`). Open ends: a later number typed alone does not count the rest; the address reads Shipped, so the rest is not under "To ship".
 - `complete` says nothing. A pickup handed over has only the shipped quantity.
 
 ## Does a bought label count as sent?
 - Architect: a number whose only source is the label service (`source` `carrier`) counts once it has moved: `delivered_at` filled, or a status past `created`. A number typed by staff, from a file, the API or a marketplace counts at once.
 - `shipped_at` is not read: it is filled when the label is bought.
-- "Mark as shipped", the bulk mark and an API call that names the label's number leave the parcel at `created`; they write the shipped quantity, and that counts (the tracking number file: #19747).
+- "Mark as shipped", the bulk mark and an API call that names the label's number leave the parcel at `created`; they write the shipped quantity, and that counts (the file: #19747).
 - A label voided takes its number away: the address waits again. A delivery taken back sets `created`, so a label-only number reads as not moved until the carrier answers again.
 - An address with a label that did not move waits to be picked and packed, but is never offered a second label.
 - The customer reads the same rule: the timeline's Shipped step (`pg_shipment_timeline_steps()`, `left` on each parcel), whether a return may be asked for (`pg_return_delivery_state()`), the ship time apps and guests see (`pg_shipment_rows_told()`).
