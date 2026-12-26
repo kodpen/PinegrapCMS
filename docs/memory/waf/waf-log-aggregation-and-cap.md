@@ -15,6 +15,12 @@ description: How waf_log aggregates by sha1 key + 5 min bucket, why the query st
 - Do NOT use `COUNT(*)` (full index scan in InnoDB, running on a live request). `MAX(id)` is constant-time from the index and, being auto-increment, accurate enough as a cut point.
 - The cap runs at 1/20 sweep frequency (retention cleanup 1/200): a safety valve that runs once in 200 during a flood is not a safety valve.
 
+## Who carries the log's period out?
+- `waf_upkeep($seconds)`: the log by its age and its row cap, expired automatic bans (the ladder's memory, `waf-ban-ladder.md`), reputation rows older than 30 days. The statements are `waf_upkeep_queries()`, 5,000 rows each.
+- Two callers: `waf_sweep()` on 1 in 200 requests, one slice of each; `job.php` (part `waf_upkeep`) on every tick, slice after slice for at most 5 seconds. The period shown under "How long we keep data" holds whether the firewall is on or off, so a new period of the firewall goes into this function, not into `waf_sweep()`.
+- 0 days: nothing is removed by age; the row cap stays.
+- `init.php` loads `waf.php`, so the job loads nothing for it.
+
 ## How should reports count?
 - Use `SUM(hit_count)`, not `COUNT(*)`; otherwise an attack looks like a handful of events.
 - A ban row (`ban`, `would-ban`) is written beside the row of the request that earned it, so the screen's request cards and the toolbar's request count leave it out; bans are counted on their own (`pg_waf_log_list_request_actions()`, #5859).

@@ -14,7 +14,7 @@ description: waf_auto_ban() escalation ladder: hit_count is the number of bans, 
 - No (owner, 2026-10-27, #2201; `workflow/decisions-made-waf.md`). `waf_register_offence()` reads `waf_last_category()` (set by `waf_log_event()` beside `waf_last_rule()`) before its own log rows; `waf_auto_ban_climbs($category)` is false for `rate`, and `waf_auto_ban(..., $climb = false)` writes `hit_count = hit_count, expires_at = GREATEST(expires_at, now + base)`: a rate ban is always the base length and does not raise the rung a later signature ban climbs from. Why: two campaign days with a busy page made a legitimate address's second ban 240 minutes.
 
 ## Are expired auto rows deleted at once?
-- No. `waf_sweep()` keeps them for the log retention period (30 days when retention is 0); that is the ladder's memory. `waf_ip_lists()` already filters `expires_at > now`, so enforcement is unaffected.
+- No. `waf_upkeep()` keeps them for the log retention period (30 days when retention is 0); that is the ladder's memory. `waf_ip_lists()` already filters `expires_at > now`, so enforcement is unaffected.
 - The Remove button deletes the row, which resets the ladder (deliberate).
 
 Related: docs/memory/waf/waf-ipv6-ban-column-width.md

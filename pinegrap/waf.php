@@ -5443,34 +5443,88 @@ function waf_sweep()
     waf_rate_sweep();
     waf_inflight_sweep();
 
-    $days = (int) waf_setting('waf_log_retention_days', 14);
+    waf_upkeep();
+}
+
+/**
+ * What the firewall keeps for a period, brought down to it: the log by its
+ * age and its row cap, expired automatic bans, and the reputation rows.
+ *
+ * Two callers: waf_sweep(), one slice of each on a request, and the general
+ * job (job.php), slice after slice until nothing is left or its share of time
+ * is spent. The periods hold whether or not the firewall is switched on, and
+ * waf_sweep() runs only while it is.
+ *
+ * @param float $seconds 0: one slice of each
+ * @return int rows removed
+ */
+function waf_upkeep($seconds = 0)
+{
+    if (!isset(db::$con) || !db::$con) {
+        return 0;
+    }
+
+    $stop    = microtime(true) + max(0, (float) $seconds);
+    $slice   = 5000;
+    $removed = 0;
+    $queries = waf_upkeep_queries(
+        time(),
+        (int) waf_setting('waf_log_retention_days', 14),
+        waf_log_cap_cut_off(),
+        waf_table_has_column('banned_ip_addresses', 'expires_at'),
+        $slice
+    );
+
+    foreach ($queries as $query) {
+        do {
+            $rows     = @mysqli_query(db::$con, $query) ? max(0, (int) mysqli_affected_rows(db::$con)) : 0;
+            $removed += $rows;
+        } while (($rows >= $slice) && (microtime(true) < $stop));
+    }
+
+    return $removed;
+}
+
+/**
+ * The DELETE statements of waf_upkeep(), each one slice long. Pure, so the
+ * periods can be tested without a database.
+ *
+ * Expired automatic bans are kept for as long as the log is kept (thirty
+ * days when retention is off). They block nothing - waf_ip_lists() skips an
+ * expired row - but waf_auto_ban() reads hit_count from them to make a repeat
+ * ban longer than the last, and a row deleted on expiry would reset that
+ * ladder every time.
+ *
+ * @param int  $now
+ * @param int  $days    the log's period; 0 keeps it by age for good
+ * @param int  $cut_off the newest id over the row cap, 0 for none
+ * @param bool $expires whether the bans carry an end
+ * @param int  $slice
+ * @return string[]
+ */
+function waf_upkeep_queries($now, $days, $cut_off, $expires, $slice)
+{
+    $now     = (int) $now;
+    $days    = max(0, (int) $days);
+    $limit   = " LIMIT " . max(1, (int) $slice);
+    $queries = array();
 
     if ($days > 0) {
-        @mysqli_query(
-            db::$con,
-            "DELETE FROM waf_log WHERE log_timestamp < " . (time() - ($days * 86400)) . " LIMIT 5000"
-        );
+        $queries[] = "DELETE FROM waf_log WHERE log_timestamp < " . ($now - ($days * 86400)) . $limit;
     }
 
-    // Expired automatic rows are kept for as long as the log is kept (thirty
-    // days when retention is off). They block nothing - waf_ip_lists() skips
-    // an expired row - but waf_auto_ban() reads hit_count from them to make a
-    // repeat ban longer than the last, and a row deleted on expiry would reset
-    // that ladder every time.
-    if (waf_table_has_column('banned_ip_addresses', 'expires_at')) {
-        $memory = (($days > 0) ? $days : 30) * 86400;
-
-        @mysqli_query(
-            db::$con,
-            "DELETE FROM banned_ip_addresses
-             WHERE source = 'auto' AND expires_at > 0 AND expires_at < " . (time() - $memory)
-        );
+    if ((int) $cut_off > 0) {
+        $queries[] = "DELETE FROM waf_log WHERE id <= " . (int) $cut_off . $limit;
     }
 
-    @mysqli_query(
-        db::$con,
-        "DELETE FROM waf_ip_reputation WHERE checked_at < " . (time() - 2592000)
-    );
+    if ($expires) {
+        $queries[] = "DELETE FROM banned_ip_addresses WHERE source = 'auto' AND expires_at > 0 AND expires_at < "
+            . ($now - ((($days > 0) ? $days : 30) * 86400)) . $limit;
+    }
+
+    $queries[] = "DELETE FROM waf_ip_reputation WHERE checked_at < " . ($now - 2592000) . $limit;
+
+    return $queries;
 }
 
 
@@ -5493,25 +5547,7 @@ function waf_sweep()
  */
 function waf_enforce_log_cap()
 {
-    $max_rows = (int) waf_setting('waf_log_max_rows', 20000);
-
-    if ($max_rows <= 0) {
-        return;
-    }
-
-    $result = @mysqli_query(db::$con, "SELECT MAX(id) AS max_id FROM waf_log");
-
-    if (!$result) {
-        return;
-    }
-
-    $row = @mysqli_fetch_assoc($result);
-
-    if (!$row || !$row['max_id']) {
-        return;
-    }
-
-    $cut_off = (int) $row['max_id'] - $max_rows;
+    $cut_off = waf_log_cap_cut_off();
 
     if ($cut_off <= 0) {
         return;
@@ -5520,6 +5556,25 @@ function waf_enforce_log_cap()
     // LIMIT keeps a single sweep short. Repeated calls converge on the cap
     // rather than one call stalling the request that happened to trigger it.
     @mysqli_query(db::$con, "DELETE FROM waf_log WHERE id <= " . $cut_off . " LIMIT 10000");
+}
+
+/**
+ * The newest id over the log's row cap, or 0 when nothing is over it.
+ *
+ * @return int
+ */
+function waf_log_cap_cut_off()
+{
+    $max_rows = (int) waf_setting('waf_log_max_rows', 20000);
+
+    if ($max_rows <= 0) {
+        return 0;
+    }
+
+    $result = @mysqli_query(db::$con, "SELECT MAX(id) AS max_id FROM waf_log");
+    $row = $result ? @mysqli_fetch_assoc($result) : null;
+
+    return $row ? max(0, (int) $row['max_id'] - $max_rows) : 0;
 }
 
 function waf_escape($value)
