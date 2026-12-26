@@ -1861,7 +1861,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - api/claude-plugin-overview.md: The Claude plugin "Pinegrap CMS" as a whole (2026-12-08): what it is, the decisions that bind it, its parts, which memory file holds what, how a skill or a later version is added
 - api/claude-plugin-refusal.md: The directory's refusal of the Claude plugin v1.0.0 (2026-12-09), "Reach that is declared but cannot be reviewed" (DP_TAG_BAN): what it rests on, the manifest warnings, the appeal
 - api/claude-plugin-tool-check.md: The site's MCP tools checked against Claude's directory rules (2026-11-14): name length, annotations, and the routes that move money or issue stored value, by route id and scope
-- api/connections-registry.md: Registry of outside services (pg_connections_registry()): a row, the count rule, the figure (93 + 12 MCP connectors), the difference from the census's 79, adding a service
+- api/connections-registry.md: Registry of outside services (pg_connections_registry()): a row, the count rule, the figure (96 + 12 MCP connectors), the difference from the census's 79, adding a service
 - api/design-replace-text.md: The proposal operation replace_text: an agent changes a page's words without the element's whole text; what it reads, letter case, whole word, the refusal design_text_not_found, the dry run's steps
 - api/event-subscription-permissions-in-force.md: An application's event subscriptions are never sent more than its own calls may read: asked at queueing and at sending, the Events tab line, the bell line
 - api/form-submitted-source.md: The form.submitted event says where the record came from (source) and, for a record an order made, the order and its line; which doors announce it, which stay quiet, what an order-made record gives
@@ -2723,6 +2723,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - platform/proxy-https-trust.md: HTTPS behind a proxy: pg_forwarded_https() parses the headers, pg_https_peer_trusted() says whose word counts (Trusted Proxies, Cloudflare, the constant); who asks which.
 - platform/record-rename-address.md: A renamed record (post, category) keeps its old pretty address: form_old_address (11.0.279), the 301 from /<page>/<old name>, ?category=<old name>, live names first, 20 a record (#11439)
 - platform/renamed-records-hunt.md: Bug hunt (2026-12-23) of a page, product, category, file, form, offer code or contact group renamed: what was fixed, read clean, left
+- platform/restore-files-placement.md: How a restore brings files/ and layouts/: copied beside the site's before the load, moved right after the swap while the site answers 503, counted, and only then the old side goes
 - platform/return-address-send-to.md: send_to of the Sign in, Forgot password, Sign up and Log out links: one return address, never a nested one (pg_visitor_return_url()); the 301 of old nested addresses of membership pages
 - platform/search-and-audits-screen.md: Search and audits screen (search_audits.php): engine cards, state, progress and failure sources, the job switch, Run now, where it is linked
 - platform/secure-mode-lockout-way-out.md: The loop guard's 500 page of a site locked out by Secure Mode behind an untrusted proxy points at test_secure_mode.php as the way out and never names a file constant

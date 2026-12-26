@@ -355,6 +355,7 @@
 - channel-memory-note.md: The system note when a channel's or the general memory changes (#10546): text, writer, the burst rule, the write path, no agent woken [decision: here]
 - channel-memory-search.md: Memory search (search= on the two memory lists) and GET /workspace/memory/projects: word match, page, snippet, the measure that kept it without an index
 - channel-memory.md: A channel's memory (ws_channel_memory) and the decision mark by a person or an agent (ws_messages.marked_by_kind): rows, routes, the index in the brief, the Memory tab [decision: decisions-made-schema-27.md, decisions-made-workspace-39.md, decisions-made-workspace-63.md, decisions-made-workspace-7.md, decisions-made-workspace-9.md]
+- channel-messages-read-together.md: Files, e-mails, polls, approvals, read receipts and agent requests of a channel's messages are read by list: the functions, what must stay, the figures, what is left
 - channel-note-card.md: A note's card in a channel and its windows: look (plain card, full width), Show all, the foot, the card menu, Write a note, Edit, the Versions drawer (workspace_channel_notes.js)
 - channel-note-move.md: Move to this channel (ws_note_move(), POST /workspace/notes/{id}/move) makes a person's note the channel's; Copy to my notes (ws_note_copy_mine()) is the way back [decision: here]
 - channel-note-owned.md: A channel's note (ws_notes.owner_channel_id): access from the channel, off My Notes and its limit (ws_note_own_sql(), guard test), WS_NOTE_CHANNEL_LIMIT, who deletes it, deleted with its channel [decision: decisions-made-schema-48.md, decisions-made-workspace-49.md]
@@ -606,7 +607,9 @@
 - model-assistant-site-log.md: The Site Log line of a model assistant's answer: "@handle answered a request in #channel (its name)" through ws_ai_log_answered() and ws_ai_log_line(); Pinegrap AI's own lines unchanged (#8454)
 - model-assistants-anthropic.md: Anthropic (Claude) as a provider of model assistants: why it was added, how the Messages API is translated to and from Pinegrap AI's chat completions loop, what its reference said (2026-11-12) [decision: decisions-made-workspace-15.md]
 - model-assistants-hunt.md: Bug hunts of the Workspace model assistants (#16174, 2026-12-19): Try error, cancelled requests, running state put back after a throw, key kept out of the error; what read clean
-- model-assistants.md: Model assistants (ws_agents kind 'model'): providers and their data terms, the card, how ws_ai_step() answers a model:<id> request with the assistant's address, key, model and application [decision: decisions-made-product-127.md, decisions-made-product-393.md]
+- model-assistants.md: Model assistants (ws_agents kind 'model'): providers, the card, how ws_ai_step() answers a model:<id> request with the assistant's address, key, model and application [decision: decisions-made-product-127.md, decisions-made-product-393.md]
+- model-provider-marks.md: The marks of a model provider's row (tools, pictures, typed address, API shape, forced and parallel calls), the names people type, the order of the rows
+- model-provider-terms.md: What each model provider does with what is sent to it (training, how long it is kept, where), with the day its page was read
 - my-tasks-agent-switch.md: My Tasks' "Agent channels" switch, on at first and kept in ws-tasks-agents (mode include or out), and the toast with "Open it" for a task just made that the list leaves out (#17868)
 - my-tasks-bar-one-line.md: The widths of My Tasks' bar from 576 px: when its six views turn into a select, why the search has a 6rem basis, when the bar may take a second row (large text)
 - my-tasks-hunt.md: Second bug hunt of My Tasks (2026-12-22, PR #17573) - list, Board, add line, noticed tasks, count beside the name: eight faults fixed, what read clean, what was left
@@ -736,6 +739,7 @@
 - support-requests.md: Support requests (help centre) as a whole: a support-box mail conversation, its doors, what the customer sees, privacy, what was left out, which file holds each part [decision: here]
 - table-window-sheet-paste-quotes.md: The table window and the writing box read a sheet's quoted cells on paste (#16401); a shut item of a letter's or number's menu is dimmed (#16402)
 - tags-neutral-in-shared-texts.md: Texts read by others than their writer (a discussion's title, a task made of a reply, webhook and flow texts) read a # tag as a neutral word, a message tag as its number (PR #16901) [decision: here]
+- talk-assistants-list.md: ws_talk_assistants(), the one list of the assistants a person can talk with: Pinegrap AI, Claude, each model assistant that passed its test; what stays a pair, what closes a talk
 - task-app-mark.md: Task application mark (ws_tasks.app_id, #9994): routes that write it, "Made by <application>", the "Made by agents" filter on My Tasks, created_by_app and made_by in the API [decision: decisions-made-schema-23.md]
 - task-bin-hunt.md: Bug hunt of deleting a Workspace task (2026-12-21, PR #17398): nine faults fixed, what read clean, what was left
 - task-bin-screens.md: The screens of the Workspace task bin (PR #17274): Delete in the task menu, the confirm, the Undo toast, the Deleted tasks view of the Tasks screen and a channel's list, Restore and Delete for good [decision: decisions-made-workspace-88.md]
@@ -755,6 +759,7 @@
 - task-work-hunt.md: Hunt of Workspace task checklist and notes (includes/workspace/task_work.php, PR #13640): what it fixed, what read clean
 - tasks-merge-census-2.md: MC6 census, second part: what the task rows, bars and reads build twice, what differs for no reason, the other places that draw a task, the proposal with sizes and what needs the owner's word [decision: here]
 - tasks-merge-census.md: MC6 census of the task screens (2026-12-22): My Tasks, a channel's Board tab, the task card, the task drawer: what each has, what is one already, which code builds it
+- tasks-read-together.md: What a list of tasks (My tasks, a channel's board, one task, the bin, My day, the API) reads once for all its tasks, what may not be done while it is held, and which lists still read a task at a time
 - template-screen-long-names.md: Channel template screen on a phone: the "After these tasks" toggles end a long name in an ellipsis, a card in a writing box wraps its name (#17914)
 - thread-panel-width-drag.md: Dragging the discussion panel edge: one width write a frame, nothing restyled on .ws-app, rows held out of layout after the first drag, agent lines fitted at release, measurements
 - timeline-hunt.md: Bug hunt of the Decision Timeline (timeline.php, workspace_timeline.php, startTimeline(), GET /workspace/decisions), 2026-12-08: one fault fixed, what read clean, what was left and why

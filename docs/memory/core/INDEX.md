@@ -272,6 +272,7 @@
 - import-users-new-account-mail.md: Import Users sends its "New Account" e-mail through pg_user_new_account_mail(), as Create User does: the reader's language, the sign-in address, an unsent one named on the result page
 - import-users-opt-in.md: The opt-in status of the contact Import Users makes: the rule, switch, consent record and result of Import Contacts, from the same functions; the contact's audit line (#17935) [decision: decisions-made-product-287.md]
 - import-users-shortened-numbers.md: Import Users leaves a number the spreadsheet shortened to 9,05321E+11 empty and names it, with Import Contacts' reader; what else that brought, which other imports lack it
+- import-zero-dates.md: A date cell of zeros only (0, 0000-00-00 00:00:00, 00/00/0000) in an imported file means no date: which importers read it so, what is still refused
 - important-files-and-js-twins.md: Key product files and their roles; which scripts have a .src/.min twin chosen by ENVIRONMENT_SUFFIX (edit both) and which are served as written; where front-end JS lives. [decision: decisions-made-files.md, decisions-made-workspace-6.md]
 - init-constants-and-config-file.md: Constants defined in init.php (CONFIG_FILE_PATH, OUTPUT_PATH, ECOMMERCE, ADS ...) and how data/config.php is written (installer, settings screens, escaping, closing tag). [decision: here]
 - install-lock-sign-in-rules.md: The install screen's lock keeps the panel's sign-in rules: a disabled administrator is refused, a second step or owed setup is passed on mfa.php first; the upgrade bridge never skips it [decision] [decision: here]
@@ -375,6 +376,7 @@
 - panel-stylesheet-sources.md: A new panel CSS rule in a backend_<topic>.src.css of its own and its list line (LF4), what each source must hold, the reader pg_css_bundle_text() tests use
 - panel-turkish-terms-2.md: The Turkish panel says "siz" to its reader; more Turkish words (shipping method, Site Log lines, Cloudflare values, private label, gift card, Workspace agent), continued from panel-turkish-terms [decision: decisions-made-workspace-9.md]
 - panel-turkish-terms.md: Turkish words for panel terms translated in several ways (Manager role, contact group, password pages, Guide, short link, opt-in/opt-out, visitor order steps, ERP quotes, Anonymous) [decision: decisions-made-product-8.md]
+- paper-date-month-as-word.md: A paper whose language writes day and month in another order than the site shows the month as a word, "3 April 2026": pg_paper_date(), which papers ask it, what never does
 - passkey-account-section.md: Passkeys on the account page (pg_passkey_account_section(), PR #1384, #2226): who may add one, the proofs incl. the e-mailed code, recovery codes of passkey-only accounts, rename and remove [decision: here]
 - passkey-ceremonies.md: Passkeys of accounts: user_passkeys (11.0.13), includes/fn/passkeys.php, passkey.php, the passkey at the second step of mfa.php, the account page; decisions in passkey-decisions
 - passkey-decisions.md: Lasting decisions of the passkeys work (approved 2026-10-19, built in 2026.11.0) and the memory file that holds each built piece [decision: decisions-made-product-232.md]
