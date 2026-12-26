@@ -11,8 +11,8 @@ module: assistant_panel, list_table
 ## Who tells the page?
 - Any decided card: Apply, "Apply all", a change applied under a leave as it came, Undo, a bulk change once its last slice ran, a design proposal, an "Undo this run". `pgAssistantCards.told()` compares the cards before and after and calls `window.pgRecordsChanged()` once.
 - A card applied or taken back in the last ten minutes carries `changed`: kind, id, and `gone` for a deletion or the undo of a new record; never a value (`includes/workspace/change_open_records.php`). A card whose record the reader may not see carries none. A variant set and a product group name their products too.
-- The Assistant column is part of the panel page, the Workspace included. Another tab of the same browser hears it over a BroadcastChannel named by the site's path, with no request; one in the background reads once it is looked at. That is how a channel's card in the Workspace (`ws_action_changed()`) and the Studio's Assistant tab reach an open list.
-- Another person's screen, browser or device hears nothing.
+- The Assistant column is part of the panel page, the Workspace included. Another tab of the same browser hears it over a BroadcastChannel named by the site's path, no request; one in the background reads once it is looked at. That is how a channel's card in the Workspace (`ws_action_changed()`) and the Studio's Assistant tab reach an open list.
+- Another person's screen, browser or device hears nothing; its save still leaves the change alone.
 
 ## What does a list do?
 - `Driver.prototype.again()` asks `list_table_rows` with `ids` and `whole` for the rows on screen: `pg_list_table_again_answer()` holds the batch's own query to those ids, so rights, filter, columns and cells are the list's. Forty changes are one request (500 rows at most each); none when no row of theirs is drawn. A list printed whole reads its own page again.
@@ -23,6 +23,8 @@ module: assistant_panel, list_table
 - Something typed (`pgFormKeeper.changed()`, the same rule as the question on leaving), a window open, or a form back from a refused save: nothing is written; the line stands above the form. The save then keeps both sides by the screen's own guard (`core/form-left-open-hunt.md`).
 - A screen that cannot follow in place writes nothing at all and shows the line: a field more or less, other data for its inline scripts, another window, a hidden value a script may keep. Edit Product with "Submit Form" fields is such a one: its script draws rows the server's page does not have.
 - View Order exchanges its head and its cards whole (`data-pg-records-part`); a refund window that would say another amount brings the line.
+
+- A deleted or binned record: the line says so and every submit button of the form goes. The server refuses a save of a binned product and of a deleted contact; a page in the Recycle Bin may still be saved there.
 
 ## What was met on the way?
 - The question on leaving missed a field that names a form standing empty elsewhere (`form="staff_note_form"`, the order's staff note); `shown()` in `pg_form_keeper.js` counts such fields now.

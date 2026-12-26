@@ -282,6 +282,14 @@
 
         if (gone) {
             this.line(window.pgLang('This record was deleted or put in the Recycle Bin.'), false);
+            // There is nothing left to save into: no button and no Enter.
+            Array.prototype.forEach.call(this.form.elements, function (el) {
+                if ((el.type === 'submit') || (el.type === 'image')) {
+                    el.disabled = true;
+                    el.hidden = true;
+                    el.classList.add('d-none');
+                }
+            });
 
             return Promise.resolve();
         }
@@ -346,7 +354,7 @@
 
             if (now[key].el.type !== 'hidden') {
                 shown.push([self.was[key].el, now[key].el]);
-            } else if (/_was$|^opened_values$/.test(name)) {
+            } else if (/_was(\[\w*\])?$|^opened_values$/.test(name)) {
                 hidden.push(key);
             } else if (box) {
                 // The record a picker chose: written through its own box.

@@ -304,18 +304,30 @@ function pg_pb_group_links_change($stored, $posted)
  * @param array $post
  * @param array $stored_groups group ids the product is in now
  * @param array $stored_images file names, cover first
+ * @param array $stored_zones  zone ids it ships to now
  * @return array
  */
-function pg_pb_keep_unmoved_links($post, $stored_groups, $stored_images)
+function pg_pb_keep_unmoved_links($post, $stored_groups, $stored_images, $stored_zones = array())
 {
-    if (is_string($post['catalog_group_ids_was'] ?? null)) {
-        $change = pg_pb_group_links_change(
-            explode(',', $post['catalog_group_ids_was']),
-            is_array($post['catalog_group_ids'] ?? null) ? $post['catalog_group_ids'] : array());
+    foreach (array('catalog_group_ids' => $stored_groups, 'allowed_zones' => $stored_zones) as $field => $stored) {
+        if (is_string($post[$field . '_was'] ?? null)) {
+            $change = pg_pb_group_links_change(
+                explode(',', $post[$field . '_was']),
+                is_array($post[$field] ?? null) ? $post[$field] : array());
 
-        $post['catalog_group_ids'] = array_map('strval', array_values(array_unique(array_merge(
-            array_diff(array_map('intval', $stored_groups), $change['remove']),
-            $change['add']))));
+            $post[$field] = array_map('strval', array_values(array_unique(array_merge(
+                array_diff(array_map('intval', $stored), $change['remove']),
+                $change['add']))));
+        }
+    }
+
+    // A shelf address nobody changed is not written.
+    if (is_array($post['product_bin'] ?? null) && is_array($post['product_bin_was'] ?? null)) {
+        foreach ($post['product_bin_was'] as $location_id => $was) {
+            if (isset($post['product_bin'][$location_id]) && ($post['product_bin'][$location_id] === $was)) {
+                unset($post['product_bin'][$location_id]);
+            }
+        }
     }
 
     if (is_string($post['selected_images_was'] ?? null)
@@ -1102,6 +1114,7 @@ function pg_pb_list_fields()
         'stock_location' => 1,
         'stock_location_was' => 1,
         'product_bin' => 1,
+        'product_bin_was' => 1,
         'several_options' => 1,
         'view_pictures' => 1,
         'view_were' => 1,
@@ -1513,6 +1526,17 @@ function pg_pb_drop_unchanged_columns($product, $post)
 
 
 /**
+ * The block the Image Code box shows: the product's own, else the site's.
+ *
+ * @param string $code products.code
+ * @return string
+ */
+function pg_pb_image_code_shown($code)
+{
+    return ((string) $code !== '') ? (string) $code : (string) db_value("SELECT product_image_code_template FROM config");
+}
+
+/**
  * The product columns compared with what Edit Product was drawn with. Left
  * out: the columns with a guard of their own (the stock, the money boxes, the
  * measures, the cover picture, the address) and the ones the save works out
@@ -1527,6 +1551,11 @@ function pg_pb_opened_kinds()
     foreach (array_keys($kinds) as $column) {
         if (preg_match('/^(id|user|timestamp|price|compare_at_price|extra_shipping_cost|enabled|weight|length|width|height|image_name|address_name|ai_fields|inventory.*|out_of_stock|out_of_stock_timestamp|bundle.*|seo_.*|rating_.*|recycled.*)$/', $column)) {
             unset($kinds[$column]);
+        } elseif (($kinds[$column] === 'number_null') && !in_array($column, array('tax_rate', 'preorder_limit'), true)) {
+            // A switch that is off or a choice left empty posts '' where the
+            // row holds 0 or nothing: the same to every column but the two
+            // whose nothing has a meaning of its own.
+            $kinds[$column] = 'number';
         }
     }
 
@@ -5933,11 +5962,7 @@ function pg_pb_render_product_screen($values = array(), $context = array())
     // default from config only fills a new product, or a stored product that
     // was saved without a block. Saving writes the block to both places (see
     // pg_pb_store_image_code_template()), so the default follows the last save.
-    $image_code = (string) $v('code');
-
-    if ($image_code === '') {
-        $image_code = (string) db_value("SELECT product_image_code_template FROM config");
-    }
+    $image_code = pg_pb_image_code_shown($v('code'));
 
     // Barcodes. Nothing is rendered when the feature is off in settings, which is
     // also what the save path checks — an operator who cannot see the switch must
@@ -6177,6 +6202,8 @@ function pg_pb_render_product_screen($values = array(), $context = array())
             '<input type="hidden" name="height_was" value="' . h($v('height', '0')) . '" />' .
             '<input type="hidden" name="enabled_was" value="' . ($v('enabled', '') ? '1' : '0') . '" />' .
             '<input type="hidden" name="catalog_group_ids_was" value="' . h(implode(',', array_map('intval', $v('catalog_group_ids', array())))) . '" />' .
+            '<input type="hidden" name="allowed_zones_was" value="' . h(implode(',', array_map('intval', $v('allowed_zones', array())))) . '" />' .
+            '<input type="hidden" name="options_was" value="' . h(pg_pb_plain_option_ids($pg_product_id)) . '" />' .
             '<input type="hidden" name="selected_images_was" value="' . h(pg_pb_images_digest($v('selected_images', array()))) . '" />';
     }
 
@@ -7882,7 +7909,7 @@ function pg_pb_load_product($product_id)
 
     // What the row holds as the form is drawn, before it is turned into what
     // the boxes show (pg_pb_untouched_columns()).
-    $row['pg_pb_opened'] = pg_form_opened_text($row, pg_pb_opened_kinds());
+    $row['pg_pb_opened'] = pg_form_opened_text(array('code' => pg_pb_image_code_shown($row['code'])) + $row, array('address_name' => 'text') + pg_pb_opened_kinds());
 
     // Prices are stored in cents; the box shows currency, written with the
     // panel language's decimal separator the money mask reads
@@ -8007,6 +8034,45 @@ function pg_pb_load_product($product_id)
 
 
 /**
+ * The options of the attributes a product has one of, as the screen's cards
+ * open: option ids, lowest first, joined by commas. Those it can have
+ * several of travel with fields of their own (pg_product_several_posted()).
+ *
+ * @param int $product_id
+ * @return string
+ */
+function pg_pb_plain_option_ids($product_id)
+{
+    $ids = array_map('intval', array_column(array_filter(
+        (array) db_items("SELECT attribute_id, option_id FROM products_attributes_xref WHERE product_id = '" . (int) $product_id . "'"),
+        function ($row) {
+            static $several = null;
+            $several = ($several === null) ? array_map('intval', (array) pg_product_attribute_hold_ids(true)) : $several;
+
+            return !in_array((int) $row['attribute_id'], $several, true);
+        }), 'option_id'));
+    sort($ids);
+
+    return implode(',', $ids);
+}
+
+/**
+ * Whether the cards still say the options the screen opened with: the ones
+ * stored now then stay. Pure.
+ *
+ * @param array $attributes the row's array('attribute_id', 'option_id') pairs
+ * @param array $post
+ * @return bool false for a form without the opened options
+ */
+function pg_pb_options_unmoved($attributes, $post)
+{
+    $ids = array_map('intval', array_column($attributes, 'option_id'));
+    sort($ids);
+
+    return is_string($post['options_was'] ?? null) && (implode(',', $ids) === $post['options_was']);
+}
+
+/**
  * Write the product screen back to an existing product.
  *
  * Mirrors pg_pb_save_new_product() for the single-product case, with three
@@ -8070,7 +8136,14 @@ function pg_pb_update_product($product_id)
     $untouched = pg_pb_untouched_columns($product, $_POST, pg_pb_opened_kinds());
 
     if ($untouched) {
-        $product = array_intersect_key((array) db_item("SELECT * FROM products WHERE id = '" . e($product_id) . "'"), array_flip($untouched)) + $product;
+        $stored = (array) db_item("SELECT * FROM products WHERE id = '" . e($product_id) . "'");
+
+        // A product without a block of its own is saved with the one shown.
+        if ((string) ($stored['code'] ?? '') === '') {
+            $untouched = array_values(array_diff($untouched, array('code')));
+        }
+
+        $product = array_intersect_key($stored, array_flip($untouched)) + $product;
     }
 
     // The address is only recalculated when the operator changed it or when the
@@ -8084,7 +8157,10 @@ function pg_pb_update_product($product_id)
     $address_source = isset($_POST['address_name']) ? trim($_POST['address_name']) : '';
     $current        = db_value("SELECT address_name FROM products WHERE id = '" . e($product_id) . "'");
 
-    if (($address_source !== '') && ($address_source !== $current)) {
+    // One that still says what the screen opened with was changed elsewhere.
+    $address_kept   = pg_form_opened_untouched($_POST['opened_values'] ?? null, array('address_name' => $address_source), array('address_name' => 'text'));
+
+    if (($address_source !== '') && ($address_source !== $current) && !($address_kept && ($current != ''))) {
         $product['address_name'] = prepare_catalog_item_address_name($address_source, $product_id, 'product');
     } elseif ($current == '') {
         if ($product['short_description'] !== '') {
@@ -8369,7 +8445,8 @@ function pg_pb_update_product($product_id)
 
     $several_note = pg_product_options_screen_write(
         $product_id,
-        $variants ? $variants[0]['attributes'] : (pg_pb_attributes_cleared($_POST) ? array() : NULL),
+        pg_pb_options_unmoved($variants ? $variants[0]['attributes'] : array(), $_POST) ? NULL
+            : ($variants ? $variants[0]['attributes'] : (pg_pb_attributes_cleared($_POST) ? array() : NULL)),
         $_POST);
 
     // Only ever adds. pg_assign_product_barcode() leaves a product that already

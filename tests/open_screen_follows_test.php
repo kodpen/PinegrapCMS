@@ -325,7 +325,8 @@ function test_open_screen_form_that_cannot_follow()
 	pg_assert_same('1234,50', $got['values'][2], 'a field that would not take its value: the opened values stay');
 	pg_assert_same(1, count($got['lines']));
 
-	$got = open_screen_follows_form("await tell([{kind: 'product', id: 12, gone: true}]); console.log(JSON.stringify(out()));");
+	$got = open_screen_follows_form("var save = new Field('submit_save', 'Save', {type: 'submit', classList: {add: function () {}}}); live.elements.push(save); await tell([{kind: 'product', id: 12, gone: true}]); console.log(JSON.stringify(Object.assign(out(), {save: [save.disabled, save.hidden]})));");
+	pg_assert_same(array(true, true), $got['save'], 'Save is not offered for a record that is gone');
 	pg_assert_same(array(array('alert', 'This record was deleted or put in the Recycle Bin.', 2)), $got['lines'], 'a deleted record says so, with nothing to reload');
 	pg_assert_same(0, $got['fetched']);
 }

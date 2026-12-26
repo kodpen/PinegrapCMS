@@ -158,6 +158,8 @@ function test_product_builder_field_names_unchanged()
 		'secondary_weight_points',
 		'selected_images[]',
 		'selected_images_was',
+		'allowed_zones_was',
+		'options_was',
 		'selection_type',
 		'send_to',
 		'send_to_page',
