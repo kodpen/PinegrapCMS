@@ -12908,7 +12908,7 @@ function check_reservations($liveform)
 
         // A piece that takes no place is sold only beside one of the same
         // date that takes one.
-        foreach (pg_event_kind_lines_alone($standing) as $order_item_id) {
+        foreach ($standing ? pg_event_kind_lines_alone($standing) : array() as $order_item_id) {
             remove_order_item($order_item_id);
             $liveform->add_notice(lang(array('string' => 'We\'re sorry, {var:1} has been removed from your order: it can only be reserved together with another ticket for the same date.', 'vars' => array(h($standing[$order_item_id][3])))));
         }
