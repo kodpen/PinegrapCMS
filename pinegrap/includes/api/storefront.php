@@ -24,7 +24,6 @@ if (!defined('PG_API_ENTRY') && !defined('PG_API_PANEL')) {
 	exit;
 }
 
-require_once(dirname(__FILE__) . '/resources/storefront_proofs.php');
 require_once(dirname(__FILE__) . '/storefront_limits.php');
 require_once(dirname(__FILE__) . '/storefront_session.php');
 
