@@ -19,6 +19,7 @@ description: Time in unit tests: each test gets the run's time limit back (Windo
 ## How does a test stay free of the clock?
 - A test never reads the clock itself, it is given a fixed time, and one that compares two runs takes the time out of what it compares; where the product reads its own clock, the run goes through `pg_test_in_one()` (`tests/helpers/clock_turn.php`), which repeats a run the minute or the day turned in (#21153).
 - What is expected and what the product answers are read inside the same run: `list($today, $given) = pg_test_in_one(PG_TEST_ONE_DAY, function () { return array(date('Y-m-d'), product()); });`, asserted after it, since a failed assertion of a run that is made again stays failed (#21362).
+- A stand-in for the database's clock starts at `time()`, never at a fixed moment ahead: `marketplace_queue_run.php` started at 1800000000 and went red on 15 January 2027 (#21362).
 - To show such a fault, hold the clock with a preloaded library that answers `time()`, `gettimeofday()` and `clock_gettime()`, turn midnight at each reading in turn, and give `realpath_cache_size=0`, or PHP's own path cache reads the clock thousands of times. A helper that sets its own time zone needs the midnight of that zone.
 
 Related: docs/memory/workflow/pre-push-checks.md, docs/memory/workflow/unit-test-runner.md
