@@ -70,6 +70,41 @@ function test_a_call_loads_the_files_of_its_route_alone()
 	}
 }
 
+// Each file of the list in a process of its own, as a call has it: nothing
+// another route loaded is there.
+function test_each_file_alone_has_its_routes_functions()
+{
+	$files = array_values(array_unique(array_values(api_route_files_load_test_run()['files'] ?? array())));
+	$files = array_values(array_diff($files, array('')));
+	$total = 0;
+	$wrong = array();
+
+	foreach (array_chunk($files, 8) as $chunk) {
+		$running = array();
+
+		foreach ($chunk as $file) {
+			$running[$file] = popen(escapeshellarg(PHP_BINARY) . ' -d memory_limit=-1 '
+				. escapeshellarg(__DIR__ . '/helpers/api_route_file_alone_run.php') . ' ' . escapeshellarg($file) . ' 2>&1', 'r');
+		}
+
+		foreach ($running as $file => $pipe) {
+			$output = (string) stream_get_contents($pipe);
+			pclose($pipe);
+			$marker = strrpos($output, '@@RESULT@@');
+			$result = ($marker === false) ? null : json_decode(substr($output, $marker + 10), true);
+
+			if (!is_array($result) || $result['missing'] || ($result['routes'] === 0) || ($result['all'] > 40)) {
+				$wrong[] = $file . ': ' . (is_array($result) ? json_encode($result) : substr($output, 0, 500));
+			}
+
+			$total += $result['routes'] ?? 0;
+		}
+	}
+
+	pg_assert_same(array(), $wrong, 'every route finds its functions in a fresh process');
+	pg_assert_true($total > 400, 'routes tried: ' . $total);
+}
+
 function test_what_names_a_resources_function_loads_it_first()
 {
 	$apart = api_route_files_load_test_apart();

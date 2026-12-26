@@ -21,7 +21,7 @@ description: Which files a Site API call loads: every route's rows, a handler's 
 
 ## How is a new resource or route added?
 - A new file: its gate takes `PG_API_ENTRY` or `PG_API_PANEL`; one line in `api_route_files()`; not in `bootstrap.php`. A new route under an id already listed needs nothing.
-- `tests/api_route_files_load_test.php` fails when a row names a function its file does not reach, when a line of the list has no route, when `orders.list` loads another area, and when a function of a resource, or of a file only resources load, is used without a load before it.
+- `tests/api_route_files_load_test.php` fails when a row names a function its file does not reach, when a line of the list has no route, when a file's routes miss a function in a process of its own (all 442), when `orders.list` loads another area, and when a function of a resource, or of a file only resources load, is used without a load before it.
 - A test that sets stand-ins beside one file reads it with `pg_test_file_alone()` (`tests/helpers/file_alone.php`), which leaves out the loads.
 
 ## What did it save?
