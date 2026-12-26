@@ -106,7 +106,12 @@ function test_staff_filled_cart_keeps_the_customers_own_row()
 
 	$own = $run['ads'];
 	$run = staff_filled_cart_run(array(array('browser' => array(), 'mark' => 'customer'), $pay, $staff, array('cookies' => array('refused' => '1')), $pay, $refuse));
-	pg_assert_same(array_column($own, 'ids'), array_column($run['ads'], 'ids'), 'a refusal in the staff browser takes nothing off');
+	// The click id carries the moment it was read, and the two runs may fall
+	// on either side of a second.
+	$ids = function (array $rows) {
+		return preg_replace('/"fb\.1\.\d+\.fbcustomer"/', '"fb.1.0.fbcustomer"', array_column($rows, 'ids'));
+	};
+	pg_assert_same($ids($own), $ids($run['ads']), 'a refusal in the staff browser takes nothing off');
 	pg_assert_same(array(1), array_values(array_unique(array_map('intval', array_column($run['ads'], 'person')))), 'nor the person');
 
 	$run = staff_filled_cart_run(array(array('browser' => array(), 'mark' => 'customer'), $pay, $refuse));

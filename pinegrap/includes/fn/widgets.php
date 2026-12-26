@@ -8010,9 +8010,11 @@ function pg_sw_page_address_kept($method, $address)
 
 // Keeps the address of the calendar the visitor looks at, where the event
 // page's "Back to Calendar" leads (the calendar widget and the classic
-// calendar view page).
+// calendar view page). The page is drawn at every visit: a copy from the page
+// cache would not write the address.
 function pg_sw_keep_calendar_address()
 {
+    if (function_exists('pg_page_cache_personal')) pg_page_cache_personal('calendar');
     $address = (string)get_request_uri();
     if (pg_sw_page_address_kept(isset($_SERVER['REQUEST_METHOD']) ? $_SERVER['REQUEST_METHOD'] : '', $address)) {
         $_SESSION['software']['last_calendar_view_url'] = $address;
@@ -8547,22 +8549,26 @@ function _pg_sw_search_groups_read($group_ids)
     while ($level) {
         $all += array_fill_keys($level, true);
         $next = array();
-        foreach ((array)db_items("SELECT id, parent_id FROM product_groups WHERE parent_id IN (" . implode(',', $level) . ") AND enabled = '1'") as $group) {
-            $read['groups'][(int)$group['parent_id']][] = array('id' => $group['id']);
-            // Two of the groups asked for can stand one below the other.
-            if (!isset($all[(int)$group['id']])) $next[] = (int)$group['id'];
+        foreach (array_chunk($level, 1000) as $ids) {
+            foreach ((array)db_items("SELECT id, parent_id FROM product_groups WHERE parent_id IN (" . implode(',', $ids) . ") AND enabled = '1'") as $group) {
+                $read['groups'][(int)$group['parent_id']][] = array('id' => $group['id']);
+                // Two of the groups asked for can stand one below the other.
+                if (!isset($all[(int)$group['id']])) $next[] = (int)$group['id'];
+            }
         }
         $level = $next;
     }
     if (!$all) return $read;
     $products = array();
-    foreach ((array)db_items(
-        "SELECT products_groups_xref.product_group, products.id, products.price
-         FROM products_groups_xref INNER JOIN products ON products.id = products_groups_xref.product
-         WHERE products_groups_xref.product_group IN (" . implode(',', array_keys($all)) . ")
-           AND products.enabled = '1' AND products.selection_type != 'donation'") as $product) {
-        $read['products'][(int)$product['product_group']][] = array('id' => $product['id'], 'price' => $product['price']);
-        $products[] = $product['id'];
+    foreach (array_chunk(array_keys($all), 1000) as $ids) {
+        foreach ((array)db_items(
+            "SELECT products_groups_xref.product_group, products.id, products.price
+             FROM products_groups_xref INNER JOIN products ON products.id = products_groups_xref.product
+             WHERE products_groups_xref.product_group IN (" . implode(',', $ids) . ")
+               AND products.enabled = '1' AND products.selection_type != 'donation'") as $product) {
+            $read['products'][(int)$product['product_group']][] = array('id' => $product['id'], 'price' => $product['price']);
+            $products[] = $product['id'];
+        }
     }
     pg_market_prices_read($products);
     return $read;
@@ -8585,6 +8591,32 @@ function _pg_sw_search_group_price($range)
                . pg_shown_price_output($range['largest_price'], false, '', 'html');
     }
     return ($discounted ? '<span class="software_discounted_price">' . $price . '</span>' : $price) . $tax_note;
+}
+
+// The collection of page regions each page shows, read together: that of its
+// style, or of its folder's for a page without one, and "a" when the style
+// names none. $pages: page id => array(style: its own style or 0, folder).
+function pg_search_page_collections(array $pages)
+{
+    $styles = array_map('intval', array_column($pages, 'style'));
+    if (in_array(0, $styles, true)) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/page_list.php');
+        $of_folder = pg_page_list_folder_styles(db_items("SELECT folder_id, folder_parent, folder_level, folder_style FROM folder"), 'desktop');
+    }
+    $style_of = array();
+    foreach ($pages as $page_id => $page) {
+        $style_of[$page_id] = (int)$page['style'] ?: (isset($of_folder[(int)$page['folder']]) ? $of_folder[(int)$page['folder']] : 0);
+    }
+    $collections = array();
+    foreach (array_chunk(array_unique($style_of), 1000) as $ids) {
+        foreach ((array)db_items("SELECT style_id, collection FROM style WHERE style_id IN (" . implode(',', $ids) . ")") as $row) {
+            $collections[(int)$row['style_id']] = (string)$row['collection'];
+        }
+    }
+    foreach ($style_of as $page_id => $style_id) {
+        $style_of[$page_id] = (isset($collections[$style_id]) && $collections[$style_id] !== '') ? $collections[$style_id] : 'a';
+    }
+    return $style_of;
 }
 
 // One search of _pg_sw_search_collect(), without synonyms or promoted results.
@@ -8818,16 +8850,14 @@ function _pg_sw_search_collect_one($query, $cfg, $advanced = null)
            AND page.page_id NOT IN ($not_featured)$binned
            AND pregion.pregion_content LIKE $like
            AND " . pg_page_region_read_sql('pregion.pregion_page'));
-    $collections = array();
+    $region_pages = array();
+    foreach ((array)$region_rows as $r) {
+        if ($allowed($r['page_folder'])) $region_pages[(int)$r['page_id']] = array('style' => $r['page_style'], 'folder' => $r['page_folder']);
+    }
+    $collections = pg_search_page_collections($region_pages);
     foreach ((array)$region_rows as $r) {
         $pid = (int)$r['page_id'];
-        if (!$allowed($r['page_folder'])) continue;
-        if (!isset($collections[$pid])) {
-            $style_id = (int)$r['page_style'] ?: (int)get_style($r['page_folder']);
-            $c = (string)db_value("SELECT collection FROM style WHERE style_id = '" . $style_id . "'");
-            $collections[$pid] = ($c !== '') ? $c : 'a';
-        }
-        if ((string)$r['collection'] !== $collections[$pid]) continue;
+        if (!isset($collections[$pid]) || (string)$r['collection'] !== $collections[$pid]) continue;
         $plain = html_entity_decode(strip_tags((string)$r['pregion_content']), ENT_QUOTES, 'UTF-8');
         $hits  = mb_substr_count(mb_strtolower($plain), $needle);
         if ($hits > 0) {
@@ -11735,20 +11765,14 @@ function _pg_sw_date_order($format)
 // format of the language a translated page is served in (pg_tr_locale()), ''
 // on the site's own: its order wins over the site's $date_format. The
 // punctuation is the language's (pg_date_pattern()), so the text matches the
-// one the booking widget takes from the browser. Two languages differ from
-// that pattern here, day first: Turkish writes the weekday last, without a
-// comma, and a language the software has no pattern for has no comma before
-// the year. Pure.
+// one the booking widget takes from the browser. Turkish differs from that
+// pattern here, day first: it writes the weekday last, without a comma. Pure.
 function _pg_sw_long_date_pattern($language, $date_format, $locale = '')
 {
     $order = _pg_sw_date_order($locale);
     if ($order === '') $order = ($date_format === 'month_day') ? 'month_day' : 'day_month';
     $language = (string)$language;
-    if ($order === 'day_month') {
-        if ($language === 'tr') return 'j F Y l';
-        $catalog = pg_software_language_catalog();
-        if (!isset($catalog[$language])) return 'l, j F Y';
-    }
+    if ($order === 'day_month' && $language === 'tr') return 'j F Y l';
     return pg_date_pattern('long', $order, true, $language);
 }
 
@@ -12390,6 +12414,8 @@ function _render_system_widget_calendar_event_view($tree_json, $widget_id, $cfg 
     $tree = json_decode($tree_json, true);
     if (!is_array($tree)) return '';
     _pg_inject_messages_node($tree, 'reserve_calendar_event');
+    // The way back is this visit's, and a visit without one gets no link.
+    if (function_exists('pg_page_cache_personal')) pg_page_cache_personal('calendar_back');
 
     $event_id   = (isset($_GET['id']) && is_scalar($_GET['id'])) ? (int)$_GET['id'] : 0;
     $recurrence = (isset($_GET['recurrence_number']) && is_scalar($_GET['recurrence_number'])) ? max(0, (int)$_GET['recurrence_number']) : 0;

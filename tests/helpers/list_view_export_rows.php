@@ -244,6 +244,18 @@ function list_view_export_rows_key_codes()
 	return array('columns' => pg_key_code_list_columns(), 'cells' => pg_key_code_list_row_cells($key_code, '2026-11-05', array()));
 }
 
+function list_view_export_rows_short_links()
+{
+	$link = array(
+		'id' => '7', 'name' => 'promo', 'destination_type' => 'url', 'page_id' => '0', 'page_name' => null, 'product_group_id' => '0', 'product_id' => '0',
+		'product_group_address_name' => null, 'product_address_name' => null, 'url' => '/new', 'file_id' => '0', 'file_name' => null, 'tracking_code' => '', 'redirect_code' => '301', 'is_pattern' => '0',
+		'created_timestamp' => (string) list_view_export_rows_time(), 'last_modified_timestamp' => (string) list_view_export_rows_time(),
+		'created_username' => 'ali', 'last_modified_username' => 'ali',
+	);
+
+	return array('columns' => pg_short_link_list_columns(true, true), 'cells' => pg_short_link_list_cells($link, array()));
+}
+
 function list_view_export_rows_stock_moves()
 {
 	$record = array(
@@ -336,6 +348,7 @@ function list_view_export_rows_builders()
 		'view_orders' => 'list_view_export_rows_orders',
 		'view_gift_cards' => 'list_view_export_rows_gift_cards',
 		'view_key_codes' => 'list_view_export_rows_key_codes',
+		'view_short_links' => 'list_view_export_rows_short_links',
 		'view_log' => 'list_view_export_rows_site_log',
 		'view_audit_log' => 'list_view_export_rows_audit',
 		'view_waf_log' => 'list_view_export_rows_waf',

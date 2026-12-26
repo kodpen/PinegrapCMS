@@ -805,6 +805,22 @@ function pg_catalog_open_below_sql($group_id)
 }
 
 /**
+ * Whether pg_catalog_open_below_sql() of a group leaves out one of the groups
+ * below it, for a tree whose levels are read together.
+ *
+ * @param int $group_id
+ * @param int $below_id a group below it that is switched on
+ * @return bool
+ */
+function pg_catalog_closed_below($group_id, $below_id)
+{
+    $state = pg_catalog_reach_visitor();
+    $group_id = (int) $group_id;
+
+    return $state['any'] && ($group_id > 0) && !isset($state['groups'][$group_id]) && !$state['all'] && pg_catalog_group_closed($below_id);
+}
+
+/**
  * The pages that keep a product or a group closed to a visitor who is not
  * signed in: whoever may open one of them sees it. For the panel: the pages
  * are read afresh, and only when the record is closed.
