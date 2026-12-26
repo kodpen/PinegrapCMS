@@ -23913,8 +23913,9 @@
 
                 if (change.hidden) {
                     // A change of many counts its records, said above already
-                    // but for one decided row by row.
-                    if (!change.bulk || change.bulk.work) {
+                    // but for one decided row by row. A deletion has no
+                    // fields to count.
+                    if (change.bulk ? change.bulk.work : change.count) {
                         card.appendChild(el('div', 'ws-draft-meta', change.bulk ? t('bulk_records', change.bulk.total) : t('change_hidden', change.count)));
                     }
                 } else {
