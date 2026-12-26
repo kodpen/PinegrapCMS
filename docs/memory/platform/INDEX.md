@@ -248,6 +248,7 @@
 - image-vary-check-hunt.md: Bug hunt of the WebP-through-a-CDN self-test (2026-12-06): the private address on a confirmed site, Age 0 as a hit, the Check through Cloudflare message; what read clean, what was left
 - import-collection-csv.md: Webflow and Wix collection CSV import (2026.11.0, kinds webflow and wix): one shared reader, a mapping row per column guessed by name, drafts, dates, Wix media, Webflow's old address typed
 - import-csv-cells.md: Content import: a backslash in a CSV cell means nothing; WooCommerce, Shopify, Wix, Squarespace, Webflow and collections read rows with pg_import_csv_cells() (escape "\0"), and why not '' or '\\'
+- import-cut-file.md: Content import: an XML export that ends early or is damaged: the check screen's warning, the status "Done, but the file ended early", how the reader knows, what a CSV cannot tell
 - import-decisions.md: Why the content importers (WordPress, WooCommerce, Shopify, Squarespace, Webflow, Wix) are built as they are: tables, nothing overwritten, readers on fixtures, reused writers, authors, what stays out [decision: decisions-made-product-19.md]
 - import-design-fetch.md: How the design importer fetches a page (import_design.php): each hop one api_http_request() with opt-in options, the 5-hop walk and the stream fallback kept, what changed with the move
 - import-design-packet-reconnect.md: Import My Site after a page larger than max_allowed_packet: reconnect, report it as too large, go on (#16704)
@@ -267,6 +268,7 @@
 - import-sources.md: Which platforms' exports the import screen reads (2026.11.0): the six kinds and their files, the order pg_import_detect_kind() tells them apart in, and what each site builder exports no file for
 - import-squarespace.md: Squarespace import (2026.11.0, kind squarespace, 11.0.282): site XML through the WordPress reader, products and customers CSV, old product addresses, units asked, no subscribed customers [decision: decisions-made-schema-53.md]
 - import-tax-exempt.md: Shopify's customers file, column Tax Exempt: nobody is made exempt, the import's report names the customers (card "Tax exempt in the old shop"), by contact id, with a CSV of all of them
+- import-undone-products.md: Content import: products of an undone import lie in the Recycle Bin and give their SKU, barcode and address to the same item of the next import; a product a person deleted keeps them and is named
 - import-webflow.md: Webflow import (2026.11.0, kind webflow): which of its three CSV files is which, products as product items, the old /product/<handle> address, 301 redirects and the skipped (.*) lines
 - import-wix.md: Wix import (2026.11.0, kind wix): collection, products (two layouts) and contacts CSV told apart, product brand, barcode and cost, contacts paired column by column, no old address
 - import-woocommerce-headings.md: WooCommerce products export in another language (#20296): the columns are told by the exporter's order and their cells, no word list; when it is refused and what the person reads; the decimal comma
@@ -287,7 +289,9 @@
 - install-command-line-country.md: PG_INSTALL_DESIGN=later with PG_INSTALL_COUNTRY and PG_INSTALL_TIMEZONE: the command line and Docker install a new site in its country's region; why no template key is taken
 - install-command-line.md: php install/index.php install (PR #621): a site from PG_INSTALL_* variables without the screen; what it refuses, output and exit status, how the screen's code runs
 - install-country-field.md: The installer's first step asks the country (IC2): the Country select, the line that says what the site starts with, the hidden time zone, the refusal, the Summary's Country, Currency and Time zone
+- install-cut-before-ready.md: A new installation cut between its tables being put in place and the versions (phase swapped): the window that started it goes on, everybody else reads how to start again (#21051)
 - install-design-later.md: Design chosen later at installation: a "being set up" page (maintenance mode) until the first design, then open by itself; the set-up card's "Choose your design" [decision: decisions-made-product-151.md]
+- install-design-request-cut.md: The design template's own request of a new installation, killed by the server or cut by a proxy: all or nothing, its note is free again, a finished run answers the screen that asks twice
 - install-design-step.md: The installer's Design step: purpose chips and search over live-picture tiles, the chosen template's block, theme cards and tour, "choose later", the classic sample site link, 1440 px [decision: decisions-made-product-151.md, decisions-made-product-35.md]
 - install-exact-columns.md: How the installer brings a loaded dump to utf8mb4 (new site, restore, moved site) and keeps ASCII and utf8mb4_bin columns; the list pg_exact_columns() and what a step that adds one does
 - install-existing-site-warning.md: The installer on a database that holds a Pinegrap site warns above the first step, not on the run that applies owed last steps (#12655); first card "Language" [decision: decisions-made-product-327.md]
@@ -360,6 +364,7 @@
 - maintenance-mode-jobs-wait-parts.md: How each waiting part holds while maintenance mode is on (SMS, push, WhatsApp marketing rows, store-credit notices, back-in-stock and event waiting list, volunteer calls) and goes after it
 - maintenance-mode-jobs-wait.md: Maintenance mode holds the scheduled sends that call customers to the site (campaigns, marketing SMS/WhatsApp, reminders, push, stock and shift calls); what keeps running; nothing marked [decision: here]
 - maintenance-mode-sign-in.md: While maintenance mode holds, the sign-in screens and every software-directory screen drawing a page of a type keep everyone on built-in forms in the panel frame; why, what stays held
+- maintenance-page-site-name.md: The page a visitor meets while maintenance mode holds: a card with the site's name and the message, no page of the site
 - messages-area-census-addresses.md: MA0 census (2026-11-13): addresses never moved (web version, preferences, cron jobs, API), old panel addresses and the tab each leads to, and every link in the code to them
 - messages-area-census-screens.md: MA0 census (2026-11-13): today's campaign, campaign profile, SMS campaign and mail queue screens, their files, menu place and the right each asks, before the messages area replaces My Campaigns
 - messages-area-census-sends.md: MA0 proposal (2026-11-13, open on #9081): the one Sends list reads the queues and campaigns with no new table (a UNION source on the list table driver): ids, period, states, rights

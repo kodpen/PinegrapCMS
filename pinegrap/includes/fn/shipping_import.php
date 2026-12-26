@@ -429,7 +429,7 @@ function pg_shipping_import_labels($rows)
  * as shipped. What a pack closed short left out of its box waits for the next
  * mark (pg_shipping_mark_items()). No tracking numbers: the address's list stays as it is, and a
  * mark without a number is no parcel, so the order does not count as shipped
- * for the customer's cancel gate (_order_has_shipped()).
+ * for the customer's cancel gate (pg_order_parcels_left()).
  *
  * @param  array  $recipient ship_tos row: id, ship_date, delivery_date, and
  *                           pack (pg_shipping_sent_pack()) where it has one
@@ -1018,7 +1018,7 @@ function pg_shipping_bulk_mark_left($items)
  *
  * @param  string $status        orders.status
  * @param  int    $address_count the order's ship_tos rows
- * @param  bool   $has_parcel    _order_has_shipped()
+ * @param  bool   $has_parcel    a parcel of the order left
  * @param  bool   $left          pg_shipping_bulk_mark_left() over its lines
  * @return string '', 'cancelled', 'incomplete', 'no_address', 'shipped' or
  *                'shipped_in_full'

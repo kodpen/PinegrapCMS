@@ -18,7 +18,7 @@ module: assistant_panel
 - PP17's panel rows need the module on screens without the Workspace bundle: it then moves to a bundle of its own loaded by both.
 
 ## Where can a record reach the column today?
-- Where the Workspace bundle and the column share a page: a record screen after its Workspace drawer opened (`ws_record_loader()`). The drawer is modal, so from inside it "Ask the assistant" is the road; workspace.php has no column.
+- Where the Workspace bundle and the column share a page: a record screen after its Workspace drawer opened (`record-drawer-first-opening.md`). The drawer is modal, so from inside it "Ask the assistant" is the road; workspace.php has no column.
 
 ## How was it checked?
 - `tests/workspace_ref_drag_test.php` (the wiring: the column's field, `ask()`, the drawer closed first).

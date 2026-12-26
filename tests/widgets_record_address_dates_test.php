@@ -134,7 +134,7 @@ function test_widgets_long_date_pattern_per_language()
 	}
 	// The site's own language: the order the site chose.
 	pg_assert_same('l, F j, Y', _pg_sw_long_date_pattern('en', 'month_day'), 'the site, month first');
-	pg_assert_same('l, j F, Y', _pg_sw_long_date_pattern('en', 'day_month'), 'the site, day first');
+	pg_assert_same('l, j F Y', _pg_sw_long_date_pattern('en', 'day_month'), 'the site, day first');
 	pg_assert_same('j F Y l', _pg_sw_long_date_pattern('tr', 'day_month'), 'a Turkish site');
 	// A year-first number format says nothing of the written order.
 	pg_assert_same('l, j F Y', _pg_sw_long_date_pattern('sv', 'day_month', 'Y-m-d'), 'Swedish on a day-first site');
