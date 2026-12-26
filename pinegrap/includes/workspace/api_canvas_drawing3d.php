@@ -231,16 +231,15 @@ function ws_api_canvas_drawing_made($params, $drawings, $resolve, $file)
 }
 
 /**
- * The pixels of the drawings a call puts on a canvas, counted among those
- * Claude's answer places; the call ends where they cannot be had. The full
- * size an application asks for counts in the applications' share of the day.
+ * The pixels of the drawings a call puts on a canvas; the call ends where
+ * they cannot be had. The full size an application asks for counts in the
+ * applications' share of the day.
  *
  * @param object $doc      decoded as objects; its layers are changed
  * @param array  $drawings ws_api_canvas_drawings()
- * @param int    $n        how many are placed
  * @return array ws_canvas_design3d_pixels()'s
  */
-function ws_api_canvas_drawing_pixels($doc, $drawings, $n)
+function ws_api_canvas_drawing_pixels($doc, $drawings)
 {
     $pixels = ws_canvas_design3d_pixels($doc, ($drawings['request'] > 0) ? array() : array('applications' => true));
 
@@ -248,13 +247,24 @@ function ws_api_canvas_drawing_pixels($doc, $drawings, $n)
         ws_api_canvas_drawing_fail(array('error' => ws_canvas_design3d_lost(), 'code' => 'away'), $drawings['request']);
     }
 
+    return $pixels;
+}
+
+/**
+ * Counts them among those Claude's answer places; past the last the call
+ * ends.
+ *
+ * @param array $drawings ws_api_canvas_drawings()
+ * @param int   $n        how many are placed; negative gives them back
+ * @return void
+ */
+function ws_api_canvas_drawing_count($drawings, $n)
+{
     $refused = ($drawings['request'] > 0) ? ws_canvas_design3d_placed($drawings['request'], $n) : '';
 
     if ($refused !== '') {
         ws_api_canvas_drawing_fail(array('error' => $refused, 'code' => 'limit'), $drawings['request']);
     }
-
-    return $pixels;
 }
 
 /**

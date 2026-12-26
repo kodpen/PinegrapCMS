@@ -732,7 +732,8 @@ function ws_api_canvases_create($params)
 
     // Read before anything is posted: without them there is no canvas.
     if ($three !== null) {
-        $pixels = ws_api_canvas_drawing_pixels($doc, $three, 1 + ws_canvas_design3d_count($params['operations'] ?? array()));
+        $pixels = ws_api_canvas_drawing_pixels($doc, $three);
+        ws_api_canvas_drawing_count($three, 1 + ws_canvas_design3d_count($params['operations'] ?? array()));
     }
 
     $result = ws_message_send_file_bytes($viewer, $channel, $text, $name, $png, array('app_id' => $app_id, 'parent_id' => $parent_id));
@@ -1050,7 +1051,7 @@ function ws_api_canvas_edit($params)
     $placing = ($three !== null) ? ws_canvas_design3d_count($operations) : 0;
 
     if ($placing > 0) {
-        $pixels = ws_api_canvas_drawing_pixels($doc, $three, $placing);
+        $pixels = ws_api_canvas_drawing_pixels($doc, $three);
         $newest = pg_file_versions_newest((int) $message['file_id']);
 
         // Asked again before a file is made: the full size took its time.
@@ -1058,7 +1059,10 @@ function ws_api_canvas_edit($params)
             ws_api_canvas_keep_failed((int) $message['file_id'], $target['version'], '');
         }
 
+        ws_api_canvas_drawing_count($three, $placing);
+
         if (!ws_api_canvas_drawing_files($doc, $pixels, $message, $viewer)) {
+            ws_api_canvas_drawing_count($three, -$placing);
             ws_api_canvas_drawing_fail(array('error' => ws_canvas_design3d_lost(), 'code' => 'away'), $three['request']);
         }
     }

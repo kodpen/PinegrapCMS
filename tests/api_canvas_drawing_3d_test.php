@@ -190,7 +190,7 @@ function test_api_canvas_drawing_3d_operations()
 	$create = pg_test_function_source('ws_api_canvases_create');
 	pg_assert_true((strpos($create, 'ws_api_canvas_drawing_made(') < strpos($create, 'api_dry_run_stop(')) && (strpos($create, 'api_dry_run_stop(') < strpos($create, 'ws_api_canvas_drawing_pixels(')) && (strpos($create, 'ws_api_canvas_drawing_pixels(') < strpos($create, 'ws_message_send_file_bytes($viewer')));
 	$edit = pg_test_function_source('ws_api_canvas_edit');
-	pg_assert_true((strpos($edit, 'api_dry_run_stop(') < strpos($edit, 'ws_api_canvas_drawing_pixels(')) && (strpos($edit, 'pg_file_versions_newest(') < strpos($edit, 'ws_api_canvas_drawing_files(')), 'the version is asked again before a file is made');
+	pg_assert_true((strpos($edit, 'api_dry_run_stop(') < strpos($edit, 'ws_api_canvas_drawing_pixels(')) && (strpos($edit, 'pg_file_versions_newest(') < strpos($edit, 'ws_api_canvas_drawing_count(')) && (strpos($edit, 'ws_api_canvas_drawing_count(') < strpos($edit, 'ws_api_canvas_drawing_files(')), 'the version is asked again before a file is made');
 }
 
 // ── Claude in a channel ──────────────────────────────────────────────────────
