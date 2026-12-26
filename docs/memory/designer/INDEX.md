@@ -108,6 +108,7 @@
 - catalog-filter-into-groups.md: The filter a visitor chose in a Catalog List (price, stock, attributes, sort) goes along in its links to groups; what stays behind, the stock box, the chip of an attribute the group lacks
 - catalog-item-checkout-options-tab.md: The product page starter's Checkout Options tab (catalog_item_view) is bound to the store's switched-on payment methods, with real fees, or not drawn (#4556); saved trees untouched
 - catalog-list-choice-by-kind.md: The designed Catalog List draws a variant set's colour or swatch as dots on its card and in the filter, and a card follows the chosen colour: its member's picture, price and link (#21319)
+- catalog-list-number-yesno-filter.md: The designed Catalog List filters by a number attribute's range (two boxes and a slider, with the unit) and by one tick for a yes or no attribute; the address, the unit's one writer, the import
 - catalog-listing-open-blocks.md: Catalog listing blocks opened (CB6b): the category tree and the filters offcanvas drawn on the canvas from twins of pure PHP builders, settings only
 - catalog-listing-subtree-sort.md: Catalog listing widget's catalog-order sort while a search or filter spans the group subtree: the product's lowest sort order, not an arbitrary group row.
 - catalog-listing-system-widget.md: catalog_listing system widget defaults (PHP and designer JS), a card's own flags, group cards (browse/select), group scope rules, the subtree helper (no recursive SQL) and group price range rules.
@@ -326,6 +327,7 @@
 - describe-widget-placement.md: Where "Describe it" and "Describe the page" place the catalog, blog and booking system widgets: the kind each drawn box carries, the noun-alone rule, and the run's one page per widget (#17165)
 - design-asset-path-placeholders.md: {path} and {software_directory} in a design: filled in a linked CSS/JS row before the page's address check and on the canvas; what is saved keeps them
 - design-asset-records.md: The design's CSS/JS asset rows (style_custom_css / style_custom_js JSON): module scripts, the per-page `pages` list and its tab:/key: references, where they are resolved, the Bootstrap Icons sheet.
+- design-base-version.md: Publish in the Page Design Studio keeps design settings (stylesheets, scripts, fonts, theme) and shared components another window saved meanwhile: the base, what merges, the question (#21263)
 - design-cleanup-finder.md: The clean-up finder (includes/fn/design_cleanup.php): how the classes a design uses are gathered, how a stylesheet's rules are matched, every case it cannot tell and so never lists
 - design-cleanup-hunt.md: Bug hunt of the designer's Clean up window (2026-12-18): six ways something in use was listed as unused, fixed; what read clean, what was left
 - design-colour-mode.md: A design's colour mode (style.style_color_mode, 11.0.186): light, dark or the system on <html>, the early script's order (a visitor's stored choice wins), canvas and Preview [decision: decisions-made-product-44.md, decisions-made-schema-15.md]
@@ -728,7 +730,7 @@
 - designer-audit-form-action.md: Designer audit hint form_no_action: a form outside every system widget with no action is sent nowhere; what counts as wired, why it is a hint and not a ban, and the test.
 - designer-audit-targets-entry.md: Designer audit's target size (WCAG 2.5.8, 24px with the spacing exception) and redundant entry (3.3.7) hints: measured on the canvas, exemptions
 - designer-audit-tree-rules.md: Designer audit's tree rules for empty links/buttons, image alt, form submit and empty headings: what counts as a name, an alt decision, a submit and a heading, and the test
-- designer-autosave.md: Page Design Studio autosave: one browser entry per design and page, kept until the server has it, swept on start, oldest removed for room, one notice when a write fails.
+- designer-autosave.md: Page Design Studio autosave: one browser entry per design, page and window, kept until the server has it, five a page, oldest removed for room, one notice when a write fails (#21264).
 - designer-big-page-draw.md: How the designer draws a big page without freezing: lists read a depth at a time, one parent index a draw, widgets' records drawn together; the figures (#20960)
 - designer-block-family-files.md: Block families in their own files (style_designer_blocks_<family>.js): the registration call, the kit, how the palette, drop, block rules and PHP readers take them, the checks (B0)
 - designer-block-forms.md: How a ready-made designer block writes a form that can be sent and read aloud: a label for every field, a real submit button, POST unless search, and what the audit and the block test check.
