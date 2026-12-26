@@ -90,7 +90,38 @@ function test_workspace_flow_assist_form_new_types()
 {
 	// The types the form editor offers, without the information block, which
 	// asks nothing; the upload's folder is chosen on the field's screen.
-	pg_assert_same(array_values(array_diff(pg_cf_field_types(), array('information', 'file upload'))), ws_assist_fn_types());
+	// The number box is a text box drawn for a number.
+	pg_assert_same(array_values(array_diff(pg_cf_field_types(), array('information', 'file upload'))), array_values(array_diff(ws_assist_fn_types(), array('number box'))));
+	pg_assert_true(in_array('number box', ws_assist_fn_types(), true));
+
+	foreach (ws_assist_fn_types() as $type) {
+		pg_assert_true(($type === 'signature') || (ws_assist_fn_type_label($type) !== $type), 'the drawer has a word for ' . $type);
+	}
+}
+
+// Made, saved and read back a number box is the one proposed, or its undo
+// would find another form than it made.
+function test_workspace_flow_assist_form_new_number_box()
+{
+	require_once(PG_FUNCTIONS_DIR . '/includes/fn/layout_convert.php');
+	$fields = ws_assist_fn_fields(array(
+		array('label' => 'Guests', 'type' => 'number box', 'required' => true),
+		array('label' => 'Phone', 'type' => 'text box'),
+	));
+	pg_assert_same('number box', $fields[0]['type']);
+	pg_assert_contains('takes no choices', ws_assist_fn_fields(array(array('label' => 'Guests', 'type' => 'number box', 'choices' => array('1')))));
+
+	$tree = ws_assist_fn_tree($fields, 'Send');
+	pg_assert_contains('{"name":"type","value":"number"}', json_encode($tree));
+	$rows = array_values(_pg_cf_controls($tree, 0));
+	pg_assert_same(array('text box', 'text box'), array_column($rows, 'type'));
+	pg_assert_same(array('number', 'text box'), array(pg_cf_field_kind($rows[0])['is'], pg_cf_field_kind($rows[1])['is']));
+
+	foreach ($rows as $i => $row) {
+		$rows[$i]['rules'] = (string) pg_cf_rules_json($row['rules'], $row['type']);
+	}
+
+	pg_assert_same($fields, ws_assist_fn_read_fields($rows));
 }
 
 function workspace_flow_assist_form_new_test_fields()

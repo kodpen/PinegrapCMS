@@ -52267,6 +52267,20 @@ main#content.pg-install {
   min-width: 0;
   overflow-wrap: anywhere;
 }
+.pg-form-summary-count {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+.pg-form-summary-count > label {
+  flex: none;
+}
+.pg-form-summary-count > .form-control {
+  width: auto;
+  min-width: 0;
+  max-width: 100%;
+}
 .pg-form-summary-bars {
   display: flex;
   flex-direction: column;

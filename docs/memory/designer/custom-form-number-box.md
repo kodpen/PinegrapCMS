@@ -10,7 +10,7 @@ module: form_number_box
 ## How is a number box told?
 - Kind `{"is": "number"}` in `form_fields.rules` ([[custom-form-kind]]), on a text box. The server sets it from `<input type="number">` when it reads the design (`pg_cf_rules_number_box()` in `_pg_cf_controls()`) and takes it off any other control. The designer's own `_cf.rules` never holds it.
 - Every save of a page with a form, a copy, a template, an import and an undo goes through that read; the API and the assistants cannot change a form's widget. A draft written onto its live page is written for a changed kind too, and a field the new layout draws no more keeps its kind (`pg_page_copy_form_fields()`).
-- A slider (`range`), a phone and a postcode box have no such kind. The classic field screens and an assistant's "New form" draw no number box.
+- A slider (`range`), a phone and a postcode box have no such kind. The classic field screens draw no number box; an assistant's "New form" can.
 
 ## What does the Summary show?
 - Shape `total` (`pg_form_number_totals()`): the total, average, smallest, largest, "Left empty", and how many answers are no number. Left empty = the sent submissions of the pages that ask the field, less its answers.
@@ -18,7 +18,7 @@ module: form_number_box
 - No total stands on the public site, and the Excel export does not change.
 
 ## How is an answer read?
-- One function for every reader: `pg_form_number_answers($rows)` gives stored text => value, null for no number. A choice counted by a number box reads its numbers there.
+- One function for every reader: `pg_form_number_answers($rows)` gives stored text => value, null for no number. A choice counted by a number box reads its numbers there ([[custom-form-summary-weighted]]).
 - Read: the site's decimal comma, marked thousands, a sign, `1e3`, one unit behind (`3 kişi`, `12 kg`), a currency or percent sign before. Not read, and counted apart, never as 0: words, `3-4`, `10 bin`, `10k`, 1e15 and more.
 - Two units are never added up: the one most answers carry counts, the others are apart.
 - A lone point is the decimal mark on every site, as in the import: a number box sends `12.5` in every language. Where the comma is the decimal mark the card says how many answers look like `1.000`.
