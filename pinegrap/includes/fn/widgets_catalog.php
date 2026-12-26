@@ -2170,16 +2170,6 @@ function _render_system_widget_catalog_listing($product_group_id, $tree_json, $w
     $attr_filter_enabled = !empty($cfg['show_attribute_filters']);
     $attr_filter_style   = (isset($cfg['attribute_filter_style']) && $cfg['attribute_filter_style'] === 'buttons') ? 'buttons' : 'checkboxes';
 
-    // ── Select-type group config ──────────────────────────────────────────
-    // Mode (browse vs. select) is derived per-row from product_groups.display_type
-    // at render time — no widget-level toggle. These three settings only apply
-    // when a row turns out to be a select-type group.
-    $attribute_display = (isset($cfg['attribute_display']) && $cfg['attribute_display'] === 'dropdown') ? 'dropdown' : 'buttons';
-    $show_add_to_cart  = !empty($cfg['show_add_to_cart']);
-    $oos_behavior      = (isset($cfg['out_of_stock_behavior'])
-                            && in_array($cfg['out_of_stock_behavior'], array('hide', 'disable', 'show'), true))
-                            ? $cfg['out_of_stock_behavior'] : 'disable';
-
     // ── URL params (shared) ───────────────────────────────────────────────
     // The page number reads the listing's own `page_param` when it has one,
     // else page_number, which running sites' addresses carry

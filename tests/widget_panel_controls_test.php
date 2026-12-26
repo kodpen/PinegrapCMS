@@ -131,15 +131,3 @@ JS;
 
 	pg_assert_same(array('sd-sw-dead', '<input type="checkbox" class="sd-sw-inp" data-sw-id="\' + sid + \'">\'', 'sd-sw-forgotten'), widget_panel_controls_test_unread($js)['unread']);
 }
-
-// The three settings of a select-type group are written alone, over the
-// stored settings.
-function test_widget_panel_select_group_settings_are_written()
-{
-	$js = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/style_designer.src.js');
-
-	foreach (array('attribute_display = v', 'show_add_to_cart = on', 'out_of_stock_behavior = v') as $write) {
-		$line = '_patchSysCfg(sid, function (cfg) { cfg.' . $write . '; });';
-		pg_assert_same(true, strpos($js, $line) !== false, $line);
-	}
-}
