@@ -40,6 +40,7 @@ $GLOBALS['floor'] = (int) $argv[2];
 function lang($text) { return is_array($text) ? $text['string'] : $text; }
 function db_item($sql) { return array('decision' => 'pending'); }
 function db_items($sql) { return array(array('user_id' => 7, 'decision' => 'pending', 'note' => '', 'decided_at' => 0)); }
+function ws_row_ahead($kind, $id) { return false; }
 function ws_message($id) { return array('id' => (int) $id, 'channel_id' => 3, 'deleted_at' => 0); }
 function ws_channel($id) { return array('id' => (int) $id, 'kind' => 'public', 'archived_at' => 0); }
 function ws_can_post_channel($viewer, $channel) { return true; }

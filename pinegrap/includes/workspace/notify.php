@@ -2271,7 +2271,7 @@ function ws_bell_act_kind($kind, $run_status = '')
 /**
  * The in-place action of a bell row, offered only when the reader may run
  * it: the dry-run checks of the actions it calls (ws_approval_decide_check(),
- * ws_flow_step_mend_check(), ws_task_set_status_check()), so the row never
+ * ws_flow_run_mend_refusal(), ws_task_set_status_check()), so the row never
  * shows a button the action would refuse. An approval that asks for an
  * answer is approved where it was asked, not from the bell.
  *
@@ -2288,7 +2288,9 @@ function ws_bell_act($viewer, $row)
     if ($kind === 'flow_finished') {
         $known = ws_inbox_flow_run((int) $row['id']);
         // A run that did not fail offers nothing: it is not read whole.
-        $run = (is_array($known) && (ws_bell_act_kind($kind, (string) $known['status']) !== '')) ? ws_flow_run((int) $known['id']) : null;
+        $failed = is_array($known) && (ws_bell_act_kind($kind, (string) $known['status']) !== '');
+        $brief = $failed ? ws_row_ahead('flow_run_brief', $known['id']) : null;
+        $run = ($failed && ($brief === false)) ? ws_flow_run((int) $known['id']) : $brief;
     }
 
     switch (ws_bell_act_kind($kind, is_array($run) ? (string) $run['status'] : '')) {
@@ -2302,9 +2304,14 @@ function ws_bell_act($viewer, $row)
             return array('kind' => 'approve', 'approval_id' => (int) $approval['id']);
 
         case 'retry':
-            $step = db_item("SELECT node_id FROM ws_flow_run_steps WHERE run_id = '" . (int) $run['id'] . "' AND status = 'failed' ORDER BY id DESC LIMIT 1");
+            $step = ws_row_ahead('flow_run_failed', $run['id']);
+            $step = ($step !== false) ? $step : db_item("SELECT node_id FROM ws_flow_run_steps WHERE run_id = '" . (int) $run['id'] . "' AND status = 'failed' ORDER BY id DESC LIMIT 1");
+            $flow = ws_row_ahead('flow_brief', $run['flow_id']);
+            $flow = ($flow !== false) ? $flow : ws_flow((int) $run['flow_id']);
 
-            if (!is_array($step) || !ws_flow_step_mend_check($viewer, $run, (string) $step['node_id'])['ok']) {
+            // A box that failed in a run that failed: all that is left of
+            // ws_flow_step_mend_check() is who asks. Its owner alone may.
+            if (!is_array($step) || !is_array($flow) || ((int) $flow['owner_id'] !== (int) $viewer['id']) || ws_flow_run_mend_refusal($viewer, $flow, $run)) {
                 return null;
             }
 
