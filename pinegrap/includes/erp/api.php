@@ -795,9 +795,9 @@ function erp_api_routes()
             'scope' => 'erp:write',
             'handler' => 'erp_api_invoices_email',
             'dry_run' => true,
-            'returns' => array('invoice_id' => 'integer', 'to' => 'string[]', 'official' => 'boolean'),
+            'returns' => array('invoice_id' => 'integer', 'to' => 'string[]', 'official' => 'boolean', 'attachments' => 'string[]'),
             'summary' => 'E-mail an invoice',
-            'description' => 'Sends an issued sales invoice or return to the customer with its PDF attached - the official copy once GİB has accepted the e-document - from the store\'s address, and records it with the invoice the way the panel does. An e-mail cannot be called back: try it with X-Dry-Run first. A draft, a cancelled document or a purchase invoice answers 409 invoice_not_sendable. A send the mail server refuses answers 503 and is recorded as failed. warnings names the parts whose letters (Japanese, Thai) the PDF shows as empty boxes.',
+            'description' => 'Sends an issued sales invoice or return to the customer with its PDF attached - the official copy once GİB has accepted the e-document - from the store\'s address, and records it with the invoice the way the panel does. A list of hours attached to the invoice goes along as a second PDF. An e-mail cannot be called back: try it with X-Dry-Run first, whose detail.attachments names the files that would go, as the recipient sees them; the answer of a send names those that went. A draft, a cancelled document or a purchase invoice answers 409 invoice_not_sendable. A send the mail server refuses answers 503 and is recorded as failed. warnings names the parts whose letters (Japanese, Thai) the PDF shows as empty boxes.',
             'params' => array(
                 array('name' => 'id', 'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true),
                 array('name' => 'to', 'in' => 'body', 'type' => 'string', 'max_length' => 500, 'description' => 'Addresses, separated by commas. The account\'s invoice address, or its main address, when left out.'),
