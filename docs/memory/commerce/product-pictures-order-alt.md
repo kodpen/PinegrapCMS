@@ -1,6 +1,6 @@
 ---
 name: product-pictures-order-alt
-description: A product's pictures: the one writer and the ordered reader of products_images_xref, the order and alt text columns, what copies, the API and the Workspace keep, what is left for the shop
+description: A product's pictures: the one writer and the ordered reader of products_images_xref, the order and alt text columns, what copies, the API and the Workspace keep
 module: product_pictures_write
 ---
 
@@ -12,7 +12,7 @@ module: product_pictures_write
 
 ## Who reads them?
 - `pg_product_more_images($ids)` (`ecommerce.php`): product id => names without the main one, `ORDER BY product, sort_order, id`. `pg_product_images_stored($id)`: one product's list with the main one first, '' when it has none.
-- `pg_product_image_alts($ids)`: product id => `pg_product_picture_key()` (the name in lower case) => text, those with one alone; one query for a page of products.
+- `pg_product_image_alts($ids)` (`product_picture_text.php`): product id => `pg_product_picture_key()` (the name in lower case) => text, those with one alone; one query for a page of products.
 
 ## Which columns are there? (owner's yes: `workflow/decisions-made-schema-116.md`)
 - `products_images_xref`: `id` (primary key), `sort_order` (1, 2, … as written), `alt`, key `idx_product_sort`; `products.image_alt` for the main picture. `pg_product_pictures_ready()` asks for `sort_order`, which the step adds last of the columns.
@@ -28,8 +28,7 @@ module: product_pictures_write
 - A product has `image_details` beside `images`: `url`, `alt`, `position` from 1. `POST /products/{id}/image-details` writes the texts; a route of its own, as the create and update tools have no room left (`api/mcp-tool-budget.md`).
 - `images` sent back changes no text. A Workspace change keeps the texts it took off as `alts_was` on its `images` item; the Undo hands them over as `__alts_back`. No change kind writes a text yet (`ai_parity_writes.php`: owed).
 
-## What is left for the second half?
-- The text wherever the address goes out: the galleries, a list's cards, the designed and the classic product page, feeds, `pg_product_jsonld_images()`, `designer/feed-pictures.md`: read `pg_product_image_alts()` once a page. An empty text leaves what the page prints now.
-- Translations: an owner type for the texts (`includes/translate/content.php`).
+## Where does the shop print the text?
+- [[product-picture-text-shop]]: every image, the product data and the site's translation.
 
-Related: docs/memory/commerce/edit-product-attribute-kinds.md, docs/memory/ui/picture-tiles-card.md, docs/memory/data/products-images-xref-columns.md
+Related: docs/memory/commerce/product-picture-text-shop.md, docs/memory/commerce/edit-product-attribute-kinds.md, docs/memory/ui/picture-tiles-card.md, docs/memory/data/products-images-xref-columns.md

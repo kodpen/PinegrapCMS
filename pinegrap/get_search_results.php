@@ -729,7 +729,7 @@ function get_search_results($properties) {
                 $output_heading = '<div class="search_results_heading" style="font-weight: bold">' . lang('Please enter keyword(s) or phrase to search.') . '</div>';
             }
 
-            return
+            return pg_shop_html_with_texts(
                 '<div class="software_search_results">
                     <div class="search_results_search">
                         <form class="mobile_align_left" action="" method="get" style="text-align: right; margin: 0em 0em 1em 0em">
@@ -747,7 +747,7 @@ function get_search_results($properties) {
                     ' . $output_featured_items . '
                     ' . $output_catalog_items . '
                     ' . $output_results . '
-                </div>';
+                </div>');
 
         // Otherwise search is set to simple in the site settings, so do that type of search.
         } else {
@@ -991,10 +991,10 @@ function get_search_results($properties) {
                 }
             }
 
-            return
+            return pg_shop_html_with_texts(
                 '<div class="software_search_results">
                     ' . $search_content . '
-                </div>';
+                </div>');
 
         }
 

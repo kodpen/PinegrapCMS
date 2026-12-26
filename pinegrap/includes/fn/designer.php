@@ -1389,8 +1389,8 @@ function _expand_system_widgets($html, $mode = 'preview', $email = false)
             } finally {
                 pg_sw_finish_close();
             }
-            $out = $email ? pg_sw_finish_widget_html($out, $scope)
-                : pg_img_responsive_html(pg_img_empty_src_fallback(pg_img_fluid_alias(pg_sw_finish_widget_html($out, $scope))));
+            $out = pg_shop_html_with_texts(pg_sw_finish_widget_html($out, $scope));
+            if (!$email) $out = pg_img_responsive_html(pg_img_empty_src_fallback(pg_img_fluid_alias($out)));
             if (isset($away[$sid])) $away_spans += pg_sw_away_take($out, array_keys($away[$sid]));
             return $out;
         },

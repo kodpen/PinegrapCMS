@@ -4902,7 +4902,8 @@ function render_layout($properties)
             include(PG_FUNCTIONS_DIR . '/includes/templates/' . $template_name);
         }
     }
-    return ob_get_clean();
+    // A site's own layout file knows no alt text of a product's picture.
+    return pg_shop_html_with_texts(ob_get_clean());
 }
 
 function render($properties)

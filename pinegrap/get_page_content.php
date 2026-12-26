@@ -2415,6 +2415,7 @@ function get_page_content($page_id, $system_content = '', $extra_system_content 
                         // picture and og:type=product, like its legacy twin,
                         // a product without a picture too.
                         if (!$_pg_sw_detail_only) {
+                            $pg_og_sw_product_id = (int) ($_pg_sw_product['id'] ?? 0);
                             $pg_og_sw_product_image_name = pg_shop_picture($_pg_sw_product['image_name'] ?? '', $_pg_sw_product['id'] ?? 0);
                             $pg_og_sw_product = true;
                         }
@@ -5960,6 +5961,7 @@ function get_page_content($page_id, $system_content = '', $extra_system_content 
         }
 
         if (($pg_sw_item['type'] == 'product') && empty($pg_og_sw_product_image_name) && ($pg_sw_item['image_name'] != '')) {
+            $pg_og_sw_product_id = (int) ($pg_sw_item['id'] ?? 0);
             $pg_og_sw_product_image_name = pg_shop_picture($pg_sw_item['image_name'], $pg_sw_item['id'] ?? 0);
         }
 
@@ -6174,7 +6176,7 @@ function get_page_content($page_id, $system_content = '', $extra_system_content 
 
     if (($page_type == 'catalog') || ($page_type == 'catalog detail')) {
         if (isset($image_name) && ($image_name != '')) {
-            $og_image = pg_og_image_from_file_name($image_name);
+            $og_image = pg_shop_share_image(pg_og_image_from_file_name($image_name), ($sql_table == 'products') ? $item['id'] : 0, $image_name);
         }
 
         if (($page_type == 'catalog detail') && !pg_shop_off_page_feed($page_type) && !$pg_item_gone) {
@@ -6209,7 +6211,7 @@ function get_page_content($page_id, $system_content = '', $extra_system_content 
         $og_type = 'product';
 
         if (!empty($pg_og_sw_product_image_name)) {
-            $og_image = pg_og_image_from_file_name($pg_og_sw_product_image_name);
+            $og_image = pg_shop_share_image(pg_og_image_from_file_name($pg_og_sw_product_image_name), $pg_og_sw_product_id, $pg_og_sw_product_image_name);
         }
     }
 

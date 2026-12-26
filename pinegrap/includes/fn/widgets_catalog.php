@@ -5547,7 +5547,7 @@ function _civ_list_part_draw($node, $sid, $product_id, $source, $rows, $values =
     } finally {
         pg_sw_finish_close();
     }
-    return trim(pg_sw_finish_widget_html($html, $scope));
+    return trim(pg_shop_html_with_texts(pg_sw_finish_widget_html($html, $scope)));
 }
 
 // The lists of a catalog detail view the variant script redraws for the
@@ -7296,6 +7296,7 @@ function _render_system_widget_catalog_item_view($product_group_id, $tree_json, 
             $_civ_pictures[(int)$p['id']] = pg_shop_item_pictures($p['image_name'], pg_shop_gallery($p['id']));
         }
         $p['image_name'] = $_civ_pictures[(int)$p['id']]['image_name'];
+        pg_shop_pictures_note(array($p['id']), $p);
     }
 
     // The address named a product that is not there: a 404, not the page.
@@ -7609,6 +7610,12 @@ function _render_system_widget_catalog_item_view($product_group_id, $tree_json, 
                 }
             }
             unset($_vp_ref2);
+            // The alt text of each picture of the gallery, for the script.
+            foreach (pg_shop_picture_texts(array_keys($vproducts)) as $_pid => $_civ_texts) {
+                foreach (array_merge(array($_civ_var_covers[$_pid]['image_name']), $_civ_var_more[$_pid] ?? array()) as $_civ_name) {
+                    if ($_civ_name !== '') $vproducts[$_pid]['picture_texts'][] = (string)($_civ_texts[pg_product_picture_key($_civ_name)] ?? '');
+                }
+            }
         }
 
         // Default selection — the attr→option map of the currently-rendered
@@ -8509,10 +8516,14 @@ function _render_system_widget_catalog_item_view($product_group_id, $tree_json, 
         $_civ_v_base = (defined('OUTPUT_PATH') ? OUTPUT_PATH : '/')
                      . (defined('OUTPUT_SOFTWARE_DIRECTORY') ? OUTPUT_SOFTWARE_DIRECTORY : 'software')
                      . '/assets/js/';
-        $_civ_v_v   = '23';  // bump on pg_civ_variants.js source changes
+        $_civ_v_v   = '24';  // bump on pg_civ_variants.js source changes
         $_civ_variant_script = pg_civ_variants_script($variant_data)
             . '<script src="' . h($_civ_v_base) . 'pg_civ_variants.js?v=' . $_civ_v_v . '" defer></script>';
     }
+
+    // The product's own text first, where another product on the page shows
+    // the same picture.
+    if ($p) $_civ_html = pg_shop_html_with_texts($_civ_html, array((int)$p['id']));
 
     // The controls a shopper sees the product by another view with, over its
     // pictures. In an e-mail nothing could switch them.
