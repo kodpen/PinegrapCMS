@@ -4,7 +4,7 @@ description: The quick setup dialog's Summary stage (QS4 #9315): steps in order 
 ---
 
 ## What does it show?
-- `drawSummary()` in `assets/js/workspace_flow_quick.js`: the start (its area's icon, its sentence, when it runs for a start at a time, the "Only when" lines, a pencil back to Start), then every step in order, a condition's or loop's steps indented 30 px per level (`--wsf-quick-depth`).
+- `drawSummary()` in `assets/js/workspace_flow_quick.js`: the start (its area's icon, its sentence, the "Only when" lines, a pencil back to Start), then every step in order, a condition's or loop's steps indented 30 px per level (`--wsf-quick-depth`).
 - A step's line: its kind tile, its title or kind name, the canvas's own short line for the box (`PGWsFlow.boxMeta()`, `metaOf()`), and its buttons.
 - Below: "Add a step" (back to the kinds, the step added at the end), "Name of the flow" (placeholder the start's sentence, 160) and "Start working when saved" (on by default).
 
@@ -13,7 +13,7 @@ description: The quick setup dialog's Summary stage (QS4 #9315): steps in order 
 - The key asked (`pure.checkKey()`) is start, config, "Only when" and steps; the name and the switch are not asked about. An answer for other choices than those shown, or a refusal, changes nothing drawn.
 - `pure.marks()` lays the problems on the lines: a step's under it, `start`, `read` and `only_when…` under the start's line, a loop's `loop_end<n>` under the n-th loop. Each text in the warning tone (`.wsf-quick-lack`, `--pg-tone-amber`); the line's pencil opens its setting.
 - With any problem the lead reads "Your flow will be saved as a draft" and "It stays a draft until the marked steps are filled…", and the main button "Save as a draft" whatever the switch says; it then sends publish off.
-- A loop with nothing inside, which the save and the check refuse, is marked by the dialog itself (`pure.heldMarks()`): its line says so, the lead reads "Your flow cannot be saved yet".
+- A loop with nothing inside, which the save and the check refuse, is marked by the dialog itself (`pure.heldMarks()`): its line says so, the lead reads "Your flow cannot be saved yet". It read "Your flow is ready" before (screen hunt #13120).
 - Why: an unfinished step (Notify people, nobody chosen) passed and the Summary said "Your flow is ready" with "Start the flow"; only the toast afterwards said draft. Quick setup still lets an unfinished step through (`workspace-flows-quick-setup.md`).
 
 ## How is a step moved? (`pure.moves()`, `pure.move()`)

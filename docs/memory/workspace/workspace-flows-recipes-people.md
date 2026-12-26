@@ -25,6 +25,9 @@ description: Ready setups of Customers, Reservations, Volunteers, By time and By
 - `weekly_report` lists only counts every site has (open and overdue tasks, new forms): one of the store or the ERP would dim it elsewhere.
 - `monthly_task` and `hand_task` leave the title empty, the reports and check-in the channel: the Summary marks it until it is given.
 
+## Which values do their texts print?
+- An event's moment and amount by its `_text` value ([[workspace-flows-trigger-values]]), never `start_at` or `amount`, which are UTC and minor units.
+
 Test: `tests/workspace_flow_recipes_people_test.php`.
 
 Related: docs/memory/workspace/workspace-flows-recipe-format.md, docs/memory/workspace/workspace-flows-quick-setup.md

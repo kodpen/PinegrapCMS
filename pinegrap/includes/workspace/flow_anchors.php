@@ -260,6 +260,35 @@ function ws_flow_trigger_outputs($kind, $config = array())
 }
 
 /**
+ * A value of what started a run as a text prints it: a moment (ISO-8601,
+ * kept in UTC) in the site's date order, clock and time zone; the last day
+ * something ending at a moment may still be used, one ending at midnight
+ * the day before; minor units with the site's currency. '' for no value.
+ *
+ * @param string $as    moment, last_day or money
+ * @param mixed  $value the raw value
+ * @return string
+ */
+function ws_flow_trigger_worded($as, $value)
+{
+    if (!is_scalar($value) || is_bool($value) || (trim((string) $value) === '')) {
+        return '';
+    }
+
+    if ($as === 'money') {
+        return is_numeric($value) ? ws_money_out((int) $value) : '';
+    }
+
+    $time = strtotime((string) $value);
+
+    if ($time === false) {
+        return '';
+    }
+
+    return ($as === 'last_day') ? pg_short_time_text($time - 1, 'date') : pg_short_time_text($time);
+}
+
+/**
  * The channel whose task fields an event start gives: the one it is
  * narrowed to when it waits for a task's event; else 0. Pure.
  *
@@ -353,35 +382,6 @@ function ws_flow_form_sources()
         'workspace' => lang('Added in the Workspace'),
         'order'     => lang('Made by an order'),
     );
-}
-
-/**
- * A value of what started a run as a text prints it: a moment (ISO-8601,
- * kept in UTC) in the site's date order, clock and time zone; the last day
- * something ending at a moment may still be used, one ending at midnight
- * the day before; minor units with the site's currency. '' for no value.
- *
- * @param string $as    moment, last_day or money
- * @param mixed  $value the raw value
- * @return string
- */
-function ws_flow_trigger_worded($as, $value)
-{
-    if (!is_scalar($value) || is_bool($value) || (trim((string) $value) === '')) {
-        return '';
-    }
-
-    if ($as === 'money') {
-        return is_numeric($value) ? ws_money_out((int) $value) : '';
-    }
-
-    $time = strtotime((string) $value);
-
-    if ($time === false) {
-        return '';
-    }
-
-    return ($as === 'last_day') ? pg_short_time_text($time - 1, 'date') : pg_short_time_text($time);
 }
 
 /**

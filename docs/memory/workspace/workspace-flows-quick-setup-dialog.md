@@ -12,13 +12,13 @@ description: Quick setup dialog (workspace_flow_quick.js, QS2 #9244, QS3 #9278):
 
 ## What does "Ready setups" do? (#21170)
 - The rail's first entry, where the dialog opens: every recipe, the six most used first (those the site can run), then by area; its search reads title, line, start and area (`readyGroups()`, `searchReady()`). Cards: the gallery's (`PGWsFlow.offerCard()`), dimmed with the sentence and without Use where the site lacks something.
-- Use (`begin()`) opens the recipe's steps, as `?quick=<key>` does. One for any start about a record asks for its start first (`state.pending`: only the starts it fits); one whose `only_when` has an empty value opens on the start with the focus on it, by its address too, and Next waits for the value.
+- Use (`begin()`) opens the recipe's steps, as `?quick=<key>` does. One for any start about a record asks for its start first (`state.pending`: only the starts it fits); one whose `only_when` has an empty value opens on the start, and Next waits for the value.
 
 ## What does the first stage do?
 - Rail: the catalogue's areas in order, a line where `part` changes, a count for the site's own areas; a given start opens its own area (never Often used).
-- Cards: the area's starts as native radios in a `radiogroup`, the sentence (`label`) and the short name under it, none when it repeats the sentence; the tile shows the area's icon. Search: every word in the sentence, name or area name, each start once.
+- Cards: the area's starts as native radios in a `radiogroup`, the sentence (`label`) and the short name under it, none when it repeats the sentence (`workspace-flows-words.md`); the tile shows the area's icon. Search: every word in the sentence, name or area name, Turkish letters folded as `foldText()`, each start once; the rail goes quiet meanwhile.
 - "Only when": shown when the start has values; a row is a value, a comparison of its type (as the canvas's `VALUE_OPS`), and what it is compared with (none for empty / not empty), up to `limits.only_when`. Another start clears the rows.
-- A start at a time shows its day, hour and repeat in the same card (`startTime()`: `boxForm()` with `untitled`), a new box's settings without a recipe.
+- A start at a time shows its day, hour and repeat in the same card (`startTime()`).
 
 ## What does the second stage do? (QS3 #9278)
 - Drawn in this script. `state.chosen.steps` [{id, kind, label, config, steps}], `state.at` the id of the step whose setting is shown, '' while a kind is chosen; the row and the stage label number steps in order, held ones after their box.
@@ -30,5 +30,5 @@ description: Quick setup dialog (workspace_flow_quick.js, QS2 #9244, QS3 #9278):
 
 ## How does it end?
 - The third stage, the Summary: `workspace-flows-quick-setup-summary.md`. `PGWsFlowQuick.choices()` gives what the dialog would send (`pure.sent()`).
-- Pure parts (`PGWsFlowQuick.pure`): `tests/workspace_flow_quick_js_test.php`.
+- Pure parts in `PGWsFlowQuick.pure`, run in Node by `tests/workspace_flow_quick_js_test.php`.
 

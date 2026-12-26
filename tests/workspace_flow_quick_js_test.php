@@ -580,6 +580,16 @@ function test_workspace_flow_quick_js_wiring()
 	}
 }
 
+// A start at a time: its day, hour and repeat are set on the first stage
+// with the canvas's own fields, and what is set there is what is sent.
+function test_workspace_flow_quick_js_start_at_a_time()
+{
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/workspace_flow_quick.js');
+
+	pg_assert_contains("box.classList.toggle('d-none', !fields.length && !timed);", $source);
+	pg_assert_same(1, preg_match("~node: 'start',\s+onChange: function \(node\) \{\s+state\.chosen\.config = node\.config;~", $source));
+}
+
 // A form's start narrowed to one form keeps it, and its Read a record box
 // reads that form's answers; no other start keeps a form.
 function test_workspace_flow_quick_js_start_form()
@@ -600,19 +610,4 @@ function test_workspace_flow_quick_js_start_form()
 	pg_assert_same(array('event' => 'form.submitted'), $out[1][0]);
 	pg_assert_false(isset($out[1][1]['page_id']));
 	pg_assert_same(array('event' => 'order.created'), $out[2][0]);
-}
-
-// A start at a time: its day and hour are set on the first stage with the
-// canvas's own fields and stand under the start in the Summary; a ready
-// setup opened by its address shows the value it asks for.
-function test_workspace_flow_quick_js_start_at_a_time()
-{
-	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/workspace_flow_quick.js');
-	$canvas = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/workspace_flow.js');
-
-	pg_assert_contains("box.classList.toggle('d-none', !fields.length && !timed);", $source);
-	pg_assert_same(1, preg_match("~node: 'start',\s+untitled: true,\s+onChange: function \(node\) \{\s+state\.chosen\.config = node\.config;~", $source), 'what is set is what is sent');
-	pg_assert_contains('nodeForm(node, true, options.untitled)', $canvas);
-	pg_assert_contains('summaryLine(startTile, start.label, startLines(start), 0, [', $source);
-	pg_assert_same(1, preg_match("~pgUI\.dialog\.on\(modal, 'shown'.{0,220}focusIn\('\.wsf-quick-when-value'\)~s", $source));
 }
