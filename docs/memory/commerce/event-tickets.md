@@ -16,8 +16,7 @@ module: event_tickets
 - `event-tickets-waiting-list.md`: places back on cancel and the waiting list in `stock_notify` (TK4, #10578).
 - `event-tickets-api.md`: `GET /calendars/events/{id}/tickets`, `ticket.checked_in`, the product's mark, the export (TK5, #10643).
 - `event-tickets-returns.md`: a refunded return or refund by lines voids its units' tickets and gives the places back (#10773).
-- `event-ticket-kinds.md`: kinds sharing places, "Bookings close".
-- `event-ticket-kinds-site.md`: how the site sells the kinds: the form, the waiting list by kind.
+- `event-ticket-kinds.md`: kinds sharing places; `event-ticket-kinds-site.md`: the site's form.
 - `event-tickets-series.md`: series tickets, one entry a date (#10755).
 
 ## Which feature is where?
@@ -26,7 +25,7 @@ module: event_tickets
 - T5 the tickets page with QR, name, place, "Add to calendar", Print; T6 a void ticket without QR: TK2.
 - T7 the check-in screen with no new right and no library, T8 one conditional UPDATE and the answers, T9 counts, name search and undo: TK3.
 - T11 places back with tickets on, T12 the waiting list in `stock_notify`, T13 the mail when places free (a cancel, or Remaining Spots raised on Edit Event), T15 a product's notice never mailing an event's requests: TK4.
-- T14 the API route and `ticket.checked_in`: TK5. The API and the Workspace never raise an event's spots, so only Edit Event triggers a T13 mail.
+- T14 the API route and `ticket.checked_in`: TK5. Only Edit Event raises an event's spots.
 
 ## What did the owner decide?
 - Owner (2026-11-16, agent channel poll 88, message 6517): a cancelled order's places return to the event, only with Tickets on; off, nothing returns, as before.

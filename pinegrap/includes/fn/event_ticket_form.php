@@ -300,6 +300,11 @@ function pg_event_ticket_form_add(array $event, $recurrence, $posted)
         return $problem;
     }
 
+    // Nothing is sold while the shop's prices are carried over to another base currency.
+    if (pg_base_move_sale_held()) {
+        return pg_base_move_sale_text();
+    }
+
     initialize_order();
 
     foreach ($asked as $id => $count) {
