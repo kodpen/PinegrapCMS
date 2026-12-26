@@ -36,6 +36,7 @@ function test_workspace_change_page_fields_are_in_the_page_kind()
 		'max_snippet'   => 'max_snippet',
 		'style'         => 'page_style',
 		'mobile_style'  => 'mobile_style_id',
+		'share_image'   => '__share_image',
 	);
 
 	pg_assert_same(array_keys($columns), ws_page_reach_names(), 'the fields of change_page.php');
@@ -95,7 +96,7 @@ function test_workspace_change_page_tiers()
 	pg_assert_same(3, ws_change_tier('page', 'update', array('address'), $types), 'address');
 	pg_assert_same(3, ws_change_tier('page', 'update', array('title', 'folder_id'), $types), 'folder');
 
-	foreach (array('nofollow', 'canonical_url', 'noarchive', 'max_snippet', 'style', 'mobile_style', 'title') as $name) {
+	foreach (array('nofollow', 'canonical_url', 'noarchive', 'max_snippet', 'style', 'mobile_style', 'share_image', 'title') as $name) {
 		pg_assert_same(2, ws_change_tier('page', 'update', array($name), $types), $name);
 	}
 }
@@ -112,7 +113,7 @@ function test_workspace_change_page_tiers_for_a_job()
 	pg_assert_same(3, ws_assist_change_tier('page', 'update', array('address'), $types), 'address for a job');
 	pg_assert_same(3, ws_assist_change_tier('page', 'update', array('title', 'folder_id'), $types), 'folder for a job');
 
-	foreach (array('nofollow', 'canonical_url', 'noarchive', 'max_snippet', 'style', 'mobile_style', 'title') as $name) {
+	foreach (array('nofollow', 'canonical_url', 'noarchive', 'max_snippet', 'style', 'mobile_style', 'share_image', 'title') as $name) {
 		pg_assert_same(2, ws_assist_change_tier('page', 'update', array($name), $types), $name . ' for a job');
 	}
 }

@@ -112,7 +112,7 @@ function ws_change_decision_unsaid($type)
     $unsaid = array(
         'user'             => array('email'),
         'product'          => array('order_receipt_bcc_email_address', 'email_bcc'),
-        'form'             => array('answers'),
+        'form'             => array('answers', 'files'),
         // An event is open by one of its calendars, not by each of them.
         'calendar_event'   => array('calendar_ids'),
         'form_new'         => array('notify_email'),

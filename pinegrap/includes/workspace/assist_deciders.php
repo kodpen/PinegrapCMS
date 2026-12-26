@@ -456,7 +456,7 @@ function ws_assist_decide_close($job)
     foreach ((array) db_items("SELECT * FROM ws_ai_changes WHERE assist_job_id = '" . (int) $job['id'] . "' AND status = 'pending' ORDER BY id") as $change) {
         $fields = ws_assist_change_fields($change);
 
-        $pending[(int) $change['id']] = ($settings['on_close'] === 'apply')
+        $pending[(int) $change['id']] = ($settings['on_close'] === 'apply') && !ws_change_deletes_upload($change)
             && (ws_assist_change_tier((string) $change['record_type'], (string) $change['action'], $fields) < WS_TIER_IRREVERSIBLE)
             && (ws_assist_gate($job, (string) $change['record_type'], (string) $change['action'], (int) $change['record_id'], $fields) === 'apply');
     }

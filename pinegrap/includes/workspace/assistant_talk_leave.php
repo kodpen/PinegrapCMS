@@ -246,6 +246,10 @@ function ws_talk_leave_row_may($row, $types = null)
         return ws_bulk_work_leave_may($row, $types);
     }
 
+    if (ws_change_deletes_upload($row)) {
+        return false;
+    }
+
     $fields = json_decode((string) ($row['fields'] ?? ''), true);
     $names = array();
 

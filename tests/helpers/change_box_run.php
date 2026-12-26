@@ -134,7 +134,7 @@ function ws_approval_create($viewer, $channel, $data) { global $box_asked; $box_
 define('WS_CHANGES_PER_ANSWER', 5);
 define('WS_MESSAGE_MAX', 4000);
 
-foreach (array('change_moves' => array('ws_change_moves', 'ws_change_does_something'), 'changes' => array('ws_changes_input'), 'scheduled' => array('ws_scheduled_action_input', 'ws_scheduled_change_gone', 'ws_scheduled_change_held', 'ws_scheduled_change'), 'steps' => array('ws_step_change_ask')) as $box_file => $box_functions) {
+foreach (array('change_moves' => array('ws_change_moves', 'ws_change_does_something'), 'changes' => array('ws_changes_input'), 'scheduled' => array('ws_scheduled_change_fields', 'ws_scheduled_action_input', 'ws_scheduled_change_gone', 'ws_scheduled_change_held', 'ws_scheduled_change'), 'steps' => array('ws_step_change_ask')) as $box_file => $box_functions) {
 	$box_source = str_replace("\r\n", "\n", (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/' . $box_file . '.php'));
 
 	// The files of the other kinds stay out: this catalogue has none of them.

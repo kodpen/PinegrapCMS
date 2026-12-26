@@ -200,6 +200,7 @@ require_once(PG_FUNCTIONS_DIR . '/includes/fn/pasted_address.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/submission_customer.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/contact_merged_into.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/form_subscription.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_picture.php');
 
 // The doors, the write and the contact rights, out of the files they are in.
 foreach (array(

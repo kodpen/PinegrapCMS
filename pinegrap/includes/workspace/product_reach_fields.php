@@ -221,7 +221,8 @@ function ws_pf_value($field, $value)
 
 /**
  * What a change of a by-location field names: the locations whose value
- * changes, as they are and as they will be. Any other kind is left as it is.
+ * changes, as they are and as they will be. The files of a record and a page's
+ * picture are laid by ws_cp_pair(). Any other kind is left as it is.
  * Pure.
  *
  * @param array $field
@@ -231,6 +232,10 @@ function ws_pf_value($field, $value)
  */
 function ws_pf_pair($field, $from, $to)
 {
+    if (in_array($field[0], ws_cp_types(), true)) {
+        return ws_cp_pair($field, $from, $to);
+    }
+
     if (!in_array($field[0], array('stock_places', 'shelves'), true)) {
         return array('from' => $from, 'to' => $to);
     }
@@ -258,6 +263,10 @@ function ws_pf_pair($field, $from, $to)
  */
 function ws_pf_now($field, $now, $was)
 {
+    if (in_array($field[0], ws_cp_types(), true)) {
+        return ws_cp_now($field, $now, $was);
+    }
+
     if (!in_array($field[0], array('stock_places', 'shelves'), true)) {
         return $now;
     }

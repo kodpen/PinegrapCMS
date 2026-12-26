@@ -23537,6 +23537,41 @@
             return box;
         },
 
+        // The old and the new file of a record's upload field or a page's
+        // share picture, side by side with their names; a file that is no
+        // picture, or is gone, is its name.
+        changePictures: function (pictures) {
+            var box = el('div', 'ws-change-pictures');
+
+            [['from', 'ws-change-from'], ['to', 'ws-change-to']].forEach(function (side) {
+                var file = pictures[side[0]];
+
+                if (!file) {
+                    return;
+                }
+
+                if (box.firstChild) {
+                    box.appendChild(icon('bi-arrow-right', 'ws-change-arrow m-0'));
+                }
+
+                var figure = el('figure', 'ws-change-picture');
+
+                if (file.url) {
+                    var picture = el('img');
+
+                    picture.alt = '';
+                    picture.addEventListener('error', function () { picture.remove(); });
+                    picture.src = file.url;
+                    figure.appendChild(picture);
+                }
+
+                figure.appendChild(el('figcaption', side[1], file.name));
+                box.appendChild(figure);
+            });
+
+            return box;
+        },
+
         // A flow draft's card: at rest a picture of the flow
         // (ws_flow_draft_card_graph_read(), flowWindowDraw() without
         // per-box tools), so the channel stays light and its wheel scrolls
@@ -24039,6 +24074,8 @@
                             var chips = el('span', 'ws-change-to');
                             setHtml(chips, field.html);
                             value.appendChild(chips);
+                        } else if (field.pictures) {
+                            value.appendChild(self.changePictures(field.pictures));
                         } else if ((field.to === '') && (field.from !== '')) {
                             // What a deleted record held.
                             value.appendChild(el('span', 'ws-change-held', field.from));

@@ -32847,6 +32847,33 @@ html[data-bs-theme="dark"] .ws-fd-tone-text-2 { --ws-fd-tone: #f0c060; }
   min-width: 0;
   overflow-wrap: anywhere;
 }
+/* The old and the new file of a record's upload field or a page's share
+   picture, in the channel and in the panel's talk. */
+.ws-change-pictures {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: .35rem .5rem;
+  margin-top: .2rem;
+}
+.ws-change-picture {
+  display: grid;
+  gap: .2rem;
+  min-width: 0;
+  max-width: 8rem;
+  margin: 0;
+}
+.ws-change-picture img {
+  width: 6rem;
+  height: 4.5rem;
+  object-fit: contain;
+  border: 1px solid var(--pg-border-color);
+  border-radius: var(--pg-radius-sm);
+  background: var(--pg-bg-2);
+}
+.ws-change-picture figcaption {
+  overflow-wrap: anywhere;
+}
 .ws-change-warning {
   margin-top: .35rem;
   font-size: .78rem;

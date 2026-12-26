@@ -161,7 +161,8 @@ function test_workspace_change_scopes_every_value()
 {
 	$all = workspace_change_scopes_test_all();
 	$known = ws_change_named_kinds();
-	$samples = array('market_prices' => array(41 => 1250), 'sale_values' => array(array('form_field_id' => 41, 'value' => 'x')), 'lines' => array('41 x 2'));
+	$samples = array('market_prices' => array(41 => 1250), 'sale_values' => array(array('form_field_id' => 41, 'value' => 'x')), 'lines' => array('41 x 2'),
+		'record_files' => array('cover' => array('id' => 41, 'name' => 'a.jpg')), 'page_picture' => array('tags' => array(array('name' => 'og:image', 'content' => 'https://example.com/a.jpg')), 'file' => 41, 'name' => 'a.jpg'));
 
 	foreach (workspace_change_scopes_test_kinds() as $type => $entry) {
 		foreach ($entry['fields'] as $name => $field) {
