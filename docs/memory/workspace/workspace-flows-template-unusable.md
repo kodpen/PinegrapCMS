@@ -19,11 +19,11 @@ description: A flow template this site cannot run stays in the gallery and the A
 
 ## Where is it shown?
 - `ws_flow_templates_marked()` adds `usable`, `unusable_code`, `unusable_reason` to every entry `ws_flow_templates()` returns; `ws_flow_templates_for()` fills `site_events` (`ws_events_catalog()` keys while events are set up), `site_metrics` (`ws_scheduled_metrics()` keys), `modules` (store, erp) and `workspace` (`ws_enabled()`), and marks the saved templates too.
-- Gallery (`templateCard()`, `workspace_flow.js`): class `is-off`, `aria-disabled`, icons, name, line and counts at .55 opacity, the sentence with a lock in place of Use; a saved one keeps edit and delete (`savedTools()`).
+- Gallery (`templateCard()` on `offerCard()`, `workspace_flow.js`): class `is-off`, `aria-disabled`, icons, name, line and counts at .55 opacity, the sentence with a lock in place of Use; a saved one keeps edit and delete (`savedTools()`).
 - `GET /workspace/flow-templates` and its MCP tool: `usable` (boolean), `unusable_code` and `unusable_reason` (null while usable) in `WorkspaceFlowTemplate`.
 
 ## How is creating refused?
-- Setup panel (`ws_flow_template_setup()`) and `ws_api_flow_from_template()` (POST /workspace/flows, a flow proposal's draft): 422, field `key` / `template`, the error the template's `unusable_reason`.
+- (The quick setup's recipes use the same reader: [[workspace-flows-recipe-format]].) Setup panel (`ws_flow_template_setup()`) and `ws_api_flow_from_template()` (POST /workspace/flows, a flow proposal's draft): 422, field `key` / `template`, the error the template's `unusable_reason`.
 
 ## Tests?
 - `tests/workspace_flow_templates_usable_test.php`.

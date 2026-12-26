@@ -109,6 +109,26 @@ function ws_flow_template_setting_types()
  */
 function ws_flow_templates($fill)
 {
+    require_once(__DIR__ . '/flow_site_words.php');
+
+    // What they write to somebody outside the shop is in the site's own
+    // language; site_language of $fill names it, else pg_tr_source_language().
+    $specs = ws_flow_site_worded(function () use ($fill) {
+        return ws_flow_templates_specs($fill);
+    }, (string) ($fill['site_language'] ?? ''));
+
+    return ws_flow_templates_marked(array_map('ws_flow_template_build', $specs), $fill);
+}
+
+/**
+ * The templates before they are laid out (ws_flow_template_build()), every
+ * text in the language the request speaks. Pure.
+ *
+ * @param array $fill ws_flow_templates()'s
+ * @return array[] what ws_flow_template_build() takes
+ */
+function ws_flow_templates_specs($fill)
+{
     $me = (int) ($fill['me'] ?? 0);
     $channel = (int) ($fill['channel'] ?? 0);
     $site = (string) ($fill['site'] ?? '');
@@ -746,9 +766,7 @@ function ws_flow_templates($fill)
         'edges' => array(array('start', 'read', 'next'), array('read', 'none', 'done'), array('none', 'stop', 'yes'), array('none', 'mail', 'no')));
 
     // The ready flows with an assistant, in a group of their own.
-    $out = array_merge($out, ws_flow_templates_assist($fill, array('today' => $today, 'tomorrow' => $tomorrow, 'monday' => $monday, 'month' => $first_of_month)));
-
-    return ws_flow_templates_marked(array_map('ws_flow_template_build', $out), $fill);
+    return array_merge($out, ws_flow_templates_assist($fill, array('today' => $today, 'tomorrow' => $tomorrow, 'monday' => $monday, 'month' => $first_of_month)));
 }
 
 /**

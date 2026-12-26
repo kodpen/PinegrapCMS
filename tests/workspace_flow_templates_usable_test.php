@@ -285,14 +285,14 @@ function test_workspace_flow_template_answers_take_an_idn_address()
 function test_workspace_flow_templates_gallery_draws_unusable_dimmed()
 {
 	$js = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/workspace_flow.js');
-	$start = strpos($js, 'function templateCard(');
+	$start = strpos($js, 'function offerCard(');
 	$card = substr($js, $start, strpos($js, 'function savedMark(') - $start);
 
-	pg_assert_contains("if (template.usable === false) {", $card, 'the card reads usable');
+	pg_assert_contains("if (offer.usable === false) {", $card, 'the card reads usable');
 	pg_assert_contains("card.classList.add('is-off');", $card, 'dimmed');
 	pg_assert_contains("card.setAttribute('aria-disabled', 'true');", $card, 'told to assistive technology');
-	pg_assert_contains('template.unusable_reason', $card, 'the sentence shown');
-	pg_assert_contains('use = null;', $card, 'no Use');
+	pg_assert_contains('offer.unusable_reason', $card, 'the sentence shown');
+	pg_assert_contains('var use = null;', $card, 'no Use');
 	pg_assert_contains('savedTools(template)', $card, 'a saved one keeps its tools');
 
 	$css = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/css/backend.src.css');

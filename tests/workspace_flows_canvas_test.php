@@ -3590,7 +3590,7 @@ JS
 // template" behind the config's template_save.
 function test_workspace_flows_canvas_saved_templates()
 {
-	$result = ws_flows_canvas_test_node(array('templatesKept', 'templateCard', 'savedMark', 'savedTools'), <<<'JS'
+	$result = ws_flows_canvas_test_node(array('templatesKept', 'offerCard', 'templateCard', 'savedMark', 'savedTools'), <<<'JS'
 var KINDS = { manual: { name: 'fl_kind_manual' } };
 var FL = { template_categories: { team: 'Team', site: 'Site', sales: 'Sales', saved: 'Saved on this site' } };
 K.flowIcon = function (kind) { return new FakeNode('svg', 'ws-flow-icon ' + kind); };
