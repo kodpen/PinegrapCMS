@@ -1399,9 +1399,15 @@ function &pg_folder_rights_kept()
 // Drops the folder rights read so far when a statement may change them. The
 // helpers that run statements call it with each one: a statement that names
 // the folder or the aclfolder table, one that takes writes back, and a lock,
-// for which another request that changed them may have been waited for.
+// for which another request that changed them may have been waited for. The
+// contact group rights (includes/fn/auth.php, not loaded by get_file.php) are
+// told of the statement here too.
 function pg_folder_rights_drop($query)
 {
+    if (function_exists('pg_contact_group_rights_drop')) {
+        pg_contact_group_rights_drop($query);
+    }
+
     if (preg_match('/^[\s(]*(SELECT|SHOW)\b/i', $query)) {
         if (stripos($query, 'GET_LOCK') === false) {
             return;

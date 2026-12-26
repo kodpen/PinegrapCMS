@@ -352,6 +352,32 @@ function erp_stock_average_moved_since($purchase, $product_id)
 }
 
 /**
+ * What a purchase brought, less what went back of it, that the stock count
+ * never showed: the count takes whole units alone (erp_stock_whole()), and
+ * none while documents do not change it. Below zero where a part of a unit
+ * went back from goods that were counted in.
+ *
+ * @param array $purchase    erp_stock_purchase_of()
+ * @param int   $product_id
+ * @param int   $move_id     the move being written: its goods are still there
+ * @return array  units (float), parts (bool: a part of a unit is among the moves)
+ */
+function erp_stock_purchase_uncounted($purchase, $product_id, $move_id)
+{
+    $line_id = (int) $purchase['line_id'];
+    $row = db_item("SELECT
+            COALESCE(SUM(CASE WHEN m.stock_wanted = 1 OR m.id = '" . (int) $move_id . "' THEN 0
+                WHEN m.direction = 'in' THEN m.quantity ELSE -m.quantity END), 0) AS units,
+            COALESCE(MAX(CASE WHEN ABS(m.quantity - ROUND(m.quantity)) >= 0.00005 THEN 1 ELSE 0 END), 0) AS parts
+        FROM erp_stock_moves m
+        LEFT JOIN erp_invoice_items i ON i.id = m.line_id
+        WHERE m.product_id = '" . (int) $product_id . "'
+          AND (m.line_id = '" . $line_id . "' OR i.parent_line_id = '" . $line_id . "')");
+
+    return array('units' => round((float) ($row['units'] ?? 0), 4), 'parts' => ((int) ($row['parts'] ?? 0) === 1));
+}
+
+/**
  * Whether the average that is left once a purchase is undone was nothing but
  * that purchase's own price: no other purchase stands, and the average stood
  * at its unit cost. The stock on hand took it from the document alone
@@ -408,6 +434,40 @@ function erp_stock_average_without($average, $units, $quantity, $cost, $unit_cos
     }
 
     return (($result > $high) && (($slack === null) || ($result <= $high + $slack))) ? $high : $result;
+}
+
+/**
+ * The same for a purchase with a part of a unit in it, of a product that
+ * tracks stock. The count never held those goods, so the units it is worked
+ * out over can be far from the ones it was averaged over: a result that no
+ * known cost bounds is not taken. Where nothing else was on hand the average
+ * was this purchase's price alone, and the one before it is the price of the
+ * newest purchase that stands. Pure.
+ *
+ * @param int   $average   as erp_stock_average_without() takes them
+ * @param float $units
+ * @param float $quantity
+ * @param int   $cost
+ * @param int   $unit_cost
+ * @param int[] $prices    oldest first
+ * @param bool  $exact
+ * @return int
+ */
+function erp_stock_average_without_parts($average, $units, $quantity, $cost, $unit_cost, array $prices, $exact)
+{
+    if ($exact && $prices && ((float) $units - (float) $quantity <= 0.00005)) {
+        return (int) end($prices);
+    }
+
+    $result = erp_stock_average_without($average, $units, $quantity, $cost, $unit_cost, $prices, $exact);
+
+    if ($exact) {
+        return $result;
+    }
+
+    $known = array_merge($prices, array((int) $average));
+
+    return max(min($known), min(max($known), $result));
 }
 
 /**
@@ -528,12 +588,19 @@ function erp_stock_record($move)
             // The cost row keeps the units its average was worked out over.
             // They hold while no other purchase came after this one, whatever
             // was sold or counted since. Otherwise the count of now is taken,
-            // with the goods on top of it where they never reached it.
+            // with the goods on top of it that never reached it. The units of
+            // a supplier's product are read from the documents, parts and all.
             $exact = $tracked && ((float) $cost['costed_quantity'] > 0) && !erp_stock_average_moved_since($purchase, $product_id);
-            $units = $exact ? (float) $cost['costed_quantity']
-                : $basis + (($tracked && !$wanted) ? ($standing[(int) $purchase['id']]['left'] ?? 0) + $signed : 0);
+            $uncounted = $tracked ? erp_stock_purchase_uncounted($purchase, $product_id, $move_id) : array('units' => 0.0, 'parts' => false);
+
+            if ($uncounted['parts'] && pg_stock_supplier_held(array($product_id))) {
+                $uncounted['units'] = 0.0;
+            }
+
+            $units = $exact ? (float) $cost['costed_quantity'] : $basis + $uncounted['units'];
             $after = $units - $signed;
-            $average = erp_stock_average_without($average, $units, $signed, $in ? -$cost_total : $cost_total,
+            $without = $uncounted['parts'] ? 'erp_stock_average_without_parts' : 'erp_stock_average_without';
+            $average = $without($average, $units, $signed, $in ? -$cost_total : $cost_total,
                 (int) $purchase['unit_cost'], array_column($standing, 'unit_cost'), $exact);
         }
     } elseif ($in) {
@@ -713,10 +780,13 @@ function erp_stock_split_by_cost($total, $components)
  * @param float $returned         the quantity returned
  * @param float $returned_before  the line's quantity already returned by
  *                                returns still standing
+ * @param array $kept             product id => units of a returned set the buyer
+ *                                kept: they come off this return's move with
+ *                                their part of its cost
  * @return array  list of product_id, kind, direction, quantity, cost_total,
  *                stock_wanted, purchase_side
  */
-function erp_stock_return_moves($parent_moves, $parent_quantity, $returned, $returned_before = 0.0)
+function erp_stock_return_moves($parent_moves, $parent_quantity, $returned, $returned_before = 0.0, array $kept = array())
 {
     $parent_quantity = (float) $parent_quantity;
     $returned = (float) $returned;
@@ -738,6 +808,17 @@ function erp_stock_return_moves($parent_moves, $parent_quantity, $returned, $ret
         $purchase = ((string) $parent['kind'] === 'purchase');
         $quantity = round(round((float) $parent['quantity'] * $share_after, 4) - round((float) $parent['quantity'] * $share_before, 4), 4);
         $cost = (int) round((int) $parent['cost_total'] * $share_after) - (int) round((int) $parent['cost_total'] * $share_before);
+        $left_out = min($quantity, max(0, (float) ($kept[(int) $parent['product_id']] ?? 0)));
+
+        if (($left_out > 0) && ($quantity > 0)) {
+            $cost -= (int) round($cost * $left_out / $quantity);
+            $kept[(int) $parent['product_id']] -= $left_out;
+            $quantity = round($quantity - $left_out, 4);
+
+            if ($quantity <= 0) {
+                continue;
+            }
+        }
 
         $out[] = array(
             'product_id' => (int) $parent['product_id'],
@@ -968,11 +1049,13 @@ function erp_stock_incomplete_orders_mark(array $product_ids)
  * made no move (issued before stock was kept) makes none when it comes back.
  * Runs inside the caller's transaction.
  *
- * @param int $return_id
- * @param int $created_by
+ * @param int   $return_id
+ * @param int   $created_by
+ * @param array $kept       invoice line id => product id => units of the
+ *                          returned sets the buyer kept
  * @return bool  false on a database error
  */
-function erp_stock_post_return($return_id, $created_by = 0)
+function erp_stock_post_return($return_id, $created_by = 0, array $kept = array())
 {
     if (!erp_stock_ready()) {
         return true;
@@ -1006,7 +1089,7 @@ function erp_stock_post_return($return_id, $created_by = 0)
                   WHERE m.line_id = i.id AND m.kind IN ('purchase_return', 'sales_return')
                     AND NOT EXISTS (SELECT 1 FROM erp_stock_moves r WHERE r.reverses_id = m.id))");
 
-        foreach (erp_stock_return_moves($parents, $parent_quantity, (float) $line['quantity'], $returned_before) as $move) {
+        foreach (erp_stock_return_moves($parents, $parent_quantity, (float) $line['quantity'], $returned_before, $kept[(int) $line['parent_line_id']] ?? array()) as $move) {
             $ok = erp_stock_record(array_merge($move, array(
                 'invoice_id' => (int) $return['id'],
                 'line_id' => (int) $line['id'],

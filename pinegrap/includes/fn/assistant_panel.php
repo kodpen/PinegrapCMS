@@ -440,7 +440,7 @@ function pg_assistant_panel_words()
         'close'         => lang('Close'),
         // The leave card of a job (assistant_talk_leave.php) and "Go on".
         'leave_ask'     => lang('May the assistant apply this job\'s steps without asking?'),
-        'leave_line'    => lang('Steps that cannot be undone are still asked one by one.'),
+        'leave_line'    => lang('Steps that cannot be undone, a product\'s "on sale" and an offer\'s status are still asked one by one.'),
         'leave_job'     => lang('For this job'),
         'leave_once'    => lang('This time'),
         'leave_no'      => lang('No'),

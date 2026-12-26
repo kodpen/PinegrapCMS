@@ -43,7 +43,7 @@ function test_visitor_cookies_refused_message()
 function test_visitor_cookies_refused_endpoints_ask_for_the_message()
 {
 	foreach (array('wishlist.php', 'comment_like.php', 'comment_own.php', 'stock_notify.php', 'address_suggest.php',
-		'sms_code.php', 'track_shipment.php', 'passkey.php', 'application_juror.php') as $path) {
+		'sms_code.php', 'track_shipment.php', 'withdraw.php', 'passkey.php', 'application_juror.php') as $path) {
 		$source = visitor_cookies_refused_source($path);
 		pg_assert_contains('pg_session_refusal_message($_COOKIE', $source, $path);
 		pg_assert_same(0, preg_match('/lang\(\'Your session (has )?expired\. Reload/', $source), $path . ': a session refusal of its own');
