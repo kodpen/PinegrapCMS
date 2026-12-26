@@ -377,7 +377,7 @@ function erp_fx_square_mixed($account_id, $currency = '')
         }
 
         if ($home === null) {
-            $home = (strtoupper(trim((string) db_value("SELECT currency FROM erp_accounts WHERE id = '" . $account_id . "' LIMIT 1"))) === erp_base_currency());
+            $home = in_array(strtoupper(trim((string) db_value("SELECT currency FROM erp_accounts WHERE id = '" . $account_id . "' LIMIT 1"))), array('', erp_base_currency()), true);
         }
 
         $squares = erp_fx_square_mixed_of(erp_fx_position_moves($account_id, $code, $home), $squares);
@@ -472,7 +472,7 @@ function erp_fx_positions_mark($txn_id, $on, $created_by)
     }
 
     $currency = strtoupper(trim((string) $txn['currency']));
-    $home = (strtoupper(trim((string) $txn['own'])) === erp_base_currency());
+    $home = in_array(strtoupper(trim((string) $txn['own'])), array('', erp_base_currency()), true);
 
     if (($currency !== erp_base_currency()) && ($currency !== '')
         && !erp_fx_square_withdraw((int) $txn['account_id'], $currency, (int) $txn['id'], $created_by, $home)) {
