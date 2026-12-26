@@ -17,6 +17,7 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/clock_turn.php');
 require_once(__DIR__ . '/helpers/source_reader.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/tax_exemption_box.php');
 
@@ -30,9 +31,14 @@ function exempt_checkout_test_run(array $case)
 		'lines' => array(11 => array(1, 10000), 12 => array(2, 10000)),
 		'billing' => array('US', 'TX'),
 	);
-	$lines = array();
 
-	exec(escapeshellarg(PHP_BINARY) . ' ' . escapeshellarg(__DIR__ . '/helpers/tax_exemption_checkout_run.php') . ' ' . escapeshellarg(json_encode($case)) . ' 2>&1', $lines);
+	// The helper and the code it runs each read today's date.
+	$lines = pg_test_in_one(PG_TEST_ONE_DAY, function () use ($case) {
+		$lines = array();
+		exec(escapeshellarg(PHP_BINARY) . ' ' . escapeshellarg(__DIR__ . '/helpers/tax_exemption_checkout_run.php') . ' ' . escapeshellarg(json_encode($case)) . ' 2>&1', $lines);
+
+		return $lines;
+	});
 
 	$answer = json_decode(implode("\n", $lines), true);
 
@@ -103,14 +109,17 @@ function test_exempt_checkout_an_order_exempt_before_the_update_stays_so()
 
 function test_exempt_checkout_last_day_in_the_sites_time_zone()
 {
-	$day = exempt_checkout_test_today('Pacific/Pago_Pago');
-	$case = array('certificates' => array(array('US', 'TX', $day)), 'steps' => array(array('open'), array('post', ''), array('post', '1')));
+	list($day, $steps, $after) = pg_test_in_one(PG_TEST_ONE_DAY, function () {
+		$day = exempt_checkout_test_today('Pacific/Pago_Pago');
+		$case = array('certificates' => array(array('US', 'TX', $day)), 'steps' => array(array('open'), array('post', ''), array('post', '1')));
 
-	$steps = exempt_checkout_test_run(array('zone' => 'Pacific/Pago_Pago') + $case);
+		return array($day, exempt_checkout_test_run(array('zone' => 'Pacific/Pago_Pago') + $case), exempt_checkout_test_run(array('zone' => 'Pacific/Kiritimati') + $case));
+	});
+
 	pg_assert_same('1', $steps[0]['answer'][1], 'the last day itself');
 	exempt_checkout_test_figures(array(10000, 0, 0), $steps[0]['lines'][11]);
 
-	$steps = exempt_checkout_test_run(array('zone' => 'Pacific/Kiritimati') + $case);
+	$steps = $after;
 	pg_assert_same(array(true, '', false), $steps[0]['answer'], 'the day after: not ticked, the box still open to everybody');
 	exempt_checkout_test_figures(array(10000, 8.25, 825), $steps[0]['lines'][11]);
 	pg_assert_same(array('Your tax exemption certificate for Texas, United States ran out on ' . $day . '.'), $steps[0]['said']);

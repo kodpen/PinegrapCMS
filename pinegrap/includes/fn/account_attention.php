@@ -83,7 +83,7 @@ function pg_orders_account_attention(array $order_ids, $user)
     require_once(PG_FUNCTIONS_DIR . '/includes/erp/bootstrap.php');
 
     $account_ids = array_values(array_unique(array_map('intval', array_column($orders, 'erp_account_id'))));
-    $accounts = (array) db_items("SELECT * FROM erp_accounts WHERE id IN (" . implode(',', $account_ids) . ")");
+    $accounts = (array) db_items("SELECT erp_accounts.*" . erp_credit_held_select() . " FROM erp_accounts WHERE id IN (" . implode(',', $account_ids) . ")");
     $late = erp_overdue_accounts($account_ids);
     $figures = pg_erp_account_list_allowed($user);
     $told = array();

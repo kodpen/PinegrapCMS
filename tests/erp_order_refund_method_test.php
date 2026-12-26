@@ -62,7 +62,8 @@ function pg_schema_has() { return false; }
 function pg_config_text($name) { return ''; }
 function pg_base_move_erp_carried($code) { return false; }
 function pg_cash_rounding_of($ids) { return array(); }
-function erp_overdue_column_exists() { return true; }
+// No deposit is marked here.
+function erp_overdue_column_exists($table = '', $column = '') { return $column !== 'held_deposit'; }
 function erp_lock_refusal($date) { return ''; }
 function erp_invoice_returned_total($id) { return $GLOBALS['status'] === 'cancelled' ? 0 : 10000; }
 function erp_invoice_returns($id) { return ($GLOBALS['status'] === 'cancelled') ? array() : array(array('id' => 6, 'full_number' => 'R-6')); }
@@ -70,6 +71,7 @@ function erp_store_credit_posted($id) { return array('amount' => 0, 'base' => 0)
 require_once $pg_dir . '/includes/fn/order_currency.php';
 require_once $pg_dir . '/includes/erp/money.php';
 require_once $pg_dir . '/includes/erp/fx.php';
+require_once $pg_dir . '/includes/erp/held_deposit.php';
 require_once $pg_dir . '/includes/fn/erp_settled.php';
 require_once $pg_dir . '/includes/fn/erp_notice_texts.php';
 require_once $pg_dir . '/includes/fn/refund_money_elsewhere.php';
