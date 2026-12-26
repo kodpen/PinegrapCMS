@@ -332,7 +332,7 @@ function test_workspace_quick_create_quantity_help_names_track_inventory()
 	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/workspace/quick_edit.php');
 	$line = preg_match("/'qc_quantity_help'\s*=>[^\n]*/", $source, $match) ? $match[0] : '';
 
-	pg_assert_same("lang('Track Inventory')", $label, 'the stock tracking field\'s label');
+	pg_assert_same("lang('Inventory Tracking')", $label, 'the stock tracking field\'s label');
 	pg_assert_contains($label, $line, 'the quantity help names that field');
 }
 

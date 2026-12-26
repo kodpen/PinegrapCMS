@@ -79,7 +79,7 @@ function ws_ai_agenda_kinds($bookings = null)
             'required' => array('name'),
             'names'    => array('name'),
             'fields'   => array(
-                'name' => array('text', 100, lang('Name'), 'name'),
+                'name' => array('text', 100, lang(array('string' => '{var:1} Name', 'vars' => lang('Calendar'))), 'name'),
             ),
             'guide'    => 'A calendar holds events (kind calendar_event, which names its calendar_ids). Its name is unique among calendars. delete removes only an empty one: its events are deleted or moved first',
         );
