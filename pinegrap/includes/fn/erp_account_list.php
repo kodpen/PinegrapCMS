@@ -347,7 +347,7 @@ function pg_erp_account_list_foreign()
 
     if (erp_fx_enabled()) {
         foreach ((array) db_items('SELECT DISTINCT currency FROM erp_accounts') as $row) {
-            $code = strtoupper(trim((string) $row['currency']));
+            $code = erp_account_own_currency($row['currency']);
 
             if ($code !== erp_base_currency()) {
                 $foreign[$code] = erp_currency_marks($code);
@@ -452,7 +452,7 @@ function pg_erp_account_list_rows(array $records, $user, $contacts_access, $list
 
         // A foreign-currency account shows its own-currency position too; the
         // base figure stays the one the list sorts on.
-        $account_currency = strtoupper(trim((string) $account['currency']));
+        $account_currency = erp_account_own_currency($account['currency']);
         $output_balance_fc = '';
         if (erp_fx_enabled() && ($account_currency !== erp_base_currency())) {
             $output_balance_fc = '<div class="small fw-normal">' . h(erp_balance_fc_text($account['balance_fc'], $balance, $account_currency)) . '</div>';
