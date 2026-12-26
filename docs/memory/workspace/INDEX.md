@@ -453,6 +453,7 @@
 - flow-mail-campaign-hunt.md: Bug hunt of a flow e-mail box sent as a campaign (2026-12-19): whole addresses in a page body, a plain body's footer, a group e-mail's values and start fields
 - flow-message-brake.md: The brake of twenty messages a minute is for what a person types; what a flow, a scheduled action or a clock writes in their name neither meets it nor counts in it (#21087); which brakes hold a flow
 - flow-message-ceiling.md: A flow writes at most 1,200 channel messages in an hour (#21125): counted for the flow, the run stops whole, its other boxes are held and go on with Try again; how the hour is counted [decision: here]
+- flow-owner-takeover.md: Take over on the Flows list: who may take the flow of an owner who is gone, what is closed, whose runs stay hidden, why Resume is refused, owner_gone in the API [decision: decisions-made-product-297.md]
 - flow-quick-setup-hunt.md: Bug hunt of Flows quick setup's server side (includes/workspace/flow_quick.php): what was fixed, what read clean, what was left open
 - flow-records-hunt.md: Bug hunt of 2026-12-08 on the flow boxes that read site records (list_records, record_get): what was read, the live-date fault fixed, what read clean
 - flow-schedule-box-day-hunt.md: Bug hunt of the Workspace (round 7): a new At a time box on the flow canvas and a strip note take today's day on the person's own clock, not in UTC; what read clean
@@ -1092,7 +1093,7 @@
 - workspace-flow-ai-hints.md: What Pinegrap AI is told beyond the box catalogue when it drafts a flow, what is read for it (a lone retry, next after a step, a post meant as a question), and the hints a retry carries
 - workspace-flow-ai-start.md: New flow with an assistant: the gallery's card "Describe it to the assistant" opens the Assistant column with a guide and three examples; the drafted flow opens on the canvas under a strip [decision: here]
 - workspace-flow-card-embed-server.md: Server side of the flow card's read-only canvas (K2): ws_flow_draft_view at real places with marks and dry runs; ws_flow_embed_config, labels only, for any Workspace reader
-- workspace-flow-changed-event.md: Webhook event workspace.flow.changed (GF5): a flow made, published, paused, resumed or deleted; where each move is announced once, the body, the name only for a public home, what is not announced
+- workspace-flow-changed-event.md: Webhook event workspace.flow.changed: a flow made, published, paused, resumed, taken over or deleted; where each move is announced once, the body, when its name goes out, what is not announced
 - workspace-flow-draft-card-heading.md: How a message's flow draft cards are headed (PR #14309): Flows Pinegrap AI drafts or Flows Claude drafts, the flow icon, the waiting line others read; older scheduled cards keep theirs
 - workspace-flow-draft-card-window.md: The flow draft card (D8b #3032, V7a #3393, K3 #6630): a still picture at rest, a click or Enter opens the read-only Flows canvas in a 20 rem pane; the strip below with link and try [decision: decisions-made-workspace-6.md]
 - workspace-flow-draft-proposals.md: An application, or Claude in a channel answer, proposes a flow as a draft card ({type: flow}, A8): what is sent, checked, kept, how the card opens it, {type: scheduled}

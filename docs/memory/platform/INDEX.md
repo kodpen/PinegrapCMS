@@ -44,6 +44,7 @@
 - background-render.md: pg_background_render(): the one in-process page render of the passes that draw many pages; what it catches, restores and lends; which pages each pass covers and as whom (audit_run.php)
 - backup-age-rule.md: When a backup's age is a problem - pg_backup_age_state() (none fail, over a month warn, else pass) and its readers: System Status tile, ops alert, greeting, API, agents [decision: decisions-made-product-39.md]
 - backup-cloud-folder-new-hostname.md: Backups card, cloud destinations: the warning when a new Hostname starts a new backup folder, its two buttons, the kept folder names, the Site Log line [decision: decisions-made-product-287.md]
+- backup-download-disk-full.md: Backup Manager Download and File Manager Zip of a folder backup on a full disk: the page says the disk is full, what is needed and free, and how the cause is told
 - backup-folder-download-zip.md: Backup Manager Download and File Manager Zip of a folder backup: one writer with "/" names; the archive inside the folder is rebuilt when the backup was updated after it.
 - backup-manager-names-and-list.md: Backup Manager: the folder name (no basename, 100 characters), reserved names, starter-dump delete, overwrite question, step errors, list order, incomplete folders (no dump or writer marker) [decision: decisions-made-product-26.md]
 - backup-object-storage.md: The backup destination "S3-compatible storage" (remote type s3): its own card fields mapped onto the shared object storage client, multipart upload, the bucket's retention prune
@@ -262,6 +263,7 @@
 - import-media.md: Content import pages and media (2026.11.0): page items as draft designer pages, attachments and body pictures fetched into Files, body addresses rewritten, notes in the report
 - import-my-site-hunt.md: Bug hunt of Import My Site (import_design.php), 2026-12-19: three faults fixed (page names, disk room, failed saves), what read clean, what was left
 - import-my-site-scans.md: Import My Site scans kept by id with their folder name; long names cut before the uniqueness check; empty URL parts; meta values read like Import ZIP File; backup of an existing file
+- import-pages-without-design.md: Import from another platform: pages the import will refuse (no design on the site, or a manager's import) are counted as "Will be skipped" in the check and the reason is named
 - import-product-kinds.md: What a shop import keeps of tax, tax class, gift cards, shipping, back order, brand, barcode and search texts, by platform; Shopify's renamed columns; what the report names, what no column carries
 - import-records.md: Content import record and comment writers (2026.11.0): a post as a record of the mapped form, field kinds, categories and tags, author account, late featured image, comment threads, undo paths
 - import-redirects.md: Content import redirects (2026.11.0): which items keep their old address as a 301 short link, destinations, refusals, report line, CSV download, undo [decision: decisions-made-schema-52.md]
@@ -605,6 +607,7 @@
 - server-config-web-root-rules.md: includes/server_config.php: why web-root web.config/.htaccess rules live in one list, how to add a block, default-must-pass-detect invariant, repair rules.
 - session-lock-light-requests.md: Why toolbar.php, session_state.php and consent_answer.php waited seconds: the session lock, held by a finished request through the performance monitor's insert; the fix (PR #17234)
 - session-per-install.md: An install in a subfolder keeps a session of its own: the cookie name and path, the install mark in the session, and the function every session opener calls
+- session-release-file.md: Which pages load includes/fn/session_release.php themselves (address suggestions at checkout, Map of places search, place coordinates, Site Settings), and the test that runs them (#20972)
 - settings-pane-session-release.md: Site Settings dialog: settings_pane.php reads (a pane, the search index) let go of the session before building, so api.php calls beside them stop waiting; one-shot values written back (SW1)
 - share-card-address.md: The share card (og:image drawn from the title, logo and site name): its address and signature, the order file, the draw under a lock, the 404 cases, the sweep
 - share-card-draw-cost.md: What a get_share_card.php request costs, measured (PR #17302): no session, a served card in milliseconds, a drawing 100-130 ms, a large PNG logo once per logo through its small copy
