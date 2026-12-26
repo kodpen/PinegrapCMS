@@ -1,6 +1,7 @@
 ---
 name: comment-star-required
 description: The star input of a comment or review form starts empty and a star is required (#21541): who is asked, what each door does without a star, the mark of a form that draws no stars
+module: comment_stars
 ---
 
 ## What was decided?
@@ -16,6 +17,8 @@ description: The star input of a comment or review form starts empty and a star 
 - The widget (`pg_comments_rating_input_html()`) and the classic block (`get_page_content.php`): `required` radios in a named `radiogroup`, "Please choose a star rating." under them (`pg_comment_stars_note_html()`), shown by the server after a refusal and by the inline script on the browser's `invalid` event.
 - One widget form serves comments and replies: Reply only changes `parent_id` in the browser. The inline script sets `required` from `parent_id` as the send button is pressed; without it a reply would be held back.
 - The classic radios are clipped, no longer `display:none`: a required control that cannot take the focus blocks the form with no word, and the keyboard never reached it.
+- The script keeps the browser's own bubble back: it speaks the browser's language and covered the sentence.
+- The editor's canvas draws the slot as five outlines (`_sdCommentsSectionSample()`); a shown review of the canvas keeps its stars.
 
 ## What if the design draws no stars?
 - The page's stars are on, but the design left the `comment_rating_input` section out (or hides it): the form carries the hidden field `no_stars`, signed for the page (`pg_comment_no_stars_mark()`), and is not asked. The page's designer decided that; a post that only leaves `rating` out is refused.
