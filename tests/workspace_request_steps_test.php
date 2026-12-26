@@ -801,6 +801,7 @@ function test_workspace_request_steps_a_proposal_follows_its_note()
 	$own .= workspace_request_steps_functions('api_resources.php', array('ws_api_change_present', 'ws_api_change_record_present', 'ws_api_change_task_id'));
 	$own .= workspace_request_steps_functions('ai_cards.php', array('ws_ai_card_read', 'ws_ai_card_change_whole'));
 	$own .= workspace_request_steps_functions('assistant_talk_told.php', array('ws_talk_card', 'ws_talk_cut'));
+	$own .= workspace_request_steps_functions('change_fields.php', array('ws_change_card_row_told'));
 	$own .= workspace_request_steps_functions('notes.php', array('ws_note_for'));
 	preg_match_all('/(?<!function )\b((?:ws|pg|api)_[a-z0-9_]+)\(/', $own, $called);
 	$run = workspace_request_steps_run('$own = ' . var_export($own, true) . "; \$called = " . var_export(array_values(array_unique($called[1])), true) . ";\n" . <<<'PHP'
@@ -834,6 +835,7 @@ function ws_ai_tw_warning() { return ''; }
 function ws_ai_setting_renamed() { return ''; }
 function ws_change_decision_numbered() { return true; }
 function ws_change_cards_told($rows, $out) { return $out; }
+function ws_after_look_told($viewer_id, $rows, $out) { return $out; }
 function ws_api_change_fields_present($row, $action, $entry) { return $entry['fields']; }
 function ws_note_lock_name($viewer, $note) { return $note['title']; }
 function ws_ai_card_handle_parse($handle) { return array('letter' => 'c', 'id' => (int) substr($handle, 1), 'n' => 0); }

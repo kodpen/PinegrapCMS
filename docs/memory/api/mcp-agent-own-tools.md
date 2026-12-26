@@ -7,6 +7,7 @@ description: An application agent's own routes as MCP tools ('mcp' => 'agent', #
 - Thirteen rows carry `'mcp' => 'agent'`: `workspace.agent_instructions.get`, `workspace.agent_door.get`, `workspace.agent_requests.list` / `claim` / `brief` / `answer` / `fail` / `progress`, `workspace.agent_report.set`, `workspace.agent_wake.get` / `set`, and `workspace.tasks.notes.update` / `delete` for the task notes the agent wrote (`workspace-task-timer-notes-approvals-api.md`). Tool name = route id with dots as underscores (`workspace_agent_requests_claim`).
 - `workspace.agent_feedback.get` stays `'mcp' => false`: not in the plan's list (U16).
 - Why: a Claude Console agent (Claude Managed Agents) reaches the site over MCP with one bearer token from a vault (`claude-console-agents.md`, `api-app-token.md`); before #10867 it could not work its queue there.
+- `workspace.agent_door.set` is one of them too: an agent sets its own door (`workspace/agent-sets-own-door.md`).
 
 ## Who sees them?
 - Only a key used as itself whose application has an active `app` agent: `pg_mcp_agent_routes_open($device, $agent)` (pure) with `api_current_device()` and `ws_api_agent_caller_row()`, read once a request by `pg_mcp_caller_is_agent()`; `pg_mcp_routes()` passes the caller's kind (`pg_mcp_caller_kind()`) to `pg_mcp_routes_for($schema, $scopes, $agent)`: true for such a key, `'claude'` for the key of Claude's application, `'both'`, or false.

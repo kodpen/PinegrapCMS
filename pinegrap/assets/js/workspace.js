@@ -1478,6 +1478,8 @@
                 error.field = json ? json.field : '';
                 error.code = (json && json.code) ? json.code : '';
                 error.stale = !!(json && json.stale);
+                // A memory record as it stands now, changed meanwhile.
+                error.entry = (json && json.entry) ? json.entry : null;
                 // The notes lock's refusals: the note behind it, the shares
                 // a lock takes back, the pause left, the lock's state.
                 error.note = (json && json.note) ? json.note : null;
@@ -16571,20 +16573,20 @@
             }).catch(fail);
         },
 
-        // The general memory the agent channels share, read outside a
-        // channel (assets/js/workspace_memory.js); ws_memory_list refuses
-        // whoever keeps none.
+        // The Memory screen outside a channel, on its General tab
+        // (assets/js/workspace_memory.js); ws_memory_list refuses whoever
+        // may not read it.
         showMemory: function () {
             if (!window.PGWsMemory) {
                 return;
             }
 
-            var node = offcanvas('ws-memory-general', t('mem_general'));
+            var node = offcanvas('ws-memory-general', t('tab_memory'));
             var body = clear(node.querySelector('.drawer-body'));
             // Wide enough for a row's tags and date beside its name.
             node.style.setProperty('--pg-drawer-width', '48rem');
             node.querySelector('.drawer-footer').classList.add('d-none');
-            window.PGWsMemory.mount(body, { general: true });
+            window.PGWsMemory.mount(body, null);
             showOffcanvas(node);
         },
 
@@ -24315,6 +24317,8 @@
                         card.appendChild(el('div', 'ws-draft-done', line));
                     });
 
+                    self.foundNode(card, done, change.found);
+
                     // Applied at once within the agent's tier: a member who
                     // may change the record puts it back for 7 days.
                     if (change.can_undo) {
@@ -24354,6 +24358,43 @@
             });
 
             return box;
+        },
+
+        // What was found on an applied card: how many on its line, each in a
+        // list under it, and the asker's button that has them mended.
+        foundNode: function (card, line, found) {
+            var self = this;
+
+            if (!found) {
+                return;
+            }
+
+            line.appendChild(el('span', '', ' · ' + found.line));
+
+            var list = el('ul', 'pg-text-meta mt-1 mb-0');
+
+            found.lines.forEach(function (one) {
+                list.appendChild(el('li', '', one));
+            });
+            card.appendChild(list);
+
+            if (!found.fix) {
+                return;
+            }
+
+            var fix = button('pg-button pg-button-quiet pg-button-sm mt-2', t('change_found_fix'), 'bi-magic');
+
+            fix.addEventListener('click', function () {
+                fix.disabled = true;
+
+                api('ws_ai_found_fix', { request_id: found.request }).then(function () {
+                    self.sync();
+                }).catch(function (error) {
+                    fix.disabled = false;
+                    fail(error);
+                });
+            });
+            card.appendChild(fix);
         },
 
         // Page changes an answer proposes (includes/designer_ai.php): what they
@@ -24494,7 +24535,10 @@
                 } else if (proposal.status === 'pending' && !proposal.can_apply) {
                     card.appendChild(el('div', 'ws-draft-done', t('design_waiting', proposal.asker)));
                 } else if (proposal.status === 'applied') {
-                    card.appendChild(el('div', 'ws-draft-done', t(proposal.applied_to === 'page' ? 'design_applied_page' : 'design_applied_editor', proposal.decider)));
+                    var applied = el('div', 'ws-draft-done', t(proposal.applied_to === 'page' ? 'design_applied_page' : 'design_applied_editor', proposal.decider));
+
+                    card.appendChild(applied);
+                    self.foundNode(card, applied, proposal.found);
                 } else if (proposal.status === 'reverted') {
                     card.appendChild(el('div', 'ws-draft-done', t('design_reverted', proposal.decider)));
                 } else if (proposal.status === 'dismissed') {

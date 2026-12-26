@@ -438,7 +438,8 @@ function pg_form_summary_number($kind, $rows)
  *
  * @param array       $options the field's form_field_options rows (label, value) in order
  * @param array       $rows    the values query's rows (answer, answers)
- * @param int         $answers the field's answer count
+ * @param int|float   $answers the field's answer count, or what the whole comes
+ *                             to when each row carries a sum (pg_form_summary_weighted())
  * @param array|null  $other   pg_cf_field_other()'s answer, null without one
  * @param array       $earlier pg_cf_option_earlier()'s answer
  * @return array list of array('value', 'label', 'count', 'share', 'option', 'other')
@@ -485,7 +486,7 @@ function pg_form_summary_choice($options, $rows, $answers, $other = null, $earli
             $bars[$value] = array('value' => $value, 'label' => $value, 'count' => 0, 'option' => false, 'other' => false);
         }
 
-        $bars[$value]['count'] += (int) ($row['answers'] ?? 0);
+        $bars[$value]['count'] += ($row['answers'] ?? 0) + 0;
     }
 
     $list = array();
@@ -498,7 +499,7 @@ function pg_form_summary_choice($options, $rows, $answers, $other = null, $earli
     }
 
     usort($list, function ($a, $b) {
-        if ($a['count'] !== $b['count']) {
+        if ($a['count'] != $b['count']) {
             return ($a['count'] > $b['count']) ? -1 : 1;
         }
         if ($a['option'] !== $b['option']) {
@@ -513,6 +514,111 @@ function pg_form_summary_choice($options, $rows, $answers, $other = null, $earli
     unset($bar);
 
     return $list;
+}
+
+/**
+ * The choices counted by a number box, out of the address: "12-34,15-34" is
+ * the choice 12 counted by the box 34 and the choice 15 too. Pure.
+ *
+ * @param mixed $text
+ * @return array choice field id => number box id, array() for anything else
+ */
+function pg_form_summary_sums($text)
+{
+    $out = array();
+
+    if (is_string($text) && preg_match('/^[0-9]{1,10}-[0-9]{1,10}(?:,[0-9]{1,10}-[0-9]{1,10}){0,99}$/D', $text)) {
+        foreach (explode(',', $text) as $pair) {
+            list($choice, $box) = array_map('intval', explode('-', $pair));
+
+            if ($box > 0) {
+                $out[$choice] = $box;
+            }
+        }
+    }
+
+    return $out;
+}
+
+// The same as the address writes it, '' for none.
+function pg_form_summary_sums_text($sums)
+{
+    return implode(',', array_map(function ($choice, $box) {
+        return (int) $choice . '-' . (int) $box;
+    }, array_keys($sums), $sums));
+}
+
+/**
+ * The query of a choice's answers beside what the same submission wrote into
+ * a number box ('' for nothing); each pair once with how many submissions
+ * gave it. Without $by_answer a submission counts once however many boxes it
+ * ticked. Pure.
+ *
+ * @param array     $filter    pg_submitted_form_list_filter()'s answer
+ * @param int|int[] $page_ids
+ * @param int[]     $box_ids   the number box and its namesakes
+ * @param bool      $by_answer
+ * @return array array('sql', 'params'), for pg_form_summary_for_fields()
+ */
+function pg_form_summary_weighted_query($filter, $page_ids, $box_ids, $by_answer = true)
+{
+    $joined = pg_form_summary_base($filter, $page_ids, true);
+    $on = ' INNER JOIN form_data ON form_data.form_id = forms.id';
+
+    return array(
+        'sql' => 'SELECT ' . ($by_answer ? 'CAST(LEFT(form_data.data, 255) AS BINARY) AS answer, ' : '')
+            . "CAST(LEFT(COALESCE(counted_by.data, ''), 255) AS BINARY) AS number, COUNT(DISTINCT forms.id) AS answers "
+            . str_replace($on, $on . ' LEFT JOIN form_data AS counted_by ON (counted_by.form_id = forms.id)'
+                . ' AND (counted_by.form_field_id IN (' . implode(', ', array_map('intval', $box_ids)) . '))', $joined['sql'])
+            . " AND (form_data.form_field_id = ?) AND (form_data.data <> '')"
+            . ' GROUP BY ' . ($by_answer ? 'answer, ' : '') . 'number',
+        'params' => $joined['params'],
+    );
+}
+
+/**
+ * What a choice's answers come to when a number box counts them. An answer
+ * whose number is empty, or is none, counts 0 and is told apart. Pure.
+ *
+ * @param array $pairs   the weighted query's rows (answer, number, answers)
+ * @param array $once    its rows without the answer (number, answers), each
+ *                       submission once
+ * @param array $numbers pg_form_number_answers() of all of the box's answers, so
+ *                       that a number reads as it does on the box's own card
+ * @return array array('rows' => list of (answer, answers => the sum), 'total',
+ *               'places', 'empty' and 'unread' => how many submissions)
+ */
+function pg_form_summary_weighted($pairs, $once, $numbers)
+{
+    $out = array('rows' => array(), 'total' => 0.0, 'places' => 0, 'empty' => 0, 'unread' => 0);
+    $sums = array();
+
+    foreach ((array) $once as $row) {
+        $text = (string) ($row['number'] ?? '');
+        $times = (int) ($row['answers'] ?? 0);
+
+        if (!array_key_exists($text, $numbers)) {
+            $out['empty'] += $times;
+        } elseif ($numbers[$text] === null) {
+            $out['unread'] += $times;
+        } else {
+            $out['total'] += $numbers[$text]['value'] * $times;
+            $out['places'] = max($out['places'], min(6, $numbers[$text]['places']));
+        }
+    }
+
+    foreach ((array) $pairs as $row) {
+        $answer = (string) ($row['answer'] ?? '');
+        $sums[$answer] = ($sums[$answer] ?? 0.0) + ($numbers[(string) ($row['number'] ?? '')]['value'] ?? 0.0) * (int) ($row['answers'] ?? 0);
+    }
+
+    foreach ($sums as $answer => $sum) {
+        $out['rows'][] = array('answer' => (string) $answer, 'answers' => round($sum, $out['places']));
+    }
+
+    $out['total'] = round($out['total'], $out['places']);
+
+    return $out;
 }
 
 /**
@@ -787,6 +893,7 @@ function pg_form_summary_like_start($text)
  *   run    callable($sql, $params) => list of rows or false; db_q() by default
  *   filter pg_submitted_form_list_filter()'s answer; the viewer's by default
  *   rules  whether form_fields.rules exists; read by default
+ *   sums   pg_form_summary_sums()'s answer: the choices counted by a number box
  *   waits  callable($page_ids) => whether a design may hold a number box its
  *          rows do not tell; pg_form_number_box_waits() beside the default run
  *
@@ -798,7 +905,9 @@ function pg_form_summary_like_start($text)
  *               id, ids, name, label, title, kind, shape, answers, and by
  *               shape values + average + scale + from + look (number), the
  *               figures of pg_form_number_totals() + empty (total), options
- *               (choice, with other_latest beside an "Other" bar), columns
+ *               (choice, with other_latest beside an "Other" bar, and `boxes`,
+ *               the number boxes it can be counted by; counted by one, `counted_by`,
+ *               its id, and pg_form_summary_weighted()'s places, empty and unread), columns
  *               + rows (table), ranks (ranking), latest (text), lengths +
  *               shortest + longest + average as stored values (duration))
  */
@@ -902,6 +1011,27 @@ function pg_form_summary($user, $page_ids, array $deps = array())
         }
     }
 
+    // The number boxes a choice can be counted by, and the answers of those
+    // that count one: the same reading as on the box's own card.
+    $boxes = array();
+    $sums = array_intersect_key($deps['sums'] ?? array(), array_flip(array_keys(array_column($fields, null, 'id'))));
+    $read = array();
+
+    foreach ($fields as $field) {
+        if ($field['_shape'] !== 'total') {
+            continue;
+        }
+
+        $id = (int) $field['id'];
+        $boxes[$id] = pg_submitted_form_list_field_label($field['label'] ?? '', $field['name'] ?? '', 60)['text'];
+
+        if ($live && in_array($id, $sums, true)) {
+            $query = pg_form_summary_for_fields($queries['values'], $field['ids']);
+            $rows = $run($query['sql'], $query['params']);
+            $read[$id] = array('ids' => $field['ids'], 'rows' => is_array($rows) ? $rows : array());
+        }
+    }
+
     foreach ($fields as $field) {
         $id = (int) $field['id'];
         $ids = $field['ids'];
@@ -929,9 +1059,13 @@ function pg_form_summary($user, $page_ids, array $deps = array())
         $by_values = in_array($shape, array('number', 'total', 'choice', 'table'), true);
 
         if ($live && $by_values) {
-            $query = pg_form_summary_for_fields($queries['values'], $ids);
-            $values = $run($query['sql'], $query['params']);
-            $values = is_array($values) ? $values : array();
+            if (isset($read[$id])) {
+                $values = $read[$id]['rows'];
+            } else {
+                $query = pg_form_summary_for_fields($queries['values'], $ids);
+                $values = $run($query['sql'], $query['params']);
+                $values = is_array($values) ? $values : array();
+            }
 
             if (!in_array($id, $counted, true)) {
                 $entry['answers'] = $count = (int) array_sum(array_column($values, 'answers'));
@@ -961,7 +1095,36 @@ function pg_form_summary($user, $page_ids, array $deps = array())
             $entry['empty'] = max(0, $total - $entry['answers']);
         } elseif (($shape === 'choice') || ($shape === 'table')) {
             $other = ($shape === 'choice') ? pg_cf_field_other($field) : null;
-            $entry['options'] = pg_form_summary_choice($field_options, $values, $count, $other, $field['earlier']);
+            $whole = $count;
+
+            if ($shape === 'choice') {
+                $entry['boxes'] = $boxes;
+                $box = $sums[$id] ?? 0;
+
+                if (isset($boxes[$box])) {
+                    $entry['counted_by'] = $box;
+                    $pairs = $once = array();
+
+                    if ($live && $count) {
+                        $ask = function ($by_answer) use ($run, $filter, $pages, $read, $box, $ids) {
+                            $query = pg_form_summary_for_fields(pg_form_summary_weighted_query($filter, $pages, $read[$box]['ids'], $by_answer), $ids);
+                            $rows = $run($query['sql'], $query['params']);
+
+                            return is_array($rows) ? $rows : array();
+                        };
+                        $pairs = $ask(true);
+                        // With one answer a submission every pair is one already.
+                        $once = pg_form_summary_multiple($field) ? $ask(false) : $pairs;
+                    }
+
+                    $weighted = pg_form_summary_weighted($pairs, $once, pg_form_number_answers($read[$box]['rows'] ?? array(), $deps['comma'] ?? null));
+                    $values = $weighted['rows'];
+                    $whole = $weighted['total'];
+                    $entry += array('places' => $weighted['places'], 'empty' => $weighted['empty'], 'unread' => $weighted['unread']);
+                }
+            }
+
+            $entry['options'] = pg_form_summary_choice($field_options, $values, $whole, $other, $field['earlier']);
 
             if (isset($kinds[$id])) {
                 $entry['options'] = pg_form_summary_reference_labels($entry['options'], $kinds[$id]);
@@ -1144,10 +1307,42 @@ function pg_form_summary_texts_html($latest, $class = '')
     return $html . '</ul>';
 }
 
+// The ending of a counted word in English: "1 answer", "2 answers". Pure.
+function pg_form_summary_plural($count)
+{
+    return ((int) $count === 1) ? '' : 's';
+}
+
 // The colours of a table question's columns, in turn.
 function pg_form_summary_tones()
 {
     return array('blue', 'teal', 'amber', 'violet', 'rose', 'gray');
+}
+
+/**
+ * What a choice is counted by: its answers, or the sum of one of the form's
+ * number boxes. '' for a form without a number box. The tab's script writes
+ * the pick into the address (view_submitted_forms.php).
+ *
+ * @param array $entry a choice's entry
+ * @return string
+ */
+function pg_form_summary_count_select($entry)
+{
+    if (empty($entry['boxes'])) {
+        return '';
+    }
+
+    $id = 'pg_form_summary_count_' . (int) $entry['id'];
+    $html = '<div class="pg-form-summary-count"><label class="pg-text-meta" for="' . $id . '">' . h(lang('Counted by')) . '</label>'
+        . '<select class="form-control form-control-sm" id="' . $id . '" data-pg-summary-count="' . (int) $entry['id'] . '"><option value="">' . h(lang('Answers')) . '</option>';
+
+    foreach ($entry['boxes'] as $box => $label) {
+        $html .= '<option value="' . (int) $box . '"' . (((int) $box === ($entry['counted_by'] ?? 0)) ? ' selected' : '') . '>'
+            . h(lang(array('string' => 'Sum of {var:1}', 'vars' => $label))) . '</option>';
+    }
+
+    return $html . '</select></div>';
 }
 
 /**
@@ -1208,7 +1403,7 @@ function pg_form_summary_card_body($entry, $list_url)
             $html .= '</ul>';
 
             if ($entry['unread'] > 0) {
-                $html .= '<p class="pg-text-meta mt-3 mb-0">' . h(lang(array('string' => '{var:1} answer{suffix:1} left out: not written as a number.', 'vars' => (int) $entry['unread'], 'suffix' => 's'))) . '</p>';
+                $html .= '<p class="pg-text-meta mt-3 mb-0">' . h(lang(array('string' => '{var:1} answer{suffix:1} left out: not written as a number.', 'vars' => (int) $entry['unread'], 'suffix' => pg_form_summary_plural((int) $entry['unread'])))) . '</p>';
             }
 
             // Whoever typed 1.000 for a thousand finds out why it counts as 1.
@@ -1219,10 +1414,13 @@ function pg_form_summary_card_body($entry, $list_url)
             return $html;
 
         case 'choice':
-            $html = '<ul class="list-unstyled mb-0 pg-form-summary-bars">';
+            $weighted = isset($entry['counted_by']);
+            $html = pg_form_summary_count_select($entry) . '<ul class="list-unstyled mb-0 pg-form-summary-bars">';
 
             foreach ($entry['options'] as $bar) {
-                $html .= '<li>' . pg_form_summary_bar_html(h($bar['label']), pg_form_summary_count_text($bar['count'], $bar['share']), $bar['share']);
+                $html .= '<li>' . pg_form_summary_bar_html(h($bar['label']), $weighted
+                    ? pg_form_number_shown($bar['count'], $entry['places']) . ' · ' . pg_format_number($bar['share'] * 100, 0) . '%'
+                    : pg_form_summary_count_text($bar['count'], $bar['share']), $bar['share']);
 
                 if (!empty($bar['other'])) {
                     $html .= pg_form_summary_texts_html($entry['other_latest'] ?? array(), ' pg-form-summary-other');
@@ -1231,7 +1429,17 @@ function pg_form_summary_card_body($entry, $list_url)
                 $html .= '</li>';
             }
 
-            return $html . '</ul>';
+            $html .= '</ul>';
+
+            if ($weighted && ($entry['empty'] > 0)) {
+                $html .= '<p class="pg-text-meta mt-3 mb-0">' . h(lang(array('string' => '{var:1} answer{suffix:1} counted as 0: the number was left empty.', 'vars' => $entry['empty'], 'suffix' => pg_form_summary_plural($entry['empty'])))) . '</p>';
+            }
+
+            if ($weighted && ($entry['unread'] > 0)) {
+                $html .= '<p class="pg-text-meta mt-3 mb-0">' . h(lang(array('string' => '{var:1} answer{suffix:1} counted as 0: the number is not written as one.', 'vars' => $entry['unread'], 'suffix' => pg_form_summary_plural($entry['unread'])))) . '</p>';
+            }
+
+            return $html;
 
         case 'table':
             $tones = pg_form_summary_tones();
@@ -1258,7 +1466,7 @@ function pg_form_summary_card_body($entry, $list_url)
                 }
 
                 $html .= '<li><div class="pg-form-summary-bar-line"><span class="pg-text-2">' . h($row['label']) . '</span>'
-                    . '<span class="pg-text-meta pg-tabular">' . h(lang(array('string' => '{var:1} answer{suffix:1}', 'vars' => (int) $row['answers'], 'suffix' => 's'))) . '</span></div>'
+                    . '<span class="pg-text-meta pg-tabular">' . h(lang(array('string' => '{var:1} answer{suffix:1}', 'vars' => (int) $row['answers'], 'suffix' => pg_form_summary_plural((int) $row['answers'])))) . '</span></div>'
                     . '<div class="progress-stacked" role="img" aria-label="' . h(implode(', ', $said)) . '">' . $parts . '</div></li>';
             }
 
@@ -1289,7 +1497,7 @@ function pg_form_summary_card_body($entry, $list_url)
 
             // Answers from before the field became a duration.
             if ($entry['lengths'] < $answers) {
-                $html .= '<p class="pg-text-meta mt-3 mb-0">' . h(lang(array('string' => '{var:1} answer{suffix:1} left out: not written as a length of time.', 'vars' => $answers - $entry['lengths'], 'suffix' => 's'))) . '</p>';
+                $html .= '<p class="pg-text-meta mt-3 mb-0">' . h(lang(array('string' => '{var:1} answer{suffix:1} left out: not written as a length of time.', 'vars' => $answers - $entry['lengths'], 'suffix' => pg_form_summary_plural($answers - $entry['lengths'])))) . '</p>';
             }
 
             return $html;
@@ -1339,7 +1547,7 @@ function pg_form_summary_cards_html($summary, $period, $list_url = 'view_submitt
 {
     $count = (int) $summary['submissions'];
     $html = '<p class="pg-text-2 mb-5"><b class="pg-tabular">'
-        . h(lang(array('string' => '{var:1} submission{suffix:1}', 'vars' => $count, 'suffix' => 's'))) . '</b>'
+        . h(lang(array('string' => '{var:1} submission{suffix:1}', 'vars' => $count, 'suffix' => pg_form_summary_plural($count)))) . '</b>'
         . ((trim((string) $period) !== '') ? ' · ' . h($period) : '') . '</p>';
 
     if (!$count || !$summary['fields']) {
@@ -1360,7 +1568,7 @@ function pg_form_summary_cards_html($summary, $period, $list_url = 'view_submitt
         $html .= '<div class="col"><section class="pg-card pg-look-pad h-100" aria-labelledby="' . $id . '">'
             . '<div class="pg-form-summary-card-head"><h3 class="pg-title-status" id="' . $id . '"'
             . (($entry['title'] ?? '') !== '' ? ' title="' . h($entry['title']) . '"' : '') . '>' . h($entry['label']) . '</h3>'
-            . '<span class="pg-text-meta pg-tabular">' . h(lang(array('string' => '{var:1} answer{suffix:1}', 'vars' => (int) $entry['answers'], 'suffix' => 's'))) . '</span></div>'
+            . '<span class="pg-text-meta pg-tabular">' . h(lang(array('string' => '{var:1} answer{suffix:1}', 'vars' => (int) $entry['answers'], 'suffix' => pg_form_summary_plural((int) $entry['answers'])))) . '</span></div>'
             . pg_form_summary_card_body($entry, $list_url)
             . '</section></div>';
     }

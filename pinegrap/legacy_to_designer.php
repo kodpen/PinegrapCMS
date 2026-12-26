@@ -293,7 +293,7 @@ $style_row = function ($s) use ($state_badges, $region_labels, $page_list, $chos
                 $lines[] = array('fg-danger', $s['refusal']);
                 break;
             case 'php':
-                $lines[] = array('fg-warning', lang('The style\'s code holds PHP, which the import into the Page Design Studio does not keep: check the frame before saving.'));
+                $lines[] = array('fg-warning', lang('The style\'s code holds PHP, which the import into the Page Design Studio does not keep: check the frame before saving.') . ($s['php_line'] !== '' ? ' ' . $s['php_line'] : ''));
                 break;
             case 'missing':
                 $lines[] = array('fg-warning', lang(array('string' => 'Common regions with no record: {var:1}', 'vars' => array(implode(', ', $s['regions']['missing'])))));
