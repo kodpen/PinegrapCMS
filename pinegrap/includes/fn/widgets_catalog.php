@@ -1225,6 +1225,12 @@ function _pg_catalog_bundle_values($is_bundle, $contents, $price_cents, $currenc
             $contents[$i]['price'] = $shown[$component['product_id']]['list'];
         }
         $visitor_prices = array_column($shown, 'price', 'id');
+    } elseif ($is_bundle && $contents) {
+        // As the cart charges them: whole units in a currency without decimals.
+        foreach ($contents as $i => $component) {
+            $contents[$i]['price'] = pg_market_own_minor($component['price']);
+        }
+        $visitor_prices = array_map('pg_market_own_minor', (array) $visitor_prices);
     }
     $saving = $is_bundle ? pg_bundle_saving($contents, $price_cents, $visitor_prices) : 0;
 
