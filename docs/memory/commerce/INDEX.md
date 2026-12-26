@@ -966,6 +966,7 @@
 - preorder-classic-pages.md: The pre-order note on the classic shop pages, catalog to receipt and order page (#20020): where it stands, preorder_label in a layout file, the chosen variant, the converter, the mails
 - preorder-file-opens-on-its-day.md: When a file bought as a pre-order (e-book, audio, software: private folder access) opens, from which day its days of access count, what the buyer reads before it, and the one mail on the day [decision: decisions-made-schema-93.md]
 - preorder-limit.md: "How many may be pre-ordered" (products.preorder_limit): what counts as sold (unpaid and unsent orders too), how the last piece goes to one buyer, who asks what is left [decision: here]
+- preorder-out-question-speed.md: How a list asks whether a pre-order is out (pg_preorder_out_lately()) on a shop with a million orders: the index on the lines' day (11.0.432), one answer a request, figures, which readers have no key
 - preorder-said-everywhere.md: Where sold out and a running pre-order are said besides the shop widgets: the shipped cards' stock note, the page's Product block and feed, Edit Product's head, the dashboard's To ship
 - preorder-ship-dates.md: The ship and delivery date of an advance order, when its wait ends before the day (goods came early, pre-order taken off by hand), and how far back the shop's lists look for it
 - price-change-names-subscriptions.md: A price changed in a list, in bulk or by an import says how many running subscriptions follow it, from when the new price is charged and whether the customers are e-mailed
@@ -1463,6 +1464,7 @@
 - wishlist-heart.md: Favourite heart in the catalog widgets: catalog_wishlist / wishlist actions, the binding pass, pg_wishlist.js and its injection, the variant event, why pages stay cacheable
 - wishlist-hunt.md: Bug hunt of the wishlist (Favourites page, hearts, endpoint) on 2026-12-11, PR #15071: what was opened on a sandbox, what read clean, the open-amount donation left as issue #15076
 - wishlist.md: Favourites core (includes/fn/wishlist.php, wishlist.php): owner model, the pg_wishlist cookie, lazy merge at sign-in, the toggle and state endpoint, rate limit, trim, privacy export
+- withdrawal-page.md: withdraw.php, the public page to withdraw from an order: its three doors, two steps and receipt, the receipt mail and its retries, the switch in Site Settings, what holds when it is off
 - yoga-studio-hunt.md: Bug hunt of a yoga studio's week (2026-12-24): classes of twelve places, a removed date, the waiting list, a monthly membership, a free first class, a French customer; what it fixed, read clean, left
 - zero-rate-zone-pays-no-tax.md: A buyer in a tax zone of 0 % pays the shipping without its tax, as the goods; a product with its own rate is still taxed there; the one function both ask (#20398) [decision: decisions-made-product-350.md]
 - zone-whole-country.md: A zone listing a country and none of its states covers the whole country (owner, poll 29); a state delete or move drops the country instead of widening (#13535) [decision: decisions-made-product-147.md]
