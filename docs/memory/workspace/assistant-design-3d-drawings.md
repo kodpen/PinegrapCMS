@@ -5,7 +5,7 @@ description: 3D drawings on the canvases of a talk and a channel: draw_canvas wi
 
 ## What can a person ask? (#20897)
 - In their talk with Pinegrap AI or Claude, and in a channel of Pinegrap AI or a model assistant: "a 3D cover with a shoe, the price on its tag"; later "make the tag green and turn it a little". The title stays a text layer, the price stays on the tag.
-- Not on a task or in a note (`ws_assistant_window_kinds()`). In the Studio a draft goes under the words of `draw_picture` (`designer/assistant-draw-picture.md`). Claude in a channel, and an application there: `api/api-3d-channel-canvas.md`.
+- Not on a task or in a note (`ws_assistant_window_kinds()`). In the Studio a draft goes under a picture's words (`designer/studio-assistant-3d-drawings.md`). Claude in a channel, and an application there: `api/api-3d-channel-canvas.md`.
 
 ## Where is the code?
 - `includes/workspace/canvas_ai_design3d.php`, loaded only where 3D is offered or a canvas holds a drawing. Checks, limits and sentences are the open canvas's (`canvas_ai_drawing3d.php`); `ws_canvas_design3d_said()` puts edit_canvas in place of change_canvas.
