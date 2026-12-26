@@ -15,7 +15,7 @@ module: widgets_comments
 
 ## Which sections are server-built?
 - `comment_captcha`: `get_captcha_fields()` (site setting; staff get none). `comment_rating_input`: five stars ([[comments-widget-open-slots]]). `comment_publish`: staff and the form editor; now / schedule / later, the date, cancel; its own ids. Empty, or outside the wired form: dropped.
-- Fallbacks for add_comment.php: no `comment_publish` the visitor gets (left out, below a false flag) -> hidden `publish` now / manual by auto-publish; no stars drawn -> `no_stars` ([[comment-star-required]]); CAPTCHA on, no `comment_captcha` -> one before the send button's box (anonymous posts failed).
+- Fallbacks for add_comment.php: no `comment_publish` the visitor gets (left out, below a false flag) -> hidden `publish` now / manual by auto-publish; no stars drawn -> `no_stars` ([[comment-star-required]]); CAPTCHA on, no `comment_captcha` -> one before the send button's box.
 
 ## What switches a binding off?
 | Binding | Off when | Canvas (`_sdCommentsBindingOff()`) |
