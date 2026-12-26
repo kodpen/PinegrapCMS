@@ -73,7 +73,7 @@ function ws_flow_again_sentence($why)
 {
     switch ((string) $why) {
         case 'person':
-            return lang('It was cancelled, so it is not tried again.');
+            return lang('Somebody cancelled it, so it is not tried again.');
 
         case 'changed':
             return lang('It had already changed or proposed something, so it is not tried again on its own.');
