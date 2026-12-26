@@ -37,7 +37,10 @@ function ws_time_rates_card_may($user, $person_id = 0)
     require_once(PG_FUNCTIONS_DIR . '/includes/erp/bootstrap.php');
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bootstrap.php');
 
-    return ws_time_rates_ready() && (((int) $person_id === 0) || ws_is_team_member($person_id));
+    // Somebody who left the team keeps the card while a rate is kept: it
+    // still fills a draft of their hours.
+    return ws_time_rates_ready() && (((int) $person_id === 0) || ws_is_team_member($person_id)
+        || ((int) db_value("SELECT COUNT(*) FROM ws_time_rates WHERE " . ws_time_rates_place_sql('user_id', $person_id)) > 0));
 }
 
 /**

@@ -166,6 +166,7 @@ function test_time_rates_every_door_asks()
 	pg_assert_true(($asked !== false) && ($asked < strpos($answer, 'ws_time_rates_save(')) && ($asked < strpos($answer, 'ws_time_rates_boxes(')), 'the panel actions');
 	pg_assert_contains('ws_action_channel(', $answer, 'a channel the person does not read stays closed');
 	pg_assert_contains('ws_time_rates_may($user)', pg_test_function_source('ws_time_rates_card_may'));
+	pg_assert_contains("ws_time_rates_place_sql('user_id', \$person_id)", pg_test_function_source('ws_time_rates_card_may'), 'a rate kept for somebody who left the team is still shown');
 
 	foreach (array('edit_user.php', 'edit_erp_account.php') as $screen) {
 		$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/' . $screen);

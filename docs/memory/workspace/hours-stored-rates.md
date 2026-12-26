@@ -14,7 +14,7 @@ description: Stored hourly rates of tracked time (ws_time_rates, time_rates.php)
 - A rate changed later touches no draft: the draft holds the figure.
 
 ## Where is each typed?
-- A person's own: the "Hourly rate" card of Edit User, and the pencil on their card in a channel. A customer's: "Hourly rates" on Edit Account (not for a supplier). A channel's: "Hourly rates" on its "Time spent" card.
+- A person's own: the "Hourly rate" card of Edit User (for the team, and for somebody who left it while a rate is kept), and the pencil on their card in a channel. A customer's: "Hourly rates" on Edit Account (not for a supplier). A channel's: "Hourly rates" on its "Time spent" card.
 - Each writes only the boxes changed since it was drawn (`was`). The Site Log line names the record and no figure.
 
 ## Who reads and writes one?
