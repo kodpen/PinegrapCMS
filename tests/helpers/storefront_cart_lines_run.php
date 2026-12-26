@@ -47,7 +47,18 @@ function api_row($sql) { return asked('line', array('id' => '4', 'product_id' =>
 function api_exec($sql) { asked('write', 1); }
 
 // Whose cart it is and how it is drawn are other tests'.
-function api_storefront_cart_open($required = true) { return array('order_id' => 5, 'user_id' => 0, 'contact_id' => 0); }
+function api_storefront_cart_open($required = true)
+{
+	if (!empty(S::$case['paying'])) {
+		throw new Answered('409 cart_being_paid');
+	}
+
+	return array('order_id' => 5, 'user_id' => 0, 'contact_id' => 0);
+}
+function api_storefront_shopper() { return array('kind' => 'customer', 'user_id' => 2, 'contact_id' => 0, 'order_id' => 0); }
+function api_storefront_cart_start($shopper, $country = '') { return asked('write', $shopper); }
+function api_header($name) { return ''; }
+function pg_encryption_key_own() { return 'key'; }
 function api_storefront_cart_limit($shopper) { asked('limit', null); }
 function pg_storefront_with_cart($shopper, $callback) { return $callback(); }
 function api_storefront_cart_refresh($order_id) { asked('refresh', null); throw new Answered('200'); }
@@ -81,6 +92,7 @@ function pg_cart_offer_code_not_met($order_id, $code) { return ''; }
 
 require_once __DIR__ . '/file_alone.php';
 pg_test_file_alone(PG_FUNCTIONS_DIR . '/includes/api/resources/storefront_cart.php', array('add_to_cart.php', 'event_ticket_only.php', 'shipping.php', 'cart_offer_code.php'));
+pg_test_file_alone(PG_FUNCTIONS_DIR . '/includes/api/resources/storefront_cart_shipping.php', array('shipping.php', 'liveform.class.php'));
 
 function sent($handler, $params, $case = array())
 {
@@ -119,5 +131,11 @@ $out['set'] = array(
 );
 $out['delete'] = array('fine' => sent('api_storefront_cart_line_delete', array('id' => 4)), 'gift' => sent('api_storefront_cart_line_delete', array('id' => 4), array('line' => $gift)), 'none' => sent('api_storefront_cart_line_delete', array('id' => 4), array('line' => null)));
 $out['coupon'] = array('fine' => sent('api_storefront_cart_coupon', array('code' => ' X ')), 'ended' => sent('api_storefront_cart_coupon', array('code' => 'X'), array('coupon' => false)), 'blank' => sent('api_storefront_cart_coupon', array('code' => '  ')), 'dry' => sent('api_storefront_cart_coupon', array('code' => 'X'), array('dry' => true)));
+
+// Every route on a cart that is being paid for.
+foreach (array('create' => array(), 'get' => array(), 'line_add' => array('product_id' => 70), 'line_update' => array('id' => 4, 'quantity' => 1), 'line_delete' => array('id' => 4),
+	'coupon' => array('code' => 'X'), 'coupon_delete' => array(), 'shipping_methods' => array(), 'shipping' => array('shipping_method_id' => 1, 'country' => 'US')) as $name => $params) {
+	$out['paying']['api_storefront_cart_' . $name] = sent('api_storefront_cart_' . $name, $params, array('paying' => true));
+}
 
 echo json_encode($out);

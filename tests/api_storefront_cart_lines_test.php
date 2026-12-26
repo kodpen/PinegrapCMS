@@ -86,3 +86,22 @@ function test_storefront_cart_line_delete_and_coupon()
 		pg_assert_false(in_array('write', $case[1], true), $case[0]);
 	}
 }
+
+// api_storefront_cart_open() asks pg_order_under_payment()
+// (test_storefront_cart_is_closed_once_ordered_and_while_it_is_paid()): a
+// route that wrote an address, a customer or a line before it would change
+// an order somebody is paying. A new route fails here until it is sent too.
+function test_storefront_cart_routes_ask_about_the_payment_first()
+{
+	$got = _storefront_cart_lines_run()['paying'];
+
+	foreach ($got as $handler => $answer) {
+		pg_assert_same(array('409 cart_being_paid', array()), $answer, $handler . ' asks before anything else');
+	}
+
+	preg_match_all("/'handler' => '(api_storefront_cart_\w+)'/", (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/api/storefront.php'), $handlers);
+	$sent = array_keys($got);
+	sort($sent);
+	sort($handlers[1]);
+	pg_assert_same($handlers[1], $sent, 'every cart route is sent');
+}
