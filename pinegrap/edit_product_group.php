@@ -53,6 +53,7 @@ include_once('product_builder.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/forms/product_group_form.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_list.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_group_changes.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_group_members.php');
 $liveform = new liveform('edit_product_group');
 
 // if the form has not been submitted
@@ -154,6 +155,23 @@ if (!$_POST) {
         $child_product_group_exists = false;
     }
     
+    // A group with more members than get a row: the script gets a short list
+    // of them all, and the rows below are the first ones by place.
+    $stored_members = pg_product_group_members_stored($id);
+    $member_entries = null;
+    $drawn_ids = array();
+    $sql_drawn = '';
+
+    if (count($stored_members) > pg_product_group_members_limit()) {
+        $added_ids = ($redraw_members !== null) ? array_diff($redraw_members['ticked'], array_column($stored_members, 'id')) : array();
+        $member_entries = pg_product_group_members_entries(
+            $stored_members,
+            $added_ids ? db_items("SELECT id, name FROM products WHERE id IN (" . implode(',', $added_ids) . ")" . pg_catalog_bin_live_sql('products')) : array(),
+            $redraw_members);
+        $drawn_ids = pg_product_group_members_drawn($member_entries, ($posted['member_changes'] ?? '') === '');
+        $sql_drawn = " AND product IN (" . implode(',', $drawn_ids) . ")";
+    }
+
     // get all products currently in this product group
     $query = 
         "SELECT
@@ -167,7 +185,7 @@ if (!$_POST) {
         FROM products_groups_xref
         LEFT JOIN products on products.id = product
         WHERE
-            product_group = ?" . pg_catalog_bin_live_sql('products');
+            product_group = ?" . pg_catalog_bin_live_sql('products') . $sql_drawn;
 
     $result = db_q($query, array((string) $id)) or output_error('Query failed');
     while ($row = mysqli_fetch_assoc($result)) {
@@ -176,6 +194,13 @@ if (!$_POST) {
         
         $selected_products[] = $row['id'];
         $items[] = $row;
+    }
+
+    // The members with a row, the ones a save without the script writes.
+    $listed_product_ids = array_map('intval', $selected_products);
+
+    if ($member_entries !== null) {
+        $selected_products = array_column($stored_members, 'id');
     }
 
     // After a refused save: each row at its posted place, and the products
@@ -193,8 +218,10 @@ if (!$_POST) {
 
         $redraw_extra_ids = array_values(array_diff($redraw_members['ticked'], array_map('intval', $selected_products)));
 
-        if ($redraw_extra_ids) {
-            foreach (db_items("SELECT id, name, enabled, short_description, image_name, price FROM products WHERE id IN (" . implode(',', $redraw_extra_ids) . ")" . pg_catalog_bin_live_sql('products')) as $extra) {
+        $drawn_extra_ids = ($member_entries !== null) ? array_intersect($redraw_extra_ids, $drawn_ids) : $redraw_extra_ids;
+
+        if ($drawn_extra_ids) {
+            foreach (db_items("SELECT id, name, enabled, short_description, image_name, price FROM products WHERE id IN (" . implode(',', $drawn_extra_ids) . ")" . pg_catalog_bin_live_sql('products')) as $extra) {
                 $extra['price'] = $extra['price'] / 100;
                 $extra['type'] = 'product';
                 $extra['sort_order'] = '';
@@ -208,7 +235,7 @@ if (!$_POST) {
     $items = pg_list_sort_by_order_and_name($items);
 
     // The pictures behind each product's cover, for the image viewer.
-    $more_images = $show_image ? pg_product_more_images($selected_products) : array();
+    $more_images = $show_image ? pg_product_more_images($listed_product_ids) : array();
 
     if ($show_image) {
         require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_own_picture.php');
@@ -260,17 +287,7 @@ if (!$_POST) {
         // If this product group contains at least one product, then continue
         // to get attributes for those products.
         if ($selected_products) {
-            $sql_products = "";
-
-            // Loop through the products in this product group in order to prepare
-            // SQL for getting attributes for those products.
-            foreach ($selected_products as $product_id) {
-                if ($sql_products != '') {
-                    $sql_products .= " OR ";
-                }
-
-                $sql_products .= "(product_id = '$product_id')";
-            }
+            $sql_products = "product_id IN (" . implode(',', array_map('intval', $selected_products)) . ")";
 
             // Get the attributes the products in this product group are
             // chosen by; one a product can have several of is no choice.
@@ -484,6 +501,15 @@ if (!$_POST) {
         ? $posted['opened_values']
         : pg_product_group_form_opened_values($stored_values, pg_product_group_form_drawn_attributes($attributes));
 
+    $members_card = array();
+
+    if ($member_entries !== null) {
+        $opened_values = pg_product_group_members_opened_values($opened_values, $drawn_ids);
+        $members_card = array(
+            'members' => pg_product_group_members_script_list($member_entries),
+            'members_text' => lang(array('string' => '{var:1} of the {var:2} products of this group are listed.', 'vars' => array(count($listed_product_ids), count($stored_members)))));
+    }
+
     // The record this screen shows, named to the top bar's "Ask the assistant".
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/assistant_panel.php');
     pg_assistant_panel_subject('product_group', $id);
@@ -528,7 +554,8 @@ if (!$_POST) {
                 <form name="form" action="edit_product_group.php" method="post" class="product_group_form">
                     ' . get_token_field() . '
                     <input type="hidden" name="id" value="' . h($id) . '">
-                    <input type="hidden" name="listed_product_ids" value="' . h(implode(',', array_map('intval', $selected_products))) . '" />
+                    <input type="hidden" name="listed_product_ids" value="' . h(implode(',', $listed_product_ids)) . '" />' . (($member_entries !== null) ? '
+                    <input type="hidden" name="member_changes" value="" />' : '') . '
                     <input type="hidden" name="opened_values" value="' . h($opened_values) . '" />
                     <input type="hidden" name="send_to" value="' . h(($_GET['send_to'] ?? '')) . '" />
 
@@ -552,7 +579,7 @@ if (!$_POST) {
                             'rows' => $output_rows,
                             'total_unselected' => $total_unselected,
                             'loaded' => $initial_unselected_count,
-                            'product_group_id' => $id)),
+                            'product_group_id' => $id) + $members_card),
                         'buttons' => '
                                         ' . ($group_binned
                                             ? '<a class="btn my-1 btn-solid theme-secondary" href="' . OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/view_product_groups.php?view=bin"><span class="bi bi-trash3 me-3"></span><span class="pg-btn-label">' . lang('Open the Recycle Bin') . '</span></a>'
@@ -572,7 +599,8 @@ if (!$_POST) {
                     <input type="hidden" name="selection">
                     <input type="hidden" name="list_params" value="' . h(encode_json(array('filter' => 'all_products'))) . '">
                 </form>
-                ' . pg_product_modify_dialog('product_group_modify_form', lang('Warning! If you have made changes in this product group, these changes will disappear and you will be directed to the View Products page when you edit the products. Are you sure about this action?')) . '
+                ' . pg_product_modify_dialog('product_group_modify_form', lang('Warning! If you have made changes in this product group, these changes will disappear and you will be directed to the View Products page when you edit the products. Are you sure about this action?')
+                    . (($member_entries !== null) ? ' ' . lang('Only the ticked products that are listed on this screen are changed.') : '')) . '
                 <script>
                     // Modify Selected changes the products ticked in the group\'s
                     // list through the products list\'s dialog; the post goes to
@@ -727,7 +755,11 @@ if (!$_POST) {
         // What nobody changed on this screen is saved as it is stored now, not
         // as it was when the screen opened. A refused save draws the form from
         // $_REQUEST (add_fields_to_session()), so it gets the same values.
-        $kept = pg_product_group_form_keep_unmoved($_POST, pg_product_group_form_stored($id));
+        // The members come first: what the script sent in one field is read as
+        // the rows it names, against the members stored now.
+        $stored_values = pg_product_group_form_stored($id);
+        $members_posted = pg_product_group_members_apply($_POST, $stored_values['members']);
+        $kept = pg_product_group_form_keep_unmoved($members_posted['post'], $stored_values);
         $_POST = $kept['post'];
         $_REQUEST = array_merge($_REQUEST, $_POST);
 
@@ -740,9 +772,15 @@ if (!$_POST) {
                 'vars' => array(h(($parent_now !== '') ? $parent_now : lang('Top Level'))))));
         }
 
+        // Nothing is saved when the member changes cannot be read: a save of
+        // the rest would say saved while a product ticked here is missing.
+        if ($members_posted['broken']) {
+            $liveform->mark_error('member_changes', lang('The changes of the products could not be read, so nothing was saved. Make them again and save.'));
+        }
+
         // A blank name, an over-long name or short description or a sort order
         // that is no whole number sends the user back to the form.
-        if (pg_product_group_form_mark_problems($liveform, pg_product_group_form_post_problems($_POST), lang(array('string'=>'{var:1} is required','vars'=>array(lang('Product Group Name')))) . '.') || $kept['parent_moved']) {
+        if (pg_product_group_form_mark_problems($liveform, pg_product_group_form_post_problems($_POST), lang(array('string'=>'{var:1} is required','vars'=>array(lang('Product Group Name')))) . '.') || $kept['parent_moved'] || $members_posted['broken']) {
             
             $liveform->add_fields_to_session();
             header('Location: ' . URL_SCHEME . HOSTNAME . $form_url);

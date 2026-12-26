@@ -125,6 +125,7 @@
 - booking-past-midnight.md: Booking hours past midnight: typed as two ranges, a service may run into the next day, which day a start belongs to; how staff read an end on another day
 - booking-repeated-hour.md: The hour the clocks repeat in autumn: how a booking's time names which of the two it is (CEST, CET) on pages, mails, SMS and staff screens; the skipped spring hour in the API
 - booking-resources-model.md: Rooms and devices for bookings: the three tables, the pure rules of what is free (needs met, the pick, busy with buffers, days out of use) and their readers in includes/fn/booking_resources.php
+- booking-resources-taken.md: How a booking takes the room and device its service needs: the doors, the order of the locks, what a move or a live hold keeps, a paid late hold, when the uses are deleted with their booking
 - booking-retention.md: How long bookings are kept (cancelled rows pruned after 400 days by the general job) and what the personal data export and erasure do with a person's bookings (#5032) [decision: decisions-made-product-19.md]
 - booking-staff-leaves-hunt.md: Bug hunt of a business that takes bookings and loses one of its staff (2026-12-23): leave, taking over, the manage page, messages, reports; what it fixed, read clean and left
 - booking-tells-staff.md: Who is told in the bell and on their devices when a customer books, moves or cancels a booking: the booking's staff member, else whoever manages bookings; what is told to nobody
@@ -330,6 +331,7 @@
 - craft-brewery-hunt.md: Bug hunt of a craft brewery's month (2026-12-25, #20582): bottles, a deposit, a small batch, the club, gift cards, bars on account, kegs brought back; fixed, read clean, left [decision: decisions-made-product-365.md]
 - craft-market-hunt.md: Bug hunt of a craft market that lets its stalls (2026-12-25, #20674): makers in a public list, stalls by date, the waiting list, a day called off, a copied season
 - credit-name-in-totals.md: The totals line of an order paid with store credit, a gift card or both - its name on the checkout, the order page, the mails, the papers and the panel (#20976, #20996)
+- credit-reason-language.md: The reason the software writes on a store credit card (a refund, a referral, converted points): in which language it is stored, what a translated page and cards written before show
 - cross-sell-hunt.md: The cross-sell items bug hunt (2026-12-06, PR #13980): six faults fixed in the cards of products bought together and the public action, what read clean
 - currencies-countries-hunt.md: Third bug hunt of the store's Currencies and Countries screens and their site use (2026-12-18): nothing fixed; what read clean and what was seen and left
 - currencies-hunt.md: Bug hunts of store currencies and exchange rates (2026-12-12 #15136, 2026-12-18): what each fixed, what read clean, what was left [decision: decisions-made-schema-76.md]
@@ -343,6 +345,7 @@
 - customer-cancel-nothing-given.md: Until when a customer may cancel their own order: only while nothing of it was handed over, used or begun; the reason codes, who asks the one function, who does not [decision: decisions-made-product-364.md, decisions-made-product-370.md]
 - customer-cancel-refund-sentence.md: When the customer's cancel form, the cancellation e-mail and the staff notice speak of a refund by hand: payment money by what the cancel decides, card money by its own sentence
 - customer-other-language-after-order-hunt.md: Bug hunt (2026-12-23, #19306): the language of the texts, line mails, tickets, invoice mail and password reset a customer who reads another language gets after the order; what was left
+- customer-quantity-limit.md: Max. Quantity of a product may count the customer's earlier orders, all time or the last N days (products.maximum_quantity_scope): what counts, and the one function every door asks [decision: here]
 - customer-report-hunt.md: Bug hunt of the Customers Report screen and All Orders for Contact (2026-12-18): the fault fixed, what read clean, what was left as it is
 - customer-rhythm-curve-change.md: A stage the store's curve alone changed (architect, 2026-12-18, #16219): the stored stage follows the same night with no event, stage_at kept; why no event, what that leaves out [decision: decisions-made-product-374.md]
 - customer-rhythm-events.md: Customer rhythm events (customer_rhythm_tell.php): stage changed, reorder due, the 7-day brake, when a product stops being named, comparison share, settings row, payload, flow stage filter
@@ -417,6 +420,7 @@
 - event-refunded-places-read.md: One read of the units of an event's order lines that refunds took (pg_calendar_event_returned_sql()): returns and the order screen's refunds by lines, who reads it, which refunds free no place
 - event-reservations-hunt.md: Bug hunt of calendar event reservations and tickets (2026-12-12): the oversold place count, the removed date left in the cart, the duplicate places row (#15309), what read clean
 - event-ticket-guest-name.md: Whose name a ticket, the check-in list and its file show when one buyer orders for many: which product form fields are read as first, last or whole name, by their Field Name
+- event-ticket-kinds-site.md: How the site sells an event's kinds of ticket: the reserve form with a quantity a kind, what refuses it, a press sent twice, the waiting list by kind, the ticket and mails that name the kind
 - event-ticket-kinds.md: Ticket kinds of a calendar event (Edit Event, "Ticket kinds"): several products sharing a date's places, "Places per piece", "Most per date", "Bookings close", the function that answers them
 - event-tickets-api.md: Event tickets (TK5): GET /calendars/events/{id}/tickets (orders:read), ticket.checked_in, the product's "Gives tickets" switch, the personal data export's tickets [decision: here]
 - event-tickets-check-in.md: Event ticket check-in at the door (TK3): event_check_in.php, the pick, the camera or the typed code, one conditional UPDATE, the answers, rights, counts, undo
@@ -754,6 +758,7 @@
 - order-mark-shipped.md: "Mark as shipped" on View Order's shipment card (DW1, #12335): what it writes, where it is drawn, the line about the shipping e-mail, the bulk confirmation's text, pg_order_shipped_mail_status() [decision: here]
 - order-nothing-to-pay-hunt.md: Bug hunt of an order whose total is 0 (free product, whole discount, gift cards): paid_at stays 0, how it is told from an unpaid order, what was fixed, what read clean
 - order-oversold-warning.md: Oversold warning (#10682): a sale line short of stock with back orders off raises one oversold bell line per order; the order screen notes "Taken from stock: a of b" [decision: decisions-made-product-181.md]
+- order-own-tax-number-papers.md: Which papers, exports, API answers and webhooks of an order name the order's own tax number, which number a renewal's VAT check asks about, and what still reads the contact card
 - order-own-tax-number.md: The tax number and tax office an order keeps itself (orders.tax_number, orders.tax_office): who writes them, the one reader, how the orders placed before were filled [decision: here]
 - order-page-names-offers.md: The designed order page names an order's offers as the receipt does (order.offers), the price before a product offer, and its Discount row only with an order discount
 - order-page-stored-figures.md: Order view (My Account) and receipt page/e-mail show a placed order's own orders.discount, tax and total (pg_order_page_figures), never the session cart's order_discount; what an unplaced order shows
@@ -837,6 +842,7 @@
 - order-ship-date-shipping-day.md: On which day an order with a Requested Arrival Date ships: the last day the shipping method ships on (its Shipping Days, no excluded date) that still arrives in time; one rule with arrival at once
 - order-ship-mark-hunt.md: Bug hunt of View Order's "Mark as shipped" for one address (#16440): label parcel and second address fixed, carrier select kept, numbers once; what read clean, what was left [decision: decisions-made-product-7.md]
 - order-shipped-from-facts.md: When an order reads Shipped, Partially shipped or Delivered, or is To ship: parcels, shipped quantities, refunds by lines, several addresses, never a date; who reads the rule [decision: decisions-made-product-325.md, decisions-made-product-398.md]
+- order-staff-note.md: The note the staff keep on an order (orders.staff_note, never the buyer's orders.notes): where it is read and written, who may, how two savers are kept apart, and every place that must not show it [decision: here]
 - order-status-moves.md: pg_order_status_move(), the one order status rule the API and the Workspace follow; cancel only through process_order_cancellation(), restore only through its helper; full refund cancels (PR #1500)
 - order-stock-taken.md: order_items.stock_taken and stock_returned (steps 11.0.268, 11.0.299): what a sale took, who writes it, the put-back that gives only that and records it, the take again on restore [decision: decisions-made-product-141.md, decisions-made-product-181.md, decisions-made-product-214.md, decisions-made-schema-62.md]
 - order-summary-sheet.md: The buyer's printed sheet and its button on the order page read Order summary, not Invoice; the sheet's payment state is the order page's; when the button reads Invoice and opens the ERP document [decision: here]
@@ -879,7 +885,7 @@
 - panel-draws-no-deleted-picture.md: How a panel list draws a product's picture whose file was deleted: pg_product_rows_pictures_shown() asks the File Manager once for all rows and the list keeps its icon; which lists ask (#20378)
 - papers-a-year-later-hunt.md: Bug hunt (2026-12-25, #20732) of papers asked for 14 months after the sale, in a shop that changed since: how the clock was set back, what was fixed, what read clean, what was left [decision: decisions-made-product-357.md]
 - papers-follow-the-tax-reason.md: "What an order's papers read from order_items.tax_reason: India's Bill of Supply and Invoice-cum-Bill of Supply, where the title stands, and the line 'No tax: delivered to' (#21465)" [decision: decisions-made-schema-122.md]
-- parcel-carries-what-is-here.md: A line of 60 with 36 in the shop: its label declares 36, and every door that calls the order shipped writes 36, so the 24 go on waiting; the doors, when it is written, what is left alone
+- parcel-carries-what-is-here.md: A line of 60 with 36 in the shop: its label declares 36, and every door that calls the order shipped writes 36, so the 24 go on waiting; the doors, when it is written, what is left alone [decision: here]
 - parcel-not-collected-hunt.md: Bug hunt (2026-12-25) of a parcel nobody collected: sent again, refunded or left; which parcel a date, an e-mail and a label speak of beside a returned one; what read clean, what was left
 - parse-amount-thousands-group.md: How pg_parse_amount() reads one mark with three digits after it: a thousands group only after 1–3 digits with no leading zero, so 0,025 and 1234.567 are decimals (#15144)
 - pay-with-iyzico-pages.md: Which checkout pages offer Pay with iyzico (every shipped one; a site's own layout file only when it draws it), and what a page says when no payment method is left (#21379)
@@ -963,6 +969,7 @@
 - preorder-classic-pages.md: The pre-order note on the classic shop pages, catalog to receipt and order page (#20020): where it stands, preorder_label in a layout file, the chosen variant, the converter, the mails
 - preorder-file-opens-on-its-day.md: When a file bought as a pre-order (e-book, audio, software: private folder access) opens, from which day its days of access count, what the buyer reads before it, and the one mail on the day [decision: decisions-made-schema-93.md]
 - preorder-limit.md: "How many may be pre-ordered" (products.preorder_limit): what counts as sold (unpaid and unsent orders too), how the last piece goes to one buyer, who asks what is left [decision: here]
+- preorder-out-question-speed.md: How a list asks whether a pre-order is out (pg_preorder_out_lately()) on a shop with a million orders: the index on the lines' day (11.0.432), one answer a request, figures, which readers have no key
 - preorder-said-everywhere.md: Where sold out and a running pre-order are said besides the shop widgets: the shipped cards' stock note, the page's Product block and feed, Edit Product's head, the dashboard's To ship
 - preorder-ship-dates.md: The ship and delivery date of an advance order, when its wait ends before the day (goods came early, pre-order taken off by hand), and how far back the shop's lists look for it
 - price-change-names-subscriptions.md: A price changed in a list, in bulk or by an import says how many running subscriptions follow it, from when the new price is charged and whether the customers are e-mailed
@@ -1037,6 +1044,7 @@
 - product-form-uploads.md: A File Upload field in product forms: what the feature does from field editor to sweep, which PR built each part, the owner's and architect's decisions, what was left out [decision: decisions-made-product-80.md]
 - product-group-copy.md: Product group copies (duplicate_product_group.php, pg_catalog_copy_group()): product copy links, Recycle Bin, duplicate notice, default options, variant set form and price rules [decision: decisions-made-product-26.md]
 - product-group-edit-checks.md: Edit Product Group, Duplicate Product Group and Featured and New Items (PR #5551): the Recycle Bin left out of status changes and lists, the parent checked on the server, the duplicate form cleared
+- product-group-members-in-parts.md: Edit Product Group opens with the rows of the first 100 members and saves only what was changed on the screen (#21493): the member_changes field, what a save without JavaScript does
 - product-group-open-parent.md: No product group opens under a parent that is gone or in the Recycle Bin (New product, import, template); upgrade step 11.0.347 moves the lost ones of older sites under the root [decision: decisions-made-product-292.md]
 - product-group-opened-earlier.md: Edit Product Group and the groups and pictures of Edit Product saved from a tab opened earlier keep what was changed meanwhile; a group moved in both places is asked about (#19495)
 - product-group-pictures.md: A product group's pictures from the Workspace (product_group images) and the API (images on product_groups.create and update) - cover and the rest, refusals before the write (PR #20301)
@@ -1066,6 +1074,7 @@
 - product-picture-fetched.md: What happens to a product picture given as an address on another site, by Import Products or the Site API? The general job fetches it into Files: waiting list, place, tries, failures [decision: here]
 - product-picture-other-site-places.md: What do the cart, orders, structured data, RSS feed, API and counter sale do with a product picture whose address is on another site? The gallery, the share picture, a GET sent back as a PATCH
 - product-picture-other-site.md: How is a product picture given as an address on another site (a CDN) drawn and sent? As it is, through pg_product_picture_url(): feeds, marketplaces, API, e-mails, pages
+- product-pictures-order-alt.md: A product's pictures: the one writer and the ordered reader of products_images_xref, the order and alt text columns, what copies, the API and the Workspace keep, what is left for the shop
 - product-preorder-hunt.md: Bug hunt of product pre-order (2026-12-04): what was fixed, what read clean, what was left
 - product-preorder.md: Product pre-order (11.0.151, PR #5550): columns, the date an order line keeps (11.0.313, #13255), back order path, when it runs, tokens and notes, arrival date bound, hourly end, API field [decision: decisions-made-schema-63.md]
 - product-price-bound-and-export.md: Catalog Manager and Edit Selected refuse a price past PG_PRODUCT_PRICE_MAX instead of MySQL's silent cut; the Catalog Manager export leaves the Recycle Bin out (#4441, #4443, PR #4515)
@@ -1160,6 +1169,7 @@
 - salon-chain-hunt.md: Bug hunt of a hair salon chain with three branches over two months: twelve stylists, bookings, an ill stylist, a package of blow-dries, shampoo sold at the counter, deposits, the manager's figures [decision: decisions-made-product-19.md]
 - saved-lines-reorder-hunt.md: Bug hunt of lines saved for later, retrieved carts, Reorder and the cart at sign-in (#17589, 2026-12-22): what was fixed, what read clean, what was left
 - school-season-hunt.md: Bug hunt of a small bookshop's school season (2026-12-25, PR #20480): scans of a GTIN, search by publisher, a class list as an order form, a counter order on account; fixed, read clean, left
+- search-page-keywords-on-save.md: Saving a product group when a search results page covers a large shop: what the tag cloud rebuild costs, why an unchanged save still rebuilds, one membership row a product, which callers run in a loop
 - seasonal-shop-hunt.md: Bug hunt of a shop that is closed all winter (2026-12-25, PR #20701): what rings while it sleeps, its figures, the last orders' mails, the reopening; fixed, read clean, left [decision: decisions-made-product-373.md, decisions-made-product-374.md]
 - second-hand-shop-hunt.md: Bug hunt (2026-12-24, #20276) of a second-hand shop whose products exist once: put on sale, bought in, two buyers, a quote, the counter, a return, the month's end; what was fixed, what read clean
 - second-parcel-counts-the-rest.md: 36 of 60 left with the first tracking number, the 24 came in, a second number or label counts them; which numbers do, how a typed quantity is told from the software's [decision: here]
@@ -1457,6 +1467,7 @@
 - wishlist-heart.md: Favourite heart in the catalog widgets: catalog_wishlist / wishlist actions, the binding pass, pg_wishlist.js and its injection, the variant event, why pages stay cacheable
 - wishlist-hunt.md: Bug hunt of the wishlist (Favourites page, hearts, endpoint) on 2026-12-11, PR #15071: what was opened on a sandbox, what read clean, the open-amount donation left as issue #15076
 - wishlist.md: Favourites core (includes/fn/wishlist.php, wishlist.php): owner model, the pg_wishlist cookie, lazy merge at sign-in, the toggle and state endpoint, rate limit, trim, privacy export
+- withdrawal-page.md: withdraw.php, the public page to withdraw from an order: its three doors, two steps and receipt, the receipt mail and its retries, the switch in Site Settings, what holds when it is off
 - yoga-studio-hunt.md: Bug hunt of a yoga studio's week (2026-12-24): classes of twelve places, a removed date, the waiting list, a monthly membership, a free first class, a French customer; what it fixed, read clean, left
 - zero-rate-zone-pays-no-tax.md: A buyer in a tax zone of 0 % pays the shipping without its tax, as the goods; a product with its own rate is still taxed there; the one function both ask (#20398) [decision: decisions-made-product-350.md]
 - zone-whole-country.md: A zone listing a country and none of its states covers the whole country (owner, poll 29); a state delete or move drops the country instead of widening (#13535) [decision: decisions-made-product-147.md]

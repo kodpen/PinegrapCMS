@@ -80,6 +80,7 @@ if (!empty($_POST['orders'])) {
             $parasut_skipped = 0;
             // Marked as exported once their file is written.
             $parasut_order_ids = array();
+            require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_tax_number.php');
             foreach ($_POST['orders'] as $order_id) {
                 //$invoice_cells is the invoice sheet, $contact_cells the customers sheet.
                 //we generate 2 file to merge, parasut wants first customer information before complete E-Invoice.
@@ -110,7 +111,7 @@ if (!empty($_POST['orders'])) {
                     orders.discount,
                     orders.payment_installment,
                     orders.installment_charges,
-                    contacts.tax_number AS contact_tax_number" . (pg_order_charged_ready() ? ",
+                    " . pg_order_tax_columns_sql() . (pg_order_charged_ready() ? ",
                     orders.charged_currency, orders.charged_rate" : "") . (pg_schema_has('orders', 'prices_include_tax') ? ",
                     orders.prices_include_tax" : "") . "
                 FROM orders
@@ -159,7 +160,7 @@ if (!empty($_POST['orders'])) {
                     }elseif(PARASUT_TC_IN_FIELD == 'custom_field_2'){
                         $identification_number = $custom_field_2;
                     }elseif(PARASUT_TC_IN_FIELD == 'tax_number'){
-                        $identification_number = $row['contact_tax_number'];
+                        $identification_number = pg_order_tax_joined($row)['tax_number'];
                     }
                 }
                 // The contacts sheet's columns B, K, L and N-Q stay empty.

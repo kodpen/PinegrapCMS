@@ -2461,6 +2461,7 @@ function get_system_status_checks()
         'Taxed Gift Cards'         => 'Gift cards',
         'Form Choices'             => 'Form choices',
         'Return Period'            => 'Return period',
+        'Withdrawal Online'        => 'Withdrawal online',
     );
 
     // The three checks that answer "can someone get in": files that have been
@@ -2515,6 +2516,7 @@ function get_system_status_checks()
         'Taxed Gift Cards',
         'Form Choices',
         'Return Period',
+        'Withdrawal Online',
     );
 
     // Records one check. Named $makeIcon still, and still called as
@@ -5427,6 +5429,21 @@ function get_system_status_checks()
                 'The return period search engines are told, and who pays for sending goods back, have not been saved in their new place. So buyers still have 14 days and are told nothing of the cost. Check both in E-Commerce and save the screen: they count from then on.',
                 lang('Not saved'),
                 pg_settings_link('commerce', 'pgset-store')
+            );
+        }
+
+        // Withdrawal online (includes/fn/withdrawal_online.php): a tile only
+        // for a shop in the EU that sells online and has it off.
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/withdrawal_online.php');
+
+        if (pg_withdrawal_online_wanted()) {
+            $output .= $makeIcon(
+                'bi-file-earmark-x',
+                'fg-warning',
+                'Withdrawal Online',
+                'Your shop is in the EU and sells online. Since 19 June 2026 EU law asks such a shop to let buyers withdraw from an order online. Turn on "Withdrawal online" in E-Commerce and paste its sentence into your terms.',
+                lang('Off'),
+                pg_settings_link('commerce', 'pgset-withdrawal')
             );
         }
     }

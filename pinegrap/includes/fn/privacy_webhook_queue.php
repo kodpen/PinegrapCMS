@@ -41,7 +41,8 @@ function pg_privacy_webhook_fields($event)
         'customer.'      => array('email' => null),
         'user.'          => array('username' => '{name}', 'email' => null),
         'affiliate.'     => array('affiliate_name' => '{name}', 'affiliate_code' => ''),
-        'order.created'  => array('notes' => ''),
+        'order.created'  => array('notes' => '', 'tax_number' => '', 'tax_office' => ''),
+        'marketplace.order.imported' => array('tax_number' => '', 'tax_office' => ''),
         'feedback.'      => array('comment' => ''),
         'prototype.approved'          => array('name' => '{name}', 'note' => ''),
         'prototype.changes_requested' => array('name' => '{name}', 'note' => ''),
@@ -73,7 +74,7 @@ function pg_privacy_webhook_fields($event)
  */
 function pg_privacy_webhook_names_person($event, array $data, array $scope)
 {
-    $records = array('customer.' => 'contact', 'affiliate.' => 'contact', 'order.' => 'order', 'form.' => 'form', 'application.' => 'form');
+    $records = array('customer.' => 'contact', 'affiliate.' => 'contact', 'order.' => 'order', 'marketplace.order.' => 'order', 'form.' => 'form', 'application.' => 'form');
     $id = (int) ($data['id'] ?? 0);
 
     foreach ($records as $start => $type) {

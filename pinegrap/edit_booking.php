@@ -257,7 +257,7 @@ if ($_POST) {
         $written = pg_booking_confirm(array('id' => $booking_id) + $customer, $status, $booking_now, 'panel');
 
         if ($written['answer'] !== 'ok') {
-            $liveform->add_error(($written['answer'] === 'error') ? lang('The booking could not be saved.') : lang('The booking was changed meanwhile. Check it and save again.'));
+            $liveform->add_error(pg_booking_agenda_write_error(pg_booking_agenda_write_errno($written['answer'])));
             go($back);
         }
 
@@ -282,7 +282,7 @@ if ($_POST) {
         // 1062: a request without its slot (a deposit paid after its hold ran
         // out) was confirmed while another booking sits on its start; any
         // other error number is a failed query, no number a change meanwhile.
-        $liveform->add_error(pg_booking_agenda_write_error(mysqli_errno(db::$con)));
+        $liveform->add_error(pg_booking_agenda_write_error(pg_booking_agenda_write_errno()));
         go($back);
     }
 

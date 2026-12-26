@@ -107,7 +107,7 @@ function test_order_note_every_door_stores_it_the_same_way()
 
 	$changes = order_note_test_source('includes/workspace/changes.php');
 	pg_assert_contains("lang('Buyer\\'s note'), 'notes', 'order_note')", $changes, 'the Workspace\'s field');
-	pg_assert_contains('return pg_order_note_text($value);', $changes, 'the Workspace');
+	pg_assert_contains('return pg_order_note_text($value, (int) $field[1]);', $changes, 'the Workspace');
 }
 
 function test_order_note_api_limit_is_the_note_limit()

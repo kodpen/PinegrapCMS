@@ -94,3 +94,26 @@ function test_explorer_backup_copy_says_it_copied()
 	pg_assert_same(false, strpos($copy, "lang('The name was changed.')"), 'no rename sentence');
 	pg_assert_contains("'string' => '{var:1} was copied as {var:2}.'", $copy, 'names the copy');
 }
+
+// An upload that is refused leaves no folder behind, neither in the backup
+// folder nor where a link in it leads.
+function test_explorer_backup_upload_refused_writes_nothing()
+{
+	$lines = array();
+	exec(escapeshellarg(PHP_BINARY) . ' ' . escapeshellarg(__DIR__ . '/helpers/backup_upload_run.php') . ' 2>&1', $lines);
+	$parts = explode('@@RESULT@@', implode("\n", $lines));
+	pg_assert_same('', trim($parts[0]), 'no notice');
+	$run = (array) json_decode($parts[1] ?? '', true);
+	$name = 'error: Sorry, that name is not allowed here.';
+	$asked = array('no data' => 'error: Invalid request.', 'empty data' => 'error: Invalid request.', 'name' => $name, 'climbs' => $name);
+
+	if (!empty($run['linked'])) {
+		$asked['link'] = $name;
+	}
+
+	foreach ($asked as $case => $answer) {
+		pg_assert_same(array($answer, array('kept'), array()), $run[$case] ?? null, $case);
+	}
+
+	pg_assert_same(array('success', array('kept', 'kept/new', 'kept/new/a.txt'), array()), $run['good'] ?? null, 'a good upload makes its folders');
+}

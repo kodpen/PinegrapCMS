@@ -56,6 +56,7 @@ function pg_list_table_definitions()
         'view_products' => array('file' => 'includes/fn/product_list.php', 'source' => 'pg_product_list_source'),
         'duplicate_products' => array('file' => 'includes/fn/duplicate_product_list.php', 'source' => 'pg_duplicate_product_list_source'),
         'view_orders' => array('file' => 'includes/fn/order_page_list.php', 'source' => 'pg_order_page_list_source'),
+        'view_orders_for_contact' => array('file' => 'includes/fn/contact_order_list.php', 'source' => 'pg_contact_order_list_source'),
         'view_gift_cards' => array('file' => 'includes/fn/gift_card_list.php', 'source' => 'pg_gift_card_list_source'),
         'view_key_codes' => array('file' => 'includes/fn/key_code_list.php', 'source' => 'pg_key_code_list_source'),
         'view_verified_shipping_addresses' => array('file' => 'includes/fn/verified_shipping_address_list.php', 'source' => 'pg_verified_address_list_source'),
@@ -311,8 +312,11 @@ function pg_list_table_sort_columns(array $columns)
  *                    condition, the keyset bound, the order and the limit
  *                    into every branch and counts per branch, so a branch
  *                    reads only its own index range; a branch holds each
- *                    of its rows once; 'params' then binds
- *                    'where' only), 'branch_id' (with 'branches': the
+ *                    of its rows once; a branch may name in 'sorted' (sort
+ *                    code => SELECT) the SELECT its rows are read with
+ *                    while the list is sorted by that code, for a value too
+ *                    dear to work out for every row otherwise; 'params'
+ *                    then binds 'where' only), 'branch_id' (with 'branches': the
  *                    column holding a row's id within its branch, ordered
  *                    as 'id' there but a plain column an index can serve),
  *                    'page' (callable, for a list whose rows are not all
@@ -489,9 +493,11 @@ function pg_list_table_lazy_answer(array $source, array $ids)
 }
 
 /**
- * A source's branches, checked: each a SELECT with its bound values.
+ * A source's branches, checked: each a SELECT with its bound values, and
+ * its SELECT for a sort that needs more read (pg_list_table_branch_sql()).
  *
- * @param mixed $branches list of array('sql', 'params')
+ * @param mixed $branches list of array('sql', 'params', 'sorted' => array(
+ *                        sort code => SELECT with the same placeholders))
  * @return array
  */
 function pg_list_table_branches($branches)
@@ -500,11 +506,36 @@ function pg_list_table_branches($branches)
 
     foreach ((is_array($branches) ? $branches : array()) as $branch) {
         if (is_array($branch) && isset($branch['sql']) && is_string($branch['sql']) && (trim($branch['sql']) !== '')) {
-            $checked[] = array('sql' => $branch['sql'], 'params' => array_values(isset($branch['params']) && is_array($branch['params']) ? $branch['params'] : array()));
+            $checked[] = array(
+                'sql' => $branch['sql'],
+                'params' => array_values(isset($branch['params']) && is_array($branch['params']) ? $branch['params'] : array()),
+                'sorted' => array_filter(isset($branch['sorted']) && is_array($branch['sorted']) ? $branch['sorted'] : array(), 'is_string'),
+            );
         }
     }
 
     return $checked;
+}
+
+/**
+ * The SELECT of a branch for one batch of rows: its 'sorted' one while the
+ * list is sorted by a column it names, else its own. Pure.
+ *
+ * @param array $source pg_list_table_source()
+ * @param array $branch one of its branches
+ * @return string
+ */
+function pg_list_table_branch_sql(array $source, array $branch)
+{
+    foreach ($source['levels'] as $level) {
+        $sort = $source['columns'][$level['sort']]['sort'];
+
+        if (isset($branch['sorted'][$sort])) {
+            return $branch['sorted'][$sort];
+        }
+    }
+
+    return $branch['sql'];
 }
 
 /**
@@ -1282,7 +1313,7 @@ function pg_list_table_branch_page(array $source, $after, $where, array $params,
     $all_params = array();
 
     foreach ($source['branches'] as $branch) {
-        $parts[] = '(SELECT * FROM (' . $branch['sql'] . ') AS pg_lt_b WHERE ' . $where . ' ORDER BY ' . $branch_order . ' LIMIT ' . ($limit + 1) . ')';
+        $parts[] = '(SELECT * FROM (' . pg_list_table_branch_sql($source, $branch) . ') AS pg_lt_b WHERE ' . $where . ' ORDER BY ' . $branch_order . ' LIMIT ' . ($limit + 1) . ')';
         $all_params = array_merge($all_params, $branch['params'], $params);
     }
 
@@ -1865,7 +1896,7 @@ function pg_list_table_printed_lists()
         'view_styles', 'view_themes', 'view_design_files', 'view_containers',
         'view_regions_all_ad_regions', 'view_regions_all_login_regions', 'view_regions_all_dynamic_regions',
         'view_regions_all_designer_regions', 'view_regions_all_common_regions', 'view_ads', 'view_fields',
-        'view_product_attributes', 'view_cart_quotes', 'view_returns', 'view_subscriptions', 'view_orders_for_contact',
+        'view_product_attributes', 'view_cart_quotes', 'view_returns', 'view_subscriptions',
         'view_arrival_dates', 'view_ship_date_adjustments', 'view_order_reports',
         'view_countries', 'view_states', 'view_zones', 'view_tax_zones', 'view_currencies', 'view_markets', 'view_referral_sources',
         'view_contact_groups', 'view_calendars', 'view_calendar_event_locations', 'view_auto_dialogs',

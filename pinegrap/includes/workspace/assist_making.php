@@ -784,6 +784,8 @@ function ws_assist_making_design($job, $config, $actor, $args)
  */
 function ws_assist_making_keep($job, $token, $made)
 {
+    pg_picture_load();
+
     $job_id = (int) $job['id'];
 
     if ((string) db_value("SELECT status FROM ws_assist_jobs WHERE id = '" . $job_id . "'") !== 'running') {
@@ -853,6 +855,8 @@ function ws_assist_making_keep($job, $token, $made)
  */
 function ws_assist_made_discard($file_id)
 {
+    pg_picture_load();
+
     pg_file_versions_delete_file((int) $file_id);
     ws_upload_discard((int) $file_id);
 }

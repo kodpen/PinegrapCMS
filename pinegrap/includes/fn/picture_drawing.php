@@ -85,6 +85,8 @@ function pg_picture_drawing_write($user_id, $doc, $options)
         pg_db_guard_wait_back(20);
     }
 
+    pg_picture_load();
+
     $saved = pg_image_editor_canvas_file_add($made['data'], $wanted, (int) ($options['folder'] ?? 0), $made['format'], (int) $user_id);
 
     if (!$saved['ok']) {
@@ -214,6 +216,8 @@ function pg_picture_drawing_forget($file_id, $name)
         return;
     }
 
+    pg_picture_load();
+
     pg_file_versions_delete_file((int) $file_id);
     db_q("DELETE FROM files WHERE id = ?", array((int) $file_id));
     @unlink(FILE_DIRECTORY_PATH . '/' . $name);
@@ -234,6 +238,9 @@ function pg_picture_drawing_forget($file_id, $name)
 function pg_picture_drawing_photo_of($path)
 {
     $size = ((string) $path !== '') ? @getimagesize($path) : false;
+
+    pg_picture_load();
+
     $format = $size ? pg_image_editor_export_format_of((int) $size[2]) : '';
 
     if (($format === '') || !in_array($format, pg_image_editor_export_formats(), true)
@@ -385,6 +392,8 @@ function pg_picture_drawing_photo($doc, $photo, $name)
  */
 function pg_picture_drawing_bake($doc, $overlay, $name, $type, $source)
 {
+    pg_picture_load();
+
     $check = pg_image_edit_validate(json_decode(json_encode($doc), true));
     $refused = array('error' => lang('Sorry, the file could not be saved.'), 'data' => '');
 
@@ -430,6 +439,8 @@ function pg_picture_drawing_bake($doc, $overlay, $name, $type, $source)
  */
 function pg_picture_drawing_photo_keep($file_id, $name, $doc, $base, $user_id, &$why)
 {
+    pg_picture_load();
+
     $why = pg_file_versions_ready() ? 'failed' : 'no_versions';
 
     if ($why !== 'failed') {
@@ -546,6 +557,8 @@ function pg_picture_drawing_waits($doc, $source)
  */
 function pg_picture_drawing_mark_path()
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/picture_translation.php');
+
     return preg_replace('/\.mark$/', '_files.mark', pg_picture_tr_mark_path());
 }
 
@@ -579,6 +592,8 @@ function pg_picture_drawing_sql($limit)
  */
 function pg_picture_drawing_waiting()
 {
+    pg_picture_load();
+
     if (!pg_file_versions_ready()) {
         return array();
     }
@@ -608,6 +623,8 @@ function pg_picture_drawing_queue()
 {
     $items = array();
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/picture_translation.php');
+
     foreach (pg_picture_tr_marked(pg_picture_drawing_mark_path()) ? pg_picture_drawing_waiting() : array() as $row) {
         if (check_edit_access((int) $row['folder'])) {
             $items[] = array('file_id' => (int) $row['file_id'], 'drawing' => (int) $row['version_no']);
@@ -628,6 +645,8 @@ function pg_picture_drawing_queue()
  */
 function pg_picture_drawing_open($request, $user)
 {
+    pg_picture_load();
+
     $file = pg_image_editor_file(isset($request['file_id']) ? $request['file_id'] : 0, $user);
 
     if ($file['refusal']) {
@@ -637,6 +656,7 @@ function pg_picture_drawing_open($request, $user)
     $id = (int) $file['row']['id'];
     $version = (isset($request['version']) && is_scalar($request['version'])) ? (int) $request['version'] : 0;
     $newest = pg_file_versions_ready() ? pg_file_versions_newest($id) : null;
+
     $live = $newest ? pg_picture_tr_live_doc($id, (string) $file['row']['name']) : null;
 
     // Drawn by another tab meanwhile, or changed since.
@@ -687,6 +707,8 @@ function pg_image_editor_action_drawing_take($request, $user)
     $live = $open['live'];
     $doc = clone $live['doc'];
     unset($doc->picture, $doc->by);
+
+    pg_picture_load();
 
     if ($live['kind'] === 'photo') {
         $drawn = pg_picture_tr_draw_photo($request, $open['file'], $live);
@@ -745,6 +767,8 @@ function pg_picture_drawing_claim($newest, $name, $json, $data)
     }
 
     $path = FILE_DIRECTORY_PATH . '/' . basename((string) $name);
+
+    pg_picture_load();
 
     if (!pg_image_editor_put(pg_file_versions_path($newest), $data) || !pg_image_editor_put($path, $data)) {
         db_q("UPDATE file_versions SET doc_json = ?, doc_hash = ?, size = ? WHERE version_id = ?", array(

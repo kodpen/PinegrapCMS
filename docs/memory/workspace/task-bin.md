@@ -27,7 +27,7 @@ module: ws_task_bin
 - A sub-task of a deleted task stays a task; its parent's line comes back with a restore (`workflow/decisions-made-workspace-88.md`).
 
 ## When is it deleted for good?
-- `ws_task_bin_purge()` in `workspace_recurring_job.php`: after the Recycle Bin's days (`recycle_retention_days`, 30 unset), 50 a run, oldest first. `ws_task_delete_final()` deletes the task, then its people, labels, links both ways, notes, `ws_refs` tags, checklist ticks, inbox lines and time not on an invoice; its sub-tasks lose their parent; a series whose last copy it was ends as `stopped`.
+- `ws_task_bin_purge()` in `workspace_recurring_job.php`: after the Recycle Bin's days (30 unset; set on `ui/settings-recycle-bin-days.md`), 50 a run, oldest first. `ws_task_delete_final()` deletes the task, then its people, labels, links both ways, notes, `ws_refs` tags, checklist ticks, inbox lines and time not on an invoice; its sub-tasks lose their parent; a series whose last copy it was ends as `stopped`.
 - A task with time on an invoice is never deleted for good: the purge skips it and it stays in the bin.
 
 Related: docs/memory/workspace/task-bin-hunt.md, docs/memory/workflow/decisions-made-workspace-88.md, docs/memory/workspace/task-bin-screens.md, docs/memory/workspace/workspace-api-task-bin.md, docs/memory/workspace/workflow-tables-bin.md

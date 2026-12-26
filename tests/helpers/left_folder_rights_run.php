@@ -236,6 +236,20 @@ foreach (array('fn/file_open', 'fn/file_copy_gate', 'forms/user_form', 'explorer
 	eval('?>' . $source);
 }
 
+// What the access dialog of folder 6 answers, how often it wrote the folder's
+// row, and what user 7 holds after it, who had a view right before.
+function left_rights_dialog($request, $person)
+{
+	left_rights_start();
+	$GLOBALS['left_rights']['7 6'] = array(1, '2099-01-01');
+
+	try {
+		pg_explorer_handle_folder_access_set('explorer_folder_access_set', $request + array('item_folder_id' => 6), $person);
+	} catch (left_rights_answer $answer) {
+		return array($answer->getMessage(), $GLOBALS['left_rights_types'], left_rights_now()[6] ?? '');
+	}
+}
+
 // 1 an administrator, 2 a manager, 4 a manager who wrote the notes.
 function left_rights_account($id)
 {
@@ -321,6 +335,22 @@ foreach (array('new' => null, 'held' => array(1, '9999-12-31')) as $was => $row)
 		$out['typed']['form'][$was][$end][] = left_rights_now()[6] ?? '';
 	}
 }
+
+// A user (role 3) who may edit folder 6 saves its access: every access type
+// alone, then with the users' rights beside it, then the rights alone, and a
+// manager sends a type that does not exist beside a right.
+$editor = array('id' => 7, 'role' => 3);
+$rights = array('user_rights' => array(array('user_id' => 7, 'rights' => 2)));
+
+foreach (array('', 'public', 'guest', 'registration', 'membership', 'private') as $access) {
+	$out['order']['type'][$access] = left_rights_dialog(array('access_control_type' => $access), $editor);
+	$out['order']['both'][$access] = left_rights_dialog(array('access_control_type' => $access) + $rights, $editor);
+	$out['order']['manager'][$access] = left_rights_dialog(array('access_control_type' => $access) + $rights, $people['manager']);
+}
+
+$out['order']['rights'] = left_rights_dialog($rights, $editor);
+$out['order']['none'] = left_rights_dialog(array('user_rights' => array(), 'access_control_type' => 'public'), $editor);
+$out['order']['unknown'] = left_rights_dialog(array('access_control_type' => 'secret') + $rights, $people['manager']);
 
 // What a form and an order give, to somebody and to the note's author.
 $line = array('grant_private_access' => '1', 'private_days' => '30', 'quantity' => '1', 'send_to_page' => '0');

@@ -807,46 +807,14 @@ if (!$_POST) {
         $number_of_summarize_bys = 0;
     }
     
-    // A cart's subtotal and tax come from its active lines (a line saved for
-    // later counts in no total), as the orders list shows its cart total: the
-    // orders.* figures are written only when the order is placed. Its
-    // shipping is its recipients' shipping_cost, which holds the base rates
-    // and the shipping offer that the lines' per-unit shipping leaves out;
-    // a recipient with no active line is not counted. The report's own
-    // filters only pick the carts: a picked cart is summed from all its
-    // active lines, so a product name filter does not drop its other lines
-    // and a cart with several recipients does not count a line once per
-    // recipient.
-    $sql_picked_carts =
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_report_rows.php');
+
+    $incomplete_orders = pg_order_report_read_carts(
         "SELECT orders.id
         FROM orders
         $join_order_items
         $join_ship_tos
-        " . (($where === '') ? 'WHERE ' : $where . ' AND ') . "(orders.status = 'incomplete')";
-
-    $cart_lines = db_items(
-        "SELECT
-            cart_items.order_id AS id,
-            SUM(cart_items.price * CAST(cart_items.quantity AS signed)) as subtotal,
-            SUM(cart_items.tax_total) as tax
-        FROM order_items AS cart_items
-        WHERE cart_items.order_id IN ($sql_picked_carts)" . pg_order_item_active_sql('cart_items') . "
-        GROUP BY cart_items.order_id");
-
-    $cart_recipients = db_items(
-        "SELECT
-            cart_recipients.order_id AS id,
-            SUM(cart_recipients.shipping_cost) as shipping
-        FROM ship_tos AS cart_recipients
-        WHERE
-            cart_recipients.order_id IN ($sql_picked_carts)
-            AND EXISTS (
-                SELECT 1
-                FROM order_items AS cart_items
-                WHERE cart_items.ship_to_id = cart_recipients.id" . pg_order_item_active_sql('cart_items') . ")
-        GROUP BY cart_recipients.order_id");
-
-    $incomplete_orders = pg_order_report_carts($cart_lines, $cart_recipients);
+        " . (($where === '') ? 'WHERE ' : $where . ' AND ') . "(orders.status = 'incomplete')");
 
     // get all orders
     $query =
@@ -854,20 +822,7 @@ if (!$_POST) {
             $sql_summarize_by_1
             $sql_summarize_by_2
             $sql_summarize_by_3
-            orders.id,
-            orders.order_number,
-            orders.order_date,
-            orders.subtotal,
-            orders.discount,
-            orders.tax,
-            orders.shipping,
-            orders.gift_card_discount,
-            orders.surcharge,
-            orders.installment_charges,
-            orders.total,
-            " . (pg_order_charged_ready() ? 'orders.charged_currency, orders.charged_rate,' : '') . "
-            " . (pg_schema_has('orders', 'prices_include_tax') ? 'orders.prices_include_tax,' : '') . "
-            orders.status
+            " . pg_order_report_columns_sql() . "
         FROM orders
         $join_order_items
         $join_ship_tos
@@ -913,15 +868,24 @@ if (!$_POST) {
     }
 
     // What each picked order sold in gift cards, shown apart from the goods.
-    require_once(PG_FUNCTIONS_DIR . '/includes/fn/gift_card_sales.php');
     $gift_card_sales = pg_gift_card_sales("SELECT orders.id FROM orders $join_order_items $join_ship_tos $where");
+
+    // With order details on, the last level keeps the orders to list: their
+    // ids, or the orders themselves on the page that lists every one
+    // (&orders=all, for a print).
+    $detail = ($liveform->get_field_value('detail') == 1);
+    $list_all = $detail && (($_GET['orders'] ?? '') === 'all');
 
     while ($row = mysqli_fetch_array($result)) {
         $order = pg_order_report_order($row, $incomplete_orders[$row['id']] ?? null, $gift_card_sales[(int) $row['id']]['sold'] ?? 0);
+        $kept = $detail ? ($list_all ? $order : (int) $order['id']) : false;
         $grand = pg_order_report_add($grand, $order);
 
         if ($number_of_summarize_bys == 0) {
-            $orders[] = $order;
+            if ($detail) {
+                $orders[] = $kept;
+            }
+
             continue;
         }
 
@@ -931,7 +895,7 @@ if (!$_POST) {
             $summarize_by_names[] = trim((string) $row[$level]);
         }
 
-        pg_order_report_file($results, $group_index, pg_order_report_offer_paths($summarize_by_levels, $summarize_by_names, $order_offers[$row['id']] ?? array()), $order);
+        pg_order_report_file($results, $group_index, pg_order_report_offer_paths($summarize_by_levels, $summarize_by_names, $order_offers[$row['id']] ?? array()), $order, $kept);
     }
 
     if ($by_offer) {
@@ -1011,13 +975,7 @@ if (!$_POST) {
     $output_sale_headers = $sale_columns ? '<th class="text-end">' . lang('Gift cards sold') . '</th><th class="text-end">' . lang('Net sales') . '</th>' : '';
 
     $output_sale_cells = function ($figures) use ($sale_columns) {
-        $output = '';
-
-        foreach ($sale_columns as $sale_column) {
-            $output .= '<td class="align-middle text-end">' . pg_format_money($figures[$sale_column] / 100, BASE_CURRENCY_SYMBOL) . '</td>';
-        }
-
-        return $output;
+        return pg_order_report_column_cells($figures, $sale_columns);
     };
 
     $output_charge_headers = '';
@@ -1027,30 +985,48 @@ if (!$_POST) {
     }
 
     $output_charge_cells = function ($figures) use ($charge_columns) {
-        $output = '';
-
-        foreach ($charge_columns as $charge_column) {
-            $output .= '<td class="align-middle text-end">' . pg_format_money($figures[$charge_column] / 100, BASE_CURRENCY_SYMBOL) . '</td>';
-        }
-
-        return $output;
+        return pg_order_report_column_cells($figures, $charge_columns);
     };
 
-    // view_order.php asks for commerce, not for commerce reports: a user who
-    // may only read the report gets the order number without a link rather
-    // than a link that lands on "Access denied".
-    $can_open_orders = (defined('USER_MANAGE_ECOMMERCE') && USER_MANAGE_ECOMMERCE);
+    // The groups in the order each level was given, for the table; the chart
+    // above has read them in the query's order.
+    $results = pg_order_report_sort_groups($results, array_map(function ($level) use ($liveform) {
+        return pg_order_report_sort_key($liveform->get_field_value('order_by_' . $level));
+    }, range(1, 3)));
 
-    $output_order_number = function ($order) use ($can_open_orders, $query_string_id) {
-        if (!$can_open_orders) {
-            return h($order['order_number']);
+    // The first orders are listed where they stand; a group that goes on, or
+    // stands after them, has a button for its own (order_report_rows.php).
+    $orders_view = pg_order_report_rows_view(array('levels' => $number_of_summarize_bys, 'charge' => $charge_columns, 'sale' => (bool) $sale_columns, 'report' => $_GET['id'] ?? 0));
+    $orders_back = pg_order_report_back($orders_view['report']);
+    $orders_listed = ($number_of_summarize_bys == 0) ? $orders : pg_order_report_listed($results);
+    $orders_in_parts = !$list_all && (count($orders_listed) > pg_order_report_batch());
+    $orders_room = $list_all ? PHP_INT_MAX : pg_order_report_batch();
+    $first_orders = $list_all ? array() : pg_order_report_read_orders(array_slice($orders_listed, 0, pg_order_report_batch()));
+    unset($orders_listed);
+
+    // The orders under a group: all of them, or as many as there is room for
+    // and a button for the others.
+    $output_orders = function ($listed, $whole) use ($orders_view, $orders_back, $list_all, $first_orders, &$orders_room) {
+        $view = array('whole' => $whole) + $orders_view;
+        $shown = $list_all ? $listed : array_slice($listed, 0, $orders_room);
+
+        foreach ($shown as $order) {
+            $order = $list_all ? $order : ($first_orders[$order] ?? null);
+
+            if ($order !== null) {
+                print pg_order_report_order_row($order, $view, $orders_back);
+            }
         }
 
-        $url = 'view_order.php?id=' . (int) $order['id'] . '&send_to=' . urlencode(PATH . SOFTWARE_DIRECTORY . '/view_order_report.php' . $query_string_id);
+        if (!$list_all) {
+            $orders_room -= count($shown);
+        }
 
-        return '<a href="' . h($url) . '">' . h($order['order_number']) . '</a>';
+        if ($shown && (count($shown) < count($listed))) {
+            print pg_order_report_more_row($view, array_slice($listed, count($shown)), $whole);
+        }
     };
-    
+
     // The corner cell heads the group-name column, so it names the chosen
     // summarize-by levels; with none chosen there is no such column to head.
     $summarize_by_labels = array();
@@ -1077,7 +1053,7 @@ if (!$_POST) {
     $output_report_detail_cells = '';
     
     // if detail is on, then prepare to output detail
-    if ($liveform->get_field_value('detail') == 1) {
+    if ($detail) {
         $output_report_detail_headers =
             '<th>' . lang('Order Number') . '</th>
             <th>' . lang('Date') . '</th>';
@@ -1085,6 +1061,32 @@ if (!$_POST) {
         $output_report_detail_cells =
             '<td>&nbsp;</td>
             <td>&nbsp;</td>';
+    }
+
+    // The same cells of a group's row: a group none of whose orders found
+    // room holds the button that lists them.
+    $output_group_detail_cells = function ($group, $name) use ($output_report_detail_cells, &$orders_room) {
+        if (empty($group['orders']) || ($orders_room > 0)) {
+            return $output_report_detail_cells;
+        }
+
+        return
+            '<td>' . pg_order_report_orders_button($group['orders'], $group['total'], lang('Show orders'), $name) . '</td>
+            <td>&nbsp;</td>';
+    };
+
+    // The page that lists every order of this period, for a print. A report
+    // whose settings came back unsaved has no address of its own.
+    $output_all_orders_link = '';
+
+    // A print of the screen says that it holds a part of the orders.
+    $output_part_note = $orders_in_parts ? '<p class="pg-report-part d-none pg-print-block" data-pg-report-part>' . h(lang('Not every order is listed here. The sums are over all of them.')) . '</p>' : '';
+
+    if ($orders_in_parts && !$form_submitted) {
+        $all_orders_url = ($output_date_changer !== '')
+            ? $date_changer_link($_SESSION['software']['ecommerce']['view_order_report'][$session_index]) . '&orders=all'
+            : 'view_order_report.php?orders=all' . (isset($id) ? '&id=' . $id : (($ready_report !== null) ? '&ready=' . rawurlencode($ready_report['key']) : ''));
+        $output_all_orders_link = '<a class="pg-button pg-button-quiet pg-button-sm ms-auto pg-print-none" href="' . h($all_orders_url) . '"><i class="bi bi-list-ul" aria-hidden="true"></i>' . h(lang('List every order')) . '</a>';
     }
     
     // A ready report is named by its title until it is saved.
@@ -1245,7 +1247,7 @@ if (!$_POST) {
                 </section>
                 ' . pg_order_list_refunded_note_html($grand_total, $grand_refunded) . pg_js_bundle_tags('assets/js/pg_dash.min.js') . pg_js_bundle_tags('assets/js/pg_report_view.min.js') . '
                 <section class="pg-card pg-report-frame" aria-labelledby="pg_report_table_title">
-                    <div class="pg-report-frame-head"><h3 class="pg-report-frame-title" id="pg_report_table_title">' . h($output_table_title) . '</h3><span class="pg-report-frame-note">' . $output_table_note . '</span></div>
+                    <div class="pg-report-frame-head"><h3 class="pg-report-frame-title" id="pg_report_table_title">' . h($output_table_title) . '</h3><span class="pg-report-frame-note">' . $output_table_note . '</span>' . $output_all_orders_link . '</div>' . $output_part_note . '
                     <div class="pg-report-frame-body">';
 
     // A period with no order says so in place of the table: a table of a
@@ -1254,7 +1256,7 @@ if (!$_POST) {
         print '<p class="text-center fg-secondary py-7 mb-0">' . h(($output_date_changer !== '') ? lang('No orders in this period.') : lang('No orders match this report.')) . '</p>';
     } else {
         print '
-                        <table class="pg-report-table' . (($output_sale_headers === '') ? ' pg-report-share' : '') . '">
+                        <table class="pg-report-table' . (($output_sale_headers === '') ? ' pg-report-share' : '') . '"' . ($orders_in_parts ? ' data-pg-report-rows="' . h(json_encode(array('levels' => $orders_view['levels'], 'charge' => $orders_view['charge'], 'sale' => (bool) $orders_view['sale'], 'report' => $orders_view['report']))) . '" data-pg-report-failed="' . h(lang('The list could not be loaded.')) . '"' : '') . '>
                             <thead>
                                 <tr>
                                     ' . $output_summarize_by_heading . '
@@ -1276,25 +1278,13 @@ if (!$_POST) {
 
     // if there is at least one summarize by
     if ($number_of_summarize_bys >= 1) {
-        // if an order by has been selected for summarize by 1
-        if (pg_order_report_sort_key($liveform->get_field_value('order_by_1'))) {
-            // prepare temp array in order to sort array
-            $temp = array();    
-            
-            foreach ($results as $result) {
-                 $temp[] = $result[pg_order_report_sort_key($liveform->get_field_value('order_by_1'))];
-            }
-
-            array_multisort($temp, SORT_DESC, $results);
-        }
-        
         foreach ($results as $summarize_by_1_result) {
             $summarize_by_1_name = pg_report_view_country_name($liveform->get_field_value('summarize_by_1'), update_summarize_by_name($summarize_by_1_result['name'], $liveform->get_field_value('summarize_by_1')), pg_report_view_country_names());
             
             print
                 '<tr class="pg-report-l1">
                     <th scope="row" class="align-middle" colspan="' . $number_of_summarize_bys . '">' . h($summarize_by_1_name) . '</th>
-                    ' . $output_report_detail_cells . '
+                    ' . $output_group_detail_cells($summarize_by_1_result, $summarize_by_1_name) . '
                     <td class="align-middle text-end">' . pg_format_number($summarize_by_1_result['count'], 0) . '</td>
                     <td class="align-middle text-end">' . h(pg_order_report_share_text($summarize_by_1_result['count'], $grand_count)) . '</td>
                     <td class="align-middle text-end">' . prepare_amount($summarize_by_1_result['subtotal'] / 100) . '</td>
@@ -1309,18 +1299,6 @@ if (!$_POST) {
             
             // if there is at least 2 summarize bys
             if ($number_of_summarize_bys >= 2) {
-                // if an order by has been selected for summarize by 2
-                if (pg_order_report_sort_key($liveform->get_field_value('order_by_2'))) {
-                    // prepare temp array in order to sort array
-                    $temp = array();    
-                    
-                    foreach ($summarize_by_1_result['results'] as $result) {
-                         $temp[] = $result[pg_order_report_sort_key($liveform->get_field_value('order_by_2'))];
-                    }
-
-                    array_multisort($temp, SORT_DESC, $summarize_by_1_result['results']);
-                }
-                
                 foreach ($summarize_by_1_result['results'] as $summarize_by_2_result) {
                     $summarize_by_2_name = pg_report_view_country_name($liveform->get_field_value('summarize_by_2'), update_summarize_by_name($summarize_by_2_result['name'], $liveform->get_field_value('summarize_by_2')), pg_report_view_country_names());
                     
@@ -1330,7 +1308,7 @@ if (!$_POST) {
                         '<tr class="pg-report-l2">
                             <td>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;</td>
                             <th scope="row" class="align-middle" colspan="' . $colspan . '">' . h($summarize_by_2_name) . '</th>
-                            ' . $output_report_detail_cells . '
+                            ' . $output_group_detail_cells($summarize_by_2_result, $summarize_by_2_name) . '
                             <td class="align-middle text-end">' . pg_format_number($summarize_by_2_result['count'], 0) . '</td>
                             <td class="align-middle text-end">' . h(pg_order_report_share_text($summarize_by_2_result['count'], $summarize_by_1_result['count'])) . '</td>
                             <td class="align-middle text-end">' . prepare_amount($summarize_by_2_result['subtotal'] / 100) . '</td>
@@ -1345,18 +1323,6 @@ if (!$_POST) {
                     
                     // if there are 3 summarize bys
                     if ($number_of_summarize_bys == 3) {
-                        // if an order by has been selected for summarize by 3
-                        if (pg_order_report_sort_key($liveform->get_field_value('order_by_3'))) {
-                            // prepare temp array in order to sort array
-                            $temp = array();    
-                            
-                            foreach ($summarize_by_2_result['results'] as $result) {
-                                 $temp[] = $result[pg_order_report_sort_key($liveform->get_field_value('order_by_3'))];
-                            }
-
-                            array_multisort($temp, SORT_DESC, $summarize_by_2_result['results']);
-                        }
-                        
                         foreach ($summarize_by_2_result['results'] as $summarize_by_3_result) {
                             $summarize_by_3_name = pg_report_view_country_name($liveform->get_field_value('summarize_by_3'), update_summarize_by_name($summarize_by_3_result['name'], $liveform->get_field_value('summarize_by_3')), pg_report_view_country_names());
 
@@ -1365,7 +1331,7 @@ if (!$_POST) {
                                     <td>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;</td>
                                     <td>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;</td>
                                     <th scope="row" class="align-middle">' . h($summarize_by_3_name) . '</th>
-                                    ' . $output_report_detail_cells . '
+                                    ' . $output_group_detail_cells($summarize_by_3_result, $summarize_by_3_name) . '
                                     <td class="align-middle text-end">' . pg_format_number($summarize_by_3_result['count'], 0) . '</td>
                                     <td class="align-middle text-end">' . h(pg_order_report_share_text($summarize_by_3_result['count'], $summarize_by_2_result['count'])) . '</td>
                                     <td class="align-middle text-end">' . prepare_amount($summarize_by_3_result['subtotal'] / 100) . '</td>
@@ -1378,116 +1344,24 @@ if (!$_POST) {
                                     ' . $output_sale_cells($summarize_by_3_result) . '
                                 </tr>';
                             
-                            if ($liveform->get_field_value('detail') == 1) {
-                                foreach ($summarize_by_3_result['orders'] as $order) {
-                                    if (!$order['order_number']) {
-                                        $order['order_number'] = '[' . lang('Incomplete') . ']';
-                                    }
-                                    
-                                    print
-                                        '<tr class="pg-report-detail">
-                                            <td colspan="3">&nbsp;</td>
-                                            <td class="align-middle text-nowrap">' . $output_order_number($order) . '</td>
-                                            <td class="align-middle text-nowrap">' . get_relative_time(array('timestamp' => $order['order_date'])) . '</td>
-                                            <td>&nbsp;</td>
-                                            <td>&nbsp;</td>
-                                            <td class="align-middle text-end">' . prepare_amount($order['subtotal'] / 100) . '</td>
-                                            <td class="align-middle text-end">' . pg_format_money($order['discount'] / 100, BASE_CURRENCY_SYMBOL) . '</td>
-                                            <td class="align-middle text-end">' . pg_format_money($order['tax'] / 100, BASE_CURRENCY_SYMBOL) . '</td>
-                                            <td class="align-middle text-end">' . pg_format_money($order['shipping'] / 100, BASE_CURRENCY_SYMBOL) . '</td>
-                                            ' . $output_charge_cells($order) . '
-                                            <td class="align-middle text-end">' . prepare_amount($order['total'] / 100) . '</td>
-                                            <td class="align-middle text-end">' . h(pg_order_report_share_text($order['total'], $summarize_by_3_result['total'])) . '</td>
-                                            ' . $output_sale_cells($order) . '
-                                        </tr>';
-                                }
-                            }
+                            $output_orders($summarize_by_3_result['orders'] ?? array(), $summarize_by_3_result['total']);
                         }
                         
                     // else there are not 3 summarize bys
                     } else {
-                        if ($liveform->get_field_value('detail') == 1) {
-                            foreach ($summarize_by_2_result['orders'] as $order) {
-                                if (!$order['order_number']) {
-                                    $order['order_number'] = '[' . lang('Incomplete') . ']';
-                                }
-                                
-                                print
-                                    '<tr class="pg-report-detail">
-                                        <td colspan="2">&nbsp;</td>
-                                        <td class="align-middle text-nowrap">' . $output_order_number($order) . '</td>
-                                        <td class="align-middle text-nowrap">' . get_relative_time(array('timestamp' => $order['order_date'])) . '</td>
-                                        <td>&nbsp;</td>
-                                        <td>&nbsp;</td>
-                                        <td class="align-middle text-end">' . prepare_amount($order['subtotal'] / 100) . '</td>
-                                        <td class="align-middle text-end">' . pg_format_money($order['discount'] / 100, BASE_CURRENCY_SYMBOL) . '</td>
-                                        <td class="align-middle text-end">' . pg_format_money($order['tax'] / 100, BASE_CURRENCY_SYMBOL) . '</td>
-                                        <td class="align-middle text-end">' . pg_format_money($order['shipping'] / 100, BASE_CURRENCY_SYMBOL) . '</td>
-                                        ' . $output_charge_cells($order) . '
-                                        <td class="align-middle text-end">' . prepare_amount($order['total'] / 100) . '</td>
-                                        <td class="align-middle text-end">' . h(pg_order_report_share_text($order['total'], $summarize_by_2_result['total'])) . '</td>
-                                        ' . $output_sale_cells($order) . '
-                                    </tr>';
-                            }
-                        }
+                        $output_orders($summarize_by_2_result['orders'] ?? array(), $summarize_by_2_result['total']);
                     }
                 }
                 
             // else there is not at least 2 summarize bys
             } else {
-                if ($liveform->get_field_value('detail') == 1) {
-                    foreach ($summarize_by_1_result['orders'] as $order) {
-                        if (!$order['order_number']) {
-                            $order['order_number'] = '[' . lang('Incomplete') . ']';
-                        }
-                        
-                        print
-                            '<tr class="pg-report-detail">
-                                <td>&nbsp;</td>
-                                <td class="align-middle text-nowrap">' . $output_order_number($order) . '</td>
-                                <td class="align-middle text-nowrap">' . get_relative_time(array('timestamp' => $order['order_date'])) . '</td>
-                                <td>&nbsp;</td>
-                                <td>&nbsp;</td>
-                                <td class="align-middle text-end">' . prepare_amount($order['subtotal'] / 100) . '</td>
-                                <td class="align-middle text-end">' . pg_format_money($order['discount'] / 100, BASE_CURRENCY_SYMBOL) . '</td>
-                                <td class="align-middle text-end">' . pg_format_money($order['tax'] / 100, BASE_CURRENCY_SYMBOL) . '</td>
-                                <td class="align-middle text-end">' . pg_format_money($order['shipping'] / 100, BASE_CURRENCY_SYMBOL) . '</td>
-                                ' . $output_charge_cells($order) . '
-                                <td class="align-middle text-end">' . prepare_amount($order['total'] / 100) . '</td>
-                                <td class="align-middle text-end">' . h(pg_order_report_share_text($order['total'], $summarize_by_1_result['total'])) . '</td>
-                                ' . $output_sale_cells($order) . '
-                            </tr>';
-                    }
-                }
+                $output_orders($summarize_by_1_result['orders'] ?? array(), $summarize_by_1_result['total']);
             }
         }
         
     // else there is not at least 1 summarize by
     } else {
-        if ($liveform->get_field_value('detail') == 1) {
-            foreach ($orders as $order) {
-                if (!$order['order_number']) {
-                    $order['order_number'] = '[' . lang('Incomplete') . ']';
-                }
-                
-                print
-                    '<tr class="pg-report-detail">
-                        <td>&nbsp;</td>
-                        <td class="align-middle text-nowrap">' . $output_order_number($order) . '</td>
-                        <td class="align-middle text-nowrap">' . get_relative_time(array('timestamp' => $order['order_date'])) . '</td>
-                        <td>&nbsp;</td>
-                        <td>&nbsp;</td>
-                        <td class="align-middle text-end">' . prepare_amount($order['subtotal'] / 100) . '</td>
-                        <td class="align-middle text-end">' . pg_format_money($order['discount'] / 100, BASE_CURRENCY_SYMBOL) . '</td>
-                        <td class="align-middle text-end">' . pg_format_money($order['tax'] / 100, BASE_CURRENCY_SYMBOL) . '</td>
-                        <td class="align-middle text-end">' . pg_format_money($order['shipping'] / 100, BASE_CURRENCY_SYMBOL) . '</td>
-                        ' . $output_charge_cells($order) . '
-                        <td class="align-middle text-end">' . prepare_amount($order['total'] / 100) . '</td>
-                        <td class="align-middle text-end">' . h(pg_order_report_share_text($order['total'], $grand_total)) . '</td>
-                        ' . $output_sale_cells($order) . '
-                    </tr>';
-            }
-        }
+        $output_orders($orders, $grand_total);
     }
 
     if ($grand_count > 0) {
@@ -1507,7 +1381,7 @@ if (!$_POST) {
                                     ' . $output_sale_cells($grand) . '
                                 </tr>
                             </tbody>
-                        </table>';
+                        </table>' . ($orders_in_parts ? '<template data-pg-report-more>' . pg_order_report_more_row($orders_view, array(), 0) . '</template>' : '');
     }
 
     print '
