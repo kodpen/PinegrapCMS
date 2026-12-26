@@ -1085,6 +1085,7 @@
     "{var:1} asks for a credential: paste an access token (API key) the service gives you.": "{var:1} kimlik bilgisi istiyor: hizmetin verdiği bir erişim jetonunu (API anahtarı) yapıştırın.",
     "{var:1} asks for a sign-in": "{var:1} oturum açma istiyor",
     "{var:1} asks for a sign-in and registers the site on its own: add it, then sign in to the service on its own page.": "{var:1} giriş istiyor ve siteyi kendisi kaydediyor: ekleyin, ardından hizmetin kendi sayfasında giriş yapın.",
+    "{var:1} asks for details this API does not take. It can be bought on the website.": "{var:1} bu API ile alınamayan ek bilgiler istiyor. Web sitesinden satın alınabilir.",
     "{var:1} asks you": "{var:1} size soruyor",
     "{var:1} asks you a question: {var:2}": "{var:1} size bir soru soruyor: {var:2}",
     "{var:1} asks you in {var:2}": "{var:1} {var:2} kanalında size soruyor",

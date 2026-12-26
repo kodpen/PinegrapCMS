@@ -17,7 +17,7 @@ module: password_reset_request
 
 ## How does a handler know the shopper?
 - `api_storefront_shopper()`: guest or customer, `user_id`, `contact_id`, `order_id`; a token that was sent and does not hold is 401, never a guest. `api_storefront_customer()` for a route marked `'customer_token' => true`. Never the application's owner.
-- An Idempotency-Key is kept under the shopper's session. Both tokens are recorded as null; a retry of sign-in or sign-up gets them back until the first refresh or the end of the session.
+- An Idempotency-Key is kept under the shopper's session (`api-storefront-idempotency-key.md`). Both tokens are recorded as null; a retry of sign-in or sign-up gets them back until the first refresh or the end of the session.
 
 ## Which website code runs?
 - Sign-in: `api_auth_password_door()`, shared with `POST /auth/login`; each gives its own counters. The website asks no e-mail confirmation at sign-in, so neither does this.

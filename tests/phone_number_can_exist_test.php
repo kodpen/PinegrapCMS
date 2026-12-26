@@ -224,7 +224,7 @@ function test_phone_number_box_takes_its_marks_from_the_copy_of_the_form()
 function test_phone_number_is_described_in_the_storefront_api()
 {
 	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/api/storefront.php');
-	pg_assert_same(5, preg_match_all("/'name' => '(?:home_|mobile_|business_)?phone',.*'description' => '4 to 15 digits/", $source));
+	pg_assert_same(6, preg_match_all("/'name' => '(?:home_|mobile_|business_)?phone',.*'description' => '4 to 15 digits/", $source));
 }
 
 // validate_required_field() takes back the error of a field that holds a

@@ -1048,6 +1048,30 @@ function pg_cart_remove_line($order_item_id)
     remove_order_item($order_item_id);
 }
 
+/**
+ * Writes the quantity of a cart line, one or more. What belongs to the units
+ * the line no longer holds goes with them: their uploaded files and their gift
+ * card recipients. The recipient's shipping is the caller's
+ * (pg_shipping_costs_update()).
+ *
+ * @param int $order_id
+ * @param int $order_item_id
+ * @param int $quantity
+ * @param int $before the quantity the line held
+ * @return void
+ */
+function pg_cart_line_quantity_write($order_id, $order_item_id, $quantity, $before)
+{
+    db("UPDATE order_items SET quantity = '" . (int) $quantity . "' WHERE id = '" . (int) $order_item_id . "' AND order_id = '" . (int) $order_id . "'");
+
+    if ((int) $quantity < (int) $before) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_form_uploads.php');
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/gift_card_recipients.php');
+        pg_pfu_drop_units_above((int) $order_item_id, (int) $quantity);
+        pg_order_item_gift_cards_trim((int) $order_item_id, (int) $quantity);
+    }
+}
+
 // Put the product an offer gives away into the cart.
 //
 // The offer already qualified; this only decides how the gift shows up. When
@@ -7900,7 +7924,7 @@ function pg_offer_current_customer_orders_sql()
     if (pg_offer_guest_view()) {
         return '';
     }
-    $user_id = (defined('USER_ID') && USER_ID) ? (int) USER_ID : 0;
+    $user_id = pg_buyer()['id'];
     if ($user_id) {
         if (!isset($accounts[$user_id])) {
             $accounts[$user_id] = array(
@@ -7933,7 +7957,7 @@ function pg_offer_customer_conditions_met($offer_id)
     if (isset($answers[$key])) {
         return $answers[$key];
     }
-    $user_id = (!pg_offer_guest_view() && defined('USER_ID') && USER_ID) ? (int) USER_ID : 0;
+    $user_id = pg_offer_guest_view() ? 0 : pg_buyer()['id'];
     $met = true;
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_follow_counts.php');
     foreach ($conditions as $condition) {
@@ -10989,16 +11013,17 @@ function initialize_order($view = false)
         // If the user is logged in and not ghosting, then check if we should update user/contact
         // for order, because this function is run when an update is made to the order, and we want
         // to set the user/contact for an order when a user updates the order.
-        if (USER_LOGGED_IN and empty($_SESSION['software']['ghost'])) {
+        $buyer = pg_buyer();
+        if ($buyer['signed_in'] and empty($_SESSION['software']['ghost'])) {
             $order = db_item("SELECT user_id, contact_id FROM orders
 
                 WHERE id = '" . e(($_SESSION['ecommerce']['order_id'] ?? '')) . "'");
             // If the order's user/contact info is different from this user, then update
             // user/contact info for order. Both sides are numbers: a user with no
-            // contact has USER_CONTACT_ID null where the row holds 0, and compared
-            // as text the order was rewritten (with '', warning 1366) on every change.
-            if ($order && (((int) $order['user_id'] !== (int) USER_ID) || ((int) $order['contact_id'] !== (int) USER_CONTACT_ID)) && pg_order_under_payment_may_bind((int) $_SESSION['ecommerce']['order_id'])) {
-                db_q("UPDATE orders SET user_id = ?, contact_id = ? WHERE id = ?", array((int) USER_ID, (int) USER_CONTACT_ID, (int) $_SESSION['ecommerce']['order_id']));
+            // contact has none where the row holds 0, and compared as text the
+            // order was rewritten (with '', warning 1366) on every change.
+            if ($order && (((int) $order['user_id'] !== $buyer['id']) || ((int) $order['contact_id'] !== $buyer['contact_id'])) && pg_order_under_payment_may_bind((int) $_SESSION['ecommerce']['order_id'])) {
+                db_q("UPDATE orders SET user_id = ?, contact_id = ? WHERE id = ?", array($buyer['id'], $buyer['contact_id'], (int) $_SESSION['ecommerce']['order_id']));
                 pg_payment_order_unlock((int) $_SESSION['ecommerce']['order_id']);
                 pg_cart_saved_remember();
             }
@@ -11078,7 +11103,8 @@ function initialize_order($view = false)
                     IFNULL(INET_ATON(?), 0),
 
                     ?)";
-        $result = db_q($query, array((int) USER_ID, (int) USER_CONTACT_ID, (string) $reference_code, (string) get_tracking_code(), (string) ($_SESSION['software']['utm_source'] ?? ''), (string) ($_SESSION['software']['utm_medium'] ?? ''), (string) ($_SESSION['software']['utm_campaign'] ?? ''), (string) ($_SESSION['software']['utm_term'] ?? ''), (string) ($_SESSION['software']['utm_content'] ?? ''), (string) VISITOR_CURRENCY_CODE, (string) get_affiliate_code(), (string) ($_SESSION['software']['http_referer'] ?? ''), (string) pg_auth_request_address(), (string) $offline_payment_allowed)) or output_error(lang('Query failed.'));
+        $buyer = pg_buyer();
+        $result = db_q($query, array($buyer['id'], $buyer['contact_id'], (string) $reference_code, (string) get_tracking_code(), (string) ($_SESSION['software']['utm_source'] ?? ''), (string) ($_SESSION['software']['utm_medium'] ?? ''), (string) ($_SESSION['software']['utm_campaign'] ?? ''), (string) ($_SESSION['software']['utm_term'] ?? ''), (string) ($_SESSION['software']['utm_content'] ?? ''), (string) VISITOR_CURRENCY_CODE, (string) get_affiliate_code(), (string) ($_SESSION['software']['http_referer'] ?? ''), (string) pg_auth_request_address(), (string) $offline_payment_allowed)) or output_error(lang('Query failed.'));
         // store order id in session
         $_SESSION['ecommerce']['order_id'] = mysqli_insert_id(db::$con);
         // if visitor tracking is on, update visitor record with order information, if visitor has not already created a previous order
@@ -17338,9 +17364,10 @@ function pg_erp_member_account()
     }
 
     $account = null;
-    $contact_id = defined('USER_CONTACT_ID') ? (int) USER_CONTACT_ID : 0;
+    $buyer = pg_buyer();
+    $contact_id = $buyer['contact_id'];
 
-    if (!defined('ERP_ENABLED') || !ERP_ENABLED || !defined('USER_LOGGED_IN') || (USER_LOGGED_IN !== true) || ($contact_id <= 0)) {
+    if (!defined('ERP_ENABLED') || !ERP_ENABLED || !$buyer['signed_in'] || ($contact_id <= 0)) {
         return $account;
     }
 

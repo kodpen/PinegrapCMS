@@ -1697,6 +1697,7 @@ if (ECOMMERCE_SHIPPING) {
     if ($recipients) {
 
         require_once(dirname(__FILE__) . '/shipping.php');
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/ship_to_choice.php');
 
         // Get all active arrival dates, so later we know which arrival dates are valid for recipients
         $arrival_dates = db_items(
@@ -1748,24 +1749,10 @@ if (ECOMMERCE_SHIPPING) {
         // If a country has been selected and then determine if state and zip code are required.
         if ($country) {
 
-            // If there is a state in this system for the selected country, then require state.
-            if (db(
-                "SELECT states.id FROM states
-                LEFT JOIN countries ON countries.id = states.country_id
-                WHERE countries.code = '" . e($country) . "'
-                LIMIT 1")
-            ) {
-                $state_required = true;
-            }
-
-            // If this country requires a zip code, then require it.
-            if (
-                db(
-                    "SELECT zip_code_required FROM countries
-                    WHERE code = '" . e($country) . "'")
-            ) {
-                $zip_code_required = true;
-            }
+            // A country whose states this system lists asks for one, and some ask for a zip code.
+            $address_needs = pg_ship_to_address_needs($country);
+            $state_required = $address_needs['state'];
+            $zip_code_required = $address_needs['zip_code'];
         }
 
         // If the order has been submitted (not just updated), then require address fields
@@ -2047,33 +2034,13 @@ if (ECOMMERCE_SHIPPING) {
         }
 
         // Update recipient in db
-        db(
-            "UPDATE ship_tos SET
-                salutation = '" . e($liveform->get($prefix . 'salutation')) . "',
-                first_name = '" . e($liveform->get($prefix . 'first_name')) . "',
-                last_name = '" . e($liveform->get($prefix . 'last_name')) . "',
-                company = '" . e($liveform->get($prefix . 'company')) . "',
-                address_1 = '" . e($liveform->get($prefix . 'address_1')) . "',
-                address_2 = '" . e($liveform->get($prefix . 'address_2')) . "',
-                city = '" . e($liveform->get($prefix . 'city')) . "',
-                state = '" . e($liveform->get($prefix . 'state')) . "',
-                zip_code = '" . e($liveform->get($prefix . 'zip_code')) . "',
-                country = '" . e($liveform->get($prefix . 'country')) . "',
-                address_type = '" . e($liveform->get($prefix . 'address_type')) . "',
-                address_verified = '" . e($address_verified) . "',
-                phone_number = '" . e($liveform->get($prefix . 'phone_number')) . "',
-                arrival_date_id = '" . e($arrival_date['id']) . "',
-                arrival_date_code = '" . e($arrival_date['code']) . "',
-                arrival_date = '" . e($arrival_date['arrival_date']) . "',
-                shipping_method_id = '" . e($shipping_method['id'] ?? '') . "',
-                shipping_method_code = '" . e($shipping_method['code'] ?? '') . "',
-                zone_id = '" . e($zone['id'] ?? '') . "',
-                complete = '$complete'"
-                // Without a method the order holds no shipping for this recipient: the totals
-                // add up every recipient's cost, complete or not.
-                . ($complete ? '' : ", shipping_cost = 0, original_shipping_cost = 0, offer_id = 0")
-                . pg_ship_to_district_address_sql($liveform->get($prefix . 'district'), $liveform->get($prefix . 'country'), $shipping_method['id'] ?? 0, $liveform->get($prefix . 'city')) . "
-            WHERE id = '" . e($recipient['id']) . "'");
+        $recipient_address = array('address_verified' => $address_verified);
+
+        foreach (array('salutation', 'first_name', 'last_name', 'company', 'address_1', 'address_2', 'city', 'district', 'state', 'zip_code', 'country', 'address_type', 'phone_number') as $address_field) {
+            $recipient_address[$address_field] = $liveform->get($prefix . $address_field);
+        }
+
+        pg_ship_to_choice_write($recipient['id'], $recipient_address, $arrival_date, $shipping_method, $zone);
 
         // If the recipient is complete, then update shipping cost for recipient
         if ($complete) {

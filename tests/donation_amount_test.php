@@ -85,10 +85,11 @@ function test_donation_amount_boxes_refuse()
 function test_add_to_cart_writes_no_zero_donation()
 {
 	$src = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/add_to_cart.php');
-	$guard = strpos($src, 'if (pg_catalog_product_open_amount($stock_row)) {');
+	$asks = strpos($src, 'if (pg_catalog_product_open_amount($product)) {');
+	$guard = strpos($src, '$check = pg_add_to_cart_refusal($product_id, $quantity);');
 	$add = strpos($src, 'add_order_item($product_id, $quantity, $donation_amount,');
 
-	pg_assert_true(($guard !== false) && ($add !== false) && ($guard < $add), 'refused before the line is written');
+	pg_assert_true(($asks !== false) && ($guard !== false) && ($add !== false) && ($guard < $add), 'refused before the line is written');
 }
 
 // The counter has no amount box: a donation is sold at its price or refused.

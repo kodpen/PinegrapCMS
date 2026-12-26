@@ -1021,6 +1021,7 @@
     "Cart item id (order_items.id)": "Sepet kalemi id (order_items.id)",
     "Cart items (filled by backend: table + quantity inputs)": "Sepet Öğeleri (arka uç doldurur: tablo + miktar girişleri)",
     "Cart label": "Sepet etiketi",
+    "Cart line": "Sepet satırı",
     "Cart page": "Sepet sayfası",
     "Cart page (redirect after shipping)": "Sepet sayfası (nakliye sonrası redirect)",
     "Cart page address (the link drops when the site has none)": "Sepet sayfası adresi (sitede sepet sayfası yoksa bağlantı gösterilmez)",

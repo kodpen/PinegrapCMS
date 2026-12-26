@@ -153,6 +153,8 @@ function test_cart_action_trims_gift_card_recipients_to_the_quantity()
 	$source = file_get_contents(PG_FUNCTIONS_DIR . '/cart_action.php');
 
 	pg_assert_true(strpos($source, "includes/fn/gift_card_recipients.php") !== false, 'the designer cart loads the recipient helpers');
-	pg_assert_true(preg_match_all('/pg_order_item_gift_cards_trim\(/', $source) >= 2, 'a lowered quantity and the recipient save both drop the rows above the quantity');
+	pg_assert_contains('pg_cart_line_quantity_write($oid, $iid, $q, $line[\'quantity\']);', $source, 'a lowered quantity drops the rows above it');
+	pg_assert_contains('pg_order_item_gift_cards_trim((int) $order_item_id, (int) $quantity);', (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/ecommerce.php'));
+	pg_assert_true(preg_match_all('/pg_order_item_gift_cards_trim\(/', $source) >= 1, 'and so does the recipient save');
 	pg_assert_true(strpos($source, 'pg_gift_card_recipient_unit_kept(') !== false, 'a posted unit above the quantity is not written');
 }
