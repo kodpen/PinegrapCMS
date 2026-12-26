@@ -286,7 +286,7 @@ function ws_wtable_grid_row_cells($columns, $shapes, $row, $people, $can_write)
  * @param int    $table_id
  * @param string $token    the form token
  * @param array  $columns  column id => column
- * @param array  $types    ws_ref_types() of the reader
+ * @param array  $types    ws_wtable_kind_types() of the reader
  * @param array  $team     ws_team_members(): id, name, title
  * @param string $back     the page's query (ws_wtable_grid_back_qs()), sent
  *                         with a cell so its answer totals the same rows
@@ -318,6 +318,17 @@ function ws_wtable_grid_script_config($url, $table_id, $token, $columns, $types 
 
         if ($column['type'] === 'link') {
             $item['kinds'] = ws_wtable_pick_kinds($column, $types);
+
+            // The column names no kind the site has: the picker says so.
+            if (empty($item['kinds'])) {
+                require_once(PG_FUNCTIONS_DIR . '/includes/workspace/wtable_kinds.php');
+                $known = ws_wtable_site_kinds();
+                $missing = ws_wtable_kinds_missing($column['options'], $known);
+
+                if (!empty($missing) && (count($missing) === count((array) $column['options']['kinds']))) {
+                    $item['note'] = ws_wtable_kinds_hint($column['options'], $known);
+                }
+            }
         }
 
         $person = $person || ($column['type'] === 'person');

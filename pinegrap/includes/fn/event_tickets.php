@@ -1384,7 +1384,8 @@ function pg_event_tickets_url($order_id)
  * The tickets mail's body: how many tickets the order holds and one link
  * to them. No QR picture: a ticket's QR is drawn only on its page. Pure.
  *
- * @param array $values name, order_number, count, url
+ * @param array $values name, order_number, count, url, lines (the tickets by
+ *                      kind, pg_event_ticket_order_lines())
  * @return string HTML
  */
 function pg_event_tickets_mail_body(array $values)
@@ -1401,6 +1402,10 @@ function pg_event_tickets_mail_body(array $values)
         'string' => 'Your order #{var:1} holds {var:2} ticket{suffix:1}.',
         'vars'   => array((string) ($values['order_number'] ?? ''), $count),
         'suffix' => ($count === 1) ? '' : 's'))) . '</p>';
+
+    if (!empty($values['lines'])) {
+        $html .= '<p>' . implode('<br>', array_map('h', $values['lines'])) . '</p>';
+    }
 
     $html .= '<p><a href="' . h((string) ($values['url'] ?? '')) . '">' . h(lang('Open your tickets')) . '</a></p>';
 
@@ -1432,6 +1437,7 @@ function pg_event_tickets_order_mail($order_id, $order_number, $email_address, $
     // page, else in the site's own, never in the panel's.
     $mail = pg_site_lang(function () use ($order_id, $order_number, $name, $count) {
         $url = pg_event_tickets_url($order_id);
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/event_ticket_form.php');
 
         return ($url === '') ? null : array(
             'subject' => lang(array('string' => 'Your tickets for order #{var:1}', 'vars' => array((string) $order_number))),
@@ -1440,6 +1446,7 @@ function pg_event_tickets_order_mail($order_id, $order_number, $email_address, $
                 'order_number' => $order_number,
                 'count'        => (int) $count,
                 'url'          => $url,
+                'lines'        => pg_event_ticket_order_lines($order_id),
             )),
         );
     }, true);

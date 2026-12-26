@@ -54,7 +54,7 @@ function test_mcp_drawing_3d_tools_are_listed_where_it_is_offered()
 	pg_assert_same(array_values(array_diff(array_keys($on), $names)), array_keys($off), 'every other tool stays');
 
 	// Not a word of it in the tools that take a drawing.
-	foreach (array('files_drawings_create' => array('drawing'), 'workspace_channels_canvases_create' => array('drawing', 'operations'), 'workspace_messages_canvas_edit' => array()) as $name => $fields) {
+	foreach (array('files_drawings_create' => array('drawing', 'operations'), 'workspace_channels_canvases_create' => array('drawing', 'operations'), 'workspace_messages_canvas_edit' => array()) as $name => $fields) {
 		pg_assert_same(0, preg_match('/3-?d\b/i', (string) json_encode($off[$name])), $name . ' says nothing of 3D');
 		pg_assert_same(1, preg_match('/3d/i', (string) json_encode($on[$name])), $name . ' names it');
 

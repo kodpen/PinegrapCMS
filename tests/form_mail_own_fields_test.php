@@ -23,6 +23,7 @@ if (!defined('PG_TEST_RUNNER')) {
 // 'answers' (field id => what the visitor sent, no key for an empty field, a
 // list for several stored rows). 'kinds' (field id => kind) are the fields that
 // point at records, whose titles are 'titles' (code => title).
+// 'texts' answers pg_form_mail_option_texts() for a page.
 function _test_fmof_fill($record, $content, $html = false)
 {
 	static $run = null;
@@ -31,11 +32,11 @@ function _test_fmof_fill($record, $content, $html = false)
 		$found = preg_match('/^function get_variable_submitted_form_data_for_content\([^)]*\)\s*\{(.*?)\n\}/ms', $code, $m);
 		pg_assert_same(1, $found, 'the function is found');
 		$body = preg_replace(
-			array('/\bget_standard_fields_for_view\(/', '/\bpg_schema_has\(/', '/\bdb_q\(/', '/\bmysqli_fetch_assoc\(/', '/\bpg_submitted_form_reference_kinds\(/', '/\bpg_form_reference_titles\(/'),
-			array('$standard_list(', '$schema_has(', '$db_q(', '$fetch(', '$kinds_of(', '$titles_of('),
+			array('/\bpg_form_mail_option_texts\(/', '/\bget_standard_fields_for_view\(/', '/\bpg_schema_has\(/', '/\bdb_q\(/', '/\bmysqli_fetch_assoc\(/', '/\bpg_submitted_form_reference_kinds\(/', '/\bpg_form_reference_titles\(/'),
+			array('$texts_of(', '$standard_list(', '$schema_has(', '$db_q(', '$fetch(', '$kinds_of(', '$titles_of('),
 			$m[1]
 		);
-		$run = eval('return function ($current_page_id, $submitted_form_id, $content, $prepare_for_html, $standard_list, $schema_has, $db_q, $fetch, $kinds_of, $titles_of) {' . $body . "\n};");
+		$run = eval('return function ($current_page_id, $submitted_form_id, $content, $prepare_for_html, $standard_list, $schema_has, $db_q, $fetch, $kinds_of, $titles_of, $texts_of) {' . $body . "\n};");
 	}
 
 	$standard = array();
@@ -77,6 +78,8 @@ function _test_fmof_fill($record, $content, $html = false)
 		return pg_form_reference_titles($kind, $values, null, function ($kind, $code) use ($record) {
 			return $record['titles'][$code] ?? null;
 		});
+	}, function ($page_id) use ($record) {
+		return isset($record['texts']) ? $record['texts']($page_id) : array();
 	});
 }
 

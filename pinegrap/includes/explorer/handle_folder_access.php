@@ -248,6 +248,18 @@ function pg_explorer_handle_folder_access_set($type, $request, $user)
         respond(array('status' => 'error', 'message' => lang('Access denied')));
     }
 
+    // Everything the request asks is checked before the first write, so a
+    // refused request changes nothing. The users' rights are for managers and
+    // above, the access type for whoever may edit the folder.
+    if (isset($request['user_rights']) && is_array($request['user_rights']) && ($user['role'] > 2)) {
+        respond(array('status' => 'error', 'message' => lang('Access denied')));
+    }
+
+    if (isset($request['access_control_type'])
+        && !in_array($request['access_control_type'], array('', 'public', 'guest', 'registration', 'membership', 'private'), true)) {
+        respond(array('status' => 'error', 'message' => lang('Invalid request.')));
+    }
+
     // What a deleted note or conversation left behind keeps its access until
     // somebody who may open its files changes it.
     if (pg_folders_right_refused_ids(array($folder_id), $user)) {
@@ -277,10 +289,6 @@ function pg_explorer_handle_folder_access_set($type, $request, $user)
 
         $access_control_type = $request['access_control_type'];
 
-        if (in_array($access_control_type, array('', 'public', 'guest', 'registration', 'membership', 'private'), true) == false) {
-            respond(array('status' => 'error', 'message' => lang('Invalid request.')));
-        }
-
         pg_cloudflare_note_files(array(), array($folder_id));
 
         db(
@@ -293,13 +301,9 @@ function pg_explorer_handle_folder_access_set($type, $request, $user)
         log_activity(lang(array('string' => 'folder ({var:1}) was modified', 'vars' => array($folder['folder_name']))), $_SESSION['sessionusername']);
     }
 
-    // Per-user rights: managers and above only, and only for basic
-    // users — the same boundary the user edit screen draws.
+    // Per-user rights: only for basic users, the same boundary the user edit
+    // screen draws.
     if (isset($request['user_rights']) && is_array($request['user_rights'])) {
-
-        if ($user['role'] > 2) {
-            respond(array('status' => 'error', 'message' => lang('Access denied')));
-        }
 
         // Only basic users are governed by folder rights, checked in one query.
         $basic_ids = (count($entries) > 0)

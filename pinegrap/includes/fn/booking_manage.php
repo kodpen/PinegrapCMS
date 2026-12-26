@@ -294,7 +294,7 @@ function pg_booking_manage_days($row, $engine, $month, $now)
     $from = $first->getTimestamp() - 86400;
     $until = $first->modify('+1 month')->getTimestamp() + 86400;
     $busy = array((int) $engine[1]['id'] => pg_booking_manage_busy($row, $engine[1], $from, $until, $now));
-    $days = pg_booking_month_days($engine[0], array($engine[1]), $month, $busy, $now, $policy);
+    $days = pg_booking_month_days(pg_booking_service_at($engine[0], $from, $until, $now, (int) $row['id']), array($engine[1]), $month, $busy, $now, $policy);
 
     // The booking's own day stays only with a time other than its own.
     $own = (new DateTime('@' . (int) $row['start_at']))->setTimezone(new DateTimeZone($policy['zone']))->format('Y-m-d');
@@ -325,7 +325,7 @@ function pg_booking_manage_times($row, $engine, $day, $now)
     $midnight = new DateTime($day . ' 00:00:00', new DateTimeZone($policy['zone']));
     $from = $midnight->getTimestamp() - 86400;
     $until = $midnight->modify('+1 day')->getTimestamp() + 86400;
-    $starts = pg_booking_slots($engine[0], $engine[1], $day, pg_booking_manage_busy($row, $engine[1], $from, $until, $now), $now, $policy);
+    $starts = pg_booking_slots(pg_booking_service_at($engine[0], $from, $until, $now, (int) $row['id']), $engine[1], $day, pg_booking_manage_busy($row, $engine[1], $from, $until, $now), $now, $policy);
 
     return pg_booking_manage_other_starts($starts, (int) $row['start_at']);
 }
@@ -386,7 +386,9 @@ function pg_booking_manage_cancel($row, $now)
  * Moves a booking to a new start under the staff member's lock: another
  * live booking overlapping the new time with the service's buffers refuses
  * it, then one UPDATE moves start, end and slot from the times read. The
- * booking's link stays as it is. 1062 on the unique key is "just taken".
+ * booking's link stays as it is. 1062 on the unique key is "just taken", and
+ * so is a time at which a need of the service has no room or device free; the
+ * booking keeps the one it has where that is free then.
  *
  * @param array $row
  * @param array $service booking_services row
@@ -413,16 +415,19 @@ function pg_booking_manage_move($row, $service, $start, $now)
         return 'taken';
     }
 
-    $result = db_q(
-        "UPDATE bookings SET start_at = ?, end_at = ?, slot_at = ?, updated_at = ?
-        WHERE id = ? AND status = ? AND start_at = ?",
-        array($start, $end, $start, (int) $now, $id, (string) $row['status'], (int) $row['start_at']));
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/booking_resources.php');
 
-    $answer = pg_booking_insert_answer($result, mysqli_errno(db::$con));
+    $answer = pg_booking_row_write($id, function ($and) use ($row, $id, $start, $end, $now) {
+        $result = db_q(
+            "UPDATE bookings SET start_at = ?, end_at = ?, slot_at = ?, updated_at = ?
+            WHERE id = ? AND status = ? AND start_at = ?" . $and,
+            array($start, $end, $start, (int) $now, $id, (string) $row['status'], (int) $row['start_at']));
+        $answer = pg_booking_insert_answer($result, mysqli_errno(db::$con));
 
-    if (($answer === 'ok') && (mysqli_affected_rows(db::$con) !== 1)) {
-        $answer = 'changed';
-    }
+        return (($answer === 'ok') && (mysqli_affected_rows(db::$con) !== 1)) ? 'changed' : $answer;
+    }, function ($write) use ($row, $service, $start, $id, $now) {
+        return pg_booking_resource_write(pg_booking_resource_claim($row['service_id'], $service, $start, $id, $now), $write);
+    });
 
     db_value("SELECT RELEASE_LOCK('" . e($lock) . "')");
 

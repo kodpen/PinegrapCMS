@@ -55,8 +55,10 @@ function h($value) { return htmlspecialchars((string) $value, ENT_QUOTES, 'UTF-8
 function lang($text) { return $text; }
 function output_error($message) { exit($message); }
 
+require_once(PG_FUNCTIONS_DIR . '/includes/authentication.php');
+
 foreach (array(
-	'includes/fn/auth.php' => array('validate_contact_group_access', 'validate_calendar_access'),
+	'includes/fn/auth.php' => array('pg_contact_group_rights_kept', 'pg_contact_group_rights_drop', 'pg_contact_group_rights_of', 'validate_contact_group_access', 'validate_calendar_access'),
 	'includes/forms/contact_form.php' => array('pg_contact_form_groups'),
 	'includes/fn/forms.php' => array('pg_contact_group_choices', 'select_contact_group'),
 	'includes/forms/page_form.php' => array('pg_page_form_calendar_check_boxes', 'pg_page_form_redraw_box'),
@@ -64,7 +66,7 @@ foreach (array(
 	$pg_page_reads_source = str_replace("\r", '', (string) file_get_contents(PG_FUNCTIONS_DIR . '/' . $pg_page_reads_file));
 
 	foreach ($pg_page_reads_names as $pg_page_reads_name) {
-		if (!preg_match('/^function ' . $pg_page_reads_name . '\(.*?^}/ms', $pg_page_reads_source, $pg_page_reads_found)) {
+		if (!preg_match('/^function &?' . $pg_page_reads_name . '\(.*?^}/ms', $pg_page_reads_source, $pg_page_reads_found)) {
 			exit('No function ' . $pg_page_reads_name);
 		}
 

@@ -329,6 +329,48 @@ function erp_document_seller_kept($issued)
 }
 
 /**
+ * The company as a document names it. Every constant is guarded: a document
+ * must still render on an installation that has not filled in its
+ * organization settings.
+ *
+ * @param array|null $kept  what it was when the document was issued
+ *                          (erp_document_seller_kept()), null for today's
+ * @return array  The template's seller
+ */
+function erp_document_seller($kept = null)
+{
+    $constant = function ($name) {
+        return defined($name) ? trim((string) constant($name)) : '';
+    };
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/organization_address.php');
+    $logo = erp_document_logo();
+
+    $seller = (array) $kept + array(
+        'title' => $constant('ORGANIZATION_NAME'),
+        'address_1' => $constant('ORGANIZATION_ADDRESS_1'),
+        'address_2' => $constant('ORGANIZATION_ADDRESS_2'),
+        'city' => $constant('ORGANIZATION_CITY'),
+        'state' => $constant('ORGANIZATION_STATE'),
+        'zip_code' => $constant('ORGANIZATION_ZIP_CODE'),
+        'country' => $constant('ORGANIZATION_COUNTRY'),
+        'vkn' => $constant('ERP_SELLER_VKN'),
+        'tax_office' => $constant('ERP_SELLER_TAX_OFFICE'),
+        'web_address' => $constant('ERP_WEB_ADDRESS'),
+        'email' => $constant('ECOMMERCE_EMAIL_ADDRESS'),
+        'phone' => pg_organization_phone(),
+        'logo_url' => $logo['url'],
+        'logo_data_uri' => $logo['data_uri'],
+    );
+
+    $seller['phone'] = pg_organization_phone_unbroken($seller['phone']);
+    $seller['locality'] = erp_seller_locality($seller);
+    $seller['address_lines'] = erp_template_text_rows(erp_seller_lines($seller));
+
+    return $seller;
+}
+
+/**
  * The seller an issued sales invoice was drawn with, when the company's
  * details changed since. The moment is the movement the issue posted on the
  * account, or the end of the invoice's own day where that is later: an
@@ -537,9 +579,7 @@ function erp_invoice_reads_live_account($invoice)
  * Everything the printed invoice says, as one nested array for the template.
  *
  * The figures are formatted here with the same helpers the invoice screen
- * uses, so the document and the screen cannot disagree on a rounding. Every
- * seller constant is guarded: the document must still render on an
- * installation that has not filled in its organization settings. The
+ * uses, so the document and the screen cannot disagree on a rounding. The
  * captions travel with the data under `label`, and `language` is the site
  * language code for the html lang attribute.
  *
@@ -577,42 +617,10 @@ function erp_invoice_document_data($invoice_id, $source = null)
         return false;
     }
 
-    $constant = function ($name) {
-        return defined($name) ? trim((string) constant($name)) : '';
-    };
-
-    require_once(PG_FUNCTIONS_DIR . '/includes/fn/organization_address.php');
-    $logo = erp_document_logo();
-
-    $seller = array(
-        'title' => $constant('ORGANIZATION_NAME'),
-        'address_1' => $constant('ORGANIZATION_ADDRESS_1'),
-        'address_2' => $constant('ORGANIZATION_ADDRESS_2'),
-        'city' => $constant('ORGANIZATION_CITY'),
-        'state' => $constant('ORGANIZATION_STATE'),
-        'zip_code' => $constant('ORGANIZATION_ZIP_CODE'),
-        'country' => $constant('ORGANIZATION_COUNTRY'),
-        'vkn' => $constant('ERP_SELLER_VKN'),
-        'tax_office' => $constant('ERP_SELLER_TAX_OFFICE'),
-        'web_address' => $constant('ERP_WEB_ADDRESS'),
-        'email' => $constant('ECOMMERCE_EMAIL_ADDRESS'),
-        'phone' => pg_organization_phone(),
-        'logo_url' => $logo['url'],
-        'logo_data_uri' => $logo['data_uri'],
-    );
-
     // An invoice drawn again after the company changed its details (a
     // cancelled one, one whose kept copy is gone) names the seller it was
     // issued by.
-    $seller_kept = is_array($source) ? null : erp_invoice_seller_kept($invoice);
-
-    if ($seller_kept !== null) {
-        $seller = $seller_kept + $seller;
-    }
-
-    $seller['phone'] = pg_organization_phone_unbroken($seller['phone']);
-    $seller['locality'] = erp_seller_locality($seller);
-    $seller['address_lines'] = erp_template_text_rows(erp_seller_lines($seller));
+    $seller = erp_document_seller(is_array($source) ? null : erp_invoice_seller_kept($invoice));
 
     // The counterparty is the copy taken when the document was issued. An
     // invoice written before the copy existed reads the live card instead,

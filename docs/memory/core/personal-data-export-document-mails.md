@@ -5,7 +5,7 @@ module: privacy_export
 ---
 
 ## Which e-mails does the section hold?
-- The rows of `erp_document_mails` the erasure counts under the same name: every e-mail of an invoice or quote of the person's own account (`is_person = 1`), and any other document's sent to one of their addresses.
+- The rows of `erp_document_mails` the erasure counts under the same name: every e-mail of an invoice, a quote or a receipt's paper of the person's own account (`is_person = 1`), and any other document's sent to one of their addresses.
 - `pg_privacy_export_collect()` takes them from `pg_privacy_erase_scope()` and `_pg_privacy_erase_document_mail_rows()`; it has no rule of its own. A row the erasure would not change (erased already) is not listed.
 - Before #17733 no section named them, while the erasure's dry run counted them.
 
