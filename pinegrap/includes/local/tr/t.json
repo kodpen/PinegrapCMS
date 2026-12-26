@@ -16699,6 +16699,7 @@
     "the bundled data/cacert.pem": "paketle gelen data/cacert.pem",
     "the business's name, phone number and e-mail address for bookings": "işletmenin adı, randevular için telefon numarası ve e-posta adresi",
     "the campaign profile \"{var:1}\" was made for the e-mails about bookings": "randevu e-postaları için \"{var:1}\" kampanya profili oluşturuldu",
+    "the card": "kart",
     "the card number is not known to 3D Secure": "kart numarası 3D Secure sisteminde bilinmiyor",
     "the card's bank is not registered for 3D Secure": "kartın bankası 3D Secure sistemine kayıtlı değil",
     "the cardholder chose to register for 3D Secure later": "kart sahibi 3D Secure sistemine daha sonra kayıt olmayı seçti",
