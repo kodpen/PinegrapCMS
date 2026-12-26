@@ -408,6 +408,7 @@
         showAll: {},
         setBusy: {},
         pollTimer: null,
+        lookTimer: null,
         polling: false,
         // Request id => when its last status call came back.
         polled: {},
@@ -1561,6 +1562,8 @@
         state.pollTimer = setTimeout(function () {
             state.polling = true;
 
+            watchLines(req);
+
             post('ai_status', { request_id: req.id }).then(function (resp) {
                 state.polling = false;
                 state.polled[req.id] = Date.now();
@@ -1595,6 +1598,34 @@
                 state.pollTimer = setTimeout(function () { poll(); }, 15000);
             });
         }, next.delay);
+    }
+
+    // The call that carries the request on answers after several steps. While
+    // it is out and a line waits to be taken in, a look that carries nothing
+    // reads the marks and the steps done so far.
+    function watchLines(req) {
+        clearTimeout(state.lookTimer);
+
+        state.lookTimer = setTimeout(function () {
+            if (!state.polling) {
+                return;
+            }
+
+            if (!(state.lines || []).some(function (l) { return l.added === 'waiting'; })) {
+                watchLines(req);
+                return;
+            }
+
+            post('ai_status', { request_id: req.id, look: 1 }).then(function (resp) {
+                // The carrying call says how the request ended.
+                if (state.polling && resp.request.waiting) {
+                    replace(resp.request);
+                    listMarks(state.lines, resp.added);
+                    draw();
+                    watchLines(req);
+                }
+            }).catch(function () {});
+        }, 3000);
     }
 
     function replace(req) {
@@ -1844,6 +1875,8 @@
             draw();
             return post('ai_status', { request_id: req.id }).then(function (resp) {
                 replace(resp.request);
+                // A line that waited for its next step waits no more.
+                listMarks(state.lines, resp.added);
                 draw();
             });
         }).catch(function (err) {

@@ -4236,12 +4236,15 @@ function pg_design_ai_request_present($row, $viewer_id = 0, $line = null)
 /**
  * Carries a request on and says where it stands: Pinegrap AI's next model
  * call is made from here, Claude's routine is started if it is not running.
+ * A look says it and carries nothing on: a carrying call answers after up to
+ * WS_AI_BUDGET seconds, and a line written meanwhile is taken in before that.
  *
  * @param array $user
  * @param int   $id
+ * @param bool  $look
  * @return array ok, error, request
  */
-function pg_design_ai_status($user, $id)
+function pg_design_ai_status($user, $id, $look = false)
 {
     $row = pg_design_ai_request($id);
 
@@ -4249,7 +4252,7 @@ function pg_design_ai_status($user, $id)
         return array('ok' => false, 'error' => lang('The request was not found.'), 'request' => null);
     }
 
-    if (in_array($row['status'], array('queued', 'sent', 'running'), true) && pg_design_ai_workspace()) {
+    if (!$look && in_array($row['status'], array('queued', 'sent', 'running'), true) && pg_design_ai_workspace()) {
         if (pg_design_ai_in_steps($row['agent'])) {
             // The model may take a while: the person's other screens are not
             // held up by this one.
@@ -5975,7 +5978,7 @@ function pg_design_ai_panel($sub, $request, $user)
             return $taken['ok'] ? array('status' => 'success') : $error($taken['error']);
 
         case 'ai_status':
-            $state = pg_design_ai_status($user, (int) ($request['request_id'] ?? 0));
+            $state = pg_design_ai_status($user, (int) ($request['request_id'] ?? 0), !empty($request['look']));
 
             if (!$state['ok']) {
                 return $error($state['error']);

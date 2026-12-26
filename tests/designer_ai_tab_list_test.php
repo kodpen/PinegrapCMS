@@ -196,3 +196,30 @@ function test_designer_ai_tab_list_stop_stands_beside_send()
 	pg_assert_contains("if (req && !takesLines(req)) {", $tab, 'Send stays Send for the others');
 	pg_assert_contains('if (resp.added) {', $tab, 'a line taken in draws no second request');
 }
+
+// The Studio's look at a running request says how it stands and carries
+// nothing on; a call without it carries it on.
+function test_designer_ai_tab_list_look_carries_nothing()
+{
+	$source = pg_test_function_source('pg_design_ai_status', 'includes/designer_ai.php');
+	$run = function ($look) use ($source) {
+		$names = array('pg_design_ai_request' => 'return array("id" => $a, "status" => "running", "agent" => "ai");',
+			'pg_design_ai_is_design_request' => 'return true;', 'pg_design_ai_workspace' => 'return true;', 'pg_design_ai_in_steps' => 'return true;',
+			'pg_design_ai_request_present' => 'return $a;', 'ws_ai_kick' => '$GLOBALS["tab_look_kicks"]++;', 'pg_design_ai_site_fault' => '', 'ws_claude_dispatch' => '');
+		$space = 'tab_look_' . (int) $look;
+		$code = 'namespace ' . $space . '; use Throwable; const WS_AI_BUDGET = 20; ';
+
+		foreach ($names as $name => $body) {
+			$code .= 'function ' . $name . '($a = null, $b = null) { ' . $body . ' } ';
+		}
+
+		$GLOBALS['tab_look_kicks'] = 0;
+		eval($code . $source);
+		$state = call_user_func($space . '\pg_design_ai_status', array('id' => 3), 7, $look);
+
+		return array($GLOBALS['tab_look_kicks'], $state['request']['status']);
+	};
+
+	pg_assert_same(array(0, 'running'), $run(true));
+	pg_assert_same(array(1, 'running'), $run(false));
+}

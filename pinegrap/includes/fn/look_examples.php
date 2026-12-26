@@ -801,7 +801,7 @@ function pg_look_examples_talk_pattern($p)
             . $host('rest', lang('At rest: the job\'s cards and Send'))
             . $host('running', lang('While a request runs: a piece drawn in the background and Stop'))
             . '</div>'
-            . '<p class="pg-text-meta">' . h(lang('From the panel\'s Assistant column, also the Studio\'s and the Artifact Canvas\'s Assistant tab and the Workspace\'s talk. Under an answer: its steps folded, the leave card above the first proposal, the pictures, then the design, the video and the document, the proposals with "Apply all" while two or more wait; under a later answer the leave\'s quiet line. Every card that asks for a yes has one frame: the title, what a yes does, the facts, the yes first and the no last; decided, it is one line whose arrow opens it to read. The writing box: "+", the assistant\'s name that picks the other, the context ring and Send, which is Stop while a request runs.')) . '</p>'
+            . '<p class="pg-text-meta">' . h(lang('From the panel\'s Assistant column, also the Studio\'s and the Artifact Canvas\'s Assistant tab and the Workspace\'s talk. Under an answer: its steps folded, the leave card above the first proposal, the pictures, then the design, the video and the document, the proposals with "Apply all" while two or more wait; under a later answer the leave\'s quiet line. Every card that asks for a yes has one frame: the title, what a yes does, the facts, the yes first and the no last; decided, it is one line whose arrow opens it to read. The writing box: "+", the assistant\'s name that picks the other, the context ring and Send. While a request runs Stop stands beside Send, and a line written meanwhile carries its mark: waiting for the next step, then taken into the work.')) . '</p>'
             . '<p class="pg-text-meta">' . h(lang('Drawn live by the talk\'s own script with sample answers: a button answers "A sample: nothing is sent." and reaches no talk.'))
             . ' <code>pgAssistantTalk.mount()</code> <code>pgAssistantCards.under()</code> <code>pgAssistantAsk.card()</code> <code>pgAssistantCards.steps()</code> <code>pgAssistantCards.picker()</code> <code>pgAssistantContext.attach()</code> <code>pgAssistantPermission.card()</code></p>',
     );
@@ -943,13 +943,20 @@ function pg_look_examples_talk_samples($now)
         'context' => $context(17000),
     );
 
+    // Two lines written while the request runs: one the work took in, one
+    // that waits for its next step.
+    $taken = $line(2, true, lang('Use the blue background.'), 40);
+    $taken['added'] = 'taken';
+    $waits = $line(3, true, lang('End it with the logo.'), 5);
+    $waits['added'] = 'waiting';
+
     // A video the server draws and a picture waiting for an open panel tab.
     $pieces = array(
         array('id' => 'a1', 'channel' => 1, 'state' => 'waiting', 'kind' => 'video', 'way' => 'server', 'done' => 124, 'count' => 300, 'made' => $now),
         array('id' => 'b2', 'channel' => 1, 'state' => 'waiting', 'kind' => 'picture', 'way' => 'tab', 'made' => $now),
     );
     $running = $talk + array(
-        'lines'   => array($line(1, true, lang('Make a ten second video of the winter banner.'), 60)),
+        'lines'   => array($line(1, true, lang('Make a ten second video of the winter banner.'), 60), $taken, $waits),
         'running' => true,
         'work'    => array_merge(ws_talk_work_rows(array(array('tool' => 'read_canvas', 'ok' => true), array('tool' => 'make_video', 'ok' => true))), ws_talk_piece_rows($pieces, 1, $now)),
         'context' => $context(78000),
