@@ -1826,6 +1826,28 @@ function pg_date_input_iso($text)
 
     return sprintf('%04d-%02d-%02d', $year, $month, $day);
 }
+
+/**
+ * Whether the cell of a date column is a date of zeros only, which other
+ * systems write where they have no date: 0, 00000000, 0000-00-00,
+ * 00/00/0000, 00.00.0000, with or without a midnight after it, and 00:00:00,
+ * which is how the sheet reader gives a workbook's date cell that holds 0.
+ * An importer reads it as an empty cell. Only for a cell known to be a date:
+ * in any other column 0 is a number. An empty text is false. Pure.
+ *
+ * @param mixed $text
+ * @return bool
+ */
+function pg_date_input_zero($text)
+{
+    return is_scalar($text) && (preg_match(
+        '/^(?:0+'
+        . '|0{1,4}\s*([-\/.,])\s*0{1,2}\s*\1\s*0{1,4}(?:(?:\s+|T)0{1,2}:00(?::00(?:\.0+)?)?(?:Z|[-+]00:?00)?)?'
+        . '|0{1,2}:00(?::00)?)$/D',
+        trim((string) $text)
+    ) === 1);
+}
+
 function validate_date_and_time($date_and_time)
 {
     // An ISO date and time ('2026-10-26T17:00'), as an <input
