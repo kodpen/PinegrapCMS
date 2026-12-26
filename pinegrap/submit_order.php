@@ -1753,6 +1753,8 @@ function submit_order($type) {
 
     // If hooks are enabled and there is pre-save hook code, then run it.
     if ((defined('PHP_REGIONS') and PHP_REGIONS) && ($pre_save_hook_code != '')) {
+        // The site's own code may change anything a page shows.
+        pg_page_cache_mark_dirty();
         eval(prepare_for_eval($pre_save_hook_code));
     }
 
@@ -5384,6 +5386,7 @@ function submit_order($type) {
 
     // If hooks are enabled and there is post-save hook code, then run it.
     if ((defined('PHP_REGIONS') and PHP_REGIONS) && ($post_save_hook_code != '')) {
+        pg_page_cache_mark_dirty();
         eval(prepare_for_eval($post_save_hook_code));
     }
     

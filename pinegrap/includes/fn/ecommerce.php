@@ -3947,9 +3947,10 @@ function pg_product_stock_changed($product_id, $before, $after, $source, $locati
         }
     }
 
-    // A location ran out, or has units again, while others kept the total up:
-    // the stored pages say the other.
-    if (pg_stock_web_place_flips($before, $after, $location) && (pg_stock_web_asked('public') !== null) && function_exists('pg_page_cache_mark_dirty')) {
+    // The product ran out or came back, or a location did while others kept
+    // the total up: the stored pages say the other.
+    if (((($before !== null) && (((int) $before <= 0) !== ((int) $after <= 0)))
+        || (pg_stock_web_place_flips($before, $after, $location) && (pg_stock_web_asked('public') !== null))) && function_exists('pg_page_cache_mark_dirty')) {
         pg_page_cache_mark_dirty();
     }
 
@@ -8015,15 +8016,7 @@ function pg_offer_usage_counts($offer_id)
     if (isset($answers[$key])) {
         return $answers[$key];
     }
-    $used = "(orders.status IN ('complete', 'exported'))
-
-        AND (
-            (orders.discount_offer_id = '" . e($offer_id) . "')
-
-            OR (orders.id IN (SELECT order_id FROM order_items WHERE offer_id = '" . e($offer_id) . "'" . pg_order_item_active_sql() . "))
-
-            OR (orders.id IN (SELECT order_id FROM ship_tos WHERE offer_id = '" . e($offer_id) . "'))
-        )";
+    $used = pg_offer_used_orders_sql($offer_id);
 
     $counts = array('total' => 0, 'customer' => 0);
     $counts['total'] = (int) db_value("SELECT COUNT(DISTINCT orders.id) FROM orders WHERE " . $used);
@@ -8033,6 +8026,22 @@ function pg_offer_usage_counts($offer_id)
     }
     $answers[$key] = $counts;
     return $counts;
+}
+
+// The finished orders an offer has discounted, as SQL over orders
+// (pg_offer_usage_counts()).
+function pg_offer_used_orders_sql($offer_id)
+{
+    $offer_id = e((int) $offer_id);
+    return "(orders.status IN ('complete', 'exported'))
+
+        AND (
+            (orders.discount_offer_id = '" . $offer_id . "')
+
+            OR (orders.id IN (SELECT order_id FROM order_items WHERE offer_id = '" . $offer_id . "'" . pg_order_item_active_sql() . "))
+
+            OR (orders.id IN (SELECT order_id FROM ship_tos WHERE offer_id = '" . $offer_id . "'))
+        )";
 }
 
 /**
@@ -15433,6 +15442,12 @@ function process_order_cancellation_locked($order_id, $reason = '', $is_admin = 
 
         return array('status' => 'already', 'message' => lang('Order was already cancelled.'), 'refund_status' => '', 'order_id' => $order_id);
     }
+
+    // A cancelled order gives back what it held on public pages: pieces, a
+    // date's or a pre-order's place, an offer's use, and its reviews no
+    // longer count. The customer's own cancellation empties the page cache
+    // here alone, as the job's does.
+    pg_page_cache_mark_dirty();
 
     // ── Cancel the pending review request ───────────────────────────────
     // Staff may cancel an order after it shipped, while its review request

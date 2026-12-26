@@ -28,7 +28,7 @@ function order_report_offer_test_order($id, $total)
 function test_order_report_offer_marks_are_the_use_counts_marks()
 {
 	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/ecommerce.php');
-	$start = strpos($source, "function pg_offer_usage_counts(");
+	$start = strpos($source, "function pg_offer_used_orders_sql(");
 	$counts = substr($source, $start, strpos($source, "\n}", $start) - $start);
 	$sql = pg_order_report_offer_marks_sql('SELECT 7', ' AND (order_items.saved_for_later = 0)');
 
@@ -36,7 +36,7 @@ function test_order_report_offer_marks_are_the_use_counts_marks()
 	pg_assert_true(strpos($counts, 'FROM order_items WHERE offer_id = ') !== false, 'the line is counted');
 	pg_assert_true(strpos($counts, 'FROM ship_tos WHERE offer_id = ') !== false, 'the shipping discount is counted');
 	pg_assert_true(strpos($counts, 'pg_order_item_active_sql()') !== false, 'a line saved for later is not');
-	pg_assert_same(3, preg_match_all('/offer_id = \'" \. e\(\$offer_id\)/', $counts), 'no fourth mark');
+	pg_assert_same(3, preg_match_all('/offer_id = \'" \. \$offer_id \./', $counts), 'no fourth mark');
 
 	pg_assert_true(strpos($sql, 'orders.discount_offer_id AS offer_id') !== false, 'the order discount');
 	pg_assert_true(strpos($sql, 'order_items.offer_id') !== false, 'the line');
