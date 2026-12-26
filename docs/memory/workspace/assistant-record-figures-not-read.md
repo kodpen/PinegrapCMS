@@ -11,7 +11,12 @@ description: read_record names an order's subtotal, discount, shipping, tax and 
 ## What does an answer say about what it leaves out?
 - `note`, on every record `read_record` answers with no note of its own: it is not all the record keeps, the rest is read with the tool and kind named (`read_site` orders, `read_module` invoices ...), and what was not read is told as not read, never as not kept.
 - `ws_ai_record_note()` in `includes/workspace/ai_record_note.php` writes it. The tool is named only where the request has it: an assistant job and the daily digest have neither tool and get the sentence without one.
+- The store's own readers get it for `gift_card`, `commission` and `cart_quote`; `return` and `subscription` answer the API's whole record with their own `note`. A gift card's note names no tool: an assistant's key is made without `gift_cards:read`.
 - It stands in the tool's result: the fixed system text has a ceiling.
+
+## Does the tool named hold the missing amounts? (tried 2026-12-26, sandbox)
+- Yes: invoice, quote and purchase order `totals` (subtotal, discount, tax, withholding, for an invoice also paid and open), a receipt's `unallocated` and `settlements`, an account's `balance`, an expense's net, tax and total. An expense and a purchase order are no kinds of `read_record`: only `read_module` reads them.
+- The route Claude reads a record by (`workspace.claude.record`) and the text a list turn of an assistant job starts from hold the fields alone, with neither the amounts nor the note.
 
 ## How does a new kind get its tool named?
 - By a line in `ws_ai_record_read_elsewhere()`: the record's tag => the tool and its kind. The test fails on a kind the tool's catalogue does not have.

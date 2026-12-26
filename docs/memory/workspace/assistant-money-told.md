@@ -18,6 +18,8 @@ description: How an amount reaches Pinegrap AI and the model assistants: text as
 - `tests/workspace_ai_money_test.php` walks every route the three tools run, on a row made from the route's declared answer, and fails on a bare number under a name of money and on a name `api_money()` writes that the list lacks.
 - The amounts are written before the answer is measured, so the lists still fit the room (`assistant-tool-answer-size.md`): about a tenth longer.
 
+- What `read_record` tells of an order, and how an answer names what it leaves out: `assistant-record-figures-not-read.md`.
+
 ## What stays in hundredths?
 - The Site API and its MCP twin, also `GET` of one record for Claude: their contract (`api/api-money-sentence.md`). A Data table's money cell keeps its own form, `{minor_units, amount, currency}`, by the column's decimals.
 

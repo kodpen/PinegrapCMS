@@ -1783,7 +1783,10 @@ function ws_assist_tool_run($row, &$state, $name, $args)
                 ws_assist_log((int) $job['id'], 'record_read', array('record_type' => $type, 'record_id' => $id, 'title' => (string) $present['name']), $item);
             }
 
-            return $present;
+            // A job has neither read_site nor read_module.
+            require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_record_note.php');
+
+            return ws_ai_record_noted($present, $type, $id, array());
 
         case 'propose_change':
             if ($chain) {
