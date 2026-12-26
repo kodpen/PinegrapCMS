@@ -76,8 +76,8 @@ function test_assistant_studio_records_brought()
 {
 	$talk = assistant_studio_records_tools(array('answer', 'search_records', 'ask_page_design', 'read_page', 'draw_picture', 'draw_canvas', 'make_video', 'propose_flow', 'look_at_screen'));
 
-	pg_assert_same(array('search_records', 'propose_flow'), assistant_studio_records_names(ws_ai_studio_brought($talk)));
-	pg_assert_same(array('page_id' => 0, 'node_id' => '', 'id' => 5, 'channel_id' => 6), ws_ai_studio_as_talk(array('id' => 5, 'channel_id' => 6, 'page_id' => 4, 'node_id' => 'sd_2')));
+	pg_assert_same(array('search_records', 'draw_canvas', 'make_video', 'propose_flow'), assistant_studio_records_names(ws_ai_studio_brought($talk)));
+	pg_assert_same(array('page_id' => 0, 'node_id' => '', 'from_studio' => 1, 'id' => 5, 'channel_id' => 6), ws_ai_studio_as_talk(array('id' => 5, 'channel_id' => 6, 'page_id' => 4, 'node_id' => 'sd_2')));
 }
 
 // ws_ai_studio_answer() copied as asr_, with the site answered from $GLOBALS.

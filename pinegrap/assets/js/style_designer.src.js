@@ -74049,6 +74049,8 @@ const StyleDesigner = (function () {
 
         document.addEventListener('keydown', function (e) {
             if (e.key !== 'Escape' || e.defaultPrevented) return;
+            // An open window in front takes the key; the column stays.
+            if (document.querySelector('dialog[open]')) return;
             var b = _sdDockBody();
             if (b && (b.classList.contains('sd-open-left') || b.classList.contains('sd-open-right'))) { _sdDockCloseAll(); return; }
             var p = document.getElementById('sd-bottom-panel');
@@ -115029,6 +115031,8 @@ const StyleDesigner = (function () {
 
     function _sdAiBridge() {
         return {
+            // Which letter a key stands for, as every shortcut here asks.
+            keyLetter: _sdKeyLetter,
             tree: function () { return tree; },
             treeJSON: function () { return JSON.stringify(tree); },
             selected: function () { return (selectedNode && selectedNode.type !== 'root' && findNodeById(selectedNode._id, tree)) ? selectedNode : null; },

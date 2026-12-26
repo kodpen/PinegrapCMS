@@ -454,7 +454,8 @@ function ws_canvas_ai_tool_run($row, &$state, $name, $args, $asker, $app = null,
             return array('error' => 'The canvas stands in the task\'s channel (message ' . (int) $message['id'] . '), but it was not attached to the task: ' . $sent['error'] . ' Say so in your answer and do not draw it again.');
         }
 
-        return array('ok' => true, 'message_id' => (int) $message['id'], 'version' => 1,
+        // file is what make_video takes.
+        return array('ok' => true, 'message_id' => (int) $message['id'], 'file' => (int) $message['file_id'], 'version' => 1,
             'note' => ($task ? 'The canvas is attached to this task and shown under your answer: say so.' : 'The canvas is posted under the request; the server or members\' browsers draw its picture.') . (($loops['told'] !== '') ? ' ' . $loops['told'] : '') . ' Do not draw it again.') + ($made['words'] ?? array());
     }
 

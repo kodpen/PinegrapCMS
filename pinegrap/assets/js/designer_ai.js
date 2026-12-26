@@ -448,6 +448,13 @@
         return B;
     }
 
+    // The letter pressed with Ctrl or Cmd alone, '' for any other key; read
+    // as the editor's own shortcuts are, so on a keyboard without Latin
+    // letters by the key's place.
+    function ctrlLetter(e) {
+        return ((e.ctrlKey || e.metaKey) && !e.shiftKey && !e.altKey) ? bridge().keyLetter(e) : '';
+    }
+
     function storeGet(key) {
         try { return window.localStorage.getItem(key) || ''; } catch (e) { return ''; }
     }
@@ -632,7 +639,7 @@
         });
         panel.addEventListener('keydown', function (e) {
             // Ctrl+U: Upload a file, anywhere in the tab.
-            if ((e.ctrlKey || e.metaKey) && !e.shiftKey && !e.altKey && String(e.key || '').toLowerCase() === 'u' && el.file && uploadOffered()) {
+            if (ctrlLetter(e) === 'u' && el.file && uploadOffered()) {
                 e.preventDefault();
                 e.stopPropagation();
                 attach('upload');
@@ -664,7 +671,7 @@
             if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) {
                 e.preventDefault();
                 send();
-            } else if ((e.ctrlKey || e.metaKey) && !e.shiftKey && !e.altKey && String(e.key || '').toLowerCase() === 'j') {
+            } else if (ctrlLetter(e) === 'j') {
                 // Ctrl+J goes back to Options from the box as well; the
                 // editor's own key handler leaves a text field alone.
                 e.preventDefault();
@@ -1508,6 +1515,7 @@
                 // proposals for the page on the canvas are tried at once.
                 if (req.waiting && !resp.request.waiting) {
                     checkAll(resp.request);
+                    readMade();
                 }
 
                 poll();
@@ -2067,11 +2075,15 @@
 
     // "Draw again" writes the request into the box; nothing runs before Send.
     function pictureAgain() {
+        askAgain(t('picture_again'));
+    }
+
+    function askAgain(text) {
         if (!el.input) {
             return;
         }
 
-        el.input.value = t('picture_again');
+        el.input.value = text;
         el.input.dispatchEvent(new Event('input'));
         el.input.focus();
     }
@@ -2761,6 +2773,7 @@
         el.list.innerHTML = html;
         placePermissions();
         placeRecords();
+        watchPieces();
         el.list.scrollTop = listScrollAfter(before, el.list.scrollHeight, state.toEnd);
         state.toEnd = false;
     }
@@ -2865,22 +2878,47 @@
         }).replace(/\n/g, '<br>');
     }
 
+    // The talk's cards as drawn, by request: what they show and their node.
+    var recordNodes = {};
+
     // The talk's own cards (pg_assistant_cards.js) are nodes with their
-    // buttons: a place is left for them in the list's markup.
+    // buttons: a place is left for them in the list's markup. The list is
+    // drawn anew at every step of a running request, so cards that did not
+    // change keep their node, with an open menu and a file being drawn.
     function placeRecords() {
+        var kept = {};
+
         Array.prototype.forEach.call(el.list.querySelectorAll('[data-records]'), function (place) {
-            var req = requestById(Number(place.getAttribute('data-records')));
+            var id = Number(place.getAttribute('data-records'));
+            var req = requestById(id);
             var item = req && req.records;
 
             if (!item || !window.pgAssistantCards) {
                 return;
             }
 
-            place.appendChild(window.pgAssistantCards.under(item, cfg.cardWords || {}, function (id, decision) {
-                return decideRecord(req, { change_id: id, decision: decision });
+            var shows = JSON.stringify(item);
+
+            if (recordNodes[id] && recordNodes[id].shows === shows) {
+                kept[id] = recordNodes[id];
+                place.parentNode.replaceChild(kept[id].node, place);
+                return;
+            }
+
+            kept[id] = { shows: shows, node: place };
+            place.appendChild(window.pgAssistantCards.under(item, cfg.cardWords || {}, function (changeId, decision) {
+                return decideRecord(requestById(id) || req, { change_id: changeId, decision: decision });
             }, function (answer, decision) {
-                return decideRecord(req, { all: 1, decision: decision });
-            }, { post: window.pgAssistantCards.post }));
+                return decideRecord(requestById(id) || req, { all: 1, decision: decision });
+            }, { post: window.pgAssistantCards.post, again: askAgain }));
+            // What waits to be drawn, and what was given up.
+            (item.lines || []).forEach(function (line) {
+                var p = document.createElement('p');
+
+                p.className = 'sd-ai-muted';
+                p.textContent = line;
+                place.appendChild(p);
+            });
             // A record opens beside the Studio, whose page may hold unsaved work.
             place.addEventListener('click', function (e) {
                 var link = e.target.closest ? e.target.closest('a[href]') : null;
@@ -2890,6 +2928,31 @@
                     link.rel = 'noopener';
                 }
             }, true);
+        });
+        recordNodes = kept;
+    }
+
+    // A piece of the talk the server leaves to a browser is drawn by this
+    // tab too, and the cards are read again when it is in.
+    function watchPieces() {
+        var cards = window.pgAssistantCards;
+        var waits = state.requests.filter(function (r) { return r.records && r.records.drawing; })[0];
+
+        if (waits && cards && cards.watch) {
+            cards.watch({ channel_id: waits.talk_id }, readMade, readMade);
+        }
+    }
+
+    // The requests whose cards may have changed: one with a piece that
+    // waited, and one with a canvas, which a later request may have changed.
+    function readMade() {
+        state.requests.filter(function (r) {
+            return r.records && (r.records.drawing || (r.records.designs || []).length);
+        }).forEach(function (r) {
+            post('ai_status', { request_id: r.id }).then(function (resp) {
+                replace(resp.request);
+                draw();
+            }).catch(function () { /* read with the next opening of the tab */ });
         });
     }
 

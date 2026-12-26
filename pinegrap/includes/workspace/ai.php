@@ -5948,7 +5948,7 @@ function ws_ai_tools($row)
             $tools[] = ws_canvas_ai_photo_tool($tool);
 
             // 3D drawings for them, in a talk and a channel (canvas_ai_design3d.php).
-            if (!$note && !$task && pg_drawing_3d_offered()) {
+            if (!$note && !$task && empty($row['from_studio']) && pg_drawing_3d_offered()) {
                 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/canvas_ai_design3d.php');
                 $tools = ws_canvas_design3d_tools($tools, $tool);
             }

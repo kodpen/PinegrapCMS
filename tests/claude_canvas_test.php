@@ -113,7 +113,8 @@ function test_claude_canvas_runner()
 	pg_assert_contains('ws_claude_app()', $handler);
 	pg_assert_contains('ws_talk_answering(', $handler);
 	pg_assert_contains('api_dry_run_stop(', $handler);
-	pg_assert_contains('ws_talk_work_tool(', $handler);
+	pg_assert_contains('ws_api_claude_made_listed(', $handler);
+	pg_assert_contains('ws_talk_work_tool(', claude_canvas_test_source('ws_api_claude_made_listed'));
 
 	$gate = claude_canvas_test_source('ws_api_claude_talk_request');
 	pg_assert_contains("api_fail(409, 'closed'", $gate);

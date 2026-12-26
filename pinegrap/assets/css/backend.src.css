@@ -6944,6 +6944,20 @@ body.toolbar {
   gap: 6px;
   margin-top: 8px;
 }
+/* A label longer than the card (the Studio's column on a phone) wraps
+   inside its button. */
+.pg-assistant-card-foot .pg-menu-wrap {
+  max-width: 100%;
+}
+.pg-assistant-card-foot .pg-button {
+  max-width: 100%;
+  height: auto;
+  min-height: 28px;
+  padding-block: 5px;
+  line-height: 1.25;
+  text-align: left;
+  white-space: normal;
+}
 .pg-assistant-card-dismiss {
   margin-left: auto;
 }

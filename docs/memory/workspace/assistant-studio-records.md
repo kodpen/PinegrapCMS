@@ -23,8 +23,8 @@ description: Records read and proposed from the Page Design Studio's Assistant t
 - An open tab reads the answer once its cards are stored (`ws_talk_job_settling()`).
 
 ## What is still owed in the Studio?
-- Canvas, video, document, voice and live page. "Read my plans" too: its switch and its sign stand in the talk's other windows. A Studio request that was told answers made from plans is marked, so their words are not proposed into a channel (`ws_ai_own_plans_keep()`).
+- Voice. "Read my plans" too: its switch and its sign stand in the talk's other windows. A Studio request that was told answers made from plans is marked, so their words are not proposed into a channel (`ws_ai_own_plans_keep()`).
 
 Code: `includes/workspace/assistant_studio_records.php`, `includes/fn/designer_ai_talk.php`. Tests: `tests/assistant_studio_records_test.php`, `assistant_windows_test.php`.
 
-Related: assistant-windows-list.md, assistant-page-proposal-place.md, workspace-ai-step-size.md, ../designer/assistant-page-conversation.md
+Related: assistant-studio-made-cards.md, assistant-windows-list.md, assistant-page-proposal-place.md, workspace-ai-step-size.md, ../designer/assistant-page-conversation.md
