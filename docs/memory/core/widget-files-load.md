@@ -6,7 +6,7 @@ module: widget_load, widget_helpers
 
 ## Who loads a widget's files?
 - `pg_widget_load('<family>')` in `includes/fn/widget_load.php`: one list says which files a family has. The door that draws, saves or reads a widget names the family, never the files.
-- Out of `functions.php` (eleven, one file each): `menu`, `ad`, `tag_cloud`, `google_reviews`, `accessibility`, `data_view`, `folder_view`, `photo_gallery`, `language`, `error`, `calendar`; the array's keys are the names to use.
+- Out of `functions.php` (eleven, one file each): `menu`, `ad_region`, `tag_cloud`, `google_reviews`, `accessibility`, `data_view`, `folder_view`, `photo_gallery`, `language`, `error`, `calendar`.
 - A family that has not left `functions.php` yet is loaded there. `template` (what the design template files call: comments, order preview, starters) stands in the list and is still in `functions.php` too.
 - A new widget kind: its file goes in the list, its branch in `_expand_system_widgets()` loads it.
 
