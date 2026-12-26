@@ -213,11 +213,17 @@ function api_app_guide_body_html($guide, $prefix, $skip = array()) {
 
 		$id = $prefix . '_c_' . $key;
 
+		$steps = (count($client['steps']) > 1)
+			? '<ol class="mb-1"><li>' . implode('</li><li>', array_map('h', $client['steps'])) . '</li></ol>'
+			: '<p class="mb-1">' . h(implode('', $client['steps'])) . '</p>';
+
 		$clients .= '
 				<details class="api-client">
 					<summary id="' . $id . '_label">' . h($client['name']) . '</summary>
-					<p class="mb-1">' . h($client['steps']) . '</p>'
-					. (($client['snippet'] !== '') ? '<div class="api-snippet mb-1">' . api_app_value_box($id, $client['snippet'], $id . '_label') . '</div>' : '') . '
+					' . (($client['who'] !== '') ? '<p class="pg-text-2 mb-1"><b>' . lang('Who can add it:') . '</b> ' . h($client['who']) . '</p>' : '')
+					. $steps
+					. (($client['snippet'] !== '') ? '<div class="api-snippet mb-1">' . api_app_value_box($id, $client['snippet'], $id . '_label') . '</div>' : '')
+					. (($client['help'] !== '') ? '<p class="mb-1"><a href="' . h($client['help']) . '" target="_blank" rel="noopener">' . lang('The app\'s own help page') . '</a></p>' : '') . '
 				</details>';
 
 	}

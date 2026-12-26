@@ -3100,8 +3100,6 @@
     "Setting up the Google application": "Configurar la aplicación de Google",
     "Setting up the system widgets": "Configurar los widgets de sistema",
     "Settings": "Configuración",
-    "Settings > Apps & Connectors > Advanced settings: switch developer mode on. Then press Create, paste the address as the MCP server URL and choose OAuth as the authentication.": "Settings > Apps & Connectors > Advanced settings: active el modo de desarrollador. Después pulse Create, pegue la dirección como URL del servidor MCP y elija OAuth como autenticación.",
-    "Settings > Connectors > Add custom connector. Paste the address, then press Connect.": "Settings > Connectors > Add custom connector. Pegue la dirección y luego pulse Connect.",
     "Settings apply to the saved file; the original stays in versions.": "Los ajustes se aplican al archivo guardado; el original permanece en las versiones.",
     "Settings are split into sections these days, and they open over whatever screen you are on.": "Ahora la configuración está dividida en secciones y se abre sobre la pantalla en la que esté.",
     "Settings of the page \"{var:1}\" were changed elsewhere after you opened it and stay as they are now: {var:2}. Reload the editor to see them.": "La configuración de la página \"{var:1}\" se cambió en otro lugar después de que usted la abriera y se queda como está ahora: {var:2}. Recargue el editor para verla.",
