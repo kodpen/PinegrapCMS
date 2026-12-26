@@ -8,6 +8,7 @@ description: An assistant job's question answered on its card, and a decider's r
 
 ## How is a question answered?
 - `ask_question` keeps `{text, choices}` (up to 4) on the item. While the job waits, a decider sees the choices as buttons, "Leave it" and a field "Write an answer" with Send (`ws_assist_card_answer_html()`); others read "Choices: …".
+- Architect (2026-12-26): on a question whose record the reader may not open only "Leave it" stays, no answer field. `ws_assist_answer_check()` refuses a typed answer or a choice there too, on the card and over the API (403).
 - Action `ws_assist_answer` (job_id, item_id, answer, leave) → `ws_assist_answer()`: the answer goes into `ws_assist_items.answer` (500 characters). "Leave it" stores its words, the item becomes `nothing`, no request.
 - Any other answer: item `answered`, a further request of the job (`ws_assist_followup_add()`, its `message_id` the card) with the record's fields, the question and the answer as data (`ws_assist_answer_brief()`); the item's `request_id` points at it and the turn may only touch that record.
 - The row then reads "Answer: <choice> · <assistant's sentence>" (or the proposal's line, its tile violet).

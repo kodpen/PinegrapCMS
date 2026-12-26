@@ -71,7 +71,7 @@ function test_erp_order_link_used_by_every_order_cell()
 	$files = array(
 		'erp_invoices.php' => 1,
 		'edit_erp_invoice.php' => 1,
-		'erp_waybills.php' => 1,
+		'includes/fn/erp_waybill_list.php' => 1,
 		'edit_erp_waybill.php' => 1,
 		'includes/erp/drawer.php' => 2,
 	);
@@ -85,7 +85,7 @@ function test_erp_order_link_used_by_every_order_cell()
 
 function test_erp_order_queries_read_whether_the_order_exists()
 {
-	$files = array('erp_invoices.php', 'edit_erp_invoice.php', 'erp_waybills.php', 'includes/erp/waybills.php', 'includes/erp/drawer.php');
+	$files = array('erp_invoices.php', 'edit_erp_invoice.php', 'includes/fn/erp_waybill_list.php', 'includes/erp/waybills.php', 'includes/erp/drawer.php');
 
 	foreach ($files as $file) {
 		$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/' . $file);

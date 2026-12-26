@@ -37,6 +37,9 @@ function test_js_bundles_name_files_that_exist()
 // it twice.
 function test_js_bundles_list_each_source_once()
 {
+	// The card of an assistant that is not set up is shared as well: the
+	// Workspace's boxes and the panel's talk.
+	$setup = 'assets/js/pg_assistant_setup.js';
 	$seen = array();
 	// Sources two bundles share: the Google Fonts catalogue (the designer's
 	// font picker and the image editor's Text tool read it) and the call
@@ -51,7 +54,7 @@ function test_js_bundles_list_each_source_once()
 
 	foreach (pg_js_bundles() as $bundle => $sources) {
 		foreach ($sources as $source) {
-			if (isset($shared[$source])) {
+			if (isset($shared[$source]) || ($source === $setup)) {
 				continue;
 			}
 

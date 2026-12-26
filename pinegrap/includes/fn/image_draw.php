@@ -706,13 +706,14 @@ function pg_image_draw_known($layer, $own)
 
 /**
  * The fields of a picture layer beside those every layer has: alt is what
- * the picture shows in words, no part of what is drawn. Pure.
+ * the picture shows in words and credit whose photo it is, no part of what
+ * is drawn. Pure.
  *
  * @return string[]
  */
 function pg_image_draw_picture_fields()
 {
-    return array('src', 'fileId', 'fileName', 'alt');
+    return array('src', 'fileId', 'fileName', 'alt', 'credit');
 }
 
 /**

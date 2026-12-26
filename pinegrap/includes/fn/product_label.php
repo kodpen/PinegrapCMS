@@ -24,6 +24,20 @@ require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_own_picture.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_attribute_several.php');
 
 /**
+ * Whether a user may change the shop's label template: the commerce screens'
+ * own rule, roles 0-2 or a basic user with manage_ecommerce. Site Settings >
+ * Ecommerce > Store draws its button by it and the save_barcode_template
+ * action asks it. Pure.
+ *
+ * @param array $user validate_user()
+ * @return bool
+ */
+function pg_product_label_template_may_save($user)
+{
+    return ((int) ($user['role'] ?? 3) <= 2) || (($user['manage_ecommerce'] ?? false) == true);
+}
+
+/**
  * The label data of some products as they are stored, read at once for all
  * of them.
  *
@@ -46,12 +60,12 @@ function pg_product_label_data($product_ids)
 
     // The options the product is told apart by; an attribute it can have
     // several of is left out.
-    foreach ((array) db_items('SELECT products_attributes_xref.product_id, product_attribute_options.label
+    foreach ((array) db_items('SELECT products_attributes_xref.product_id, products_attributes_xref.attribute_id, product_attribute_options.label
         FROM products_attributes_xref
         JOIN product_attribute_options ON product_attribute_options.id = products_attributes_xref.option_id
         WHERE products_attributes_xref.product_id IN (' . implode(',', $ids) . ')' . pg_product_attribute_several_sql('products_attributes_xref.attribute_id') . '
         ORDER BY products_attributes_xref.product_id, products_attributes_xref.sort_order') as $row) {
-        $attributes[(int) $row['product_id']][] = (string) $row['label'];
+        $attributes[(int) $row['product_id']][] = pg_product_attribute_value_text($row['attribute_id'], (string) $row['label']);
     }
 
     $pictures = pg_product_pictures_read(array_column($products, 'image_name'));

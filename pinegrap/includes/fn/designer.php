@@ -2215,14 +2215,18 @@ function pg_page_draft_ready($recheck = false)
 
 /**
  * The private folder drafts are kept in, created on first use when $create
- * is set. 0 before the upgrade, or while there is none.
+ * is set. 0 before the upgrade, or while there is none; that answer is kept
+ * for the request too, as a list asks about every page, until a call that
+ * creates the folder.
  */
 function pg_page_draft_folder_id($create = false)
 {
     static $cached = 0;
+    static $none = false;
 
     if (!pg_page_draft_ready()) return 0;
     if ($cached > 0) return $cached;
+    if ($none && !$create) return 0;
 
     $id = (int)db_value("SELECT draft_folder_id FROM config");
 
@@ -2238,7 +2242,10 @@ function pg_page_draft_folder_id($create = false)
         return $id;
     }
 
-    if (!$create) return 0;
+    if (!$create) {
+        $none = true;
+        return 0;
+    }
 
     $root_id    = (int)db_value("SELECT folder_id FROM folder WHERE folder_parent = '0' ORDER BY folder_id LIMIT 1");
     $root_level = (int)db_value("SELECT folder_level FROM folder WHERE folder_id = '$root_id'");

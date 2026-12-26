@@ -341,18 +341,21 @@ function pg_bundle_price_gaps($bundle_id)
     }
 
     if (defined('ERP_ENABLED') && ERP_ENABLED && pg_schema_has('erp_account_prices', 'discount_rate')) {
+        // A price below half a hundredth stands in price_fine alone.
+        $fine = pg_schema_has('erp_account_prices', 'price_fine');
+
         $gaps['accounts'] = (array) db_values(
             "SELECT erp_accounts.title
             FROM product_bundle_items
             INNER JOIN erp_account_prices ON erp_account_prices.product_id = product_bundle_items.product_id
             INNER JOIN erp_accounts ON erp_accounts.id = erp_account_prices.account_id
             WHERE (product_bundle_items.bundle_id = '" . $bundle_id . "')
-                AND ((erp_account_prices.price > 0) OR (erp_account_prices.discount_rate > 0))"
+                AND ((erp_account_prices.price > 0)" . ($fine ? " OR (erp_account_prices.price_fine > 0)" : '') . " OR (erp_account_prices.discount_rate > 0))"
                 . (pg_schema_has('erp_accounts', 'price_account_id') ? "
                 AND (erp_accounts.price_account_id IN (0, erp_accounts.id))" : '') . "
                 AND NOT EXISTS (SELECT 1 FROM erp_account_prices AS own
                     WHERE own.product_id = '" . $bundle_id . "' AND own.account_id = erp_account_prices.account_id
-                        AND ((own.price > 0) OR (own.discount_rate > 0)))
+                        AND ((own.price > 0)" . ($fine ? " OR (own.price_fine > 0)" : '') . " OR (own.discount_rate > 0)))
             GROUP BY erp_accounts.id, erp_accounts.title
             ORDER BY erp_accounts.title, erp_accounts.id");
     }

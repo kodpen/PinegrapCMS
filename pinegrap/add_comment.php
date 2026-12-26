@@ -520,7 +520,8 @@ if ($item_type == 'submitted_form') {
 // A reply names the comment it answers in parent_id. Asked only now, after
 // the page's own gates, the thread refusals and the record's view check, so
 // a visitor who may not comment here learns nothing about the comments of
-// the thread. The named comment must sit in this same thread and be one the
+// the thread. The named comment must sit in this same thread, or in that of a page the record left and the writer may
+// open (the reply is stored on this page), and be one the
 // writer can see: published, their own still waiting in this browser
 // session, or any for staff and the record's form editor
 // (includes/fn/comments.php). Anything else goes back to the form with what
@@ -536,7 +537,7 @@ $comment_parent_check = pg_comment_parent_ok(
     $page_id,
     $item_type,
     $item_id,
-    array(
+    pg_comments_viewer_left(array(
         'staff' => check_edit_access($folder_id),
         'form_editor' => (
             ($item_type == 'submitted_form')
@@ -546,7 +547,7 @@ $comment_parent_check = pg_comment_parent_ok(
             && ((int) USER_ID === (int) $submitted_form['form_editor_user_id'])
         ),
         'own_ids' => (isset($_SESSION['software']['added_comments']) && is_array($_SESSION['software']['added_comments'])) ? $_SESSION['software']['added_comments'] : array(),
-    )
+    ), $page_id, $comment_record)
 );
 
 if (!$comment_parent_check['accept']) {
@@ -1054,7 +1055,7 @@ if (count($administrator_email_addresses) > 0) {
                 "\n" .
                 lang('Display Name') . ': ' . $name . $output_submitter_name . "\n" .
                 "\n" .
-                pg_comment_parent_mail_line($comment_parent) .
+                pg_comment_parent_mail_line(pg_comment_parent_told($comment_parent, $page_id)) .
                 pg_comment_label_line_start($comment_label, lang(array('info' => ''))) . ': ' . $message . "\n" .
                 $attachment_line;
             
@@ -1122,7 +1123,7 @@ if (count($administrator_email_addresses) > 0) {
                 "\n" .
                 lang('Display Name') . ': ' . $name . $output_submitter_name . "\n" .
                 "\n" .
-                pg_comment_parent_mail_line($comment_parent) .
+                pg_comment_parent_mail_line(pg_comment_parent_told($comment_parent, $page_id)) .
                 pg_comment_label_line_start($comment_label, lang(array('info' => ''))) . ': ' . $message . "\n" .
                 $attachment_line .
                 "\n" .

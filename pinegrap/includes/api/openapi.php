@@ -1678,6 +1678,17 @@ function api_openapi_responses($route) {
 
 	}
 
+	// A success of another shape, with what it means:
+	// 'also_succeeds' => array('202' => array('description' => text, 'returns' => shape)).
+	foreach (isset($route['also_succeeds']) ? $route['also_succeeds'] : array() as $code => $answer) {
+
+		$responses[(string)$code] = array(
+			'description' => $answer['description'],
+			'content'     => array('application/json' => array('schema' => api_openapi_type_spec($answer['returns'])))
+		);
+
+	}
+
 	ksort($responses, SORT_STRING);
 
 	return $responses;

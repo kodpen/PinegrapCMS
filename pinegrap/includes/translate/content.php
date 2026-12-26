@@ -1382,6 +1382,18 @@ function pg_tr_extract_catalog()
             $by_owner[(int) $row['id']] = pg_tr_field_segments('label', $label, $position);
         }
 
+        // The unit a page prints after a number (pg_product_attribute_value_text()).
+        if (pg_tr_has_column('product_attributes', 'unit')) {
+            foreach ((array) db_items("SELECT id, unit FROM product_attributes WHERE unit != '' ORDER BY id") as $row) {
+                $position = count($by_owner[(int) $row['id']]);
+
+                foreach (pg_tr_field_segments('unit', (string) $row['unit'], $position) as $segment) {
+                    $segment['node_id'] = 'option';
+                    $by_owner[(int) $row['id']][] = $segment;
+                }
+            }
+        }
+
         if (pg_tr_has_column('product_attribute_options', 'product_attribute_id')) {
             foreach ((array) db_items("SELECT id, product_attribute_id AS attribute_id, label FROM product_attribute_options ORDER BY product_attribute_id, sort_order, id") as $row) {
                 $aid = (int) $row['attribute_id'];

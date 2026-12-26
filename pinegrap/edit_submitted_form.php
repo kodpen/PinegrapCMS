@@ -528,6 +528,11 @@ if (!$_POST) {
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_made_forms.php');
     $made_by_order = pg_order_made_forms_order($id, $user);
 
+    // Its order cancelled or its ticket given back, for everybody who reads
+    // the record.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_made_state.php');
+    $ticket_state = pg_order_made_state_pill(pg_order_made_states(array($id))[(int) $id] ?? null);
+
     // The sender's address was over its limit for the day, so the form's
     // e-mails did not go (pg_cf_address_limit_outcome()).
     $address_limit_note = $submitted_forms_manager ? pg_cf_address_limit_note($id, $reference_code) : '';
@@ -666,6 +671,7 @@ if (!$_POST) {
                                 . pg_submitted_form_contact_row($contact_id, $contact_name, pg_can_open_contact($user, $contact_id))
                                 . $output_quiz_score_row
                                 . (($made_by_order !== '') ? pg_submitted_form_status_row(lang('Made by order'), $made_by_order) : '')
+                                . (($ticket_state !== '') ? pg_submitted_form_status_row(lang('Ticket'), $ticket_state) : '')
                                 . $output_payment
                                 . (($address_limit_note !== '') ? pg_submitted_form_status_row(lang('Automatic e-mails'), h($address_limit_note)) : '')
                                 . pg_submitted_form_status_row(lang('Submitted Date'), get_relative_time(array('timestamp' => $submitted_timestamp)) . $submitted_username)

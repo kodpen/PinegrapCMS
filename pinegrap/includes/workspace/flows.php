@@ -2916,6 +2916,14 @@ function ws_flow_publish_check($viewer, $flow, $data = array())
         return ws_flow_refusal(lang('The database has to be updated first.'), 503);
     }
 
+    // Asked as the run will ask: without the inspections of the publisher's
+    // page (ws_audit_open()).
+    if (!ws_request_carried()) {
+        return ws_request_carry(function () use ($viewer, $flow, $data) {
+            return ws_flow_publish_check($viewer, $flow, $data);
+        });
+    }
+
     // A converted scheduled action's flow is published by any staff member,
     // as they saved the action; it keeps running as its owner.
     $converted = ws_flow_converted((int) $flow['id']) && (ws_flow_access($viewer, $flow) === 'edit');
@@ -5039,6 +5047,7 @@ function ws_flow_js_strings()
         'fl_assist_level_read'   => lang('Reads'),
         'fl_assist_level_propose' => lang('Proposes'),
         'fl_assist_level_apply'  => lang('Applies'),
+        'fl_assist_level_makes'  => lang(array('string' => 'Makes (an assistant\'s area)', 'if_known' => true)) ?? lang('Makes'),
         'fl_assist_irreversible'        => lang('Changes that cannot be undone'),
         'fl_assist_irreversible_help'   => lang('deletion, price, order status, stock count'),
         'fl_assist_irreversible_pill'   => lang('tier 3'),
@@ -5122,6 +5131,11 @@ function ws_flow_js_strings()
         'fl_assist_day_fri'      => lang('Fri'),
         'fl_assist_day_sat'      => lang('Sat'),
         'fl_assist_day_sun'      => lang('Sun'),
+        'fl_assist_made_folder'  => lang('Save what it makes in'),
+        'fl_assist_made_folder_none' => lang('The report channel\'s folder'),
+        'fl_assist_made_folder_help' => lang('Only folders no visitor may open are listed.'),
+        'fl_assist_made_max'     => lang('Made things a run'),
+        'fl_assist_made_max_help' => lang('Pictures, designs, 3D drawings and documents count; a photo chosen from the free library does not.'),
         'fl_assist_report_group' => lang('Report'),
         'fl_assist_live'         => lang('Show progress live on the card'),
         'fl_assist_quiet'        => lang('No card when there is nothing to do'),

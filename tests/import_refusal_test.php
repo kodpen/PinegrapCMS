@@ -94,6 +94,25 @@ function test_import_refusal_outlives_its_contact_in_a_shop_import()
 	}
 }
 
+// The answers of a person outlive a reset of the encryption key: what stands
+// under the mark of an earlier key is found through the keys the site kept.
+function test_import_refusal_outlives_a_reset_of_the_key()
+{
+	$got = import_refusal_run();
+
+	if ($got === null) {
+		return;
+	}
+
+	pg_assert_same(array('first' => 'out', 'second' => 'out', 'gone' => 'out', 'back' => 'in', 'file' => 'out', 'lost' => 'in', 'new' => 'in', '447911004444' => 'out', '447911005555' => 'out', '447911006666' => 'in'), $got['key_kept'], 'the last answer over all keys, addresses and numbers');
+	pg_assert_same('in', $got['key_not_kept']['first'], 'the case is one the kept key decides');
+	pg_assert_same(array('0', array('sms granted')), $got['key_import']['first'], 'an import run to its end leaves a refusal alone');
+	pg_assert_same('0', $got['key_import']['gone'][0]);
+	pg_assert_false(in_array('sms granted', $got['key_import']['gone'][1], true), 'nor does it give an erased number back');
+	pg_assert_same('1', $got['key_import']['new'][0]);
+	pg_assert_same(array(0, 1, true), $got['key_staff'], 'staff: the answer that stood is not written again, a new one is under the present key');
+}
+
 function test_import_refusal_is_counted_in_one_sentence()
 {
 	if (($a = import_refusal_run()) === null) {

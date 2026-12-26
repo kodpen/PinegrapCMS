@@ -1100,6 +1100,8 @@ function get_order_receipt_in_plain_text_content($order_id)
         pg_order_new_account_link(),
         pg_order_new_account_drawn_for_customer(),
         false);
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/account_opening.php');
+    $output_auto_registration .= pg_account_opening_block(pg_account_opening_order_told(), false);
     
     return
         $output_order_receipt_messages .

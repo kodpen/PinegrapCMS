@@ -3021,7 +3021,7 @@ function pg_record_list_page_marks($lists, $form_id, $record_page_id)
     // Whether the record passes a set of filters, as an SQL condition. The
     // filters of the record page are not asked again: it shows the record.
     $passes = function ($filters) use ($form_id, $form_page_id, $record_page_id) {
-        $clause = pg_sw_list_record_filter_clause($form_page_id, array('filters' => $filters), array(), $record_page_id);
+        $clause = pg_sw_list_record_filter_clause($form_page_id, array('filters' => $filters, 'cancelled_tickets' => true), array(), $record_page_id);
 
         return $clause['closed'] ? '0' : "EXISTS (SELECT 1 FROM forms
             {$clause['join']}

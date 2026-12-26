@@ -21,6 +21,9 @@ description: A poll over the Workspace API: GET /workspace/polls/{id} (result, n
 
 **Why:** the API said `can_vote: true` on a poll past its time while the vote failed, and both refusals were a 422 without a field, told apart only by translated text (#2083).
 
+## What do the routes' texts say of an application's poll?
+- `workspace.polls.create`, `.close` and `.again` in `includes/workspace/api.php` (the API page and the MCP tool read them) say it is an agent question: the first answer settles it, `anonymous` and `closes_at` are not kept, `/close` answers 422, `/withdraw` takes it back (#21439, PR #21450). Before, they promised a closing time and a close by the asker's key. Test: `tests/workspace_api_polls_test.php`; the behaviour: `poll-agent-question.md`.
+
 ## Does a poll route take a picture?
 - Yes, the question's own (#9948): create, update and again take a form part named file or content_base64 with name; update and again also remove_picture. `poll-question-picture.md`.
 

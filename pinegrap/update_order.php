@@ -142,6 +142,7 @@ function update_order($request, $locked = false) {
     }
 
     $order['recipients'] = array();
+    $short_items = array();
 
     $invoice_ship_date = pg_shipment_correction_invoice_date($order['id']);
     $audit_before = pg_audit_ready() ? pg_shipment_correction_audit_read($order['id']) : null;
@@ -166,9 +167,9 @@ function update_order($request, $locked = false) {
         // starts nothing the sale's shipment starts once.
         $recipient['sent_later'] = pg_shipment_later_read($recipient['id']);
 
-        // Whether a parcel had left before this save: only the first one that
-        // does is written on lines the shop holds a part of.
-        $recipient['left_before'] = pg_units_address_left($recipient['id']);
+        // The parcels that had left before this save: one that leaves now is
+        // written on lines the shop holds a part of.
+        $recipient['left_before'] = pg_units_parcels_left($recipient['id']);
 
         // What the address held before this save, to tell a correction by.
         $stored_ship_date = (string) $recipient['ship_date'];
@@ -365,6 +366,13 @@ function update_order($request, $locked = false) {
 
                 $show_shipped_quantity = $shipped['show'];
                 $shipped_quantity = $shipped['quantity'];
+
+                // What a door counted of a line that is short is no figure
+                // the person typed: it is written below, on its own line.
+                if (!empty($item_request['waits'])) {
+                    $short_items[(int) $item['id']] = (int) $shipped_quantity;
+                    continue;
+                }
             
                 db("UPDATE order_items
                     SET
@@ -402,6 +410,10 @@ function update_order($request, $locked = false) {
     db("UPDATE orders SET last_modified_timestamp = UNIX_TIMESTAMP()
         WHERE id = '" . e($order['id']) . "'");
 
+    $audit_after = ($audit_before !== null) ? pg_shipment_correction_audit_read($order['id']) : null;
+
+    pg_units_left_write($order['id'], $short_items, true);
+
     // The order's ERP invoice states the ship date until its e-document goes.
     if ($invoice_ship_date !== null) {
         pg_shipment_correction_invoice_follow($order['id'], $invoice_ship_date);
@@ -415,18 +427,18 @@ function update_order($request, $locked = false) {
     // changed none leaves no line.
     if ($audit_before !== null) {
         pg_audit('update', 'order', (int) $order['id'], $audit_before,
-            pg_shipment_correction_audit_read($order['id']), pg_audit_label_of('orders', $order));
+            $audit_after, pg_audit_label_of('orders', $order));
     }
 
     // A number typed here, or the arrival of a labelled parcel, sends off what
     // the shop holds of a line, after the quantities typed in this save and on
     // an audit line of its own. A file, the API and ShipWorks count the lines
     // themselves.
+    $units_added = 0;
+
     foreach (($source === 'panel') ? $order['recipients'] : array() as $left_recipient) {
-        if (!$left_recipient['left_before']
-            && pg_units_address_left($left_recipient['id'], isset($deliveries[$left_recipient['id']]))) {
-            pg_units_left_record($order['id'], $left_recipient['id']);
-        }
+        $units_added += array_sum(pg_units_left_new($order['id'], $left_recipient['id'], $left_recipient['left_before'],
+            pg_units_parcels_left($left_recipient['id'], isset($deliveries[$left_recipient['id']]))));
     }
 
     // A shipment or delivery entered by mistake and taken back: what waits to
@@ -578,5 +590,7 @@ function update_order($request, $locked = false) {
 
     return array(
         'status' => 'success',
+        // Units a further parcel's number counted (pg_units_left_new()).
+        'units_added' => $units_added,
         'order' => $order);
 }

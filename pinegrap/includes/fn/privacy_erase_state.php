@@ -1035,7 +1035,8 @@ function pg_privacy_erase(array $input, array $operator, $apply = false, $let_th
     }
 
     $found = pg_privacy_export_find($input);
-    $tokens = array_values(array_filter(array_map('pg_privacy_person_token', $found['person']['emails']), 'strlen'));
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/person_marks.php');
+    $tokens = pg_person_marks($found['person']['emails']);
     $work = pg_privacy_erase_left_match($left_works, $found, $tokens, ($begun !== null) ? $begun->id : '') ?? pg_privacy_erase_work();
     $result = array('status' => 'ok', 'work' => $work, 'found' => $found, 'tables' => array(), 'wtables' => array(), 'threads' => array(), 'bookings' => array(), 'coming' => array(), 'unsure_forms' => array());
 

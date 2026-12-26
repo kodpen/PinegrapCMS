@@ -21,7 +21,7 @@ module: password_reset_request
 
 ## Which website code runs?
 - Sign-in: `api_auth_password_door()`, shared with `POST /auth/login`; each gives its own counters. The website asks no e-mail confirmation at sign-in, so neither does this.
-- Sign-up: `pg_member_register()` with `without_browser` (no CAPTCHA, session, cookie or ad event). Taken: 409 `email_taken` or `username_taken`, as the form says it.
+- Sign-up: `pg_member_register()` with `without_browser` (no CAPTCHA, session, cookie or ad event). Taken: 409 `email_taken` or `username_taken`. While accounts are not disclosed: 202 `accepted` (`core/sign-up-by-link.md`).
 - Reset: `pg_password_reset_request()` (`includes/fn/password_reset_request.php`), shared with `forgot_password.php`; 202 for every address.
 
 ## Which limits count? (`includes/api/storefront_limits.php`)

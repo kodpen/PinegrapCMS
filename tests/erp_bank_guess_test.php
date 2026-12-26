@@ -157,11 +157,13 @@ function test_erp_bank_guess_minus_behind_and_brackets()
 // Amounts without a minus do not say which way the money went.
 function test_erp_bank_guess_no_minus()
 {
-	$guess = erp_bank_guess_test_same(array(0, 1, -1, -1, -1, -1), "Date;Description;D/C;Amount\n23.09.2026;Invoice 1042;C;1.250,00\n24.09.2026;Rent;D;800,00", 'a letter holds the sign');
-	pg_assert_same('no_minus', $guess['why']);
+	$guess = erp_bank_guess_test_same(array(0, 1, 2, -1, -1, -1), "Date;Description;Amount\n23.09.2026;Invoice 1042;1.250,00\n24.09.2026;Rent;800,00", 'the column is known, its plus is not');
+	pg_assert_same(array('', 'no_minus'), array($guess['sign'], $guess['why']));
 	// All money in, and the balance says so.
-	erp_bank_guess_test_same(array(0, 1, 2, -1, -1, 3), "Date;Description;Amount;Balance\n23.09.2026;Invoice 1042;100,00;1.100,00\n24.09.2026;Invoice 1043;50,00;1.150,00\n25.09.2026;Invoice 1044;25,00;1.175,00", 'the balance rises');
-	erp_bank_guess_test_same(array(0, 1, -1, -1, -1, 3), "Date;Description;Amount;Balance\n23.09.2026;Fee;100,00;900,00\n24.09.2026;Fee;50,00;850,00\n25.09.2026;Fee;25,00;825,00", 'the balance falls');
+	$guess = erp_bank_guess_test_same(array(0, 1, 2, -1, -1, 3), "Date;Description;Amount;Balance\n23.09.2026;Invoice 1042;100,00;1.100,00\n24.09.2026;Invoice 1043;50,00;1.150,00\n25.09.2026;Invoice 1044;25,00;1.175,00", 'the balance rises');
+	pg_assert_same('plus_in', $guess['sign']);
+	$guess = erp_bank_guess_test_same(array(0, 1, 2, -1, -1, 3), "Date;Description;Amount;Balance\n23.09.2026;Fee;100,00;900,00\n24.09.2026;Fee;50,00;850,00\n25.09.2026;Fee;25,00;825,00", 'the balance falls');
+	pg_assert_same('plus_out', $guess['sign']);
 	// Headings and balance say opposite things.
 	erp_bank_guess_test_same(array(0, 1, -1, -1, -1, 4), "Date;Description;Credit;Debit;Balance\n23.09.2026;A;100,00;;900,00\n24.09.2026;B;;50,00;950,00\n25.09.2026;C;25,00;;925,00", 'against the balance');
 }
@@ -169,8 +171,8 @@ function test_erp_bank_guess_no_minus()
 function test_erp_bank_guess_credit_card()
 {
 	$csv = "Date;Description;Amount\n23.09.2026;Fuel;100,00\n24.09.2026;Payment, thank you;-500,00";
-	$guess = erp_bank_guess_test_same(array(0, 1, -1, -1, -1, -1), $csv, 'a purchase written as a plus', true);
-	pg_assert_same('card', $guess['why']);
+	$guess = erp_bank_guess_test_same(array(0, 1, 2, -1, -1, -1), $csv, 'a purchase written as a plus', true);
+	pg_assert_same(array('', 'card'), array($guess['sign'], $guess['why']));
 	erp_bank_guess_test_same(array(0, 1, -1, 2, 3, -1), "Date;Description;Debit;Credit\n23.09.2026;Fuel;100,00;\n24.09.2026;Payment;;500,00", 'two headings', true);
 }
 
@@ -191,7 +193,9 @@ function test_erp_bank_guess_title_block()
 function test_erp_bank_guess_date_order()
 {
 	$order = function ($cells) {
-		return erp_bank_date_order(array_map(function ($cell) { return array($cell); }, $cells), 0);
+		$read = erp_bank_date_order(array_map(function ($cell) { return array($cell); }, $cells), 0);
+
+		return array('order' => $read['order'], 'open' => $read['open']);
 	};
 
 	pg_assert_same(array('order' => 'dmy', 'open' => true), $order(array('Date', '03/04/2026', '23/04/2026')), 'a day above twelve');
@@ -236,7 +240,7 @@ function test_erp_bank_guess_asks_what_is_open()
 	$guess = erp_bank_guess($rows);
 	pg_assert_same(array('', true, '', true), array($guess['date_order'], $guess['date_open'], $guess['decimal'], $guess['decimal_open']));
 
-	$chosen = array('header' => true, 'date' => 0, 'description' => 1, 'amount' => 2, 'debit' => -1, 'credit' => -1, 'date_order' => '', 'decimal' => '');
+	$chosen = array('header' => true, 'date' => 0, 'description' => 1, 'amount' => 2, 'debit' => -1, 'credit' => -1, 'date_order' => '', 'decimal' => '', 'sign' => 'plus_in');
 	pg_assert_same(array('date_order', 'decimal'), array_keys(erp_bank_mapping_check($chosen, $rows)['errors']));
 
 	$check = erp_bank_mapping_check(array('date_order' => 'mdy', 'decimal' => 'comma') + $chosen, $rows);
@@ -256,7 +260,7 @@ function test_erp_bank_guess_asks_what_is_open()
 function test_erp_bank_guess_remembered_columns_win()
 {
 	$rows = erp_bank_guess_test_rows("Date;Value date;Description;Amount\n03/04/2026;02/04/2026;Invoice 1042;1.250,00\n05/04/2026;05/04/2026;Rent;-800,00");
-	$stored = array('header' => true, 'date' => 1, 'description' => -1, 'amount' => 3, 'debit' => -1, 'credit' => -1, 'date_order' => 'mdy', 'separator' => 'semicolon');
+	$stored = array('header' => true, 'date' => 1, 'description' => -1, 'amount' => 3, 'debit' => -1, 'credit' => -1, 'date_order' => 'mdy', 'separator' => 'semicolon', 'sign' => 'plus_in');
 	$screen = erp_bank_screen_mapping($stored, $rows);
 	pg_assert_same(array(1, -1, 3), array($screen['date'], $screen['description'], $screen['amount']));
 	pg_assert_same(array(true, array(), 'mdy', false, 'semicolon'), array($screen['remembered'], $screen['guessed'], $screen['date_order'], $screen['date_open'], $screen['separator']));

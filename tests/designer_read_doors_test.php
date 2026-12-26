@@ -106,6 +106,48 @@ function test_designer_read_doors_people_notes_and_places()
 	pg_assert_same('error', $got['one']['get'], 'read by the settings of a widget, a designer\'s work');
 }
 
+// The choosers of a widget's settings.
+function test_designer_read_doors_choosers()
+{
+	$got = designer_read_doors_test_answers();
+
+	foreach (array('list_custom_forms', 'list_form_item_view_pages', 'list_calendar_event_pages') as $chooser) {
+		pg_assert_same(array(1), $got['one'][$chooser], $chooser . ' names the pages they may open');
+		pg_assert_same(array(1, 2), $got['both'][$chooser], $chooser);
+		pg_assert_same(array(1, 2), $got['manager'][$chooser], $chooser);
+		pg_assert_same(array(1, 2, 3), $got['designer'][$chooser], $chooser);
+	}
+
+	foreach (array('list_calendars', 'list_product_groups') as $chooser) {
+		pg_assert_same(array('success', 'success', 'error', 'error'), array($got['administrator'][$chooser], $got['designer'][$chooser], $got['manager'][$chooser], $got['one'][$chooser]), $chooser);
+	}
+}
+
+// A form's fields as a visitor of its page sees them, for the canvas.
+function test_designer_read_doors_form_fields()
+{
+	$got = designer_read_doors_test_answers();
+	$seen = $got['one']['form_fields'][6]['fields'];
+
+	pg_assert_same(array('title', 'size', 'who', 'intro'), array_column($seen, 'name'), 'not a field for staff, nor a hidden input');
+	pg_assert_same(array(array('label' => 'Small', 'value' => 's')), $seen[1]['options'], 'choices typed on the field');
+	pg_assert_same(array(), $seen[2]['options'], 'not the choices read from other records');
+	pg_assert_same('Hello', $seen[3]['information']);
+	pg_assert_false(strpos((string) json_encode($got['one']['form_fields']), 'secret'), 'no default value, rule or note');
+
+	foreach (array('one', 'both', 'manager') as $who) {
+		pg_assert_same($seen, $got[$who]['form_fields'][6]['fields'], $who . ', bound to a widget on their page');
+		pg_assert_same($seen, $got[$who]['form_fields'][1]['fields'], $who . ', the form of the page itself');
+		pg_assert_same(array(), $got[$who]['form_fields'][97]['fields'], $who);
+	}
+
+	pg_assert_same($got['one']['form_fields'][97], $got['one']['form_fields'][7], 'one answer');
+	pg_assert_same($seen, $got['both']['form_fields'][7]['fields']);
+	pg_assert_same(6, count($got['designer']['form_fields'][7]['fields']), 'a designer reads every field');
+	pg_assert_same('secret default', $got['designer']['form_fields'][7]['fields'][0]['default_value']);
+	pg_assert_same($got['administrator']['form_fields'], $got['designer']['form_fields']);
+}
+
 function test_designer_read_doors_components_within()
 {
 	pg_assert_same(array(1 => true, 12 => true), pg_designer_components_named('{"sharedId":1},{"sharedId": "12"},{"sharedId":0}'));
