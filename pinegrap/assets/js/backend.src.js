@@ -16893,23 +16893,14 @@ window.pgCodeEditorReady = function (markup, done) {
             section = section || shift[1] || '';
         }
 
-        // A field that moved to another category: an address naming the old
-        // one opens the new. A card's own id is left alone, its old category
-        // may still hold a row that leads on.
-        var went = (key && section && !/^(?:pg(?:set|sub)|ws)-/.test(String(section)) && anchors[String(section)])
-            ? String(anchors[String(section)]).split('|') : null;
-
-        if (went && known(went[0])) {
-            key = went[0];
-        }
-
-        // A card that moved to another category opens there, for a reader who
-        // may open that one.
+        // A card or a field that moved to another category opens there, for a
+        // reader who may open that one. A field keeps its own id, so jump()
+        // lands on it, or on the card when the field itself is gone.
         var gone = (section && anchors[String(section)]) ? String(anchors[String(section)]).split('|') : null;
 
         if (gone && (gone[0] !== String(key || '')) && known(gone[0])) {
             key = gone[0];
-            section = gone[1] || '';
+            section = /^(?:pg(?:set|sub)|ws)-/.test(String(section)) ? (gone[1] || '') : section;
         }
 
         if (section) {
