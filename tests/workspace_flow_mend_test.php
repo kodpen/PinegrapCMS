@@ -145,9 +145,12 @@ function test_workspace_flow_mend_is_the_owners()
 {
 	$check = ws_flow_mend_test_source('ws_flow_step_mend_check');
 
-	pg_assert_contains('!ws_flow_share_manager($viewer, $flow)', $check);
-	pg_assert_contains('ws_flow_run_access(', $check);
-	pg_assert_true(strpos($check, 'ws_flow_share_manager(') < strpos($check, 'ws_flow_run_steps('), 'refused before the boxes are read');
+	$refusal = ws_flow_mend_test_source('ws_flow_run_mend_refusal');
+
+	pg_assert_contains('!ws_flow_share_manager($viewer, $flow)', $refusal);
+	pg_assert_contains('ws_flow_run_access(', $refusal);
+	pg_assert_contains('ws_flow_run_mend_refusal(', $check);
+	pg_assert_true(strpos($check, 'ws_flow_run_mend_refusal(') < strpos($check, 'ws_flow_run_steps('), 'refused before the boxes are read');
 	pg_assert_contains('ws_flow_step_mend_refusal(', $check);
 }
 
