@@ -12,7 +12,7 @@ description: Whom the firewall's content scan and global limit spare - staff (wa
 - The accountant's read-only right and the Workspace's finer rights only add to `manage_erp` and `manage_workspace`, so their holders are staff.
 
 ## What of someone given one common region or one ad region alone?
-- Not staff, but the markup of that region is their work, so the scan leaves it out on the save of that very region (`waf_form_scanned()`): `region_content` on `save_region_content.php` for a granted common region, `content` and `caption` on `edit_ad.php` for an ad of a granted ad region. Before, an icon or a map embed was refused there.
+- Not staff, but the markup of that region is their work, so the scan leaves it out on the save of that very region (`waf_form_scanned()`): `region_content` on `save_region_content.php` for a granted common region, `content` and `caption` on `edit_ad.php` for an ad of a granted ad region. A new ad has no row yet: on `add_ad.php` the two fields are left out when the posted `ad_region_id` is a granted ad region (#21225). Before, an icon or a map embed was refused there.
 - By the grant's own row (`users_common_regions_xref`, `users_ad_regions_xref`), never by the address alone; another region, another address, the form's other fields, the query string, cookies and headers are scanned. No limit and no country rule is lifted. `waf_panel_access_from_row()` stays as it is, as it decides other things too.
 
 ## Does a refusal with a signed-in session count towards a ban?
