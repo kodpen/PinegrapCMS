@@ -6362,6 +6362,7 @@
     "The keys are missing, so no label can be made with this service. Enter them on its page of Connections.": "Anahtarlar eksik, bu yüzden bu hizmetle etiket oluşturulamaz. Anahtarları Bağlantılar'daki sayfasına girin.",
     "The keys are missing, so real-time information from this carrier is off. Enter them on its page of Connections.": "Anahtarlar eksik, bu yüzden bu kargo firmasından anlık bilgi alınmaz. Anahtarları Bağlantılar'daki sayfasına girin.",
     "The keys are missing, so this payment method cannot be switched on. Enter them on its page of Connections.": "Anahtarlar eksik, bu yüzden bu ödeme yöntemi açılamaz. Anahtarları Bağlantılar'daki sayfasına girin.",
+    "The keys are missing. Enter them on its page of Connections before you switch this payment method on.": "Anahtarlar eksik. Bu ödeme yöntemini açmadan önce anahtarları Bağlantılar'daki sayfasında girin.",
     "The keys of the provider that took this payment ({var:1}) are no longer stored on this site. Refund it on that provider's own screen, then record it here.": "Bu ödemeyi alan sağlayıcının ({var:1}) anahtarları artık bu sitede kayıtlı değil. İadeyi o sağlayıcının kendi ekranından yapın, sonra buraya kaydedin.",
     "The kind of a WhatsApp message has at most 16 lower-case letters, digits and _.": "Bir WhatsApp mesajının türü en çok 16 küçük harf, rakam ve _ içerir.",
     "The kind of an argument is not one the channels read.": "Bağımsız değişkenin türü kanalların okuduğu türlerden biri değil.",

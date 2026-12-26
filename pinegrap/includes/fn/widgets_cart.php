@@ -4079,7 +4079,8 @@ function _render_system_widget_express_order($tree_json, $widget_id, $cfg = arra
                . _pg_eo_modal_relocate_inline_js()
                . _pg_eo_terms_accept_inline_js()
                . _pg_eo_address_inline_js()
-               . _pg_remove_from_cart_inline_js();
+               . _pg_remove_from_cart_inline_js()
+               . pg_payment_button_script(array_keys(array_filter(pg_payment_builtin_switches())), $form_id);
 
     // ── Wrap everything in the form ──────────────────────────────────────────
     // Single big form (mirrors legacy template line 184). All inputs above
