@@ -290,7 +290,7 @@ function test_workspace_flow_assist_box_published()
 	$whole = array('assistant' => 'ai', 'instruction' => 'Bring the post up to date.', 'channel_id' => 4);
 	pg_assert_same(array(), workspace_flow_assist_box_test_problems($whole));
 	pg_assert_same(3, count(workspace_flow_assist_box_test_problems(array())), 'three settings');
-	pg_assert_contains('ws_assist_job_start($run, $step, $node, $owner, $action, $routed);', workspace_flow_assist_box_test_source('ws_step_run'), 'a run starts the job');
+	pg_assert_contains('ws_assist_job_start($run, $step, $node, $owner, $action);', workspace_flow_assist_box_test_source('ws_step_run'), 'a run starts the job');
 	pg_assert_false(function_exists('ws_step_assist_not_ready'), 'no sentence holds it back');
 }
 

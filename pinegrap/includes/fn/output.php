@@ -1951,6 +1951,12 @@ function pg_list_edit_table($url, $columns)
             }
         }
 
+        // The marks a box of a finer price is written out with
+        // (erp_price_box_marks_told()); the page loads pg_price_box.js.
+        if (isset($column['price_box'])) {
+            $entry['price_box'] = (array) $column['price_box'];
+        }
+
         // A searching select asks this address for its choices as the
         // operator types (GET source&q=text answering {results: [{id, text}]}).
         if (isset($column['source'])) {
@@ -6253,7 +6259,7 @@ function pg_menu_explorer_side($area, $user, $toolbar, &$menu_tail)
         'api'     => OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/api.php',
         'base'    => OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/',
         'target'  => ($toolbar == true) ? '_parent' : '',
-        'quick'   => pg_explorer_side_quick($area, (int) $user['role'], $erp),
+        'quick'   => pg_explorer_side_quick($area, (int) $user['role'], $erp, pg_schema_has('file_versions', 'artifact')),
         'loading' => lang('Loading…'),
         'error'   => lang('Something went wrong. Please try again.'),
         'retry'   => lang('Try again'),

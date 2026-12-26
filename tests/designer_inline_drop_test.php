@@ -82,7 +82,7 @@ function designer_inline_drop_test_run($setup, $cases)
 		. ' if (type === "shared_ref") return N("shared_ref", { sharedId: extra.sharedId });'
 		. ' return null; }'
 		// No dialog opener waits for these stand-ins.
-		. 'function _sdPlaceDialogOpener() { return null; }'
+		. 'function _sdPlaceDialogOpener() { return null; } function _cfAdoptAdded() { return false; }'
 		// An atomic component that prints its own interactive markup, as the
 		// language switcher prints a dropdown button and links.
 		. 'var COMPONENTS = { language_switcher: { toHTML: function () { return "<div class=\\"dropdown\\"><button type=\\"button\\">EN</button><ul><li><a href=\\"#\\">English</a></li></ul></div>"; } } };'

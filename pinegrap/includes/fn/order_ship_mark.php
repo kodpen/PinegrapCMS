@@ -262,6 +262,23 @@ function pg_order_ship_mark_offered($status, $addresses, $has_parcel, $items)
 }
 
 /**
+ * Whether an address is not offered the mark only because all that is left of
+ * it is not in the shop yet. Pure.
+ *
+ * @param  string $status     as pg_order_ship_mark_offered() takes them
+ * @param  int    $addresses
+ * @param  bool   $has_parcel
+ * @param  array  $items
+ * @return bool
+ */
+function pg_order_ship_mark_not_in($status, $addresses, $has_parcel, $items)
+{
+    $skip = pg_shipping_bulk_mark_skip((string) $status, (int) $addresses, (bool) $has_parcel, pg_shipping_bulk_mark_left($items));
+
+    return pg_order_bulk_ship_refunded($skip, array($items), array()) === 'not_in';
+}
+
+/**
  * Whether any of the parcels told the customer: a number that a carrier
  * label did not put there. A label is bought without a word to the
  * customer, so its address is still marked (and mailed) when it leaves. A
@@ -475,8 +492,9 @@ function pg_order_ship_mark_request($recipient, $items, $today, $numbers, $typed
  * @param  int $ship_to_id
  * @return array|null recipient (with its pack), items, offered, rest
  *                    (pg_shipping_mark_rest()), ask ('' for nothing to ask),
- *                    waits (units that are not in the shop yet and stay
- *                    uncounted, 0 when it is not offered)
+ *                    not_in (it is not offered because all that is left of
+ *                    it is not in the shop yet), waits (units that are not in
+ *                    the shop yet and stay uncounted, 0 when it is neither)
  */
 function pg_order_ship_mark_read($order_id, $ship_to_id)
 {
@@ -497,16 +515,33 @@ function pg_order_ship_mark_read($order_id, $ship_to_id)
     $items = pg_shipping_mark_lines(is_array($items) ? $items : array(), $ship_to_id, $recipient['pack']);
     $addresses = (int) db_value("SELECT COUNT(*) FROM ship_tos WHERE order_id = '" . $order_id . "'");
 
-    $offered = pg_order_ship_mark_offered((string) $status, $addresses, pg_order_ship_mark_has_told($order_id, $ship_to_id), $items);
+    $told = pg_order_ship_mark_has_told($order_id, $ship_to_id);
+    $offered = pg_order_ship_mark_offered((string) $status, $addresses, $told, $items);
+    $not_in = pg_order_ship_mark_not_in((string) $status, $addresses, $told, $items);
 
     return array(
         'recipient' => $recipient,
         'items'     => $items,
         'offered'   => $offered,
         'rest'      => $offered && pg_shipping_mark_rest($items, $recipient['pack']),
-        'waits'     => $offered ? pg_units_waiting(pg_shipping_mark_items($items, $recipient['pack'])) : 0,
+        'not_in'    => $not_in,
+        'waits'     => ($offered || $not_in) ? pg_units_waiting(pg_shipping_mark_items($items, $recipient['pack'])) : 0,
         'ask'       => $offered ? pg_pack_box_refunded_text(pg_pack_box_refunded($ship_to_id)) : '',
     );
+}
+
+/**
+ * Why an address cannot be marked shipped, with the units it waits for where
+ * that is the reason. Plain text, pure but for lang().
+ *
+ * @param  array|null $mark pg_order_ship_mark_read()
+ * @return string
+ */
+function pg_order_ship_mark_refused_text($mark)
+{
+    $text = lang('This shipment can no longer be marked shipped.');
+
+    return !empty($mark['not_in']) ? $text . ' ' . pg_units_waiting_text($mark['waits']) : $text;
 }
 
 /**

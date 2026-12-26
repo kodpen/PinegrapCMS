@@ -106,6 +106,8 @@ if ($request === 'search_products') {
          ORDER BY " . pg_product_search_order_sql($q) . "short_description, name
          LIMIT 10"
     );
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/event_ticket_only.php');
+    pg_event_ticket_only(array_column((array) $rows, 'id'));
     $results = array();
     $exempt = local_sale_tax_exempt();
     $include = pg_prices_include_tax();

@@ -1044,13 +1044,13 @@ function pg_shipping_bulk_mark_request($recipients, $items, $today)
 
 /**
  * Whether any of the lines still has something to ship; what was refunded
- * before it was sent is not, nor are units that are not in the shop yet once
- * the line's quantity is recorded: a mark would tell the customer of the same
- * parcel again.
+ * before it was sent is not, nor are units that are not in the shop yet
+ * (pg_shipping_mark_waits()): a mark would tell the customer of a parcel that
+ * left before, or of none.
  *
  * @param  array $items order_items rows: quantity, shipped_quantity, and
- *                      where known refunded (before sending), held
- *                      (pg_units_held_lines()), show_shipped_quantity
+ *                      where known refunded (before sending) and held
+ *                      (pg_units_held_lines())
  * @return bool
  */
 function pg_shipping_bulk_mark_left($items)
@@ -1066,15 +1066,15 @@ function pg_shipping_bulk_mark_left($items)
 
 /**
  * Whether all the shop holds of a line that is short is counted: the rest is
- * sent when it comes in. Pure.
+ * sent when it comes in. So is a line sold on pre-order of which nothing is
+ * here, counted or not. Pure.
  *
  * @param  array $item as pg_shipping_bulk_mark_left() takes it
  * @return bool
  */
 function pg_shipping_mark_waits($item)
 {
-    return isset($item['held']) && ((int) $item['held'] <= (int) $item['shipped_quantity'])
-        && (!empty($item['show_shipped_quantity']) || ((int) $item['shipped_quantity'] > 0));
+    return isset($item['held']) && ((int) $item['held'] <= (int) $item['shipped_quantity']);
 }
 
 /**

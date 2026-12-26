@@ -1053,9 +1053,9 @@ function test_comments_widget_email_page_without_widget_unchanged()
 
 	foreach (array('send_comment_email_to_custom_form_submitter' => '$comments_submitter_email_page_id', 'send_comment_email_to_watchers' => '$comments_watcher_email_page_id') as $fn => $var) {
 		$body = comments_widget_email_test_php_body($fn);
-		$old = '$body = get_page_content(' . $var . ', $system_content = \'\', $extra_system_content, $mode = \'preview\', $email = true);';
+		$old = '$body = get_page_content(' . $var . ', $system_content = \'\', $extra_system_content, $mode = \'preview\', $email = true, array(\'email_sent\' => true));';
 		$check = 'if (pg_comments_page_has_widget(' . $var . ')) {';
-		$new = '$body = get_page_content(' . $var . ', $system_content = \'\', $extra_system_content, $mode = \'preview\', $email = true, array(\'comment_id\' => (int) $comment_id));';
+		$new = '$body = get_page_content(' . $var . ', $system_content = \'\', $extra_system_content, $mode = \'preview\', $email = true, array(\'email_sent\' => true, \'comment_id\' => (int) $comment_id));';
 		pg_assert_same(1, substr_count($body, $old), $fn . ': the old call, unchanged');
 		pg_assert_same(1, substr_count($body, $check), $fn . ': asked once whether the page places a comments widget');
 		pg_assert_same(1, substr_count($body, $new), $fn . ': the comment named only for such a page');
@@ -1127,8 +1127,8 @@ function comments_widget_email_test_fold($body, $var)
 function test_comments_widget_email_mail_functions_folded_back()
 {
 	$frozen = array(
-		'send_comment_email_to_custom_form_submitter' => array('$comments_submitter_email_page_id', 'a6bfd4bc10d44f4c3a50211d6b8f62e0cf5fd72e', 6291),
-		'send_comment_email_to_watchers' => array('$comments_watcher_email_page_id', '38959da568b664da1aae71c5af99cf991af4eb4e', 9632),
+		'send_comment_email_to_custom_form_submitter' => array('$comments_submitter_email_page_id', '2eb30106356a97a24ac4dc10989bf1b2926b5968', 6320),
+		'send_comment_email_to_watchers' => array('$comments_watcher_email_page_id', '0ed2f171b1f11beb8839684cdb8e23a6818ad94c', 9661),
 	);
 
 	foreach ($frozen as $fn => $want) {
@@ -1285,7 +1285,7 @@ function test_comments_widget_email_mail_wiring()
 {
 	$mail = comments_widget_email_test_source('includes/fn/mail.php');
 
-	pg_assert_same(2, substr_count($mail, "array('comment_id' => (int) \$comment_id)"), 'the submitter and watcher e-mails name the comment');
+	pg_assert_same(2, substr_count($mail, "array('email_sent' => true, 'comment_id' => (int) \$comment_id)"), 'the submitter and watcher e-mails name the comment');
 	pg_assert_same(2, substr_count($mail, "return '<div class=\"comment\">"), 'both still build the fixed markup');
 	pg_assert_contains("pg_comment_view_query('?r=' . \$reference_code, \$comment_id) . '#c-' . \$comment_id", $mail, 'the submitter\'s View or Reply link, unchanged');
 	pg_assert_contains("URL_SCHEME . HOSTNAME_SETTING . PATH . \$page_name . \$query_string . '#c-' . \$comment_id", $mail, 'the watchers\' View or Reply link, unchanged');

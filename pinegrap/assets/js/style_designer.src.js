@@ -2855,14 +2855,15 @@ const StyleDesigner = (function () {
      *
      * Check controls OUTSIDE a fieldset keep whatever name they have: two
      * boxes sharing a name are one multi-answer field on purpose (that is
-     * how the Options panel grows a group).
+     * how the Options panel grows a group). A box that was just added is
+     * given its own name before (_cfOwnNames()).
      *
      * Idempotent. Returns true when anything changed.
      */
     function _cfEnsureNames(root, sid) {
         var touched = _cfTableSync(root);
         var list    = _cfControls(root);
-        var taken   = {};
+        var taken   = Object.create(null);
         list.forEach(function (c) { if (c.name) taken[c.name.toLowerCase()] = true; });
 
         var fresh = function (c) {
@@ -2876,7 +2877,7 @@ const StyleDesigner = (function () {
             touched = true;
         };
 
-        var claimed = {};    // lower-cased name → 'fs' | 'check' | 'text'
+        var claimed = Object.create(null);    // lower-cased name → 'fs' | 'check' | 'text'
         var fsLead  = [];    // [{fieldset, itype, name}] — radios and boxes in one fieldset are two questions
         list.forEach(function (c) {
             var key = c.name.toLowerCase();
@@ -2920,9 +2921,135 @@ const StyleDesigner = (function () {
         return touched;
     }
 
+    /**
+     * The fields of `nodes`, just put into the form `root` from the palette
+     * or as a copy (`copied`), are fields of their own: a name or an element
+     * id another field there holds is replaced, and the field that was there
+     * first keeps both. Boxes that shared a name go on sharing the new one,
+     * and the rules inside `nodes` follow it. Kept as they are:
+     *
+     *   - a box that joins a question's fieldset takes that question's name;
+     *   - a copied radio button, one answer of its question;
+     *   - a copied check box beside the group it is an answer of: two boxes
+     *     or more with values of their own, as the Options panel grows them.
+     *
+     * Only what was just added is asked, so a stored form whose boxes share
+     * a name keeps it (_cfEnsureNames()). Returns true when anything changed.
+     */
+    function _cfOwnNames(nodes, root, copied) {
+        var added = new Set(), touched = false;
+        nodes.forEach(function (top) {
+            (function walk(n) { if (n) { added.add(n); (n.children || []).forEach(walk); } })(top);
+        });
+        var isOld = function (c) { return !added.has(c.node); };
+        var list = _cfControls(root), old = list.filter(isOld);
+        if (!old.length || old.length === list.length) return false;
+
+        // Element ids first: a label is read by them.
+        var plain = function () { return Object.create(null); };
+        var ids = plain(), rows = plain(), fresh = plain();
+        old.forEach(function (c) {
+            if (c.id) ids[c.id] = true;
+            var r = (c.node.props._cf && c.node.props._cf.ids) || {};
+            Object.keys(r).forEach(function (p) { rows[p + ':' + r[p]] = true; });
+        });
+        list.forEach(function (c) {
+            if (isOld(c) || !c.id || !ids[c.id]) return;
+            if (!fresh[c.id]) fresh[c.id] = 'f_' + Math.random().toString(36).slice(2, 7);
+            if (c.node.props.id) c.node.props.id = fresh[c.id];
+            else _cfSetAttr(c.node, 'id', fresh[c.id]);
+            touched = true;
+        });
+        added.forEach(function (n) {
+            var target = _cfTagOf(n) === 'label' ? _cfNodeAttr(n, 'for') : null;
+            if (target && fresh[target]) _cfSetAttr(n, 'for', fresh[target]);
+        });
+        if (touched) list = _cfControls(root);
+
+        var questionOf = function (c) { return (c.ranking && c.tag === 'select') ? c.ranking : (c.check ? c.fieldset : null); };
+        var taken = plain(), held = plain(), now = plain();
+        list.forEach(function (c) { if (c.name) taken[_cfNameFold(c.name)] = true; });
+        old.forEach(function (c) { if (c.name) held[_cfNameFold(c.name)] = true; });
+
+        // Is this copied box one more answer of the group it was copied from?
+        var isAnswer = function (c) {
+            if (!copied || !c.check) return false;
+            var same = function (x) { return x.itype === c.itype && _cfNameFold(x.name) === _cfNameFold(c.name); };
+            if (list.filter(function (x) { return !isOld(x) && same(x); }).length > 1) return false;
+            var mates = old.filter(same);
+            if (c.itype === 'radio') return mates.length > 0;
+            var values = {};
+            mates.forEach(function (x) { values[_cfNodeAttr(x.node, 'value') || ''] = true; });
+            if (Object.keys(values).length < 2) return false;
+            var holds = function (n, x) { return n === x || (n.children || []).some(function (k) { return holds(k, x); }); };
+            return (function beside(p) {
+                var kids = p.children || [];
+                return (kids.some(function (k) { return nodes.indexOf(k) !== -1 && holds(k, c.node); }) &&
+                        kids.some(function (k) { return !added.has(k) && mates.some(function (m) { return holds(k, m.node); }); })) ||
+                    kids.some(beside);
+            })(root);
+        };
+
+        list.forEach(function (c) {
+            if (isOld(c)) return;
+            var rec = c.node.props._cf;
+            // The row of a field that is still there is not the copy's.
+            if (rec && rec.ids && Object.keys(rec.ids).some(function (p) { return rows[p + ':' + rec.ids[p]]; })) {
+                delete rec.ids;
+                touched = true;
+            }
+            var to = '', q = questionOf(c), key = _cfNameFold(c.name);
+            if (q && !added.has(q)) {
+                var mate = old.filter(function (x) { return questionOf(x) === q && x.itype === c.itype && x.name; })[0];
+                if (mate) to = mate.name;
+            }
+            if (!to) {
+                if (!key || !held[key]) return;
+                if (!now[key]) {
+                    now[key] = isAnswer(c) ? c.name : _cfSuggestFieldName(c, taken);
+                    taken[_cfNameFold(now[key])] = true;
+                }
+                to = now[key];
+            }
+            if (to === c.name) return;
+            _cfSetAttr(c.node, 'name', to);
+            touched = true;
+        });
+        var rules = _cfRuleNodesOf(root).filter(function (n) { return added.has(n); });
+        Object.keys(now).forEach(function (key) {
+            var was = list.filter(function (c) { return !isOld(c) && _cfNameFold(c.name) === key; })[0];
+            if (was && was.name !== now[key]) _cfRulesRename(rules, was.name.toLowerCase(), now[key]);
+        });
+        return touched;
+    }
+
+    // `nodes` were just added to the page, new from the palette or `copied`:
+    // in a page's own form each control in them is a field of its own
+    // (_cfOwnNames()), then the form's names are settled as after any drop.
+    function _cfAdoptAdded(nodes, copied) {
+        var forms = [];
+        (nodes || []).forEach(function (n) {
+            var w = n ? _cfWidgetOf(n) : null;
+            if (!w || !w.owns || !w.tree) return;
+            var f = forms.filter(function (x) { return x.w.sid === w.sid; })[0];
+            if (!f) forms.push(f = { w: w, nodes: [] });
+            f.nodes.push(n);
+        });
+        var touched = false;
+        forms.forEach(function (f) {
+            if (_cfOwnNames(f.nodes, f.w.tree, copied)) {
+                _sharedDirty[f.w.sid] = true;
+                touched = true;
+            }
+            touched = _cfEnsureNames(f.w.tree, f.w.sid) || touched;
+        });
+        if (touched && typeof renderProperties === 'function') setTimeout(renderProperties, 0);
+        return touched;
+    }
+
     // A control that lands inside a page-owned form widget is a field of it
-    // from that moment — named, grouped, deduplicated — whether it came from
-    // the palette, a paste, a duplicate or an undo.
+    // from that moment — named, grouped, deduplicated — whether it was
+    // moved there or came with an undo. What is new there: _cfAdoptAdded().
     function _cfAdoptOnDrop(node) {
         if (!node) return false;
         var w = _cfWidgetOf(node);
@@ -4664,15 +4791,18 @@ const StyleDesigner = (function () {
         // Another field's "Required when", "Shown when" or "Not before" names this field
         // (the server finds it by name, pg_cf_rule_other_field()): it moves
         // to the new name, else the rule would quietly stop holding.
-        if (was && was !== name.toLowerCase()) {
-            _cfRuleNodesOf(root).forEach(function (n) {
-                var rules = _cfRulesOf(n);
-                ['required_when', 'shown_when', 'not_before'].forEach(function (kind) { _cfRuleRenameField(rules[kind], was, name); });
-                // An update time counts from the field it names.
-                if (rules.kind && rules.kind.is === 'updated' && String(rules.kind.after || '').toLowerCase() === was) rules.kind.after = name;
-            });
-        }
+        if (was && was !== name.toLowerCase()) _cfRulesRename(_cfRuleNodesOf(root), was, name);
         return true;
+    }
+
+    // The rules of `nodes` that name the field `was` (lower case) name `name`.
+    function _cfRulesRename(nodes, was, name) {
+        nodes.forEach(function (n) {
+            var rules = _cfRulesOf(n);
+            ['required_when', 'shown_when', 'not_before'].forEach(function (kind) { _cfRuleRenameField(rules[kind], was, name); });
+            // An update time counts from the field it names.
+            if (rules.kind && rules.kind.is === 'updated' && String(rules.kind.after || '').toLowerCase() === was) rules.kind.after = name;
+        });
     }
 
     /* ── Member widgets: the control as a sign-up field ─────────────────
@@ -5132,7 +5262,7 @@ const StyleDesigner = (function () {
      *
      * Plain Bootstrap 5.3 markup, Turkish default text, a `name` seeded from
      * the kind. Dropped inside a custom form widget the block is a field
-     * from that moment (_cfAdoptOnDrop renames it unique); dropped anywhere
+     * from that moment (_cfAdoptAdded() names it unique); dropped anywhere
      * else it is ordinary markup. The label is an element the designer may
      * delete — the field then keeps the name given in the panel.
      */
@@ -6700,9 +6830,10 @@ const StyleDesigner = (function () {
     // panel's open/closed flag `_expanded` (selecting sets it on the
     // ancestors, see _pgBaselineTreeKey()); empty lists and objects (a
     // selection writes an empty `_attrs`, and a tree saved and loaded again
-    // can bring `[]` back for `{}`); a form control's `name` attribute and
-    // its stored row ids `_cf.ids` (a form widget renames every copy of a
-    // field, _cfEnsureNames()). null when the node cannot be written.
+    // can bring `[]` back for `{}`); a form control's `name`, its element id
+    // with the `for` of its label, and its stored row ids `_cf.ids` (a form
+    // widget gives every copy of a field its own, _cfOwnNames()). null when
+    // the node cannot be written.
     function _sdPasteShape(node) {
         var copy;
         try { copy = cloneTree(node); } catch (e) { return null; }
@@ -6713,9 +6844,11 @@ const StyleDesigner = (function () {
             var p = n.props;
             var tag = (n.type === 'semantic' && p) ? String(p.tag || '').toLowerCase() : '';
             if (tag === 'input' || tag === 'select' || tag === 'textarea') {
-                if (Array.isArray(p._attrs)) p._attrs = p._attrs.filter(function (a) { return !(a && a.name === 'name'); });
+                if (Array.isArray(p._attrs)) p._attrs = p._attrs.filter(function (a) { return !(a && (a.name === 'name' || a.name === 'id')); });
+                delete p.id;
                 if (p._cf && typeof p._cf === 'object') delete p._cf.ids;
             }
+            if (tag === 'label' && Array.isArray(p._attrs)) p._attrs = p._attrs.filter(function (a) { return !(a && a.name === 'for'); });
             if (Array.isArray(n.children)) n.children.forEach(strip);
         })(copy);
         // Keys in order, and an empty list or object counts as none.
@@ -6774,9 +6907,7 @@ const StyleDesigner = (function () {
         copies.forEach(function (c) { _sdCoCopyFields(c, owner ? owner.sid : 0); });
         // A control pasted into a custom form widget becomes a field of it,
         // exactly as if it had been dragged there.
-        if (typeof _cfAdoptOnDrop === 'function') {
-            spot.parent.children.forEach(function (c) { _cfAdoptOnDrop(c); });
-        }
+        if (typeof _cfAdoptAdded === 'function') _cfAdoptAdded(copies, true);
         selectedNodes = [];
         if (last) { selectedNode = last; expandAncestors(last, tree); }
         if (owner && owner.sid) _sharedDirty[owner.sid] = true;
@@ -21509,7 +21640,7 @@ const StyleDesigner = (function () {
         if (st.loading || (st.tables && (Date.now() - st.at) < 30000)) return st;
         st.loading = true;
         if (st.tables) _sdDataViewStale();
-        _pgApiPost('data_view_tables', {}).then(function (res) {
+        st.asked = _pgApiPost('data_view_tables', {}).then(function (res) {
             var before = JSON.stringify([st.ready, st.tables]);
             st.loading = false;
             st.at = Date.now();
@@ -21534,6 +21665,16 @@ const StyleDesigner = (function () {
         id = parseInt(id, 10) || 0;
         for (var i = 0; i < list.length; i++) if (list[i].id === id) return list[i];
         return null;
+    }
+
+    // Whether the settings name a column the table's list here lacks: one
+    // opened to the site since the list was read.
+    function _sdDataViewNamesNewer(cfg, table) {
+        if (!cfg || !table || !Array.isArray(table.columns)) return false;
+        var names = [].concat(cfg.columns || [], cfg.values || [], (cfg.where || []).map(function (w) { return w ? w.column : ''; }), [cfg.label, cfg.sort]);
+        return names.some(function (id) {
+            return /^[0-9]+$/.test(String(id)) && !table.columns.some(function (c) { return String(c.id) === String(id); });
+        });
     }
 
     // A description held to what the chosen table opens to the site
@@ -22155,7 +22296,14 @@ const StyleDesigner = (function () {
         _sdPatchSysCfgOut(sid, function (cfg) {
             mutate(cfg);
             _sdDataViewFit(cfg, _sdDataViewTableOf(cfg.table));
-        }, { afterSave: function () {
+        }, { before: function (cfg, again) {
+            // A column another window uses and this one does not know yet
+            // would be taken out by the fit: the tables are asked again first.
+            if (!_sdDataViewNamesNewer(cfg, _sdDataViewTableOf(cfg.table))) return false;
+            _sdDataViewTables.at = 0;
+            _sdDataViewTablesGet().asked.then(again);
+            return true;
+        }, afterSave: function () {
             if (typeof then === 'function') {
                 var saved = {};
                 try { saved = JSON.parse((_sharedCache[sid] && _sharedCache[sid].system_region_config) || '{}') || {}; } catch (e) { saved = {}; }
@@ -22247,31 +22395,36 @@ const StyleDesigner = (function () {
                 });
             });
         });
+        // Condition `at` as the panel shows it, and one change of it
+        // (_swRowsChanged()).
+        var whereChange = function (sid, at, parts) {
+            var part = function (name) {
+                var el = root.querySelector('[data-sw-dv-where="' + name + '"][data-sw-dv-at="' + at + '"]');
+                return el ? el.value : '';
+            };
+            return {
+                at: at, count: root.querySelectorAll('[data-sw-dv-where="column"]').length, seen: _swRowsSeen(sid, 'where')[at], id: 'column', parts: parts,
+                row: { column: parseInt(part('column'), 10) || 0, op: part('op'), value: String(part('value')).slice(0, 200) }
+            };
+        };
         root.querySelectorAll('[data-sw-dv-where]').forEach(function (el) {
             el.addEventListener('change', function () {
                 var part = el.getAttribute('data-sw-dv-where'), at = parseInt(el.getAttribute('data-sw-dv-at'), 10) || 0, v = el.value;
+                var change = whereChange(sidOf(el), at, (part === 'column') ? ['column', 'op', 'value'] : [part === 'op' ? 'op' : 'value']);
                 _sdDataViewWrite(sidOf(el), function (cfg) {
-                    var list = Array.isArray(cfg.where) ? cfg.where : [];
-                    if (!list[at]) return;
                     if (part === 'column') {
                         // Another column takes its own first comparison.
                         var col = (_sdDataViewTableOf(cfg.table) || { columns: [] }).columns.filter(function (c) { return c.id === v; })[0];
-                        list[at] = col ? _sdDataViewWhereStart(col) : { column: parseInt(v, 10) || 0, op: '', value: '' };
-                    } else if (part === 'op') {
-                        list[at].op = v;
-                    } else {
-                        list[at].value = String(v).slice(0, 200);
+                        change.row = col ? _sdDataViewWhereStart(col) : { column: parseInt(v, 10) || 0, op: '', value: '' };
                     }
-                    cfg.where = list;
+                    cfg.where = _swRowsChanged(cfg.where, change);
                 });
             });
         });
         root.querySelectorAll('[data-sw-dv-where-del]').forEach(function (el) {
             el.addEventListener('click', function () {
-                var at = parseInt(el.getAttribute('data-sw-dv-where-del'), 10) || 0;
-                _sdDataViewWrite(sidOf(el), function (cfg) {
-                    cfg.where = (Array.isArray(cfg.where) ? cfg.where : []).filter(function (w, i) { return i !== at; });
-                });
+                var change = whereChange(sidOf(el), parseInt(el.getAttribute('data-sw-dv-where-del'), 10) || 0, null);
+                _sdDataViewWrite(sidOf(el), function (cfg) { cfg.where = _swRowsChanged(cfg.where, change); });
             });
         });
         root.querySelectorAll('[data-sw-dv-where-add]').forEach(function (el) {
@@ -25106,7 +25259,8 @@ const StyleDesigner = (function () {
         // field of that form; one dragged back out stops being one. Doing it
         // on the drop is the whole point — "I put an input in the form" and
         // "the form has that field" should not be two separate actions.
-        _cfAdoptOnDrop(_origDroppedNode);
+        if (altCopy || (dragData && dragData.source === 'palette')) _cfAdoptAdded([_origDroppedNode], altCopy);
+        else _cfAdoptOnDrop(_origDroppedNode);
         render();
         if (typeof _sdVarsEnsure === 'function') _sdVarsEnsure([_origDroppedNode]);
         // If a shared_ref was just dropped and its tree isn't cached yet, fetch it and re-render.
@@ -31258,7 +31412,36 @@ const StyleDesigner = (function () {
             // on reload).
             _sharedDirty[sharedHit.sid] = true;
         }
+        _cfAdoptAdded([clone], true);
         selectedNode = clone;
+        render();
+    }
+
+    // "Duplicate" of the context menus: a copy of every node of `targets`
+    // right after it, as one history step, the last copy selected. The
+    // copies' ids are renewed as one set, as a paste's are.
+    function _sdDuplicateNodes(targets) {
+        saveState();
+        var made = [];
+        targets.forEach(function (n) {
+            if (n.type === 'root' || _blockDuplicateWithToast(n)) return;
+            var owner = _sdAnyParent(n);
+            if (!owner) return;
+            var clone = cloneTree(n);
+            (function reId(nd) { nd._id = gid(); if (nd.children) nd.children.forEach(reId); })(clone);
+            made.push({ of: n, clone: clone, owner: owner });
+        });
+        var clones = made.map(function (m) { return m.clone; });
+        _sdCopyFreshIds({ children: clones }, _sdIdsInUse());
+        made.forEach(function (m) {
+            m.owner.parent.children.splice(m.owner.parent.children.indexOf(m.of) + 1, 0, m.clone);
+            _sdCoCopyFields(m.clone, m.owner.sid);
+            expandAncestors(m.clone, tree);
+            if (m.owner.sid) _sharedDirty[m.owner.sid] = true;
+        });
+        _cfAdoptAdded(clones, true);
+        selectedNodes = [];
+        if (clones.length) selectedNode = clones[clones.length - 1];
         render();
     }
 
@@ -40845,27 +41028,7 @@ const StyleDesigner = (function () {
                 items.push({ icon: 'bi-ui-checks-grid', label: _sdT('Select similar'), key: 'S', handler: function () { _sdSimOpen(node); } });
             }
             items.push(_sdGuardItem({ icon: 'bi-arrows-move', label: _sdT('Move…'), handler: function() { _sdMoveOpen(targets); } }, targets));
-            items.push(_sdGuardItem({ icon: 'bi-copy', label: _sdT('Duplicate') + (multi ? ' (' + targets.length + ')' : ''), handler: function() {
-                saveState();
-                var lastCloned = null;
-                targets.forEach(function(tgt) {
-                    if (_blockDuplicateWithToast(tgt)) return;
-                    var cloned = cloneTree(tgt);
-                    (function reId(n) { n._id = gid(); if (n.children) n.children.forEach(reId); })(cloned);
-                    var owner = _sdAnyParent(tgt);
-                    if (owner) {
-                        var idx = owner.parent.children.indexOf(tgt);
-                        owner.parent.children.splice(idx + 1, 0, cloned);
-                        _sdCoCopyFields(cloned, owner.sid);
-                        expandAncestors(cloned, tree);
-                        lastCloned = cloned;
-                        if (owner.sid) _sharedDirty[owner.sid] = true;
-                    }
-                });
-                selectedNodes = [];
-                if (lastCloned) selectedNode = lastCloned;
-                render();
-            }}, targets));
+            items.push(_sdGuardItem({ icon: 'bi-copy', label: _sdT('Duplicate') + (multi ? ' (' + targets.length + ')' : ''), handler: function() { _sdDuplicateNodes(targets); }}, targets));
             items.push(_sdGuardItem({ icon: 'bi-trash', label: _sdT('Delete') + (multi ? ' (' + targets.length + ')' : ''), danger: true, handler: function() {
                 if (targets.length === 1 && _sdDeleteProtectedAsk(targets[0])) return;
                 saveState();
@@ -42348,22 +42511,7 @@ const StyleDesigner = (function () {
             _sdGuardItem({ icon: 'bi-clipboard-check', label: _sdT('Paste'), disabled: !(clipboardNodes && clipboardNodes.length), handler: function() {
                 _sdPasteNodes(clipboardNodes);
             }}, [selectedNode || node]),
-            _sdGuardItem({ icon: 'bi-copy', label: _sdT('Duplicate') + (multi ? ' (' + targets.length + ')' : ''), handler: function() {
-                saveState();
-                var lc = null;
-                targets.filter(function(n) { return n.type !== 'root'; }).forEach(function(tgt) {
-                    if (_blockDuplicateWithToast(tgt)) return;
-                    var owner = _sdAnyParent(tgt); if (!owner) return;
-                    var cl = cloneTree(tgt);
-                    (function reId(nd) { nd._id = gid(); if (nd.children) nd.children.forEach(reId); })(cl);
-                    owner.parent.children.splice(owner.parent.children.indexOf(tgt) + 1, 0, cl);
-                    _sdCoCopyFields(cl, owner.sid);
-                    if (owner.sid) _sharedDirty[owner.sid] = true;
-                    lc = cl;
-                });
-                selectedNodes = []; if (lc) selectedNode = lc;
-                render();
-            }}, targets),
+            _sdGuardItem({ icon: 'bi-copy', label: _sdT('Duplicate') + (multi ? ' (' + targets.length + ')' : ''), handler: function() { _sdDuplicateNodes(targets); }}, targets),
             (recItem ? { sep: true } : null),
             recItem,
             { sep: true },
@@ -42949,6 +43097,7 @@ const StyleDesigner = (function () {
                         _sdPlaceDialogOpener(_nNode);
                         _sharedDirty[_rfSid2] = true;
                         selectedNode = _nNode;
+                        _cfAdoptAdded([_nNode]);
                         render();
                         dragData = null;
                         return;
@@ -50173,75 +50322,32 @@ const StyleDesigner = (function () {
         }
 
         // ── Form selection dropdown (which custom form to show submissions of) ──
-        // On change: PATCH system_region_config.custom_form_page_id → update cache →
-        // eagerly fetch the new form's fields → re-render (data binding panel sees new fields).
+        // On change: custom_form_page_id is written into the stored settings
+        // (_patchSysCfg()) → the new form's fields are fetched → re-render
+        // (data binding panel sees new fields).
         var formSel = document.getElementById('sd-sw-form-id');
         if (formSel) formSel.addEventListener('change', function () {
             var sid = parseInt(this.dataset.swId, 10);
-            if (!sid) return;
+            if (!sid || !_sharedCache[sid]) return;
             var newFormId = /^tab:/.test(this.value) ? this.value : (parseInt(this.value, 10) || 0);
-            var cached = _sharedCache[sid];
-            if (!cached) return;
-            var _cfgRaw = cached.system_region_config || null;
-            var _cfg = null;
-            if (_cfgRaw) { try { _cfg = JSON.parse(_cfgRaw); } catch (e) {} }
-            if (!_cfg) _cfg = {};
-            _cfg.custom_form_page_id = newFormId;
-            // Drop legacy field name if present so we keep one source of truth going forward
-            if (typeof _cfg.form_page_id !== 'undefined') delete _cfg.form_page_id;
-            // Always set regionType — internal sentinel for the PHP renderer.
-            // 'form_list_view' matches Pinegrap's existing page-type naming convention.
-            if (!_cfg.regionType || _cfg.regionType === 'submitted_forms_list' ||
-                _cfg.regionType === 'form_list' || _cfg.regionType === 'blog_list') {
-                _cfg.regionType = 'form_list_view';
-            }
-            // Invalidate the previously-saved detail_page_id whenever the form
-            // changes — form_item_view pages are bound 1:1 to a custom form,
-            // so the old pick almost certainly belongs to the wrong form now.
-            // Leaving it would silently 404 every detail link. The user can
-            // re-pick from the (newly filtered) dropdown after re-render.
-            if (typeof _cfg.detail_page_id !== 'undefined') delete _cfg.detail_page_id;
-
-            var apiBase = (typeof path !== 'undefined' ? path : '') +
-                          (typeof software_directory !== 'undefined' ? software_directory + '/' : '') + 'api.php';
-            var token   = (typeof software_token !== 'undefined') ? software_token : '';
-            var xhr = new XMLHttpRequest();
-            xhr.open('POST', apiBase, true);
-            xhr.setRequestHeader('Content-Type', 'application/json');
-            xhr.onreadystatechange = function () {
-                if (xhr.readyState !== 4) return;
-                try {
-                    var resp = JSON.parse(xhr.responseText);
-                    if (resp && resp.status === 'success') {
-                        if (_sharedCache[sid]) _sharedCache[sid].system_region_config = JSON.stringify(_cfg);
-                        // Fetch the new form's fields (fresh — the form may have
-                        // been edited since they were cached) and rebuild the
-                        // layout from them: the old layout's bindings named the
-                        // previous form's fields.
-                        if (newFormId) {
-                            _fetchFormFields(newFormId, function (fields) {
-                                _swApplyFormLayout(sid, _cfg.regionType, fields);
-                            }, true);
-                        } else {
-                            render();
-                            renderProperties();
-                        }
-                        sdToast(_sdT('The form binding was saved.'), 'success');
+            _patchSysCfg(sid, function (cfg) { _swFormBound(cfg, newFormId); }, {
+                silent: true,
+                afterSave: function () {
+                    // Fetch the new form's fields (fresh — the form may have
+                    // been edited since they were cached) and rebuild the
+                    // layout from them: the old layout's bindings named the
+                    // previous form's fields.
+                    if (newFormId) {
+                        _fetchFormFields(newFormId, function (fields) {
+                            _swApplyFormLayout(sid, _swFormViewConfig(sid).regionType, fields);
+                        }, true);
                     } else {
-                        sdToast((resp && resp.message) ? resp.message : _sdT('The save failed.'), 'error');
+                        render();
+                        renderProperties();
                     }
-                } catch (e) {
-                    sdToast(_sdT('The server returned an invalid response.'), 'error');
+                    sdToast(_sdT('The form binding was saved.'), 'success');
                 }
-            };
-            xhr.onerror = function () { sdToast(_sdT('Network error.'), 'error'); };
-            xhr.send(JSON.stringify({
-                action: 'shared_component',
-                sub_action: 'update_config',
-                id: sid,
-                system_region_config: JSON.stringify(_cfg),
-                token: token
-            }));
+            });
         });
 
         // ── Widget name ─────────────────────────────────────────────────────
@@ -50393,7 +50499,18 @@ const StyleDesigner = (function () {
                 var _cfg = null;
                 try { _cfg = JSON.parse(fresh.system_region_config || 'null'); } catch (e) {}
                 if (!_cfg) _cfg = {};
+                // `opts.before(cfg, again)` may ask for something first; it
+                // answers true and calls `again`, which reads anew.
+                var _before = opts.before;
+                opts.before = null;
+                if (_before && _before(_cfg, function () { _patchSysCfgRun(sid, mutate, opts, done); })) return;
                 var _was = JSON.stringify(_cfg);
+                // Changed in another window since this one read them: the
+                // panel is drawn again after the save, so its rows stand
+                // for what is stored.
+                var _seen = null;
+                try { _seen = JSON.parse((_sharedCache[sid] && _sharedCache[sid].system_region_config) || 'null'); } catch (e) {}
+                var _elsewhere = !!_seen && JSON.stringify(_seen) !== _was;
                 mutate(_cfg);
                 _swNotSetWritten(_cfg, JSON.parse(_was));
 
@@ -50416,6 +50533,7 @@ const StyleDesigner = (function () {
                             _sharedCache[sid].system_region_config = JSON.stringify(_cfg);
                             if (!opts.silent) sdToast(_sdT('The list setting was updated.'), 'success');
                             if (opts.afterSave) opts.afterSave();
+                            if (_elsewhere) { render(); renderProperties(); }
                         } else {
                             if (typeof console !== 'undefined' && console.warn) {
                                 console.warn('[_patchSysCfg] API rejected save', resp);
@@ -50670,11 +50788,11 @@ const StyleDesigner = (function () {
         }
 
         // ── Form list view filters ─────────────────────────────────────────
-        // The list is rebuilt from the panel on every change, so the saved
-        // order is the order on screen. A new field or dynamic value changes
-        // which inputs the row needs, so those re-render the panel. The rows
-        // are written to the key they carry (data-sw-filter-key), 'filters'
-        // when none.
+        // A change writes its own row into the stored list
+        // (_swRowsChanged()). A new field or dynamic value changes which
+        // inputs the row needs, so those re-render the panel. The rows are
+        // written to the key they carry (data-sw-filter-key), 'filters' when
+        // none.
         var _swFilterKey = function (el) { return (el && el.getAttribute('data-sw-filter-key')) || 'filters'; };
         var _swFilterEls = document.querySelectorAll('.sd-sw-filter');
         // The rows of one list: a widget's own filters and its placement's
@@ -50682,47 +50800,60 @@ const StyleDesigner = (function () {
         var _swReadFilters = function (key) {
             var out = [];
             document.querySelectorAll('.sd-sw-filter').forEach(function (el) {
-                if (_swFilterKey(el) !== key) return;
-                var q = function (c) { return el.querySelector(c); };
-                var dyn = q('.sd-sw-filter-dyn') ? q('.sd-sw-filter-dyn').value : '';
-                var val = q('.sd-sw-filter-value') ? String(q('.sd-sw-filter-value').value || '') : '';
-                if (q('.sd-sw-filter-value') && q('.sd-sw-filter-value').type === 'datetime-local' && val) val = val.replace('T', ' ');
-                // The days for "days ago" (a number), the parameter name for
-                // a value from the address (a string, as the input holds it:
-                // the stored name, or the edited one that its change handler
-                // normalised; a stored name the server refuses keeps its
-                // warning until the designer edits it).
-                var attr = '';
-                if (dyn === 'days ago' && q('.sd-sw-filter-days')) attr = parseInt(q('.sd-sw-filter-days').value, 10) || 0;
-                if (dyn === 'url parameter') attr = q('.sd-sw-filter-param')
-                    ? String(q('.sd-sw-filter-param').value || '')
-                    : String(el.getAttribute('data-attr') || '');
-                // The rows field's name for the rows of the shown record.
-                if (dyn === 'shown record rows') attr = q('.sd-sw-filter-rows')
-                    ? String(q('.sd-sw-filter-rows').value || '').trim().slice(0, 255)
-                    : String(el.getAttribute('data-attr') || '');
-                out.push({
-                    field: q('.sd-sw-filter-field') ? q('.sd-sw-filter-field').value : '',
-                    operator: q('.sd-sw-filter-op') ? q('.sd-sw-filter-op').value : 'is equal to',
-                    value: dyn ? '' : val.slice(0, 255),
-                    dynamic_value: dyn,
-                    dynamic_value_attribute: attr
-                });
+                if (_swFilterKey(el) === key) out.push(_swReadFilter(el));
             });
             return out;
         };
-        // A placement's rows go on the selected shared_ref node; a widget's
-        // into its config.
-        var _swSaveFilters = function (sid, key, list, rerender) {
+        var _swReadFilter = function (el) {
+            var q = function (c) { return el.querySelector(c); };
+            var dyn = q('.sd-sw-filter-dyn') ? q('.sd-sw-filter-dyn').value : '';
+            var val = q('.sd-sw-filter-value') ? String(q('.sd-sw-filter-value').value || '') : '';
+            if (q('.sd-sw-filter-value') && q('.sd-sw-filter-value').type === 'datetime-local' && val) val = val.replace('T', ' ');
+            // The days for "days ago" (a number), the parameter name for
+            // a value from the address (a string, as the input holds it:
+            // the stored name, or the edited one that its change handler
+            // normalised; a stored name the server refuses keeps its
+            // warning until the designer edits it).
+            var attr = '';
+            if (dyn === 'days ago' && q('.sd-sw-filter-days')) attr = parseInt(q('.sd-sw-filter-days').value, 10) || 0;
+            if (dyn === 'url parameter') attr = q('.sd-sw-filter-param')
+                ? String(q('.sd-sw-filter-param').value || '')
+                : String(el.getAttribute('data-attr') || '');
+            // The rows field's name for the rows of the shown record.
+            if (dyn === 'shown record rows') attr = q('.sd-sw-filter-rows')
+                ? String(q('.sd-sw-filter-rows').value || '').trim().slice(0, 255)
+                : String(el.getAttribute('data-attr') || '');
+            return {
+                field: q('.sd-sw-filter-field') ? q('.sd-sw-filter-field').value : '',
+                operator: q('.sd-sw-filter-op') ? q('.sd-sw-filter-op').value : 'is equal to',
+                value: dyn ? '' : val.slice(0, 255),
+                dynamic_value: dyn,
+                dynamic_value_attribute: attr
+            };
+        };
+        // One change of row `at` (-1: a new row, `part` 'delete': the row
+        // goes). A placement's rows go on the selected shared_ref node; a
+        // widget's into its stored settings.
+        var _swSaveFilter = function (sid, key, at, part, row, rerender) {
+            var shown = _swReadFilters(key);
             if (key === 'placement') {
                 if (!selectedNode || selectedNode.type !== 'shared_ref') return;
                 if (!_collab.mayEdit) { _sdReadOnlyNudge(); renderProperties(); return; }
+                if (at < 0) shown.push(row);
+                else if (part === 'delete') shown.splice(at, 1);
+                else shown[at] = row;
                 saveState();
-                _swPlacementSet(selectedNode, 'filters', list);
+                _swPlacementSet(selectedNode, 'filters', shown);
                 render();
                 return;
             }
-            _patchSysCfg(sid, function (cfg) { cfg[key] = list; },
+            var change = {
+                at: at, count: shown.length, seen: _swRowsSeen(sid, key)[at], row: row, id: 'field',
+                parts: (part === 'delete') ? null
+                    : (part === 'operator') ? ['operator']
+                    : ((part === 'field') ? ['field'] : []).concat(['value', 'dynamic_value', 'dynamic_value_attribute'])
+            };
+            _patchSysCfg(sid, function (cfg) { cfg[key] = _swRowsChanged(cfg[key], change); },
                 rerender ? { afterSave: function () { renderProperties(); } } : undefined);
         };
         _swFilterEls.forEach(function (el) {
@@ -50733,21 +50864,21 @@ const StyleDesigner = (function () {
             if (!sid) return;
             var key = _swFilterKey(el);
             var idx = parseInt(el.getAttribute('data-idx'), 10) || 0;
-            var save = function (list, rerender) { _swSaveFilters(sid, key, list, rerender); };
+            var save = function (part, rerender) { _swSaveFilter(sid, key, idx, part, _swReadFilter(el), rerender); };
             var fieldEl = el.querySelector('.sd-sw-filter-field');
             if (fieldEl) fieldEl.addEventListener('change', function () {
-                var list = _swReadFilters(key);
                 // Another field has another type: its value and dynamic
                 // value no longer apply.
-                if (list[idx]) { list[idx].value = ''; list[idx].dynamic_value = ''; list[idx].dynamic_value_attribute = ''; }
-                save(list, true);
+                var row = _swReadFilter(el);
+                row.value = ''; row.dynamic_value = ''; row.dynamic_value_attribute = '';
+                _swSaveFilter(sid, key, idx, 'field', row, true);
             });
             var dynEl = el.querySelector('.sd-sw-filter-dyn');
-            if (dynEl) dynEl.addEventListener('change', function () { save(_swReadFilters(key), true); });
+            if (dynEl) dynEl.addEventListener('change', function () { save('value', true); });
             ['.sd-sw-filter-op', '.sd-sw-filter-value', '.sd-sw-filter-days'].forEach(function (c) {
                 var inp = el.querySelector(c);
                 // A length's line says whether the value can be read.
-                if (inp) inp.addEventListener('change', function () { save(_swReadFilters(key), el.hasAttribute('data-length')); });
+                if (inp) inp.addEventListener('change', function () { save(c === '.sd-sw-filter-op' ? 'operator' : 'value', el.hasAttribute('data-length')); });
             });
             // The name being edited is stored normalised (lower case, a-z,
             // 0-9 and _ only, at most 32 characters; the re-rendered input
@@ -50756,25 +50887,19 @@ const StyleDesigner = (function () {
             var paramEl = el.querySelector('.sd-sw-filter-param');
             if (paramEl) paramEl.addEventListener('change', function () {
                 this.value = String(this.value || '').trim().toLowerCase().replace(/[^a-z0-9_]/g, '').slice(0, 32);
-                save(_swReadFilters(key), true);
+                save('value', true);
             });
             var rowsEl = el.querySelector('.sd-sw-filter-rows');
-            if (rowsEl) rowsEl.addEventListener('change', function () { save(_swReadFilters(key), true); });
+            if (rowsEl) rowsEl.addEventListener('change', function () { save('value', true); });
             var delEl = el.querySelector('.sd-sw-filter-del');
-            if (delEl) delEl.addEventListener('click', function () {
-                var list = _swReadFilters(key);
-                list.splice(idx, 1);
-                save(list, true);
-            });
+            if (delEl) delEl.addEventListener('click', function () { save('delete', true); });
         });
         document.querySelectorAll('.sd-sw-filter-add').forEach(function (fAddEl) {
             fAddEl.addEventListener('click', function () {
                 var sid = parseInt(this.dataset.swId, 10);
                 if (!sid) return;
-                var key = _swFilterKey(this);
-                var list = _swReadFilters(key);
-                list.push({ field: '', operator: 'is equal to', value: '', dynamic_value: '', dynamic_value_attribute: '' });
-                _swSaveFilters(sid, key, list, true);
+                _swSaveFilter(sid, _swFilterKey(this), -1, 'add',
+                    { field: '', operator: 'is equal to', value: '', dynamic_value: '', dynamic_value_attribute: '' }, true);
             });
         });
 
@@ -50818,16 +50943,20 @@ const StyleDesigner = (function () {
                 }, { afterSave: function () { renderProperties(); } });
             });
         }
-        // sort_options multi-toggle (each pill writes its key to/from the array)
+        // sort_options multi-toggle (each pill writes its key to/from the
+        // stored array; an empty one means every option, as the site reads it)
         document.querySelectorAll('.sd-sw-sort-opt').forEach(function (el) {
             el.addEventListener('change', function () {
                 var sid = parseInt(this.dataset.swId, 10);
                 if (!sid) return;
-                var picked = [];
-                document.querySelectorAll('.sd-sw-sort-opt').forEach(function (t) {
-                    if (t.checked && t.dataset.key) picked.push(t.dataset.key);
+                var key = this.dataset.key, on = !!this.checked, keys = [];
+                if (!key) return;
+                document.querySelectorAll('.sd-sw-sort-opt').forEach(function (t) { if (t.dataset.key) keys.push(t.dataset.key); });
+                var seen = _swRowsSeen(sid, 'sort_options');
+                _patchSysCfg(sid, function (cfg) {
+                    var had = (Array.isArray(cfg.sort_options) && cfg.sort_options.length) ? cfg.sort_options : keys;
+                    cfg.sort_options = _swListSwitched(had, keys, key, on, seen, 0);
                 });
-                _patchSysCfg(sid, function (cfg) { cfg.sort_options = picked; });
             });
         });
 
@@ -51504,14 +51633,16 @@ const StyleDesigner = (function () {
                 var key = this.dataset.swCfgList;
                 var kind = this.dataset.swCfgListKind || '';
                 var max = parseInt(this.dataset.swCfgListMax || '0', 10) || 0;
+                var on = !!this.checked, value = _swCfgListValues([{ checked: true, value: this.value }], kind, 0)[0];
+                if (value === undefined) return;
                 var boxes = [];
                 document.querySelectorAll('#sd-properties [data-sw-cfg-list="' + key + '"][data-sw-id="' + sid + '"]').forEach(function (c) {
-                    boxes.push({ checked: !!c.checked, value: c.value });
+                    boxes.push({ checked: true, value: c.value });
                 });
-                var ids = _swCfgListValues(boxes, kind, max);
+                var all = _swCfgListValues(boxes, kind, 0), seen = _swRowsSeen(sid, key);
                 // A page list repaints: its notes and the boxes it disables
                 // at the maximum follow what is ticked.
-                _patchSysCfg(sid, function (cfg) { cfg[key] = ids; },
+                _patchSysCfg(sid, function (cfg) { cfg[key] = _swListSwitched(cfg[key], all, value, on, seen, max); },
                     (kind === 'page') ? { afterSave: function () { renderProperties(); render(); } } : undefined);
             });
         });
@@ -55917,13 +56048,13 @@ const StyleDesigner = (function () {
         var html = '';
         var setting = '';
         if (section === 'comment_rating_input') {
-            // Five stars filled, as the site draws its default (5).
+            // Five stars in outline: the form starts with none chosen.
             html = '<div class="d-inline-flex gap-1" role="radiogroup">';
             for (var i = 1; i <= 5; i++) {
-                html += '<input type="radio" class="btn-check" tabindex="-1"' + (i === 5 ? ' checked' : '') + '>' +
-                    '<label class="btn btn-link p-0 border-0 lh-1"><span class="text-warning">' +
+                html += '<input type="radio" class="btn-check" tabindex="-1">' +
+                    '<label class="btn btn-link p-0 border-0 lh-1"><span class="text-body-tertiary">' +
                     '<svg xmlns="http://www.w3.org/2000/svg" width="1.5em" height="1.5em" fill="currentColor" viewBox="0 0 16 16" aria-hidden="true">' +
-                    '<path d="M3.612 15.443c-.386.198-.824-.149-.746-.592l.83-4.73L.173 6.765c-.329-.314-.158-.888.283-.95l4.898-.696L7.538.792c.197-.39.73-.39.927 0l2.184 4.327 4.898.696c.441.062.612.636.282.95l-3.522 3.356.83 4.73c.078.443-.36.79-.746.592L8 13.187l-4.389 2.256z"/>' +
+                    '<path d="M2.866 14.85c-.078.444.36.791.746.593l4.39-2.256 4.389 2.256c.386.198.824-.149.746-.592l-.83-4.73 3.522-3.356c.33-.314.16-.888-.282-.95l-4.898-.696L8.465.792a.513.513 0 0 0-.927 0L5.354 5.12l-4.898.696c-.441.062-.612.636-.283.95l3.523 3.356-.83 4.73zm4.905-2.767-3.686 1.894.694-3.957a.565.565 0 0 0-.163-.505L1.71 6.745l4.052-.576a.525.525 0 0 0 .393-.288L8 2.223l1.847 3.658a.525.525 0 0 0 .393.288l4.052.575-2.906 2.77a.565.565 0 0 0-.163.506l.694 3.957-3.686-1.894a.503.503 0 0 0-.461 0z"/>' +
                     '</svg></span></label>';
             }
             html += '</div>';
@@ -78391,6 +78522,80 @@ const StyleDesigner = (function () {
         });
         return out;
     }
+    // ── One change of a stored widget setting ────────────────────────────
+    // The same widget may stand on a page open in another window, which
+    // saved since this one read the settings: a row changes its own value or
+    // entry in what is stored, never the list its panel shows.
+    //
+    // The rows of a list setting as this window read them.
+    function _swRowsSeen(sid, key) {
+        var cfg = null;
+        try { cfg = JSON.parse((_sharedCache[sid] && _sharedCache[sid].system_region_config) || 'null'); } catch (e) {}
+        return (cfg && Array.isArray(cfg[key])) ? cfg[key] : [];
+    }
+    // The stored list after `value` was ticked (`on`) or not, in the order
+    // of the panel's boxes (`all`). An entry without a box goes when this
+    // window had read it (`seen`: a deleted calendar) and stays when it is
+    // newer than the panel. `max` > 0: a full list takes no other.
+    function _swListSwitched(stored, all, value, on, seen, max) {
+        var names = all.map(String), out = [], taken = {};
+        var gone = (Array.isArray(seen) ? seen : []).map(String).filter(function (v) { return names.indexOf(v) === -1; });
+        taken[String(value)] = true;
+        (Array.isArray(stored) ? stored : []).forEach(function (v) {
+            var s = String(v);
+            if (taken[s] || gone.indexOf(s) !== -1) return;
+            taken[s] = true;
+            out.push(names.indexOf(s) !== -1 ? all[names.indexOf(s)] : v);
+        });
+        if (on && !(max > 0 && out.length >= max)) out.push(value);
+        var place = function (v) { var i = names.indexOf(String(v)); return i === -1 ? names.length : i; };
+        return out.map(function (v, i) { return [place(v), i, v]; })
+            .sort(function (a, b) { return (a[0] - b[0]) || (a[1] - b[1]); })
+            .map(function (r) { return r[2]; });
+    }
+    // The stored rows after one change in the panel: `at` the row's place
+    // there (-1: a new row), `count` how many the panel shows, `seen` the
+    // row as this window read it, `row` as the panel shows it now, `id` the
+    // part that names it (its field), `parts` what changed (null: deleted).
+    // The row is looked for as it was read, then at its place when no row
+    // came or went and it is still about the same field. One that is gone
+    // is not deleted twice; a change to it adds it as the panel shows it.
+    function _swRowsChanged(stored, change) {
+        var list = Array.isArray(stored) ? stored.slice() : [];
+        var at = change.at, row = change.row, seen = change.seen, id = change.id, found = -1;
+        if (at < 0) return list.concat([row]);
+        var same = function (r) { return !!seen && JSON.stringify(r) === JSON.stringify(seen); };
+        if (same(list[at])) found = at;
+        for (var i = 0; i < list.length && found === -1; i++) if (same(list[i])) found = i;
+        if (found === -1 && list[at] && list.length === change.count &&
+            (String(list[at][id]) === String(row[id]) || (seen && String(list[at][id]) === String(seen[id])))) found = at;
+        if (!change.parts) return list.filter(function (r, n) { return n !== found; });
+        if (found === -1) return list.concat([row]);
+        var next = {};
+        Object.keys(list[found]).forEach(function (k) { next[k] = list[found][k]; });
+        change.parts.forEach(function (k) { next[k] = row[k]; });
+        list[found] = next;
+        return list;
+    }
+    // The settings of a form widget bound to another form: the detail page
+    // goes, since a form_item_view page belongs to one form and every detail
+    // link would answer 404; nothing else does. A form another window bound
+    // already keeps the detail page picked for it.
+    function _swFormBound(cfg, formId) {
+        if (String(cfg.custom_form_page_id || cfg.form_page_id || 0) !== String(formId)) delete cfg.detail_page_id;
+        cfg.custom_form_page_id = formId;
+        // The older name of the same setting.
+        delete cfg.form_page_id;
+        // The PHP renderer reads the kind; 'form_list_view' is the page
+        // type's own name.
+        if (!cfg.regionType || cfg.regionType === 'submitted_forms_list' ||
+            cfg.regionType === 'form_list' || cfg.regionType === 'blog_list') {
+            cfg.regionType = 'form_list_view';
+        }
+        return cfg;
+    }
+    // ── end of one change of a stored widget setting ─────────────────────
+
     // What a page select holds: a page id, a `tab:` key, or 0.
     function _swPageVal(el) {
         var v = String((el && el.value) || '');
@@ -108042,6 +108247,7 @@ const StyleDesigner = (function () {
         _sdInsertAt(spot, n, _pd);
         _sdPlaceDialogOpener(n);
         selectedNode = n;
+        _cfAdoptAdded([n]);
         render();
         _trackRecentComp(type, extra || {});
         var _cl = document.getElementById('sd-comp-list');
@@ -111565,7 +111771,7 @@ const StyleDesigner = (function () {
                 selectedNode = n;
                 // Same rule as a drop: a control that lands inside a custom
                 // form widget is a field of it.
-                if (typeof _cfAdoptOnDrop === 'function') _cfAdoptOnDrop(n);
+                if (typeof _cfAdoptAdded === 'function') _cfAdoptAdded([n]);
                 render();
                 _trackRecentComp(type, extra, hintLabel, hintIcon);
                 if (recentHost) _renderRecentCompSection(recentHost);
