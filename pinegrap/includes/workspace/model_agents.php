@@ -1275,9 +1275,10 @@ function ws_model_channel_allowed($agent, $channel)
  *
  * @param array $agent
  * @param array $response
+ * @param bool  $hold     false: a failure does not hold its requests back
  * @return string '' | format | error
  */
-function ws_model_response_problem($agent, $response)
+function ws_model_response_problem($agent, $response, $hold = true)
 {
     if (($response['http'] === 200) && isset($response['json']['choices'][0]['message']) && is_array($response['json']['choices'][0]['message'])) {
         if (ws_model_error_clears($agent)) {
@@ -1293,15 +1294,17 @@ function ws_model_response_problem($agent, $response)
         return 'format';
     }
 
-    ws_model_hold($agent, ws_model_http_error($agent, $response));
+    if ($hold) {
+        ws_model_hold($agent, ws_model_http_error($agent, $response));
+    }
 
     return 'error';
 }
 
 /**
  * Does an answer have anything to clear on the assistant's row: failures
- * counted, or an error the card shows. The card's Try writes its error
- * without counting a failure (ws_model_agent_test()), so the count alone
+ * counted, or an error the card shows. The ability test writes its error
+ * without counting a failure (ws_model_test_fault()), so the count alone
  * would leave that error under an assistant that answers again. Pure.
  *
  * @param array $agent the raw row: door_failures, door_error
@@ -1745,68 +1748,4 @@ function ws_model_close_with_emoji($row, $emoji)
     if (function_exists('ws_step_agent_request_closed')) {
         ws_step_agent_request_closed((int) $row['id']);
     }
-}
-
-/**
- * Tries a model assistant: one short answer from its model. For the agent
- * card's Try button.
- *
- * @param int $id
- * @return array ok, message (a sentence for the card)
- */
-function ws_model_agent_test($id)
-{
-    $agent = ws_model_agent_row($id);
-
-    if (!$agent) {
-        return array('ok' => false, 'message' => lang('That assistant could not be found.'));
-    }
-
-    // A key that cannot be read is said as such, not as the provider
-    // refusing the call made without it.
-    $providers = ws_model_providers();
-
-    if (!empty($providers[(string) $agent['provider']]['key']) && (ws_model_agent_key($agent) === '')) {
-        return array('ok' => false, 'message' => lang('Its key is missing or cannot be read on this server any more: paste it again.'));
-    }
-
-    if (function_exists('set_time_limit')) {
-        pg_time_limit(WS_AI_CALL_TIMEOUT + 30);
-    }
-
-    $started = microtime(true);
-    $response = ws_model_http($agent, 'POST', '/chat/completions', array(
-        'messages'   => array(array('role' => 'user', 'content' => 'Reply with the single word: OK')),
-        'max_tokens' => 200,
-        'stream'     => false,
-    ), WS_AI_CALL_TIMEOUT);
-
-    if (($response['http'] !== 200) || !isset($response['json']['choices'][0]['message'])) {
-        $error = ws_model_http_error($agent, $response);
-        db("UPDATE ws_agents SET door_error = '" . e(mb_substr($error, 0, 250)) . "' WHERE id = '" . (int) $id . "'");
-
-        return array('ok' => false, 'message' => $error);
-    }
-
-    db("UPDATE ws_agents SET door_failures = 0, door_error = '' WHERE id = '" . (int) $id . "'");
-
-    return array('ok' => true, 'message' => lang(array(
-        'string' => '{var:1} answered in {var:2} seconds with the model {var:3}.',
-        'vars'   => array((string) $agent['name'], number_format(microtime(true) - $started, 1), (string) $agent['model']),
-    )) . ws_model_test_note(ws_model_agent_missing($agent)));
-}
-
-/**
- * What the card's Try adds after a model that answered: what still keeps
- * the assistant from answering requests (ws_model_agent_missing()), as
- * ws_model_kick() passes such an assistant by and its requests wait. Pure.
- *
- * @param string $missing ws_model_agent_missing()
- * @return string '' or the sentence, a space before it
- */
-function ws_model_test_note($missing)
-{
-    $missing = trim((string) $missing);
-
-    return ($missing === '') ? '' : ' ' . lang('It does not answer requests yet:') . ' ' . $missing;
 }

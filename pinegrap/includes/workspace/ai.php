@@ -1652,6 +1652,28 @@ function ws_ai_loop_sentence($which)
 }
 
 /**
+ * Does this request run on the made-up site of a model assistant's test
+ * (model_test_run.php)? The loop then takes its tools, its people's answers
+ * and its ending from there. Only a request with no row (id 0) can: a real
+ * one is never taken for it, and one with no row outside a test ends at its
+ * first step (ws_request_step_ends()).
+ *
+ * @param array     $row
+ * @param bool|null $set true or false to begin or end a test's step
+ * @return bool
+ */
+function ws_ai_test_site($row = array(), $set = null)
+{
+    static $on = false;
+
+    if ($set !== null) {
+        $on = (bool) $set;
+    }
+
+    return $on && ((int) ($row['id'] ?? 0) === 0);
+}
+
+/**
  * One model call for a request, and what it asked for.
  *
  * @param array $row
@@ -2033,8 +2055,8 @@ function ws_ai_step($row)
         // Questions asked of the person before the job: the request ends with
         // them, and their answers come to one of its own
         // (assistant_talk_questions.php).
-        if (($name === 'ask_person') && ws_talk_questions_on()) {
-            $refused = ws_talk_questions_ask($row, $state, (array) $call['args']);
+        if (($name === 'ask_person') && (ws_talk_questions_on() || ws_ai_test_site($row))) {
+            $refused = ws_ai_test_site($row) ? ws_model_test_ask((array) $call['args']) : ws_talk_questions_ask($row, $state, (array) $call['args']);
 
             if ($refused === '') {
                 return 'done';
@@ -2155,7 +2177,7 @@ function ws_ai_response_problem($response)
     $running = function_exists('ws_model_running') ? ws_model_running() : null;
 
     if ($running) {
-        return ws_model_response_problem($running, $response);
+        return ws_ai_test_site() ? ws_model_test_problem($running, $response) : ws_model_response_problem($running, $response);
     }
 
     $verdict = ws_ai_license_verdict($response);
@@ -2932,6 +2954,11 @@ function ws_ai_text_answer($content)
  */
 function ws_ai_save($row, $state, $steps)
 {
+    if (ws_ai_test_site($row)) {
+        ws_model_test_saved($state, $steps);
+        return;
+    }
+
     // A request from the Page Design Studio measures its Context, and folds
     // its older rounds at 90 % or on Compress.
     if (function_exists('pg_design_ai_context_step')) {
@@ -3099,6 +3126,10 @@ function ws_ai_log_answered($channel)
  */
 function ws_ai_finish_fail($row, $reason)
 {
+    if (ws_ai_test_site($row)) {
+        return ws_model_test_ended('fail', $reason);
+    }
+
     // Held or started over by an edit: no failure is written for the words
     // of before (ws_ai_deliver()).
     if (function_exists('ws_edit_hold_site_refusal') && (ws_edit_hold_site_refusal($row, ws_ai_request_row($row['id']), time()) !== '')) {
@@ -3283,6 +3314,10 @@ function ws_ai_drop_asker_name($text, $asker)
  */
 function ws_ai_deliver($row, $text, $proposals)
 {
+    if (ws_ai_test_site($row)) {
+        return array('ok' => ws_model_test_ended('answer', $text), 'error' => '');
+    }
+
     $asked = $row;
     $row = ws_ai_request_row($row['id']);
 
@@ -6405,6 +6440,11 @@ function ws_ai_tool_run($row, &$state, $name, $args)
     // Tools the first step left out, given from the next one on.
     if ($name === 'load_tools') {
         return ws_ai_load_tools_run($row, $state, (array) $args);
+    }
+
+    // The made-up site of a test: none of the tools below is reached.
+    if (ws_ai_test_site($row)) {
+        return ws_model_test_tool($state, $name, (array) $args);
     }
 
     // A tool of the talk, asked for in the Studio: run as in the talk, and a

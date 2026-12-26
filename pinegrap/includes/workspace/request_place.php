@@ -194,6 +194,12 @@ function ws_request_place($row, $reader = null)
  */
 function ws_request_step_ends($row)
 {
+    // A test's step has no request to read; it asks its own administrator
+    // and assistant anew (model_test_run.php).
+    if (ws_ai_test_site($row)) {
+        return ws_model_test_step_ends($row);
+    }
+
     if (!ws_request_still_runs($row)) {
         return true;
     }
