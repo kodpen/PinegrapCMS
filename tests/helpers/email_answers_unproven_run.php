@@ -89,6 +89,7 @@ function pg_consent_log_record(array $event)
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/email_address_moved.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/email_preference_lists.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/email_answers_unproven.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/person_marks.php');
 
 // The link pressed: the proof, then what follows it.
 function prove()
@@ -101,6 +102,32 @@ function prove()
 function logged($status, $source, $user_id = 0, $contact_id = 0)
 {
 	pg_consent_log_record(array('channel' => 'email', 'purpose' => 'marketing', 'status' => $status, 'email' => 'ada@example.com', 'user_id' => $user_id, 'contact_id' => $contact_id, 'source' => $source));
+}
+
+// An answer given before the site's encryption key was reset; from then on the
+// old key stands in the row of the kept ones.
+function logged_before_reset($status, $source, $user_id = 0, $contact_id = 0)
+{
+	global $pg_unproven_kept_keys;
+	logged($status, $source, $user_id, $contact_id);
+	db("UPDATE consent_log SET person_token = '" . pg_privacy_person_token('ada@example.com', 'old-key') . "' WHERE id = (SELECT MAX(id) FROM consent_log)");
+	$pg_unproven_kept_keys = pg_person_keys_with('', 'old-key', ENCRYPTION_KEY);
+}
+
+function pg_config_text($name)
+{
+	global $pg_unproven_kept_keys;
+	return ($name === PG_PERSON_KEYS_ROW) ? (string) $pg_unproven_kept_keys : '';
+}
+
+// form_subscription.php's own reader, for a group.
+function refused_since($contact_id, $since)
+{
+	if (!function_exists('pg_fs_refused_since') && preg_match('/^function pg_fs_refused_since\(.*?^}/ms', str_replace("\r", '', (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/form_subscription.php')), $found)) {
+		eval($found[0]);
+	}
+
+	return array(pg_email_refused_since($contact_id, 'ada@example.com', $since), pg_fs_refused_since($contact_id, 8, 'ada@example.com', $since));
 }
 
 // A refusal IYS reports, given at that time.
