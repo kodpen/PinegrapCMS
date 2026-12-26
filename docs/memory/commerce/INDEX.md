@@ -403,6 +403,7 @@
 - event-changed-notice-sms.md: "Notify the people who reserved" by text message: whose order has no e-mail address is texted about a moved, cancelled or put-back date; its words, its length, the list of those staff have to call
 - event-changed-notice.md: "Notify the people who reserved": the e-mail to those holding places when an event is moved, deleted or one of its dates is removed; the switch, who gets it, when, what it says, how it is sent
 - event-check-in-awaiting-payment.md: Ticket check-in marks a ticket whose order awaits its payment (#20509): the list, the answer to a code, the file, the API's order_awaiting_payment; check-in is as before [decision: decisions-made-product-363.md]
+- event-check-in-dates-together.md: The date select of Ticket check-in reads its dates together: about ten queries however many dates hold tickets, what is read once, when a date says "Ended", the figures
 - event-check-in-day.md: Ticket check-in for the whole day (TT4): the choice "Today, all entries", the strip "Entries of the day", early and late, the day that changes while the page is open
 - event-check-in-list.md: Ticket check-in lists who reserved the picked date (#19623): the filters All, Not checked in and Checked in, Load more, the row's Check in and Undo, the file, the link on Edit Event
 - event-check-in-member.md: Ticket check-in finds a member by the whole member number: the card with the name, the membership's state and its end; several contacts of one number; what it never shows
@@ -1259,6 +1260,7 @@
 - storefront-quantity-boxes-text.md: Every quantity box a buyer types into (cart, Express Order, order form, product page) is a text box, so "1,5" is refused and not sold as 15 (#19859); its limits are held on the server
 - storefront-whole-number-boxes.md: Number of Payments, the points to convert and the quantity of a return request are read as typed: "1,5" is refused with its box named and kept, "1.250" is 1250 where the site groups that way
 - stripe-driver-hunt.md: Bug hunt of the Stripe PaymentIntents driver (2026-12-12): UGX/ISK amounts, Checkout locale of the card update page, classic charge refunds by webhook; what read clean and what was left
+- struck-price-whole-units.md: In a currency without decimals (yen) every "was" price the shop's pages and mails print is a whole unit: a placed order's struck price, the reference price, a set's saving (#21282)
 - subscriber-card-expires-hunt.md: Bug hunt of a subscriber whose card expires (2026-12-23, #18846): charged on the day named, a new iyzico card beside the old one, the renewal line's schedule, a paused row's date
 - subscription-price-rise-hunt.md: Bug hunt of a shop that raises the price of its running subscriptions (2026-12-25): who pays what from when, who was told, a price typed wrong, 300 renewals on one day, the figures afterwards
 - subscriptions-account.md: The customer's subscriptions in My Account (slice 5a): the my_account "subscriptions" section, pause/resume/cancel at period end/update card, ownership, events, the job ending cancelled rows [decision: decisions-made-product-316.md, decisions-made-product-5.md]

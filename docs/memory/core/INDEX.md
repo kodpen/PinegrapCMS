@@ -259,7 +259,7 @@
 - form-saved-again-after-back.md: Sent again after Back, a submitted form, invoice, quote, delivery note or comment is stored once; how a comment is recognised without a key, what counts as a change, how to drive it
 - form-single-opt-in-resubscribe.md: A signed-in visitor's sign-up through a single opt-in form: the group's opt_in row 1 again after leaving, contacts.opt_in switched on for a mailing list, consent_log [decision: decisions-made-product-330.md]
 - form-token-of-the-session.md: A classic form sent back with its typed values carries the present form token and the page, record and drawing it was drawn for, never those of the last send (liveform)
-- form-welcome-mail-at-confirmation.md: The commercial "joined a contact group" mail of an account or a membership a form with double opt-in gave is made at the press on the confirmation link, one mail a press
+- form-welcome-mail-at-confirmation.md: What a press on the double opt-in link mails: the commercial "joined a contact group" mail of the account or membership, and the form's own commercial "custom form submitted" mail
 - functions-manifest-load.md: What functions.php must load and what a caller loads itself: the test that names a use of a module outside the manifest without a load before it, how a module is taken out, which modules are worth it
 - functions-php-split-rules.md: Why functions.php became a manifest over includes/fn/ modules (2026-09-12), what it loads, and the rules for adding a function or a module, paths, PHPMailer use and old line references.
 - get-file-shared-code.md: get_file.php never loads functions.php: the shared files (authentication.php, image_engine.php, http_range.php, record_files.php), what they may call, and the copies check_copies.php allows.
@@ -403,7 +403,7 @@
 - personal-data-export-messages.md: The personal data export's text and WhatsApp sections (sms, whatsapp, whatsapp_received): found by the person's own numbers and contacts, what each reads, the payload left out
 - personal-data-export-privacy-requests.md: The personal data export's "Privacy requests" section (PR #12913): how the person's own requests are found, the columns read, no unproven row, a person with only a request is found
 - personal-data-export-role.md: Who may export whom in the personal data export: pg_privacy_export_allowed() over pg_privacy_export_check_users(), the accounts holding the person's addresses too (bug hunt 2026-12-03)
-- personal-data-export-support-requests.md: The personal data export's "Support requests" section (help centre HC6): which conversations are a person's requests, what each row carries, the mails in and out, what is never read
+- personal-data-export-support-requests.md: The personal data export's conversations of every mailbox (support requests, e-mail, SMS, WhatsApp): whose they are, a row, and a mailbox the maker cannot open [decision: here]
 - personal-data-export.md: privacy_export.php (PR #938): one person's data as JSON and a PDF summary, how the person is found, what each section reads and masks, the role rule, the audit line
 - personal-data-request-one-person.md: The rule that a personal data request answered for one person never hands out or erases another person's records, and the "Who is meant?" ticks that keep it [decision: here]
 - personal-data-screens.md: Personal data erasure and export screens (PC4): a kept section's words by inventory category, Export this person's data, only sections with a record listed
