@@ -49,6 +49,8 @@ function bell_notice_words_run($scenario)
 		'approvals'     => array('ws_approval_inbox_describe'),
 		'mcp_agent'     => array('ws_mcp_agent_inbox_describe'),
 		'steps'         => array('ws_step_change_asked_whole', 'ws_step_change_asked_read'),
+		'personal_plans' => array('ws_personal_plan_inbox_describe', 'ws_personal_plan_app_words'),
+		'api_inbox'     => array('ws_api_inbox_present', 'ws_api_inbox_place', 'ws_api_inbox_url'),
 	) as $file => $names) {
 		$source = pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/workspace/' . $file . '.php');
 
@@ -495,4 +497,57 @@ PHP
 	pg_assert_same($run[1][0][0], $run[1][1][0], 'and as many for an application');
 	pg_assert_contains('Secret', $run[1][0][1]);
 	pg_assert_same('Paid by Contact #50', $run[1][1][1]);
+}
+
+function test_a_persons_own_plan_is_read_by_no_application()
+{
+	$run = bell_notice_words_run(<<<'PHP'
+define('URL_SCHEME', 'https://');
+define('HOSTNAME_SETTING', 'example.test');
+function ws_personal_plan($user, $id) { return array('id' => 7, 'title' => 'Secret visit', 'starts_at' => 86400 * 400, 'ends_at' => 0, 'all_day' => 1); }
+function ws_personal_plan_repeat_ready() { return false; }
+function api_time($time) { return $time; }
+db("INSERT INTO ws_inbox (id, user_id, kind, plan_id) VALUES (900, 1, 'plan_reminder', 7)");
+$line = array('id' => 900, 'user_id' => 1, 'kind' => 'plan_reminder', 'channel_id' => 0, 'message_id' => 0, 'task_id' => 0, 'plan_id' => 7, 'actor_id' => 0, 'created_at' => 5, 'read_at' => 0);
+$bell = function () { return array_intersect_key(ws_bell_describe(900, 1), array_flip(array('title', 'body', 'url'))); };
+$inbox = function () use ($line) { return array_intersect_key(ws_api_inbox_present(ws_bell_viewer(1), $line), array_flip(array('title', 'body', 'url'))); };
+$out = array('person' => $bell());
+$app = array('workspace:read');
+$out['key'] = $bell();
+$out['key, inbox'] = $inbox();
+$app = array('workspace:read', 'customers:read', 'orders:read', 'forms:read', 'content:read');
+$out['key of more scopes'] = $bell();
+$device = array('id' => 5, 'oauth_client_id' => 7);
+$out['connection'] = $bell();
+$device = array('id' => 4, 'oauth_client_id' => 0);
+$out['own device'] = $bell();
+$out['own device, inbox'] = $inbox();
+unset($app, $device);
+$out['person again'] = $bell();
+$out['day'] = ws_day_label('1971-02-05');
+echo json_encode($out);
+PHP
+	);
+
+	if ($run === null) {
+		return;
+	}
+
+	$own = array('title' => 'Reminder: Secret visit', 'body' => $run['day'], 'url' => '/pinegrap/workspace_my_calendar.php?view=list&date=1971-02-05&plan=7');
+
+	foreach (array('person', 'own device', 'person again') as $reader) {
+		pg_assert_same($own, $run[$reader], $reader);
+	}
+
+	$neutral = array('title' => 'A reminder of your own plan', 'body' => '', 'url' => '/pinegrap/workspace_my_calendar.php');
+
+	foreach (array('key', 'key of more scopes', 'connection') as $reader) {
+		pg_assert_same($neutral, $run[$reader], $reader);
+	}
+
+	$neutral['url'] = 'https://example.test' . $neutral['url'];
+
+	foreach (array('key, inbox', 'own device, inbox') as $reader) {
+		pg_assert_same($neutral, $run[$reader], $reader);
+	}
 }
