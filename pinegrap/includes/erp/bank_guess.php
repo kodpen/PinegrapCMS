@@ -154,13 +154,13 @@ function erp_bank_cell_is_date($text)
     }
 
     return (preg_match('/^\d{1,4}[-.\/]\d{1,2}[-.\/]\d{2,4}(?:[T\s,]+\d{1,2}[:.]\d{2}[\d:.]*\s*(?:[ap]m|z|[+-]\d{2}:?\d{2})?)?$/iu', $text) === 1)
-        && ((erp_bank_date($text) !== '') || (erp_bank_date($text, 'mdy') !== '') || (erp_bank_date($text, 'ymd') !== ''));
+        && ((erp_bank_date($text) !== '') || (erp_bank_date($text, 'mdy') !== '') || (erp_bank_date($text, 'ymd') !== '') || (erp_bank_date($text, 'ydm') !== ''));
 }
 
 /**
  * Whether a cell is an amount and nothing more: a number with its separators,
- * a sign, brackets, a currency. A long number, or one that starts with a
- * zero, is a reference.
+ * a sign, brackets, a currency, a letter that says which way the money went.
+ * A long number, or one that starts with a zero, is a reference.
  *
  * @param string $text
  * @return bool
@@ -168,13 +168,22 @@ function erp_bank_cell_is_date($text)
 function erp_bank_cell_is_money($text)
 {
     $text = trim((string) $text);
-    $sign = '[-+−(]?';
+    $sign = '(?:\([-−–—]\)|[-+−–—(])?';
+    $end = '(?:[-−–—)]|\([-−–—]\))?';
     $currency = '(?:\p{L}{0,3}\p{Sc}|\p{L}{1,3}\.?|\p{L}\.\p{L}\.)?';
     $number = '(?:\d{1,3}(?:[.,\'’\s]\d{3})+(?:[.,]\d{1,4})?|\d+(?:[.,]\d{1,4})?|[.,]\d{1,2})';
 
-    return (preg_match('/^' . $sign . '\s*' . $currency . '\s*' . $sign . '\s*' . $number . '\s*[-−)]?\s*' . $currency . '\s*[-−)]?$/u', $text) === 1)
-        && (preg_match('/^\D*0\d/u', $text) !== 1)
-        && (preg_match_all('/\d/', $text) <= 13);
+    if ((preg_match('/^\D*0\d/u', $text) === 1) || (preg_match_all('/\d/', $text) > 13)) {
+        return false;
+    }
+
+    if (preg_match('/^' . $sign . '\s*' . $currency . '\s*' . $sign . '\s*' . $number . '\s*' . $end . '\s*' . $currency . '\s*' . $end . '$/u', $text) === 1) {
+        return true;
+    }
+
+    // 1.250,00 EUR CR, 800,00 (Borç): words around one number, all known.
+    return (strlen($text) <= 60) && (preg_match('/\d/', $text) === 1) && (preg_match('/^\D*' . $number . '[^\d,]*$/u', $text) === 1) && (preg_match('/\p{L}/u', $text) === 1)
+        && erp_bank_letters_known($text);
 }
 
 /**
@@ -248,24 +257,41 @@ function erp_bank_decimal_mark($rows, $columns)
  * A part that can be no month settles it (23/04/2026), then the lines'
  * running order: a statement's days go one way, so a reading that jumps back
  * and forth is not the file's, nor is a two-digit year that changes from line
- * to line where another reading keeps the days together. Without either,
- * dates written with points are not month first: no country writes those.
- * What is left with two readings is open.
+ * to line where another reading keeps the days together. What is left with
+ * two readings is open.
+ *
+ * Dates written with points are day first, and any date with a year of four
+ * digits in front has the month next. A value that contradicts it (09.23.2026,
+ * 2026.23.09) is not read another way in silence: the order is open.
  *
  * @param array $rows
  * @param int   $column
- * @return array ['order' => dmy | mdy | ymd | '', 'open' => bool, 'orders' => string[]]
+ * @return array ['order' => dmy | mdy | ymd | ydm | '', 'open' => bool, 'orders' => string[],
+ *               'against' => string, 'usual' => bool]
  *               'open': a cell reads as two different days; with an empty order
- *               only a person can say, out of 'orders'
+ *               only a person can say, out of 'orders'. 'against' is the first
+ *               cell that contradicts the usual reading; 'usual': the order is
+ *               the points' own, and the file could be read another way
  */
 function erp_bank_date_order($rows, $column)
 {
     $readings = array('dmy' => array(), 'mdy' => array(), 'ymd' => array());
     $points = true;
     $open = false;
+    $against = '';
+    $readable = array();
 
     foreach ((array) $rows as $cells) {
         $cell = trim((string) (((array) $cells)[$column] ?? ''));
+
+        if (preg_match('/^\d{4}[-.\/]\d{1,2}[-.\/]\d{1,2}(?!\d)/', $cell) === 1) {
+            if ((erp_bank_date($cell) === '') && (erp_bank_date($cell, 'ydm') !== '')) {
+                $against = ($against === '') ? $cell : $against;
+                $readable['ydm'] = true;
+            }
+
+            continue;
+        }
 
         if (preg_match('/^\d{1,2}([-.\/])\d{1,2}[-.\/](\d{4}|\d{2}(?!\d))/', $cell, $m) !== 1) {
             continue;
@@ -290,6 +316,15 @@ function erp_bank_date_order($rows, $column)
 
         $open = $open || (count($known) > 1);
         $points = $points && ($m[1] === '.');
+        $readable += array_filter($days, 'strlen');
+
+        if (($m[1] === '.') && ($days['dmy'] === '')) {
+            $against = ($against === '') ? $cell : $against;
+        }
+    }
+
+    if ($against !== '') {
+        return array('order' => '', 'open' => true, 'orders' => array_keys($readable), 'against' => $against, 'usual' => false);
     }
 
     $readings = array_filter($readings, function ($days) {
@@ -298,7 +333,7 @@ function erp_bank_date_order($rows, $column)
 
     // The same days whichever way they are read ask nothing.
     if (!$open || !$readings) {
-        return array('order' => ((count($readings) === 1) ? (string) key($readings) : ''), 'open' => $open, 'orders' => array_keys($readings));
+        return array('order' => ((count($readings) === 1) ? (string) key($readings) : ''), 'open' => $open, 'orders' => array_keys($readings), 'against' => '', 'usual' => false);
     }
 
     $gaps = array();
@@ -329,11 +364,15 @@ function erp_bank_date_order($rows, $column)
         }
     }
 
-    if ($points && (count($left) > 1)) {
-        unset($left['mdy']);
+    // With points the day stands first; days a year apart that way are
+    // asked about, not turned round.
+    if ($points) {
+        $usual = (array_keys($left) !== array('ymd'));
+
+        return array('order' => $usual ? 'dmy' : '', 'open' => true, 'orders' => array_keys($readings), 'against' => '', 'usual' => $usual);
     }
 
-    return array('order' => (count($left) === 1) ? (string) key($left) : '', 'open' => true, 'orders' => array_keys($readings));
+    return array('order' => (count($left) === 1) ? (string) key($left) : '', 'open' => true, 'orders' => array_keys($readings), 'against' => '', 'usual' => false);
 }
 
 /**
@@ -581,13 +620,30 @@ function erp_bank_guess_amounts($rows, $profiles, $headings, $card = false, $dat
     $money = array();
     $minus = array();
     $plus = array();
+    $lettered = array('date' => $date, 'date_order' => ($date >= 0) ? erp_bank_date_order($rows, $date)['order'] : '', 'decimal' => $mark['mark']);
 
     foreach ($kinds as $column => $kind) {
         $minus[$column] = false;
         $plus[$column] = false;
+        // A letter beside the number is read as its words say, so that the
+        // balance can prove the columns; which way it goes is asked later. A
+        // money-out or a money-in column says it by itself.
+        $values = (($kind === 'debit') || ($kind === 'credit')) ? array() : erp_bank_letter_values($rows, array('amount' => $column) + $lettered);
+        $sides = erp_bank_letter_guess($rows, $lettered, $values, $headings[$column] ?? '');
+        $said = array_unique(array_intersect($sides, array('in', 'out')));
+
+        if ((count($said) === 1) && isset($values[''])) {
+            $sides[''] = (reset($said) === 'in') ? 'out' : 'in';
+        }
 
         foreach ($rows as $at => $cells) {
             $value = erp_bank_amount((string) ($cells[$column] ?? ''), $mark['mark']);
+            $side = $values ? ($sides[erp_bank_amount_letter((string) ($cells[$column] ?? ''))['key']] ?? '') : '';
+
+            if (($value !== null) && (($side === 'in') || ($side === 'out'))) {
+                $value = erp_bank_side_amount($value, $side);
+            }
+
             $money[$column][$at] = $value;
             $minus[$column] = $minus[$column] || ($value < 0);
             $plus[$column] = $plus[$column] || ($value > 0);
@@ -858,7 +914,16 @@ function erp_bank_guess($rows, $card = false)
     $date = erp_bank_guess_date($lines, $profiles, $headings);
     $guess = array('header' => $header, 'date' => $date) + erp_bank_guess_amounts($lines, $profiles, $headings, $card, $date);
     $guess += erp_bank_guess_formats($rows, $guess);
-    $guess += erp_bank_guess_direction($lines, $guess, $headings, $card);
+    $values = erp_bank_letter_values($lines, $guess);
+    $guess['letters'] = erp_bank_letter_guess($lines, $guess, $values, $headings[erp_bank_letter_column($guess)] ?? '', $card);
+
+    // The letters beside the amounts say it, or one still has to be mapped.
+    if (erp_bank_letters_direct($values, $guess['letters']) || array_diff_key(erp_bank_letters_asked($values), $guess['letters'])) {
+        $guess['sign'] = '';
+        $guess['why'] = '';
+    }
+
+    $guess += erp_bank_letters_direct($values, $guess['letters']) ? array('direction' => -1, 'directions' => array()) : erp_bank_guess_direction($lines, $guess, $headings, $card);
 
     if ($guess['direction'] >= 0) {
         $guess['sign'] = '';
@@ -933,21 +998,16 @@ function erp_bank_guess_direction($rows, $guess, $headings, $card = false)
  * @param array $rows
  * @param array $mapping  date, amount, debit, credit, balance
  * @return array ['date_order' => dmy | mdy | ymd | '', 'decimal' => comma | point | '',
- *               'date_open' => bool, 'decimal_open' => bool, 'date_orders' => string[]]
+ *               'date_open' => bool, 'decimal_open' => bool, 'date_orders' => string[],
+ *               'date_against' => string, 'date_usual' => bool]
  *               the open ones: only a person can say, the date order out of
- *               'date_orders'
+ *               'date_orders'; the last two are erp_bank_date_order()'s
  */
 function erp_bank_guess_formats($rows, $mapping)
 {
     $date = (int) ($mapping['date'] ?? -1);
-    $order = ($date >= 0) ? erp_bank_date_order($rows, $date) : array('order' => '', 'open' => false, 'orders' => array());
-    $columns = array();
-
-    foreach (((int) ($mapping['amount'] ?? -1) >= 0) ? array('amount') : array('debit', 'credit') as $name) {
-        if ((int) ($mapping[$name] ?? -1) >= 0) {
-            $columns[] = (int) $mapping[$name];
-        }
-    }
+    $order = ($date >= 0) ? erp_bank_date_order($rows, $date) : array('order' => '', 'open' => false, 'orders' => array(), 'against' => '', 'usual' => false);
+    $columns = erp_bank_amount_columns($mapping);
 
     // The balance helps to tell the mark; it is no question of its own.
     $asked = erp_bank_decimal_mark($rows, $columns);
@@ -959,6 +1019,8 @@ function erp_bank_guess_formats($rows, $mapping)
         'decimal' => $asked['open'] ? $mark['mark'] : '',
         'date_open' => $order['open'] && ($order['order'] === ''),
         'date_orders' => $order['orders'],
+        'date_against' => $order['against'],
+        'date_usual' => $order['usual'],
         'decimal_open' => $asked['open'] && ($mark['mark'] === ''),
     );
 }
@@ -1008,7 +1070,9 @@ function erp_bank_heading($rows, $mapping, $column)
  * @return array  the mapping, with 'why', 'date_open', 'decimal_open',
  *                'remembered' (bool), 'refit' (bool: remembered, but it did not
  *                follow the balance), 'guessed' (names of the columns and
- *                formats that were guessed) and 'directions_guessed' (keys)
+ *                formats that were guessed), 'directions_guessed' and
+ *                'letters_guessed' (keys), and 'sign_asked' (bool: a person
+ *                said what a plus means, no balance did)
  */
 function erp_bank_screen_mapping($stored, $rows, $card = false)
 {
@@ -1019,7 +1083,7 @@ function erp_bank_screen_mapping($stored, $rows, $card = false)
         $reads = false;
         $formats = erp_bank_guess_formats($rows, $stored);
         // Which side a line falls on is asked below, not here.
-        $tried = array('direction' => -1) + $stored;
+        $tried = array('letters' => false, 'direction' => -1, 'sign' => 'plus_in') + $stored;
 
         if ($formats['date_order'] !== '') {
             $tried['date_order'] = $formats['date_order'];
@@ -1036,7 +1100,8 @@ function erp_bank_screen_mapping($stored, $rows, $card = false)
     }
 
     $fresh = array('separator' => erp_bank_csv_separator_key($stored['separator'] ?? 'auto')) + $guess
-        + array('minus' => '', 'remembered' => false, 'refit' => false, 'guessed' => array(), 'directions_guessed' => array_map('strval', array_keys($guess['directions'])));
+        + array('minus' => '', 'remembered' => false, 'refit' => false, 'sign_asked' => false, 'guessed' => array(), 'directions_guessed' => array_map('strval', array_keys($guess['directions'])),
+            'letters_guessed' => array_map('strval', array_keys($guess['letters'])));
 
     foreach (array('date', 'description', 'amount', 'debit', 'credit', 'direction', 'balance') as $name) {
         if ($fresh[$name] >= 0) {
@@ -1054,7 +1119,7 @@ function erp_bank_screen_mapping($stored, $rows, $card = false)
         return $fresh;
     }
 
-    $mapping = array('remembered' => true, 'guessed' => array(), 'directions_guessed' => array(), 'why' => '') + $fresh;
+    $mapping = array('remembered' => true, 'guessed' => array(), 'directions_guessed' => array(), 'letters_guessed' => array(), 'why' => '') + $fresh;
 
     foreach (array('date', 'description', 'amount', 'debit', 'credit', 'direction') as $name) {
         $mapping[$name] = (int) ($stored[$name] ?? -1);
@@ -1074,7 +1139,8 @@ function erp_bank_screen_mapping($stored, $rows, $card = false)
     // date order and the side were asked: they answer neither question.
     $asked = array_key_exists('sign', $stored);
 
-    if ($mapping['date_open'] && $asked && in_array($stored['date_order'] ?? '', $mapping['date_orders'], true)) {
+    // An answer goes before what dates with points usually are.
+    if (($mapping['date_open'] || $mapping['date_usual']) && $asked && in_array($stored['date_order'] ?? '', $mapping['date_orders'], true)) {
         $mapping['date_order'] = $stored['date_order'];
         $mapping['date_open'] = false;
     }
@@ -1085,6 +1151,9 @@ function erp_bank_screen_mapping($stored, $rows, $card = false)
     }
 
     $mapping['sign'] = in_array($stored['sign'] ?? '', array('plus_in', 'plus_out'), true) ? $stored['sign'] : '';
+    $mapping['sign_asked'] = ($mapping['sign'] !== '') && !empty($stored['sign_asked']);
+
+    $mapping['letters'] = array_key_exists('letters', $stored) ? (array) $stored['letters'] : null;
     $mapping['minus'] = in_array($stored['minus'] ?? '', array('repeat', 'turn'), true) ? $stored['minus'] : '';
     $mapping['directions'] = (array) ($stored['directions'] ?? array());
 
@@ -1103,6 +1172,21 @@ function erp_bank_screen_mapping($stored, $rows, $card = false)
 function erp_bank_remembered_side($mapping, $fresh, $rows, $card)
 {
     $body = erp_bank_body($rows, $mapping);
+    $known = $mapping['letters'];
+    $mapping['letters'] = (array) $known;
+    $values = erp_bank_letter_values($body, $mapping);
+    $letters = erp_bank_letter_guess($body, $mapping, $values, erp_bank_heading($rows, $mapping, erp_bank_letter_column($mapping)), $card);
+
+    if ($known === null) {
+        // Columns stored before letters were read.
+        $mapping['letters'] = $letters;
+        $mapping['letters_guessed'] = array_map('strval', array_keys($letters));
+    } else {
+        // A letter the last file did not hold is asked, the others stand.
+        $mapping['letters'] = erp_bank_letters_settled($values, array_intersect_key($mapping['letters'], $values));
+    }
+
+    $by_letters = erp_bank_letters_direct($values, $mapping['letters']);
     $guess_sides = function ($mapping, $known) use ($body, $rows, $card) {
         $values = erp_bank_direction_values($body, $mapping);
         $guess = erp_bank_direction_guess($body, $mapping, $values, erp_bank_heading($rows, $mapping, $mapping['direction']), $card);
@@ -1119,9 +1203,18 @@ function erp_bank_remembered_side($mapping, $fresh, $rows, $card)
         return (($check !== null) && ($check['line'] !== null)) ? array('refit' => true) + $fresh : $mapping;
     }
 
+    // A meaning the last file's balance gave was never asked: without a
+    // balance to try it on, it is no answer.
+    if (!$mapping['sign_asked'] && !erp_bank_balance_there($body, $mapping)) {
+        $mapping['sign'] = '';
+    }
+
     if ($mapping['direction'] >= 0) {
         // A value the last file did not hold is guessed, the others stand.
         $mapping = $guess_sides($mapping, $mapping['directions']);
+    } elseif ($by_letters) {
+        $mapping['sign'] = '';
+        $mapping['sign_asked'] = false;
     } elseif ($mapping['sign'] === '') {
         $mapping['sign'] = erp_bank_sign_guess($body, $mapping, $card);
         $mapping['guessed'] = ($mapping['sign'] !== '') ? array('sign') : array();
@@ -1136,6 +1229,19 @@ function erp_bank_remembered_side($mapping, $fresh, $rows, $card)
     }
 
     $mapping['refit'] = true;
+
+    if (($mapping['direction'] < 0) && $by_letters) {
+        $mapping['letters'] = $letters;
+        $mapping['letters_guessed'] = array_map('strval', array_keys($letters));
+        $checked = erp_bank_mapping_check($mapping, $rows, $card);
+
+        if (($checked['balance'] === null) || ($checked['balance']['line'] !== null)) {
+            $mapping['letters'] = erp_bank_letters_settled($values, array());
+            $mapping['letters_guessed'] = array();
+        }
+
+        return $mapping;
+    }
 
     if ($mapping['direction'] < 0) {
         $mapping['sign'] = erp_bank_sign_guess($body, $mapping, $card);
@@ -1175,19 +1281,19 @@ function erp_bank_remembered_side($mapping, $fresh, $rows, $card)
 function erp_bank_mapping_check($mapping, $rows, $card = false)
 {
     $errors = array();
-    $mapping += array('direction' => -1, 'balance' => -1, 'sign' => '', 'minus' => '', 'directions' => array());
+    $mapping += array('direction' => -1, 'balance' => -1, 'sign' => '', 'minus' => '', 'directions' => array(), 'letters' => array(), 'sign_asked' => false);
     $guess = erp_bank_guess($rows);
     // The balance beside the chosen columns tells the mark as well.
     $formats = erp_bank_guess_formats($rows, (($mapping['balance'] >= 0) ? array() : array('balance' => $guess['balance'])) + $mapping);
 
-    foreach (array('date_order' => array('dmy', 'mdy', 'ymd'), 'decimal' => array('comma', 'point')) as $name => $known) {
+    foreach (array('date_order' => array('dmy', 'mdy', 'ymd', 'ydm'), 'decimal' => array('comma', 'point')) as $name => $known) {
         if (!in_array($mapping[$name] ?? '', $known, true)) {
             $mapping[$name] = $formats[$name];
         }
     }
 
     if (($mapping['date_order'] === '') && $formats['date_open']) {
-        $errors['date_order'] = lang('Every date in this column can be read more than one way: the file does not say which part is the day, the month or the year. Choose how the bank writes them.');
+        $errors['date_order'] = ($formats['date_against'] !== '') ? erp_bank_date_against($formats['date_against']) : lang('Every date in this column can be read more than one way: the file does not say which part is the day, the month or the year. Choose how the bank writes them.');
     }
 
     if (($mapping['decimal'] === '') && $formats['decimal_open']) {
@@ -1196,11 +1302,41 @@ function erp_bank_mapping_check($mapping, $rows, $card = false)
 
     $body = erp_bank_body($rows, $mapping);
     $by_direction = ($mapping['amount'] >= 0) && ($mapping['direction'] >= 0);
+    $values = erp_bank_letter_values($body, $mapping);
+    $letters = array();
+
+    if (!erp_bank_direction_fits(erp_bank_letters_asked($values))) {
+        $errors[($mapping['amount'] >= 0) ? 'col_amount' : (($mapping['debit'] >= 0) ? 'col_debit' : 'col_credit')] = lang('The amounts chosen have words beside them that are neither a currency nor a direction. Choose the column that holds the amounts.');
+        $values = array();
+    }
+
+    foreach ($values as $key => $value) {
+        $side = $value['currency'] ? 'none' : ($mapping['letters'][$key] ?? '');
+
+        if (in_array($side, ((string) $key === '') ? array('in', 'out') : array('in', 'out', 'none'), true)) {
+            $letters[$key] = $side;
+        } else {
+            $errors[erp_bank_direction_field(erp_bank_letter_column($mapping), $key)] = ((string) $key === '')
+                ? lang('Choose whether an amount without a letter is money in or money out.')
+                : lang(array('string' => 'Choose whether {var:1} beside an amount is money in or money out.', 'vars' => erp_bank_direction_label($value['label'])));
+        }
+    }
+
+    $mapping['letters'] = $letters;
+    $by_letters = erp_bank_letters_direct($values, $letters);
+
+    if ($by_letters && $by_direction) {
+        $errors['col_direction'] = lang('The amounts carry a letter of their own that says the direction. Leave the Direction column empty.');
+    }
 
     if (!$by_direction) {
         $mapping['direction'] = -1;
         $mapping['directions'] = array();
-        $mapping['minus'] = '';
+        $mapping['minus'] = $by_letters ? $mapping['minus'] : '';
+    }
+
+    if (($mapping['amount'] < 0) || $by_direction || $by_letters) {
+        $mapping['sign_asked'] = false;
     }
 
     if ($by_direction) {
@@ -1225,7 +1361,11 @@ function erp_bank_mapping_check($mapping, $rows, $card = false)
 
             $mapping['directions'] = $sides;
         }
+    } elseif ($by_letters) {
+        $mapping['sign'] = 'letters';
+    }
 
+    if ($by_direction || $by_letters) {
         $minus = $errors ? '' : erp_bank_direction_minus($body, $mapping);
 
         if (($minus === 'open') && !in_array($mapping['minus'], array('repeat', 'turn'), true)) {
@@ -1248,6 +1388,65 @@ function erp_bank_mapping_check($mapping, $rows, $card = false)
     }
 
     return array('mapping' => $mapping, 'errors' => $errors, 'balance' => $errors ? null : erp_bank_balance_check($body, $mapping, $card));
+}
+
+/**
+ * Why a date's usual reading does not hold, with the cell that says so.
+ *
+ * @param string $cell
+ * @return string
+ */
+function erp_bank_date_against($cell)
+{
+    return lang(array(
+        'string' => '"{var:1}" in the date column is not written the usual way: day first, or year, month and day. Choose how the bank writes its dates.',
+        'vars' => mb_substr((string) $cell, 0, 20),
+    ));
+}
+
+/**
+ * The choices a person sent, without the ones that are only what the
+ * running balance said when no balance is chosen that can be compared: with
+ * nothing to try them on, they are asked.
+ *
+ * @param array    $mapping
+ * @param array    $rows
+ * @param bool     $sign_guessed  the meaning of a plus was filled in, not chosen
+ * @param string[] $marks         the form fields still marked as guessed
+ * @return array
+ */
+function erp_bank_unproven_answers($mapping, $rows, $sign_guessed, $marks)
+{
+    $mapping['sign_asked'] = ($mapping['sign'] !== '') && !$sign_guessed;
+
+    $body = erp_bank_body($rows, $mapping);
+
+    if (erp_bank_balance_there($body, $mapping)) {
+        return $mapping;
+    }
+
+    if ($sign_guessed) {
+        $mapping['sign'] = '';
+    }
+
+    $alone = array('balance' => -1) + $mapping;
+    $values = erp_bank_letter_values($body, $mapping);
+    $words = array(
+        'directions' => erp_bank_direction_guess($body, $alone, erp_bank_direction_values($body, $mapping), erp_bank_heading($rows, $mapping, $mapping['direction'])),
+        'letters' => erp_bank_letter_guess($body, $alone, $values, erp_bank_heading($rows, $mapping, erp_bank_letter_column($mapping))),
+    );
+
+    foreach ($words as $name => $said) {
+        $column = ($name === 'letters') ? erp_bank_letter_column($mapping) : $mapping['direction'];
+
+        foreach (array_keys($mapping[$name]) as $key) {
+            if (in_array(erp_bank_direction_field($column, $key), (array) $marks, true) && (($said[$key] ?? '') !== $mapping[$name][$key])) {
+                unset($mapping[$name][$key]);
+            }
+        }
+    }
+
+    return $mapping;
 }
 
 /**

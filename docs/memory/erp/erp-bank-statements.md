@@ -9,11 +9,11 @@ description: ERP bank statement import (4.102): readers (the sheet reader for wo
 - A reader error drops the rows: `large` (.ods or HTML ceilings) "The file is too large.", others "The file could not be read.". An .xls/.ods row is squared to the widest; an .xlsx row ends at its last cell.
 - The columns chosen are remembered per bank account (the last statement's `mapping`); without them the screen guesses: [[erp-bank-statement-column-guess]].
 - Each format goes through `erp_bank_read_file()` and comes out as the same rows of cells: a number cell becomes CSV-like text (`erp_bank_sheet_value()`: a date `Y-m-d` or `Y-m-d H:i`, other numbers with a point and two decimals), and the bank's title block is cut off (`erp_bank_rows_from_heading()`: the row above the first dated amount is the heading).
-- A dated amount is `erp_bank_cells_are_movement()`: a date cell and a non-zero amount cell (digits, at most 3 letters). A date cell holding `;`, tab or `|` is a line split on the wrong separator and does not count; the amount is compared without an `(int)` cast, which wraps to 0 at 2^32 kurus on 32-bit PHP.
+- A dated amount is `erp_bank_cells_are_movement()`: a date cell and a non-zero amount cell (digits, at most 3 letters, or more where all are a currency and a known direction word). A date cell holding `;`, tab or `|` is a line split on the wrong separator and does not count; the amount is compared without an `(int)` cast, which wraps to 0 at 2^32 kurus on 32-bit PHP.
 
 ## How is a CSV's separator chosen? (#1076, PR #1219)
 - `erp_bank_csv_separator()` splits the first 50 non-empty lines with each candidate (`;`, `,`, tab, `|`) as CSV, quotes respected. The one that reads the most lines as dated amounts wins; a tie goes to the one whose most common column width covers more lines, then to the earlier one.
-- Before, the most frequent character in the first ten lines won: a Turkish `;` export with commas in descriptions and decimal commas split on the commas (amount in two cells). Column counts alone still let a comma title block or a heading-less tab file tip it to `,`.
+- Before, the most frequent character won: a Turkish `;` export with decimal commas came apart.
 
 ## Can the operator choose the separator? (PR #1343)
 - Yes, on the column screen of a CSV statement: Automatic (the guess above), `;`, `,`, tab, `|`. The form posts a name (`erp_bank_csv_separators()`), not the character (a tab could be trimmed).
@@ -21,7 +21,7 @@ description: ERP bank statement import (4.102): readers (the sheet reader for wo
 - The name is stored in the statement's `mapping` (`separator`): the import uses the split shown, and the bank account's next statement starts with it.
 
 ## How is an amount's sign and decimals read? (`erp_bank_amount()`, PR #1219)
-- Negative: a minus (`-`, U+2212) before the first digit, also after `TL`, `₺`, `TRY`; one right after the last digit or ending the text (`1.234,56 TL-`); or `(` before and `)` after the number.
+- Negative: a minus (`-`, U+2212) before the first digit, also after `TL`, `₺`, `TRY`; one right after the last digit or ending the text (`1.234,56 TL-`), a dash (–) and `(-)` as well (PR #21576); or `(` before and `)` after the number. A letter beside it (`800,00 D`): [[erp-bank-statement-letters]].
 - The last `,` or `.` is the decimal separator when one or two digits follow it; otherwise all are thousands (`1.234` is 1234,00), unless the column's decimal mark says it is the decimals (`$decimal`, [[erp-bank-statement-column-guess]]). `.50` is 0,50 (it read 50,00: `max(false, 0)`).
 - A statement taken in before PR #1219 and again gets a new `line_hash` for each line whose amount now reads differently, and those lines are added again.
 

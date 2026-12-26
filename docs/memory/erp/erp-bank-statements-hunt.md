@@ -21,6 +21,6 @@ description: Bug hunt of the ERP bank statements (2026-12-17): amounts with T.L.
 
 ## What was left?
 - Line actions (`record`, `unmatch`, `ignore`) take any `line_id`, not only one of the statement in the URL; same right either way, so no gate is missing.
-- `0,005` and `12,3456` (three or more decimals) read as thousands only where no decimal mark is known ([[erp-bank-statement-column-guess]]). A `B`/`A` (debit/credit) letter in the amount's own cell is not read as a sign; one in a column of its own is ([[erp-bank-statement-money-side]]).
+- `0,005` and `12,3456` (three or more decimals) read as thousands only where no decimal mark is known ([[erp-bank-statement-column-guess]]). A `B`/`A` letter beside the amount is read as a direction ([[erp-bank-statement-letters]]).
 
 Tests: `tests/erp_bank_statements_hunt_test.php`.
