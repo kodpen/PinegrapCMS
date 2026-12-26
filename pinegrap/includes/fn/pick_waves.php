@@ -437,7 +437,8 @@ function pg_pick_wave_make(array $rule, $user_id, $ship_to_ids = null)
 function pg_pick_waves_sync_leavers($wave_id = 0)
 {
     $rows = db_items(
-        "SELECT wave_row.wave_id, wave_row.ship_to_id, wave_row.removed_at, COALESCE(orders.status, '') AS status
+        "SELECT wave_row.wave_id, wave_row.ship_to_id, wave_row.removed_at, COALESCE(orders.status, '') AS status,
+            pick_waves.status AS wave_status, pick_waves.picked
         FROM pick_wave_orders AS wave_row
         INNER JOIN pick_waves ON pick_waves.id = wave_row.wave_id
         LEFT JOIN orders ON orders.id = wave_row.order_id
@@ -473,7 +474,9 @@ function pg_pick_waves_sync_leavers($wave_id = 0)
                 WHERE wave_id = '" . (int) $id . "' AND removed_at = 0 AND ship_to_id IN (" . implode(',', array_map('intval', $leavers)) . ")");
         }
 
-        if ($leavers || isset($refunded[$id])) {
+        // A list nobody ticked stays Open whatever was refunded; one an address
+        // left is worked out under the lock, a tick may have come meanwhile.
+        if ($leavers || (isset($refunded[$id]) && pg_pick_wave_status_may_move($members[0]['wave_status'], $members[0]['picked']))) {
             pg_pick_wave_status_sync($id, isset($sent[$id]));
         }
     }

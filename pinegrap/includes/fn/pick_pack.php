@@ -781,6 +781,19 @@ function pg_pick_wave_status_now($status, array $lines, array $picked, array $dr
 }
 
 /**
+ * Whether a refund can change a wave's status: an Open list without a tick
+ * stays Open whatever its lines are (pg_pick_wave_status_now()). Pure.
+ *
+ * @param int    $status PG_WAVE_*
+ * @param string $picked pick_waves.picked
+ * @return bool
+ */
+function pg_pick_wave_status_may_move($status, $picked)
+{
+    return ((int) $status !== PG_WAVE_OPEN) || (bool) json_decode((string) $picked, true);
+}
+
+/**
  * The days a packing slip names: the one the buyer asked for, and beside it
  * the delivery date when staff moved it to another. Without a day asked for
  * the delivery date is the checkout's estimate and stays off the paper. Pure.
