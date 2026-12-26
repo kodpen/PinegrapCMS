@@ -14,7 +14,7 @@ module: order_delete_stock, order_bulk
 - View Order's Delete question has the switch "Put the stock back": on with the units still here; off when all left, and then it offers all (goods that came back). The list's Delete Selected asks the server first (`delete_question`, `data-confirm-ask`) and names both figures in units; its switch gives the units still here or nothing.
 - `$request['order']['put_stock_back']` is true, false or left out (the default); the panel's own action `delete_order` passes it on.
 - The stock history gets the order number and the note "The order was deleted."; units back at a closed location are told (`stock-put-back-note.md`).
-- Why not the cancel's default (the tracking number alone, `order-cancel-stock.md`)? Who cancels a counter sale expects the goods back at the counter; who deletes an old sale does not.
+- Where does the cancel differ (`order-cancel-stock.md`)? Who cancels a counter sale expects the goods back at the counter; who deletes an old sale does not.
 
 ## What goes with it?
 - `order_items`, `ship_tos`, `order_item_gift_cards`, `applied_gift_cards`, the order's `form_data` rows (never `order_id = 0`), `shipping_tracking_numbers`, its return requests and their lines (`pg_returns_delete_for_order()`), the kept legal document copies in `order_documents` when the table exists, and its pick wave and pack rows (`pick_wave_orders`, `order_packs`; `pick-pack-tables.md`).

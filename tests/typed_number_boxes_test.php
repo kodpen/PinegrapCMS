@@ -182,14 +182,16 @@ function test_tax_rate_boxes_keep_the_comma_typed()
 		pg_assert_same(0, preg_match('/^(?:' . $match[1] . ')$/', $typed), $typed . ' is stopped at the box');
 	}
 
-	foreach (array('includes/forms/tax_zone_form.php' => 'tax_rate', 'includes/templates/edit_products.php' => 'edit_tax_rate_value', 'view_orders.php' => 'tax_rate_for_parasut', 'product_builder.php' => 'tax_rate') as $file => $name) {
+	foreach (array('includes/forms/tax_zone_form.php' => 'tax_rates\[\]', 'includes/templates/edit_products.php' => 'edit_tax_rate_value', 'view_orders.php' => 'tax_rate_for_parasut', 'product_builder.php' => 'tax_rate') as $file => $name) {
 		$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/' . $file);
 		pg_assert_same(1, preg_match('/<input <?\??[^<>]*pg_tax_rate_box_attributes\(\)[^<]*name="' . $name . '"/', $source), $file . ' draws the shared box');
 	}
 
 	foreach (array('add_tax_zone.php', 'edit_tax_zone.php') as $file) {
-		pg_assert_contains("(pg_tax_rate_problem(\$values['tax_rate']) !== '')", (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/' . $file), $file . ' refuses a rate over 100 rather than saving 100');
+		pg_assert_contains("pg_zone_taxes_typed(\$values['taxes'])", (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/' . $file), $file . ' reads the rates through the shared reader');
 	}
+
+	pg_assert_true(pg_zone_taxes_typed(array(array('name' => '', 'rate' => '150')))['errors'] !== array(), 'which refuses a rate over 100 rather than saving 100');
 }
 
 // A container of 12,5 cm was saved as 125 in a browser of another language.

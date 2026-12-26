@@ -353,16 +353,59 @@ function pg_contact_of_person($address, $name = '', $user_id = 0)
         return 0;
     }
 
-    return pg_contact_of_person_pick(
-        db_items(
-            "SELECT contacts.id, contacts.first_name, contacts.last_name, contacts.company, user.user_id
-            FROM contacts
-            LEFT JOIN user ON user.user_contact = contacts.id
-            WHERE " . pg_email_address_sql('contacts.email_address', $address) . "
-            ORDER BY contacts.id
-            LIMIT 200"),
-        $name,
-        $user_id);
+    return pg_contact_of_person_pick(db_items(pg_contact_of_person_sql($address)), $name, $user_id);
+}
+
+/**
+ * The query for the contacts pg_contact_of_person_pick() picks from.
+ *
+ * @param string $address not ''
+ * @return string
+ */
+function pg_contact_of_person_sql($address)
+{
+    return "SELECT contacts.id, contacts.first_name, contacts.last_name, contacts.company, user.user_id
+        FROM contacts
+        LEFT JOIN user ON user.user_contact = contacts.id
+        WHERE " . pg_email_address_sql('contacts.email_address', $address) . "
+        ORDER BY contacts.id
+        LIMIT 200";
+}
+
+/**
+ * The contacts pg_contact_of_person_pick() picks from, for several addresses
+ * in one query: each address is asked as pg_contact_of_person() asks it.
+ *
+ * @param string[] $addresses
+ * @return array address, trimmed => rows
+ */
+function pg_contact_of_person_rows(array $addresses)
+{
+    $addresses = array_values(array_unique(array_filter(array_map('trim', $addresses), 'strlen')));
+    $rows = array();
+
+    foreach (array_chunk($addresses, 200, true) as $chunk) {
+        $parts = array();
+
+        foreach ($chunk as $at => $address) {
+            $rows[$address] = array();
+            $parts[] = "SELECT " . (int) $at . " AS asked, asked_" . (int) $at . ".* FROM (" . pg_contact_of_person_sql($address) . ") AS asked_" . (int) $at;
+        }
+
+        foreach ((array) db_items(implode(' UNION ALL ', $parts)) as $row) {
+            $rows[$addresses[(int) $row['asked']]][] = $row;
+        }
+    }
+
+    // The order of a union's rows is not promised: the oldest contact first.
+    foreach ($rows as $address => $found) {
+        usort($found, function ($a, $b) {
+            return (int) $a['id'] <=> (int) $b['id'];
+        });
+        $rows[$address] = $found;
+    }
+
+    return $rows;
 }
 
 /**

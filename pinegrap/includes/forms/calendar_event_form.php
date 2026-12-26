@@ -482,11 +482,11 @@ function pg_calendar_event_form_product_searched($user, $shop_on = null)
 function pg_calendar_event_form_product_field($liveform, $user, $stored, $product_id)
 {
     if (!pg_calendar_event_form_product_searched($user)) {
-        return $liveform->output_field(array('type'=>'select', 'name'=>'product_id', 'id'=>'product_id', 'class'=>'form-control', 'options'=>pg_calendar_event_form_product_options(get_product_options(true, $product_id), $stored)));
+        return $liveform->output_field(array('type'=>'select', 'name'=>'product_id', 'id'=>'product_id', 'class'=>'form-control', 'aria-required'=>'true', 'aria-describedby'=>'product_id_help', 'options'=>pg_calendar_event_form_product_options(get_product_options(true, $product_id), $stored)));
     }
 
     $value = $liveform->get_field_value('product_id');
-    $options = array('invalid' => $liveform->check_field_error('product_id'));
+    $options = array('invalid' => $liveform->check_field_error('product_id'), 'aria_required' => true, 'describedby' => 'product_id_help');
 
     if (($stored !== '') && is_scalar($value) && ((string) $value === $stored)) {
         return pg_picker_field('product', 'product_id', $value, $options + array(
@@ -1317,6 +1317,19 @@ function pg_calendar_event_form_cards($liveform, $user, $calendars, $calendar_ev
                                                             <div class="form-text">' . lang('E-commerce is not enabled on this site.') . '</div>';
     }
 
+    // What the product is for goes with whatever stands under its field.
+    $output_product_shop_off = '
+                                                            <div class="form-text" id="product_id_help">' . lang('Each place reserved is sold as this product, through the cart. For a free event, choose a product priced 0.') . '</div>' . $output_product_shop_off;
+
+    // Where a visitor finds a stored event. An event being created has no
+    // address yet.
+    $output_event_place = '';
+
+    if ($edit) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/calendar_pages.php');
+        $output_event_place = pg_calendar_event_address_html(pg_calendar_event_address($calendar_event_id, pg_calendar_view_pages()));
+    }
+
     // The form column of the edit screen layout (ui/edit-screen-wide-layout.md)
     // holds the four field cards; the calendars the event is posted to and
     // whether it is published sit in a sticky status column on the right.
@@ -1559,7 +1572,7 @@ function pg_calendar_event_form_cards($liveform, $user, $calendars, $calendar_ev
                                                         </div> 
                                                         <div class="col-12 my-3">
                                                             <label for="reserve_button_label" class="form-label">' . lang('Reserve Button Label') . '</label>
-                                                            ' . $liveform->output_field(array('type'=>'text', 'name'=>'reserve_button_label', 'id'=>'reserve_button_label', 'class'=>'form-control', 'maxlength'=>'50')) . '
+                                                            ' . $liveform->output_field(array('type'=>'text', 'name'=>'reserve_button_label', 'id'=>'reserve_button_label', 'class'=>'form-control', 'maxlength'=>'50', 'aria-required'=>'true')) . '
                                                         </div>
                                                         <div class="col-12 md:col-6 my-3">
                                                             <label for="product_id" class="form-label">' . lang('Reservation Product') . '</label>
@@ -1567,7 +1580,8 @@ function pg_calendar_event_form_cards($liveform, $user, $calendars, $calendar_ev
                                                         </div>
                                                         <div class="col-12 md:col-6 my-3">
                                                             <label for="next_page_id" class="form-label">' . lang('Next Page') . '</label>
-                                                            ' . pg_picker_field('page', 'next_page_id', $liveform->get_field_value('next_page_id')) . pg_picker_script() . '
+                                                            ' . pg_picker_field('page', 'next_page_id', $liveform->get_field_value('next_page_id'), array('aria_required' => true, 'describedby' => 'next_page_id_help')) . pg_picker_script() . '
+                                                            <div class="form-text" id="next_page_id_help">' . lang('The visitor goes to this page after pressing the button: the shopping cart, as a rule.') . '</div>
                                                         </div>
                                                     </div>
                                                 </div>
@@ -1586,7 +1600,7 @@ function pg_calendar_event_form_cards($liveform, $user, $calendars, $calendar_ev
                                     </h2>
                                     <div class="card-body">
                                         <div class="row">
-                                            ' . $output_publish_rows . '
+                                            ' . $output_publish_rows . $output_event_place . '
                                             <div class="col-12 my-3">
                                                 <h3 class="pg-group-label" id="multiselect-checkbox-checker-1_title">' . lang('Post to any of my Calendars') . '<span class="pg-required-marker fg-danger ms-1" aria-hidden="true">*</span></h3>
                                                 ' . $output_calendar_list . '

@@ -7,7 +7,7 @@ description: Whether every reader of a channel could open the record a change is
 - What a channel is told about a change never holds more than each of its readers could open on the record itself (architect, 2026-12-25; PR #20663).
 
 ## Which function answers?
-- `ws_change_readers_open($type, $record, $channel, $change)` (`includes/workspace/change_open.php`), asked through `ws_change_decision_named()`, which adds the person's own talk. `$change` carries `action`, `id` (a new record's), `values` and, for many records, `ids`.
+- `ws_change_readers_open($type, $record, $channel, $change)` (`includes/workspace/change_open.php`), asked through `ws_change_decision_named()`, which adds the person's own talk. A card asks the same of its one reader (`workspace-change-readers.md`). `$change` carries `action`, `id` (a new record's), `values` and, for many records, `ids`.
 - Yes: the record by its name, with its values, what `ws_change_decision_says()` holds back apart. No: its kind and number and, for a change, which fields changed; what the writer has to say beside it (a stock notice, "goes on being sold in") is left out too. Without a channel the answer is no.
 
 ## Which list does a kind stand in?
@@ -31,7 +31,7 @@ description: Whether every reader of a channel could open the record a change is
 - Those no visitor reads there: `ws_change_decision_off_site()` (search keywords, folder, page style, publishing times, review date, a file's description). A record's translated texts are its answers.
 
 ## How many queries does it take?
-- The readers one, the place one or two, however many records: `ws_bulk_finish()` asks once with `ids`. For many records of a kind that is narrowed for the user role (forms, calendars, contact groups), a channel with such a reader is told the fields alone.
+- The readers one, the place one or two, however many records: `ws_bulk_finish()` asks once with `ids`. Many records of one kind are asked together (`ws_change_opened()`), of folders, calendars, contact groups and campaigns alike.
 
 ## Where is it tested?
 - `tests/workspace_change_open_test.php`, over SQLite tables.

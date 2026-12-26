@@ -50,6 +50,19 @@ if (!defined('PG_SETTINGS_ENTRY')) {
         }
     }
 
+    // The reminder of a proof (includes/fn/order_proofs_reminder.php): checked
+    // here too.
+    $order_proof_reminder_checked = null;
+
+    if (post_value('order_proof_reminder_card') && pg_schema_has('config_text')) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_proofs_reminder.php');
+        $order_proof_reminder_checked = pg_order_proof_reminder_settings_check($_POST);
+
+        foreach ($order_proof_reminder_checked['errors'] as $order_proof_reminder_field => $order_proof_reminder_error) {
+            $liveform->mark_error($order_proof_reminder_field, h($order_proof_reminder_error));
+        }
+    }
+
     // Stock locations (2026.11.0, includes/fn/stock_moves.php): checked here,
     // before anything on this screen is written, and stored after the card's
     // columns. Only when the card's fields were posted and the tables exist.
@@ -353,6 +366,13 @@ if (!defined('PG_SETTINGS_ENTRY')) {
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/open_cart_tax.php');
     pg_open_cart_tax_clear((post_value('ecommerce_tax') == 1), (post_value('ecommerce_tax_exempt') == 1));
 
+    // Prices that hold their tax: an open cart follows at its next price pass.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/prices_with_tax_setting.php');
+
+    if (!pg_prices_with_tax_save(post_value('ecommerce_prices_include_tax_was'), post_value('ecommerce_prices_include_tax'), $_SESSION['sessionusername'] ?? '')) {
+        $liveform->add_warning(lang('"Prices include tax" could not be saved.'));
+    }
+
     // The carriers' environments; their client IDs and secrets are typed on
     // their pages of Connections (includes/fn/carrier_api.php).
     pg_carrier_api_settings_save($_POST, USER_ID, $liveform);
@@ -408,6 +428,11 @@ if (!defined('PG_SETTINGS_ENTRY')) {
         pg_config_text_save('credit_points_smallest', ($credit_points_smallest_minor > 0) ? (string) $credit_points_smallest_minor : '');
     }
 
+    // The reminder of a proof: a saved 0 is kept, as no row is the first value.
+    foreach (($order_proof_reminder_checked !== null) ? $order_proof_reminder_checked['rows'] : array() as $order_proof_reminder_name => $order_proof_reminder_value) {
+        pg_config_text_save($order_proof_reminder_name, $order_proof_reminder_value);
+    }
+
     // Referral programme: config_text rows, read by pg_referral_settings().
     if (($referral_decision !== null) && !$referral_decision['errors']) {
         foreach ($referral_decision['values'] as $referral_name => $referral_value) {
@@ -448,6 +473,11 @@ if (!defined('PG_SETTINGS_ENTRY')) {
         pg_return_period_save($return_period_checked['rows']);
     }
 
+    // Tax-exempt for customers with a certificate only: a config_text row too.
+    if (post_value(PG_TAX_EXEMPT_NEEDS_CERTIFICATE . '_card') && pg_schema_has('config_text')) {
+        pg_config_text_save(PG_TAX_EXEMPT_NEEDS_CERTIFICATE, post_value(PG_TAX_EXEMPT_NEEDS_CERTIFICATE) ? '1' : '');
+    }
+
     // Rates by the buyer's country: a config_text row, '1' on, '' (no row)
     // off; written only when the Store card drew the switch.
     if (post_value('ecommerce_tax_by_country_card') && pg_schema_has('config_text')) {
@@ -458,6 +488,16 @@ if (!defined('PG_SETTINGS_ENTRY')) {
     // Free products ordered on their own: the same, '1' on, no row off.
     if (post_value('ecommerce_free_products_alone_card') && pg_schema_has('config_text')) {
         pg_config_text_save('ecommerce_free_products_alone', post_value('ecommerce_free_products_alone') ? '1' : '');
+    }
+
+    // The shop's low-stock threshold; the box is not posted where config.php
+    // sets it.
+    if (array_key_exists('ecommerce_low_stock_threshold', $_POST)) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/commerce_settings_fold.php');
+
+        if (!pg_low_stock_threshold_save(post_value('ecommerce_low_stock_threshold'))) {
+            $liveform->add_warning(lang('The low-stock number could not be saved.'));
+        }
     }
 
     // The bonus on refunds given as store credit: a config_text row, '' is

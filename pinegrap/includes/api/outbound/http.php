@@ -739,3 +739,102 @@ function api_http_should_retry($outcome) {
 	return ($outcome['status'] >= 500);
 
 }
+
+
+// curl's error number behind a failure of api_http_request(), or behind its
+// text alone where only that was kept (a webhook queue row); 0 for one with
+// no number of its own. Pure.
+function api_http_failure_errno($errno, $error) {
+
+	if ((int)$errno > 0) {
+
+		return (int)$errno;
+
+	}
+
+	// In this order: the text of an SSL fault carries this server's own hint
+	// about certificates behind curl's words.
+	$marks = array(
+		array(28, '/timed out|timeout was reached|connection timeout/i'),
+		array(6, '/could not resolve|does not resolve/i'),
+		array(35, '/ssl_connect/i'),
+		array(52, '/empty reply/i'),
+		array(56, '/connection reset|(recv|send) failure/i'),
+		array(60, '/certificate/i'),
+		array(35, '/\bssl|\btls\b/i'),
+		array(7, '/failed to connect|connection refused|couldn\'t connect/i')
+	);
+
+	foreach ($marks as $mark) {
+
+		if (preg_match($mark[1], (string)$error)) {
+
+			return $mark[0];
+
+		}
+
+	}
+
+	return 0;
+
+}
+
+// Why a call got no answer, in the reader's words. $outcome is an
+// api_http_request() answer without a status, or array('error' => text) where
+// only its text was kept. $sends: the call did something at the other end, so
+// a late or broken answer also says that it may have been received. curl's own
+// English text only for a fault not known here.
+function api_http_failure_text($outcome, $sends = false) {
+
+	$error = (string)$outcome['error'];
+
+	$received = $sends ? ' ' . lang('The call may have been received all the same, so look there before you try again.') : '';
+
+	switch (api_http_failure_errno(isset($outcome['errno']) ? $outcome['errno'] : 0, $error)) {
+
+		case 28:
+
+			$ms = preg_match('/after ([0-9]+) (?:ms|milliseconds)/i', $error, $match)
+				? (int)$match[1]
+				: (int)(isset($outcome['duration_ms']) ? $outcome['duration_ms'] : 0);
+
+			$seconds = max(1, (int)round($ms / 1000));
+
+			// The time ran out before a connection stood: nothing was sent.
+			if (preg_match('/^(connection time|failed to connect)/i', $error)) {
+
+				return lang(array('string' => 'no connection could be made within {var:1} seconds.', 'vars' => $seconds));
+
+			}
+
+			return lang(array('string' => 'nothing came back within {var:1} seconds.', 'vars' => $seconds)) . $received;
+
+		case 6:
+
+			return lang('the name of the address was not found. Check how it is written.');
+
+		case 7:
+
+			return lang('nothing takes calls at that address at the moment, so no connection could be made.');
+
+		case 60:
+		case 51:
+		case 77:
+
+			return lang('the security certificate of the address could not be trusted, so nothing was sent. It may have run out or belong to another name, or this server\'s list of trusted certificates is out of date.');
+
+		case 35:
+
+			return lang('a secure connection could not be made, so nothing was sent.');
+
+		case 52:
+		case 55:
+		case 56:
+
+			return lang('the connection broke off before an answer came.') . $received;
+
+	}
+
+	return ($error !== '') ? lang($error) : '';
+
+}

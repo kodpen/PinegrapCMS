@@ -31,9 +31,9 @@ if (($id < 1) || ((int) db_value("SELECT COUNT(*) FROM tax_zones WHERE id = '" .
     output_error(lang('Record not found.') . ' <a href="javascript:history.go(-1)">' . lang('Go back') . '</a>.', 404);
 }
 
-// A save with a blank name draws the form again with what was typed and
-// the message under the name; nothing is written. Delete is never held
-// back by it.
+// A save with a blank name or a tax that cannot be read draws the form again
+// with what was typed and the message under its box; nothing is written.
+// Delete is never held back by it.
 $values = null;
 $errors = array();
 
@@ -47,6 +47,15 @@ if ($_POST) {
         if ($name_error !== '') {
             $errors['name'] = $name_error;
         }
+
+        // tax_zones.tax_rate is NOT NULL: a blank or unreadable rate, or one
+        // over 100, is refused before the zone's countries and states are
+        // dropped, and "8,25" is read as 8.25, not 8.
+        $typed = pg_zone_taxes_typed($values['taxes']);
+
+        if ($typed['errors']) {
+            $errors['taxes'] = $typed['errors'];
+        }
     }
 }
 
@@ -56,7 +65,7 @@ if (!$_POST || $errors) {
         $choices = pg_tax_zone_form_choices($id, $values);
     } else {
         $tax_zone = db_item("SELECT name, tax_rate FROM tax_zones WHERE id = '" . $id . "'");
-        $values = array('name' => $tax_zone['name'], 'tax_rate' => $tax_zone['tax_rate']);
+        $values = array('name' => $tax_zone['name'], 'tax_rate' => $tax_zone['tax_rate'], 'taxes' => pg_zone_taxes($id));
         $choices = pg_tax_zone_form_choices($id);
     }
 
@@ -109,19 +118,6 @@ if (!$_POST || $errors) {
     print $output;
 
 } else {
-    // tax_zones.tax_rate is NOT NULL: a blank or unreadable rate, or one over
-    // 100, is refused
-    // before the zone's countries and states are dropped, and "8,25" is read
-    // as 8.25, not 8. The form's own reading is used: a rate sent as a list
-    // is blank there, not a warning.
-    $tax_rate = NULL;
-    if (($_POST['submit_delete'] ?? '') != 'Delete') {
-        $tax_rate = parse_tax_rate($values['tax_rate']);
-        if (($tax_rate === NULL) || (pg_tax_rate_problem($values['tax_rate']) !== '')) {
-            output_error(lang('Enter a tax rate between 0 and 100.') . ' <a href="javascript:history.go(-1)">' . lang('Go back') . '</a>.');
-        }
-    }
-
     if (($_POST['submit_delete'] ?? '') == 'Delete') {
         // The log line and the tax_zone.deleted event name the zone as
         // stored: Delete skips the form's checks, so the name box may have
@@ -135,7 +131,7 @@ if (!$_POST || $errors) {
         (new liveform('view_tax_zones'))->add_notice(lang('The tax zone has been deleted.'));
 
     } else {
-        pg_store_tax_zone_save($id, $values['name'], $tax_rate, $values['allowed_countries'], $values['allowed_states'], (int) $user['id']) or output_error('Query failed.');
+        pg_store_tax_zone_save($id, $values['name'], $typed['rate'], $values['allowed_countries'], $values['allowed_states'], (int) $user['id'], $typed['taxes']) or output_error('Query failed.');
 
         log_activity(lang(array('string' => 'tax zone ({var:1}) was modified', 'vars' => $values['name'])), $_SESSION['sessionusername']);
 

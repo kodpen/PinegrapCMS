@@ -43,8 +43,10 @@ function test_erp_field_names_bank_statement()
 
 	pg_assert_contains("<label class=\"form-label small\" for=\"' . \$name . '\">", $source, 'mapping label points at its select');
 	pg_assert_contains("name=\"' . \$name . '\" id=\"' . \$name . '\"", $source, 'mapping select has the id');
-	pg_assert_contains('<label class="form-label small" for="date_order">', $source);
-	pg_assert_contains('id="date_order" name="date_order"', $source);
+	// "Dates are written" and "Decimals are written" are drawn by one closure.
+	pg_assert_contains("id=\"' . \$name . '\" name=\"' . \$name . '\"", $source, 'format select has the id its label points at');
+	pg_assert_contains("\$format_select('date_order', lang('Dates are written')", $source);
+	pg_assert_contains("\$format_select('decimal', lang('Decimals are written')", $source);
 	pg_assert_contains("name=\"category_id\" style=\"max-width:16rem\" required aria-label=\"' . h(lang('Expense category')) . '\"", $source);
 }
 

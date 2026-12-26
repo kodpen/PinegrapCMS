@@ -959,7 +959,7 @@ if ((($_GET['submit_data'] ?? '') == 'Export Forms') || pg_list_excel_asked()) {
                 }
             }
 
-            $mass_rows = pg_coll_rows_in_use() ? (array) pg_coll_rows_held_ids($mass_ids) : array();
+            $mass_rows = pg_coll_rows_in_use() ? (array) pg_coll_rows_held_ids($mass_ids, true) : array();
             $mass_rows_count = count($mass_rows);
             $mass_named_count = pg_coll_reference_named_count(array_merge($mass_target_ids, $mass_rows), $mass_ids);
         }
@@ -1000,6 +1000,10 @@ if ((($_GET['submit_data'] ?? '') == 'Export Forms') || pg_list_excel_asked()) {
         lang('Period')      => pg_list_period_heading($_SESSION['software']['forms']['view_submitted_forms'] ?? array()),
         lang('Custom Form') => $view_forms_name,
     ));
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/lone_box_people.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/lone_box_people_screen.php');
+    $output_ticked_consents = pg_lone_box_entry_html($user);
 
     $output .=
     pg_page_shell(
@@ -1051,6 +1055,7 @@ if ((($_GET['submit_data'] ?? '') == 'Export Forms') || pg_list_excel_asked()) {
                 ' . $liveform->output_errors() . '
                 ' . $liveform->get_warnings() . '
                 ' . $liveform->output_notices() . '
+                ' . $output_ticked_consents . '
                 ' . pg_screen_toolbar(array(
                     'primary'   => $output_create_button,
                     'secondary' => array(

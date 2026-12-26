@@ -617,6 +617,10 @@ function submit_order($type) {
                 }
             }
 
+            // express_order.php asked this already, but a required check above
+            // takes back the error of a field that holds a value.
+            pg_address_liveform_lengths($liveform, 'billing_', array('tax_office', 'po_number'));
+
             // If a custom billing form is enabled, then submit form.
             if ($form == 1) {
 
@@ -886,6 +890,16 @@ function submit_order($type) {
     // payment may already be taken.
     if ((ECOMMERCE_TAX == true) && !pg_payment_is_return_mode($_GET['mode'] ?? '')) {
         $vat_notice = pg_vat_order_recheck($_SESSION['ecommerce']['order_id'] ?? 0);
+
+        // Nor is an order sold without tax on a certificate that ran out, or
+        // holds nowhere it goes. The box is off when the page comes back.
+        if ($vat_notice === '') {
+            $vat_notice = pg_checkout_exempt_settle($_SESSION['ecommerce']['order_id'] ?? 0);
+
+            if ($vat_notice !== '') {
+                $liveform->assign_field_value('tax_exempt', '');
+            }
+        }
 
         if ($vat_notice !== '') {
             $liveform->add_notice(h($vat_notice));
@@ -1559,6 +1573,12 @@ function submit_order($type) {
     // the base the cart was last priced in, never from the total the page posts.
     if (!$payment_returned && pg_base_move_cart_confirm((int) ($_SESSION['ecommerce']['order_id'] ?? 0))) {
         $liveform->add_notice(lang('The shop\'s currency has changed, so the amounts of your order were updated. Please review the new total and submit the order again.'));
+    }
+
+    // The same for a page left open while the shop turned "Prices include tax": the total moved, a
+    // lower one too, which the check of the total below lets pass.
+    foreach ($payment_returned ? array() : pg_cart_tax_rule_notices((int) ($_SESSION['ecommerce']['order_id'] ?? 0)) as $tax_rule_notice) {
+        $liveform->add_notice($tax_rule_notice);
     }
 
     // Check min and max quantity requirements for products.
@@ -3648,6 +3668,15 @@ function submit_order($type) {
                     $paypal_express_checkout_token = (isset($_GET['token']) && is_string($_GET['token'])) ? $_GET['token'] : '';
                     $paypal_express_checkout_payer_id = (isset($_GET['PayerID']) && is_string($_GET['PayerID'])) ? $_GET['PayerID'] : '';
 
+                    // Asked again on the row read under the payment lock: money is
+                    // taken only for the token the order holds now.
+                    if (!pg_payment_is_current($payment_order, $paypal_express_checkout_token)) {
+                        $liveform->mark_error('paypal_express_checkout', h(pg_payment_not_current_sentence()));
+                        pg_stock_hold_release($stock_hold_order_id);
+                        header('Location: ' . URL_SCHEME . HOSTNAME . PATH . get_page_name($page_id));
+                        exit();
+                    }
+
                     $post_data =
                         'METHOD=DoExpressCheckoutPayment&' .
                         'VERSION=85.0&' .
@@ -3726,7 +3755,9 @@ function submit_order($type) {
                         $paypal_express_checkout_url = 'https://www.paypal.com/webscr&cmd=_express-checkout&useraction=commit&token=';
                     }
                     
-                    // The visitor's return is known by this token.
+                    // The visitor's return is known by this token, which the order
+                    // holds as its payment.
+                    pg_payment_express_hold($payment_order_id, $response['TOKEN'] ?? '');
                     $_SESSION['ecommerce']['paypal_express_totals'] = pg_payment_express_totals($_SESSION['ecommerce']['paypal_express_totals'] ?? null, $response['TOKEN'] ?? '', $total);
                     $_SESSION['ecommerce']['paypal_express'] = pg_payment_express_kept($_SESSION['ecommerce']['paypal_express'] ?? null, (int) ($_SESSION['ecommerce']['order_id'] ?? 0), $response['TOKEN'] ?? '');
 
@@ -3812,16 +3843,12 @@ function submit_order($type) {
             // password link goes by e-mail (pg_form_account_kiosk_mail()).
             if (!$ghost && !$registration['account']['kiosk']) {
 
-                pg_session_sign_in($registration['user_id'], $registration['username']);
+                pg_session_sign_in($registration['user_id'], $registration['username'], 'order');
 
                 // Bind this fresh session to a device token while the device
                 // limit is on, so it counts toward the limit and can be signed
                 // out from another device. No-op when the limit is off.
                 pg_login_set_device_cookie((int) $_SESSION['sessionuserid'], false);
-
-                log_activity(
-                    pg_log_lang(array('string' => 'user was auto-logged in by order auto-registration')),
-                    $_SESSION['sessionusername'] ?? '');
             }
         }
     }
@@ -3840,7 +3867,7 @@ function submit_order($type) {
     }
 
     if ($affiliate_rate !== null) {
-        $commission = pg_order_commission(pg_order_mark_donations($nonrecurring_products, (int) ($_SESSION['ecommerce']['order_id'] ?? 0)), $affiliate_rate, $discount, $subtotal, $gift_card_discount, $total_without_surcharge);
+        $commission = pg_order_commission(pg_order_mark_donations($nonrecurring_products, (int) ($_SESSION['ecommerce']['order_id'] ?? 0)), $affiliate_rate, $discount, $subtotal, $gift_card_discount, $total_without_surcharge, $include_tax);
     }
     
     // if Credit/Debit Card payment method was selected, then prepare to update fields in order table for Credit/Debit Card

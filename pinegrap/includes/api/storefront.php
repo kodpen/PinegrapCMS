@@ -26,9 +26,6 @@ if (!defined('PG_API_ENTRY') && !defined('PG_API_PANEL')) {
 
 require_once(dirname(__FILE__) . '/storefront_limits.php');
 require_once(dirname(__FILE__) . '/storefront_session.php');
-require_once(dirname(__FILE__) . '/resources/storefront_customer.php');
-require_once(dirname(__FILE__) . '/resources/storefront_account.php');
-require_once(dirname(__FILE__) . '/resources/storefront_addresses_returns.php');
 
 // Everything here that takes a password or gives a token is closed to MCP
 // ('mcp' => false): a person's password is not typed to a model.
@@ -168,9 +165,9 @@ function api_storefront_routes() {
 				array('name' => 'suffix',         'in' => 'body', 'type' => 'string', 'max_length' => 50),
 				array('name' => 'company',        'in' => 'body', 'type' => 'string', 'max_length' => 50),
 				array('name' => 'title',          'in' => 'body', 'type' => 'string', 'max_length' => 50),
-				array('name' => 'home_phone',     'in' => 'body', 'type' => 'string', 'max_length' => 50),
-				array('name' => 'mobile_phone',   'in' => 'body', 'type' => 'string', 'max_length' => 50),
-				array('name' => 'business_phone', 'in' => 'body', 'type' => 'string', 'max_length' => 50),
+				array('name' => 'home_phone',     'in' => 'body', 'type' => 'string', 'max_length' => 50, 'description' => '4 to 15 digits with spaces, + - . / ( ) between them; an extension may follow after x, ext or #.'),
+				array('name' => 'mobile_phone',   'in' => 'body', 'type' => 'string', 'max_length' => 50, 'description' => '4 to 15 digits with spaces, + - . / ( ) between them; an extension may follow after x, ext or #.'),
+				array('name' => 'business_phone', 'in' => 'body', 'type' => 'string', 'max_length' => 50, 'description' => '4 to 15 digits with spaces, + - . / ( ) between them; an extension may follow after x, ext or #.'),
 				array('name' => 'fax',            'in' => 'body', 'type' => 'string', 'max_length' => 50),
 				array('name' => 'address_1',      'in' => 'body', 'type' => 'string', 'max_length' => 255, 'description' => '50 characters on a site whose address lines are not widened yet.'),
 				array('name' => 'address_2',      'in' => 'body', 'type' => 'string', 'max_length' => 255),
@@ -212,8 +209,8 @@ function api_storefront_routes() {
 			'mcp'     => false,
 			'returns' => 'StorefrontOrder',
 			'summary' => 'One of the signed-in customer\'s orders',
-			'description' => 'The order as its page on the website shows it: lines, addresses, parcels with their tracking links, totals, payment, the last day of the right of withdrawal, what can still be sent back and the returns asked for. An order that is not in the customer\'s list is 404, whether or not it exists.',
-			'details' => 'Amounts are in minor units of currency; price is per unit, tax the whole line\'s. sku is the product\'s code and name its title. shipment_id names the shipments row the line goes in, null for a line that is not shipped. estimated_arrival is there while something is on its way or left to ship, delivered_on once the last parcel arrived. payment.card is the masked number. withdrawal is null for a cancelled order and one with nothing to ship; estimated is true until the delivery is known. return_options is what can still be sent back: null where customers cannot ask for returns; per shipment until, the last day to ask, and per line returnable, how many are left. pieces is filled when each piece of a line has answers of its own: name the ones that come back. returns are the requests made, newest first, with what the customer can still do about each. file_url and label_url open for the customer signed in on the website.',
+			'description' => 'The order as its page on the website shows it: lines, addresses, parcels with their tracking links, totals, payment, the last day of the right of withdrawal, the proofs of its lines, what can still be sent back and the returns asked for. An order that is not in the customer\'s list is 404, whether or not it exists.',
+			'details' => 'Amounts are in minor units of currency; price is per unit, tax the whole line\'s. sku is the product\'s code and name its title. shipment_id names the shipments row the line goes in, null for a line that is not shipped. estimated_arrival is there while something is on its way or left to ship, delivered_on once the last parcel arrived. payment.card is the masked number. withdrawal is null for a cancelled order and one with nothing to ship; estimated is true until the delivery is known. return_options is what can still be sent back: null where customers cannot ask for returns; per shipment until, the last day to ask, and per line returnable, how many are left. pieces is filled when each piece of a line has answers of its own: name the ones that come back. returns are the requests made, newest first, with what the customer can still do about each. proof is null for a line no proof is asked for; else state is to_send, sent, changes or approved, waits whether the line is held for it, and versions every proof sent, newest first: can_answer is true for the one POST .../proofs/{id}/answer takes, and file.url gives its bytes to the same two credentials. file_url and label_url open for the customer signed in on the website.',
 			'params'  => array(
 				array('name' => 'number', 'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true, 'description' => 'order_number from the list.')
 			)
@@ -258,7 +255,7 @@ function api_storefront_routes() {
 				array('name' => 'state', 'in' => 'body', 'type' => 'string', 'max_length' => 50, 'description' => 'Required where the store lists the country\'s states.'),
 				array('name' => 'zip', 'in' => 'body', 'type' => 'string', 'max_length' => 50, 'description' => 'Required where the country asks for one.'),
 				array('name' => 'country', 'in' => 'body', 'type' => 'string', 'max_length' => 50, 'required' => true, 'description' => 'A country code of the store, as DE or TR.'),
-				array('name' => 'phone', 'in' => 'body', 'type' => 'string', 'max_length' => 50),
+				array('name' => 'phone', 'in' => 'body', 'type' => 'string', 'max_length' => 50, 'description' => '4 to 15 digits with spaces, + - . / ( ) between them; an extension may follow after x, ext or #.'),
 				array('name' => 'address_type', 'in' => 'body', 'type' => 'enum', 'values' => array('residential', 'business'))
 			)
 		),
@@ -275,7 +272,7 @@ function api_storefront_routes() {
 			'dry_run' => true,
 			'returns' => 'StorefrontAddress',
 			'summary' => 'Change an address of the signed-in customer',
-			'description' => 'Only the fields you send are changed; an empty string clears one, but not a field the website\'s form requires. A new country asks for state and zip again where it needs them. The next deliveries of a subscription sent to this address go to the changed one. An address that is not in the customer\'s book is 404, whether or not it exists.',
+			'description' => 'Only the fields you send are changed; an empty string clears one, but not a field the website\'s form requires. A new country asks for state and zip again where it needs them. A phone kept from before that is no phone number is 422 on phone until a new one, or an empty string, is sent too. The next deliveries of a subscription sent to this address go to the changed one. An address that is not in the customer\'s book is 404, whether or not it exists.',
 			'params'  => array(
 				array('name' => 'id', 'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true),
 				array('name' => 'ship_to_name', 'in' => 'body', 'type' => 'string', 'max_length' => 50, 'description' => 'The name the address is kept under, as Home; no two of one customer are the same.'),
@@ -289,7 +286,7 @@ function api_storefront_routes() {
 				array('name' => 'state', 'in' => 'body', 'type' => 'string', 'max_length' => 50, 'description' => 'Required where the store lists the country\'s states.'),
 				array('name' => 'zip', 'in' => 'body', 'type' => 'string', 'max_length' => 50, 'description' => 'Required where the country asks for one.'),
 				array('name' => 'country', 'in' => 'body', 'type' => 'string', 'max_length' => 50, 'description' => 'A country code of the store, as DE or TR.'),
-				array('name' => 'phone', 'in' => 'body', 'type' => 'string', 'max_length' => 50),
+				array('name' => 'phone', 'in' => 'body', 'type' => 'string', 'max_length' => 50, 'description' => '4 to 15 digits with spaces, + - . / ( ) between them; an extension may follow after x, ext or #.'),
 				array('name' => 'address_type', 'in' => 'body', 'type' => 'enum', 'values' => array('residential', 'business'))
 			)
 		),
@@ -368,6 +365,44 @@ function api_storefront_routes() {
 				array('name' => 'number', 'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true, 'description' => 'order_number from the list.'),
 				array('name' => 'id', 'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true),
 				array('name' => 'tracking_number', 'in' => 'body', 'type' => 'string', 'max_length' => 100, 'description' => 'Of the parcel sent back, when there is one.')
+			)
+		),
+
+		array(
+			'id'      => 'storefront.customer.proofs.file',
+			'method'  => 'GET',
+			'path'    => '/storefront/customer/orders/{number}/proofs/{id}/file',
+			'scope'   => 'storefront:customer',
+			'handler' => 'api_storefront_customer_proof_file',
+			'customer_token' => true,
+			'binary'  => true,
+			'mcp'     => false,
+			'summary' => 'Download the file of a proof',
+			'description' => 'The file of one version of a proof as its own bytes, always as a download: the address file.url of GET /storefront/customer/orders/{number} gives. 404 when the version is not one of this order\'s, the order is not in the customer\'s list, or the file is gone.',
+			'params'  => array(
+				array('name' => 'number', 'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true, 'description' => 'order_number from the list.'),
+				array('name' => 'id', 'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true, 'description' => 'items[].proof.versions[].id of the order.')
+			)
+		),
+
+		array(
+			'id'      => 'storefront.customer.proofs.answer',
+			'method'  => 'POST',
+			'path'    => '/storefront/customer/orders/{number}/proofs/{id}/answer',
+			'scope'   => 'storefront:customer',
+			'handler' => 'api_storefront_customer_proof_answer',
+			'customer_token' => true,
+			'mcp'     => false,
+			'dry_run' => true,
+			'returns' => 'StorefrontProof',
+			'summary' => 'Approve a proof or ask for changes',
+			'description' => 'Records the customer\'s answer as the website\'s proof page does and mails the shop. Show the customer the file first: an approval is what the goods are made by, and an answer is given once. The same answer sent again is 200 and mailed once. 409 proof_changed: a newer version was sent, read the order again. 409 proof_answered: it was answered already. 409 proof_file_gone: the file is no longer there, the shop has to send it again. 409 proof_answered_often: ten answers to one line within an hour. 409 order_cancelled.',
+			'params'  => array(
+				array('name' => 'number', 'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true, 'description' => 'order_number from the list.'),
+				array('name' => 'id', 'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true, 'description' => 'The version whose can_answer is true.'),
+				array('name' => 'answer', 'in' => 'body', 'type' => 'enum', 'values' => array('approved', 'changes'), 'required' => true),
+				array('name' => 'name', 'in' => 'body', 'type' => 'string', 'max_length' => 100, 'required' => true, 'description' => 'Who answers, as the customer typed it.'),
+				array('name' => 'note', 'in' => 'body', 'type' => 'string', 'max_length' => 5000, 'description' => 'What is to be changed. Required with answer changes.')
 			)
 		)
 

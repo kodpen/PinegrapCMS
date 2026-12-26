@@ -7,8 +7,9 @@
  * campaign's own question (pg_sms_marketing_permission()) for the contacts'
  * numbers. A process of its own, because the test runner has the real db().
  * Prints one JSON object the tests of tests/import_sms_consent_test.php read.
- * Usage: php import_sms_consent_run.php <the site's country, an ISO code> [tax_exempt]
- * With tax_exempt it runs import_tax_exempt_run.php on its tables instead.
+ * Usage: php import_sms_consent_run.php <the site's country, an ISO code> [tax_exempt | erased]
+ * With tax_exempt it runs import_tax_exempt_run.php on its tables instead,
+ * with erased privacy_imports_run.php.
  *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
@@ -113,7 +114,7 @@ function pg_privacy_normalize_email($email) { return strtolower(trim((string) $e
 // The functions of modules that need the whole site, taken out of them.
 foreach (array(
 	'includes/fn/consent.php' => array('pg_consent_category_letters'),
-	'includes/fn/privacy.php' => array('pg_consent_contact_opt_in', 'pg_consent_log_purposes', 'pg_consent_log_purpose_valid', 'pg_consent_log_statuses', 'pg_consent_log_sources', 'pg_consent_log_row', 'pg_consent_log_ready', 'pg_consent_log_record', 'pg_consent_log_person_where', 'pg_consent_log_rows', 'pg_consent_log_current'),
+	'includes/fn/privacy.php' => array('pg_consent_contact_opt_in', 'pg_consent_log_purposes', 'pg_consent_log_purpose_valid', 'pg_consent_log_statuses', 'pg_consent_log_sources', 'pg_consent_log_source_valid', 'pg_consent_log_submission', 'pg_consent_log_row', 'pg_consent_log_ready', 'pg_consent_log_record', 'pg_consent_log_person_where', 'pg_consent_log_rows', 'pg_consent_log_current'),
 	'includes/fn/core.php' => array('pg_csv_formula_starts', 'pg_csv_formula_unguard'),
 	'includes/fn/list_paging.php' => array('pg_list_search_fold', 'pg_list_search_bare'),
 ) as $file => $names) {
@@ -137,7 +138,9 @@ require_once(PG_FUNCTIONS_DIR . '/includes/import/wix.php');
 // The writer takes the new row's id from SQLite, so it is loaded here, and
 // the framework's own loading of it is left out.
 eval('?>' . str_replace('mysqli_insert_id(db::$con)', 'insert_id()', (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/import/write_contact.php')));
-eval('?>' . str_replace('require_once($file);', '', (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/importers.php')));
+foreach (array('privacy_imports', 'importers') as $module) {
+	eval('?>' . preg_replace('/^\s*require_once\((?:\$file|PG_FUNCTIONS_DIR \. \'\/includes\/fn\/(?:importers|privacy_imports)\.php\')\);$/m', '', str_replace("\r", '', (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/' . $module . '.php'))));
+}
 
 pg_sms_site_country((string) $argv[1]);
 db("INSERT INTO imports VALUES (1, 'shopify', 'done'), (2, 'shopify', 'running'), (3, 'wix', 'running')");
@@ -177,6 +180,11 @@ function pg_test_log($contact_id)
 // Another helper that works on the same tables and stubs.
 if (($argv[2] ?? '') === 'tax_exempt') {
 	require __DIR__ . '/import_tax_exempt_run.php';
+	exit;
+}
+
+if (($argv[2] ?? '') === 'erased') {
+	require __DIR__ . '/privacy_imports_run.php';
 	exit;
 }
 

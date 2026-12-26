@@ -2590,23 +2590,7 @@ $shell . '
     ' . $toolbar . '
     ' . $body . '
 
-        <input type="hidden" name="wt_kept" value="">
-    <form method="post" action="' . h($self_url) . '" id="ws_wt_action_form" class="disable_shortcut d-none">
-        ' . get_token_field() . '
-        <input type="hidden" name="wt_action" value="">
-        <input type="hidden" name="wt_table" value="' . ($table ? (int) $table['id'] : 0) . '">
-        <input type="hidden" name="wt_column" value="">
-        <input type="hidden" name="wt_row" value="">
-        <input type="hidden" name="wt_share" value="">
-        <input type="hidden" name="wt_bin" value="">
-        <input type="hidden" name="revision" value="">
-        <input type="hidden" name="position" value="">
-        <input type="hidden" name="after" value="' . (int) ($after ?? 0) . '">
-        <input type="hidden" name="after_id" value="' . (int) ($after_id ?? 0) . '">
-        <input type="hidden" name="wt_back" value="' . h($table ? ltrim((string) ($page_qs ?? ''), '&') : '') . '">
-        <input type="hidden" name="target" value="' . h($table ? '' : (string) ($scope ?? '')) . '">
-        <span class="ws-wt-bulk-ids"></span>
-    </form>
+    ' . ws_wtable_screen_action_form($self_url, $table ? (int) $table['id'] : 0, $after ?? 0, $after_id ?? 0, $page_qs ?? '', (string) ($scope ?? '')) . '
 </div>
 </div>
 </main>

@@ -68,6 +68,30 @@ function pg_return_received_at_once($state)
 }
 
 /**
+ * Whether a return holds nothing but tickets that were sent to no address:
+ * the customer never let go of them, so closing it without a refund leaves
+ * them with the customer and nobody is asked where its goods are. Pure.
+ *
+ * @param array|null $state pg_return_delivery_state()
+ * @param array      $lines the return's lines, through pg_return_tickets_lines()
+ * @return bool
+ */
+function pg_return_tickets_alone($state, array $lines)
+{
+    if (!$lines || !pg_return_received_at_once($state)) {
+        return false;
+    }
+
+    foreach ($lines as $line) {
+        if (empty($line['tickets'])) {
+            return false;
+        }
+    }
+
+    return true;
+}
+
+/**
  * Whether an order still waits for its payment: its lines without a delivery
  * are not taken back then, there is no money to give back for them.
  *

@@ -19,6 +19,8 @@ if (!defined('PG_API_ENTRY') && !defined('PG_API_PANEL')) {
 	exit;
 }
 
+require_once(dirname(__FILE__) . '/storefront_customer.php');
+require_once(dirname(__FILE__) . '/storefront_account.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/address_book.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/return_customer.php');
 
@@ -328,6 +330,7 @@ function api_storefront_returns_present($view, $rows, $titles, $reasons, $site) 
 					'quantity'      => (int)$line['quantity'],
 					'exchanges'     => $exchanges,
 					'returnable'    => (int)$line['returnable'],
+					'sent'          => isset($line['sent']) ? (int)$line['sent'] : null,
 					'pieces'        => $pieces
 				);
 
@@ -444,6 +447,8 @@ function api_storefront_return_answer($order_id, $return_id, $status = 200) {
 // POST /storefront/customer/orders/{number}/returns
 function api_storefront_customer_return_create($params) {
 
+	require_once(dirname(__FILE__) . '/orders.php');
+
 	list($user_id, $order) = api_storefront_return_order($params['number']);
 	$lines = api_order_returns_lines($params['items']);
 
@@ -516,6 +521,8 @@ function api_storefront_customer_return_create($params) {
 // The refusals of the panel's route (api_orders_returns_refuse()), with the
 // delivery by its name here. Never returns.
 function api_storefront_return_refuse($result, $ship_to_id) {
+
+	require_once(dirname(__FILE__) . '/orders.php');
 
 	if ($result['field'] === 'ship_to_id') {
 
@@ -619,6 +626,7 @@ function api_storefront_return_options_schema() {
 				'quantity'      => 'integer',
 				'exchanges'     => array(array('product_id' => 'integer', 'label' => 'string', 'price_difference' => 'integer?')),
 				'returnable'    => 'integer',
+				'sent'          => 'integer?',
 				'pieces'        => array(array('number' => 'integer', 'label' => 'string'))
 			))
 		))

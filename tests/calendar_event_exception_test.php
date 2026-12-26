@@ -47,7 +47,12 @@ function test_calendar_event_exception_create_is_not_written_twice()
 	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/update_calendar_event_exception.php');
 
 	pg_assert_true(strpos($source, '$_GET[\'calendar_event_id\']') === false, 'the id is read through the request check only');
-	pg_assert_true(strpos($source, 'SELECT 1 FROM calendar_event_exceptions') < strpos($source, 'INSERT INTO calendar_event_exceptions'), 'an existing exception is looked for first');
+	pg_assert_true(strpos($source, 'INSERT INTO calendar_event_exceptions') === false, 'one function takes a date off, for Remove and for Close this day');
+
+	$remove = pg_test_function_source('pg_calendar_event_date_remove');
+	$lock = strpos($remove, 'SELECT GET_LOCK(');
+	$look = strpos($remove, 'pg_calendar_event_date_removed(');
+	pg_assert_true(($lock !== false) && ($lock < $look) && ($look < strpos($remove, 'INSERT INTO calendar_event_exceptions')), 'an existing exception is looked for first, and by one request at a time');
 }
 
 // A weekly event as calendar_events stores it, for the Unremove room check.

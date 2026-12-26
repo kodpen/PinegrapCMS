@@ -151,6 +151,73 @@ function test_order_charges_reachable_meet_the_invoice()
 	pg_assert_true($lowered > 0, 'some charges were lowered');
 }
 
+// The same random orders where the prices hold their tax, half of them with no
+// charge that could go lower: the ERP's invoice comes to the payment on every
+// one but for a charge it lowers, each rate goes to Paraşüt at a total its VAT
+// reaches, at most a kurus a rate below, and only where the rate's own total
+// has no amount.
+function test_order_charges_meet_the_invoice_where_prices_hold_their_tax()
+{
+	require_once(PG_FUNCTIONS_DIR . '/includes/erp/edoc/parasut.php');
+
+	mt_srand(20261225);
+	$rates = array('0.000', '1.000', '10.000', '20.000', '20.000');
+	$lowered = 0;
+
+	for ($run = 0; $run < 1500; $run++) {
+		$lines = array();
+		$items = array();
+
+		for ($i = 0, $count = mt_rand(1, 8); $i < $count; $i++) {
+			$lines[300 + $i] = array('amount' => mt_rand(1, (mt_rand(0, 1) ? 2000 : 150000)), 'rate' => $rates[mt_rand(0, count($rates) - 1)]);
+		}
+
+		foreach (pg_order_line_taxes($lines, 1, 1) as $id => $tax) {
+			$lines[$id]['tax'] = $tax;
+			$items[] = array('product_id' => 7, 'product_name' => 'Item', 'short_description' => '', 'quantity' => 1,
+				'price' => $lines[$id]['amount'], 'tax_total' => $tax, 'tax_rate' => $lines[$id]['rate']);
+		}
+
+		$subtotal = array_sum(array_column($lines, 'amount'));
+		$discount = mt_rand(0, 2) ? 0 : mt_rand(1, $subtotal);
+		$tax = ($discount > 0) ? pg_order_charged_tax($lines, $discount, 1, 1) : array_sum(array_column($lines, 'tax'));
+		$charges = pg_order_charges_reachable($lines, $discount, array(
+			'shipping' => mt_rand(0, 1) ? mt_rand(1, 5000) : 0,
+			'surcharge' => mt_rand(0, 4) ? 0 : mt_rand(1, 900),
+		), 1, 1);
+		$paid = $subtotal - $discount + $charges['shipping'] + $charges['surcharge'];
+		$built = erp_order_lines(array('discount' => $discount, 'tax' => $tax, 'prices_include_tax' => 1) + $charges, $items, true, true);
+
+		pg_assert_same($paid, $built['totals']['grand_total'] + $built['totals']['charges_left'], 'run ' . $run . ' the payment');
+
+		$sent = erp_edoc_parasut_lowered_lines($built['lines']);
+		$totals = array(array(), array());
+		$nets = array();
+
+		foreach (array($built['lines'], $sent['lines']) as $side => $rows) {
+			foreach ($rows as $line) {
+				$key = number_format((float) $line['tax_rate'], 3, '.', '');
+				$totals[$side][$key] = ($totals[$side][$key] ?? 0) + $line['line_total'] - $line['discount_amount'] + $line['tax_total'];
+				$nets[$side][$key] = ($nets[$side][$key] ?? 0) + $line['line_total'] - $line['discount_amount'];
+			}
+		}
+
+		$less = 0;
+
+		foreach ($totals[0] as $key => $total) {
+			$out = ((float) $key > 0) && (erp_rate_amount($total, (float) $key) === null);
+			pg_assert_same($out ? 1 : 0, $total - $totals[1][$key], 'run ' . $run . ' at ' . $key);
+			$less += $out ? 1 : 0;
+		}
+
+		pg_assert_same($less, $sent['left'], 'run ' . $run . ' named');
+		pg_assert_same(array(), erp_edoc_parasut_vat_shift($sent['lines'])['refusal'], 'run ' . $run . ' reached');
+		$lowered += ($less > 0) ? 1 : 0;
+	}
+
+	pg_assert_true($lowered > 100, 'orders went lower: ' . $lowered);
+}
+
 // A card instalment charge is settled after the shipping and the surcharge
 // as charged: 57.92 and 2.05 come to 59.97, out of reach at 20%, so 2.04 is
 // taken; 2.06 (59.98) is reached as it is. A single minor unit is never

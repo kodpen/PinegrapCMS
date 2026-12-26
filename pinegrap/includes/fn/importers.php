@@ -17,7 +17,8 @@
  * json_encode()), pg_import_<kind>_next(&$cursor) (the next item or null at
  * the end) and pg_import_<kind>_plan($item) (the dry run's line for it).
  * Optional: pg_import_<kind>_mapping($file) lists the mapping rows the
- * screen asks for the uploaded file. An item is array('kind' => writer kind, 'source_key' => unique
+ * screen asks for the uploaded file; pg_import_<kind>_cut($cursor) tells a
+ * file that breaks off (pg_import_cut()). An item is array('kind' => writer kind, 'source_key' => unique
  * within the export, 'title' => label, 'data' => what the writer needs).
  *
  * A writer lives in includes/import/write_<kind>.php and defines
@@ -39,6 +40,9 @@
 if (!defined('PG_FUNCTIONS_DIR')) {
     exit;
 }
+
+// The rows of people erased here (pg_import_item_erased()).
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/privacy_imports.php');
 
 // Days an import can be undone after it finished.
 const PG_IMPORT_UNDO_DAYS = 30;
@@ -325,15 +329,16 @@ function pg_import_writer_load($kind)
 
 /**
  * Why the writer of $kind would skip an item, '' when it would write it or
- * has no check of its own (pg_import_precheck_<kind>($item) in its file):
- * the dry run asks it so an item the run will refuse (an e-mail address or
+ * has no check of its own (pg_import_precheck_<kind>($item, $import) in its file):
+ * the dry run and the run both ask it, so an item the run will refuse (an e-mail address or
  * a SKU the site holds already) is not counted as new.
  *
  * @param string $kind
  * @param array  $item
+ * @param array  $import pg_import_get()
  * @return string
  */
-function pg_import_precheck($kind, $item)
+function pg_import_precheck($kind, $item, $import = array())
 {
     $check = 'pg_import_precheck_' . $kind;
 
@@ -341,7 +346,7 @@ function pg_import_precheck($kind, $item)
         return '';
     }
 
-    return trim((string) call_user_func($check, $item));
+    return trim((string) call_user_func($check, $item, $import));
 }
 
 /**
@@ -378,27 +383,60 @@ function pg_import_counts_empty()
 }
 
 /**
- * Adds one result to the tally. Pure.
+ * Adds one result to the tally: skipped counts every item left out, seen
+ * those of them imported already. A tally stored before seen was counted has
+ * no such key. Pure.
  *
  * @param array  $counts
  * @param string $kind
  * @param string $result made, skipped or failed
+ * @param bool   $seen   skipped because it was imported already
  * @return array
  */
-function pg_import_tally($counts, $kind, $result)
+function pg_import_tally($counts, $kind, $result, $seen = false)
 {
     $counts = is_array($counts) ? $counts : array();
     $kind = (string) $kind;
 
     if (!isset($counts[$kind]) || !is_array($counts[$kind])) {
-        $counts[$kind] = array('made' => 0, 'skipped' => 0, 'failed' => 0);
+        $counts[$kind] = array('made' => 0, 'skipped' => 0, 'failed' => 0, 'seen' => 0);
     }
 
-    if (isset($counts[$kind][$result])) {
-        $counts[$kind][$result]++;
+    if (in_array($result, array('made', 'skipped', 'failed'), true)) {
+        $counts[$kind][$result] = (int) ($counts[$kind][$result] ?? 0) + 1;
+    }
+
+    if ($seen && ($result === 'skipped')) {
+        $counts[$kind]['seen'] = (int) ($counts[$kind]['seen'] ?? 0) + 1;
     }
 
     return $counts;
+}
+
+/**
+ * The tally of a finished run in the groups the check before it names: made,
+ * imported already, skipped for another reason, failed. Pure.
+ *
+ * @param array $counts
+ * @return array|null null for a run counted before the two were told apart
+ */
+function pg_import_result_groups($counts)
+{
+    $groups = array();
+    $told = !$counts;
+
+    foreach ((array) $counts as $kind => $row) {
+        $told = $told || isset($row['seen']);
+        $seen = (int) ($row['seen'] ?? 0);
+        $groups[$kind] = array(
+            'made'    => (int) ($row['made'] ?? 0),
+            'seen'    => $seen,
+            'skipped' => max(0, (int) ($row['skipped'] ?? 0) - $seen),
+            'failed'  => (int) ($row['failed'] ?? 0),
+        );
+    }
+
+    return $told ? $groups : null;
 }
 
 /**
@@ -518,7 +556,12 @@ function pg_import_report_counted($report)
     $no = (int) ($report['counted']['sms_no_lost'] ?? 0);
     $held = (int) ($report['counted']['email_held'] ?? 0);
     $sms_held = (int) ($report['counted']['sms_held'] ?? 0);
+    $gave_way = (int) ($report['counted']['undone_gave_way'] ?? 0);
     $sentences = array();
+
+    if ($gave_way > 0) {
+        $sentences[] = lang(array('string' => 'Products of an undone import that gave their SKU to a new one: {var:1}. They stay in the Recycle Bin with their orders.', 'vars' => array(pg_format_number($gave_way, 0))));
+    }
 
     if ($held > 0) {
         $sentences[] = lang(array('string' => 'Contacts imported as opted out, because their e-mail address opted out earlier: {var:1}', 'vars' => array(pg_format_number($held, 0))));
@@ -538,6 +581,45 @@ function pg_import_report_counted($report)
     ));
 
     return $sentences;
+}
+
+/**
+ * Where a file breaks off: the title of the last whole item its reader gave,
+ * '' when it is not known; null for a whole file, and for a kind whose
+ * format has no end to look for (a CSV). Asked of the cursor the reader left
+ * behind, at the end of the file or where the check's time ran out.
+ *
+ * @param string $kind
+ * @param array  $cursor
+ * @return array{last:string}|null
+ */
+function pg_import_cut($kind, $cursor)
+{
+    $asked = 'pg_import_' . $kind . '_cut';
+
+    return function_exists($asked) ? call_user_func($asked, (array) $cursor) : null;
+}
+
+/**
+ * What the screen says of a file that breaks off.
+ *
+ * @param array $cut  pg_import_cut()
+ * @param bool  $done the import has run; else it is only checked
+ * @return string
+ */
+function pg_import_cut_sentence($cut, $done)
+{
+    $last = (string) ($cut['last'] ?? '');
+
+    if ($last === '') {
+        $text = lang('This file is not whole: it breaks off before its end.');
+    } else {
+        $text = lang(array('string' => 'This file is not whole: it breaks off after "{var:1}", and nothing after that can be read.', 'vars' => array($last)));
+    }
+
+    return $text . ' ' . ($done
+        ? lang('What was missing was not imported. Download the export again and import the new file: what is here already is skipped.')
+        : lang('Download the export again and upload the new file, or start the import with what is there.'));
 }
 
 /**
@@ -598,17 +680,19 @@ function pg_import_mapping_clean($rows, $posted)
 /**
  * Whether a form field of $type may take a mapping row whose writer fills
  * only $types (all when empty). An information field holds no value and
- * never does. Pure.
+ * never does; nor does a rows field ($kind), whose text is the codes of
+ * rows kept as records of another form. Pure.
  *
  * @param string   $type
  * @param string[] $types
+ * @param string   $kind  the field's collection kind
  * @return bool
  */
-function pg_import_field_fits($type, $types)
+function pg_import_field_fits($type, $types, $kind = '')
 {
     $type = (string) $type;
 
-    if (($type === '') || ($type === 'information')) {
+    if (($type === '') || ($type === 'information') || ($kind === 'rows')) {
         return false;
     }
 
@@ -881,8 +965,9 @@ function pg_import_item_id($import_ids, $kind, $source_key)
 }
 
 /**
- * What an earlier item with this item's source key made: its id and whether
- * it is gone from the site since, null when nothing did. A shop's export
+ * What an earlier item with this item's source key made: its id, whether it
+ * is gone from the site since and, of a product, whether it lies in the
+ * Recycle Bin; null when nothing did. A shop's export
  * names no shop, so two shops with a product of one handle share its key: a
  * product another import made counts only when its SKU or its title is this
  * item's too (pg_import_product_differs()).
@@ -890,7 +975,7 @@ function pg_import_item_id($import_ids, $kind, $source_key)
  * @param array $import
  * @param int[] $related pg_import_related_ids()
  * @param array $item
- * @return array{id:int,gone:bool}|null
+ * @return array{id:int,gone:bool,binned:bool}|null
  */
 function pg_import_seen($import, $related, $item)
 {
@@ -907,7 +992,7 @@ function pg_import_seen($import, $related, $item)
         return null;
     }
 
-    return array('id' => $id, 'gone' => !pg_import_item_there($kind, $id));
+    return array('id' => $id, 'gone' => !pg_import_item_there($kind, $id), 'binned' => ($kind === 'product') && pg_catalog_product_binned($id));
 }
 
 /**
@@ -975,6 +1060,10 @@ function pg_import_item_there($kind, $id)
  */
 function pg_import_seen_reason($seen)
 {
+    if (!empty($seen['binned'])) {
+        return lang('Imported already; it is in the Recycle Bin.');
+    }
+
     return !empty($seen['gone']) ? lang('Imported already, and deleted on this site since.') : lang('Imported already.');
 }
 
@@ -1006,12 +1095,15 @@ function pg_import_skipped_answer($answer, $item, $import)
 
 /**
  * One item through its writer: skipped when these imports wrote its source
- * key already, else written and, when made, listed in import_items.
+ * key already (seen) or for the reason the check names, else written and,
+ * when made, listed in import_items. The row of a person erased here is
+ * skipped before anything of it is read (erased: the report names it by
+ * pg_import_erased_item()).
  *
  * @param array $import
  * @param int[] $related
  * @param array $item
- * @return array{result:string,id:int,reason:string,tax_exempt?:int}
+ * @return array{result:string,id:int,reason:string,seen?:bool,tax_exempt?:int,erased?:bool}
  */
 function pg_import_write($import, $related, $item)
 {
@@ -1026,12 +1118,21 @@ function pg_import_write($import, $related, $item)
         return array('result' => 'failed', 'id' => 0, 'reason' => lang('This site cannot write this kind of item yet.'));
     }
 
+    if (pg_import_item_erased($related, $item)) {
+        return array('result' => 'skipped', 'id' => 0, 'reason' => pg_import_erased_reason(), 'erased' => true);
+    }
+
     $seen = pg_import_seen($import, $related, $item);
 
     try {
-        $answer = ($seen !== null)
-            ? array('result' => 'skipped', 'id' => 0, 'reason' => pg_import_seen_reason($seen))
-            : pg_import_writer_answer(call_user_func('pg_import_write_' . $kind, $item, $import));
+        if ($seen !== null) {
+            $answer = array('result' => 'skipped', 'id' => 0, 'reason' => pg_import_seen_reason($seen), 'seen' => true);
+        } elseif (($refusal = pg_import_precheck($kind, $item, $import)) !== '') {
+            $answer = array('result' => 'skipped', 'id' => 0, 'reason' => $refusal);
+        } else {
+            $answer = pg_import_writer_answer(call_user_func('pg_import_write_' . $kind, $item, $import));
+        }
+
         $answer = pg_import_skipped_answer($answer, $item, $import);
     } catch (\Throwable $error) {
         $answer = array('result' => 'failed', 'id' => 0, 'reason' => $error->getMessage());
@@ -1144,7 +1245,8 @@ function pg_import_run($import_id, $budget)
 
         $state['position']++;
         $result = pg_import_write($import, $related, (array) $item);
-        $state['counts'] = pg_import_tally($state['counts'], (string) ($item['kind'] ?? ''), $result['result']);
+        $item = empty($result['erased']) ? $item : pg_import_erased_item((array) $item);
+        $state['counts'] = pg_import_tally($state['counts'], (string) ($item['kind'] ?? ''), $result['result'], !empty($result['seen']));
         $state['report'] = pg_import_report_add($state['report'], $result['result'], (array) $item, $result['reason']);
         $state['report'] = pg_import_report_count($state['report'], (string) ($result['counted'] ?? ''));
 
@@ -1177,6 +1279,12 @@ function pg_import_run($import_id, $budget)
     );
 
     if ($finished) {
+        $cut = pg_import_cut($kind, $state['cursor']);
+
+        if ($cut !== null) {
+            $state['report']['cut'] = $cut;
+        }
+
         $columns['status'] = 'done';
         $columns['finished_at'] = time();
         $columns['report'] = $state['report'];
@@ -1234,23 +1342,39 @@ function pg_import_dry_run($import_id, $budget, $sample = 50)
         }
 
         $item_kind = (string) ($item['kind'] ?? '');
-        $before = pg_import_seen($import, $related, (array) $item);
+        $erased = pg_import_item_erased($related, (array) $item);
+        $item = $erased ? pg_import_erased_item((array) $item) : $item;
+        $before = $erased ? null : pg_import_seen($import, $related, (array) $item);
         $seen = ($before !== null);
-        $refusal = $seen ? '' : pg_import_precheck($item_kind, $item);
+        $refusal = $erased ? pg_import_erased_reason() : ($seen ? '' : pg_import_precheck($item_kind, $item, $import));
 
         // The dry run's tally: made is new, skipped imported already, and
         // failed what the writer will refuse (shown as "Will be skipped").
         $dry['counts'] = pg_import_tally($dry['counts'], $item_kind, $seen ? 'skipped' : (($refusal !== '') ? 'failed' : 'made'));
         $dry['tax_exempt'] += (($item_kind === 'contact') && !empty($item['data']['tax_exempt'])) ? 1 : 0;
 
+        // Every page is refused for the same reason, and the first lines may
+        // hold no page: the screen names it under the table.
+        if (($item_kind === 'page') && !$erased && ($refusal !== '')) {
+            $dry['page_refusal'] = $refusal;
+        }
+
         if (count($dry['lines']) < $sample) {
             $line = (array) call_user_func('pg_import_' . $kind . '_plan', $item);
             $line['kind'] = $item_kind;
-            $line['seen'] = $seen;
+            // One in the Recycle Bin says so in its own words.
+            $binned = $seen && !empty($before['binned']);
+            $line['seen'] = $seen && !$binned;
             $line['gone'] = $seen && $before['gone'];
-            $line['refusal'] = $refusal;
+            $line['refusal'] = $binned ? pg_import_seen_reason($before) : $refusal;
             $dry['lines'][] = $line;
         }
+    }
+
+    $cut = pg_import_cut($kind, $cursor);
+
+    if ($cut !== null) {
+        $dry['cut'] = $cut;
     }
 
     pg_import_save($import_id, array('status' => 'dry_run', 'report' => array('dry' => $dry)));
@@ -1325,6 +1449,7 @@ function pg_import_undo($import_id, $budget = 10)
     $stop = microtime(true) + max(1, (int) $budget);
     $kept_kinds = array();
     $kept_rows = 0;
+    $binned_rows = 0;
     pg_contact_left_behind_batch(true);
 
     while (microtime(true) < $stop) {
@@ -1352,9 +1477,14 @@ function pg_import_undo($import_id, $budget = 10)
             // A row someone took over after the import (an author enabled by
             // hand) is no longer the import's: it stays and the report names it.
             if (is_array($unwritten) && isset($unwritten['kept'])) {
-                $report = pg_import_report_add($report, 'kept', array('kind' => $kind, 'title' => (string) $unwritten['kept']), lang('Taken over after the import, so it stays.'));
+                $report = pg_import_report_add($report, 'kept', array('kind' => $kind, 'title' => (string) $unwritten['kept']), (string) ($unwritten['why'] ?? lang('Taken over after the import, so it stays.')));
                 $kept_rows++;
                 continue;
+            }
+
+            if (is_array($unwritten) && !empty($unwritten['binned'])) {
+                $report['binned'] = (int) ($report['binned'] ?? 0) + 1;
+                $binned_rows++;
             }
 
             $answer['removed']++;
@@ -1377,7 +1507,7 @@ function pg_import_undo($import_id, $budget = 10)
     // its status, so Undo can finish once that kind's writer has one.
     $answer['done'] = ($answer['left'] === $answer['kept']);
 
-    if ($kept_rows > 0) {
+    if ($kept_rows + $binned_rows > 0) {
         pg_import_save($import_id, array('report' => $report));
     }
 

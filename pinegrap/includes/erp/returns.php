@@ -377,6 +377,7 @@ function erp_return_build($parent_lines, $quantities, $step = null)
             'tax2_amount' => 0,
             'withholding_code' => (string) ($parent['withholding_code'] ?? ''),
             'vat_exemption_code' => (string) ($parent['vat_exemption_code'] ?? ''),
+            'gtip' => (string) ($parent['gtip'] ?? ''),
             'withholding_rate' => $withholding_rate,
             'withholding_amount' => 0,
             'line_total' => $line_total,
@@ -982,6 +983,8 @@ function erp_invoice_return($data)
 
     $return_id = (int) mysqli_insert_id(db::$con);
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/erp/india_papers.php');
+
     // The customer as the card reads on the day of the return, kept on the
     // document as an invoice keeps it: the card is edited afterwards.
     if (!erp_invoice_snapshot_account($return_id, $account_id)) {
@@ -1010,7 +1013,7 @@ function erp_invoice_return($data)
                 discount_amount = '" . (int) $line['discount_amount'] . "',
                 tax_rate = '" . escape((string) $line['tax_rate']) . "',
                 tax_total = '" . (int) $line['tax_total'] . "'," . erp_tax2_line_sql($line) . "
-                vat_exemption_code = '" . escape(erp_vat_line_exemption_code($line)) . "',
+                " . erp_india_line_hs_code_sql($line) . "vat_exemption_code = '" . escape(erp_vat_line_exemption_code($line)) . "',
                 withholding_code = '" . escape($line['withholding_code']) . "',
                 withholding_rate = '" . escape(number_format($line['withholding_rate'], 3, '.', '')) . "',"
                 . (erp_invoice_lines_have_withholding() ? "

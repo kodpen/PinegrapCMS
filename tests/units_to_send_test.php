@@ -82,6 +82,29 @@ function test_units_to_send_refunded()
 	pg_assert_same(array(array(0, 2, 1, true)), units_to_send_test_read(array(array('shipped_quantity' => 2, 'show_shipped_quantity' => 1, 'refunded' => 1, 'returned' => 1))), 'one that came back in a return had been sent');
 }
 
+// A number typed alone speaks for what was still in the shop when it was
+// typed: a unit refunded before it stayed there (#20747).
+function test_units_to_send_refunded_before_the_number_was_typed()
+{
+	pg_assert_same(array(array(1, 2, 0, true)), units_to_send_test_read(array(array('tracked' => true, 'refunded' => 1, 'refunded_before' => 1))), 'before the parcel');
+	pg_assert_same(array(array(1, 2, 0, true)), units_to_send_test_read(array(array('tracked' => true, 'refunded' => 2, 'refunded_before' => 1))), 'one before, one for goodwill after');
+	pg_assert_same(array(array(3, 0, 0, true)), units_to_send_test_read(array(array('tracked' => true, 'refunded' => 3, 'refunded_before' => 3))), 'the whole line');
+	pg_assert_same(array(array(1, 2, 0, true)), units_to_send_test_read(array(array('tracked' => true, 'refunded' => 1, 'refunded_before' => 1, 'returned' => 1))), 'another unit came back later');
+	pg_assert_same(array(array(0, 3, 0, true)), units_to_send_test_read(array(array('tracked' => true, 'refunded' => 1, 'refunded_before' => 1, 'returned' => 3))), 'all came back: all had been sent');
+	pg_assert_same(array(array(0, 3, 0, true)), units_to_send_test_read(array(array('tracked' => true, 'refunded' => 1, 'refunded_before' => 1, 'returned' => 1, 'recorded' => 1))), 'a return without money names the refunded unit');
+	pg_assert_same(array(array(1, 2, 0, true)), units_to_send_test_read(array(array('shipped_quantity' => 2, 'show_shipped_quantity' => 1, 'tracked' => true, 'refunded' => 1, 'refunded_before' => 1))), 'a typed count is read as before');
+}
+
+function test_units_to_send_refunds_before_a_time()
+{
+	$notes = array(array('at' => 100, 'lines' => array(5 => 1, 6 => 2)), array('at' => 200, 'lines' => array(5 => 1)), array('at' => 0, 'lines' => array(5 => 9)));
+
+	pg_assert_same(1, pg_units_refunded_before($notes, 5, 200), 'the same second is not before');
+	pg_assert_same(2, pg_units_refunded_before($notes, 5, 201));
+	pg_assert_same(0, pg_units_refunded_before($notes, 5, 0), 'the parcel has no time');
+	pg_assert_same(0, pg_units_refunded_before($notes, 7, 300));
+}
+
 // A bed whose frame stayed in the shop, refunded by a return of the whole
 // bed: what never left is not sent out after its money went back.
 function test_units_to_send_a_return_of_more_than_was_sent()

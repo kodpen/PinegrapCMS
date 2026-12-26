@@ -16,6 +16,8 @@ description: Goods lost in Profit and loss (includes/erp/profit_goods_lost.php):
 - While the cost of goods still holds it: the sale is in the report (its invoice stands, or "Count orders without an invoice" is on) and no return invoice took the unit back. Counted as well, its cost came off the profit twice.
 - `erp_profit_goods_lost_held()`: units taken back by return invoices cover the oldest return first, a set by its parts. Returns received before the period are read too, for the orders something was taken back of: without them February's report gave January's unit to February's return. The row's part names both figures; the API gives `returns_in_cogs`.
 
+- An order without an invoice holds no cost of a unit refunded before it was sent (`erp-profit-report-rows.md`), so such a unit that a return says is lost counts here: `erp_profit_goods_lost_unsent()`. The units that left are the first a return brings back. One refunded on the order screen without a return is no loss.
+
 ## Which stock moves stay out?
 - `checkout`, `local_sale`, `marketplace`: sales. `cancel`: units back in stock. `transfer`: the units are still the shop's. `return`: read from the return itself. `erp`: documents, in the cost of goods or the purchases already, and the ERP's counts, read from the count.
 - `panel`, `bulk_edit`, `import`, `barcode`, `api`, `workspace`, `supplier_feed`: a stock figure set by hand or by another system is how a shop also enters a delivery or a sale made elsewhere. A rise is no gain and a fall no loss that can be told apart. The Product Inventory Quantity Decrease screen says so.

@@ -20,6 +20,7 @@ if (!defined('PG_TEST_RUNNER')) {
 
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/pick_waves.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/legal_documents.php');
+require_once(__DIR__ . '/helpers/shipped_units_columns.php');
 
 function florist_week_line($name, $quantity, $shipped, $to_send)
 {
@@ -49,8 +50,8 @@ function test_florist_week_report_leaves_refunded_units_out()
 	list(, $totals) = pg_shipping_report_count($lines, $dates, 'any');
 	pg_assert_same(5, (int) $totals['total'], 'both: the refunded one is neither');
 
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/view_shipping_report.php');
-	pg_assert_contains('pg_order_item_units_to_send_sql()', $source, 'the report reads the units still to send');
+	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/shipping_report.php');
+	pg_assert_contains('pg_order_item_units_to_send_sql(', $source, 'the report reads the units still to send');
 }
 
 // The list the "No date" heading opens holds the orders the column counts.
@@ -70,9 +71,11 @@ function test_florist_week_no_date_list_leaves_refunded_orders_out()
 	if (class_exists($driver_class)) {
 		$db = new $driver_class('sqlite::memory:');
 		$db->createFunction('CONCAT', $concat);
+		$db->createFunction('UNIX_TIMESTAMP', 'strtotime');
 	} else {
 		$db = new PDO('sqlite::memory:');
 		$db->sqliteCreateFunction('CONCAT', $concat);
+		$db->sqliteCreateFunction('UNIX_TIMESTAMP', 'strtotime');
 	}
 
 	$db->exec('CREATE TABLE orders (id INTEGER PRIMARY KEY)');
@@ -86,6 +89,7 @@ function test_florist_week_no_date_list_leaves_refunded_orders_out()
 	$db->exec("INSERT INTO ship_tos VALUES (1, '0000-00-00'), (2, '0000-00-00'), (3, '0000-00-00')");
 	$db->exec('INSERT INTO order_items VALUES (1, 1, 1, 1, 0, 0), (2, 2, 2, 2, 0, 0), (3, 3, 3, 1, 1, 1)');
 	$db->exec("INSERT INTO order_refunds VALUES (1, 1, 'refund', 'lines:1=1'), (2, 2, 'refund', 'lines:2=1')");
+	pg_test_shipped_units_columns($db);
 
 	foreach (array('unshipped' => array(2), 'shipped' => array(3), 'any' => array(2, 3)) as $status => $ids) {
 		$list = $db->query('SELECT orders.id FROM orders WHERE ' . pg_order_list_no_ship_date_sql($status, true, true) . ' ORDER BY orders.id');

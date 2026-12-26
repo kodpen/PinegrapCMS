@@ -33,7 +33,7 @@ function automation_flows_bell_test_php($file, $name)
 // The lines a flow writes, and nothing the Workspace alone writes.
 function test_automation_flows_bell_kinds()
 {
-	pg_assert_same(array('flow_finished', 'scheduled_notice', 'flow_shared', 'flows_stopped'), pg_notification_flow_kinds(), 'a run that ended or failed, Let people know, a flow shared, a deleted account\'s flows stopped');
+	pg_assert_same(array('flow_finished', 'scheduled_notice', 'flow_shared', 'flows_stopped', 'flow_taken_over'), pg_notification_flow_kinds(), 'a run that ended or failed, Let people know, a flow shared, a deleted account\'s flows stopped');
 }
 
 // Without the flow tables (the test runner has no database) no Workspace

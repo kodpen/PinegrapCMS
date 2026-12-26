@@ -178,7 +178,7 @@ function ws_proposal_scopes($changes, $types)
         $type = is_array($change) ? (string) ($change['type'] ?? '') : '';
 
         if (isset($types[$type])) {
-            $out[] = ws_change_own_scope($types[$type]);
+            $out[] = (string) ($types[$type]['propose'] ?? ws_change_own_scope($types[$type]));
         }
 
         // The card's answer names the customer of a new submission.

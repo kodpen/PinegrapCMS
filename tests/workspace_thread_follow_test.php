@@ -273,7 +273,7 @@ function test_workspace_thread_follow_ask_registry()
 	pg_assert_contains('ws_thread_agents_asked($body, $message_id, $channel)', $messages);
 	pg_assert_contains("\$woken[] = \$kind", $messages, 'the asked registry agent is carried on');
 	pg_assert_contains('ws_thread_follow_reaches(', workspace_thread_follow_test_source('ws_thread_follow_agent'));
-	pg_assert_contains('ws_thread_follow_reaches(', workspace_thread_follow_test_source('ws_thread_follow_last'));
+	pg_assert_contains('ws_thread_follow_reaches(', workspace_thread_follow_test_source('ws_threads_follow_last'));
 }
 
 // A discussion started from a registry agent's answer follows that agent
@@ -297,12 +297,13 @@ function test_workspace_thread_follow_start_registry()
 	$agent = workspace_thread_follow_test_source('ws_thread_message_agent');
 
 	pg_assert_contains('ws_thread_answer_agent(', $agent, 'a registry agent\'s answer');
-	pg_assert_contains("reply_message_id = '", $agent);
-	pg_assert_contains('ws_thread_agents_asked(ws_tokens_normalise(trim((string) $message[\'body\'])), (int) $message[\'id\'], $channel)', $agent, 'named ones with the discussion');
+	pg_assert_contains('ws_thread_messages_read(array($message))', $agent, 'the request it answered is read when no list has read it');
+	pg_assert_contains('reply_message_id IN (', workspace_thread_follow_test_source('ws_thread_messages_read'));
+	pg_assert_contains('ws_thread_agents_asked(ws_tokens_normalise(trim((string) $message[\'body\'])), (int) $message[\'id\'], $channel, $rows, $read)', $agent, 'named ones with the discussion');
 	pg_assert_true(strpos($agent, 'ws_thread_answer_agent(') < strpos($agent, "=== 'app'"), 'its answer is looked up before the application branch');
 
 	pg_assert_contains('ws_thread_message_agent($message, ws_channel($thread_id))', workspace_thread_follow_test_source('ws_thread_start'));
-	pg_assert_contains('ws_thread_message_agent($message, $channel)', workspace_thread_follow_test_source('ws_thread_follow_last'));
+	pg_assert_contains('ws_thread_message_agent($message, $channels[$id] ?? null, $reach[$id] ?? array(), ', workspace_thread_follow_test_source('ws_threads_follow_last'));
 }
 
 // A message an agent's application wrote by itself gives that agent, while

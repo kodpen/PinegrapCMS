@@ -19,13 +19,28 @@ if (!defined('PG_FUNCTIONS_DIR')) {
 }
 
 /**
- * The newest contact and account of the site as a run begins: what the run
- * writes has a higher number.
+ * The newest records of the site as a run begins: what the run writes has a
+ * higher number.
  *
+ * @param string $kind one of pg_list_run_screens()
  * @return array
  */
-function pg_list_run_marks()
+function pg_list_run_marks($kind = 'contacts')
 {
+    if ($kind === 'key_codes') {
+        return array('key_codes' => (int) db_value("SELECT MAX(id) FROM key_codes"));
+    }
+
+    // A submitted form is known by its reference code.
+    if ($kind === 'submitted_forms') {
+        return array();
+    }
+
+    // For the products on file before the import, which its own are not.
+    if ($kind === 'products') {
+        return array('products' => (int) db_value("SELECT MAX(id) FROM products"));
+    }
+
     return array(
         'contacts' => (int) db_value("SELECT MAX(id) FROM contacts"),
         'users'    => (int) db_value("SELECT MAX(user_id) FROM user"),

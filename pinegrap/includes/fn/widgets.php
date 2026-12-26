@@ -18,6 +18,8 @@ if (!defined('PG_FUNCTIONS_DIR')) {
     exit;
 }
 
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_line_title.php');
+
 /**
  * A month's name in the site's language, for the 'd M Y' long-date format.
  *
@@ -1048,6 +1050,9 @@ function pg_sw_raw_token_keys()
         '__return_customer_note_html',
         '__return_decision_note_html',
         '__return_actions_html',
+        // Order view: a proof's note and answer with their line breaks.
+        '__proof_note_html',
+        '__proof_answer_note_html',
         // My account: a volunteer's buttons and forms, with the form token
         // (widgets_volunteering.php).
         '__volunteer_shift_actions_html',
@@ -1476,13 +1481,14 @@ function pg_sw_record_view_seen($form_id = null, $page_id = null)
 
 // Whether a registered record view counts: a record and a page, a GET
 // (link checkers' HEAD and form posts are not reads) and a person, not an
-// automated client (pg_request_is_automated()).
+// automated client (pg_request_is_automated()) nor staff who act as a
+// customer.
 function pg_sw_should_count_record_view($seen, $method, $automated)
 {
     if (!is_array($seen) || empty($seen['form_id']) || empty($seen['page_id'])) return false;
     if ((int)$seen['form_id'] <= 0 || (int)$seen['page_id'] <= 0) return false;
     if (strtoupper((string)$method) !== 'GET') return false;
-    return !$automated;
+    return !$automated && !pg_consent_staff_session($_SESSION['software'] ?? null);
 }
 
 // Query parameter names a list filter may not read its value from: the
@@ -1760,8 +1766,9 @@ function pg_sw_filter_form_fields($custom_form_page_id)
     if (isset($forms[$custom_form_page_id])) return $forms[$custom_form_page_id];
     $custom = array();
     $rows = db_items(
-        "SELECT id, name, type, multiple"
-         . (pg_coll_ready() ? ", collection_kind, reference_page_id" : ", '' AS collection_kind, 0 AS reference_page_id") . "
+        "SELECT id, name, label, type, multiple, office_use_only"
+         . (pg_coll_ready() ? ", collection_kind, reference_page_id" : ", '' AS collection_kind, 0 AS reference_page_id")
+         . (pg_schema_has('form_fields', 'rules') ? ", IF(rules LIKE '%\"earlier\"%', rules, '') AS rules" : ", '' AS rules") . "
          FROM form_fields
          WHERE page_id = '" . (int)$custom_form_page_id . "'
            AND type != 'information'
@@ -1792,6 +1799,12 @@ function pg_sw_filter_form_fields($custom_form_page_id)
 // classic list, is left out of the SQL rather than failing the query, and
 // counted: the caller then shows no record (pg_sw_filter_sql_closed()).
 // Every filter must match (AND), as on the classic screen.
+//
+// "Is (not) equal to" an option of a choice field takes the values the
+// option had before it was renamed too (pg_cf_option_answers()). An address
+// value written as one of them stands in `params` as the option is called
+// today; on a field for office use only it stays as asked, so the
+// address tells no name it was not given.
 //
 // Returns the SQL to add to the listing's WHERE, the standard fields it
 // reads (name => true) so the caller joins the tables they live in,
@@ -2009,11 +2022,30 @@ function pg_sw_form_list_filter_sql($custom_form_page_id, $filters, $request = n
                 }
             }
 
+            // A renamed option: its answers are counted under each value it had.
+            $option = null;
+            if (($operator === 'is equal to' || $operator === 'is not equal to') && $value !== '' && $reference === null && !empty($custom[$key]['rules'])) {
+                require_once(PG_FUNCTIONS_DIR . '/includes/fn/form_option_answers.php');
+                $option = pg_cf_option_answers($custom[$key], pg_cf_option_values($field_id), $value);
+            }
+
             // A multi-select pick list or a check box keeps one row per
             // chosen value, so "is (not) equal to" counts the matching rows
             // and every other operator reads the values joined together —
             // the classic screen's own treatment.
-            if (($type === 'pick list' && (int)$custom[$key]['multiple'] === 1) || $type === 'check box') {
+            if ($option !== null) {
+                if ($url_param !== '' && $option['today'] !== '') {
+                    $exact_sql = pg_cf_option_answers_sql($option, $field_id, 'e', true) . ' > 0';
+                    if (empty($custom[$key]['office_use_only'])) $url_value = $option['today'];
+                } elseif ($url_param !== '') {
+                    // Written otherwise than the option: no answer has it so.
+                    $exact_sql = 'TRUE = FALSE';
+                }
+                $operand_1 = pg_cf_option_answers_sql($option, $field_id, 'e');
+                $operator  = ($operator === 'is equal to') ? 'is greater than' : 'is equal to';
+                $value     = '0';
+                $dynamic   = '';
+            } elseif (($type === 'pick list' && (int)$custom[$key]['multiple'] === 1) || $type === 'check box') {
                 if ($operator === 'is equal to' || $operator === 'is not equal to') {
                     if ($url_param !== '') {
                         $exact_sql = "(SELECT COUNT(*) FROM form_data WHERE (form_data.form_id = forms.id) AND (form_data.form_field_id = '$field_id') AND (CAST(form_data.data AS BINARY) = CAST('" . e($value) . "' AS BINARY))) > 0";
@@ -2304,9 +2336,11 @@ function pg_sw_list_sort_reference($custom_form_page_id, $field_id, $collection_
  * @param string     $collection_kind form_fields.collection_kind
  * @param string     $direction  ASC or DESC
  * @param array|null $reference  pg_sw_list_sort_reference() of the field
+ * @param array      $earlier    pg_sw_list_sort_earlier() of the field: a
+ *                               renamed option sorts by its value of today
  * @return array array('sql' => ORDER BY part, 'join' => '' or a LEFT JOIN)
  */
-function pg_sw_form_list_field_order($alias, $field_id, $type, $multiple, $collection_kind, $direction, $reference = null)
+function pg_sw_form_list_field_order($alias, $field_id, $type, $multiple, $collection_kind, $direction, $reference = null, $earlier = array())
 {
     $alias     = preg_replace('/[^a-z0-9_]/i', '', (string)$alias);
     $field_id  = (int)$field_id;
@@ -2323,7 +2357,7 @@ function pg_sw_form_list_field_order($alias, $field_id, $type, $multiple, $colle
             );
         }
         return array(
-            'sql'  => "(SELECT GROUP_CONCAT($alias.data ORDER BY $alias.id ASC SEPARATOR ', ') FROM form_data $alias"
+            'sql'  => "(SELECT GROUP_CONCAT(" . ($earlier ? pg_cf_option_today_sql("$alias.data", $earlier) : "$alias.data") . " ORDER BY $alias.id ASC SEPARATOR ', ') FROM form_data $alias"
                     . " WHERE ($alias.form_id = forms.id) AND ($alias.form_field_id = '$field_id')) $direction",
             'join' => '',
         );
@@ -2351,7 +2385,28 @@ function pg_sw_form_list_field_order($alias, $field_id, $type, $multiple, $colle
         return array('sql' => pg_duration_order_sql($alias, $unit, $direction), 'join' => $join);
     }
 
-    return array('sql' => "$alias.data $direction", 'join' => $join);
+    return array('sql' => ($earlier ? pg_cf_option_today_sql("$alias.data", $earlier) : "$alias.data") . " $direction", 'join' => $join);
+}
+
+// The earlier values of a field's renamed options, for the order by it
+// (pg_cf_option_earlier()); empty for a field without one. $field: a
+// form_fields row (type, rules). Pure.
+function pg_sw_list_sort_earlier($field)
+{
+    if (strpos((string)($field['rules'] ?? ''), '"earlier"') === false) return array();
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/form_option_answers.php');
+    return pg_cf_option_earlier($field);
+}
+
+// The value conditions of a record widget's tree on a renamed option, each
+// written with the option's value of today, as its answers are printed.
+function pg_sw_option_conditions(&$tree, $custom_form_page_id)
+{
+    if (strpos((string)json_encode($tree), '"show_if') === false) return;
+    $fields = array_filter(pg_sw_filter_form_fields($custom_form_page_id), function ($field) { return !empty($field['rules']); });
+    if (!$fields) return;
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/form_option_answers.php');
+    pg_cf_option_tree_today($tree, pg_cf_option_tokens($fields));
 }
 
 function _render_system_widget_form_list($custom_form_page_id, $tree_json, $widget_id, $cfg = array())
@@ -2414,10 +2469,14 @@ function _render_system_widget_form_list($custom_form_page_id, $tree_json, $widg
     $requested_page = isset($_GET[$page_param]) ? $_GET[$page_param] : null;
     // The parameters the URL filters read; none in an e-mail or a preview.
     $request      = pg_sw_filter_request();
-    // A record's rows are no part of its text in the site search. Nothing is
-    // drawn there: the list's own words for "no rows" would be stored for,
-    // and found on, every record.
-    if (defined('UPDATE_SEARCH_INDEX') && UPDATE_SEARCH_INDEX === true && pg_coll_rows_lists_shown(isset($cfg['filters']) ? $cfg['filters'] : array())) return '';
+    // The rows of the shown record drawn for its site search entry: every
+    // row its pages lead to at once, no field for office use only, and
+    // nothing at all without a row.
+    $index_rows = defined('UPDATE_SEARCH_INDEX') && UPDATE_SEARCH_INDEX === true && pg_coll_rows_lists_shown(isset($cfg['filters']) ? $cfg['filters'] : array());
+    if ($index_rows) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/site_search_rows.php');
+        $items_per_page = 500;
+    }
     $search_query = ($search_enabled && isset($_GET[$query_param]) && is_scalar($_GET[$query_param])) ? trim((string)$_GET[$query_param]) : '';
     if (mb_strlen($search_query, 'UTF-8') > 100) $search_query = mb_substr($search_query, 0, 100, 'UTF-8');
 
@@ -2434,6 +2493,7 @@ function _render_system_widget_form_list($custom_form_page_id, $tree_json, $widg
     // as lists did before they had flags of their own.
     _pg_sw_mark_visibility($tree_decoded, array('has_filter_value', 'no_filter_value', 'has_records', 'no_records', 'has_prev_page', 'has_next_page', 'has_more_pages'));
     pg_sw_record_href_bindings($tree_decoded);
+    pg_sw_option_conditions($tree_decoded, $custom_form_page_id);
     // Links to another page with the record's values: a token each, and
     // their pages read once, before the surround and the rows are drawn.
     // Outside the rows (the surround, an empty list) such a link opens the
@@ -2489,7 +2549,8 @@ function _render_system_widget_form_list($custom_form_page_id, $tree_json, $widg
         );
         if ($counter !== null) return $counter ? $counter : null;
         $row = db_item(
-            "SELECT id, type, multiple" . (pg_coll_ready() ? ", collection_kind" : ", '' AS collection_kind") . "
+            "SELECT id, type, multiple" . (pg_coll_ready() ? ", collection_kind" : ", '' AS collection_kind")
+             . (pg_schema_has('form_fields', 'rules') ? ", rules" : "") . "
              FROM form_fields
              WHERE page_id = '" . e($custom_form_page_id) . "'
                AND name = '" . e($field) . "'
@@ -2498,7 +2559,7 @@ function _render_system_widget_form_list($custom_form_page_id, $tree_json, $widg
         $fid = $row ? (int)$row['id'] : 0;
         if ($fid <= 0) return null;
         return pg_sw_form_list_field_order($alias, $fid, (string)$row['type'], $row['multiple'], (string)$row['collection_kind'], $direction,
-            pg_sw_list_sort_reference($custom_form_page_id, $fid, $row['collection_kind']));
+            pg_sw_list_sort_reference($custom_form_page_id, $fid, $row['collection_kind']), pg_sw_list_sort_earlier($row));
     };
 
     $order_join   = '';
@@ -2676,7 +2737,9 @@ function _render_system_widget_form_list($custom_form_page_id, $tree_json, $widg
         $search_references = pg_sw_list_search_visitor_references($custom_form_page_id, $search_field_ids);
         $search_rows = pg_sw_list_search_rows_fields($search_field_ids, pg_coll_field_kinds($custom_form_page_id), 'pg_sw_list_search_title_field');
         $search_text_ids = pg_sw_list_search_text_ids($search_field_ids, pg_coll_field_kinds($custom_form_page_id));
-        $search_found = pg_sw_list_search_conditions($search_query, function ($text) use ($search_field_ids, $search_text_ids, $search_columns, $search_references, $search_rows, $custom_form_page_id, $cfg, $search_day_format) {
+        $search_options = array_filter(pg_sw_filter_form_fields($custom_form_page_id), function ($field) { return !empty($field['rules']); });
+        if ($search_options) require_once(PG_FUNCTIONS_DIR . '/includes/fn/form_option_answers.php');
+        $search_found = pg_sw_list_search_conditions($search_query, function ($text) use ($search_field_ids, $search_text_ids, $search_columns, $search_references, $search_rows, $custom_form_page_id, $cfg, $search_day_format, $search_options) {
             $search_or = array();
             if ($search_field_ids) {
                 $sf_in  = implode(',', $search_text_ids);
@@ -2684,6 +2747,8 @@ function _render_system_widget_form_list($custom_form_page_id, $tree_json, $widg
                 $q_found = pg_list_search_text_sql('fd_q.data', $text);
                 // Dates are stored as 2027-03-04 and typed as the page prints them.
                 $q_found = pg_sw_list_search_found($q_found, 'fd_q.data', $text, $search_day_format);
+                // A renamed option is found by the value the page prints.
+                if ($search_options) $q_found = '(' . implode(' OR ', array_merge(array($q_found), pg_cf_option_search_sql($search_options, $search_text_ids, 'fd_q', $text))) . ')';
                 $search_or[] = "EXISTS (SELECT 1 FROM form_data fd_q
                           WHERE fd_q.form_id = forms.id
                             AND fd_q.form_field_id IN ($sf_in)
@@ -2842,6 +2907,7 @@ function _render_system_widget_form_list($custom_form_page_id, $tree_json, $widg
         ));
     }
 
+    if ($index_rows && $result_count === 0) return '';
     if ($result_count === 0) return $stitch($empty_html, '');
     // A count strip: the head state above is registered, no row is read.
     if ($loop_empty) return $stitch('', '');
@@ -2957,9 +3023,13 @@ function _render_system_widget_form_list($custom_form_page_id, $tree_json, $widg
     );
     // An update time that does not count reads as empty.
     $data_rows = pg_record_update_rows((array)$data_rows);
+    // An answer given for a renamed option reads as it is called today.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/form_option_answers.php');
+    $data_rows = pg_cf_option_rows_today($data_rows);
+    if ($index_rows) $loop_template = pg_search_rows_open_template($loop_template, $data_rows);
     // The rows of the lists inside each record (a field's values, the
     // attachments), drawn by the finish pass for the records shown here.
-    pg_sw_list_publish('form_record', $data_rows, array('translate' => !empty($cfg['translate_records'])));
+    pg_sw_list_publish('form_record', $index_rows ? pg_search_rows_open_data($data_rows) : $data_rows, array('translate' => !empty($cfg['translate_records'])));
 
     // Index the form's own fields under every identifier a designer might
     // write for them. Values stay raw — escaping happens once, at replace time.
@@ -4411,6 +4481,7 @@ function _render_system_widget_form_item_view($custom_form_page_id, $tree_json, 
     // saved through send_to leaves its notice there).
     _pg_inject_messages_node($tree_decoded, 'form_item_view');
     pg_sw_record_href_bindings($tree_decoded);
+    pg_sw_option_conditions($tree_decoded, $custom_form_page_id);
     // Links to another page with the record's values: a token each, and
     // their pages read once (pg_sw_page_link_bindings()). Before the copy
     // below, so the no-record layout carries the same tokens.
@@ -4649,6 +4720,9 @@ function _render_system_widget_form_item_view($custom_form_page_id, $tree_json, 
         );
         // An update time that does not count reads as empty.
         $data_rows = pg_record_update_rows((array)$data_rows);
+        // An answer given for a renamed option reads as it is called today.
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/form_option_answers.php');
+        $data_rows = pg_cf_option_rows_today($data_rows);
         // A real customer's e-mail, phone and address are masked in a
         // Preview drawn for a signed-in visitor.
         if (pg_preview_as_viewer()['signed_in'] && pg_preview_as_viewer()['preview']) {
@@ -4720,7 +4794,7 @@ function _render_system_widget_form_item_view($custom_form_page_id, $tree_json, 
         $extra += array_map('h', $_fiv_entity);
         // The record is the page's record (page_facts.php), with its public
         // fields by name for the elements outside the widget.
-        pg_page_record_publish('form_record', $_fiv_entity + pg_sw_entity_field_values($data_rows, $custom));
+        pg_page_record_publish('form_record', $_fiv_entity + pg_sw_entity_field_values($data_rows, $custom), $data_rows);
 
         // Optional label tokens: {field}__label beside the value, when toggled on.
         if ($show_field_labels && is_array($data_rows)) {
@@ -5102,9 +5176,15 @@ function _render_system_widget_my_account($tree_json, $widget_id, $cfg = array()
     $extras    = _pg_my_account_extras($logged_in, $cfg);
     _pg_member_drop_empty_links($tree_decoded, $extras['links']);
     if ($extras['requests_note'] !== '') pg_support_request_account_unlink($tree_decoded, $extras['requests_note'], $extras['requests_confirm']);
+    foreach (array('orders' => 'order_history', 'subscriptions' => 'subscriptions', 'tickets' => 'tickets') as $kind => $section) {
+        if ($extras['notes']['__' . $kind . '_note'] !== '') $tree_decoded = pg_acct_newest_place($tree_decoded, $kind, $section);
+    }
     // Before the sections: an order history without rows leaves the tree.
     // The sample account of a Preview (id 0) bought nothing.
     if ($logged_in && $viewer['id'] > 0) {
+        // A design without a place for the store credit shows it under the
+        // orders. Placed first: the bought access goes between the two.
+        pg_acct_place_store_credit($tree_decoded, $extras['sections']['store_credit']);
         require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_access_account.php');
         pg_acct_place_bought_access($tree_decoded, pg_acct_bought_access_html(pg_order_access_bought($viewer['id'], date('Y-m-d'))));
         // Only on an account page, as the bought access: not in a greeting
@@ -5269,6 +5349,8 @@ function _render_system_widget_my_account($tree_json, $widget_id, $cfg = array()
     ) + $link_values;
     // The member's store credit balance, as the store credit section prints it.
     $values['__store_credit_balance'] = h($extras['store_credit']['balance_info']);
+    // The sentences of the lists that hold only the newest rows.
+    foreach ($extras['notes'] as $k => $v) $values[$k] = h($v);
     // The site's word for the member number (a converted classic layout).
     $values['__member_id_label'] = h(defined('MEMBER_ID_LABEL') ? (string)MEMBER_ID_LABEL : '');
     // The member's own allow-listed account values (pg_sw_entity_fields('account')).
@@ -6255,7 +6337,7 @@ function pg_sw_page_widget($page_id, $type, $test = null)
 // type's components are asked for on each call.
 function pg_sw_widget_pages($type, $test = null)
 {
-    $rows = db_items(
+    $rows = db_page_items(
         "SELECT id, system_region_config FROM shared_components
          WHERE system_region_config LIKE '%\"regionType\":\"" . e($type) . "\"%'");
     $sids = array();
@@ -6663,7 +6745,8 @@ function pg_sw_form_list_jsonld($page_id)
 function pg_sw_submitted_form_rss_text($form_id, $figures = array())
 {
     return pg_sw_rss_text_of_rows(db_items(
-        "SELECT form_data.data, form_data.type, form_fields.rss_field, form_fields.office_use_only, form_fields.id AS field_id, form_fields.name AS field_name
+        "SELECT form_data.data, form_data.type, form_fields.rss_field, form_fields.office_use_only, form_fields.id AS field_id, form_fields.name AS field_name, form_fields.type AS field_type"
+         . (pg_schema_has('form_fields', 'rules') ? ", form_fields.rules AS field_rules" : "") . "
          FROM form_data
          INNER JOIN form_fields ON form_data.form_field_id = form_fields.id
          WHERE form_data.form_id = '" . (int)$form_id . "'
@@ -6678,7 +6761,8 @@ function pg_sw_submitted_form_rss_text($form_id, $figures = array())
 function pg_sw_rss_text_of_rows($rows, $figures = array())
 {
     $out = array('title' => '', 'description' => '');
-    foreach (pg_form_list_view_search_fields((array)$rows, false) as $row) {
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/form_option_answers.php');
+    foreach (pg_cf_option_rows_today(pg_form_list_view_search_fields((array)$rows, false)) as $row) {
         $text = (string)$row['data'];
         if ($row['type'] == 'html' && $text != '') $text = trim(convert_html_to_text($text));
         $text = trim($text);
@@ -6906,6 +6990,19 @@ function pg_sw_feed_record_pictures($form_id, $field_ids, $site)
     return $pictures;
 }
 
+// The stored values of a record's category field, one of a renamed option as
+// the option is called today.
+function pg_sw_category_values_today($form_page_id, $field_id, $values)
+{
+    $earlier = array();
+    foreach (pg_sw_filter_form_fields($form_page_id) as $field) {
+        if ((int)$field['id'] === (int)$field_id) $earlier = pg_cf_option_earlier($field);
+    }
+    return $earlier ? array_map(function ($value) use ($earlier) {
+        return $earlier[(string)$value] ?? $value;
+    }, (array)$values) : $values;
+}
+
 // The <category> elements of a record's category field $field_id of form
 // page $form_page_id, its stored rows $values: a reference prints its
 // label (pg_sw_feed_categories()). '' when it holds nothing.
@@ -6915,6 +7012,7 @@ function pg_sw_feed_category_xml($form_page_id, $field_id, $values)
     $spec  = isset($kinds[(int)$field_id]) ? $kinds[(int)$field_id] : array();
     $kind  = isset($spec['kind']) ? $spec['kind'] : '';
     $xml   = '';
+    $values = pg_sw_category_values_today($form_page_id, $field_id, $values);
     foreach (pg_sw_feed_categories($values, $kind, function ($code) use ($spec) {
         return pg_reference_told_label($spec, $code);
     }) as $category) {
@@ -7917,9 +8015,11 @@ function pg_sw_page_address_kept($method, $address)
 
 // Keeps the address of the calendar the visitor looks at, where the event
 // page's "Back to Calendar" leads (the calendar widget and the classic
-// calendar view page).
+// calendar view page). The page is drawn at every visit: a copy from the page
+// cache would not write the address.
 function pg_sw_keep_calendar_address()
 {
+    if (function_exists('pg_page_cache_personal')) pg_page_cache_personal('calendar');
     $address = (string)get_request_uri();
     if (pg_sw_page_address_kept(isset($_SERVER['REQUEST_METHOD']) ? $_SERVER['REQUEST_METHOD'] : '', $address)) {
         $_SESSION['software']['last_calendar_view_url'] = $address;
@@ -8454,22 +8554,26 @@ function _pg_sw_search_groups_read($group_ids)
     while ($level) {
         $all += array_fill_keys($level, true);
         $next = array();
-        foreach ((array)db_items("SELECT id, parent_id FROM product_groups WHERE parent_id IN (" . implode(',', $level) . ") AND enabled = '1'") as $group) {
-            $read['groups'][(int)$group['parent_id']][] = array('id' => $group['id']);
-            // Two of the groups asked for can stand one below the other.
-            if (!isset($all[(int)$group['id']])) $next[] = (int)$group['id'];
+        foreach (array_chunk($level, 1000) as $ids) {
+            foreach ((array)db_items("SELECT id, parent_id FROM product_groups WHERE parent_id IN (" . implode(',', $ids) . ") AND enabled = '1'") as $group) {
+                $read['groups'][(int)$group['parent_id']][] = array('id' => $group['id']);
+                // Two of the groups asked for can stand one below the other.
+                if (!isset($all[(int)$group['id']])) $next[] = (int)$group['id'];
+            }
         }
         $level = $next;
     }
     if (!$all) return $read;
     $products = array();
-    foreach ((array)db_items(
-        "SELECT products_groups_xref.product_group, products.id, products.price
-         FROM products_groups_xref INNER JOIN products ON products.id = products_groups_xref.product
-         WHERE products_groups_xref.product_group IN (" . implode(',', array_keys($all)) . ")
-           AND products.enabled = '1' AND products.selection_type != 'donation'") as $product) {
-        $read['products'][(int)$product['product_group']][] = array('id' => $product['id'], 'price' => $product['price']);
-        $products[] = $product['id'];
+    foreach (array_chunk(array_keys($all), 1000) as $ids) {
+        foreach ((array)db_items(
+            "SELECT products_groups_xref.product_group, products.id, products.price
+             FROM products_groups_xref INNER JOIN products ON products.id = products_groups_xref.product
+             WHERE products_groups_xref.product_group IN (" . implode(',', $ids) . ")
+               AND products.enabled = '1' AND products.selection_type != 'donation'") as $product) {
+            $read['products'][(int)$product['product_group']][] = array('id' => $product['id'], 'price' => $product['price']);
+            $products[] = $product['id'];
+        }
     }
     pg_market_prices_read($products);
     return $read;
@@ -8492,6 +8596,32 @@ function _pg_sw_search_group_price($range)
                . pg_shown_price_output($range['largest_price'], false, '', 'html');
     }
     return ($discounted ? '<span class="software_discounted_price">' . $price . '</span>' : $price) . $tax_note;
+}
+
+// The collection of page regions each page shows, read together: that of its
+// style, or of its folder's for a page without one, and "a" when the style
+// names none. $pages: page id => array(style: its own style or 0, folder).
+function pg_search_page_collections(array $pages)
+{
+    $styles = array_map('intval', array_column($pages, 'style'));
+    if (in_array(0, $styles, true)) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/page_list.php');
+        $of_folder = pg_page_list_folder_styles(db_items("SELECT folder_id, folder_parent, folder_level, folder_style FROM folder"), 'desktop');
+    }
+    $style_of = array();
+    foreach ($pages as $page_id => $page) {
+        $style_of[$page_id] = (int)$page['style'] ?: (isset($of_folder[(int)$page['folder']]) ? $of_folder[(int)$page['folder']] : 0);
+    }
+    $collections = array();
+    foreach (array_chunk(array_unique($style_of), 1000) as $ids) {
+        foreach ((array)db_items("SELECT style_id, collection FROM style WHERE style_id IN (" . implode(',', $ids) . ")") as $row) {
+            $collections[(int)$row['style_id']] = (string)$row['collection'];
+        }
+    }
+    foreach ($style_of as $page_id => $style_id) {
+        $style_of[$page_id] = (isset($collections[$style_id]) && $collections[$style_id] !== '') ? $collections[$style_id] : 'a';
+    }
+    return $style_of;
 }
 
 // One search of _pg_sw_search_collect(), without synonyms or promoted results.
@@ -8725,16 +8855,14 @@ function _pg_sw_search_collect_one($query, $cfg, $advanced = null)
            AND page.page_id NOT IN ($not_featured)$binned
            AND pregion.pregion_content LIKE $like
            AND " . pg_page_region_read_sql('pregion.pregion_page'));
-    $collections = array();
+    $region_pages = array();
+    foreach ((array)$region_rows as $r) {
+        if ($allowed($r['page_folder'])) $region_pages[(int)$r['page_id']] = array('style' => $r['page_style'], 'folder' => $r['page_folder']);
+    }
+    $collections = pg_search_page_collections($region_pages);
     foreach ((array)$region_rows as $r) {
         $pid = (int)$r['page_id'];
-        if (!$allowed($r['page_folder'])) continue;
-        if (!isset($collections[$pid])) {
-            $style_id = (int)$r['page_style'] ?: (int)get_style($r['page_folder']);
-            $c = (string)db_value("SELECT collection FROM style WHERE style_id = '" . $style_id . "'");
-            $collections[$pid] = ($c !== '') ? $c : 'a';
-        }
-        if ((string)$r['collection'] !== $collections[$pid]) continue;
+        if (!isset($collections[$pid]) || (string)$r['collection'] !== $collections[$pid]) continue;
         $plain = html_entity_decode(strip_tags((string)$r['pregion_content']), ENT_QUOTES, 'UTF-8');
         $hits  = mb_substr_count(mb_strtolower($plain), $needle);
         if ($hits > 0) {
@@ -9850,6 +9978,9 @@ function pg_ov_layout_flags_named($tree_json)
 //     Signed-in owner only; asking needs pg_customer_returns_on(). A
 //     layout that places neither token gets both after the widget.
 //
+//   Proofs of the order's lines (includes/fn/order_proofs_buyer.php): the list
+//     order.proofs; visibility flag: has_proofs. Signed-in owner only.
+//
 //   What the order brought beside its lines (includes/fn/widgets_order_told.php):
 //     __new_account_email      the account the order opened, on the receipt only
 //     __new_account_set_password_url  its set password link, for the customer
@@ -10012,7 +10143,7 @@ function _render_system_widget_order_view($tree_json, $widget_id, $cfg = array()
                 billing_city, billing_state, billing_zip_code, billing_country,
                 subtotal, discount, tax, shipping, surcharge, total,
                 payment_method, transaction_id, special_offer_code,
-                payment_installment, installment_charges,
+                gift_card_discount, payment_installment, installment_charges,
                 reference_code, tracking_code,
                 card_type, card_number,
                 user_id, contact_id
@@ -10061,17 +10192,15 @@ function _render_system_widget_order_view($tree_json, $widget_id, $cfg = array()
     // Unicode glyph by the time it hits h(). ENT_QUOTES | ENT_HTML5 covers
     // numeric (&#8378;), hex (&#x20BA;), and named (&#nbsp;) entities.
     $currency_symbol = html_entity_decode((string)$currency_symbol, ENT_QUOTES | ENT_HTML5, 'UTF-8');
-    // An order kept in another currency than the base, a market's order, and
-    // any order a visitor in a market reads print as charged
-    // (pg_order_money()); any other in the visitor's currency.
+    // A placed order is a record: its amounts print in the currency the order
+    // is kept in, as on its printed summary, whatever currency the visitor
+    // picked. The widget's own symbol stands for the base currency's.
     $order_charged = pg_order_kept_in($order['id']);
-    $order_own_currency = pg_order_prints_as_kept($order_charged, defined('BASE_CURRENCY_CODE') ? BASE_CURRENCY_CODE : '', pg_market_pricing());
-    $fmt_money = function ($cents) use ($currency_symbol, $order_charged, $order_own_currency) {
-        if ($order_own_currency) {
-            return pg_order_money($order_charged, (int)$cents);
-        }
-        // Shown in the visitor's currency like the legacy order screens.
-        return pg_visitor_money((int)$cents / 100, $currency_symbol);
+    $order_symbol = (!empty($cfg['currency_symbol']) && is_string($cfg['currency_symbol']))
+        ? $currency_symbol
+        : html_entity_decode(defined('BASE_CURRENCY_SYMBOL') ? (string)BASE_CURRENCY_SYMBOL : '', ENT_QUOTES | ENT_HTML5, 'UTF-8');
+    $fmt_money = function ($cents) use ($order_charged, $order_symbol) {
+        return pg_order_money($order_charged, (int)$cents, $order_symbol);
     };
 
     // 'YYYY-MM-DD' → display string, honouring cfg.date_format (including the
@@ -10205,6 +10334,7 @@ function _render_system_widget_order_view($tree_json, $widget_id, $cfg = array()
                     . ($_ov_prod_want ? pg_sw_entity_select('product', 'p') : '');
     $_ov_entity_ctx = array(
         'currency_symbol' => $currency_symbol,
+        'order_symbol'    => $order_symbol,
         'format_stamp'    => function ($ts) use ($fmt_gc_date) { return $fmt_gc_date(date('Y-m-d', $ts)); },
     );
     $_ov_line_preorder = pg_order_item_preorder_ready();
@@ -10212,7 +10342,7 @@ function _render_system_widget_order_view($tree_json, $widget_id, $cfg = array()
         "SELECT oi.id AS item_id, oi.product_name,
                 oi.quantity, oi.price, oi.discounted_by_offer, oi.ship_to_id,
                 p.price AS product_price, p.id AS product_id, p.address_name, p.enabled AS product_enabled, p.image_name,
-                p.short_description, p.full_description,
+                " . pg_order_line_title_sql('oi', 'p') . " AS short_description, p.full_description,
                 p.form AS product_has_form, p.form_name, p.form_quantity_type,
                 p.gift_card AS product_is_gift_card,
                 p.inventory, " . pg_stock_web_sql('p', 'public') . " AS inventory_quantity" . pg_preorder_select_sql('p', pg_product_preorder_ready()) . pg_preorder_line_select_sql('oi', $_ov_line_preorder) . $_ov_entity_sql . ",
@@ -10554,7 +10684,7 @@ function _render_system_widget_order_view($tree_json, $widget_id, $cfg = array()
                 WHERE order_id = '" . (int)$order['id'] . "' ORDER BY id"),
             $_ov_refunded_at ? (array)db_item("SELECT refund_status, refunded_at FROM orders WHERE id = '" . (int)$order['id'] . "'") : array(),
             function ($ts) use ($_fmt_ts) { return $_fmt_ts($ts, true); },
-            function ($minor) use ($order_charged) { return pg_order_money($order_charged, $minor); }
+            $fmt_money
         ));
     }
     // Drawn by the order.steps list of the timeline part (widgets_parts.php):
@@ -10628,12 +10758,18 @@ function _render_system_widget_order_view($tree_json, $widget_id, $cfg = array()
     // asks: the page never offers what the post would refuse, and says why.
     $_ov_cancel_closed = '';
     $_ov_cancel_refund = false;
+    $_ov_cancel_cards = '';
     if ($_ov_can_cancel) {
         require_once(PG_FUNCTIONS_DIR . '/includes/fn/customer_order_cancel.php');
         $_ov_cancel_answer = pg_customer_order_cancel_answer($order_id);
         $_ov_can_cancel = $_ov_cancel_answer['can'];
         $_ov_cancel_closed = pg_customer_order_cancel_block($_ov_cancel_answer);
         $_ov_cancel_refund = $_ov_can_cancel && pg_order_cancel_leaves_refund($order_id, $_ov_cancel_answer['unread']);
+        // What gift cards and store credit paid, in the e-mail's words.
+        if ($_ov_can_cancel) {
+            require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_cancel_parts.php');
+            $_ov_cancel_cards = pg_order_cancel_cards_text(pg_order_cancel_parts_of($order));
+        }
     }
 
     // URL query flag set by cancel_order.php redirect — drives the
@@ -10677,6 +10813,14 @@ function _render_system_widget_order_view($tree_json, $widget_id, $cfg = array()
     $_ov_offer_rows = (strpos($tree_json, 'has_applied_offers') !== false || strpos($tree_json, 'order.offers') !== false)
         ? pg_sw_list_offer_rows(pg_sw_list_order_applied_offers((int)$order['id'])) : array();
 
+    // The proofs of the order's lines (includes/fn/order_proofs_buyer.php),
+    // read only for a design that shows them, for the signed-in owner alone.
+    $_ov_proof_rows = array('order.proofs' => array());
+    if ($is_owner && empty($sw_ctx['email']) && (strpos($tree_json, 'has_proofs') !== false || strpos($tree_json, 'order.proofs') !== false)) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_proofs_buyer.php');
+        $_ov_proof_rows = pg_sw_list_order_proof_rows(pg_order_proof_buyer_rows($order_id, !$shop_off));
+    }
+
     $_ov_vis_ctx = array(
         'has_shipping'             => (bool)$has_shipping,
         'has_notes'                => trim($order_notes) !== '',
@@ -10698,6 +10842,7 @@ function _render_system_widget_order_view($tree_json, $widget_id, $cfg = array()
         // Totals row flags (parallel to express_order)
         'has_discount'             => (int)$order['discount']  > 0,
         'has_applied_offers'       => $_ov_offer_rows !== array(),
+        'has_proofs'               => !empty($_ov_proof_rows['order.proofs'][0]),
         'has_tax'                  => (int)$order['tax']       > 0,
         'has_shipping_cost'        => (int)$order['shipping']  > 0,
         'has_surcharge'            => (int)$order['surcharge'] > 0,
@@ -10782,6 +10927,16 @@ function _render_system_widget_order_view($tree_json, $widget_id, $cfg = array()
     }
     // A gift card's line above the total, where the design has none.
     pg_ov_add_gift_card_row($tree_decoded);
+    // It names the store credit that paid it; where plain cards paid too,
+    // each has a line.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/credit_in_totals.php');
+    $_ov_gift = array('credit' => 0, 'cards' => 0);
+    foreach (((int)$order['gift_card_discount'] > 0) ? pg_credit_order_totals_lines((int)$order['id'], (int)$order['gift_card_discount']) : array() as $_ov_gift_line) {
+        $_ov_gift[$_ov_gift_line['key']] = $_ov_gift_line['amount'];
+    }
+    $_ov_gift_split = pg_credit_name_line($tree_decoded, '__order_gift_card_discount', '__order_store_credit', $_ov_gift['credit'] > 0, $_ov_gift['cards'] > 0);
+    $_ov_vis_ctx['has_store_credit_line'] = $_ov_gift['credit'] > 0;
+    $_ov_vis_ctx['has_gift_card_line'] = $_ov_gift['cards'] > 0;
     // A converted classic layout's flags: the order's further columns and
     // the shipped quantities read only when the tree names one.
     $_ov_tree_json = json_encode($tree_decoded);
@@ -10791,6 +10946,8 @@ function _render_system_widget_order_view($tree_json, $widget_id, $cfg = array()
             && (int)db_value("SELECT COUNT(*) FROM order_items WHERE order_id = '" . (int)$order['id'] . "' AND show_shipped_quantity = '1'") > 0;
         $_ov_vis_ctx = array_merge($_ov_vis_ctx, pg_ov_layout_flags(array_merge($order, is_array($_ov_more) ? $_ov_more : array()), $_ov_shipped));
     }
+    // Before the conditions: the refund warning it follows may be dropped.
+    pg_sw_order_cancel_cards_say($tree_decoded, $_ov_cancel_cards);
     // The button says which document it opens: the order's ERP invoice where
     // the buyer can open one, else the summary.
     pg_order_summary_button_stamp($tree_decoded, $can_print_invoice ? pg_order_customer_invoice_url((int)$order['id']) : '');
@@ -10859,7 +11016,7 @@ function _render_system_widget_order_view($tree_json, $widget_id, $cfg = array()
         }
         // First: it marks the items that have form answers or gift cards.
         $_ov_item_rows = pg_sw_list_order_item_parts_read($items, $_ov_listed, $fmt_money, $fmt_gc_date);
-        pg_sw_list_publish('order', pg_sw_list_order_rows($_ov_shipments, $items, $tracking_parcels, $timeline_events) + $_ov_item_rows + $_ov_return_rows
+        pg_sw_list_publish('order', pg_sw_list_order_rows($_ov_shipments, $items, $tracking_parcels, $timeline_events) + $_ov_item_rows + $_ov_return_rows + $_ov_proof_rows
             + array('order.offers' => array(0 => $_ov_offer_rows)));
     }
 
@@ -10930,11 +11087,7 @@ function _render_system_widget_order_view($tree_json, $widget_id, $cfg = array()
         '__order_no'         => h((string)$order['order_number']),
         '__order_date'       => h($order_date),
         '__order_status'     => h((string)$order['status']),
-        '__order_total'      => pg_order_total_with_charged(
-            $fmt_money((int)$order['total']),
-            pg_order_money($order_charged, (int)$order['total']),
-            !$order_own_currency && pg_order_display_converts()
-        ),
+        '__order_total'      => h($fmt_money((int)$order['total'])),
         '__shipping_address' => h($shipping_address),
         '__not_found_message'        => '',
 
@@ -10947,11 +11100,11 @@ function _render_system_widget_order_view($tree_json, $widget_id, $cfg = array()
         '__order_status_stage' => $status_stage,
 
         // ── Totals breakdown (raw + formatted) ────────────────────────
-        '__order_subtotal'   => $fmt_money((int)$order['subtotal']),
-        '__order_discount'   => $fmt_money((int)$order['discount']),
-        '__order_tax'        => pg_order_tax_words(pg_order_include_tax($order['id']), (int)$order['tax'], $fmt_money((int)$order['tax'])),
-        '__order_shipping'   => $fmt_money((int)$order['shipping']),
-        '__order_surcharge'  => $fmt_money((int)$order['surcharge']),
+        '__order_subtotal'   => h($fmt_money((int)$order['subtotal'])),
+        '__order_discount'   => h($fmt_money((int)$order['discount'])),
+        '__order_tax'        => h(pg_order_tax_words(pg_order_include_tax($order['id']), (int)$order['tax'], $fmt_money((int)$order['tax']))),
+        '__order_shipping'   => h($fmt_money((int)$order['shipping'])),
+        '__order_surcharge'  => h($fmt_money((int)$order['surcharge'])),
 
         // ── Counts ────────────────────────────────────────────────────
         '__order_item_count' => (string)$item_count,
@@ -10971,7 +11124,8 @@ function _render_system_widget_order_view($tree_json, $widget_id, $cfg = array()
         // inside a longer text that no can_cancel binding hides.
         '__cancel_form'           => $_ov_can_cancel ? _eo_render_cancel_order_form(
             (int)$order['id'],
-            $_ov_cancel_refund
+            $_ov_cancel_refund,
+            $_ov_cancel_cards
         ) : '',
         '__cancel_status'         => _eo_render_cancel_status_alert($_ov_cancel_flash, $_ov_cancel_closed),
 
@@ -10994,12 +11148,12 @@ function _render_system_widget_order_view($tree_json, $widget_id, $cfg = array()
         '__tracking_codes'        => $tracking_codes_html,
         // Installment info (Iyzipay 3DS only; PayPal/Offline always = 1).
         '__installment_count'     => (string)(int)$order['payment_installment'],
-        '__installment_charges'   => $fmt_money((int)$order['installment_charges']),
+        '__installment_charges'   => h($fmt_money((int)$order['installment_charges'])),
         // Per-month amount when paying in installments: total ÷ count (the
         // order total already carries the installment charge).
         // Renders empty for single-payment orders (avoids dividing by 1 noise).
         '__installment_per_month' => ((int)$order['payment_installment'] > 1
-            ? $fmt_money((int)round((int)$order['total'] / (int)$order['payment_installment']))
+            ? h($fmt_money((int)round((int)$order['total'] / (int)$order['payment_installment'])))
             : ''),
         // Notes/member_id resolved separately (legacy schema may lack them).
         '__order_notes'           => pg_order_note_html($order_notes),
@@ -11011,7 +11165,7 @@ function _render_system_widget_order_view($tree_json, $widget_id, $cfg = array()
         '__billing_name'       => h($billing_name),
         '__billing_salutation' => h((string)$order['billing_salutation']),
         '__billing_company'    => h((string)$order['billing_company']),
-        '__billing_email'      => h((string)$order['billing_email_address']),
+        '__billing_email'      => h(pg_privacy_shown_address($order['billing_email_address'], 'words')),
         '__billing_phone'      => h((string)$order['billing_phone_number']),
         '__billing_address_1'  => h((string)$order['billing_address_1']),
         '__billing_address_2'  => h((string)$order['billing_address_2']),
@@ -11072,13 +11226,24 @@ function _render_system_widget_order_view($tree_json, $widget_id, $cfg = array()
         // whole order.
         '__ship_to_key'             => '0',
     ) + pg_order_view_told_values($_ov_told);
+    // Where the credit has a line of its own the other is the plain cards'.
+    $static_values['__order_store_credit'] = $fmt_money($_ov_gift['credit']);
+    if ($_ov_gift_split) $static_values['__order_gift_card_discount'] = $fmt_money($_ov_gift['cards']);
+    // The tax by name under its amount, read only where the page prints it.
+    if (strpos($_ov_tree_json, '__order_tax') !== false) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/tax_parts_lines.php');
+        $static_values['__order_tax'] = pg_tax_lines_html(pg_order_tax_lines($order['id'], (int)$order['tax']), $static_values['__order_tax'], function ($cents) use ($fmt_money) {
+            // The amount is HTML or plain text by the order's currency.
+            return h(html_entity_decode($fmt_money($cents), ENT_QUOTES | ENT_HTML5, 'UTF-8'));
+        });
+    }
     // The order's allow-listed values (pg_sw_entity_fields('order')), read
     // in one more query only when the tree names one; dates as the widget's
     // other dates read.
     if (pg_sw_entity_wanted('order', pg_sw_cond_tree_json($tree_decoded))) {
         $static_values += array_map('h', pg_sw_entity_values('order', pg_sw_entity_order_read((int)$order['id']), array(
-            'currency_symbol' => $currency_symbol,
-            'format_stamp'    => function ($ts) use ($_fmt_ts) { return $_fmt_ts($ts, false); },
+            'order_symbol' => $order_symbol,
+            'format_stamp' => function ($ts) use ($_fmt_ts) { return $_fmt_ts($ts, false); },
         )));
     }
     // The first recipient's allow-listed values (pg_sw_entity_fields(
@@ -11618,20 +11783,14 @@ function _pg_sw_date_order($format)
 // format of the language a translated page is served in (pg_tr_locale()), ''
 // on the site's own: its order wins over the site's $date_format. The
 // punctuation is the language's (pg_date_pattern()), so the text matches the
-// one the booking widget takes from the browser. Two languages differ from
-// that pattern here, day first: Turkish writes the weekday last, without a
-// comma, and a language the software has no pattern for has no comma before
-// the year. Pure.
+// one the booking widget takes from the browser. Turkish differs from that
+// pattern here, day first: it writes the weekday last, without a comma. Pure.
 function _pg_sw_long_date_pattern($language, $date_format, $locale = '')
 {
     $order = _pg_sw_date_order($locale);
     if ($order === '') $order = ($date_format === 'month_day') ? 'month_day' : 'day_month';
     $language = (string)$language;
-    if ($order === 'day_month') {
-        if ($language === 'tr') return 'j F Y l';
-        $catalog = pg_software_language_catalog();
-        if (!isset($catalog[$language])) return 'l, j F Y';
-    }
+    if ($order === 'day_month' && $language === 'tr') return 'j F Y l';
     return pg_date_pattern('long', $order, true, $language);
 }
 
@@ -11716,9 +11875,8 @@ function _pg_sw_short_date($timestamp, $format)
 
 // The page a calendar widget's events link to: the configured one, else a
 // page carrying a calendar event widget, else the legacy calendar event view
-// page outside the Recycle Bin. '' when there is none — the rows then print
-// without a link.
-function _pg_sw_calendar_event_page_url($cfg)
+// page outside the Recycle Bin. 0 when there is none.
+function _pg_sw_calendar_event_page_id($cfg)
 {
     $page_id = isset($cfg['event_page_id']) ? (int)$cfg['event_page_id'] : 0;
     if ($page_id <= 0) {
@@ -11729,6 +11887,14 @@ function _pg_sw_calendar_event_page_url($cfg)
         $legacy = pg_page_type_live_row('calendar event view');
         $page_id = $legacy ? (int)$legacy['page_id'] : 0;
     }
+    return max(0, $page_id);
+}
+
+// The address of that page. '' when there is none — the rows then print
+// without a link.
+function _pg_sw_calendar_event_page_url($cfg)
+{
+    $page_id = _pg_sw_calendar_event_page_id($cfg);
     return ($page_id > 0) ? _pg_member_page_url($page_id) : '';
 }
 
@@ -11815,6 +11981,12 @@ function _pg_sw_calendar_event_values($event, $detail, $link_base, $date_format,
         '__event_is_all_day'     => $all_day ? '1' : '',
         // The event's series as an .ics file, from the event page.
         '__event_ical_url'       => ($link_base !== '') ? $link_base . '?id=' . (int)$event['id'] . '&icalendar=true' : '',
+        // The renderer fills these for a layout that asks for them
+        // (pg_sw_calendar_place_values()).
+        '__event_places_text'    => '',
+        '__event_is_full'        => '',
+        '__event_is_bookable'    => '',
+        '__event_began_earlier'  => '',
     );
 }
 
@@ -11916,19 +12088,22 @@ function pg_sw_calendar_empty_message($stored)
 }
 
 // Render a 'calendar_view' system widget: the events of the widget's
-// calendars, monthly, weekly or upcoming, one loop row per occurrence —
+// calendars, monthly, weekly, of one day or upcoming, one loop row per occurrence —
 // recurring events and their exceptions expanded exactly as the legacy
 // calendar view does (get_calendar()).
 //
 // cfg: calendar_ids (empty = every calendar), default_view ('monthly' |
-//   'weekly' | 'upcoming'; upcoming is fixed, the other two can be switched),
+//   'weekly' | 'daily' | 'upcoming'; a visitor switches between the first
+//   two, the other two are fixed),
 //   number_of_upcoming_events, week_start ('monday' | 'sunday'),
 //   event_page_id, date_format, empty_message.
 // URL (the legacy calendar's own): date (MM-DD-YYYY), view, calendar_id.
 // Static tokens: ^^__period_label^^, ^^__month_name^^, ^^__year^^,
 //   ^^__prev_url^^, ^^__next_url^^, ^^__today_url^^, ^^__event_count^^,
-//   ^^__view^^, ^^__empty_message^^.
+//   ^^__view^^, ^^__empty_message^^, ^^__next_entries^^.
 // Row tokens: see _pg_sw_calendar_event_values().
+// The daily view ("Day with times", widgets_calendar_day.php) shows one day:
+// its entries in the loop, the seven days of its week in calendar.days.
 // Sections: calendar_picker (calendar + view select), month_grid.
 // Visibility (eo_visible_if): has_navigation, has_events, no_events.
 function _render_system_widget_calendar_view($tree_json, $widget_id, $cfg = array())
@@ -11949,10 +12124,11 @@ function _render_system_widget_calendar_view($tree_json, $widget_id, $cfg = arra
     $calendar_names = array();
     foreach ($calendars as $c) $calendar_names[(int)$c['id']] = (string)$c['name'];
 
-    $default_view = (isset($cfg['default_view']) && in_array($cfg['default_view'], array('monthly', 'weekly', 'upcoming'), true))
+    $default_view = (isset($cfg['default_view']) && in_array($cfg['default_view'], array('monthly', 'weekly', 'daily', 'upcoming'), true))
         ? $cfg['default_view'] : 'monthly';
     $view = $default_view;
-    if ($default_view !== 'upcoming' && isset($_GET['view']) && in_array($_GET['view'], array('monthly', 'weekly'), true)) {
+    $daily = ($default_view === 'daily');
+    if (!$daily && $default_view !== 'upcoming' && isset($_GET['view']) && in_array($_GET['view'], array('monthly', 'weekly'), true)) {
         $view = $_GET['view'];
     }
     $calendar_id = (isset($_GET['calendar_id']) && isset($calendar_names[(int)$_GET['calendar_id']])) ? (int)$_GET['calendar_id'] : 0;
@@ -11970,7 +12146,15 @@ function _render_system_widget_calendar_view($tree_json, $widget_id, $cfg = arra
     }
 
     // The range the view covers.
-    if ($view === 'weekly') {
+    if ($daily) {
+        // The day asked for, else today or the next day with an entry left;
+        // its entries are read with it.
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/widgets_calendar_day.php');
+        $asked = pg_calendar_view_date(isset($_GET['date']) ? $_GET['date'] : '');
+        $day   = pg_sw_calendar_day_read($calendar_id ? array($calendar_id) : array_keys($calendar_names),
+            ($asked !== '') ? date('Y-m-d', $focus) : '', time());
+        $focus = $range_start = $range_end = strtotime($day['day']);
+    } elseif ($view === 'weekly') {
         $offset      = ($week_start === 'sunday') ? (int)date('w', $focus) : ((int)date('N', $focus) - 1);
         $range_start = strtotime('-' . $offset . ' days', $focus);
         $range_end   = strtotime('+6 days', $range_start);
@@ -11986,7 +12170,9 @@ function _render_system_widget_calendar_view($tree_json, $widget_id, $cfg = arra
     // joins when it runs into the range (pg_sw_calendar_view_occurrences()).
     $events = array();
     if ($calendars) {
-        if ($view === 'upcoming') {
+        if ($daily) {
+            $events = $day['events'];
+        } elseif ($view === 'upcoming') {
             $events = (array)get_calendar($calendar_id ?: '', $calendars, 'upcoming', 'published', '', '', '', $limit, 'array');
         } else {
             // Compared as dates: a week stepped back from a day that starts
@@ -12042,6 +12228,12 @@ function _render_system_widget_calendar_view($tree_json, $widget_id, $cfg = arra
         $next_url  = $nav(strtotime('+7 days', $range_start));
         $today_url = $nav(null);
         $period    = _pg_sw_short_date($range_start, $date_format) . ' – ' . _pg_sw_short_date($range_end, $date_format);
+    } elseif ($daily) {
+        // A week back or on, the same day of it.
+        $prev_url  = $nav(strtotime(pg_sw_calendar_day_step($day['day'], -7)));
+        $next_url  = $nav(strtotime(pg_sw_calendar_day_step($day['day'], 7)));
+        $today_url = $nav(null);
+        $period    = _pg_sw_long_date($range_start);
     } else {
         $period = lang('Upcoming Events');
     }
@@ -12055,7 +12247,7 @@ function _render_system_widget_calendar_view($tree_json, $widget_id, $cfg = arra
     // or when the month grid (the section or the grid lists) needs an
     // event's end to show it on every day it spans.
     $probe = json_encode($tree);
-    $has_grid = ($view !== 'upcoming') && (strpos($probe, '"section":"month_grid"') !== false);
+    $has_grid = !$daily && ($view !== 'upcoming') && (strpos($probe, '"section":"month_grid"') !== false);
     $has_grid_lists = ($view !== 'upcoming') && (strpos($probe, '"source":"calendar.') !== false);
     // The event's allow-listed values (widgets_entity_fields.php) come from
     // the details too, and two columns the details leave out from one query.
@@ -12067,12 +12259,23 @@ function _render_system_widget_calendar_view($tree_json, $widget_id, $cfg = arra
         foreach ($events as $ev) $entity_ids[] = (int)$ev['id'];
         $entity_extra = pg_sw_entity_event_read($entity_ids);
     }
+    // The places left, and in the daily view every detail, are read for all
+    // the rows at once.
+    $has_places  = (bool)preg_match('/__event_(places_text|is_full|is_bookable)/', $probe);
+    $day_details = array();
+    if ($daily || $has_places) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/widgets_calendar_day.php');
+        $day_details = pg_sw_calendar_occurrence_details($events);
+    }
     $rows = array();
     $row_events = array();
     $by_day = array();
     foreach ($events as $ev) {
-        $detail = $needs_detail ? get_calendar_event($ev['id'], $ev['recurrence_number']) : null;
+        $day_detail = isset($day_details[(int)$ev['id'] . '-' . (int)$ev['recurrence_number']]) ? $day_details[(int)$ev['id'] . '-' . (int)$ev['recurrence_number']] : null;
+        $detail = $daily ? $day_detail : ($needs_detail ? get_calendar_event($ev['id'], $ev['recurrence_number']) : null);
         $vals = _pg_sw_calendar_event_values($ev, $detail, $link_base, $date_format, $calendar_names);
+        if ($has_places && $day_detail) $vals = array_merge($vals, pg_sw_calendar_place_values($day_detail, time()));
+        if ($view !== 'upcoming' && $ev['event_start_date'] < date('Y-m-d', $range_start)) $vals['__event_began_earlier'] = '1';
         // Main loop rows only: a grid list's event rows keep the loop's own tokens.
         $rows[] = $entity_wanted
             ? $vals + pg_sw_entity_values('calendar_event',
@@ -12085,8 +12288,8 @@ function _render_system_widget_calendar_view($tree_json, $widget_id, $cfg = arra
         // An occurrence that started before the range is written from the
         // range's first day: the days before it are not drawn.
         $first  = max(strtotime($ev['event_start_date']), strtotime(date('Y-m-d', $range_start)));
-        foreach (pg_sw_calendar_grid_days($first, $last, 62) as $d) {
-            $by_day[date('Y-m-d', $d)][] = $vals;
+        foreach (pg_sw_calendar_grid_days($first, $last, $daily ? 1 : 62) as $d) {
+            $by_day[date('Y-m-d', $d)][] = array('__event_began_earlier' => (date('Y-m-d', $d) > $ev['event_start_date']) ? '1' : '') + $vals;
         }
     }
 
@@ -12095,9 +12298,15 @@ function _render_system_widget_calendar_view($tree_json, $widget_id, $cfg = arra
     if ($default_view !== 'upcoming') {
         $picker = pg_sw_calendar_picker_html($path, _pg_sw_hidden_query_inputs(array('calendar_id', 'view')), $calendars, $calendar_id, $view);
     }
-    // The days the grid draws: a week, or a month padded to whole weeks.
+    // The days the grid draws: a week, or a month padded to whole weeks. The
+    // strip of the daily view is the week of its day.
     $grid_start  = $range_start;
     $grid_end    = $range_end;
+    if ($daily) {
+        $strip      = pg_sw_calendar_day_strip($day['day']);
+        $grid_start = strtotime($strip[0]);
+        $grid_end   = strtotime($strip[6]);
+    }
     $focus_month = null;
     if ($view === 'monthly') {
         $focus_month = (int)date('n', $range_start);
@@ -12107,10 +12316,13 @@ function _render_system_widget_calendar_view($tree_json, $widget_id, $cfg = arra
         $grid_end   = strtotime('+' . $trail . ' days', $range_end);
     }
     $grid = '';
-    if ($view !== 'upcoming') {
+    if ($view !== 'upcoming' && !$daily) {
         $grid = _pg_sw_calendar_grid_html($grid_start, $grid_end, $focus_month, $by_day, $week_start, $link_base);
     }
     pg_cf_apply_section_bindings($tree, array('calendar_picker' => $picker, 'month_grid' => $grid));
+    // Each day and week is an address of its own, without an end: robots
+    // are not sent along them.
+    pg_sw_stamp_nofollow($tree, $daily ? array('__day_url', '__prev_url', '__next_url') : array('__day_url'));
     // Visibility bindings (eo_visible_if): the upcoming view has no period
     // to step through, so its navigation goes.
     _eo_apply_visibility_bindings($tree, array(
@@ -12132,7 +12344,7 @@ function _render_system_widget_calendar_view($tree_json, $widget_id, $cfg = arra
     // The grid lists' rows (widgets_lists_calendar.php), filed once the
     // tree is drawn: only a widget that drew such a list keeps them.
     if ($has_grid_lists) {
-        pg_sw_list_publish('calendar', pg_sw_list_calendar_rows($grid_start, $grid_end, $focus_month, $by_day, $week_start, $date_format, date('Y-m-d')));
+        pg_sw_list_publish('calendar', pg_sw_list_calendar_rows($grid_start, $grid_end, $focus_month, $by_day, $week_start, $date_format, date('Y-m-d'), $nav, $daily ? $day['day'] : ''));
     }
 
     $loop_rendered = '';
@@ -12170,6 +12382,7 @@ function _render_system_widget_calendar_view($tree_json, $widget_id, $cfg = arra
         '__event_count'   => (string)count($rows),
         '__view'          => $view,
         '__empty_message' => $rows ? '' : $empty_message,
+        '__next_entries'  => ($daily && $day['moved']) ? lang(array('string' => 'Next entries: {var:1}', 'vars' => $period)) : '',
         // The key the grid lists read outside a weeks list: the whole grid.
         '__week_key'      => '0',
     ));
@@ -12219,6 +12432,8 @@ function _render_system_widget_calendar_event_view($tree_json, $widget_id, $cfg 
     $tree = json_decode($tree_json, true);
     if (!is_array($tree)) return '';
     _pg_inject_messages_node($tree, 'reserve_calendar_event');
+    // The way back is this visit's, and a visit without one gets no link.
+    if (function_exists('pg_page_cache_personal')) pg_page_cache_personal('calendar_back');
 
     $event_id   = (isset($_GET['id']) && is_scalar($_GET['id'])) ? (int)$_GET['id'] : 0;
     $recurrence = (isset($_GET['recurrence_number']) && is_scalar($_GET['recurrence_number'])) ? max(0, (int)$_GET['recurrence_number']) : 0;

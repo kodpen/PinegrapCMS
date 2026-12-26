@@ -1000,6 +1000,7 @@ function ws_ai_agenda_rows($viewer, $kind, $try, $id, $max)
     $staff = $rows ? pg_booking_agenda_staff() : array();
 
     foreach ($rows as $i => $row) {
+        $rows[$i]['email'] = pg_privacy_shown_address($row['email'], 'words');
         $rows[$i]['staff'] = (string) ($staff[(int) $row['staff_id']]['name'] ?? '');
         $rows[$i]['start'] = date('Y-m-d H:i', (int) $row['start_at']);
         $rows[$i]['moves'] = pg_booking_agenda_moves_now($row, time());

@@ -106,10 +106,25 @@ function ws_ai_dp_record_of($type, $row)
 function ws_ai_dp_prepare($type, $record, $values)
 {
     return ws_ai_setting_call(function () use ($type, $record, $values) {
+        ws_ai_dp_load();
+
         $row = is_array($record) ? call_user_func('api_design_' . $type . '_load_or_fail', (int) $record['id']) : null;
 
         return call_user_func('api_design_' . $type . '_prepare', (array) $values, $row);
     });
+}
+
+/**
+ * Loads the routes' own functions of these kinds, which this file calls by a
+ * name put together.
+ *
+ * @return void
+ */
+function ws_ai_dp_load()
+{
+    ws_report_ai_api_load();
+    require_once(PG_FUNCTIONS_DIR . '/includes/api/resources/design_ads.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/api/resources/design_dialogs_regions.php');
 }
 
 /**
@@ -140,6 +155,8 @@ function ws_ai_dp_check($type, $action, $record, $values)
     }
 
     $component = ws_ai_setting_call(function () use ($id) {
+        ws_ai_dp_load();
+
         api_design_common_region_load_or_fail($id);
 
         return api_design_common_region_component($id);

@@ -13,7 +13,7 @@ description: Catalog detail closed blocks a variant switch redraws (CB6a2): the 
 
 ## What does the canvas draw?
 - An element bound to `__price_block_html`: `_sdPriceBlockHtml(500, 450)` in `_SD_HTML_PREVIEW_TOKENS`, the block `_pg_format_price_with_discount()` prints for the sample product an offer lowers: the sticker price struck through in red, the price paid in green. `pg_carousel_layout.css` is not on the canvas, so its look is inline. Before, the canvas showed one plain amount.
-- A Variant Attribute node in a catalog widget: `_sdVariantAttrHtml()`, the twin of `_civ_expand_variant_attr_markers()`, for Colour (Red, Blue, Green) and Size (S, M, L), the first of each picked, in the node's style and classes (`_sdVariantAttrCfg()`, also what `toHTML()` puts in the marker). Inert, `sd-editor-ph`. Outside a catalog widget the old box naming the style stays.
+- A Variant Attribute node in a catalog widget: `_sdVariantAttrHtml()`, the twin of `_civ_expand_variant_attr_markers()`, for Colour (Red, Blue, Green) and Size (S, M, L), the first of each picked, in the node's style and classes (by default Colour as dots, Size as buttons, [[product-choice-by-kind]]) (`_sdVariantAttrCfg()`, also what `toHTML()` puts in the marker). Inert, `sd-editor-ph`. Outside a catalog widget the old box naming the style stays.
 - `__price_formatted` keeps its plain sample: it prints the block only while an offer applies.
 
 ## Does a running site change?

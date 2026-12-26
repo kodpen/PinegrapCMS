@@ -93,6 +93,7 @@ function pg_folder_access_tree()
 	return array('rows' => $rows, 'bin' => 0);
 }
 
+require PG_FUNCTIONS_DIR . '/includes/fn/name_search.php';
 require PG_FUNCTIONS_DIR . '/includes/workspace/bootstrap.php';
 
 $rows = array();

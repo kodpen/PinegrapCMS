@@ -259,6 +259,31 @@ function test_designer_overview_row_hints()
 	pg_assert_true(mb_strlen($res['long']) <= 20 && mb_substr($res['long'], -1) === '…', 'a long hint is cut to its limit: ' . $res['long']);
 }
 
+// A sentence keeps the places of its child elements as {var:N}: the hint
+// leaves them out ("Number of Payments{var:1}" on the Order Form widget), and
+// one that is a place and a sign alone hints the text inside it.
+function test_designer_overview_hint_leaves_out_sentence_places()
+{
+	$res = designer_overview_rows_run(array('_sdTreeRowHint'),
+		'function el(props, kids) { return { type: "semantic", props: props, children: kids || [] }; }' . "\n"
+		. 'var star = el({ tag: "span", text: "*" }), no = el({ tag: "span", text: "1024" });' . "\n"
+		. 'console.log(JSON.stringify({' . "\n"
+		. '  label: _sdTreeRowHint(el({ text: "Number of Payments{var:1}", _sentence: true }, [star]), 40),' . "\n"
+		. '  middle: _sdTreeRowHint(el({ text: "View {var:1} more replies", _sentence: true }), 40),' . "\n"
+		. '  number: _sdTreeRowHint(el({ text: "#{var:1}", _sentence: true }, [no]), 40),' . "\n"
+		. '  typed: _sdTreeRowHint(el({ text: "Write {var:1} here" }), 40)' . "\n"
+		. '}));');
+
+	if ($res === null) {
+		return;
+	}
+
+	pg_assert_same('Number of Payments', $res['label'], 'the place of the star is left out');
+	pg_assert_same('View more replies', $res['middle'], 'a place in the middle leaves one space');
+	pg_assert_same('1024', $res['number'], 'a sign alone is no hint');
+	pg_assert_same('Write {var:1} here', $res['typed'], 'a text that is no sentence keeps what was typed');
+}
+
 // The hint gives way before the label: the label never shrinks while a hint
 // is there to cut.
 function test_designer_overview_hint_cut_before_name()

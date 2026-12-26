@@ -73,6 +73,8 @@ function pg_audience_door_join($contact_id, $group_id)
 function pg_order_log_number($order) { return (string) $order['order_number']; }
 function pg_order_access_notify($order_id, $number) { db::$notified[] = (int) $order_id; }
 function create_notification($row) { db::$bell[] = array($row['action'], $row['title'], $row['order_id']); return 1; }
+// No folder here was a deleted note's or conversation's.
+function pg_folders_right_refused_ids() { return array(); }
 function pg_order_receipt_audience() { return db::$audience; }
 function escape($value) { return e($value); }
 function generate_gift_card_code() { static $next = 0; return 'CARD' . (++$next); }
@@ -151,7 +153,7 @@ function source($path)
 	return str_replace("\r\n", "\n", (string) file_get_contents(PG_FUNCTIONS_DIR . '/' . $path));
 }
 
-foreach (array('preorder', 'preorder_access', 'order_gift_cards_paid', 'order_access_paid', 'order_membership_back', 'order_completion') as $module) {
+foreach (array('order_line_title', 'preorder', 'preorder_access', 'order_gift_cards_paid', 'order_access_paid', 'order_membership_back', 'order_completion') as $module) {
 	eval('namespace PgOrderAccessPaid; ' . preg_replace(array('/^<\?php/', '/^\s*require_once.*$/m'), '', source('includes/fn/' . $module . '.php')));
 }
 
@@ -182,7 +184,7 @@ function shop(array $order = array(), array $lines = array(1), array $products =
 
 	foreach (array(
 		'orders (id INT, user_id INT, contact_id INT, type TEXT, status TEXT, total INT, paid_at INT, gift_card_short INT, erp_invoice_id INT, order_number TEXT, reference_code TEXT, order_date INT, legal_acceptance TEXT, refund_status TEXT DEFAULT \'\')',
-		'order_items (id INT, order_id INT, product_id INT, quantity INT, price INT DEFAULT 0, access_from TEXT, preorder_date TEXT, stock_taken INT, saved_for_later INT DEFAULT 0, recurring_profile_id TEXT DEFAULT \'\', recurring_profile_enabled INT DEFAULT 0)',
+		'order_items (id INT, order_id INT, product_id INT, quantity INT, price INT DEFAULT 0, access_from TEXT, preorder_date TEXT, stock_taken INT, saved_for_later INT DEFAULT 0, product_title TEXT DEFAULT \'\', recurring_profile_id TEXT DEFAULT \'\', recurring_profile_enabled INT DEFAULT 0)',
 		'products (id INT, short_description TEXT, access_when_paid INT DEFAULT 1, gift_card INT DEFAULT 0, gift_card_email_subject TEXT, gift_card_email_format TEXT, gift_card_email_body TEXT, gift_card_email_page_id INT DEFAULT 0, membership_renewal INT DEFAULT 0, grant_private_access INT DEFAULT 0, private_folder INT DEFAULT 0, private_days INT DEFAULT 0, send_to_page INT DEFAULT 0, preorder INT DEFAULT 0, preorder_date TEXT, inventory INT DEFAULT 0, inventory_quantity INT DEFAULT 0, recurring_profile_disabled_perform_actions INT DEFAULT 0, recurring_profile_disabled_expire_membership INT DEFAULT 0, recurring_profile_disabled_revoke_private_access INT DEFAULT 0)',
 		'erp_invoices (id INT, doc_type TEXT, status TEXT)',
 		'returned (order_id INT, order_item_id INT, quantity INT)',

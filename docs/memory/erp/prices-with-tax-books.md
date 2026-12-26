@@ -23,9 +23,12 @@ module: tax_inside
 - The orders list's Paraşüt workbook takes the dialog's rate out of such an order's prices, box ticked or not.
 
 ## What was looked at and left?
-- An affiliate's commission (`pg_order_commission()`) starts from the line's price: under the mark that holds the tax. Reward points are the product's points times the pieces, no amount.
-- At one rate Paraşüt reaches only totals B + round(B x rate): at 20% one total in six cannot be sent (57.93), and a price with its tax meets that more often. The invoice stands in the ERP; the driver refuses before sending. A finer unit price does not change it (`erp-parasut-invoice-lines.md`). Open before the setting is offered.
+- Reward points are the product's points times the pieces, no amount.
+- At one rate Paraşüt reaches only totals B + round(B x rate): such an order goes there a kurus lower, the invoice here stays the payment (`prices-with-tax-parasut-kurus.md`). A finer unit price does not change it.
 - A printed invoice shows 3 x 8.40 = 25.21 until unit prices finer than a hundredth (plan `erp-fine-unit-prices`).
+
+## What does an affiliate earn on such an order?
+- The commission of the same sale without the mark: `commerce/affiliate-commission-base-currency.md`.
 
 ## Tests?
 - `tests/prices_with_tax_books_test.php`: ten orders under both rules, returns piece by piece, every report on SQLite.

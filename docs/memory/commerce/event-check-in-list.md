@@ -7,10 +7,12 @@ module: event_check_in, event_check_in_list
 ## Where does the front desk see who reserved a date?
 - On Ticket check-in (`event_check_in.php`), under the camera: the picked date's tickets are listed at once, 50 at a time, with All, Not checked in, Checked in and a search inside the filter (PR #19756). Before, nobody was listed until a name was typed, so who was still missing was only a number (#19623).
 - Edit Event's "Guests and check-in" links to it: `?pick=e-<event>-<n>` for the open date, `?event=<id>` for a series, which picks its next date. It may be a date the picker leaves out (ended long ago, or never sold).
+- "Today, all entries" lists the whole day: `event-check-in-day.md`.
 - Same rights as the scan, for the list and its file. No schema change.
 
 ## What does the search find?
 - Each word in the buyer's or the unit's form names, the phone in any writing (the buyer's, or a form field named for one: `PG_CHECK_IN_PHONE_FIELD_PATTERN`), or the order number with or without "#" (`pg_check_in_search_where()`), from 2 characters.
+- A whole member number finds the member too, on a card of its own under the list: `event-check-in-member.md`.
 
 ## How do its pages work?
 - A page starts after the last ticket drawn (last name, first name, order line, unit), never at a row number: guests checked in at another door leave "Not checked in", and an OFFSET would step over as many who are still outside. 3,100 tickets: about 90 ms a page.
@@ -29,7 +31,7 @@ module: event_check_in, event_check_in_list
 - A series ticket: in or not on the picked date. Times are the site's, with the zone named, whatever the helper's own zone.
 
 ## What does the file hold?
-- Download CSV and Export to Excel (`guests.csv`): every page of the filter and search shown, read 500 tickets at a time; no phone and no e-mail. Printing the page prints the rows loaded, without the camera and the buttons (`.pg-print-none`; Bootstrap 6 has no `d-print-none`).
+- Download CSV and Export to Excel (`guests.csv`): every page of the filter and search shown, read 500 tickets at a time; no phone and no e-mail; a whole day's file begins with "Entry time". Printing the page prints the rows loaded, without the camera and the buttons (`.pg-print-none`; Bootstrap 6 has no `d-print-none`).
 
 ## What was left?
 - A reservation of many places is checked in ticket by ticket; there is no "check in all".

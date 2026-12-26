@@ -3,8 +3,8 @@
  * Pinegrap - Enterprise Website Platform
  *
  * Workspace: the pieces an assistant makes in a person's talk that are
- * drawn in the background, a picture the server could not draw or a
- * video: by the server where the host can, else by an open panel tab of
+ * drawn in the background, a picture the server could not draw, a video or
+ * the loop of a 3D drawing (made at the drawing service, "address"): by the server where the host can, else by an open panel tab of
  * that person, which draws it off screen with the Artifact Canvas's own
  * renderer and posts it once.
  *
@@ -201,6 +201,13 @@ function ws_talk_piece_rows($pieces, $channel_id, $now, $drawing = '')
 
     foreach ((array) $pieces as $piece) {
         if (((int) ($piece['channel'] ?? 0) !== (int) $channel_id) || ((string) ($piece['state'] ?? '') !== 'waiting') || ws_talk_piece_expired($piece, $now)) {
+            continue;
+        }
+
+        // The loop of a 3D drawing, made at the drawing service.
+        if ((string) $piece['way'] === 'address') {
+            require_once(PG_FUNCTIONS_DIR . '/includes/workspace/canvas_ai_loop3d.php');
+            $out[] = ws_canvas_loop3d_row($piece);
             continue;
         }
 
@@ -602,6 +609,7 @@ function ws_talk_video_make($asker, $row, $args)
  */
 function ws_talk_video_can($doc, $set, $folder)
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/image_draw.php');
     $can = pg_image_draw_can();
     $shapes = !empty($can['shapes']) && (pg_image_draw_film($doc, $can, microtime(true) + 5)['error'] === '');
     $ffmpeg = $shapes ? pg_ffmpeg_can() : array();
@@ -754,6 +762,13 @@ function ws_talk_piece_video_keep($user_id, $piece, $path)
         return true;
     }
 
+    // Asked for in a note, and stopped or no longer allowed meanwhile.
+    if (ws_ai_note_piece_refusal($user_id, $piece) !== '') {
+        ws_talk_piece_close($user_id, $piece, 'piece_refused');
+
+        return true;
+    }
+
     // The channel was closed, the asker left it or the answer was deleted
     // meanwhile: the piece ends here, and no tab is left to draw it again.
     if (!$task && !ws_ai_made_may_keep($user_id, $piece)) {
@@ -859,11 +874,11 @@ function ws_talk_pieces_sync($user_id, $channel_id, $drawing, $task_id = 0)
  */
 function ws_talk_pieces_poll_run($user_id)
 {
-    $server = array_filter(ws_talk_pieces_read($user_id), function ($p) {
-        return ($p['state'] === 'waiting') && ($p['way'] === 'server');
-    });
+    $ways = array_column(array_filter(ws_talk_pieces_read($user_id), function ($p) {
+        return ($p['state'] === 'waiting') && in_array($p['way'], array('server', 'address'), true);
+    }), 'way');
 
-    if (!$server) {
+    if (!$ways) {
         return;
     }
 
@@ -876,7 +891,24 @@ function ws_talk_pieces_poll_run($user_id)
     }
 
     pg_time_limit(120);
+    ws_talk_pieces_address_run($user_id, $ways);
     ws_talk_pieces_server_run($user_id, microtime(true) + 6);
+}
+
+/**
+ * Asks after a person's pieces made at another address: the loops of 3D
+ * drawings (canvas_ai_loop3d.php).
+ *
+ * @param int      $user_id
+ * @param string[] $ways the ways of the person's pieces
+ */
+function ws_talk_pieces_address_run($user_id, $ways)
+{
+    if (in_array('address', $ways, true)) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/canvas_ai_design3d.php');
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/canvas_ai_loop3d.php');
+        ws_canvas_loop3d_run($user_id);
+    }
 }
 
 /**
@@ -894,6 +926,7 @@ function ws_talk_pieces_job($budget = 120)
 
         if ($user_id > 0) {
             ws_talk_pieces_sweep($user_id, time());
+            ws_talk_pieces_address_run($user_id, array_column(ws_talk_pieces_read($user_id), 'way'));
             ws_talk_pieces_server_run($user_id, $until);
         }
     }
@@ -1003,6 +1036,14 @@ function ws_talk_piece_picture_take($user, $id, $picture)
         }
     }
 
+    $refused = $task ? '' : ws_ai_note_piece_refusal((int) $user['id'], $piece);
+
+    if ($refused !== '') {
+        ws_talk_piece_close((int) $user['id'], $piece, 'piece_refused');
+
+        return array('ok' => false, 'error' => $refused);
+    }
+
     $channel = ws_channel((int) $piece['channel']);
 
     if (!$task && !ws_ai_made_may_keep((int) $user['id'], $piece)) {
@@ -1011,9 +1052,9 @@ function ws_talk_piece_picture_take($user, $id, $picture)
         return array('ok' => false, 'error' => lang('You cannot post in that channel.'));
     }
 
-    // A member who only reads the channel's folder may finish the picture
-    // they asked for there.
-    $taken = pg_design_ai_picture_take($user, (int) $piece['file_id'], (int) $piece['version'], $picture, $task || (is_array($channel) && !ws_channel_is_assistant_talk($channel)));
+    // A member who only reads the channel's folder, or their own talk's, may
+    // finish the picture they asked for there.
+    $taken = pg_design_ai_picture_take($user, (int) $piece['file_id'], (int) $piece['version'], $picture, $task || is_array($channel));
 
     if ($taken['ok']) {
         ws_talk_piece_close((int) $user['id'], $piece, 'piece_drawn');

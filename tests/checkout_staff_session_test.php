@@ -197,7 +197,7 @@ function test_checkout_staff_session_is_no_visit_of_the_customer()
 	}
 
 	$sign_in = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/authentication.php');
-	pg_assert_same(1, preg_match('/if \(!\$signed_in_as_other\) \{\s*pg_session_sign_in_stamp\(\$user_id\);/', $sign_in), 'and no sign-in of theirs');
+	pg_assert_same(1, preg_match('/if \(!\$signed_in_as_other && \(\$road !== \'same_return\'\)\) \{\s*pg_session_sign_in_stamp\(\$user_id\);/', $sign_in), 'and no sign-in of theirs');
 }
 
 function test_checkout_staff_session_ties_no_browser_to_the_panel_notices()

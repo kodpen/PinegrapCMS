@@ -117,7 +117,8 @@ if (ws_enabled() && function_exists('ws_bulk_continue')) {
 
 // Board imports a press began, a few batches of seconds each
 // (includes/workspace/ai_board_kinds.php).
-if (ws_enabled() && function_exists('ws_ai_bk_import_continue')) {
+if (ws_enabled() && ws_ai_bk_import_waiting()) {
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_kind_files.php');
     ws_ai_bk_import_continue(6);
 }
 
@@ -157,6 +158,12 @@ if (ws_enabled() && function_exists('ws_app_answers_sweep')) {
 // (includes/workspace/channel_memory.php).
 if (ws_enabled() && function_exists('ws_memory_sweep')) {
     ws_memory_sweep();
+}
+
+// Anonymous polls that take no more votes: who voted is no longer kept
+// (includes/workspace/poll_anonymous.php).
+if (ws_enabled() && function_exists('ws_polls_anonymous_sweep')) {
+    ws_polls_anonymous_sweep();
 }
 
 // Share links that ended (expired or taken back) more than 30 days ago

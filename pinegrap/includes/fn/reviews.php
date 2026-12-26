@@ -46,6 +46,8 @@ if (!defined('PG_FUNCTIONS_DIR')) {
     exit;
 }
 
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_line_title.php');
+
 /**
  * Whether the review columns of 2026.11.0 (11.0.14) are there.
  *
@@ -101,7 +103,7 @@ function pg_review_gate_applies($item_type, $item_id)
     $display_type = '';
 
     if ($item_type === 'product_group') {
-        $display_type = (string) db_value("SELECT display_type FROM product_groups WHERE id = '" . $item_id . "'");
+        $display_type = (string) db_page_value("SELECT display_type FROM product_groups WHERE id = '" . $item_id . "'");
     }
 
     return pg_review_item_is_product($item_type, $display_type);
@@ -942,9 +944,10 @@ function pg_review_request_targets_from_rows($rows)
 
 /**
  * What to ask a review of for an order: the items of its bought lines (a
- * line saved for later was not bought), in the order they were added. A
- * product sold in more than one group of options is reviewed on the oldest
- * of them (the lowest id).
+ * line saved for later was not bought, one whose every unit was refunded is
+ * no purchase any more), in the order they were added. A product sold in more
+ * than one group of options is reviewed on the oldest of them (the lowest
+ * id).
  *
  * @param int $order_id
  * @return array see pg_review_request_targets_from_rows()
@@ -957,13 +960,15 @@ function pg_review_request_targets($order_id)
         return array();
     }
 
+    $refunded = pg_review_refunded_quantity_sql(pg_review_returns_ready());
+
     // The groups of options are looked up for this order's products only,
     // in one statement with the lines.
     $rows = db_items(
         "SELECT
             order_items.product_id,
             products.name AS product_name,
-            products.short_description AS product_short_description,
+            " . pg_order_line_title_sql() . " AS product_short_description,
             products.address_name AS product_address_name,
             products.enabled AS product_enabled,
             products.selection_type AS product_selection_type,
@@ -986,7 +991,8 @@ function pg_review_request_targets($order_id)
         LEFT JOIN product_groups ON product_groups.id = select_groups.id
         WHERE
             (order_items.order_id = '" . $order_id . "')
-            AND (order_items.product_id > 0)" . pg_order_item_active_sql() . "
+            AND (order_items.product_id > 0)" . pg_order_item_active_sql() . (($refunded !== '') ? "
+            AND (order_items.quantity > " . $refunded . ")" : '') . "
         ORDER BY order_items.id ASC");
 
     return pg_review_request_targets_from_rows($rows);
@@ -1056,8 +1062,8 @@ function pg_review_request_subscription_asked($order_id)
 
 /**
  * Cancels a review request about to be sent when its customer has reviewed
- * everything it asks about since it was made, or when all of it is off sale
- * by now: its links would open a page that sells nothing and takes no review.
+ * everything it asks about since it was made, or when all of it was refunded
+ * or is off sale by now: its links would open a page that takes no review.
  * One whose products were deleted is not decided here.
  *
  * @param int $campaign_id
@@ -1067,6 +1073,7 @@ function pg_review_request_subscription_asked($order_id)
 function pg_review_request_close_reviewed($campaign_id, $order_id)
 {
     $targets = pg_review_request_targets($order_id);
+    $refunded = pg_review_refunded_quantity_sql(pg_review_returns_ready());
 
     if ($targets) {
         if (pg_review_request_targets_left($order_id, $targets)) {
@@ -1074,14 +1081,14 @@ function pg_review_request_close_reviewed($campaign_id, $order_id)
         }
 
     // No item is also what a failed read looks like, so the product off sale
-    // is asked for by name.
+    // or refunded is asked for by name.
     } elseif (!db_value(
         "SELECT 1
         FROM order_items
         INNER JOIN products ON products.id = order_items.product_id
         WHERE
             (order_items.order_id = '" . (int) $order_id . "')
-            AND (products.enabled = '0')" . pg_order_item_active_sql() . "
+            AND ((products.enabled = '0')" . (($refunded !== '') ? " OR (order_items.quantity <= " . $refunded . ")" : '') . ")" . pg_order_item_active_sql() . "
         LIMIT 1")) {
         return false;
     }

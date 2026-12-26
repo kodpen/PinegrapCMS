@@ -105,6 +105,7 @@ function test_assistant_design_moves()
 	pg_assert_true(ws_talk_design_moves(array('layers' => array(array('keys' => array(array('t' => 0))))) + $still));
 	pg_assert_true(!ws_talk_design_moves(array('layers' => array(array('anim' => array('in' => array('kind' => ''))))) + $still), 'an empty entrance');
 	pg_assert_true(ws_talk_design_moves(array('motion' => array('base' => 'zoomin')) + $still));
+	pg_assert_true(ws_talk_design_moves(array('layers' => array(array('type' => 'video', 'loop3d' => 'l0'))) + $still), 'the loop of a 3D drawing');
 	pg_assert_true(ws_talk_design_moves(array('scenes' => array(array('layers' => array()), array('layers' => array()))) + $still));
 	pg_assert_true(ws_talk_design_moves(array('scenes' => array(array('layers' => array(array('anim' => array('loop' => array('kind' => 'pulse'))))))) + $still), 'in a scene');
 }
@@ -118,7 +119,7 @@ function test_assistant_design_card()
 	$card = ws_talk_design_card(array('file_id' => 7, 'message_id' => 41), 'deck.png', $doc, 3, '/pg/', '/');
 
 	pg_assert_same(7, $card['file_id']);
-	pg_assert_same('/deck.png?v=3', $card['url']);
+	pg_assert_same('/deck.png?v=3p', $card['url'], 'the blank still to be drawn has an address of its own');
 	pg_assert_same('1920 × 1080 · 4 pages', $card['size']);
 	pg_assert_same(4, $card['scenes']);
 	pg_assert_true($card['pending']);

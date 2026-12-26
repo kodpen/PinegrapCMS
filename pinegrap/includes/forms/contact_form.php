@@ -76,6 +76,20 @@ function pg_contact_form_number_posted($post, $name)
 }
 
 /**
+ * The posted membership expiration date, trimmed, '' for every way "no end
+ * date" is sent: an empty or a missing box, 0 or the zero date. Pure.
+ *
+ * @param array $post
+ * @return string
+ */
+function pg_contact_form_expiration_posted($post)
+{
+    $text = trim(pg_contact_form_posted($post, 'expiration_date'));
+
+    return preg_match('/^(0|0000-00-00( 00:00(:00)?)?)$/D', $text) ? '' : $text;
+}
+
+/**
  * The column values both screens save from a posted contact: the text
  * columns, the opt-in status, the expiration date, the tax fields (trimmed),
  * the picture (a file id, 0 when none, or an image URL, '' when none) and the
@@ -115,12 +129,14 @@ function pg_contact_form_columns($post, $user_id)
  * year was stored as a lifetime membership or the year 0027), a negative
  * commission rate (its minus was dropped, so -7,5 was saved as 7.50) or one
  * above 100 (the column holds up to 999.99, which would credit the affiliate
- * more than the order is worth). Pure.
+ * more than the order is worth). A date or a rate nobody touched is not
+ * checked. Pure.
  *
  * @param array $post
+ * @param array $untouched pg_contact_form_untouched()'s columns
  * @return array  array('field' => box name, 'message' => text) or array()
  */
-function pg_contact_form_refusal_at($post)
+function pg_contact_form_refusal_at($post, $untouched = array())
 {
     $identified = false;
 
@@ -135,13 +151,13 @@ function pg_contact_form_refusal_at($post)
         return array('field' => 'first_name', 'message' => pg_contact_identity_message());
     }
 
-    $expiration = trim(pg_contact_form_posted($post, 'expiration_date'));
+    $expiration = pg_contact_form_expiration_posted($post);
 
-    if (($expiration !== '') && (pg_date_input_iso($expiration) === '')) {
+    if (($expiration !== '') && (pg_date_input_iso($expiration) === '') && !in_array('expiration_date', $untouched, true)) {
         return array('field' => 'expiration_date', 'message' => lang('The membership expiration date is not valid.'));
     }
 
-    $rate = trim(pg_contact_form_posted($post, 'affiliate_commission_rate'));
+    $rate = in_array('affiliate_commission_rate', $untouched, true) ? '' : trim(pg_contact_form_posted($post, 'affiliate_commission_rate'));
 
     if (strpos($rate, '-') === 0) {
         return array('field' => 'affiliate_commission_rate', 'message' => lang('The commission rate cannot be negative.'));
@@ -582,6 +598,21 @@ function pg_contact_form_commission_rate_value($rate)
     }
 
     return (string) $rate;
+}
+
+/**
+ * The e-mail mask of the address box, '' for a value that is no address: the
+ * mask would take its spaces out while the page loads, and the save would
+ * read that as a change.
+ *
+ * @param mixed $email_address
+ * @return string
+ */
+function pg_contact_form_email_mask($email_address)
+{
+    $email_address = trim((string) $email_address);
+
+    return (($email_address === '') || validate_email_address($email_address)) ? ' data-inputmask-alias="email"' : '';
 }
 
 /**
@@ -1096,9 +1127,10 @@ function pg_contact_form_lead_source_field($values, $sources)
  * @param string $groups_html The contact group cells (pg_contact_form_group_cells())
  * @param array|null $sources Referral sources (pg_referral_sources()), read when null
  * @param string $store_country ISO code of the seller (pg_erp_store_country())
+ * @param string $under_addresses A card of the screen's own under Home and work
  * @return string
  */
-function pg_contact_form_detail_cards($values, $work_extra, $groups_html, $sources = null, $store_country = '')
+function pg_contact_form_detail_cards($values, $work_extra, $groups_html, $sources = null, $store_country = '', $under_addresses = '')
 {
     $sources = ($sources === null) ? pg_referral_sources() : $sources;
     // A Turkish store's card asks a VKN or TCKN; elsewhere an EU VAT id with
@@ -1162,7 +1194,7 @@ function pg_contact_form_detail_cards($values, $work_extra, $groups_html, $sourc
                                         </section>
                                     </div>
                                 </div>
-                            </div>
+                            </div>' . $under_addresses . '
                             ' . pg_contact_form_groups_card($groups_html) . '
                             <div class="card pg-card mb-7">
                                 <h2 class="card-header bg-reset border-0 pg-title-section">' . lang('Additional Notes') . '</h2>
@@ -1302,7 +1334,7 @@ function pg_contact_form_more_card($values)
                                         <div class="col-12 md:col-6 my-3">
                                             <label for="affiliate_commission_rate" class="form-label pg-field-label">' . lang('Commission Rate') . '</label>
                                             <span class="pg-input">
-                                                <input value="' . h($rate) . '" type="text" name="affiliate_commission_rate" id="affiliate_commission_rate" size="6" maxlength="6" inputmode="decimal" data-inputmask-alias="decimal" data-inputmask-allowminus="false" data-inputmask-max="100" data-inputmask-placeholder="0" style="text-align: right;" aria-describedby="affiliate_commission_rate_hint">
+                                                <input value="' . h($rate) . '" type="text" name="affiliate_commission_rate" id="affiliate_commission_rate" size="6" maxlength="6" inputmode="decimal" data-inputmask-alias="decimal" data-inputmask-allowminus="false"' . (((float) $rate > 100) ? '' : ' data-inputmask-max="100"') . ' data-inputmask-placeholder="0" style="text-align: right;" aria-describedby="affiliate_commission_rate_hint">
                                                 <span class="pg-input-end" aria-hidden="true">%</span>
                                             </span>
                                             <div class="pg-field-help" id="affiliate_commission_rate_hint">' . lang(array('string'=>'leave blank for default: {var:1}%','vars'=>pg_format_number(AFFILIATE_DEFAULT_COMMISSION_RATE, 2))) . '</div>
@@ -1318,19 +1350,22 @@ function pg_contact_form_more_card($values)
 }
 
 /**
- * The contact groups the user may put a contact in, by name.
+ * The contact groups the user may put a contact in, by name:
+ * validate_contact_group_access()'s answer for each, with the user's own
+ * groups read once for the whole list.
  *
  * @param array $user
  * @return array  Rows of id, name, email_subscription, kind
  */
 function pg_contact_form_groups($user)
 {
-    $result = mysqli_query(db::$con, "SELECT id, name, email_subscription, " . pg_contact_form_kind_column() . " FROM contact_groups ORDER BY name") or output_error('Query failed.');
+    $open = ($user['role'] < 3) ? null : array_flip(array_map('intval', (array) db_values(
+        "SELECT contact_group_id FROM users_contact_groups_xref WHERE user_id = '" . (int) $user['id'] . "'")));
 
     $contact_groups = array();
 
-    while ($row = mysqli_fetch_assoc($result)) {
-        if (validate_contact_group_access($user, $row['id']) == true) {
+    foreach ((array) db_items("SELECT id, name, email_subscription, " . pg_contact_form_kind_column() . " FROM contact_groups ORDER BY name") as $row) {
+        if (($open === null) || isset($open[(int) $row['id']])) {
             $contact_groups[] = $row;
         }
     }
@@ -1340,7 +1375,8 @@ function pg_contact_form_groups($user)
 
 /**
  * Whether a stored contact is in each group and opted in to it: opted in
- * when the group's opt-in row is missing or set.
+ * when the group's opt-in row is missing or set. Two reads, however many
+ * groups there are.
  *
  * @param int|string $contact_id
  * @param array $contact_groups Rows of pg_contact_form_groups()
@@ -1348,21 +1384,30 @@ function pg_contact_form_groups($user)
  */
 function pg_contact_form_group_states($contact_id, $contact_groups)
 {
+    if (!$contact_groups) {
+        return array();
+    }
+
+    $in = array_flip(array_map('intval', (array) db_values(
+        "SELECT contact_group_id FROM contacts_contact_groups_xref WHERE contact_id = '" . (int) $contact_id . "'")));
+    $opt_ins = array();
+
+    if (in_array(1, array_map('intval', array_column($contact_groups, 'email_subscription')), true)) {
+        foreach ((array) db_items("SELECT contact_group_id, opt_in FROM opt_in WHERE contact_id = '" . (int) $contact_id . "'") as $row) {
+            // The table has no unique key: of several rows of a group the
+            // first counts.
+            $opt_ins += array((int) $row['contact_group_id'] => ((int) $row['opt_in'] === 1));
+        }
+    }
+
     $states = array();
 
     foreach ($contact_groups as $contact_group) {
-        $result = db_q("SELECT contact_id FROM contacts_contact_groups_xref WHERE (contact_id = ?) AND (contact_group_id = ?)", array((string) $contact_id, (string) $contact_group['id'])) or output_error('Query failed.');
-        $in = (mysqli_num_rows($result) > 0);
-
-        $opt_in = true;
-
-        if ($contact_group['email_subscription'] == 1) {
-            $result = db_q("SELECT opt_in FROM opt_in WHERE (contact_id = ?) AND (contact_group_id = ?)", array((string) $contact_id, (string) $contact_group['id'])) or output_error('Query failed.');
-            $row = mysqli_fetch_assoc($result);
-            $opt_in = ((mysqli_num_rows($result) == 0) || ($row['opt_in'] == 1));
-        }
-
-        $states[$contact_group['id']] = array('in' => $in, 'opt_in' => $opt_in);
+        $id = (int) $contact_group['id'];
+        $states[$contact_group['id']] = array(
+            'in'     => isset($in[$id]),
+            'opt_in' => ((int) $contact_group['email_subscription'] !== 1) || ($opt_ins[$id] ?? true),
+        );
     }
 
     return $states;
@@ -1523,23 +1568,25 @@ function pg_contact_form_affiliate_code_loses($affiliate_code, $contact_id)
  * array() when it can: an e-mail address that is not one, a refusal of
  * pg_contact_form_refusal_at(), an affiliate code another contact uses or
  * one taken from commissions, or a user with the user role leaving it in no group they may edit
- * (pg_contact_form_keeps_a_group()).
+ * (pg_contact_form_keeps_a_group()). A stored value nobody touched is not
+ * checked: one that today's check would refuse may not stop another box.
  *
  * @param array $user           the viewer (validate_user())
  * @param array $contact_groups pg_contact_form_all_groups()'s answer
  * @param array $post           with the e-mail address trimmed (pg_contact_form_email())
  * @param int   $contact_id     the contact saved, 0 for a new one
+ * @param array $untouched      pg_contact_form_untouched()'s columns
  * @return array  array('field', 'message') or array()
  */
-function pg_contact_form_problem($user, $contact_groups, $post, $contact_id = 0)
+function pg_contact_form_problem($user, $contact_groups, $post, $contact_id = 0, $untouched = array())
 {
     $email_address = pg_contact_form_posted($post, 'email_address');
 
-    if (($email_address !== '') && (validate_email_address($email_address) == false)) {
+    if (($email_address !== '') && !in_array('email_address', $untouched, true) && (validate_email_address($email_address) == false)) {
         return array('field' => 'email_address', 'message' => lang('The email address is invalid') . '.');
     }
 
-    $refusal = pg_contact_form_refusal_at($post);
+    $refusal = pg_contact_form_refusal_at($post, $untouched);
 
     if ($refusal) {
         return $refusal;
@@ -1547,8 +1594,9 @@ function pg_contact_form_problem($user, $contact_groups, $post, $contact_id = 0)
 
     // Refused here, the form comes back with what was typed; the code's own
     // check at the save (pg_contact_form_affiliate_code()) drew an error page.
-    $refusal = pg_contact_form_affiliate_code_refusal($post, $contact_id, AFFILIATE_PROGRAM == true)
-        ?: pg_contact_form_affiliate_code_change_refusal($post, $contact_id, AFFILIATE_PROGRAM == true);
+    $check_code = (AFFILIATE_PROGRAM == true) && !pg_contact_form_affiliate_code_kept($post, $untouched);
+    $refusal = pg_contact_form_affiliate_code_refusal($post, $contact_id, $check_code)
+        ?: pg_contact_form_affiliate_code_change_refusal($post, $contact_id, $check_code);
 
     if ($refusal) {
         return $refusal;
@@ -1902,10 +1950,52 @@ function pg_contact_form_opened_kinds()
 }
 
 /**
- * The posted contact with every box nobody changed on the form filled with
- * what is stored now: a member who moved house, or renewed, while Edit
- * Contact was open got the old address and end date back. A form without
- * opened_values stays as posted. Pure.
+ * What a posted Edit Contact form says, column by column as it compares with
+ * the digests the form was drawn with. A date that is none stands as it is
+ * written, so one stored that way reads as untouched. Pure.
+ *
+ * @param array $post
+ * @param bool  $affiliate_on the form draws the affiliate fields
+ * @return array column => value
+ */
+function pg_contact_form_compared_values($post, $affiliate_on)
+{
+    $values = pg_contact_form_columns($post, 0);
+    $values['parasut_contact_id'] = trim(pg_contact_form_posted($post, 'parasut_contact_id'));
+    $expiration = pg_contact_form_expiration_posted($post);
+
+    if (pg_date_input_iso($expiration) === '') {
+        $values['expiration_date'] = $expiration;
+    }
+
+    if ($affiliate_on) {
+        $values += pg_contact_form_affiliate_columns($post, trim(pg_contact_form_posted($post, 'affiliate_code')));
+    }
+
+    return $values;
+}
+
+/**
+ * The columns whose box nobody changed on Edit Contact; none for a form
+ * without opened_values. Pure.
+ *
+ * @param array $post
+ * @param bool  $affiliate_on the form draws the affiliate fields
+ * @return array column names
+ */
+function pg_contact_form_untouched($post, $affiliate_on)
+{
+    // A picture is its file or its address, never one of each.
+    return pg_form_opened_untouched($post['opened_values'] ?? null, pg_contact_form_compared_values($post, $affiliate_on), pg_contact_form_opened_kinds(), array(array('file_id', 'image')));
+}
+
+/**
+ * The posted contact with every box nobody changed on the form holding what
+ * is stored now: a member who moved house, or renewed, while Edit Contact was
+ * open got the old address and end date back. A box whose record did not move
+ * stays as posted, and a stored empty form (0000-00-00, 0, NULL) goes in as
+ * the empty box it is drawn as. A form without opened_values stays as posted.
+ * Pure.
  *
  * @param array $post
  * @param array $stored       the contacts row now
@@ -1914,23 +2004,58 @@ function pg_contact_form_opened_kinds()
  */
 function pg_contact_form_keep_unchanged($post, $stored, $affiliate_on)
 {
-    $values = pg_contact_form_columns($post, 0);
-    $values['parasut_contact_id'] = trim(pg_contact_form_posted($post, 'parasut_contact_id'));
+    $values = pg_contact_form_compared_values($post, $affiliate_on);
+    $kinds = pg_contact_form_opened_kinds();
 
-    if ($affiliate_on) {
-        $values += pg_contact_form_affiliate_columns($post, trim(pg_contact_form_posted($post, 'affiliate_code')));
-    }
+    foreach (pg_contact_form_untouched($post, $affiliate_on) as $column) {
+        if (!array_key_exists($column, $stored)) {
+            continue;
+        }
 
-    // A picture is its file or its address, never one of each.
-    $untouched = pg_form_opened_untouched($post['opened_values'] ?? null, $values, pg_contact_form_opened_kinds(), array(array('file_id', 'image')));
+        $digest = pg_form_opened_digest($stored[$column], $kinds[$column]);
 
-    foreach ($untouched as $column) {
-        if (array_key_exists($column, $stored)) {
-            $post[($column === 'image') ? 'image_url' : $column] = (string) $stored[$column];
+        if ($digest !== pg_form_opened_digest($values[$column], $kinds[$column])) {
+            $post[($column === 'image') ? 'image_url' : $column] = ($digest === pg_form_opened_digest('', $kinds[$column])) ? '' : (string) $stored[$column];
         }
     }
 
     return $post;
+}
+
+/**
+ * Whether the affiliate code is the stored one, left alone, so its checks
+ * are not asked. A contact approved with this save has its code checked.
+ * Pure.
+ *
+ * @param array $post
+ * @param array $untouched pg_contact_form_untouched()'s columns
+ * @return bool
+ */
+function pg_contact_form_affiliate_code_kept($post, $untouched)
+{
+    return in_array('affiliate_code', $untouched, true)
+        && (in_array('affiliate_approved', $untouched, true) || (pg_contact_form_number_posted($post, 'affiliate_approved') === '0'));
+}
+
+/**
+ * The columns a save leaves unwritten because nobody changed their box, with
+ * what is stored: NULL stays NULL. A code generated for a contact approved
+ * without one is written. Pure.
+ *
+ * @param array $columns   column => value the save would write
+ * @param array $stored    the contacts row now
+ * @param array $untouched pg_contact_form_untouched()'s columns
+ * @return array column => stored value
+ */
+function pg_contact_form_kept_columns($columns, $stored, $untouched)
+{
+    $kept = array_intersect_key($stored, $columns, array_flip($untouched));
+
+    if (isset($kept['affiliate_code']) && (trim($kept['affiliate_code']) !== $columns['affiliate_code'])) {
+        unset($kept['affiliate_code']);
+    }
+
+    return $kept;
 }
 
 /**

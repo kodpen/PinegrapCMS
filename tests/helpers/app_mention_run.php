@@ -40,9 +40,9 @@ class db
 	public static $tables = array();
 }
 
-db::$pdo = new PDO('sqlite::memory:');
-db::$pdo->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
-db::$pdo->sqliteCreateFunction('UNIX_TIMESTAMP', 'time', 0);
+require_once(__DIR__ . '/sqlite.php');
+db::$pdo = pg_test_sqlite();
+pg_test_sqlite_function(db::$pdo, 'UNIX_TIMESTAMP', 'time', 0);
 
 foreach ($ask['tables'] as $table => $rows) {
 	$columns = array_keys($rows[0]);
@@ -183,6 +183,8 @@ foreach (array('access', 'frame', 'groups', 'refs', 'render', 'commands', 'app_h
 // A shop that is off and holds nothing.
 function pg_shop_part_open($part, $on = null) { return ECOMMERCE; }
 
+require_once PG_FUNCTIONS_DIR . '/includes/fn/name_search.php';
+require_once PG_FUNCTIONS_DIR . '/includes/fn/api_gate.php';
 require_once PG_FUNCTIONS_DIR . '/includes/api/outbound/webhooks.php';
 
 // Read once for a whole request, before the list is counted.
