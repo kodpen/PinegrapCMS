@@ -417,6 +417,10 @@ function pg_privacy_inventory()
             'purpose' => 'Notes in the Workspace', 'ground' => 'legitimate_interest', 'retention' => 'until_erased', 'person' => $user),
         'ws_wtables' => array('categories' => array('messages'), 'subjects' => array('staff'),
             'purpose' => 'Data tables of the team', 'ground' => 'legitimate_interest', 'retention' => 'until_erased', 'person' => $user),
+        // A channel's and the general memory are nobody's own.
+        'ws_channel_memory' => array('categories' => array('messages'), 'subjects' => array('staff'),
+            'purpose' => 'What people keep for the assistants that work for them', 'ground' => 'legitimate_interest', 'retention' => 'until_erased', 'person' => $user,
+            'where' => '`user_id` > 0'),
 
         // Requests about personal data (includes/fn/privacy_requests.php).
         'privacy_requests' => array('categories' => array('identity', 'contact', 'messages'), 'subjects' => array('customer', 'visitor'),

@@ -192,6 +192,21 @@ function test_privacy_retention_overview_queue_places()
 	pg_assert_same(lang(array('string' => 'Kept {var:1} to {var:2} days, set at each place', 'vars' => array(7, 90))), privacy_retention_overview_test_rows($facts)['queue']['line'], 'from the shortest to the longest');
 }
 
+// A memory record goes by its own expiry date: the days after it are those
+// the Workspace's sweep takes.
+function test_privacy_retention_overview_assistant_memory()
+{
+	pg_assert_false(isset(privacy_retention_overview_test_rows(privacy_retention_overview_test_facts())['memory']), 'no row without the memory');
+
+	$row = privacy_retention_overview_test_rows(privacy_retention_overview_test_facts() + array('memory_days' => PG_PRIVACY_MEMORY_DAYS))['memory'];
+	pg_assert_same('Assistant memory', $row['name']);
+	pg_assert_same('Kept until deleted; a record with an expiry date goes 30 days after it. A person\'s own goes with their account', $row['line']);
+	pg_assert_same(array('', '', ''), array($row['category'], $row['card'], $row['url']), 'no setting to change');
+
+	require_once(PG_FUNCTIONS_DIR . '/includes/workspace/channel_memory.php');
+	pg_assert_contains('time() - ' . PG_PRIVACY_MEMORY_DAYS . ' * 86400', pg_test_function_source('ws_memory_sweep'), 'the sweep\'s days');
+}
+
 // The Recycle Bin's days: 0 is read as 30, as the bins do.
 function test_privacy_retention_overview_bin_days()
 {

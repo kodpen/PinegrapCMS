@@ -113,6 +113,7 @@ $retention_overview = pg_privacy_retention_overview(array(
     'api_days'      => $api_log_retention_days,
     'booking_days'  => pg_booking_ready() ? pg_booking_retention_limits()['days'] : null,
     'whatsapp_years' => pg_schema_has('whatsapp_inbox') ? (int) round(PG_WHATSAPP_INBOX_KEEP / 31536000) : null,
+    'memory_days'   => pg_schema_has('ws_channel_memory', 'user_id') ? PG_PRIVACY_MEMORY_DAYS : null,
     'rules'         => pg_privacy_rules(),
     'present'       => pg_privacy_rules_present(),
     'journey_months' => pg_privacy_overview_journey_months(($visitor_tracking_checked !== '') && $cookie_consent),

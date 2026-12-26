@@ -3701,6 +3701,8 @@
     "Own Workspace notes": "Kendi Çalışma Alanı notları",
     "Own Workspace notes are listed by number, dates and file count only: with the title or the text, whoever runs the export would read a private note.": "Kendi Çalışma Alanı notları yalnız numarası, tarihleri ve dosya sayısıyla listelenir: başlık ya da metin yazılsaydı dışa aktarmayı yapan kişi özel bir notu okurdu.",
     "Own account": "Kendi hesabı",
+    "Own assistant memory": "Kendi asistan belleği",
+    "Own assistant memory is listed here by number and dates only, as nobody else may read it. The titles and texts are in the file the person downloads by the link of an answered request sent to their account's e-mail address.": "Kişinin kendi asistan belleği burada yalnızca numara ve tarihlerle listelenir, çünkü onu başka kimse okuyamaz. Başlıklar ve metinler, yanıtlanan talebin kişinin hesabındaki e-posta adresine gönderilen bağlantısından indirdiği dosyadadır.",
     "Own data tables": "Kendi veri tabloları",
     "Own department": "Asıl departmanı",
     "Own integration": "Kendi entegrasyonum",

@@ -1428,6 +1428,10 @@ function pg_privacy_erase(array $input, array $operator, $apply = false, $let_th
         $result['gifts'] = pg_privacy_gift_result($work->gifts, $result['gifts']);
     }
 
+    if (empty($result['ran'])) {
+        $result['names_left'] = pg_privacy_own_memory_unsaid($result['names_left']);
+    }
+
     if ($apply && ($result['status'] === 'ok')) {
         $result['status'] = $work->whole ? 'ok' : 'unfinished';
     }
