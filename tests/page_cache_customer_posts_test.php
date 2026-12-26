@@ -64,6 +64,7 @@ function page_cache_customer_posts_test_list()
 			'comment_like.php'      => 'the count of likes, after the lifetime',
 			'consent_answer.php'    => 'a consent',
 			'course_action.php'     => 'the own progress',
+			'form_values.php'       => 'reads: the own token',
 			'page_view.php'         => 'counts a visit',
 			'privacy_request.php'   => 'a request',
 			'proof.php'             => 'the own order\'s proof',
