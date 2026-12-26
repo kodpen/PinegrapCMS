@@ -32,6 +32,7 @@ description: Where ERP work lives, part 1: the core (entry, money, ledger, accou
 | Money no document has taken, told to the customer and set against the late fee | `held_money.php` |
 | Overdue notices | `notify.php`, `erp_overdue_job.php` |
 | Reconciliation letter | `reconciliation.php`, `erp_reconciliation.php`, `get_erp_reconciliation_pdf.php` |
+| Statement as a PDF | `statement_pdf.php`, `edit_erp_account.php`, `get_erp_statement_pdf.php` |
 | Cash flow | `cashflow.php`, `erp_cashflow.php` |
 | Invoice e-mail | `mail.php` |
 | Events (webhooks) | `events.php` |

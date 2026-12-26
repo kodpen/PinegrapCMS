@@ -492,6 +492,7 @@
     "Parasut credentials are not set. Enter them in Settings, E-commerce, Invoicing.": "Paraşüt kimlik bilgileri ayarlanmamış. Ayarlar, E-ticaret, Faturalama bölümünden girin.",
     "Parasut credentials are not set. Enter them on Paraşüt's page of Connections.": "Paraşüt kimlik bilgileri girilmemiş. Bunları Bağlantılar'daki Paraşüt sayfasında girin.",
     "Parasut credentials are not set. Enter them on the E-Invoice card of the Ecommerce settings (Enable Parasut Configuration).": "Paraşüt kimlik bilgileri ayarlanmamış. Bunları E-Ticaret ayarlarının E-Fatura kartında (Paraşüt Yapılandırmasını Etkinleştir) girin.",
+    "Parasut credentials: the values were left as they are, the site has no encryption key yet": "Paraşüt bilgileri: değerler olduğu gibi bırakıldı, sitenin henüz şifreleme anahtarı yok",
     "Parasut field: {var:1}": "Paraşüt alanı: {var:1}",
     "Parasut integration is not enabled. Please configure it in Settings.": "Paraşüt entegrasyonu etkin değil. Lütfen Ayarlar bölümünden yapılandırın.",
     "Parasut product/service ID used for all invoice line items. Create a generic product in Parasut and enter its ID here.": "Tüm fatura kalemleri için kullanılacak Paraşüt ürün/hizmet ID'si. Paraşüt'te genel bir ürün/hizmet kaydı oluşturun ve ID'sini buraya girin.",

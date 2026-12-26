@@ -776,6 +776,7 @@
     "Your access to what you bought ended on {var:1}.": "Su acceso a lo que compró terminó el {var:1}.",
     "Your account": "Su cuenta",
     "Your account already has an active membership.": "Su cuenta ya tiene una membresía activa.",
+    "Your account at {var:1}": "Su cuenta en {var:1}",
     "Your account can read the ERP but not change anything in it.": "Su cuenta puede leer el ERP pero no cambiar nada en él.",
     "Your account has a saved cart.": "Su cuenta tiene un carrito guardado.",
     "Your account has no e-mail address to send a code to.": "Su cuenta no tiene una dirección de correo a la que enviar un código.",

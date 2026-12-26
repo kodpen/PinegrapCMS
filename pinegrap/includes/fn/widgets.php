@@ -4755,6 +4755,8 @@ function _render_system_widget_form_item_view($custom_form_page_id, $tree_json, 
         // its own for a button's href; the password token, which older
         // designs print as text, carries a sentence with that link
         // (pg_cf_new_account_password_note()).
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/account_opening.php');
+        $form_row = pg_account_opening_record_shown($form_row);
         $new_account_email = pg_cf_new_account_email((int)$form_row['id']);
         $new_account_link  = ($new_account_email !== '') ? pg_cf_new_account_link((int)$form_row['id']) : '';
         $new_account_note  = ($new_account_email !== '')
@@ -4857,6 +4859,9 @@ function _render_system_widget_form_item_view($custom_form_page_id, $tree_json, 
     if ($found_and_allowed && pg_cf_new_account_link_mailed((int)$form_row['id'])
         && strpos($loop_template . $static_html, '^^__new_account_password^^') === false) {
         $rendered = '<div class="alert alert-info pg-form-told" role="status">' . $extra['__new_account_password'] . '</div>' . $rendered; /* @pg-site-output */
+    }
+    if ($found_and_allowed) {
+        $rendered = pg_account_opening_alert(pg_account_opening_form_told((int)$form_row['id'])) . $rendered;
     }
     if ($static === '') return _pg_sw_resolve_visibility($rendered, $flags);
     return _pg_sw_resolve_visibility(str_replace('<!--pg-loop-slot-->', $rendered, $static), $flags);
@@ -9513,7 +9518,15 @@ function _render_system_widget_registration($tree_json, $widget_id, $cfg = array
 
     // Features that are off leave nothing behind.
     _pg_member_sms_box($tree, $mode);
-    if (!(defined('PASSWORD_HINT') && PASSWORD_HINT)) {
+    // While the site does not say whether an address has an account, the
+    // password is chosen after the link of the e-mail (confirm_sign_up.php).
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/email_confirmation.php');
+    $after_link = pg_email_confirmation_on();
+    if ($after_link) {
+        _pg_member_drop_control($tree, 'password');
+        _pg_member_drop_control($tree, 'password_verify');
+    }
+    if ($after_link || !(defined('PASSWORD_HINT') && PASSWORD_HINT)) {
         _pg_member_drop_control($tree, 'password_hint');
     }
     $remember_ok = defined('REMEMBER_ME') && REMEMBER_ME
@@ -9532,7 +9545,7 @@ function _render_system_widget_registration($tree_json, $widget_id, $cfg = array
     $guest_form_id = 'pg-guest-form-' . $widget_id;
     $guest_button = _pg_member_guest_apply($tree, $guest_ok, $guest_form_id);
 
-    $rules_html  = (defined('STRONG_PASSWORD') && STRONG_PASSWORD && function_exists('get_strong_password_requirements'))
+    $rules_html  = (!$after_link && defined('STRONG_PASSWORD') && STRONG_PASSWORD && function_exists('get_strong_password_requirements'))
         ? '<div class="pg-password-rules small text-muted">' . get_strong_password_requirements() . '</div>' : '';
     $captcha     = (defined('CAPTCHA') && CAPTCHA && function_exists('get_captcha_fields')) ? (string)get_captcha_fields($lf) : '';
     $google_url  = function_exists('pg_google_signin_url') ? pg_google_signin_url($send_to, 'create') : '';
@@ -11525,7 +11538,7 @@ function _render_system_widget_custom_form($tree_json, $widget_id, $cfg = array(
         && isset($_GET[$form_page_id . '_confirmation'])
         && $_GET[$form_page_id . '_confirmation'] === 'true'
         && (pg_cf_confirmation_shows_message($cf_page_row['confirmation_type'] ?? '', $cf_page_row['confirmation_page_id'] ?? 0)
-            || pg_form_account_page_shut((int)($cf_page_row['confirmation_page_id'] ?? 0)))) {
+            || pg_form_account_page_shut((int)($cf_page_row['confirmation_page_id'] ?? 0), $form_page_id))) {
         $cf_done = pg_cf_confirmation_message_or_default($cf_page_row['confirmation_message'] ?? '');
         return '<div class="confirmation_message alert alert-success">' . $cf_done . pg_form_account_message_html() . '</div>';
     }

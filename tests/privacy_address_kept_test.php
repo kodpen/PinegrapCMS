@@ -132,9 +132,10 @@ function test_privacy_address_kept_query_and_lines()
 		array('created_at' => '7', 'after_json' => '{"left":"5","marks":["' . $a . '","' . $b . '"]}'),
 		array('created_at' => '6', 'after_json' => null),
 	);
-	pg_assert_same(array('emails' => array('a@x.com'), 'at' => 7, 'by' => 'erase', 'left' => 5), pg_privacy_address_kept_from(array('a@x.com' => $a), $lines), 'a line of the person without marks says nothing');
-	pg_assert_same(array('emails' => array('b@x.com', 'a@x.com'), 'at' => 8, 'by' => 'leave', 'left' => 3), pg_privacy_address_kept_from(array('a@x.com' => $a, 'b@x.com' => $b), $lines), 'the newest is named, every address kept');
-	pg_assert_same(null, pg_privacy_address_kept_from(array('a@x.com' => $a), array()));
+	pg_assert_same(array('emails' => array('a@x.com'), 'at' => 7, 'by' => 'erase', 'left' => 5), pg_privacy_address_kept_from(array($a => 'a@x.com'), $lines), 'a line of the person without marks says nothing');
+	pg_assert_same(array('emails' => array('b@x.com', 'a@x.com'), 'at' => 8, 'by' => 'leave', 'left' => 3), pg_privacy_address_kept_from(array($a => 'a@x.com', $b => 'b@x.com'), $lines), 'the newest is named, every address kept');
+	pg_assert_same(array('a@x.com'), pg_privacy_address_kept_from(array($a => 'a@x.com', $b => 'a@x.com'), $lines)['emails'], 'two marks of an address, named once');
+	pg_assert_same(null, pg_privacy_address_kept_from(array($a => 'a@x.com'), array()));
 }
 
 // The line reaches the trail with its marks: no key name masks them.
@@ -143,7 +144,7 @@ function test_privacy_address_kept_line_is_not_masked()
 	$mark = str_repeat('c', 64);
 	$scope = array('tokens' => array($mark), 'user_ids' => array(), 'contact_ids' => array(4));
 	$row = pg_audit_row('erase', 'person', 0, array(), pg_privacy_erase_audit_entry($scope, array(), 2, array($mark)));
-	$kept = pg_privacy_address_kept_from(array('a@x.com' => $mark), array($row));
+	$kept = pg_privacy_address_kept_from(array($mark => 'a@x.com'), array($row));
 
 	pg_assert_same(array(array('a@x.com'), 2), array($kept['emails'], $kept['left']));
 	pg_assert_false(isset(pg_privacy_erase_audit_entry($scope, array(), 2)['left']), 'no shared address, the line as before');

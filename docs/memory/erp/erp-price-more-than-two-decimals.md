@@ -1,13 +1,12 @@
 ---
 name: erp-price-more-than-two-decimals
-description: A price such as 0.085 a word in the ERP: refused by name at the line's unit price, the account price and the hourly rate, how erp_kurus() reads it, and how to price by the 100 or the 1,000
+description: A price such as 0.085 in the ERP: refused by name at the account price and the hourly rate, taken on a document's line, how erp_kurus() reads it, and how to price by the 100 or the 1,000
 ---
 
-## What happens to a unit price of 0.085?
-- It is refused: "Line 1: unit price: 0.085 has more than two decimals. Enter the price of 100 or 1,000 and divide the quantity by it." A price is a whole number of minor units (`erp_invoice_items.unit_price`, `products.price`, `erp_account_prices.price`), so the third decimal has nowhere to go.
-- The way today: 8,430 words at 0.085 are 84.3 at 8.50, with "100 words" in the line's description; the quantity keeps four places. The unit list has no hundred or thousand.
-- `erp_price_decimals_refusal()` (`includes/erp/money.php`) is asked by the lines of an invoice, quote and purchase order (`erp_invoice_form_read()`), by an account's own price (`erp_account_price_terms_read()`) and by the hourly rate of a channel's "Time spent" (`ws_task_time_invoice()`).
-- The editor leaves such a line without a total (`priceTooFine()`).
+## What happens to a price of 0.085?
+- A line of an invoice, quote or purchase document takes it: `erp-fine-unit-price-lines.md`.
+- An account's own price and the hourly rate refuse it: "Account price: 0.085 has more than two decimals." `erp_price_decimals_refusal()` (`includes/erp/money.php`) is asked by `erp_account_price_terms_read()` and by a channel's "Time spent" (`ws_task_time_rates.php`).
+- A line refuses a fifth decimal the same way and adds "Enter the price of 100 or 1,000 and divide the quantity by it.": 8,430 pieces at 0.00851 are 84.3 at 0.851, with "100 pieces" in the description.
 
 ## What did it do before?
 - `erp_kurus()` took any lone mark with three digits behind it for thousands: 0.085 was saved as 85.00, and 8,430 words became a quote of 716,550.00 net. An hourly rate of 42.505 billed 42,505.00 an hour.
@@ -15,14 +14,11 @@ description: A price such as 0.085 a word in the ERP: refused by name at the lin
 ## How does erp_kurus() read three or more digits behind the last mark?
 - One to three digits that do not start with a zero, one mark, three digits (1.085, 12.345): thousands, in every currency but the seven counted in thousandths. Such a price is not refused, also where the site writes a decimal point.
 - Repeated marks (1,234,567) group. Anything else (0.085, 12.3456, 1234.567, 1.234,567) has decimals: `erp_amount_long_fraction()`, then `pg_amount_typed_figure()`. Only the first two are kept, so a new door for a price asks the refusal first.
-- Twins: `longFraction()` in `erp_invoice_editor.js`, the readers in `add_erp_expense.php` and `add_erp_transfer.php`.
+- Twins: the readers in `add_erp_expense.php` and `add_erp_transfer.php`.
 
 ## What is not covered?
-- 1.085 on a line where the site writes a point: still 1,085.00, while the shop's boxes refuse it (`commerce/typed-price-one-reading.md`). The API takes whole minor units.
-
-## Will the ERP take 0.085 as a price?
-- The columns and functions for it are there, no box takes it yet: `erp-fine-unit-price-model.md`.
+- 1.085 as an account's price where the site writes a point: still 1,085.00, while the shop's boxes refuse it (`commerce/typed-price-one-reading.md`). The API takes whole minor units.
 
 Tests: `tests/erp_unit_price_decimals_test.php`.
 
-Related: docs/memory/erp/erp-number-input-and-display.md, docs/memory/commerce/three-decimal-currencies.md
+Related: docs/memory/erp/erp-fine-unit-price-lines.md, docs/memory/erp/erp-fine-unit-price-model.md, docs/memory/erp/erp-number-input-and-display.md, docs/memory/commerce/three-decimal-currencies.md

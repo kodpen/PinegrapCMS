@@ -390,8 +390,8 @@ function get_membership_entrance($properties = array()) {
             'register_system' => $register_system,
             'google_signin' => $signin_buttons));
 
-        require_once(PG_FUNCTIONS_DIR . '/includes/fn/membership_activation.php');
-        $output = pg_membership_activation_form_html($form->prepare($output));
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/link_request.php');
+        $output = pg_link_request_form_html($form->prepare($output), 'member_id');
         
     }
 
