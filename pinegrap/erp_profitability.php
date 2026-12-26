@@ -458,7 +458,7 @@ pg_page_shell([
 
             ' . $output_settings . '
 
-            <p class="pg-text-meta fg-secondary my-5">' . lang('Orders by the date they were placed, finished orders only. An order\'s revenue and costs are split over its lines by each line\'s share of the order; a line with its own product cost keeps it. Refunds lower revenue.') . ' ' . lang('Units are the ones sold; returned units are not taken off.') . '</p>
+            <p class="pg-text-meta fg-secondary my-5">' . lang('Orders by the date they were placed, finished orders only. An order\'s revenue and costs are split over its lines by each line\'s share of the order; a line with its own product cost keeps it. Refunds lower revenue.') . ' ' . lang('Units are the ones sold, less those a return invoice took back and those refunded before they were sent.') . '</p>
         </div>
     </div>
 </main>

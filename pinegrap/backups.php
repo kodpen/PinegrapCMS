@@ -54,9 +54,9 @@ $output_restore_notice = '';
 $unfinished_restore = pg_restore_unfinished();
 if ($unfinished_restore !== null) {
 	$unfinished_restore_time = get_absolute_time(array('timestamp' => (int) $unfinished_restore['updated'], 'format' => 'plain_text'));
-	// Once the backup's tables are in place, the files are what is left.
+	// Its tables and files are in place: until they are, the site is closed and so is this screen.
 	$unfinished_restore_text = ($unfinished_restore['phase'] === 'swapped')
-		? lang(array('string' => 'A restore of the backup {var:1} is unfinished (last step {var:2}). The database is already the one of the backup, but its files and design templates may be missing.', 'vars' => array($unfinished_restore['folder'], $unfinished_restore_time)))
+		? lang(array('string' => 'A restore of the backup {var:1} is unfinished (last step {var:2}). The database is already the one of the backup, but the last steps are missing.', 'vars' => array($unfinished_restore['folder'], $unfinished_restore_time)))
 		: lang(array('string' => 'A restore of the backup {var:1} is unfinished ({var:2}, last step {var:3}). The site runs on its own tables until it is finished.', 'vars' => array($unfinished_restore['folder'], pg_restore_progress_text($unfinished_restore), $unfinished_restore_time)));
 	$output_restore_notice = '
 	<div class="alert theme-warning d-flex gap-3 align-items-start">

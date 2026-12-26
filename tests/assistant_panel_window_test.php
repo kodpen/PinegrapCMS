@@ -46,7 +46,7 @@ function test_assistant_panel_window_keys_and_focus()
 {
 	$js = assistant_panel_window_test_js('pg_assistant_panel.js');
 
-	pg_assert_contains('!isOpen() || host() || !covering', $js, 'Escape inside a window closes the window, not the column');
+	pg_assert_contains('!isOpen() || (host() && (host().tagName === "DIALOG")) || !over()', $js, 'Escape inside a window closes the window, not the column');
 	pg_assert_contains('back = (lastOutside && host().contains(lastOutside)) ? lastOutside : host();', $js, 'shutting the column gives the focus back inside the window');
 	pg_assert_contains('if (!host() && isOpen() && phone && phone.matches && talk && !column.contains(document.activeElement)) {', $js, 'a phone column takes the focus its window\'s inert opener could not');
 }

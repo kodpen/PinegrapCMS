@@ -287,7 +287,7 @@ function test_workspace_flow_box_lists_notes()
 function test_workspace_flow_box_lists_one_wording()
 {
 	foreach (array('ws_step_row_check' => 'tables_edit', 'ws_step_row_get_check' => 'tables', 'ws_step_rows_get_check' => 'tables', 'ws_flow_row_check' => 'tables', 'ws_step_contact_group_check' => 'groups',
-		'ws_flow_mail_group_refusal_for' => 'mail_groups', 'ws_step_list_records_check' => 'list_pages', 'ws_step_record_get_check' => 'reads', 'ws_step_agent_check' => 'agents', 'ws_step_mcp_check' => 'mcp', 'ws_scheduled_action_input' => 'targets', 'ws_flow_chain_check' => 'flows') as $function => $list) {
+		'ws_flow_mail_group_refusal_for' => 'mail_groups', 'ws_step_list_records_check' => 'list_pages', 'ws_step_record_get_check' => 'reads', 'ws_step_records_find_check' => 'reads', 'ws_step_agent_check' => 'agents', 'ws_step_mcp_check' => 'mcp', 'ws_scheduled_action_input' => 'targets', 'ws_flow_chain_check' => 'flows') as $function => $list) {
 		pg_assert_contains("ws_flow_list_refusal(\$viewer, '" . $list . "',", pg_test_function_source($function), $function);
 	}
 

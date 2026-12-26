@@ -1016,6 +1016,27 @@ div.pg-guest-poll-option {
   margin-top: .3rem;
 }
 
+/* The tick and the count stand at the label, not halfway down the words. */
+.pg-guest-poll-option:has(.pg-guest-poll-word) {
+  align-items: flex-start;
+}
+
+.pg-guest-poll-word {
+  display: block;
+  margin-top: .2rem;
+  padding-inline-start: .5rem;
+  border-inline-start: 2px solid var(--pg-border-color);
+  font-size: .8rem;
+  color: var(--pg-fg-2);
+  white-space: pre-line;
+}
+
+.pg-guest-poll-shown {
+  margin-top: .25rem;
+  font-size: .75rem;
+  color: var(--pg-fg-2);
+}
+
 .pg-guest-poll-other[hidden] {
   display: none;
 }

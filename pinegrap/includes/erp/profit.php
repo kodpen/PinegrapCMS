@@ -1454,9 +1454,11 @@ function erp_profit_order_batches(array $ids, $read, $size = 500)
  * the base currency: an order kept in another one is converted at its rate,
  * pg_order_base_amount(); charged_net is in the order's own). Only the lines the checkout
  * charged count (erp_order_charged_items()): a recurring line that starts
- * later took no money, and a refund comes off the lines by their amounts,
- * so the sum without the gift cards meets erp_profit_uninvoiced_orders(). The
- * quantity is what was not given back before it was sent, by the order
+ * later took no money, and a refund comes off the lines by their amounts
+ * (charged_refund), except that one which names its lines is told apart between
+ * a gift card and the goods (erp_order_profit_given_back()), so the sum without
+ * the gift cards meets erp_profit_uninvoiced_orders(). The quantity
+ * is what was not given back before it was sent, by the order
  * profit's reader (erp_order_profit_with_unsent()). The lines are given one by
  * one, so a year of a busy shop is never held in memory.
  *
@@ -1524,6 +1526,22 @@ function erp_profit_order_lines($from, $to, $ids = null)
         }
 
         $refunds = erp_allocate(erp_profit_order_refunded(array_sum($nets), $order), $nets);
+        $refunded = array_sum($refunds);
+
+        if (!empty($cards) && ($refunded > 0)) {
+            $card_nets = array();
+
+            foreach ($built['lines'] as $index => $line) {
+                if (isset($cards[(int) ($line['order_item_id'] ?? 0)])) {
+                    $card_nets[$index] = $nets[$index];
+                }
+            }
+
+            $charge_tax = (int) $order['total'] + (int) ($order['gift_card_discount'] ?? 0) - (int) $order['tax'] - array_sum($nets);
+            $goods = erp_order_profit_given_back($order, erp_order_profit_card_refunds_read($order, $order_items), $charge_tax, array_sum($card_nets))['amount'];
+            $of_cards = max(0, min(array_sum($card_nets), $refunded - $goods));
+            $refunds = erp_allocate($of_cards, $card_nets) + erp_allocate($refunded - $of_cards, array_diff_key($nets, $card_nets));
+        }
 
         foreach ($built['lines'] as $index => $line) {
             $net = $nets[$index] - (int) ($refunds[$index] ?? 0);
@@ -1539,6 +1557,7 @@ function erp_profit_order_lines($from, $to, $ids = null)
                 'quantity' => max(0.0, (float) ($line['quantity'] ?? 0) - $unsent),
                 'net' => pg_order_base_amount($net, $order),
                 'charged_net' => $net,
+                'charged_refund' => (int) ($refunds[$index] ?? 0),
                 'gift_card' => isset($cards[(int) ($line['order_item_id'] ?? 0)]),
             );
         }

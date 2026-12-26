@@ -536,10 +536,17 @@ function erp_bank_date($text, $order = 'dmy')
  * text behind it (1.234,56 TL-); a decimal separator with nothing in front
  * of it (.50) is still the decimals.
  *
+ * One separator with three digits behind it reads both ways: 1,234 is 1234
+ * or 1.23. Alone it is read as thousands; $decimal, the mark the whole
+ * column is written with (erp_bank_decimal_mark(), includes/erp/bank_guess.php),
+ * settles it. An amount that reads one way only is read that way whatever
+ * the mark.
+ *
  * @param string $text
+ * @param string $decimal  comma | point, '' when it is not known
  * @return int|null  kurus, signed; null when it is not a number
  */
-function erp_bank_amount($text)
+function erp_bank_amount($text, $decimal = '')
 {
     $text = trim((string) $text);
 
@@ -556,11 +563,7 @@ function erp_bank_amount($text)
     $negative = (preg_match('/[-−]/u', $before) === 1)
         || (preg_match('/^\s*[-−]|[-−]\s*$/u', $after) === 1)
         || ((strpos($before, '(') !== false) && (strpos($after, ')') !== false));
-    // Only the number itself, from a separator right before its first digit
-    // (.50) to its last digit: the dots of a currency written T.L. or TL.
-    // after it were taken as the decimal separator, and 1.234,56 T.L. read
-    // as 123.456,00.
-    $digits = (preg_match('/[.,]?\d(?:.*\d)?/su', $text, $number) === 1) ? preg_replace('/[^0-9.,]/', '', $number[0]) : '';
+    $digits = erp_bank_amount_digits($text);
 
     if ($digits === '') {
         return null;
@@ -574,6 +577,13 @@ function erp_bank_amount($text)
     if (($at >= 0) && ((strlen($digits) - $at - 1) <= 2) && (strlen($digits) - $at - 1 > 0)) {
         $whole = preg_replace('/[.,]/', '', substr($digits, 0, $at));
         $fraction = str_pad(substr($digits, $at + 1), 2, '0');
+    } elseif (($at >= 0) && ((strlen($digits) - $at - 1) > 2)
+        && ((($decimal === 'comma') && ($at === $comma)) || (($decimal === 'point') && ($at === $point)))
+        && (substr_count($digits, $digits[$at]) === 1)) {
+        // Three decimals or more, rounded to two digit by digit: the sum
+        // is never held as a float.
+        $whole = preg_replace('/[.,]/', '', substr($digits, 0, $at));
+        $fraction = (int) substr($digits, $at + 1, 2) + (((int) $digits[$at + 3] >= 5) ? 1 : 0);
     } else {
         $whole = preg_replace('/[.,]/', '', $digits);
         $fraction = '00';
@@ -582,6 +592,20 @@ function erp_bank_amount($text)
     $kurus = ((int) $whole) * 100 + (int) $fraction;
 
     return $negative ? -$kurus : $kurus;
+}
+
+/**
+ * The number of an amount's text, digits and separators only: from a
+ * separator right before its first digit (.50) to its last digit. The dots
+ * of a currency written T.L. or TL. after it are no separators; taken as
+ * one, 1.234,56 T.L. read as 123.456,00.
+ *
+ * @param string $text
+ * @return string  '' when the text has no digit
+ */
+function erp_bank_amount_digits($text)
+{
+    return (preg_match('/[.,]?\d(?:.*\d)?/su', (string) $text, $number) === 1) ? (string) preg_replace('/[^0-9.,]/', '', $number[0]) : '';
 }
 
 /**
@@ -894,12 +918,53 @@ function erp_bank_statement($id)
         return null;
     }
 
-    $row = db_item("SELECT s.*, c.name AS till_name, c.currency AS till_currency
+    $row = db_item("SELECT s.*, c.name AS till_name, c.currency AS till_currency, c.kind AS till_kind
         FROM erp_bank_statements s
         LEFT JOIN erp_cash_accounts c ON c.id = s.cash_account_id
         WHERE s.id = '" . (int) $id . "' LIMIT 1");
 
     return is_array($row) ? $row : null;
+}
+
+/**
+ * One row of a statement as the chosen columns read it: what the build
+ * stores and what the column screen's preview shows. Pure.
+ *
+ * @param array $cells
+ * @param array $mapping  erp_bank_statement_build()'s
+ * @return array|null  ['date' => Y-m-d, 'amount' => kurus, signed, 'description' => string];
+ *                     null for a row without a date or an amount
+ */
+function erp_bank_line_read($cells, $mapping)
+{
+    $cells = (array) $cells;
+    $cell = function ($name) use ($cells, $mapping) {
+        $at = isset($mapping[$name]) ? (int) $mapping[$name] : -1;
+
+        return ($at >= 0) ? (string) ($cells[$at] ?? '') : '';
+    };
+
+    $date = erp_bank_date($cell('date'), ((string) ($mapping['date_order'] ?? 'dmy') === 'mdy') ? 'mdy' : 'dmy');
+
+    if ($date === '') {
+        return null;
+    }
+
+    $decimal = (string) ($mapping['decimal'] ?? '');
+
+    if ((int) ($mapping['amount'] ?? -1) >= 0) {
+        $amount = erp_bank_amount($cell('amount'), $decimal);
+    } else {
+        $debit = erp_bank_amount($cell('debit'), $decimal);
+        $credit = erp_bank_amount($cell('credit'), $decimal);
+        $amount = (($debit === null) && ($credit === null)) ? null : (int) abs((int) $credit) - (int) abs((int) $debit);
+    }
+
+    if (($amount === null) || ($amount === 0)) {
+        return null;
+    }
+
+    return array('date' => $date, 'amount' => $amount, 'description' => mb_substr(trim($cell('description')), 0, 255));
 }
 
 /**
@@ -909,6 +974,7 @@ function erp_bank_statement($id)
  * @param int   $statement_id
  * @param array $mapping  header (bool), date_order (dmy | mdy), date, description,
  *                        amount | debit + credit (column numbers, -1 for none),
+ *                        decimal (comma | point, '' when no amount needs it),
  *                        separator (a name from erp_bank_csv_separators(), for a CSV)
  * @return array ['success' => bool, 'added' => int, 'skipped' => int, 'matched' => int, 'error' => string]
  */
@@ -967,29 +1033,16 @@ function erp_bank_statement_build($statement_id, $mapping)
     $seen = array();
 
     foreach ($rows as $cells) {
-        $cells = (array) $cells;
-        $date = erp_bank_date($cells[$column('date')] ?? '', ((string) ($mapping['date_order'] ?? 'dmy') === 'mdy') ? 'mdy' : 'dmy');
+        $line = erp_bank_line_read($cells, $mapping);
 
-        if ($date === '') {
+        if ($line === null) {
             $skipped++;
             continue;
         }
 
-        if ($column('amount') >= 0) {
-            $amount = erp_bank_amount($cells[$column('amount')] ?? '');
-        } else {
-            $debit = erp_bank_amount($cells[$column('debit')] ?? '');
-            $credit = erp_bank_amount($cells[$column('credit')] ?? '');
-            $amount = (int) abs((int) $credit) - (int) abs((int) $debit);
-            $amount = (($debit === null) && ($credit === null)) ? null : $amount;
-        }
-
-        if (($amount === null) || ($amount === 0)) {
-            $skipped++;
-            continue;
-        }
-
-        $description = ($column('description') >= 0) ? mb_substr(trim((string) ($cells[$column('description')] ?? '')), 0, 255) : '';
+        $date = $line['date'];
+        $amount = $line['amount'];
+        $description = $line['description'];
         $hash = erp_bank_line_hash($till_id, $date, $amount, $description, erp_bank_line_occurrence($seen, $till_id, $date, $amount, $description));
         $line_no++;
 

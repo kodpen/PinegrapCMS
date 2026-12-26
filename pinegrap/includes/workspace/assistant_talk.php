@@ -3,7 +3,7 @@
  * Pinegrap - Enterprise Website Platform
  *
  * Workspace: a person's talk with an assistant. Each person has one talk
- * with each assistant (Pinegrap AI, Claude), kept as a ws_channels row of
+ * with each assistant (Pinegrap AI, Claude, a model assistant), kept as a ws_channels row of
  * kind "assistant" whose one member is the person and whose assistant
  * column names the assistant; its lines are ws_messages rows. It has no
  * name, topic, owner, department or contact, and it is never archived,
@@ -28,9 +28,11 @@ if (!defined('PG_FUNCTIONS_DIR')) {
 }
 
 /**
- * The name an assistant is shown by. Pure but for lang().
+ * The name an assistant is shown by: a model assistant's own, also once it
+ * can be asked no more, so its old talk and answers keep saying whose they
+ * are.
  *
- * @param string $assistant ai | claude
+ * @param string $assistant ai | claude | model:<id>
  * @return string '' for a tag that is not an assistant's
  */
 function ws_talk_assistant_name($assistant)
@@ -42,7 +44,81 @@ function ws_talk_assistant_name($assistant)
             return lang('Claude');
     }
 
-    return '';
+    $id = ws_talk_model_id($assistant);
+
+    if ($id === 0) {
+        return '';
+    }
+
+    static $kept = array();
+
+    $row = ws_talk_model_rows()[(string) $assistant] ?? ($kept[$id] ?? null);
+
+    if ($row === null) {
+        $found = pg_schema_has('ws_agents', 'door_secret_sealed')
+            ? db_item("SELECT name, handle FROM ws_agents WHERE id = '" . $id . "' AND kind = 'model'") : null;
+        $row = $kept[$id] = is_array($found) ? $found : array('name' => '', 'handle' => '');
+    }
+
+    if ((string) $row['name'] !== '') {
+        return (string) $row['name'];
+    }
+
+    return ((string) $row['handle'] !== '') ? '@' . $row['handle'] : lang('Removed assistant');
+}
+
+/**
+ * The application an assistant reads and writes through, also outside the
+ * step that answers its request (a piece a screen finished later).
+ *
+ * @param string $assistant ws_ai_requests.agent
+ * @return array|null ws_claude_app()
+ */
+function ws_talk_assistant_app($assistant)
+{
+    $id = ws_talk_model_id($assistant);
+
+    if ($id > 0) {
+        $agent = ws_model_agent_row($id);
+
+        return ($agent && ((int) $agent['app_id'] > 0)) ? ws_claude_app((int) $agent['app_id']) : null;
+    }
+
+    if ((string) $assistant === 'claude') {
+        return ws_claude_app();
+    }
+
+    return function_exists('ws_ai_app') ? ws_ai_app() : null;
+}
+
+/**
+ * The model assistants a person can ask in a note, for the screen: named as
+ * a tag of their application. Empty for a person who may use no assistant.
+ *
+ * @param array $viewer ws_viewer()
+ * @return array[] key, token, name, handle, avatar
+ */
+function ws_talk_models_boot($viewer)
+{
+    $rows = ws_talk_model_rows();
+
+    if (!$rows || empty($viewer['member']) || !ws_user_may_use_assistants((int) $viewer['id'])) {
+        return array();
+    }
+
+    $out = array();
+
+    foreach ($rows as $key => $row) {
+        $out[] = array(
+            'key'    => $key,
+            'token'  => '<@app:' . (int) $row['app_id'] . '>',
+            'name'   => (string) $row['name'],
+            'handle' => '@' . $row['handle'],
+            'avatar' => ws_agent_avatar_url($row),
+        );
+    }
+
+    return $out;
 }
 
 /**
@@ -54,9 +130,11 @@ function ws_talk_assistant_name($assistant)
  * @param bool   $team      the person is of the team
  * @param bool   $may_use   ws_user_may_use_assistants()
  * @param bool   $on        ws_talk_assistant_on()
+ * @param string $closed    ws_talk_closed_reason(): what a model assistant
+ *                          that is not on says instead
  * @return string
  */
-function ws_talk_open_refusal($ready, $assistant, $team, $may_use, $on)
+function ws_talk_open_refusal($ready, $assistant, $team, $may_use, $on, $closed = '')
 {
     if (!$ready || !ws_talk_assistant_known($assistant)) {
         return lang('This assistant is not available.');
@@ -67,7 +145,7 @@ function ws_talk_open_refusal($ready, $assistant, $team, $may_use, $on)
     }
 
     if (!$on) {
-        return lang('This assistant is not switched on.');
+        return ((string) $closed !== '') ? (string) $closed : lang('This assistant is not switched on.');
     }
 
     return '';
@@ -78,7 +156,7 @@ function ws_talk_open_refusal($ready, $assistant, $team, $may_use, $on)
  * moment after two were made at once.
  *
  * @param int    $user_id
- * @param string $assistant ai | claude
+ * @param string $assistant ai | claude | model:<id>
  * @return int[]
  */
 function ws_talk_ids($user_id, $assistant)
@@ -101,7 +179,7 @@ function ws_talk_ids($user_id, $assistant)
  * keeping the lower id and deleting the other, still empty.
  *
  * @param array  $viewer    ws_viewer()
- * @param string $assistant ai | claude (the tags of ws_ai_requests.agent)
+ * @param string $assistant ai | claude | model:<id> (the tags of ws_ai_requests.agent)
  * @return array ok, error, channel_id
  */
 function ws_talk_open($viewer, $assistant)
@@ -110,9 +188,10 @@ function ws_talk_open($viewer, $assistant)
     $me = (int) ($viewer['id'] ?? 0);
     $ready = ws_talk_ready() && ($me > 0);
     $known = $ready && ws_talk_assistant_known($assistant);
+    $on = $known && ws_talk_assistant_on($assistant);
 
     $refused = ws_talk_open_refusal($ready, $assistant, !empty($viewer['member']),
-        $ready && ws_user_may_use_assistants($me), $known && ws_talk_assistant_on($assistant));
+        $ready && ws_user_may_use_assistants($me), $on, ($known && !$on) ? ws_talk_closed_reason($assistant) : '');
 
     if ($refused !== '') {
         return array('ok' => false, 'error' => $refused, 'channel_id' => 0);

@@ -8,8 +8,8 @@
  * data-pg-ref; dragged, it sets a drag type of its own
  * (application/x-pg-ref) beside whatever the row's own drag sets, so a drop
  * anywhere else does nothing new. While such a drag is over the page, each
- * writing box that takes it (a channel's or a discussion's box, the
- * Workspace talk's field, the field of the panel's Assistant column) shows
+ * writing box that takes it (a channel's or a discussion's box, the field
+ * of the panel's Assistant column) shows
  * the drop state with "Drop to talk about it"; dropped there, the record's
  * tag goes in at the caret: the chip the # list puts there in a formatted
  * box, the tag's text in a talk's plain field. The line then carries the
@@ -24,9 +24,8 @@
  *   PGWsRefDrag.intoTalk(field, ref)
  *     Puts a tag ({token, label, icon}) into a talk's field: "Ask the
  *     assistant" of a row's menu (workspace.js, or [data-pg-ref-ask] in a
- *     panel list's row menu), in the Workspace talk or, on another panel
- *     screen, the Assistant column (pgAssistantPanel.ask(),
- *     pg_assistant_panel.js).
+ *     panel list's row menu), in the Assistant column
+ *     (pgAssistantPanel.ask(), pg_assistant_panel.js).
  *   PGWsRefDrag.pure
  *     The pure parts, tested in tests/workspace_ref_drag_test.php.
  *
@@ -206,7 +205,7 @@
 
         // Only where a box could take it: elsewhere a draggable row would
         // only stop its words being selected.
-        if (row && canDrag() && document.querySelector('#assistant_panel, .ws-composer, #ws_assistant_field')) {
+        if (row && canDrag() && document.querySelector('#assistant_panel, .ws-composer')) {
             row.draggable = true;
             row.classList.add('ws-ref-drag');
         }
@@ -280,9 +279,9 @@
 
     // ── Writing boxes ──────────────────────────────────────────────────
 
-    // The plain fields of a talk: the Workspace talk's, the panel's
-    // Assistant column's (pg_assistant_panel.js, shut while hidden).
-    var TALK_FIELDS = '#ws_assistant_field, #assistant_panel #pg_assistant_field';
+    // The plain field of a talk: the panel's Assistant column's
+    // (pg_assistant_panel.js, shut while hidden).
+    var TALK_FIELDS = '#assistant_panel #pg_assistant_field';
 
     // The boxes that take a dragged record: a channel's or a discussion's
     // (a formatted box), a talk's field.
