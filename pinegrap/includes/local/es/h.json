@@ -1391,6 +1391,7 @@
     "How many of you travel, how much luggage you carry and where you drive decide it; here is how to choose.": "Lo deciden cuántas personas viajan, cuánto equipaje llevan y por dónde conducen; así se elige.",
     "How many people are told of a new comment": "A cuántas personas se avisa de un comentario nuevo",
     "How many people come": "Cuántas personas vienen",
+    "How many pieces?": "¿Cuántos?",
     "How many rooms to hold for your guests, if any stay the night.": "Cuántas habitaciones reservar para sus invitados, si alguno se queda a pasar la noche.",
     "How many sign-in, form or checkout requests one address may have running at the same time. Catches a request that waits on e-mail or a payment gateway while holding a database connection, which the per-minute limits above cannot see. 0 turns it off.": "Cuántas peticiones de inicio de sesión, formulario o finalización de compra puede tener en curso a la vez una dirección. Detecta una petición que espera al correo o a una pasarela de pago mientras ocupa una conexión de base de datos, algo que los límites por minuto de arriba no pueden ver. 0 lo desactiva.",
     "How many to return: {var:1}": "Cuántos devolver: {var:1}",

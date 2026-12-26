@@ -6,7 +6,7 @@ module: request_scheme, data_site
 
 ## Which sentence does a refused token give?
 - `pg_session_refusal_message($_COOKIE)` (`includes/fn/request_scheme.php`): with no cookie at all, that cookies are needed and, inside another site, that the page be opened in its own window; else that the session has expired and the page needs a reload. A reload never helps the first visitor, and that was all the small endpoints said.
-- Used by the site chat (`pg_chat_handle_site_action()`), `wishlist.php`, `comment_like.php`, `comment_own.php`, `stock_notify.php`, `address_suggest.php`, `sms_code.php`, `track_shipment.php`, `passkey.php` (second argument: "sign in again"), `application_juror.php` and `pg_data_rows_token_refused()`. A new endpoint that checks a token uses it too.
+- Used by the site chat (`pg_chat_handle_site_action()`), `wishlist.php`, `comment_like.php`, `comment_own.php`, `stock_notify.php`, `address_suggest.php`, `sms_code.php`, `track_shipment.php`, `withdraw.php`, `passkey.php` (second argument: "sign in again"), `application_juror.php` and `pg_data_rows_token_refused()`. A new endpoint that checks a token uses it too.
 - Why is any cookie proof? The site sets several (`pg_ret`, the session), so one that arrives means the browser keeps cookies and only the session was lost.
 
 ## How does a script know that cookies are refused?

@@ -42,6 +42,7 @@ function guest_page_language_test_pages()
 		'privacy_download.php'        => 'first',
 		'proof.php'                   => 'first',
 		'subscription_card.php'       => 'first',
+		'withdraw.php'                => 'first',
 		'workspace_approval.php'      => 'first',
 		'workspace_guest.php'         => 'first',
 		'workspace_share.php'         => 'first',
