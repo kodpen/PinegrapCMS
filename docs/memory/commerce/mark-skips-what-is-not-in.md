@@ -5,7 +5,7 @@ module: shipping_import, order_ship_mark
 ---
 
 ## What was wrong?
-- An address of which nothing could have left, all its lines pre-orders not out yet, was marked once: 0 shipped was written, today became its ship date, and the customer got the "Order Shipped" e-mail. A flow on `order.shipped` heard it, and the invoice on shipment was tried.
+- An address of which nothing could have left, all its lines pre-orders not out yet, was marked once: 0 shipped was written, today became its ship date, and the customer got the "Order Shipped" e-mail. A flow on `order.shipped` could hear it, and the invoice on shipment was asked for; no text message.
 
 ## What happens now?
 - `pg_shipping_mark_waits()` holds for a line of which nothing more is in the shop, counted or not, so nothing is left to mark (`pg_shipping_bulk_mark_left()`). Nothing is written and nobody is told.
@@ -19,7 +19,8 @@ module: shipping_import, order_ship_mark
 ## What does a carrier's number do there?
 - It is recorded, with 0 shipped, wherever it is told. The customer hears of a shipment (tried on a sandbox, 2026-12-26):
 - Import Tracking Numbers with the e-mail switch on, the API with `notify`, the Workspace: e-mail, text message, `order.shipped`. With the switch off, or without `notify`: only `order.shipped`.
-- ShipWorks: only `order.shipped`; it never mails.
+- Of these the invoice on shipment is issued too, where the shop has it on, mailed or not.
+- ShipWorks: only `order.shipped`; it never mails and invoices nothing.
 - The file's result, the API's `waiting_lines` and the Workspace card name the waiting units.
 
 Tests: `tests/shipped_doors_held_test.php`, `tests/units_left_test.php`, `tests/workspace_change_order_ship_test.php`.
