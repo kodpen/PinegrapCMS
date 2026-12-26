@@ -1071,6 +1071,7 @@ description: Generated from the module field of the memory files: each includes/
 - `tax_parts`: [[tax-named-parts]], [[tax-named-parts-doors]], [[tax-named-parts-zone]]
 - `tax_parts_lines`: [[tax-named-parts-shown]]
 - `tax_parts_order`: [[tax-named-parts-doors]]
+- `tax_report`: [[tax-report-orders]]
 - `tax_shop_rate`: [[shop-own-tax-rate]]
 - `tax_zone_list_edit`: [[list-table-quick-edit-tax-zones]]
 - `text_direction`: [[browser-prints-right-to-left]], [[right-to-left-pages]], [[right-to-left-shop-hunt]], [[right-to-left-texts-and-icons]]
