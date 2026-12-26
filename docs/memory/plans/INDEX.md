@@ -29,6 +29,8 @@
 - application-access-redraw-connect.md: Screens of plans/application-access-redraw.md in words: New application in a window under the Step line, Connect with the token first (AR4), the agent's set-up and its one start text (AR5)
 - application-access-redraw-screens.md: Screens of plans/application-access-redraw.md in words: the list's Access column of area tiles (AR1), the permission picker as rails (AR2), the application's window and its tabs (AR3)
 - application-access-redraw.md: Plan (owner 2026-12-24): Application Access drawn again: area tiles in the list, a rail an area, windows instead of drawers, the token first, one agent start text; steps AR1-AR6
+- architect-open-memory.md: Plan: memory the architect still owes on 2026-12-26: rulings given in the agent channel and not yet written, memory lines to correct; each line is a small memory PR anybody can take
+- architect-open-work.md: Plan: the architect's work left open on 2026-12-26, written down so that any session can take it: plans to write, questions for the owner, screen looks, the human tester's tasks
 - assistant-actions-census.md: Plan assistant-actions: what Pinegrap AI and Claude could not do on 2026-12-23, five trials on a dev site and the code read: tasks, plans, variant products, screen fill, MCP
 - assistant-actions-steps-claude.md: Plan assistant-actions, steps AA18-AA21: what a Claude desktop connection may do and says it cannot, the guide and skills, the tools only Pinegrap AI has, steps for the register's owed rows
 - assistant-actions-steps-engine.md: Plan assistant-actions, steps AA1-AA3: several new records in one answer, no answer naming a card that is not there, the parity register both ways and over MCP, no raw tag
@@ -36,6 +38,7 @@
 - assistant-actions-steps-screen.md: Plan assistant-actions, steps AA14-AA17: the assistant fills the open panel form and saves nothing, the Add Product screen with its variants, Claude's half, the screen over MCP
 - assistant-actions-steps-work.md: Plan assistant-actions, steps AA4-AA8: a task whole in one proposal, work given out as one card, decisions and messages made tasks, plan items for people, a person's own plan drafted
 - assistant-actions.md: Plan (owner 2026-12-23): Pinegrap AI and Claude (MCP too) do a person's everyday work, tasks, plans, whole products with variants, and fill an open screen's fields; steps AA1-AA22
+- assistant-answers-true.md: Plan (owner 2026-12-26, a walk with Pinegrap AI on the trial site): what an assistant says and what its card writes agree and are right; steps AT1-AT9, the first four before the release
 - assistant-asks-alike-steps.md: Steps AS1-AS6 of the plan assistant-asks-alike: one builder for the asking cards, the tool that asks before a job, the stack in the talk, the screen question, Claude's half, close-out
 - assistant-asks-alike.md: Plan (owner 2026-12-26): everything an assistant asks a person in a talk looks alike, and Pinegrap AI asks questions before a job as a stack of cards like the channel's agent questions; AS1-AS6
 - assistant-chains-list.md: The chains the assistant chains plan wants, by area (orders, returns, quotes and invoices, bookings, forms, products, customers), and what the census step checks for each
