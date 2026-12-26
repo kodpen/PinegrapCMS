@@ -41,7 +41,7 @@ function pg_test_field_label_screens()
 		'product_group'        => array('includes/forms/product_group_form.php', 'edit_product_group.php'),
 		'contact'              => array('includes/forms/contact_form.php', 'edit_contact.php'),
 		'calendar_event'       => array('includes/forms/calendar_event_form.php'),
-		'page'                 => array('edit_page.php'),
+		'page'                 => array('edit_page.php', 'includes/forms/page_form.php'),
 		'offer'                => array('includes/templates/edit_offer.php'),
 		'order'                => array('view_order.php', 'includes/fn/order_staff_note.php'),
 		'erp_account'          => array('includes/erp/account_form.php', 'erp_account_prices.php'),
