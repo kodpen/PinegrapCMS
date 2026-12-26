@@ -151,3 +151,15 @@ function test_contact_group_counts_screens_use_them()
 	$campaign = file_get_contents(PG_FUNCTIONS_DIR . '/add_email_campaign.php');
 	pg_assert_same(1, substr_count($campaign, 'pg_email_campaign_group_counts('));
 }
+
+// Contact Groups, Edit Contact Group and Refresh now count the contacts, not
+// the membership rows: a row whose contact is gone showed as a member and kept
+// the group's Delete button off.
+function test_contact_group_screens_count_the_contacts()
+{
+	foreach (array('view_contact_groups.php', 'edit_contact_group.php', 'includes/panel/audiences.php') as $file) {
+		$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/' . $file);
+		pg_assert_contains('pg_contact_group_counts(', $source, $file . ' reads the shared count');
+		pg_assert_same(0, preg_match('/COUNT\((\*|contact_id)\)[^"]*FROM contacts_contact_groups_xref/', $source), $file . ' counts no bare rows');
+	}
+}

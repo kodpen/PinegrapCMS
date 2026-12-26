@@ -13,7 +13,8 @@ module: contact_list, email_campaign_recipients
 ## What does each number hold?
 - Contacts: the memberships whose contact still exists, whatever filled them (hand, form, product, rule), with or without an address, opted in or out. A contact in a group twice counts twice.
 - Create Campaign: addresses, each once in any letter case.
-- The Members column of Contact Groups counts the membership rows alone, so a row whose contact is gone counts there and not on Contacts. That was so before and is left.
+- The Members column of Contact Groups, Edit Contact Group and the answer of Refresh now read `pg_contact_group_counts()` too (#21537). They counted the bare membership rows: a row whose contact is gone showed as a member and kept the group's Delete button off, with nobody to remove. Every door that deletes a contact deletes its rows; the count was the fault, and old rows are left in the table.
+- With 100,000 memberships Contact Groups opens in 0.16 s on MariaDB and 0.25 s on MySQL 8, before 0.03 and 0.05: the check that each contact exists is the cost. Of seven forms of the query tried none was as fast as the bare count; the best (`NOT IN` over `contact_id` alone) adds about half as much.
 
 ## Why is the read written from the memberships?
 - `contacts_contact_groups_xref LEFT JOIN contacts`: 0.16 s for 10 groups of 30,000 contacts (300,000 rows). With `INNER JOIN` MariaDB starts from `contacts` and takes 0.40 s; one group alone was 0.10 s, asked 20 times a page.
