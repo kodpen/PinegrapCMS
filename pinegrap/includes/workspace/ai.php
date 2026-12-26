@@ -2016,6 +2016,20 @@ function ws_ai_step($row)
             continue;
         }
 
+        // Questions asked of the person before the job: the request ends with
+        // them, and their answers come to one of its own
+        // (assistant_talk_questions.php).
+        if (($name === 'ask_person') && ws_talk_questions_on()) {
+            $refused = ws_talk_questions_ask($row, $state, (array) $call['args']);
+
+            if ($refused === '') {
+                return 'done';
+            }
+
+            $state['messages'][] = ws_ai_tool_message($call['id'], array('error' => $refused));
+            continue;
+        }
+
         if ($name === 'fail') {
             $reason = trim(mb_substr(preg_replace('/\s+/u', ' ', (string) ($call['args']['reason'] ?? '')), 0, 250));
             ws_ai_finish_fail($row, ($reason !== '') ? $reason : ws_ai_loop_sentence('undone'));
@@ -2073,7 +2087,7 @@ function ws_ai_turn_order($calls)
     $closing = array();
 
     foreach ((array) $calls as $call) {
-        if (in_array((string) ($call['function']['name'] ?? ''), array('answer', 'fail', 'decide'), true)) {
+        if (in_array((string) ($call['function']['name'] ?? ''), array('answer', 'fail', 'decide', 'ask_person'), true)) {
             $closing[] = $call;
         } else {
             $work[] = $call;
@@ -2672,7 +2686,7 @@ function ws_ai_tool_names()
 {
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_tool_files.php');
 
-    return array_merge(array('answer', 'fail', 'load_tools', 'read_channel', 'read_task', 'search_records', 'read_record', 'propose_task', 'propose_change', 'propose_bulk_change', 'propose_scheduled_action', 'propose_flow', 'read_flow', 'add_task_note', 'send_voice_message', 'read_page', 'page_set', 'page_replace', 'page_insert', 'page_remove', 'page_css', 'page_rewrite', 'draw_canvas', 'read_canvas', 'edit_canvas', 'make_live_page', 'read_live_page', 'edit_live_page', 'list_mail', 'read_mail_conversation', 'read_report', 'read_site', 'read_module', 'search_messages', 'read_flow_runs', 'list_waiting', 'read_talk', 'read_card', 'read_file', 'ask_page_design', 'change_canvas', 'find_photos', 'find_screen', 'find_post_homes', 'read_posts', 'draft_post', 'view_image'), ws_ai_channel_tool_names(), ws_ai_screen_tool_names(), ws_ai_own_plans_tool_names(), ws_ai_feedback_tool_names(), ws_ai_allowance_tool_names(), ws_ai_pp_tool_names());
+    return array_merge(array('answer', 'fail', 'load_tools', 'read_channel', 'read_task', 'search_records', 'read_record', 'propose_task', 'propose_change', 'propose_bulk_change', 'propose_scheduled_action', 'propose_flow', 'read_flow', 'add_task_note', 'send_voice_message', 'read_page', 'page_set', 'page_replace', 'page_insert', 'page_remove', 'page_css', 'page_rewrite', 'draw_canvas', 'read_canvas', 'edit_canvas', 'make_live_page', 'read_live_page', 'edit_live_page', 'list_mail', 'read_mail_conversation', 'read_report', 'read_site', 'read_module', 'search_messages', 'read_flow_runs', 'list_waiting', 'read_talk', 'read_card', 'read_file', 'ask_page_design', 'change_canvas', 'find_photos', 'find_screen', 'find_post_homes', 'read_posts', 'draft_post', 'view_image', 'ask_person'), ws_ai_channel_tool_names(), ws_ai_screen_tool_names(), ws_ai_own_plans_tool_names(), ws_ai_feedback_tool_names(), ws_ai_allowance_tool_names(), ws_ai_pp_tool_names());
 }
 
 /**
@@ -5359,6 +5373,12 @@ function ws_ai_briefing($row, $asker, $agent = 'ai')
             $asked = array_merge($asked, ws_agent_question_brief_lines($answered));
         }
 
+        // What the person answered before the job (assistant_talk_questions.php).
+        if (ws_talk_questions_on()) {
+            require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assistant_talk_questions.php');
+            $asked = array_merge($asked, ws_talk_questions_brief_lines(ws_talk_questions_of($row)));
+        }
+
         $parts = ws_ai_briefing_order(array('standing' => $standing, 'told' => $told, 'changing' => $changing, 'request' => $asked));
     }
 
@@ -5761,6 +5781,11 @@ function ws_ai_tools($row)
     $tools = array_merge($tools, ws_ai_allowance_tools($tool, $row, $asker));
     // A message to Kodpen drafted for the person to send, in their own talk (ai_feedback.php).
     $tools = array_merge($tools, ws_ai_feedback_tools($tool, $row));
+
+    // Questions before a job, in the asker's own talk (assistant_talk_questions.php).
+    if ($talk && ws_talk_questions_on()) {
+        $tools = array_merge($tools, ws_talk_questions_tools($tool, $row, ws_channel((int) $row['channel_id'])));
+    }
 
     // The screens the person who asked may open, to name as links
     // (assistant_talk_screens.php).
@@ -6376,6 +6401,11 @@ function ws_ai_tool_run($row, &$state, $name, $args)
 
     if ($name === 'read_ai_allowance') {
         return ws_ai_allowance_tool_run($row, $asker);
+    }
+
+    // Run by ws_ai_step() itself, as it ends the request.
+    if ($name === 'ask_person') {
+        return array('error' => ws_talk_questions_on() ? 'Call ask_person as a tool, not in the words of an answer.' : ws_talk_questions_refusal(false, $row, null, null));
     }
 
     if ($name === 'draft_feedback') {
