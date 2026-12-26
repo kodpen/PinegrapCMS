@@ -4547,7 +4547,9 @@ CREATE TABLE `order_packs` (
   `id` int(10) unsigned NOT NULL AUTO_INCREMENT,
   `order_id` int(10) unsigned NOT NULL DEFAULT 0,
   `ship_to_id` int(10) unsigned NOT NULL DEFAULT 0,
+  `parcel_no` smallint(5) unsigned NOT NULL DEFAULT 1,
   `wave_id` int(10) unsigned NOT NULL DEFAULT 0,
+  `location_id` int(10) unsigned NOT NULL DEFAULT 0,
   `status` tinyint(3) unsigned NOT NULL DEFAULT 0,
   `packer_id` int(10) unsigned NOT NULL DEFAULT 0,
   `started_at` int(10) unsigned NOT NULL DEFAULT 0,
@@ -4559,7 +4561,7 @@ CREATE TABLE `order_packs` (
   `scan_lines` text DEFAULT NULL,
   `missing` text DEFAULT NULL,
   PRIMARY KEY (`id`),
-  UNIQUE KEY `uniq_ship_to` (`ship_to_id`),
+  UNIQUE KEY `uniq_ship_to_parcel` (`ship_to_id`,`parcel_no`),
   KEY `idx_order` (`order_id`),
   KEY `idx_status_packed` (`status`,`packed_at`),
   KEY `idx_packer_packed` (`packer_id`,`packed_at`),
@@ -5889,12 +5891,14 @@ CREATE TABLE `shipment_labels` (
   `order_return_id` int(10) unsigned NOT NULL DEFAULT 0,
   `pickup_ref` varchar(64) NOT NULL DEFAULT '',
   `pickup_at` int(10) unsigned NOT NULL DEFAULT 0,
+  `pack_id` int(10) unsigned NOT NULL DEFAULT 0,
   PRIMARY KEY (`id`),
   UNIQUE KEY `uk_shipment_label_reference` (`driver`,`reference`),
   KEY `idx_shipment_label_order` (`order_id`),
   KEY `idx_shipment_label_parcel` (`ship_to_id`,`number`),
   KEY `idx_shipment_label_state` (`state`,`driver`),
-  KEY `idx_shipment_label_return` (`order_return_id`)
+  KEY `idx_shipment_label_return` (`order_return_id`),
+  KEY `idx_shipment_label_pack` (`pack_id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 CREATE TABLE `shipment_problems` (
   `id` int(10) unsigned NOT NULL AUTO_INCREMENT,

@@ -301,11 +301,12 @@ function api_webhook_event_payloads() {
 				'ship_to_id' => array('integer', 'The shipping address whose parcel was checked.'),
 				'wave_id'    => array('integer', 'The pick wave the address was in, 0 for none.'),
 				'packer_id'  => array('integer', 'The user who scanned the last unit.'),
-				'units'      => array('integer', 'The units the address wants.'),
+				'units'      => array('integer', 'The units of this parcel.'),
 				'scanned'    => array('integer', 'The units scanned into the box.'),
-				'missing'    => array('object[]', 'The units not scanned, each product_id and units; empty for a packed parcel.')
+				'missing'    => array('object[]', 'The units not scanned, each product_id and units; empty for a packed parcel.'),
+				'ships_later' => array('integer', 'The units of the address that were not in the shop when the parcel was packed and go in another one, 0 for none.')
 			),
-			'sample' => $order_sample + array('ship_to_id' => 1290, 'wave_id' => 12, 'packer_id' => 4, 'units' => 3, 'scanned' => 3, 'missing' => array())
+			'sample' => $order_sample + array('ship_to_id' => 1290, 'wave_id' => 12, 'packer_id' => 4, 'units' => 3, 'scanned' => 3, 'missing' => array(), 'ships_later' => 0)
 		),
 
 		'order.pack_short' => array(

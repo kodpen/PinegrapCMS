@@ -16,14 +16,14 @@ module: units_to_send
 - A counter sale (`orders.type` `local`): all, handed over as it was paid.
 - `ship_date` and `delivery_date` are never read: the checkout fills them in as an estimate, and staff type real days into the same columns.
 - A line short of stock when its first parcel leaves gets what left written as its shipped quantity (`parcel-carries-what-is-here.md`). A later number counts what came in since (`second-parcel-counts-the-rest.md`).
-- `complete` says nothing. A pickup handed over has only the shipped quantity.
+- `complete` says nothing. A pickup has only the shipped quantity. What each of several parcels carried: `pick-pack-parcels.md`.
 
 ## Does a bought label count as sent?
 - Architect: a number whose only source is the label service (`source` `carrier`) counts once it has moved: `delivered_at` filled, or a status past `created`. A number typed by staff, from a file, the API or a marketplace counts at once.
 - `shipped_at` is not read: it is filled when the label is bought.
 - "Mark as shipped", the bulk mark and an API call that names the label's number leave the parcel at `created`; they write the shipped quantity, and that counts (the file: #19747).
 - A label voided takes its number away: the address waits again. A delivery taken back sets `created`, so a label-only number reads as not moved until the carrier answers again.
-- An address with a label that did not move waits to be picked and packed, but is never offered a second label.
+- An address with a label that did not move waits to be packed; a second label is only for another parcel.
 - The customer reads the same rule: the timeline's Shipped step (`pg_shipment_timeline_steps()`, `left` on each parcel), whether a return may be asked for (`pg_return_delivery_state()`), the ship time apps and guests see (`pg_shipment_rows_told()`).
 - A cancel reads it by order (`pg_order_parcels_left()`): the customer's gate. Stock: by unit (`order-cancel-stock.md`).
 

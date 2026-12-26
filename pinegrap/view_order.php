@@ -1261,6 +1261,12 @@ if (!$_POST) {
                             </li>';
                     }
 
+                    // Another parcel of the address, packed or being packed,
+                    // gets a label of its own beside the first one's.
+                    if ($shipment_label_active[0] && pg_shipment_label_another($ship_to_id)) {
+                        $shipment_label_active[0] = false;
+                    }
+
                     if ($output_shipment_labels !== '') {
                         $output_shipment_labels = '<ul class="list-unstyled mb-3">' . $output_shipment_labels . '</ul>';
                     }
