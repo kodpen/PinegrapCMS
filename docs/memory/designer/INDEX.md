@@ -177,8 +177,9 @@
 - comment-own-edit.md: The comment writer's own Edit and Delete on the server (CTL5, #15903): who may, the comment_own.php door, what an edit writes, what a delete takes, held edits
 - comment-record-threads.md: An article that moves to another record page keeps its comments, watchers and views: which pages' threads a record page shows beside its own, to whom, replies, mails, counts, doors (#19424)
 - comment-replies.md: Which comment a reply may answer (pg_comment_parent_ok()): same thread, visible to the writer, else refused with the text kept; ?reply_to=, staff mails, API parent_id, deleted parents, page copies
-- comment-thread-rules.md: Comment rules the classic comments block shares with the widget (pg_comments_settings, _allow_new, _viewer, _rows, _thread_order); its HTML stays byte for byte, its quirks kept [decision: here]
+- comment-thread-rules.md: Comment rules the classic comments block shares with the widget (pg_comments_settings, _allow_new, _viewer, _rows, _thread_order); its HTML stays byte for byte up to 200 comments, its quirks kept [decision: here]
 - comment-thread-verify.md: Which thread a posted comment joins (pg_comment_thread_verify()): a record view page only its record, a classic catalog or event page only an item it shows; refusals after the page gates
+- comments-block-pages.md: The classic comments block above 200 comments (#21490): the newest 200 first, page links to the rest, which page a comment's link opens; up to 200 the page stays byte for byte; figures
 - comments-block-product-page.md: The classic comments block on a designed product page (#3546): the product's reviews with the review gate, and its Reviews tab or section left out when it draws nothing; canvas twin
 - comments-moderation-counters.md: Comment moderation on designed record pages: the stored row decides, edit_comment.php and the API rebuild submitted_form_info and mail the record's submitter unless they wrote it
 - comments-reviews-hunt.md: Bug hunt 23, page comments and product reviews (2026-11-24): links in a comment's text, a deleted page's comment notifications, the deleted product finding, what read clean
@@ -1252,6 +1253,7 @@
 - form-list-url-filters.md: form_list_view filters valued from the page address: reserved names, value rules, who passes the address, canonical/title/noindex, token, flags, feed
 - form-list-viewer-filter.md: A form list's viewer filter (submitter, editor, watcher, ORed): who counts as which; watchers of the detail page, classic or designed with a record view of the list's form
 - form-mail-absolute-dates.md: Which date an e-mail prints for ^^field^^%%relative%%: the absolute date and time in the site's zone; only a page being drawn prints "2 minutes ago"
+- form-mail-option-text.md: The e-mails of a form made in the designer print a choice's text ("Istanbul"), not its stored value ("34"); a classic form prints the stored value as before, and what stays the value everywhere [decision: here]
 - form-new-fields-drawing.md: Drawing of the six new form fields in words, boards N1 to N6: star rating, scale, table question, ranking, picture choice and the "Other" option, with what each stores [decision: decisions-made-product-161.md]
 - form-one-answer.md: A form that takes one answer of each member keeps that promise when two devices post at once and when a saved form is sent later; what refuses a draft (#20724)
 - form-option-renamed-lists.md: A designed list, record page and feed after a choice is renamed: address and fixed filters, order, search, conditions, files, what is left [decision: decisions-made-product-374.md]
@@ -1717,6 +1719,7 @@
 - start-abandoned-cleanup.md: What an abandoned Figma or Canva start deletes (#11705): the stop step, the window's close, a failed finish, the Cleanup tool's work files, the Canva drop by session ids [decision: here]
 - store-template-front-end.md: Store template front-end fixes (#3621): footer contact column, no card hint at checkout, product tabs on one line, the product page's edit pencil on the widget and clear of headings.
 - stored-picture-stamp-output.md: A ?v= stamp stored in a region is written afresh at output by pg_version_assets(), so a picture changed by any door (Rotate, Optimize, delete and upload again, FTP) shows at once
+- studio-assistant-3d-drawings.md: 3D drawings in the Page Design Studio's Assistant tab, by Pinegrap AI and by Claude: guide, draft, its picture, placing it in a picture element, limits, rights, the draft's row on the work list
 - studio-assistant-attachment-refused.md: What the Studio's Assistant tab says when an attached file or folder cannot be used any more: Send from the box, "Go on" / "Start again" of a stopped request, a file just chosen (#17401)
 - studio-assistant-attachments.md: The Assistant tab's "+" menu (SA4, #14966): Upload a file into the design's folder, Choose a file, Choose a folder (the picker's folder mode), chips, what a request keeps and tells of each
 - studio-assistant-browser-check.md: The browser check of an Assistant proposal (SA8): the runner in the Studio's hidden Preview frame, what it tries, what never leaves the page
@@ -1851,6 +1854,7 @@
 - widget-placement-settings.md: W21 per-placement content of a system widget (#2326 #2345): what a placement may narrow, props.placement, the pg-placement marker, narrowing rules, the panel section, records filter.
 - widget-repeat-placement-ids.md: A system widget drawn twice on one page (header and offcanvas): the per-placement id suffix of its static part and of its main loop's rows, which renderers use it, the fault it fixed.
 - widget-search-like-pattern.md: How the form data list search and the simple site search of the system widgets build their LIKE pattern, and the backslash fault #5160 fixed
+- widget-shows-other-page.md: A widget whose settings choose another page: who sees that content on an open page when the chosen page is private, and the line in the settings that says it
 - widget-starters-detail.md: W20b-2 whole-layout starters of the detail widgets (#3234): the starterKeep markers that put the Default tree's parts in place, what each kind keeps, one main loop
 - widget-starters.md: W20b layout starters (#3179): style-neutral layouts per widget kind shipped as files, the gallery's fourth source, how the editor builds one, the kinds, the binding test [decision: decisions-made-product-4.md]
 - widget-switch-hunt.md: The widget switch of the designer's Options panel read in the running designer: two faults opened as issues, what read clean, what was left

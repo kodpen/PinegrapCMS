@@ -233,7 +233,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             go(PATH . SOFTWARE_DIRECTORY . '/add_erp_return.php?' . http_build_query(array(
                 'invoice_id' => (int) $erp['invoice_id'],
                 'back_order' => (int) $return['order_id'],
-                'refund'     => erp_return_hand_off_keep((int) $erp['invoice_id'], $erp['quantities']),
+                'refund'     => erp_return_hand_off_keep((int) $erp['invoice_id'], $erp['quantities'], (int) $return['id']),
             )));
         }
 
@@ -821,7 +821,15 @@ if ($refund_plan !== null) {
 
     $by_driver = ($refund_plan['driver'] !== '');
     $by_credit = pg_credit_refund_possible(pg_return_customer_id($return['order_id']));
-    $method = $field_value('refund_method', $by_driver ? 'driver' : 'manual');
+    // Nothing to give back through the payment service: every part was kept,
+    // and recording 0 closes the refund.
+    $method = $field_value('refund_method', ($by_driver && ((int) $refund_plan['estimate'] > 0)) ? 'driver' : 'manual');
+    $output_kept = '';
+
+    foreach ($refund_plan['kept']['parts'] as $part) {
+        $output_kept .= '<div class="fg-secondary">' . h(lang(array('string' => 'less {var:1} × {var:2} kept: {var:3}', 'vars' => array((int) $part['units'], $part['name'], pg_return_money_text((int) $part['amount'], $refund_plan['order']))))) . '</div>';
+    }
+
 
     if ((!$by_driver && ($method === 'driver')) || (!$by_credit && ($method === 'credit')) || !in_array($method, array('driver', 'manual', 'credit'), true)) {
         $method = 'manual';
@@ -887,7 +895,7 @@ if ($refund_plan !== null) {
                 </div>
                 <div class="card-body">
                     <div class="row small mb-5">
-                        <div class="col-12 md:col-4"><span class="fg-secondary">' . h(lang('The returned items come to')) . ':</span> <strong>' . $money($refund_plan['estimate']) . '</strong></div>
+                        <div class="col-12 md:col-4"><span class="fg-secondary">' . h(lang('The returned items come to')) . ':</span> <strong>' . $money($refund_plan['estimate']) . '</strong>' . $output_kept . '</div>
                         <div class="col-12 md:col-4"><span class="fg-secondary">' . h(lang('Refunded on this order so far')) . ':</span> ' . $money($refund_plan['refunded']) . '</div>
                         <div class="col-12 md:col-4"><span class="fg-secondary">' . h(lang('Left to refund on this order')) . ':</span> ' . $money($refund_plan['remaining']) . '</div>
                     </div>' . (($refund_plan['payment_waiting'] || ($refund_plan['part'] !== null)) ? '
@@ -1008,13 +1016,17 @@ if (((int) $return['refunded_at'] > 0) && array_key_exists('refund_method', $ret
     $refund_reference = (string) $return['refund_reference'];
 
     if (($refund_method === 'manual') && ((int) $return['refund_amount'] === 0)) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/returns_kept.php');
+        $all_kept = !array_diff_key(pg_return_refund_quantities($return), pg_return_kept_of_return((int) $return['order_id'], (int) $return['id'])['whole']);
         $output_refund = '
                         <div class="mt-5 small">
                             <p class="mb-1">' . h(pg_return_without_money($return, $order ? $order : array())
                                 ? (((int) ($order['erp_on_account'] ?? 0) === 1)
                                     ? lang('No money was given back: the order stands on the customer\'s account, and the return invoice takes the goods off it.')
                                     : lang('No money was given back: the payment of this order had not arrived.'))
-                                : lang('Marked as refunded: the money went back from the order screen.')) . '</p>
+                                : ($all_kept
+                                    ? lang('No money was given back: the buyer kept every part of the returned sets.')
+                                    : lang('Marked as refunded: the money went back from the order screen.'))) . '</p>
                             ' . (($refund_reference !== '') ? '<div class="row">
                                 <span class="col fg-secondary">' . h(lang('Refund reference')) . ':</span>
                                 <span class="col text-end text-break">' . h($refund_reference) . '</span>

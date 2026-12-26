@@ -21,6 +21,7 @@ if (!defined('PG_TEST_RUNNER')) {
 
 require_once(__DIR__ . '/canvas_ai_drawing3d_test.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/api_claude.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/api_claude_drawing3d_answers.php');
 
 function claude_drawing3d_test_routes()
 {

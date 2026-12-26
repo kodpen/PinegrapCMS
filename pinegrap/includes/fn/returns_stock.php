@@ -53,8 +53,10 @@ function pg_return_stock_parts_ready()
  *
  * @param int[] $return_ids
  * @return array return id => order line id => product id => product_id,
- *               quantity, kept_quantity, fit_quantity; a set nobody has said
- *               anything of, or received before the table, has no entry
+ *               quantity, kept_quantity, fit_quantity, kept_amount (what the
+ *               kept units take off the refund, minor units of the order's
+ *               currency); a set nobody has said anything of, or received
+ *               before the table, has no entry
  */
 function pg_return_stock_part_rows(array $return_ids)
 {
@@ -67,7 +69,7 @@ function pg_return_stock_part_rows(array $return_ids)
 
     foreach (db_items("SELECT order_return_items.return_id, order_return_items.order_item_id,
             order_return_item_parts.product_id, order_return_item_parts.quantity,
-            order_return_item_parts.kept_quantity, order_return_item_parts.fit_quantity
+            order_return_item_parts.kept_quantity, order_return_item_parts.fit_quantity, order_return_item_parts.kept_amount
         FROM order_return_items
         INNER JOIN order_return_item_parts ON order_return_item_parts.return_item_id = order_return_items.id
         WHERE order_return_items.return_id IN (" . implode(',', $ids) . ")
@@ -77,6 +79,7 @@ function pg_return_stock_part_rows(array $return_ids)
             'quantity'      => (int) $row['quantity'],
             'kept_quantity' => (int) $row['kept_quantity'],
             'fit_quantity'  => ($row['fit_quantity'] === null) ? null : (int) $row['fit_quantity'],
+            'kept_amount'   => (int) $row['kept_amount'],
         );
     }
 
@@ -1080,7 +1083,8 @@ function pg_return_stock_part_values(array $line, array $target)
 }
 
 /**
- * Write a returned set's parts, or take their rows away when its goods went
+ * Write a returned set's parts, each with what its kept units take off the
+ * refund (pg_return_kept_amounts()), or take their rows away when its goods went
  * back to the customer. Inside pg_return_stock_write()'s transaction.
  *
  * @param int   $return_id
@@ -1106,10 +1110,15 @@ function pg_return_stock_parts_write($return_id, array $line, array $target)
         return db("DELETE FROM order_return_item_parts WHERE return_item_id = '" . $item_id . "'") !== false;
     }
 
-    foreach (pg_return_stock_part_values($line, $target) as $product_id => $value) {
-        if (db("INSERT INTO order_return_item_parts (return_item_id, product_id, quantity, kept_quantity, fit_quantity)
-            VALUES ('" . $item_id . "', '" . $product_id . "', '" . $value['quantity'] . "', '" . $value['kept_quantity'] . "', " . (($value['fit_quantity'] === null) ? 'NULL' : "'" . $value['fit_quantity'] . "'") . ")
-            ON DUPLICATE KEY UPDATE quantity = VALUES(quantity), kept_quantity = VALUES(kept_quantity), fit_quantity = VALUES(fit_quantity)") === false) {
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/returns_kept.php');
+
+    $values = pg_return_stock_part_values($line, $target);
+    $amounts = pg_return_kept_of_values($return_id, (int) $line['order_item_id'], $values);
+
+    foreach ($values as $product_id => $value) {
+        if (db("INSERT INTO order_return_item_parts (return_item_id, product_id, quantity, kept_quantity, kept_amount, fit_quantity)
+            VALUES ('" . $item_id . "', '" . $product_id . "', '" . $value['quantity'] . "', '" . $value['kept_quantity'] . "', '" . $amounts[$product_id] . "', " . (($value['fit_quantity'] === null) ? 'NULL' : "'" . $value['fit_quantity'] . "'") . ")
+            ON DUPLICATE KEY UPDATE quantity = VALUES(quantity), kept_quantity = VALUES(kept_quantity), kept_amount = VALUES(kept_amount), fit_quantity = VALUES(fit_quantity)") === false) {
             return false;
         }
     }
