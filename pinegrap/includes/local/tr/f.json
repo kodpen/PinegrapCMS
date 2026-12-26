@@ -2013,6 +2013,7 @@
     "Form in the order": "Siparişteki form",
     "Form it points into": "Başvurduğu form",
     "Form label": "Form etiketi",
+    "Form messages two to eight days old: {{node.old.count}}. Tasks opened: {{node.old_end.done}}.": "İki ila sekiz gün önce gelen form mesajları: {{node.old.count}}. Açılan görevler: {{node.old_end.done}}.",
     "Form name": "Form adı",
     "Form not submitted": "Form gönderilmedi",
     "Form record": "Form kaydı",

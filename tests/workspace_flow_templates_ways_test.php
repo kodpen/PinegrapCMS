@@ -24,7 +24,7 @@ require_once(__DIR__ . '/workspace_flow_templates_usable_test.php');
 function flow_ways_test_keys()
 {
 	return array('win_back', 'product_launch', 'first_week', 'assistant_daily', 'return_two_ways', 'application_scored', 'shipment_problem', 'shift_open',
-		'before_event', 'credit_ending', 'after_course');
+		'before_event', 'credit_ending', 'after_course', 'quote_change', 'weekly_round');
 }
 
 // The marked templates by key, with some of the "ways" facts changed.
@@ -77,7 +77,7 @@ function test_flow_ways_every_graph_passes_the_flow_check()
 		}
 	}
 
-	pg_assert_same(88, $walked);
+	pg_assert_same(104, $walked);
 }
 
 function test_flow_ways_ladder_leaves_on_an_order()
@@ -123,7 +123,7 @@ function test_flow_ways_unanswered_approval_has_a_way()
 		}
 	}
 
-	pg_assert_same(5, $seen, 'every approval was read');
+	pg_assert_same(6, $seen, 'every approval was read');
 }
 
 function test_flow_ways_purpose_of_each_message()
@@ -133,7 +133,8 @@ function test_flow_ways_purpose_of_each_message()
 	foreach (array_intersect_key(flow_ways_test_marked(), array_flip(flow_ways_test_keys())) as $key => $template) {
 		foreach (flow_ways_test_boxes($template) as $id => $box) {
 			if (in_array($box['kind'], array('email', 'sms'), true)) {
-				pg_assert_same('record_person', $box['config']['recipient'], $key . ' ' . $id);
+				// The weekly report goes to an address typed in the setup.
+				pg_assert_same(($key === 'weekly_round') ? 'typed' : 'record_person', $box['config']['recipient'], $key . ' ' . $id);
 				$purposes[$key . '.' . $id] = $box['config']['purpose'];
 			}
 		}
@@ -141,7 +142,7 @@ function test_flow_ways_purpose_of_each_message()
 
 	ksort($purposes);
 	pg_assert_same(array('after_course.done' => 'info', 'after_course.next' => 'marketing', 'application_scored.thank' => 'info', 'before_event.mail' => 'info',
-		'credit_ending.mail' => 'info', 'return_two_ways.no' => 'info', 'return_two_ways.yes' => 'info', 'win_back.first' => 'marketing', 'win_back.second' => 'marketing',
+		'credit_ending.mail' => 'info', 'quote_change.no' => 'info', 'return_two_ways.no' => 'info', 'return_two_ways.yes' => 'info', 'weekly_round.mail' => 'info', 'win_back.first' => 'marketing', 'win_back.second' => 'marketing',
 		'win_back.sms' => 'marketing'), $purposes);
 }
 
@@ -216,6 +217,88 @@ function test_flow_ways_what_a_site_lacks()
 	$off = flow_ways_test_marked(array('no_order' => false, 'hand_groups' => false), array('modules' => array('store' => false, 'erp' => true)))['win_back'];
 	pg_assert_contains('online store', $off['unusable_reason']);
 	pg_assert_false(isset($off['lack']), 'the code stays on the server');
+}
+
+// A refused change is written to the customer, one whose e-mail did not go
+// is a task, and what they read names nothing in the staff's language.
+function test_flow_ways_quote_change()
+{
+	$quote = flow_ways_test_marked(array(), array('site_language' => 'tr'))['quote_change'];
+	$boxes = flow_ways_test_boxes($quote);
+
+	pg_assert_same('erp.quote.change_requested', $boxes['start']['config']['event']);
+	pg_assert_same(array('work'), flow_ways_test_next($quote, 'ask', 'approved'));
+	pg_assert_same(array('no'), flow_ways_test_next($quote, 'ask', 'rejected'));
+	pg_assert_same(array('call'), flow_ways_test_next($quote, 'no', 'failed'));
+	pg_assert_same(array('call'), flow_ways_test_next($quote, 'went', 'no'), 'a customer without an address');
+	pg_assert_same(array(), flow_ways_test_next($quote, 'went', 'yes'));
+
+	$read = $boxes['no']['config']['subject'] . $boxes['no']['config']['body'];
+	pg_assert_contains('Merhaba,', $read);
+	pg_assert_contains('{{trigger.number}}', $read);
+	pg_assert_false(strpos($read, '{{customer}}') !== false, 'empty in a run about a quote');
+	pg_assert_false(strpos($read, '{{record') !== false, 'worded for the staff');
+	pg_assert_contains('Rework the quote', $boxes['work']['config']['title'], 'the task in the language of who sets it up');
+
+	// No ERP: dimmed with the sentence. No right for its quotes: left out.
+	$fill = ws_flow_templates_usable_test_fill();
+	$events = array_values(array_diff($fill['events'], array('erp.quote.change_requested')));
+	$off = flow_ways_test_marked(array(), array('modules' => array('store' => true, 'erp' => false), 'events' => $events, 'site_events' => $events))['quote_change'];
+	pg_assert_same(array(false, 'erp'), array($off['usable'], $off['unusable_code']));
+	pg_assert_true($off['unusable_reason'] !== '');
+	pg_assert_false(isset(flow_ways_test_marked(array(), array('events' => $events))['quote_change']));
+}
+
+function test_flow_ways_weekly_round()
+{
+	$round = flow_ways_test_marked()['weekly_round'];
+	$boxes = flow_ways_test_boxes($round);
+
+	pg_assert_same(array('weekly', array(1), '2026-11-02'), array($boxes['start']['config']['repeat'], $boxes['start']['config']['days'], $boxes['start']['config']['date']));
+	pg_assert_same('open_amount', $boxes['due']['config']['sum']);
+	pg_assert_same(array('mail'), flow_ways_test_next($round, 'post', 'failed'), 'the report still goes by e-mail');
+	pg_assert_same(array('time', 'form', 'person', 'channel', 'address'), array_column($round['settings'], 'type'));
+	pg_assert_true(WS_FLOW_WAYS_ROUND_MAX <= WS_FLOW_LOOP_EFFECTS_MAX, 'every message listed may open its task');
+
+	// Each condition is one the box can read.
+	foreach (array('due' => 2, 'low' => 1, 'old' => 3) as $id => $rules) {
+		$config = $boxes[$id]['config'];
+		pg_assert_same($rules, count(json_decode($config['where'], true)), $id);
+		pg_assert_same('', ws_step_where_refusal(ws_step_records_find_columns($config['record']), $config, false, true), $id);
+	}
+
+	// A message is taken by one round only: seven days of ages.
+	$ages = array_values(array_filter(range(0, 30), function ($age) { return ($age >= 2) && ($age < 9); }));
+	pg_assert_same(7, count($ages));
+	pg_assert_same(array('2', '9'), array_column(array_slice(json_decode($boxes['old']['config']['where'], true), 1), 'value'));
+}
+
+// What a site or a person lacks for the round.
+function test_flow_ways_weekly_round_lacks()
+{
+	foreach (array('store' => array('store' => false, 'erp' => true), 'erp' => array('store' => true, 'erp' => false)) as $code => $modules) {
+		$round = flow_ways_test_marked(array('round' => false), array('modules' => $modules))['weekly_round'];
+		pg_assert_same(array(false, $code), array($round['usable'], $round['unusable_code']));
+		pg_assert_true($round['unusable_reason'] !== '', $code);
+	}
+
+	pg_assert_false(isset(flow_ways_test_marked(array('round' => false))['weekly_round']), 'a person who may not read all of it');
+}
+
+// The gathered list as a sentence reads it.
+function test_flow_ways_named_list()
+{
+	foreach (array('["A-1","B 2","C"]' => 'A-1, B 2, C', '["Çay, demli"]' => 'Çay, demli', '[]' => '') as $list => $expected) {
+		$nodes = array();
+
+		foreach (ws_flow_ways_named('names', 'end') as $id => $box) {
+			$nodes[] = array('id' => $id) + $box;
+		}
+
+		$graph = ws_flow_graph_normalize(array('nodes' => $nodes, 'edges' => array()));
+		$values = ws_flow_pure_values($graph, array('end' => array('list' => $list)));
+		pg_assert_same($expected, (string) $values['names']['value'], $list);
+	}
 }
 
 // Every text of the file is in the Turkish shards.

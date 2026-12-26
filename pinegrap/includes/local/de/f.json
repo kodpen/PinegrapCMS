@@ -1949,6 +1949,7 @@
     "Form in the order": "Formular in der Bestellung",
     "Form it points into": "Formular, auf das es verweist",
     "Form label": "Formularbezeichnung",
+    "Form messages two to eight days old: {{node.old.count}}. Tasks opened: {{node.old_end.done}}.": "Formularnachrichten, zwei bis acht Tage alt: {{node.old.count}}. Geöffnete Aufgaben: {{node.old_end.done}}.",
     "Form name": "Formularname",
     "Form not submitted": "Formular nicht gesendet",
     "Form record": "Formulardatensatz",

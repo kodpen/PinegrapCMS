@@ -4,10 +4,11 @@
  *
  * Workspace - flow templates that take more than one way: a ladder of
  * messages a customer steps off by ordering, a product launch, a new
- * colleague's first week, an assistant's daily job somebody approves, and
- * the seven smaller ones on an event of the shop, the applications, the
- * volunteers, the calendar and the courses. ws_flow_templates_specs() joins
- * them to its own; each is laid out, worded and checked as they are.
+ * colleague's first week, an assistant's daily job somebody approves, the
+ * shop's weekly round, and the smaller ones on an event of the shop, the
+ * quotes, the applications, the volunteers, the calendar and the courses.
+ * ws_flow_templates_specs() joins them to its own; each is laid out, worded
+ * and checked as they are.
  *
  * What a customer reads is in functions of its own, so that every shipped
  * language pack is held to it (tests/customer_mails_every_pack_test.php).
@@ -30,6 +31,9 @@ define('WS_FLOW_WAYS_NEAR_DAYS', 85);
 /** Days a run rests before it looks again at a date further ahead. */
 define('WS_FLOW_WAYS_REST_DAYS', 30);
 
+/** Records of each kind the weekly round lists: as many as boxes in loops may open tasks in one run. */
+define('WS_FLOW_WAYS_ROUND_MAX', 20);
+
 /**
  * What these templates need to know of the person and the site.
  *
@@ -40,20 +44,21 @@ define('WS_FLOW_WAYS_REST_DAYS', 30);
  * @return array no_order (may start on customers who stopped ordering),
  *               hand_groups (a contact group they may add people to), sms
  *               (a marketing SMS can leave), products (may read products),
- *               assist (null while the person may not build the box, else
+ *               round (may read all the weekly round gathers), assist (null while the person may not build the box, else
  *               lack, assistant)
  */
 function ws_flow_templates_ways_fill($viewer, $lists = array())
 {
     $no_order = $lists['no_order'] ?? (function_exists('ws_flow_no_order_refusal') && (ws_flow_no_order_refusal($viewer) === ''));
     $groups = $lists['groups'] ?? (function_exists('ws_step_contact_group_choices') ? ws_step_contact_group_choices($viewer) : array());
-    $reads = $lists['reads'] ?? (function_exists('ws_flow_record_get_kinds') ? ws_flow_record_get_kinds($viewer) : array());
+    $reads = array_column($lists['reads'] ?? (function_exists('ws_flow_record_get_kinds') ? ws_flow_record_get_kinds($viewer) : array()), 'kind');
 
     return array(
         'no_order'    => !empty($no_order),
         'hand_groups' => !empty($groups),
         'sms'         => ($lists['sms'] ?? (function_exists('pg_sms_ready') && pg_sms_ready())) && pg_sms_marketing_identity_filled(pg_sms_marketing_settings()),
-        'products'    => in_array('product', array_column($reads, 'kind'), true),
+        'products'    => in_array('product', $reads, true),
+        'round'       => !array_diff(array('erp_invoice', 'product', 'form'), $reads),
         'assist'      => ws_flow_templates_ways_assist_fill($viewer, $lists['assist'] ?? null),
     );
 }
@@ -123,6 +128,46 @@ function ws_flow_ways_return_words()
         'no_subject'  => lang('About the return you asked for'),
         'no'          => lang('Hello,') . "\n\n" . lang('We cannot accept the return you asked for from your order {{trigger.order_number}}.') . "\n\n"
             . lang('{{node.ask.answer|If you would like to know why, answer this e-mail.}}'),
+    );
+}
+
+/**
+ * The e-mail to a customer whose wish to change a quote is refused, holding
+ * what the person who decided wrote.
+ *
+ * @return array subject, body
+ */
+function ws_flow_ways_quote_words()
+{
+    return array(
+        'subject' => lang('About our quote {{trigger.number}}'),
+        'body'    => lang('Hello,') . "\n\n" . lang('Thank you for writing to us about our quote {{trigger.number}}. We cannot make the change you asked for; the quote stays as we sent it.') . "\n\n"
+            . lang('{{node.ask.answer|If you would like to know why, answer this e-mail.}}'),
+    );
+}
+
+/**
+ * The value boxes that make a list of names, as an End box gathers it
+ * (["A","B"]), readable in a sentence: A, B. An empty list gives nothing,
+ * so the text reading it writes its fallback. Pure.
+ *
+ * @param string $id   what the boxes' ids start with; the last is $id
+ * @param string $from the End box
+ * @return array[] boxes by id
+ */
+function ws_flow_ways_named($id, $from)
+{
+    $value = function ($config) {
+        return array('kind' => 'value', 'config' => $config);
+    };
+
+    return array(
+        $id . '_open'  => $value(array('rule' => 'split', 'a' => '{{node.' . $from . '.list}}', 'b' => '["', 'c' => '2')),
+        $id . '_close' => $value(array('rule' => 'split', 'a' => '{{node.' . $id . '_open.value}}', 'b' => '"]', 'c' => '1')),
+        // A space at an end of a setting is trimmed: it goes in between the
+        // quotes, which the last box takes out.
+        $id . '_apart' => $value(array('rule' => 'replace', 'a' => '{{node.' . $id . '_close.value}}', 'b' => '","', 'c' => '", "')),
+        $id            => $value(array('rule' => 'replace', 'a' => '{{node.' . $id . '_apart.value}}', 'b' => '"', 'c' => '')),
     );
 }
 
@@ -228,7 +273,7 @@ function ws_flow_ways_until($from, $at, $days)
  * no right for is left out. Pure but for the words.
  *
  * @param array $fill ws_flow_templates()'s; ways: ws_flow_templates_ways_fill()
- * @param array $days today, tomorrow (YYYY-MM-DD)
+ * @param array $days today, tomorrow, monday (YYYY-MM-DD)
  * @return array[]
  */
 function ws_flow_templates_ways($fill, $days)
@@ -416,6 +461,83 @@ function ws_flow_templates_ways($fill, $days)
         ),
         'edges' => array(array('start', 'ask', 'next'), array('ask', 'yes', 'approved'), array('ask', 'take', 'approved'), array('ask', 'no', 'rejected'), array('ask', 'close', 'rejected'),
             array('ask', 'late', 'expired'), array('ask', 'gone', 'withdrawn')));
+
+    // The customer is written to only when the change is refused. A quote
+    // whose customer has no address, or an e-mail that failed, is a task.
+    $words = ws_flow_ways_quote_words();
+    $wish = lang('What the customer asks for: {{trigger.note}}');
+    $out[] = array('key' => 'quote_change', 'category' => 'sales', 'icon' => 'bi-pencil-square',
+        'title' => lang('A quote asks for a change'),
+        'help' => lang('When a customer asks for a change of a sales quote, you are asked in the channel. Accepted, a task to rework the quote opens; refused, the customer gets your answer by e-mail.'),
+        'boxes' => array(
+            'start' => $on('erp.quote.change_requested'),
+            'ask'   => $ask(lang('Rework the quote {{trigger.number}}?'), $wish . "\n" . $record . "\n" . lang('What you write here goes into the task when you accept, and to the customer by e-mail when you refuse.'), 48,
+                lang('A note for the task, or what the customer reads')),
+            'work'  => $task(lang('Rework the quote {{trigger.number}}'), $wish . "\n" . lang('Note: {{node.ask.answer}}') . "\n" . $record, 1, 'high'),
+            'no'    => $mail($words['subject'], $words['body']),
+            'went'  => $is('{{node.no.sent}}', 'eq', '1'),
+            'call'  => $task(lang('Tell the customer that the quote {{trigger.number}} stays as it is'), lang('No e-mail could be sent. The run says why.') . "\n" . $record, 1),
+            'late'  => array('kind' => 'notify', 'config' => array('user_ids' => array($me), 'text' => lang('Nobody decided in time on the change of the quote {{trigger.number}}: {{record}}')), 'setting' => array('person', 'user_ids')),
+            'gone'  => $end,
+        ),
+        'edges' => array(array('start', 'ask', 'next'), array('ask', 'work', 'approved'), array('ask', 'no', 'rejected'), array('no', 'went', 'done'), array('no', 'call', 'failed'),
+            array('went', 'call', 'no'), array('ask', 'late', 'expired'), array('ask', 'gone', 'withdrawn')));
+
+    // Three lists one after the other, so that the report, which reads all
+    // of them, never comes before one; a list that cannot be read fails the
+    // run, which says so. A message is between two and nine days old in one
+    // weekly round only, so none becomes a task twice.
+    $lack = !$store ? 'store' : ((array_key_exists('erp', (array) ($fill['modules'] ?? array())) && empty($fill['modules']['erp'])) ? 'erp' : '');
+
+    if (!empty($ways['round']) || ($lack !== '')) {
+        $find = function ($record, $where, $dir, $sum = '') {
+            return array('kind' => 'records_find', 'config' => array('record' => $record, 'page_id' => 0, 'match' => 'all',
+                'where' => (string) json_encode($where), 'dir' => $dir, 'limit' => WS_FLOW_WAYS_ROUND_MAX, 'sum' => $sum));
+        };
+        $rule = function ($column, $op, $value) {
+            return array('column' => $column, 'op' => $op, 'value' => $value);
+        };
+        $each = function ($from, $fields = array()) {
+            return array('kind' => 'for_each', 'config' => array('mode' => 'list', 'list' => '{{node.' . $from . '.list}}', 'path' => '', 'fields' => array_merge(array('record_id'), $fields)));
+        };
+        $read = function ($record, $from) {
+            return array('kind' => 'record_get', 'config' => array('record' => $record, 'id' => '{{node.' . $from . '.record_id}}'));
+        };
+        $until = function ($from, $collect = '') {
+            return array('kind' => 'for_each_end', 'config' => array('for_each' => $from, 'collect' => $collect));
+        };
+        $report = lang('Overdue invoices: {{node.due.count}}. Open in total: {{node.due.sum|0}}.') . "\n" . '{{node.invoices.value|–}}' . "\n\n"
+            . lang('Products running low: {{node.low.count}}.') . "\n" . '{{node.products.value|–}}' . "\n\n"
+            . lang('Form messages two to eight days old: {{node.old.count}}. Tasks opened: {{node.old_end.done}}.');
+
+        $out[] = array('key' => 'weekly_round', 'category' => 'sales', 'icon' => 'bi-clipboard2-check',
+            'title' => lang('The shop\'s weekly round'),
+            'help' => lang('Each Monday the overdue invoices are summed, the products running low are listed, and each message of a form left for two days becomes a task. One report goes to the channel and by e-mail. Up to 20 of each are taken.'),
+            'lack' => $lack,
+            'boxes' => array(
+                'start'    => array('kind' => 'schedule', 'config' => array('date' => $days['monday'], 'time' => '08:30', 'repeat' => 'weekly', 'every' => 1, 'days' => array(1), 'until' => ''),
+                    'setting' => array('time', 'time')),
+                'due'      => $find('erp_invoice', array($rule('direction', 'eq', 'sales'), $rule('overdue', 'eq', '1')), 'asc', 'open_amount'),
+                'due_each' => $each('due'),
+                'due_read' => $read('erp_invoice', 'due_each'),
+                'due_end'  => $until('due_each', '{{node.due_read.number}}'),
+                'low'      => $find('product', array($rule('low_stock', 'eq', '1')), 'asc'),
+                'low_each' => $each('low'),
+                'low_read' => $read('product', 'low_each'),
+                'low_end'  => $until('low_each', '{{node.low_read.name}}'),
+                'old'      => $find('form', array($rule('complete', 'eq', '1'), $rule('submitted_age', 'gte', '2'), $rule('submitted_age', 'lt', '9')), 'asc') + array('setting' => array('form', 'page_id')),
+                'old_each' => $each('old', array('reference_code', 'submitted', 'answers')),
+                'old_task' => $task(lang('Answer the form message {{node.old_each.reference_code}}'), lang('Sent on {{node.old_each.submitted}}. If it is answered already, finish this task.') . "\n\n" . '{{node.old_each.answers}}', 1),
+                'old_end'  => $until('old_each'),
+            ) + ws_flow_ways_named('invoices', 'due_end') + ws_flow_ways_named('products', 'low_end') + array(
+                'post'     => $post(lang('The shop\'s weekly round') . "\n\n" . $report),
+                'mail'     => array('kind' => 'email', 'config' => array('to' => (string) ($fill['email'] ?? ''), 'subject' => lang('The shop\'s weekly round'), 'body' => $report), 'setting' => array('address', 'to')),
+            ),
+            'edges' => array(array('start', 'due', 'next'), array('due', 'due_each', 'done'), array('due_each', 'due_read', 'each'), array('due_read', 'due_end', 'done'),
+                array('due_end', 'low', 'done'), array('low', 'low_each', 'done'), array('low_each', 'low_read', 'each'), array('low_read', 'low_end', 'done'),
+                array('low_end', 'old', 'done'), array('old', 'old_each', 'done'), array('old_each', 'old_task', 'each'), array('old_task', 'old_end', 'done'),
+                array('old_end', 'post', 'done'), array('post', 'mail', 'done'), array('post', 'mail', 'failed')));
+    }
 
     // The event comes with every review sent, so the run looks at the mean
     // only on the last one of the round.

@@ -3632,6 +3632,7 @@
     "Overdue after {var:1} day{suffix:1}, daily at {var:2}": "{var:1} gün gecikince, her gün {var:2}",
     "Overdue after {var:1} day{suffix:1}, weekly at {var:2}": "{var:1} gün gecikince, her hafta {var:2}",
     "Overdue invoices every Monday": "Her pazartesi vadesi geçmiş faturalar",
+    "Overdue invoices: {{node.due.count}}. Open in total: {{node.due.sum|0}}.": "Vadesi geçmiş faturalar: {{node.due.count}}. Toplam açık tutar: {{node.due.sum|0}}.",
     "Overdue receivable reminder": "Vadesi geçmiş alacak hatırlatması",
     "Overdue receivable reminders": "Gecikmiş alacak hatırlatmaları",
     "Overdue receivables": "Vadesi geçen alacaklar",

@@ -2791,6 +2791,7 @@
     "Sent notifications": "Gönderilen bildirimler",
     "Sent now: {var:1}": "Şu an gönderilen: {var:1}",
     "Sent on the site": "Sitede gönderildi",
+    "Sent on {{node.old_each.submitted}}. If it is answered already, finish this task.": "Gönderilme: {{node.old_each.submitted}}. Yanıtlandıysa bu görevi bitirin.",
     "Sent once the delivery note is written.": "İrsaliye kesilince gönderilir.",
     "Sent once to a new conversation's customer, at most once a day to an address.": "Yeni bir konuşmanın müşterisine bir kez, aynı adrese günde en çok bir kez gönderilir.",
     "Sent once to the customer of a new conversation, from the mailbox's address and the way answers are sent; not to a sender the checking server found forged, and at most once a day to the same address.": "Yeni bir konuşmanın müşterisine bir kez, kutunun adresinden ve yanıtların gönderildiği yoldan gönderilir; denetleyen sunucunun sahte bulduğu gönderene gönderilmez ve aynı adrese günde en çok bir kez gider.",

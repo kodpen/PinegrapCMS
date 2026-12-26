@@ -2446,6 +2446,8 @@
     "Rewards earned: {var:1}": "Récompenses obtenues : {var:1}",
     "Rewards kept": "Récompenses conservées",
     "Rework the quote": "Revoir le devis",
+    "Rework the quote {{trigger.number}}": "Reprendre le devis {{trigger.number}}",
+    "Rework the quote {{trigger.number}}?": "Reprendre le devis {{trigger.number}} ?",
     "Rewrite with AI": "Réécrire avec l’IA",
     "Rewrites the whole page": "Réécrit toute la page",
     "Rewritten by the editor": "Réécrit par l’éditeur",

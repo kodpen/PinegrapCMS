@@ -2542,6 +2542,8 @@
     "Rewards earned: {var:1}": "Kazanılan ödüller: {var:1}",
     "Rewards kept": "Geçerli ödüller",
     "Rework the quote": "Teklifi yeniden düzenle",
+    "Rework the quote {{trigger.number}}": "{{trigger.number}} numaralı teklifi yeniden hazırlayın",
+    "Rework the quote {{trigger.number}}?": "{{trigger.number}} numaralı teklif yeniden hazırlansın mı?",
     "Rewrite with AI": "Yapay zekâyla yeniden yaz",
     "Rewrites the whole page": "Tüm sayfayı yeniden yazar",
     "Rewritten by the editor": "Editör tarafından yeniden yazıldı",

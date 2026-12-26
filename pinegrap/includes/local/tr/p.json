@@ -3619,6 +3619,7 @@
     "Products only (ECOMMERCE required)": "Sadece ürünler (ECOMMERCE gerekli)",
     "Products reached in {var:1} and the groups under it: {var:2}.": "{var:1} grubunda ve altındaki gruplarda ulaşılan ürün: {var:2}.",
     "Products retrieved successfully.": "Ürünler başarıyla getirildi.",
+    "Products running low: {{node.low.count}}.": "Azalan ürünler: {{node.low.count}}.",
     "Products scoring under 55 out of 100 on title, description, keywords and content.": "Başlık, açıklama, anahtar kelime ve içerik açısından 100 üzerinden 55 altında kalan ürünler.",
     "Products short of stock: {var:1}": "Stoğu yetmeyen ürün: {var:1}",
     "Products shown": "Gösterilen ürünler",
