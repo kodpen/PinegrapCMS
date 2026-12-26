@@ -55,5 +55,5 @@ function test_download_assistant_session_started_without_init()
 
 	pg_assert_true($first_start !== false, 'the helper is called');
 	pg_assert_true($first_start < $first_read, 'the session starts before it is read');
-	pg_assert_same(3, substr_count($source, 'da_session_start();'), 'started on each of the three branches');
+	pg_assert_same(4, substr_count($source, 'da_session_start();'), 'started on each of the three branches, and again after a part');
 }
