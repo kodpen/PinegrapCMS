@@ -72,11 +72,12 @@ function test_page_form_reads_do_not_grow_with_the_rows()
 		}
 
 		// A user's right is asked at most once a calendar, not once for each of
-		// the two lists; the groups' rights are one read.
+		// the two lists; the groups' rights are one read,
+		// which the list drawn after them uses too.
 		pg_assert_true($many['page']['rights'] <= (($role < 3) ? 0 : 60), 'role ' . $role . ': the rights on calendars');
 
-		foreach (array('groups', 'one_group_list') as $part) {
-			pg_assert_same(($role < 3) ? 0 : 1, $many[$part]['rights'], 'role ' . $role . ', ' . $part . ': the rights on groups');
+		foreach (array('groups' => 1, 'one_group_list' => 0) as $part => $rights) {
+			pg_assert_same(($role < 3) ? 0 : $rights, $many[$part]['rights'], 'role ' . $role . ', ' . $part . ': the rights on groups');
 		}
 	}
 }
