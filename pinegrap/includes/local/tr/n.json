@@ -3741,6 +3741,7 @@
     "Not every column was recognised by its heading. Choose the column of the amounts and that of the tracking or order numbers, then read the file again.": "Her sütun başlığından tanınamadı. Tutar sütununu ve takip ya da sipariş numarası sütununu seçip dosyayı yeniden okuyun.",
     "Not every day by the sea is a beach day, and a grey afternoon is the best time for the spa.": "Deniz kenarındaki her gün plaj günü değildir; bulutlu bir öğleden sonra spa için en iyi zamandır.",
     "Not every decision e-mail could be sent. Those that did not go still wait; send them again later.": "Karar e-postalarının hepsi gönderilemedi. Gitmeyenler hâlâ bekliyor; daha sonra yeniden gönderin.",
+    "Not every order is listed here. The sums are over all of them.": "Burada siparişlerin tamamı listelenmiyor. Toplamlar hepsini kapsar.",
     "Not every selected element has a flex parent; the {var} rows are hidden.": "Seçilen öğelerin hepsinin üst öğesi flex değil; {var} satırları gizli.",
     "Not every selected element is a flex container; the {var} rows are hidden.": "Seçilen öğelerin hepsi flex kapsayıcı değil; {var} satırları gizli.",
     "Not every text is translated": "Tüm metinler çevrilmedi",
