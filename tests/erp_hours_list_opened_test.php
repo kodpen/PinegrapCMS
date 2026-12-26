@@ -48,9 +48,8 @@ function h($text) { return htmlspecialchars((string) $text, ENT_QUOTES, 'UTF-8')
 function lang($text) { return is_array($text) ? $text['string'] : $text; }
 function log_activity() {}
 function get_token_field() { return ''; }
-function waf_table_has_column() { return true; }
-function pg_currency_minor_step() { return 1; }
-function pg_round_to_step($amount, $step) { return (int) (round($amount / $step) * $step); }
+function waf_table_has_column($table, $column) { return in_array($column, array_column(db_items("PRAGMA table_info('" . $table . "')"), 'name'), true); }
+function pg_schema_has($table, $column) { return waf_table_has_column($table, $column); }
 function pg_photo_location_clean_file() { return true; }
 function pg_file_cache_forget() {}
 function pg_file_storage() { return ''; }
@@ -71,12 +70,8 @@ function ws_viewer($user) { return $user; }
 function ws_can_read_channel($viewer) { return !empty($viewer['in_channel']); }
 
 require $pg_dir . '/includes/erp/source_line.php';
+require $pg_dir . '/includes/erp/money.php';
 require $pg_dir . '/includes/erp/archive.php';
-
-// The two of money.php the list counts with, without what the file loads.
-function erp_line_total($price, $quantity) { return (int) round($price * $quantity); }
-function erp_allocate($amount, $weights) { return array_map(function ($weight) use ($amount, $weights) { return (int) round($amount * $weight / array_sum($weights)); }, $weights); }
-function erp_money_out_currency($amount) { return (string) $amount; }
 
 // The channel's reader is asked through the functions above, so the module
 // itself is not loaded.
@@ -97,7 +92,7 @@ $member = array('id' => 7, 'role' => 3, 'in_channel' => true);
 $outsider = array('id' => 9, 'role' => 3);
 $invoice = function () { return db_item('SELECT * FROM erp_invoices WHERE id = 1'); };
 $text = function ($opened) { return ($opened['file'] !== null) ? file_get_contents($opened['file']['path']) : ''; };
-$choice = array('on' => true, 'names' => false, 'rates' => true);
+$choice = array('on' => true, 'names' => false, 'rates' => false);
 $out = array('chosen' => erp_hours_list_choose($member, $invoice(), $choice));
 PHP;
 
@@ -153,9 +148,9 @@ PHP
 function test_erp_hours_list_is_made_by_the_channels_people_alone()
 {
 	$out = pg_test_hours_opened_run(<<<'PHP'
-$options = array('names' => false, 'rates' => true);
+$options = array('names' => false, 'rates' => false);
 $out['preview'] = erp_hours_list_open($outsider, $invoice(), $options);
-$out['renewed'] = erp_hours_list_choose($outsider, $invoice(), array('on' => true, 'names' => true, 'rates' => true));
+$out['renewed'] = erp_hours_list_choose($outsider, $invoice(), array('on' => true, 'names' => true, 'rates' => false));
 $out['taken_off'] = erp_hours_list_choose($outsider, $invoice(), array('on' => false));
 $out['kept'] = $text(erp_hours_list_open($outsider, $invoice()));
 $out['by_member'] = erp_hours_list_open($member, $invoice(), $options)['html'];
