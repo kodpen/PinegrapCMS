@@ -542,7 +542,9 @@ if (!defined('PG_SETTINGS_ENTRY')) {
                 @rmdir($backup_test_directory);
             }
 
-            if ($backup_test_result['ok']) {
+            if ($backup_test_result['ok'] && !empty($backup_test_result['unchecked'])) {
+                $liveform->add_notice(lang('The remote backup destination accepted the test file. This server does not tell the size of a file, so a copy that arrives cut short is not noticed.'));
+            } elseif ($backup_test_result['ok']) {
                 $liveform->add_notice(lang('The remote backup destination accepted the test file.'));
             } else {
                 $liveform->add_warning(lang(array('string' => 'The remote backup destination refused the test file: {var:1}', 'vars' => array(h($backup_test_result['error'])))));
