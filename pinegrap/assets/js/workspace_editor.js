@@ -264,6 +264,10 @@
 
     // One line of text as nodes: tags, code, links, emphasis.
     //
+    // A link's words hold no ], or square brackets in pairs
+    // ([New_Image[1].mp4](address)): the shape of pg_markdown_words_nested()
+    // (includes/fn/markdown.php).
+    //
     // An address ends where a quote, an angle bracket or an apostrophe
     // starts, as ws_text_address_char() reads it on the server: a Turkish
     // suffix (kodpen.com'da) is never part of the link.
@@ -274,7 +278,7 @@
     // which older browsers cannot read (a syntax error stops the whole
     // bundle); the start of what is left of the line is never after a =.
     function inlineNodes(text, labels, parent) {
-        var pattern = /(<[@#][a-z_]+:[0-9]{1,10}>)|`([^`\n]{1,300})`|\[([^\]\n]{1,300})\]\(((?:https?:\/\/|mailto:)[^\s()<>"']{1,1000})\)|\*\*([^*\n]{1,300})\*\*|~~([^~\n]{1,300})~~|(^|[^\p{L}\p{N}_])_([^_\n]{1,300}?)_(?![\p{L}\p{N}_])|(^|[^=])==([^=\s](?:[^=\n]{0,298}[^=\s])?)==(?!=)/u;
+        var pattern = /(<[@#][a-z_]+:[0-9]{1,10}>)|`([^`\n]{1,300})`|\[([^\]\n]{1,300}|[^[\]\n]{0,300}(?:\[[^[\]\n]{0,300}(?:\[[^[\]\n]{0,300}\](?!\()[^[\]\n]{0,300}){0,4}\](?!\()[^[\]\n]{0,300}){1,5})\]\(((?:https?:\/\/|mailto:)[^\s()<>"']{1,1000})\)|\*\*([^*\n]{1,300})\*\*|~~([^~\n]{1,300})~~|(^|[^\p{L}\p{N}_])_([^_\n]{1,300}?)_(?![\p{L}\p{N}_])|(^|[^=])==([^=\s](?:[^=\n]{0,298}[^=\s])?)==(?!=)/u;
         var rest = String(text || '');
         var guard = 0;
 
@@ -1779,7 +1783,13 @@
         // sets code aside first: its words stay in the link without the code.
         if (tag === 'A') {
             var url = cleanUrl(node.getAttribute('href'));
-            var words = inner.replace(/\n/g, ' ').replace(/[\[\]]/g, '');
+            var words = inner.replace(/\n/g, ' ');
+
+            // Square brackets stay where inlineNodes() reads them back:
+            // in pairs, two levels deep.
+            if (!/^[^[\]\n]{0,300}(?:\[[^[\]\n]{0,300}(?:\[[^[\]\n]{0,300}\](?!\()[^[\]\n]{0,300}){0,4}\](?!\()[^[\]\n]{0,300}){1,5}$/.test(words)) {
+                words = words.replace(/[\[\]]/g, '');
+            }
 
             if (!url || words.trim() === '' || url.length > 1000) {
                 return inner;
@@ -1886,7 +1896,7 @@
     // without its scheme.
     function mediaLine(line, base) {
         var site = String(base || '').replace(/^https?:\/\//i, '').toLowerCase();
-        var match = /^[ \t]*\[([^\]\n]{1,300})\]\((https?:\/\/([^\s()<>"']{1,1000}))\)[ \t]*$/i.exec(String(line || ''));
+        var match = /^[ \t]*\[([^\]\n]{1,300}|[^[\]\n]{0,300}(?:\[[^[\]\n]{0,300}(?:\[[^[\]\n]{0,300}\](?!\()[^[\]\n]{0,300}){0,4}\](?!\()[^[\]\n]{0,300}){1,5})\]\((https?:\/\/([^\s()<>"']{1,1000}))\)[ \t]*$/i.exec(String(line || ''));
 
         if (site === '' || !match || match[3].slice(0, site.length).toLowerCase() !== site) {
             return null;
@@ -1932,7 +1942,7 @@
 
     function blockSummaryOf(kind, markup) {
         if (kind === 'media') {
-            var link = /^\s*\[([^\]\n]+)\]\(([^)\s]+)\)/.exec(markup) || ['', markup, ''];
+            var link = /^\s*\[([^\n]+?)\]\(([^)\s]+)\)/.exec(markup) || ['', markup, ''];
 
             return { icon: MEDIA_ICONS[fileKind(link[2].split(/[?#]/)[0])] || MEDIA_ICONS.file, label: link[1].trim(), preview: '' };
         }

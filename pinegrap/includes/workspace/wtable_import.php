@@ -29,6 +29,7 @@ if (!defined('PG_FUNCTIONS_DIR')) {
 
 // How a cell is read as a date or a number.
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/import_cell.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/markdown.php');
 
 /**
  * The column types an import guesses or lets the person choose; a list is
@@ -1023,7 +1024,7 @@ function ws_wtable_import_note_cell($text, $names = array())
         return $match[2] . ':' . $match[3];
     }, (string) $text);
 
-    $text = preg_replace('/\[([^\]]*)\]\([^)\s]*\)/u', '$1', $text);
+    $text = preg_replace('/\[([^\]]*|' . pg_markdown_words_nested() . ')\]\([^)\s]*\)/u', '$1', $text);
     $text = trim($text);
 
     while (preg_match('/^(\*\*|__|~~|==|`|\*|_)(\S(?:.*\S)?)\1$/us', $text, $match)) {

@@ -21,6 +21,7 @@ if (!defined('PG_FUNCTIONS_DIR')) {
 }
 
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/agent_guide_panel.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/markdown.php');
 
 // At most this many screens a find_screen answer.
 if (!defined('WS_TALK_FIND_SCREENS')) {
@@ -370,7 +371,7 @@ function ws_talk_screen_links_check($text, $allowed, $all, $base, $exists)
         return array('keep', ($url === $rel) ? $url : $base . $rel);
     };
 
-    $text = preg_replace_callback('#\[([^\]\n]{1,300})\]\(((?:https?://[^\s()<>"]+)|(?:/[^\s()<>"]*))\)#i', function ($match) use ($judge, $relative) {
+    $text = preg_replace_callback('#\[([^\]\n]{1,300}|' . pg_markdown_words_nested() . ')\]\(((?:https?://[^\s()<>"]+)|(?:/[^\s()<>"]*))\)#i', function ($match) use ($judge, $relative) {
         if ((substr($match[2], 0, 1) === '/') && ($relative($match[2]) === null)) {
             return $match[0];
         }

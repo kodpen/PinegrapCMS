@@ -348,6 +348,115 @@ function pg_markdown_nest($s)
 }
 
 /**
+ * The words of a [words](address) link that hold square brackets in pairs
+ * ("New_Image[1].mp4"), as a piece of a pattern for a reader that finds
+ * links with one: five pairs, each holding up to four more, 300 characters
+ * between brackets. Every length is bounded, and the piece stays small: the
+ * address beside it (ws_format_text()) takes most of the 64 KB a compiled
+ * pattern may have. An inner "]" followed by "(" ends it: a link inside the words stays the link it is. No groups are
+ * captured. Used as ([^\]\n]{1,300}|<this>), the words without a "]" first.
+ *
+ * @param string $exclude characters the words may not hold (a regex class
+ *                        fragment)
+ * @return string
+ */
+function pg_markdown_words_nested($exclude = '')
+{
+    // Possessive: a bracket has to follow each run, so a shorter try never
+    // helps, and a pattern that cannot match gives up at once.
+    $run = '[^\[\]\n' . $exclude . ']{0,300}+';
+    $close = '\](?!\()';
+
+    return $run . '(?:\[' . $run . '(?:\[' . $run . $close . $run . '){0,4}+' . $close . $run . '){1,5}+';
+}
+
+/**
+ * The text with its [words](address "title") links, or its ![words](…)
+ * pictures, put through $draw. The words hold no line end; their square
+ * brackets pair up, to any depth, and hold no link of their own, or the
+ * words hold no "]" at all. The brackets are read once, left to right, so
+ * the time grows with the text's length whatever it holds, and an address
+ * the pattern gives up on leaves the text as written.
+ *
+ * @param string $text
+ * @param bool $picture
+ * @param callable $draw given the words, the address and the title ('' for
+ *                       none), answers what stands in the text instead
+ * @return string
+ */
+function pg_markdown_bracketed($text, $picture, $draw)
+{
+    if (strpos($text, '](') === false) {
+        return $text;
+    }
+
+    // \x01 and \x02 are allowed in an address: an escape put aside there
+    // ("foo\_bar", "\(") is part of it.
+    $address = '/\G\(((?:[^()\x00\x03-\x20]++|\([^()\x00\x03-\x20]*+\))*+)(?:[ \t]+"([^"\n]*)")?\)/';
+    $length = strlen($text);
+    $starts = array();   // every "[", in order
+    $ends = array();     // "[" => its "]", where an address follows
+    $found = array();    // "]" => what the address pattern matched
+    $open = array();     // the "[" not paired yet, with the links read before
+    $waiting = array();  // the "[" with no "]" after them yet
+    $links = 0;
+
+    for ($i = strcspn($text, "[]\n"); $i < $length; $i += 1 + strcspn($text, "[]\n", $i + 1)) {
+        if ($text[$i] === '[') {
+            $starts[] = $i;
+            $waiting[] = $i;
+            $open[] = array($i, $links);
+            continue;
+        }
+
+        if ($text[$i] === "\n") {
+            $open = array();
+            $waiting = array();
+            continue;
+        }
+
+        $pair = array_pop($open);
+
+        if (($i + 1 < $length) && ($text[$i + 1] === '(') && preg_match($address, $text, $m, 0, $i + 1)) {
+            $found[$i] = $m;
+
+            foreach ($waiting as $start) {
+                if ($picture || ($i > $start + 1)) {
+                    $ends[$start] = $i;
+                }
+            }
+
+            if (($pair !== null) && ($pair[1] === $links) && ($picture || ($i > $pair[0] + 1))) {
+                $ends[$pair[0]] = $i;
+            }
+
+            $links++;
+        }
+
+        $waiting = array();
+    }
+
+    $out = '';
+    $at = 0;
+
+    foreach ($starts as $start) {
+        $from = $picture ? $start - 1 : $start;
+
+        if (!isset($ends[$start]) || ($from < $at) || ($picture && ($text[$from] !== '!'))) {
+            continue;
+        }
+
+        $end = $ends[$start];
+        $m = $found[$end];
+        $out .= substr($text, $at, $from - $at)
+            . $draw((string) substr($text, $start + 1, $end - $start - 1), $m[1], isset($m[2]) ? $m[2] : '');
+        $at = $end + 1 + strlen($m[0]);
+    }
+
+    return $out . substr($text, $at);
+}
+
+/**
  * Inline Markdown to HTML: the pieces that must not be read again (code,
  * escapes, pictures, links, addresses) are put aside as \x01n\x02, the rest
  * is escaped and marked up, then the pieces come back. \x03 is a hard
@@ -389,9 +498,6 @@ function pg_markdown_inline($text)
 
         return pg_markdown_nest($s);
     };
-    // \x01 and \x02 are allowed in an address: an escape put aside there
-    // ("foo\_bar", "\(") is part of it.
-    $url = '((?:[^()\x00\x03-\x20]|\([^()\x00\x03-\x20]*\))*)(?:[ \t]+"([^"\n]*)")?';
 
     // Code and escapes in one pass from the left: an escaped tick opens no
     // code, and a backslash inside code stays.
@@ -402,33 +508,33 @@ function pg_markdown_inline($text)
 
         return $put('<code>' . pg_markdown_esc($m[1]) . '</code>', $m[1]);
     }, $text);
-    $text = preg_replace_callback('/!\[([^\]\n]*)\]\(' . $url . '\)/', function ($m) use ($put, $back_plain) {
-        $alt = $back_plain($m[1]);
-        $src = pg_markdown_safe_url($back_plain($m[2]), true);
+    $text = pg_markdown_bracketed($text, true, function ($alt, $src, $title) use ($put, $back_plain) {
+        $alt = $back_plain($alt);
+        $src = pg_markdown_safe_url($back_plain($src), true);
 
         if ($src === false) {
             return $put(pg_markdown_esc($alt), $alt);
         }
 
-        $title = isset($m[3]) ? $back_plain($m[3]) : '';
+        $title = $back_plain($title);
 
         return $put('<img src="' . pg_markdown_esc($src) . '" alt="' . pg_markdown_esc($alt) . '"'
             . (($title !== '') ? ' title="' . pg_markdown_esc($title) . '"' : '')
             . ' class="img-fluid" loading="lazy">', $alt);
-    }, $text);
-    $text = preg_replace_callback('/\[([^\]\n]+)\]\(' . $url . '\)/', function ($m) use ($put, $back_plain, $back_html, $marks) {
-        $label = $back_html($marks(pg_markdown_esc($m[1])));
-        $words = $back_plain($m[1]);
-        $href = pg_markdown_safe_url($back_plain($m[2]), false);
+    });
+    $text = pg_markdown_bracketed($text, false, function ($label, $href, $title) use ($put, $back_plain, $back_html, $marks) {
+        $words = $back_plain($label);
+        $label = $back_html($marks(pg_markdown_esc($label)));
+        $href = pg_markdown_safe_url($back_plain($href), false);
 
         if ($href === false) {
             return $put($label, $words);
         }
 
-        $title = isset($m[3]) ? $back_plain($m[3]) : '';
+        $title = $back_plain($title);
 
         return $put('<a href="' . pg_markdown_esc($href) . '"' . (($title !== '') ? ' title="' . pg_markdown_esc($title) . '"' : '') . '>' . $label . '</a>', $words);
-    }, $text);
+    });
     $text = preg_replace_callback('/<((?:https?:\/\/|mailto:)[^\x00-\x20<>]+)>/', function ($m) use ($put, $back_plain) {
         $address = $back_plain($m[1]);
 

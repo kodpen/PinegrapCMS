@@ -10,7 +10,7 @@ module: markdown
 
 ## How are they found?
 - `pg_markdown_bracketed()` and its twin `bracketed()` (`assets/js/pg_markdown.js`) go over the brackets once, with a stack; only the address after a `]` is a pattern, tried at its place. The time grows with the text's length, whatever it holds.
-- The pattern before it answered null for an address of about 100,000 characters (the JIT stack), and the whole text was drawn empty; now such an address is a link, and a pattern that gives up leaves the text as written.
+- The pattern before it answered null for an address of about 10,000 characters (8,000 still passed; the JIT stack), and the whole paragraph was drawn empty; now such an address is a link, and a pattern that gives up leaves the text as written.
 
 ## Where else is the same form read?
 - In the Workspace, by patterns of its own with a limit on every length: `workspace/workspace-link-words.md`. They share `pg_markdown_words_nested()` (`includes/fn/markdown.php`).

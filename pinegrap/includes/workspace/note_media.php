@@ -21,6 +21,8 @@ if (!defined('PG_FUNCTIONS_DIR')) {
     exit;
 }
 
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/markdown.php');
+
 /**
  * Where this site's files are served: its host and path, without the
  * scheme ("example.com/" or "example.com/shop/").
@@ -51,7 +53,7 @@ function ws_note_media_line($line, $base)
 {
     $base = strtolower((string) $base);
 
-    if (($base === '') || !preg_match('#^[ \t]*\[([^\]\n]{1,300})\]\((https?://([^\s()<>"\']{1,1000}))\)[ \t]*$#i', (string) $line, $match)) {
+    if (($base === '') || !preg_match('#^[ \t]*\[([^\]\n]{1,300}|' . pg_markdown_words_nested() . ')\]\((https?://([^\s()<>"\']{1,1000}))\)[ \t]*$#i', (string) $line, $match)) {
         return null;
     }
 
