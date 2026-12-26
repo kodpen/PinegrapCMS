@@ -71,7 +71,7 @@ function test_designer_block_rule_fixes_every_row()
 
 		foreach ($row['old'] as $old) {
 			pg_assert_same(0, strpos($old, $row['selector'] . ' '), $name . ': the old text is that rule');
-			pg_assert_false(strpos($old, "\n") !== false, $name . ': one line, as the writers write a rule');
+			pg_assert_same(substr_count($today, "\n"), substr_count($old, "\n"), $name . ': on as many lines as the writers write the rule');
 			// A rule that gave a part of itself to another one comes with it.
 			$with = isset($row['with']) ? designer_block_rule_fixes_test_today(substr($row['with'], 1)) . "\n" : '';
 			pg_assert_same($with . $today, pg_designer_block_rule_fixes_css($with . $old), $name . ': becomes the rule of today');
@@ -84,7 +84,7 @@ function test_designer_block_rule_fixes_every_row()
 
 	pg_assert_same(array('.pg-museum-no', '.pg-restaurant-plate'), array_slice($selectors, 0, 2), 'the museum number and the restaurant plate are listed');
 
-	foreach (array('campsite-marker', 'cn-stages', 'clinic-rota', 'filmstudio-scope', 'bakery-cake', 'campsite-area', 'campsite-plot', 'appstudio-switch', 'theatre-stage', 'courses-play', 'map-list') as $name) {
+	foreach (array('campsite-marker', 'cn-stages', 'clinic-rota', 'filmstudio-scope', 'bakery-cake', 'campsite-area', 'campsite-plot', 'appstudio-switch', 'theatre-stage', 'courses-play', 'map-list', 'progress-8', 'scroll-progress') as $name) {
 		pg_assert_true(in_array('.pg-' . $name, $selectors, true), $name . ' is listed');
 	}
 
@@ -395,4 +395,19 @@ function test_designer_block_rule_fixes_step_calls_the_runner()
 	}
 
 	pg_assert_same(count($calls[2]), count(array_unique($calls[2])), 'every label of the call list is used once');
+}
+
+// A rule written on two lines is found as a whole; with one of its lines
+// changed by hand it stays.
+function test_designer_block_rule_fixes_rule_on_two_lines()
+{
+	$old = ".pg-scroll-progress { --bs-progress-height: .25rem; z-index: 1035; }\n.pg-scroll-progress .progress-bar { transition: none; }";
+	$new = designer_block_rule_fixes_test_today('pg-scroll-progress');
+	$css = ".own { color: red; }\n%s\n.pg-ratio-1x1 { aspect-ratio: 1; }\n";
+
+	pg_assert_contains('min-height: var(--bs-progress-height)', $new, 'the fill keeps the track open');
+	pg_assert_same(sprintf($css, $new), pg_designer_block_rule_fixes_css(sprintf($css, $old)), 'both lines are put right');
+
+	$edited = sprintf($css, str_replace('transition: none', 'transition: width 1s', $old));
+	pg_assert_same($edited, pg_designer_block_rule_fixes_css($edited), 'changed by hand it stays');
 }

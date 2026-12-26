@@ -172,7 +172,7 @@ function test_designer_blocks_construction_rules_reach_the_stylesheet()
 	$part = _pg_designer_block_css_parse(designer_blocks_construction_test_file());
 	pg_assert_same(array('pg-cn-stripe', 'pg-cn-board', 'pg-cn-stages', 'pg-cn-notice'), array_keys($part['rules']), 'the family\'s rules');
 	pg_assert_same(array('pg-cn-stripe', 'pg-cn-board'), $part['needs']['construction-hero'], 'the hero needs the stripe and the board');
-	pg_assert_same(array('pg-cn-stages'), $part['needs']['construction-progress'], 'the progress needs the stages');
+	pg_assert_same(array('pg-cn-stages', 'pg-progress-fill'), $part['needs']['construction-progress'], 'the progress needs the stages and the bar\'s fill');
 	pg_assert_same(array('pg-cn-stripe', 'pg-cn-notice'), $part['needs']['construction-notice'], 'the notice needs the stripe and the sheet');
 	$source = _pg_designer_block_css_source();
 	pg_assert_true(isset($source['rules']['pg-cn-stages']), 'the block stylesheet holds the family\'s rules');

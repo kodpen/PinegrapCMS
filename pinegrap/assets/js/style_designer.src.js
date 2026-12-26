@@ -7947,7 +7947,7 @@ const StyleDesigner = (function () {
                 lnk.rel = 'stylesheet';
                 lnk.dataset.gf = name;
                 lnk.href = googleFontUrl(name);
-                canvasDoc.head.appendChild(lnk);
+                _sdCanvasSheetAdd(lnk);
             }
         });
     }
@@ -9069,7 +9069,12 @@ const StyleDesigner = (function () {
         _SD_BX + '.sd-wrap[data-content-type="image"]:has(> img.w-100), .sd-wrap[data-content-type="image"]:has(> img.d-block) { display:block !important; width:100% !important; }',
         _SD_BX + '.sd-wrap[data-content-type="image"]:has(> img.img-fluid) { display:block !important; max-width:100% !important; }',
         // height:auto removed — explicit height values (from p.height / style attr) should not be overridden
-        _SD_BX + '.sd-wrap[data-content-type="image"] > img { display:block; max-width:100%; }',
+        _SD_BX + '.sd-wrap[data-content-type="image"] > img { max-width:100%; }',
+        // An img-fluid picture's wrapper is as wide as its place, so inside it
+        // the picture keeps the page's own display: text-center / text-end and
+        // the design's rules place it as on the page. In a flex or grid parent
+        // the page makes it a block. :where() keeps the rule's weight.
+        _SD_BX + '.sd-wrap[data-content-type="image"] > img:where(:not(.img-fluid), .card > * > *, [class*="-flex"] > * > *, [class*="-grid"] > * > *) { display:block; }',
         // Empty image placeholder — fills column width, provides a clickable target before a src is chosen
         '.sd-img-placeholder { width:100%; min-height:140px; background:linear-gradient(135deg,#e0c3fc,#8ec5fc); display:flex; flex-direction:column; align-items:center; justify-content:center; gap:.4rem; border-radius:.25rem; cursor:pointer; }',
         '.sd-img-placeholder .bi-image { font-size:2.5rem; color:rgba(0,0,0,.25); }',
@@ -28594,7 +28599,7 @@ const StyleDesigner = (function () {
                                             _bkH('span', _sdT('Roast'), 'text-body-secondary'),
                                             _bkH('span', roast, 'fw-semibold')
                                         ]),
-                                        _bkDiv('progress', _sdT('Roast Level'), [
+                                        _bkDiv('progress pg-progress-fill', _sdT('Roast Level'), [
                                             _bkDiv('progress-bar ' + width, _sdT('Roast Bar'))
                                         ], [
                                             { name: 'role',          value: 'progressbar' },
@@ -28863,7 +28868,7 @@ const StyleDesigner = (function () {
                                             _bkH('span', _sdT('Upgrade progress'), 'text-body-secondary'),
                                             _bkH('span', _sdT('75%'), 'fw-semibold')
                                         ]),
-                                        _bkDiv('progress', _sdT('Progress'), [ _bkDiv('progress-bar w-75', _sdT('Progress Bar')) ], [
+                                        _bkDiv('progress pg-progress-fill', _sdT('Progress'), [ _bkDiv('progress-bar w-75', _sdT('Progress Bar')) ], [
                                             { name: 'role',          value: 'progressbar' },
                                             { name: 'aria-label',    value: _sdT('Upgrade progress') },
                                             { name: 'aria-valuenow', value: '75' },
@@ -39583,6 +39588,14 @@ const StyleDesigner = (function () {
             typeof software_directory !== 'undefined' ? software_directory : 'pinegrap');
     }
 
+    // Puts a stylesheet of the design at the end of the canvas <head>, ahead
+    // of the theme file's link: the page prints the theme file after
+    // everything the design loads, its User Styles included. The link itself
+    // stays where it is; moving it would load the file again.
+    function _sdCanvasSheetAdd(el) {
+        canvasDoc.head.insertBefore(el, canvasDoc.getElementById('sd-custom-theme'));
+    }
+
     // Brings one family of canvas <link>s (ids prefix0, prefix1, …) to the
     // wanted hrefs. The links that already match from the start are kept:
     // removing a stylesheet and adding it back drops every animation and
@@ -39602,7 +39615,7 @@ const StyleDesigner = (function () {
             // most CDNs do). Same-origin URLs ignore the attribute.
             if (cors) link.crossOrigin = 'anonymous';
             link.href = hrefs[j];
-            canvasDoc.head.appendChild(link);
+            _sdCanvasSheetAdd(link);
         }
     }
 
@@ -39688,7 +39701,7 @@ const StyleDesigner = (function () {
 
         var pgStyle = canvasDoc.getElementById('pg-page-css');
         if (inlineCss.trim()) {
-            if (!pgStyle) { pgStyle = canvasDoc.createElement('style'); pgStyle.id = 'pg-page-css'; canvasDoc.head.appendChild(pgStyle); }
+            if (!pgStyle) { pgStyle = canvasDoc.createElement('style'); pgStyle.id = 'pg-page-css'; _sdCanvasSheetAdd(pgStyle); }
             if (pgStyle.textContent !== inlineCss) pgStyle.textContent = inlineCss;
         } else {
             if (pgStyle) pgStyle.parentNode.removeChild(pgStyle);
@@ -39699,7 +39712,7 @@ const StyleDesigner = (function () {
         var _lastExt = canvasDoc.querySelectorAll('link[id^="pg-ext-css-"]');
         _lastExt = _lastExt.length ? _lastExt[_lastExt.length - 1] : null;
         if (pgStyle && _lastExt && (pgStyle.compareDocumentPosition(_lastExt) & Node.DOCUMENT_POSITION_FOLLOWING)) {
-            canvasDoc.head.appendChild(pgStyle);
+            _sdCanvasSheetAdd(pgStyle);
         }
 
         // Defensive: drop any stale pg-page-overlays element. The iframe
@@ -39720,7 +39733,7 @@ const StyleDesigner = (function () {
             if (!usEl) {
                 usEl = canvasDoc.createElement('style');
                 usEl.id = 'pg-user-styles';
-                canvasDoc.head.appendChild(usEl);
+                _sdCanvasSheetAdd(usEl);
             }
             if (usEl.textContent !== userStylesCss) usEl.textContent = userStylesCss;
         } else if (usEl) {
@@ -39788,11 +39801,12 @@ const StyleDesigner = (function () {
         // any other style we just created/updated above would otherwise sit
         // after it and break the cascade for handwritten rules.
         // Only a stylesheet after it counts: the scripts live in <head> too,
-        // and moving a <style> re-adds it for nothing.
+        // and moving a <style> re-adds it for nothing. The theme file's link
+        // is the one that belongs after it (_sdCanvasSheetAdd()).
         if (usEl && usEl.parentNode === canvasDoc.head) {
             var _after = usEl.nextElementSibling;
-            while (_after && _after.tagName === 'SCRIPT') _after = _after.nextElementSibling;
-            if (_after) canvasDoc.head.appendChild(usEl);
+            while (_after && (_after.tagName === 'SCRIPT' || _after.id === 'sd-custom-theme')) _after = _after.nextElementSibling;
+            if (_after) _sdCanvasSheetAdd(usEl);
         }
 
         // The look and the palette go back right after Bootstrap, which the
@@ -39812,8 +39826,9 @@ const StyleDesigner = (function () {
     // when the real content lives elsewhere (a stylesheet's rules, a script's
     // code). The order follows the preview (_sdPreviewDocHtml()), the closest
     // client-side mirror of get_page_content.php: the look and the palette
-    // go right after the Bootstrap row, the user styles close the head, the
-    // scripts come in the front end's order (linked, JSON, classic, modules).
+    // go right after the Bootstrap row, the user styles and then the theme
+    // file close the head, the scripts come in the front end's order (linked,
+    // JSON, classic, modules).
     function _sdPageFrameRows() {
         var head = [], foot = [];
         var row = function (tag, attrs, inner, comment) {
@@ -39867,11 +39882,11 @@ const StyleDesigner = (function () {
             if (f.content) inlineNames.push(f.name || '');
         });
         if (!themeDone && themeRows.length) themeRows.forEach(function (r) { head.push(r); });
+        if (inlineNames.length) head.push(row('style', [['id', 'pg-page-css']], '/* ' + inlineNames.join(', ') + ' */', true));
+        if (userStyles) head.push(row('style', [['id', 'pg-user-styles']], '…', true));
         // The theme file (style.theme_id, or a moved design's classic theme).
         var themeFile = _sdThemeInUse();
         if (themeFile && themeFile.name.indexOf('.css') !== -1) head.push(row('link', [['rel', 'stylesheet'], ['href', themeFile.url]]));
-        if (inlineNames.length) head.push(row('style', [['id', 'pg-page-css']], '/* ' + inlineNames.join(', ') + ' */', true));
-        if (userStyles) head.push(row('style', [['id', 'pg-user-styles']], '…', true));
 
         var jsRows = _sdAssetsInPlay(assets.jsFiles);
         var classic = [];
@@ -108599,7 +108614,7 @@ const StyleDesigner = (function () {
         'pg-circle-40':    '.pg-circle-40 { width: 40px; height: 40px; }',
         'pg-circle-60':    '.pg-circle-60 { width: 60px; height: 60px; }',
         'pg-spacer-40':    '.pg-spacer-40 { width: 40px; }',
-        'pg-progress-8':   '.pg-progress-8 { height: 8px; }',
+        'pg-progress-8':   '.pg-progress-8 { height: 8px; } .pg-progress-8 .progress-bar { min-height: 8px; }',
         'pg-progress-18':  '.pg-progress-18 { height: 18px; }',
         'pg-sticky-1':     '.pg-sticky-1 { top: 1rem; }',
         'pg-tracking':     '.pg-tracking { letter-spacing: .1em; }',
@@ -108745,8 +108760,14 @@ const StyleDesigner = (function () {
         // and below an offcanvas or a dialog (1045, 1055).
         'pg-to-top':          '.pg-to-top { width: 3rem; height: 3rem; z-index: 1035; transition: opacity .2s ease, visibility .2s ease; }\n' +
                               '@media (prefers-reduced-motion: reduce) { .pg-to-top { transition: none; } }',
+        // A bar that takes its height from Bootstrap or the look. A theme file
+        // loaded after the design may open the track to the height of its
+        // content; the fill then holds it at the same height. A height given
+        // to the track still wins: a taller one stretches the fill, a lower
+        // one cuts it.
+        'pg-progress-fill':   '.pg-progress-fill .progress-bar { min-height: var(--bs-progress-height); }',
         'pg-scroll-progress': '.pg-scroll-progress { --bs-progress-height: .25rem; z-index: 1035; }\n' +
-                              '.pg-scroll-progress .progress-bar { transition: none; }'
+                              '.pg-scroll-progress .progress-bar { min-height: var(--bs-progress-height); transition: none; }'
     };
     // ctype -> the rules that block needs. Kept next to the rules so adding a
     // block is one line in each, and a block that needs nothing says nothing.
@@ -108765,6 +108786,8 @@ const StyleDesigner = (function () {
         'progress':             ['pg-progress-18'],
         'back-to-top':          ['pg-to-top'],
         'scroll-progress':      ['pg-scroll-progress'],
+        'menu-origins':         ['pg-progress-fill'],
+        'maintenance-centered': ['pg-progress-fill'],
         'turning-object':       ['pg-turn'],
         'faq-categorized':      ['pg-sticky-1'],
         'timeline-horizontal':  ['pg-circle-60'],
