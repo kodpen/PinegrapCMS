@@ -27,20 +27,25 @@ function pg_explorer_list_view_type($view_type)
 // What the flat view across folders shows. The pictures entry is the same
 // flat view narrowed to image types — the list pg_explorer_file_payload()
 // treats as images. The pages entry swaps the file list for every page on
-// the site instead. The Files view is narrowed by a scope; pictures and
-// pages carry no narrowing of their own.
+// the site instead, and the artifacts entry keeps the files made in the
+// Artifact Canvas (while the mark is not there to be read it is Files). The
+// Files view is narrowed by a scope; the others carry no narrowing of their
+// own here, an artifact's kind being chosen on the screen.
 function pg_explorer_list_filter($request)
 {
     $images_only = (isset($request['file_filter']) && ($request['file_filter'] == 'images'));
     $pages_only = (isset($request['file_filter']) && ($request['file_filter'] == 'pages'));
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/explorer_artifacts.php');
+    $artifacts_only = (isset($request['file_filter']) && ($request['file_filter'] == 'artifacts') && pg_artifacts_ready());
+
     $scope = (isset($request['file_scope']) && in_array($request['file_scope'], pg_explorer_file_scopes(), true)) ? $request['file_scope'] : '';
 
-    if ($images_only || $pages_only) {
+    if ($images_only || $pages_only || $artifacts_only) {
         $scope = '';
     }
 
-    return array('images_only' => $images_only, 'pages_only' => $pages_only, 'scope' => $scope);
+    return array('images_only' => $images_only, 'pages_only' => $pages_only, 'artifacts_only' => $artifacts_only, 'scope' => $scope);
 }
 
 // The restore details of one recycle_bin row: when it was deleted, the days
@@ -119,7 +124,9 @@ function pg_explorer_bin_closed_file($payload)
         'image_width' => 0,
         'image_height' => 0,
         'description' => '',
-        'pptx_canvas' => false));
+        'pptx_canvas' => false,
+        'artifact' => '',
+        'artifact_versions' => 0));
 }
 
 // The visits of a listing's pages (rows of pg_explorer_page_payload() read
@@ -198,6 +205,7 @@ function pg_explorer_handle_list_all_files($type, $request, $user, $folders_that
     $filter = pg_explorer_list_filter($request);
     $images_only = $filter['images_only'];
     $pages_only = $filter['pages_only'];
+    $artifacts_only = $filter['artifacts_only'];
     $scope = $filter['scope'];
 
     $archived_only = ($scope == 'archived');
@@ -317,6 +325,7 @@ function pg_explorer_handle_list_all_files($type, $request, $user, $folders_that
             . (($scope == 'attachments') ? " AND files.attachment = '1'" : "")
             // A language's picture of a Design Canvas file is listed nowhere.
             . pg_picture_tr_hidden_sql('files.id')
+            . ($artifacts_only ? " AND " . pg_artifacts_where_sql('files.id') : "")
             . " ORDER BY files.name");
 
         // An access rule is inherited down the folder tree, so it
@@ -358,7 +367,7 @@ function pg_explorer_handle_list_all_files($type, $request, $user, $folders_that
         'scope' => $scope,
         'current' => array(
             'id' => 0,
-            'name' => $pages_only ? lang('Pages') : ($images_only ? lang('Pictures') : (($scope != '') ? pg_explorer_file_scope_label($scope) : lang('Files'))),
+            'name' => $pages_only ? lang('Pages') : ($images_only ? lang('Pictures') : ($artifacts_only ? lang('Artifacts') : (($scope != '') ? pg_explorer_file_scope_label($scope) : lang('Files')))),
             'is_root' => true,
             'own_access_control_type' => '',
             'access_control_type' => 'public',
@@ -370,6 +379,8 @@ function pg_explorer_handle_list_all_files($type, $request, $user, $folders_that
         'folders' => array(),
         'pages' => $packed ? pg_explorer_rows_packed($all_pages) : $all_pages,
         'files' => $packed ? pg_explorer_rows_packed($files) : $files,
+        // How many of each kind, for the chips over the Artifacts view.
+        'artifact_counts' => $artifacts_only ? pg_artifact_counts(array_column($files, 'artifact')) : null,
         'capabilities' => array(
             'role' => (int) $user['role'],
             'is_manager' => ($user['role'] <= 2),
