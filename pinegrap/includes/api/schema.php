@@ -3997,7 +3997,8 @@ function api_schema() {
 			'dry_run' => true,
 			'returns' => 'CalendarEvent',
 			'summary' => 'Change an event',
-			'description' => 'Only what is sent is changed. The times are worked out again from what is sent and what is stored whenever start, end or all_day is sent. A one-off event that books a room is checked against the room\'s other bookings (409 room_taken); a repeating one that books a room is moved on its own screen (409 repeating_event_books_room). calendar_ids replaces the calendars the owner may open; the others keep the event. A published event is closed to an owner without the publishing right (403). PATCH is accepted as well, but do not send it to an IIS server. Use POST.',
+			'description' => 'Only what is sent is changed. A one-off event that books a room is checked against the room\'s other bookings (409 room_taken); a repeating one that books a room is moved on its own screen (409 repeating_event_books_room). calendar_ids replaces the calendars the owner may open; the others keep the event. A published event is closed to an owner without the publishing right (403). PATCH is accepted as well, but do not send it to an IIS server. Use POST. A move, or its dry run, answers reserved_places: places held on dates to come.',
+			'details' => 'The times are worked out again from what is sent and what is stored whenever start, end or all_day is sent. reserved_places is answered when the start, the end, all_day or the location becomes another: how many places were reserved on the dates still to come before the change, with or without notify_reserved. A dry run gives it in detail. It is null while the shop is off.',
 			'params'  => array(
 				array('name' => 'id',                'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true),
 				array('name' => 'name',              'in' => 'body', 'type' => 'string', 'max_length' => 100),
@@ -4023,9 +4024,9 @@ function api_schema() {
 			'scope'   => 'calendars:write',
 			'handler' => 'api_calendar_events_delete',
 			'dry_run' => true,
-			'returns' => array('id' => 'integer', 'deleted' => 'boolean', 'reserved_told' => 'CalendarReservedTold'),
+			'returns' => array('id' => 'integer', 'deleted' => 'boolean', 'reserved_told' => 'CalendarReservedTold', 'reserved_places' => 'integer?'),
 			'summary' => 'Remove an event',
-			'description' => 'With every repeat, its place on every calendar, the rooms it booked and the reservation spots left, as on the event screen. Reservations already sold stay with their orders.',
+			'description' => 'With every repeat, its place on every calendar, the rooms it booked and the reservation spots left, as on the event screen. Reservations already sold stay with their orders. reserved_places says how many places were reserved on its dates still to come, with or without notify_reserved; a dry run gives it in detail, so ask first and tell the person when it is above 0. It is null while the shop is off.',
 			'params'  => array(
 				array('name' => 'id', 'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true),
 				array('name' => 'notify_reserved', 'in' => 'query', 'type' => 'bool', 'description' => 'true tells the people who reserved a date still to come what changed, by e-mail, or by text message where their order has no e-mail address and the site texts its order notices: the old and new time and place of an event that moved, or that the date will not take place. A change of anything else tells nobody. The answer counts them in reserved_told. false when not sent: nobody is told.')
@@ -4039,7 +4040,7 @@ function api_schema() {
 			'scope'   => 'calendars:write',
 			'handler' => 'api_calendar_events_delete',
 			'dry_run' => true,
-			'returns' => array('id' => 'integer', 'deleted' => 'boolean', 'reserved_told' => 'CalendarReservedTold'),
+			'returns' => array('id' => 'integer', 'deleted' => 'boolean', 'reserved_told' => 'CalendarReservedTold', 'reserved_places' => 'integer?'),
 			'summary' => 'Remove an event, addressed as a POST',
 			'description' => 'The same removal as DELETE /calendars/events/{id}, for clients that cannot send DELETE.',
 			'params'  => array(
