@@ -376,6 +376,9 @@ function pg_assistant_panel_words()
         'field'      => lang('Ask the assistant'),
         'send'       => lang('Send'),
         'stop'       => lang('Stop'),
+        // The card of a voice message the person asked for.
+        'voice'      => lang('Voice message'),
+        'voice_text' => lang('What it says'),
         'hint'       => lang('Only you see this · type / for commands'),
         // Not "About", whose Turkish is a site's "About us".
         'about'      => lang('Asking about'),
