@@ -1477,7 +1477,7 @@ function pg_submitted_form_list_field_condition($field_id, $value, $reference = 
     }
 
     if ($reference) {
-        $sql .= ' OR (' . pg_submitted_form_list_reference_titles_sql('reference_field.id = ?') . ' LIKE ?)';
+        $sql .= ' OR ' . pg_submitted_form_list_reference_titles_sql('reference_field.id = ?') . ' AND (title_data.data LIKE ?))';
         $params[] = $field_id;
         $params[] = $pattern;
     }
@@ -1513,32 +1513,38 @@ function pg_submitted_form_list_stored_moment($type, $value)
 }
 
 /**
- * The titles of the records a submission's reference fields point at, as
- * one text (NULL for none). The answer stored is the record's reference
- * code, which nobody searches by. Pure.
+ * The titles of the records a submission's reference fields point at, as an
+ * open subquery on forms.id: the caller adds its condition on
+ * title_data.data and the closing parenthesis. The answer stored is the
+ * record's reference code, which nobody searches by. Pure.
  *
  * @param string $field a condition on reference_field, '' for every
  *                      reference field of the form
- * @return string a scalar subquery on forms.id
+ * @return string 'EXISTS (SELECT … WHERE …'
  */
 function pg_submitted_form_list_reference_titles_sql($field = '')
 {
-    return "(SELECT GROUP_CONCAT(title_data.data SEPARATOR '\n')
+    return "EXISTS (SELECT 1
         FROM form_data AS reference_data
         INNER JOIN form_fields AS reference_field ON (reference_field.id = reference_data.form_field_id) AND (reference_field.collection_kind = 'reference')" . (($field !== '') ? ' AND (' . $field . ')' : '') . "
         INNER JOIN forms AS referenced ON (referenced.reference_code = reference_data.data) AND (referenced.page_id = reference_field.reference_page_id)
         INNER JOIN form_data AS title_data ON (title_data.form_id = referenced.id)
         INNER JOIN form_fields AS title_field ON (title_field.id = title_data.form_field_id) AND (title_field.rss_field = 'title') AND (title_field.office_use_only = 0)
-        WHERE (reference_data.form_id = forms.id) AND (reference_data.data != ''))";
+        WHERE (reference_data.form_id <=> forms.id) AND (reference_data.data != '')";
 }
 
 /**
  * The search box's columns: the row's text columns, everything answered in
  * the form (the visitor's address, phone number and message), the status
  * through its label. "Complete" is part of "Incomplete", so a word of it
- * finds both. The answers are one joined text because the search takes
- * expressions; pg_submitted_form_list_kept_source() raises
- * group_concat_max_len, which would cut it.
+ * finds both.
+ *
+ * Each answer is looked at by itself. One joined text of them
+ * (GROUP_CONCAT()) is cut at the server's limit, MySQL's 1,024 bytes, and is
+ * built again for each way a word may be spelled. The comparison with
+ * forms.id is the null-safe one because MariaDB turns an EXISTS on a plain =
+ * into a read of every answer of the site, also for a page of the list that
+ * is full after a few rows.
  *
  * @param bool $references a form of the site points at a collection's
  *                         records: their titles are searched too
@@ -1553,8 +1559,8 @@ function pg_submitted_form_list_search($references = false)
             "TRIM(CONCAT_WS(' ', contacts.first_name, contacts.last_name))",
             'submitted_user.user_username',
             'last_modified_user.user_username',
-            "(SELECT GROUP_CONCAT(form_data.data SEPARATOR '\n') FROM form_data WHERE form_data.form_id = forms.id)",
-        ), $references ? array(pg_submitted_form_list_reference_titles_sql()) : array()),
+            array('expr' => 'form_data.data', 'in' => 'EXISTS (SELECT 1 FROM form_data WHERE (form_data.form_id <=> forms.id)'),
+        ), $references ? array(array('expr' => 'title_data.data', 'in' => pg_submitted_form_list_reference_titles_sql())) : array()),
         'labels' => array(array('expr' => 'forms.complete', 'labels' => array(1 => lang('Complete'), 0 => lang('Incomplete')))),
     );
 }
@@ -1724,10 +1730,6 @@ function pg_submitted_form_list_kept_source($user)
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/list_table.php');
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/submitted_form_list_edit.php');
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/form_reply.php');
-
-    // The search box reads a submission's answers as one text; MySQL cuts
-    // GROUP_CONCAT() at 1024 bytes, which would hide a long message's end.
-    db_q('SET SESSION group_concat_max_len = GREATEST(@@SESSION.group_concat_max_len, 1048576)');
 
     // The same forms the screen's filter offers, so a picked form whose page
     // is gone is kept here too.
