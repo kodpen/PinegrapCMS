@@ -185,7 +185,7 @@ function pg_return_exchange_order_read($return, $now)
     $first = pg_order_follow_first($order_id);
     $plan = $first ? pg_return_refund_plan($return) : null;
 
-    if (($plan === null) || $plan['counter']) {
+    if (($plan === null) || $plan['counter'] || ((string) ($first['order']['type'] ?? '') === 'marketplace')) {
         return null;
     }
 
