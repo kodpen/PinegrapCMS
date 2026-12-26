@@ -128,6 +128,7 @@
     "E-mail watchers when a comment is published": "Enviar correo a los seguidores cuando se publique un comentario",
     "E-mail “{var:1}” to {var:2}": "Enviar el correo “{var:1}” a {var:2}",
     "E-mail, 600 px wide": "Correo, 600 px de ancho",
+    "E-mail, SMS and WhatsApp conversations": "Conversaciones de correo electrónico, SMS y WhatsApp",
     "E-mail, phone or text message": "Correo electrónico, teléfono o mensaje de texto",
     "E-mail, phone, address, tax number and tax office left empty are filled in from the contact when the account is created.": "El correo electrónico, el teléfono, la dirección, el número fiscal y la oficina de impuestos que se dejen vacíos se rellenan con los del contacto al crear la cuenta.",
     "E-mail, when no message can go to a phone": "Correo electrónico, cuando ningún mensaje puede ir a un teléfono",
