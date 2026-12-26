@@ -27,7 +27,7 @@ description: What the average cost becomes when a purchase invoice is cancelled 
 - Both limits are known and left (architect, 2026-12-25): mending them needs a mark on the cost row that says the cost was typed.
 
 ## Where does the last price come from once the row is gone?
-- `erp_stock_price_hint()` reads the last purchase that was not cancelled; the line of a purchase invoice, a purchase order and the shares of a bought bundle use it. Profit and loss and the order's profit took it for an average of 0; they do not now.
+- `erp_stock_price_hint()` reads the last purchase that was not cancelled; the line of a purchase invoice, a purchase order and the shares of a bought bundle use it.
 
 ## What does a sale without a cost show?
 - Stock and cost and the invoice's Stock card: "Cost not known", before 0.00 (`erp_stock_move_cost_texts()`); a service or a donation keeps 0.00 (`erp-profit-service-without-cost.md`). The API keeps 0, and its description says what that means.
