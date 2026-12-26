@@ -113,7 +113,7 @@ function ws_ai_module_reads_catalogue()
         // ── Forms ──
         'forms'                 => $kind('forms', 'forms.list', 'forms.get', 'forms:read', array(), 'the site\'s forms; one by id with its fields'),
         'form_fields'           => $kind('forms', 'forms.fields', '', 'forms:read', array('of' => '{id}'), 'a form\'s fields (of_id: the form)'),
-        'form_submissions'      => $kind('forms', 'forms.submissions', 'forms.submission_get', 'forms:read', array('of' => '{id}', 'search' => 'reference_code'), 'what came in on a form (of_id: the form; search: a reference code; id: one submission with its answers)'),
+        'form_submissions'      => $kind('forms', 'forms.submissions', 'forms.submission_get', 'forms:read', array('of' => '{id}', 'search' => 'reference_code', 'status' => 'ticket_state'), 'what came in on a form (of_id: the form; search: a reference code; status: standing for the attendees alone, without cancelled orders and given back tickets, or order_cancelled, given_back, partly_given_back; ticket_state in a row says it; id: one submission with its answers)'),
         'submission_replies'    => $kind('forms', 'forms.submission_replies', '', 'forms:read', array('of' => '{id}'), 'the replies sent to a submission (of_id: the form; id: the submission)'),
         'submission_revisions'  => $kind('forms', 'forms.submission_revisions', '', 'forms:read', array('of' => '{id}'), 'a submission\'s earlier versions (of_id: the form; id: the submission)'),
         'form_record_view'      => $kind('forms', 'forms.record_view', '', 'forms:read', array('of' => '{id}'), 'how a form\'s records are shown on the site (of_id: the form)'),

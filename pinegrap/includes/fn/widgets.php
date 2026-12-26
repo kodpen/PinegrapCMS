@@ -2302,6 +2302,27 @@ function pg_sw_form_list_one_per_submitter_sql($cfg)
 }
 
 /**
+ * The condition that leaves out of a list the records of cancelled orders
+ * and of tickets given back (includes/fn/order_made_state.php), so a list of
+ * attendees names nobody who does not come. The list's "Cancelled and given
+ * back tickets" setting (cancelled_tickets) keeps them.
+ *
+ * @param array $cfg                 the widget's system_region_config
+ * @param int   $custom_form_page_id the list's form
+ * @return string An " AND (...)" fragment over the unaliased forms table, or
+ *                '' when nothing is left out.
+ */
+function pg_sw_form_list_attendees_sql($cfg, $custom_form_page_id)
+{
+    if (!empty($cfg['cancelled_tickets']) || ((int)$custom_form_page_id <= 0)) return '';
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_made_state.php');
+    $sql = pg_order_made_state_sql('standing', array((int)$custom_form_page_id));
+
+    return ($sql !== '') ? ' AND ' . $sql : '';
+}
+
+/**
  * The Reference field a list is sorted by, for the visitor of this request:
  * pg_sw_list_search_visitor_references() of one field.
  *
@@ -2717,6 +2738,7 @@ function _render_system_widget_form_list($custom_form_page_id, $tree_json, $widg
     // The submitter's older records leave the list before anything else
     // counts them; the address check below reads the same rows.
     $filter_where .= pg_sw_form_list_one_per_submitter_sql($cfg);
+    $filter_where .= pg_sw_form_list_attendees_sql($cfg, $custom_form_page_id);
     // The value from the address, printed only once records match it
     // exactly, so the page never repeats text that names nothing in the
     // data.
@@ -3306,7 +3328,9 @@ function pg_sw_list_record_filter_clause($custom_form_page_id, $list_cfg, $view_
 {
     $view = pg_sw_record_filter_clause($custom_form_page_id, pg_sw_record_view_filters($view_cfg), 0, true);
     if ($view['closed']) return $view;
-    return pg_sw_record_filter_clause($custom_form_page_id, pg_sw_merge_record_filters($list_cfg, $view_cfg), $detail_page_id, false, $request);
+    $clause = pg_sw_record_filter_clause($custom_form_page_id, pg_sw_merge_record_filters($list_cfg, $view_cfg), $detail_page_id, false, $request);
+    $clause['where'] .= pg_sw_form_list_attendees_sql($list_cfg, $custom_form_page_id);
+    return $clause;
 }
 
 // How one record of a form stands against a record view's filters: 'pass',
