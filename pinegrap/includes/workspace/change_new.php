@@ -265,7 +265,8 @@ function ws_change_new_counted($fields)
  *
  * @param string[] $refs "change:12", "draft:5"
  * @return array reference => request_id, kind, status, record_id, requested_by,
- *               name (as proposed, '' for one without)
+ *               name (as proposed, '' for one without), step (its place
+ *               in a chain, 0 outside one)
  */
 function ws_change_new_rows($refs)
 {
@@ -280,8 +281,9 @@ function ws_change_new_rows($refs)
 
     if ($ids['change']) {
         $types = ws_change_types();
+        $step = pg_schema_has('ws_ai_changes', 'chain_id') ? ', chain_position' : '';
 
-        foreach ((array) db_items("SELECT id, request_id, record_type, action, status, record_id, requested_by, fields FROM ws_ai_changes WHERE id IN (" . implode(',', $ids['change']) . ") AND action = 'create'") as $row) {
+        foreach ((array) db_items("SELECT id, request_id, record_type, action, status, record_id, requested_by, fields" . $step . " FROM ws_ai_changes WHERE id IN (" . implode(',', $ids['change']) . ") AND action = 'create'") as $row) {
             $names = array();
 
             foreach ((array) json_decode((string) $row['fields'], true) as $item) {
@@ -301,6 +303,8 @@ function ws_change_new_rows($refs)
                 // Where it will lie, which its reader is asked for.
                 'fields'       => (string) $row['fields'],
                 'name'         => ws_change_record_name((string) $row['record_type'], $names),
+                // The step of a chain that makes it, 0 for a change of its own.
+                'step'         => (int) ($row['chain_position'] ?? 0),
             );
         }
     }
@@ -444,7 +448,7 @@ function ws_change_new_cards($rows)
 /**
  * The row of a card for the new records a field names that are not made: each
  * by its proposed name, or by its kind for a reader who may not see records
- * of that kind.
+ * of that kind. One that a step of a chain makes is named by that step.
  *
  * @param array $viewer
  * @param array $field a field of ws_change_types()
@@ -456,10 +460,17 @@ function ws_change_new_card_row($viewer, $field, $item, $named)
 {
     $types = ws_change_types();
     $shown = array();
+    $steps = array();
 
     foreach ((array) $item['new'] as $ref) {
         $row = $named[(string) $ref] ?? null;
         $kind = $types[(string) ($row['kind'] ?? '')] ?? null;
+
+        if ($kind && ((int) ($row['step'] ?? 0) > 0)) {
+            $steps[] = ws_change_new_of_step($kind['label'], (int) $row['step']);
+            continue;
+        }
+
         // A proposed task's own card shows its title to every reader.
         $sees = $row && $kind && ((strpos((string) $ref, 'draft:') === 0) || ws_change_sees($viewer, (string) $row['kind'], $kind['right'], $row));
         $name = $sees ? ws_change_new_short((string) $row['name']) : '';
@@ -470,9 +481,22 @@ function ws_change_new_card_row($viewer, $field, $item, $named)
         'name'  => (string) $item['name'],
         'label' => $field[2],
         'from'  => '',
-        'to'    => lang(array('string' => 'New: {var:1}', 'vars' => implode(', ', $shown))),
+        'to'    => implode(', ', array_merge($steps, $shown ? array(lang(array('string' => 'New: {var:1}', 'vars' => implode(', ', $shown)))) : array())),
         'html'  => '',
     );
+}
+
+/**
+ * The record a step of a chain makes, as a later step names it: "Task of
+ * step 1".
+ *
+ * @param string $kind the label of its kind
+ * @param int    $step
+ * @return string
+ */
+function ws_change_new_of_step($kind, $step)
+{
+    return lang(array('string' => '{var:1} of step {var:2}', 'vars' => array($kind, (int) $step)));
 }
 
 /**
@@ -519,6 +543,11 @@ function ws_change_new_decided($ref, $message_id)
     foreach ((array) db_items("SELECT * FROM ws_ai_changes WHERE message_id = '" . (int) $message_id . "' AND request_id = '" . (int) $base['request_id'] . "'
         AND status = 'pending' AND fields LIKE '%" . e(escape_like('"' . $ref . '"')) . "%' ORDER BY id") as $change) {
         if (!in_array($ref, ws_change_new_refs(json_decode((string) $change['fields'], true)), true)) {
+            continue;
+        }
+
+        // A step of a chain stays with it: the chain says what it waits for.
+        if ((int) ($change['chain_id'] ?? 0) > 0) {
             continue;
         }
 
@@ -617,11 +646,11 @@ function ws_change_new_replace($request, $handle)
     }
 
     $table = ($card['kind'] === 'change') ? 'ws_ai_changes' : 'ws_ai_drafts';
-    $row = db_item("SELECT c.id, c.message_id FROM " . $table . " c JOIN ws_ai_requests r ON r.id = c.request_id
+    $row = db_item("SELECT c.* FROM " . $table . " c JOIN ws_ai_requests r ON r.id = c.request_id
         WHERE c.id = '" . $card['id'] . "' AND c.status = 'pending' AND c.channel_id = '" . (int) $channel['id'] . "'
             AND r.requested_by = '" . (int) $request['requested_by'] . "' AND r.id <> '" . (int) $request['id'] . "'");
 
-    if (!is_array($row)) {
+    if (!is_array($row) || ((int) ($row['chain_id'] ?? 0) > 0)) {
         return false;
     }
 

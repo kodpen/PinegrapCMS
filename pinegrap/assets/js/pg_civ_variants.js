@@ -439,6 +439,27 @@
             return null;
         }
 
+        // The alt text of the variant's main picture, on the images bound to
+        // it. One without a text says what its design has: the alt bound to
+        // it, just written, or the one the page had before any text.
+        function textPictures(scope, productId) {
+            var row = (data.products || []).filter(function (one) { return String(one.id) === String(productId); })[0] || {};
+            var text = (row.picture_texts || [])[0] || '';
+            scope.querySelectorAll('img[data-pg-bind]').forEach(function (img) {
+                var spec = ';' + img.getAttribute('data-pg-bind').replace(/\s/g, '') + ';';
+                var bound = /;alt:([^;]+);/.exec(spec);
+                if (!/;src:(?:image|thumbnail)_url;/.test(spec)) return;
+                if (!(bound && bound[1] in row)) {
+                    if (!img.hasAttribute('data-pg-alt')) {
+                        if (!text) return;
+                        img.setAttribute('data-pg-alt', img.getAttribute('alt') || '');
+                    }
+                    img.alt = img.getAttribute('data-pg-alt');
+                }
+                if (text) img.alt = text;
+            });
+        }
+
         function applyVariant(p) {
             currentPid = String(p.id);
 
@@ -463,6 +484,8 @@
                     setProp(el, prop, String(value), field, drawnValue(field));
                 });
             });
+
+            textPictures(scope, p.id);
 
             // 1b. Elements shown only in one state of a flag the variants
             //     differ in: with or without a rating (has_rating /
@@ -493,7 +516,7 @@
                 : (data.api_url ? [String(data.api_url).replace(/api\.php.*$/, 'assets/images/no-image.svg')] : []);
             if (gallery.length && form) {
                 var carousels = form.querySelectorAll('.pg-carousel-wrapper, .carousel.pg-carousel');
-                carousels.forEach(function (cw) { rebuildCarousel(cw, gallery); });
+                carousels.forEach(function (cw) { rebuildCarousel(cw, gallery, p.picture_texts || []); });
                 form.querySelectorAll('.pg-carousel-empty').forEach(function (box) {
                     var picture = box.querySelector('img');
                     if (picture) picture.src = gallery[0];
@@ -672,7 +695,7 @@
             return label('image_of', 'Image {n} of {total}').replace('{n}', String(i + 1)).replace('{total}', String(total));
         }
 
-        function rebuildCarousel(wrapper, gallery) {
+        function rebuildCarousel(wrapper, gallery, texts) {
             var carouselEl = wrapper.classList.contains('carousel') ? wrapper : wrapper.querySelector('.carousel');
             if (!carouselEl) return;
             var inner = carouselEl.querySelector('.carousel-inner');
@@ -701,15 +724,15 @@
                         + '<a href="' + escAttr(url) + '"'
                         + ' data-fancybox="' + escAttr(fbGallery) + '"'
                         + ' class="pg-carousel-slide-link d-block w-100' + zoomCls + '"'
-                        + ' aria-label="' + escAttr(imageLabel(i, gallery.length)) + '"'
+                        + ' aria-label="' + escAttr(texts[i] || imageLabel(i, gallery.length)) + '"'
                         + zoomAttr + '>'
-                        + '<img src="' + escAttr(url) + '" class="d-block w-100" alt="" loading="lazy">'
+                        + '<img src="' + escAttr(url) + '" class="d-block w-100" alt="' + escAttr(texts[i] || '') + '" loading="lazy">'
                         + '</a>'
                         + '</div>';
                 }
                 return '<div class="carousel-item' + act + '">'
                     + '<img src="' + escAttr(url) + '" class="d-block w-100' + zoomCls + '"'
-                    + ' alt="' + escAttr(imageLabel(i, gallery.length)) + '" loading="lazy"' + zoomAttr + '>'
+                    + ' alt="' + escAttr(texts[i] || imageLabel(i, gallery.length)) + '" loading="lazy"' + zoomAttr + '>'
                     + '</div>';
             }).join('');
 
@@ -743,15 +766,15 @@
                             + ' data-fancybox-index="' + i + '"'
                             + ' data-bs-target="#' + crlId + '" data-bs-slide-to="' + i + '"'
                             + ' class="pg-carousel-thumb-link"'
-                            + ' aria-label="' + escAttr(imageLabel(i, gallery.length)) + '">'
+                            + ' aria-label="' + escAttr(texts[i] || imageLabel(i, gallery.length)) + '">'
                             + '<img src="' + escAttr(url) + '"'
-                            + ' class="pg-carousel-thumb' + actCls + '" style="' + escAttr(thumbStyle) + '" alt="" loading="lazy">'
+                            + ' class="pg-carousel-thumb' + actCls + '" style="' + escAttr(thumbStyle) + '" alt="' + escAttr(texts[i] || '') + '" loading="lazy">'
                             + '</a>';
                     }
                     return '<button type="button" data-bs-target="#' + crlId + '" data-bs-slide-to="' + i + '"'
                         + ' class="d-flex p-0 border-0 bg-transparent">'
                         + '<img src="' + escAttr(url) + '"'
-                        + ' class="pg-carousel-thumb' + actCls + '" style="' + escAttr(thumbStyle) + '" alt="' + escAttr(imageLabel(i, gallery.length)) + '" loading="lazy">'
+                        + ' class="pg-carousel-thumb' + actCls + '" style="' + escAttr(thumbStyle) + '" alt="' + escAttr(texts[i] || imageLabel(i, gallery.length)) + '" loading="lazy">'
                         + '</button>';
                 }).join('');
             } else if (thumbs && gallery.length <= 1) {
@@ -847,6 +870,7 @@
                             setProp(el, prop, String(v), field, drawnValue(field));
                         });
                     });
+                    textPictures(scope, productId);
                     settleEmptyBoxes(scope);
                     // Stock-aware Add to Cart: disable when the API reports
                     // out_of_stock=1 (more authoritative than preloaded data).

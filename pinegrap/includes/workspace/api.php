@@ -381,6 +381,7 @@ function ws_openapi_objects()
         'WorkspaceChannelKindChange'    => 'ws_api_channel_kind_change_schema',
         'WorkspaceChannelEraWrite'      => 'ws_api_channel_era_write_schema',
         'WorkspaceChange'         => 'ws_api_change_schema',
+        'WorkspaceChangeChain'    => 'ws_api_change_chain_schema',
         'WorkspaceChangeApplied'  => 'ws_api_change_applied_schema',
         'WorkspaceProposal'       => 'ws_api_proposal_schema',
         'WorkspaceAssistJob'        => 'ws_assist_api_job_schema',
