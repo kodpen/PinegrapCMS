@@ -2903,7 +2903,9 @@ function ws_flow_home_refusal($channel, $reads)
  *
  * @param array $viewer
  * @param array $flow
- * @param array $data draft_rev (the one the draft was read at), optional
+ * @param array $data draft_rev (the one the draft was read at) and
+ *                    web_address (renew | keep: what becomes of an address
+ *                    the owner before knew, flow_web_known.php), optional
  * @return array ok, error, status, field, graph, json (the graph as it will
  *               be kept), problems: every fault of the draft, then every box
  *               refused with the person's rights (box_refused)
@@ -3033,6 +3035,15 @@ function ws_flow_publish_check($viewer, $flow, $data = array())
         return ws_flow_refusal(lang('The flow could not be published.'));
     }
 
+    // Asked last: it is answered for a flow that goes live with the answer.
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/flow_web_known.php');
+
+    $answer = ws_flow_web_answer_check($flow, $graph, $data['web_address'] ?? '');
+
+    if (!$answer['ok']) {
+        return $answer;
+    }
+
     return array(
         'ok'       => true,
         'error'    => '',
@@ -3060,6 +3071,12 @@ function ws_flow_publish($viewer, $flow, $data = array())
 
     if (!$check['ok']) {
         return $check + array('version_id' => 0, 'n' => 0);
+    }
+
+    $answered = ws_flow_web_answer_write($viewer, $flow, $check['graph'], $data['web_address'] ?? '');
+
+    if (!$answered['ok']) {
+        return $answered + array('version_id' => 0, 'n' => 0);
     }
 
     $flow_id = (int) $flow['id'];
@@ -3091,6 +3108,7 @@ function ws_flow_publish($viewer, $flow, $data = array())
     // The variables the version declares: new ones at their start value,
     // the value of one with the same name and kind kept.
     ws_flow_variables_declare($flow_id, $live);
+    ws_flow_outside_known_published($flow_id);
 
     log_activity(lang(array('string' => 'workspace flow ({var:1}) was published as version {var:2}', 'vars' => array($flow['name'], $n))), (string) ($_SESSION['sessionusername'] ?? ''));
     ws_flow_announce_changed($flow_id, 'published', (int) $viewer['id']);
@@ -3238,6 +3256,9 @@ function ws_flow_bin_write($flow, $by)
 
     ws_flow_runs_cancel_for_flow($flow);
     ws_flow_anchor_set_status($flow['id'], 'cancelled');
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/flow_web_known.php');
+    ws_flow_web_known_save((int) $flow['id'], '');
 
     log_activity(lang(array('string' => 'workspace flow ({var:1}) was deleted', 'vars' => $flow['name'])), (string) ($_SESSION['sessionusername'] ?? ''));
 
@@ -3623,6 +3644,8 @@ function ws_flow_detail($viewer, $flow)
     $start = ws_flow_start_kind($graph);
     $checks = ($edit && ($draft !== null)) ? ws_flow_draft_checks($viewer, $flow, $draft) : array('problems' => array(), 'warnings' => array());
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/flow_web_known.php');
+
     return ws_flow_brief($viewer, $flow, is_array($version) ? (int) $version['n'] : 0, $start) + ws_flow_list_words($viewer, $flow, $graph, $start) + array(
         'draft'    => ($draft !== null) ? ws_flow_graph_present($draft, $edit) : null,
         'graph'    => ($live !== null) ? ws_flow_graph_present($live, $edit) : null,
@@ -3650,6 +3673,9 @@ function ws_flow_detail($viewer, $flow)
         // The values of the live version's variables now, with who changed
         // each last (the name's window, flow_set_variable.php).
         'variables' => function_exists('ws_flow_variables_shown') ? ws_flow_variables_shown($flow['id']) : array(),
+        // Whether the owner before knows its web address (flow_web_known.php).
+        'web_known' => $edit ? ws_flow_web_known($flow) : '',
+        'outside_known' => $edit && ws_flow_outside_known((int) $flow['id']),
         // Resume would take the version it was paused at, not one an earlier
         // owner published (flow_versions.php).
         'resumes'  => is_array($version) && (ws_flow_resume_refusal($flow['status'], $flow['version_id'], $flow['owner_id'], $version['published_by']) === ''),
@@ -3771,7 +3797,7 @@ function ws_flow_js_strings()
         'fl_owner_left'       => lang('Its owner is no longer on the team'),
         'fl_take_who'         => lang('A Manager, a Designer or an Administrator can take it over'),
         'fl_take'             => lang('Take over'),
-        'fl_take_ask'         => ws_js_template('Take over the flow {var:1}? You become its owner. It stays paused until you publish it, and then it runs with your rights. Its open runs are cancelled.', 1),
+        'fl_take_ask'         => ws_js_template('Take over the flow {var:1}? You become its owner. It stays paused until you publish it, and then it runs with your rights. Its open runs are cancelled. The values it has stored and its past runs come with it; of those runs you read the ones started in a channel you read.', 1),
         'fl_taken'            => lang('The flow is yours now, and it is paused. Look through it, then publish it to make it live.'),
         // The accessible name of a flow row's unread dot.
         'fl_notices'          => ws_js_template('{var:1} notification(s)', 1),
@@ -3820,6 +3846,18 @@ function ws_flow_js_strings()
         'fl_publish'          => lang('Publish'),
         'fl_publish_blocked'  => lang('Fix the problems before the flow is published.'),
         'fl_publish_ask'      => ws_js_template('Publish this draft as version {var:1}? Whoever may run the flow runs this version from now on; runs already started keep theirs.', 1),
+        // Asked in the publish's and Resume's window after a take-over
+        // (flow_web_known.php).
+        'fl_resume_ask'       => lang('Make the flow live again on the version it was paused at?'),
+        'fl_web_known_ask'    => lang('The owner before knew this flow\'s web address.'),
+        'fl_web_known_renew'  => lang('The safe choice. The old address stops at once: the system that calls it needs the new one.'),
+        'fl_web_known_keep'   => lang('Keep the address'),
+        'fl_web_known_keep_help' => lang('Nothing changes for the system that calls it, and whoever knows the address can still start the flow.'),
+        'fl_web_known_renewed' => lang('The web address was renewed. Copy it from the start box for the system that calls it.'),
+        'fl_web_known_line'   => lang('The owner before knew this address'),
+        'fl_outside_known_ask' => ws_js_template('Boxes that call an outside address the owner before knew: {var:1}', 1),
+        'fl_outside_known'    => lang('The owner before knew this address. If it holds a secret, renew it at the service.'),
+        'fl_outside_known_sent' => lang('The owner before knew this address and what is sent with it. If it holds a secret, renew it at the service.'),
         'fl_publish_do'       => ws_js_template('Publish version {var:1}', 1),
         'fl_published'        => ws_js_template('Published as version {var:1}.', 1),
         'fl_publish_owner'    => lang('Only the owner publishes this flow; your changes are kept in its draft.'),
@@ -3990,7 +4028,7 @@ function ws_flow_js_strings()
         'fl_kind_split'       => lang('Split'),
         'fl_kind_set_variable' => lang('Set a variable'),
         'fl_values_variables' => lang('Variables'),
-        'fl_var_help'         => lang('Values kept on the flow between its runs. Every box can read one; a Set a variable box changes it.'),
+        'fl_var_help'         => lang('Values kept on the flow between its runs. Every box can read one; a Set a variable box changes it.') . ' ' . lang('Everybody who reaches the flow reads them.'),
         'fl_var_number'       => lang('Number'),
         'fl_var_text'         => lang('Text'),
         'fl_var_name'         => lang('Name'),

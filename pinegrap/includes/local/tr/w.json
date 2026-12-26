@@ -4449,6 +4449,8 @@
     "workspace flow ({var:1}): the box {var:2} is tried again in {var:3} failed runs": "çalışma alanı akışı ({var:1}): {var:2} kutusu {var:3} başarısız çalıştırmada tekrar deneniyor",
     "workspace flow ({var:1}): the share with {var:2} was changed to {var:3}": "çalışma alanı akışı ({var:1}): {var:2} ile paylaşımı {var:3} olarak değiştirildi",
     "workspace flow ({var:1}): the variable {var:2} was changed from \"{var:3}\" to \"{var:4}\"": "çalışma alanı akışı ({var:1}): {var:2} değişkeni \"{var:3}\" değerinden \"{var:4}\" değerine değiştirildi",
+    "workspace flow ({var:1}): the web address its owner before knew was kept": "çalışma alanı akışı ({var:1}): önceki sahibinin bildiği web adresi korundu",
+    "workspace flow ({var:1}): the web address its owner before knew was renewed": "çalışma alanı akışı ({var:1}): önceki sahibinin bildiği web adresi yenilendi",
     "workspace flow template ({var:1}) was deleted": "çalışma alanı akış şablonu ({var:1}) silindi",
     "workspace flow template ({var:1}) was saved": "çalışma alanı akış şablonu ({var:1}) kaydedildi",
     "workspace flow “{var:1}” did not start on its own: {var:2}": "“{var:1}” çalışma alanı akışı kendiliğinden başlamadı: {var:2}",

@@ -4605,7 +4605,7 @@
             // published: that flow is published anew.
             var resume = K.button('menu-item pg-link-body-emphasis', t('fl_resume'), 'bi-play-circle');
 
-            resume.addEventListener('click', function () { act('ws_flow_resume', resume, t('fl_resumed')); });
+            resume.addEventListener('click', function () { resumeFlow(resume); });
             menu.appendChild(el('li')).appendChild(resume);
         }
 
@@ -11258,9 +11258,25 @@
         }, true));
     }
 
+    // Does the box call an outside address the owner before knew? From a
+    // take-over until the new owner publishes, while the address is the one
+    // of the published version.
+    function outsideKnown(node) {
+        var published = (state.flow && state.flow.graph && state.flow.graph.nodes) || [];
+
+        return !!(state.edit && state.flow && state.flow.outside_known) && (['webhook', 'web_check'].indexOf(node.kind) !== -1) && !!node.config.url
+            && published.some(function (item) { return (item.id === node.id) && (item.config.url === node.config.url); });
+    }
+
     // A webhook or a web check: the https address, then what each needs.
     function urlFields(box, node) {
         var config = node.config;
+        var known = el('p', 'pg-field-help mb-0');
+        // Follows the address and the text as they are typed.
+        var tellKnown = function () {
+            known.hidden = !outsideKnown(node);
+            known.textContent = ((node.kind === 'webhook') && config.text) ? t('fl_outside_known_sent') : t('fl_outside_known');
+        };
 
         if (node.kind === 'webhook') {
             // A number of a box before may go into the path or query; only
@@ -11268,6 +11284,7 @@
             // refuses one there).
             var address = valueField(node, t('fl_url'), config.url, 2000, function (value) {
                 config.url = value.trim();
+                tellKnown();
                 refreshNode(node);
             }, false, t('fl_hook_url_help'), function (item) {
                 return item.value.type === 'number';
@@ -11277,9 +11294,13 @@
         } else {
             box.appendChild(field(t('fl_url'), textInput(config.url, 2000, function (value) {
                 config.url = value.trim();
+                tellKnown();
                 refreshNode(node);
             }), t('fl_url_help')));
         }
+
+        box.lastChild.appendChild(known);
+        tellKnown();
 
         if (node.kind === 'webhook') {
             var format = K.select([['generic', t('fl_hook_generic')], ['text', t('fl_hook_text')], ['discord', t('fl_hook_discord')]], config.format || 'generic');
@@ -11291,6 +11312,7 @@
             box.appendChild(field(t('fl_hook_format'), format, t('fl_hook_help')));
             box.appendChild(valueField(node, t('fl_post_body'), config.text, 4000, function (value) {
                 config.text = value;
+                tellKnown();
                 refreshNode(node);
             }, true));
 
@@ -12688,16 +12710,20 @@
         var tools = el('div', 'd-flex flex-wrap gap-2 mt-2');
         var copy = K.lookButton('pg-button pg-button-quiet pg-button-sm', t('fl_copy'), 'bi-clipboard');
         var renew = K.lookButton('pg-button pg-button-quiet pg-button-sm', t('fl_web_address_make'), 'bi-arrow-repeat');
+        var known = el('p', 'small fg-warning mt-2 mb-0');
         var show = function (address) {
             url.value = address || '';
             url.placeholder = t('fl_web_address_none');
             copy.hidden = !address;
+            // The line stays until the address is renewed after a take-over.
+            known.hidden = !address || !flow.web_known;
             renew.lastChild.textContent = address ? t('fl_web_address_renew') : t('fl_web_address_make');
         };
         var make = function () {
             renew.disabled = true;
             K.api('ws_flow_web_address', { flow_id: flow.id, renew: 1 }).then(function (data) {
                 renew.disabled = false;
+                flow.web_known = '';
                 show(data.url);
             }).catch(function (error) {
                 renew.disabled = false;
@@ -12732,6 +12758,9 @@
         });
         var holder = field(t('fl_web_address'), url, t('fl_web_address_help'));
 
+        known.appendChild(K.icon('bi-exclamation-triangle'));
+        known.appendChild(document.createTextNode(' ' + t('fl_web_known_line')));
+        holder.appendChild(known);
         tools.appendChild(copy);
         tools.appendChild(renew);
         holder.appendChild(tools);
@@ -18012,12 +18041,60 @@
             }
 
             var n = (state.flow.version || 0) + 1;
+            var known = webAddressAsked(startNode(), state.graph.nodes);
 
-            K.ask(t('fl_publish_ask', n), t('fl_publish_do', n)).then(function (yes) {
+            K.ask(t('fl_publish_ask', n), t('fl_publish_do', n), false, known && known.words, known).then(function (yes) {
                 if (yes) {
-                    act('ws_flow_publish', ui.publish, t('fl_published', n));
+                    act('ws_flow_publish', ui.publish, t('fl_published', n), known ? yes : '');
                 }
             });
+        });
+    }
+
+    // What becomes of the web address after the flow was taken over, asked
+    // once, before the flow goes live: the owner before knew it. null where
+    // nothing is asked (start: the start box of what goes live, nodes: its
+    // boxes, of which those that call an outside address the owner before
+    // knew are counted).
+    function webAddressAsked(start, nodes) {
+        var outside = nodes.filter(outsideKnown).length;
+        var words = el('div');
+
+        if ((state.flow.web_known !== 'owed') || !start || (start.kind !== 'web')) {
+            return null;
+        }
+
+        words.appendChild(el('p', 'mb-0', t('fl_web_known_ask')));
+
+        if (outside) {
+            words.appendChild(el('p', 'pg-field-help mb-0', t('fl_outside_known_ask', outside)));
+        }
+
+        return {
+            words: words,
+            answers: [
+                { value: 'renew', label: t('fl_web_address_renew'), help: t('fl_web_known_renew'), fill: true },
+                { value: 'keep', label: t('fl_web_known_keep'), help: t('fl_web_known_keep_help') }
+            ]
+        };
+    }
+
+    // Resume asks nothing of its own; the web address of an owner before is
+    // asked about as Publish asks.
+    function resumeFlow(control) {
+        var nodes = (state.flow.graph && state.flow.graph.nodes) || [];
+        var known = webAddressAsked(nodes.filter(function (node) { return node.kind === 'web'; })[0], nodes);
+
+        if (!known) {
+            act('ws_flow_resume', control, t('fl_resumed'));
+
+            return;
+        }
+
+        K.ask(t('fl_resume_ask'), t('fl_resume'), false, known.words, known).then(function (yes) {
+            if (yes) {
+                act('ws_flow_resume', control, t('fl_resumed'), yes);
+            }
         });
     }
 
@@ -18026,7 +18103,9 @@
     // saved stop it. A change made while the request runs stays on the
     // screen and is saved as usual: the answer then brings only the flow's
     // new status and version, not its draft.
-    function act(action, control, done) {
+    // answer: what becomes of a web address the owner before knew
+    // (webAddressAsked()), '' where nothing was asked.
+    function act(action, control, done, answer) {
         var flow = state.flow;
 
         control.disabled = true;
@@ -18045,7 +18124,7 @@
 
             var mark = state.changes;
 
-            return K.api(action, { flow_id: flow.id, draft_rev: flow.draft_rev }).then(function (data) {
+            return K.api(action, { flow_id: flow.id, draft_rev: flow.draft_rev, web_address: answer || '' }).then(function (data) {
                 if (state.flow !== flow) {
                     listEntry(data.flow);
                 } else if ((state.changes !== mark) || state.dirty || state.saving) {
@@ -18055,6 +18134,8 @@
                     // How the live version starts decides Run or Run now.
                     flow.start = data.flow.start;
                     flow.run_now = data.flow.run_now;
+                    flow.web_known = data.flow.web_known;
+                    flow.outside_known = data.flow.outside_known;
                     // Its row's start words follow the live version.
                     flow.start_text = data.flow.start_text;
                     flow.changed = true;
@@ -18074,13 +18155,17 @@
                     });
                 }
 
-                K.toast(done, 'success');
+                K.toast(done + ((answer === 'renew') ? ' ' + t('fl_web_known_renewed') : ''), 'success');
             });
         }).catch(function (error) {
             control.disabled = false;
 
             if (error.field === 'changed_meanwhile') {
                 conflict(error.message);
+            } else if (error.field === 'web_address') {
+                // Taken over since the flow was opened here: the next press asks.
+                flow.web_known = 'owed';
+                K.fail(error);
             } else {
                 K.fail(error);
             }
