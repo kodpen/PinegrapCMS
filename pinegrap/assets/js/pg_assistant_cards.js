@@ -521,7 +521,7 @@
                     window.location.href = after.go;
                     return;
                 }
-                var fresh = card(after || data, words, decide);
+                var fresh = card(after || data, words, decide, mend);
                 node.parentNode.replaceChild(fresh, node);
                 var next = (place === undefined) ? [] : Array.prototype.filter.call(fresh.querySelectorAll(".pg-assistant-card-take button"), function (one) {
                     return !one.parentNode.hidden;
@@ -679,6 +679,8 @@
             var fix = button("pg-button-quiet", words.found_fix, "bi-magic");
             fix.addEventListener("click", function () {
                 fix.disabled = true;
+                // Asked for: the card drawn again offers it no more.
+                data.fix = false;
                 mend(data.request);
             });
             box.appendChild(fix);

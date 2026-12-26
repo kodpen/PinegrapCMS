@@ -96,6 +96,19 @@ function test_change_after_look_post_text()
 	pg_assert_same(array('field_empty'), array_column($read['faults'], 'kind'), 'an editor left empty');
 }
 
+function test_change_after_look_post_wrote()
+{
+	$change = array('fields' => json_encode(array(array('name' => 'answers', 'from' => array('title' => 'A', 'media' => 'm'), 'to' => array('title' => 'B', 'media' => 'm', 'note' => 'n')))));
+
+	pg_assert_same(array('title' => 'B', 'note' => 'n'), ws_after_look_wrote($change, array('answers' => array('title' => 'B', 'media' => 'm', 'note' => 'n'))), 'an answer left as it was is not looked at');
+	pg_assert_same(array('title' => 'B'), ws_after_look_wrote(array('fields' => ''), array('answers' => array('title' => 'B'))));
+	pg_assert_same(array(), ws_after_look_wrote($change, array()));
+
+	$body = change_after_look_test_field('body', array('wysiwyg' => 1));
+	$read = ws_after_look_post_read(array($body), array($body['id'] => array(change_after_look_test_answer('<img src="{path}a.jpg">'))));
+	pg_assert_same('/a.jpg', $read['tree']['children'][1]['props']['src'] ?? '', 'the site\'s own address');
+}
+
 function test_change_after_look_product()
 {
 	$row = array('price' => 0, 'enabled' => 1, 'selection_type' => 'checkbox', 'gift_card' => 0);

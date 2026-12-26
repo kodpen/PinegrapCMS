@@ -769,12 +769,15 @@ function pg_assistant_talk_send($user, $request)
 
     // What was found on the answer's applied cards goes with the line.
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_after_look.php');
-    $mends = ($claim !== 0) && ws_after_look_open(ws_talk_work_file($continues));
+
+    if (($claim !== 0) && ws_after_look_open(ws_talk_work_file($continues))) {
+        $request['body'] = lang('Fix what is found');
+    }
 
     $sent = ws_handle_action('ws_send', array(
         'channel_id'   => $opened['channel_id'],
         // Notes on the canvas and no message: how many it carries.
-        'body'         => $mends ? lang('Fix what is found') : ws_talk_canvas_notes_body($request['body'] ?? '', $canvas['outline']),
+        'body'         => ws_talk_canvas_notes_body($request['body'] ?? '', $canvas['outline']),
         // Posted as written: the talk's / commands come with its Context row.
         'as_text'      => 1,
         // A reply: the line of the talk it answers (ws_message_parent_check()).

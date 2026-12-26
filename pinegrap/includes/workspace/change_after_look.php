@@ -249,7 +249,7 @@ function ws_after_look_post($form_id, $values, $change)
     // An edit is looked at where it wrote; one that completes the record,
     // and a record just made, whole.
     if (((string) $change['action'] === 'update') && empty($values['complete'])) {
-        $wrote = (array) ($values['answers'] ?? array());
+        $wrote = ws_after_look_wrote($change, $values);
         $fields = array_filter($fields, function ($field) use ($wrote) {
             return isset($wrote[(string) $field['name']]);
         });
@@ -264,6 +264,31 @@ function ws_after_look_post($form_id, $values, $change)
     });
 
     return array('faults' => array_merge($read['faults'], array_values($faults)), 'more' => $found['more']);
+}
+
+/**
+ * The answers an edit changed: its card holds the ones it left as they were
+ * too. Pure.
+ *
+ * @param array $change the ws_ai_changes row
+ * @param array $values the values it wrote
+ * @return array name => answer
+ */
+function ws_after_look_wrote($change, $values)
+{
+    $wrote = (array) ($values['answers'] ?? array());
+
+    foreach ((array) json_decode((string) ($change['fields'] ?? ''), true) as $item) {
+        if (is_array($item) && (($item['name'] ?? '') === 'answers') && is_array($item['from'] ?? null)) {
+            foreach ($wrote as $name => $answer) {
+                if (array_key_exists($name, $item['from']) && ((string) $item['from'][$name] === (string) $answer)) {
+                    unset($wrote[$name]);
+                }
+            }
+        }
+    }
+
+    return $wrote;
 }
 
 /**
@@ -286,7 +311,8 @@ function ws_after_look_post_read($fields, $answers)
         $empty = true;
 
         foreach ($rows as $row) {
-            $text = (string) $row['data'];
+            // The site's own address, as an editor writes it.
+            $text = str_ireplace('{path}', '/', (string) $row['data']);
 
             if ((int) $row['file_id'] > 0) {
                 $empty = false;

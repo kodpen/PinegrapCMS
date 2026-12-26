@@ -4074,8 +4074,8 @@ function ws_ai_propose_change($row, &$state, $args)
             . (($new !== '') ? ws_ai_new_told_name($new) : '')
             . ((!$checked['ok'] && ($action === 'create')) ? ' Still missing for the new record: ' . preg_replace('/^changes\[0\]: /', '', $checked['error']) : '')
             . (!empty($waits) ? ' Still missing for this change, call propose_change for it now: ' . implode(', ', $waits) . '.' : ''),
-    ) + ($checked['ok'] ? array('card' => ws_own_card_lines($checked['rows'][0])) : array())
-        + ws_off_sale_told($checked['ok'] ? $checked['rows'] : array(), ws_ai_viewer((int) $row['requested_by']));
+    ) + ws_off_sale_told($checked['ok'] ? $checked['rows'] : array(), ws_ai_viewer((int) $row['requested_by']))
+        + ($checked['ok'] ? array('card' => ws_own_card_lines($checked['rows'][0])) : array());
 }
 
 /**

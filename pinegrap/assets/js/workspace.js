@@ -24332,9 +24332,6 @@
             return box;
         },
 
-        // Page changes an answer proposes (includes/designer_ai.php): what they
-        // do in a line or two, a preview in the editor, and - for the person
-        // who asked - applying it to the saved page or taking it back.
         // What was found on an applied card: how many on its line, each in a
         // list under it, and the asker's button that has them mended.
         foundNode: function (card, line, found) {
@@ -24372,6 +24369,9 @@
             card.appendChild(fix);
         },
 
+        // Page changes an answer proposes (includes/designer_ai.php): what they
+        // do in a line or two, a preview in the editor, and - for the person
+        // who asked - applying it to the saved page or taking it back.
         designNode: function (message) {
             var self = this;
             var box = el('div', 'ws-drafts ws-changes ws-design');

@@ -5464,7 +5464,9 @@ function ws_changes_map($viewer, $ids, $by = 'message_id')
 
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_after_look.php');
 
-    return ws_after_look_told((int) $viewer['id'], $rows, ws_change_cards_told($rows, $out));
+    $out = ws_after_look_told((int) $viewer['id'], $rows, $out);
+
+    return ws_change_cards_told($rows, $out);
 }
 
 /**
