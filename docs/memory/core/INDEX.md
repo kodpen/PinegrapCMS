@@ -250,6 +250,7 @@
 - form-account-told-by-mail.md: Two e-mails a form with Enable Auto-Registration sends the typed address: the new account's set password link, or "sign in and send the form again" for a known address
 - form-data-output-escape-flag.md: prepare_form_data_for_output() escapes for HTML by default; a value bound for a query, JavaScript or h() passes false as the third argument (saved report filters, quiz Correct Answer, PR #3544)
 - form-double-opt-in.md: Double opt-in for custom forms that add to a contact group (11.0.27): the switch, the signed stateless link, confirm_subscription.php, consent_log pending/granted, contacts.opt_in switched on [decision: decisions-made-product-148.md, decisions-made-product-395.md]
+- form-field-binding-text.md: form_fields.contact_field is plain text (poll 468): the SMS Opt-In binding was stored empty; the one list every posted binding passes, the step that writes lost bindings
 - form-item-view-closed-form.md: While a form is switched off a page's edit rights change no sent answer; staff and a Form Editor go on; the function that decides, the doors that ask it, what is not covered (#20797) [decision: here]
 - form-item-view-edit-access.md: Who may edit or delete a submitted form from a site's form item view page: the page must be one the person may open, then its own settings (pg_submitted_form_item_view_edit_refusal())
 - form-item-view-hunt.md: Bug hunt of the classic form item view, its Edit Form Item View screen and the form view directory (2026-12-06): what was fixed, read clean and left
