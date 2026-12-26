@@ -7088,6 +7088,20 @@ body.toolbar {
   -webkit-line-clamp: 3;
   overflow-wrap: anywhere;
 }
+/* A voice message the person asked for: its player, then what it says. */
+.pg-assistant-voice audio {
+  display: block;
+  width: 100%;
+  height: 40px;
+  margin-block: 8px;
+}
+.pg-assistant-voice .pg-assistant-voice-text {
+  margin-block: 0;
+  overflow-wrap: anywhere;
+}
+.pg-assistant-voice summary {
+  cursor: pointer;
+}
 .pg-assistant-doc-dialog .pg-assistant-doc-lines {
   margin: 12px 0 0;
   font-size: var(--pg-text-meta);
@@ -41985,6 +41999,13 @@ select.pg-list-table-field option.private {
   margin-top: 0.125rem;
   font-size: var(--pg-text-meta);
   color: var(--pg-tone-rose-text);
+  white-space: normal;
+  text-align: start;
+}
+/* What a price box says it read (pg_price_box.js), under its cell's box. */
+.pg-list-table-field + [data-pg-price-told] {
+  margin-top: 0.125rem;
+  font-size: var(--pg-text-meta);
   white-space: normal;
   text-align: start;
 }

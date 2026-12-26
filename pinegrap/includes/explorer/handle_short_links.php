@@ -79,6 +79,7 @@ function pg_explorer_short_link_name_taken($name, $short_link_id)
  * view_folders.php). A name of a column is sent once, and a column is one of:
  *
  *   {"all": value}                every row holds it
+ *   {"all": value, "but": [[n, other]]}  all but a few rows, by their place
  *   {"each": [values]}            one value a row
  *   {"set": [values], "at": [n]}  few values, and which of them each row holds
  *   {"set": …, "at": …, "of": []} as before, a value being the texts around
@@ -135,6 +136,12 @@ function pg_explorer_rows_column($values, $rows, $name)
         return array('all' => $first);
     }
 
+    $column = pg_explorer_rows_column_but($values);
+
+    if ($column !== null) {
+        return $column;
+    }
+
     // A number is as short as its place in a list of numbers.
     if (is_int($first)) {
         return array('each' => $values);
@@ -156,6 +163,29 @@ function pg_explorer_rows_column($values, $rows, $name)
     }
 
     return ($column === null) ? array('each' => $values) : $column;
+}
+
+// The values of a column nearly every row holds alike (at most one row in
+// twenty differs) as that value and the rows with another; null otherwise.
+// The value is the one two of three rows far apart share.
+function pg_explorer_rows_column_but($values)
+{
+    $count = count($values);
+    $middle = $values[intdiv($count, 2)];
+    $usual = (($values[0] === $middle) || ($values[0] === $values[$count - 1])) ? $values[0] : $middle;
+    $but = array();
+
+    foreach ($values as $index => $value) {
+        if ($value !== $usual) {
+            if (count($but) >= $count / 20) {
+                return null;
+            }
+
+            $but[] = array($index, $value);
+        }
+    }
+
+    return array('all' => $usual, 'but' => $but);
 }
 
 // The texts before, between and after a row's own columns $of in a value made

@@ -177,6 +177,7 @@
 - comment-own-edit.md: The comment writer's own Edit and Delete on the server (CTL5, #15903): who may, the comment_own.php door, what an edit writes, what a delete takes, held edits
 - comment-record-threads.md: An article that moves to another record page keeps its comments, watchers and views: which pages' threads a record page shows beside its own, to whom, replies, mails, counts, doors (#19424)
 - comment-replies.md: Which comment a reply may answer (pg_comment_parent_ok()): same thread, visible to the writer, else refused with the text kept; ?reply_to=, staff mails, API parent_id, deleted parents, page copies
+- comment-star-required.md: The star input of a comment or review form starts empty and a star is required (#21541): who is asked, what each door does without a star, the mark of a form that draws no stars [decision: here]
 - comment-thread-rules.md: Comment rules the classic comments block shares with the widget (pg_comments_settings, _allow_new, _viewer, _rows, _thread_order); its HTML stays byte for byte up to 200 comments, its quirks kept [decision: here]
 - comment-thread-verify.md: Which thread a posted comment joins (pg_comment_thread_verify()): a record view page only its record, a classic catalog or event page only an item it shows; refusals after the page gates
 - comments-block-pages.md: The classic comments block above 200 comments (#21490): the newest 200 first, page links to the rest, which page a comment's link opens; up to 200 the page stays byte for byte; figures
@@ -1228,6 +1229,7 @@
 - folder-view-hunt.md: Bug hunt of the Folder View widget and the classic folder view page: chat attachments listed, settings lost on conversion; what read clean
 - folder-view-widget.md: The Folder View widget (classic "folder view" page type): settings and their fallback, the folder tree as a main loop plus nested folder_view.children lists, row tokens, flags, what is left out.
 - form-awaits-reply-switch.md: The "Waits for a reply" switch of a form, in the designer's form settings and on the panel's custom form settings; shows the rule's answer until changed; not on a content form; what a save stores [decision: decisions-made-product-160.md]
+- form-box-own-name.md: A Switch or Checkbox added to a designed form, or a copied field, takes a field name and an element id of its own when they are taken (#21569); which boxes go on sharing one name on purpose
 - form-conditions-drawing.md: Drawing of a designed form's wider conditions in words, boards C1 to C3: the condition rows of the Form Field panel, the rule on a field group and a step, the canvas switch "Try the form" [decision: decisions-made-product-161.md]
 - form-feed-detail-access.md: A form list's ?rss=true item whose detail page is not public is a teaser (title, link, guid, pubDate, category; no description, no media), whoever asks; both feeds (#11462, bug #11440) [decision: decisions-made-product-109.md]
 - form-feed-item-dates.md: The date and order of a form list's RSS items, designed or classic: the moment the list first shows a post planned ahead, else the day it was sent; how the 50 are picked and what it costs
@@ -1726,10 +1728,11 @@
 - studio-assistant-browser-result.md: The browser check's result (SA8): kept on the proposal, the tool result an assistant reads, the card's line and "Check it now", when it runs by itself, what is left
 - studio-assistant-calls.md: The calls of the Studio's Assistant tab (ai_*): who may read a request and who may act on its proposal, the one list with the ids each call takes, how a new call is added [decision: here]
 - studio-assistant-check-hunt.md: Bug hunt of the Studio Assistant's server check after a proposal, the fixes it offers and the browser result read back (#16974): what was fixed, what read clean, what was left
-- studio-assistant-check.md: The server's check after every Assistant proposal (SA7): links, files, bound data, unfinished components; only new problems; answered once, then the card's line
+- studio-assistant-check.md: The server's check after every Assistant proposal (SA7): links, files, bound data, unfinished components; only new problems; mended within two rounds, then the card's line
 - studio-assistant-design-routes.md: The check of the Site API design routes against the Studio assistant's tools (PP4e): which tool or change kind covers each route, which are no tool on purpose, what is still owed
 - studio-assistant-details.md: Page details and design details as Assistant proposals (SA5): the operations page_details and design_details, their fields, how the Studio and the saved page apply them, the start rows, the B3 card
 - studio-assistant-drawing.md: Drawing of the Studio's Assistant tab (2026-12-11, in git at 52b0856fee): which board belongs to which step SA1 to SA13, what it fixes for the tab, the writing box, proposals, checks, the Console [decision: decisions-made-product-204.md]
+- studio-assistant-looks-back.md: An assistant reads the page with its own changes (read_page), runs check_design and mends what is found within two rounds; the list's lines; Claude's look and replaces (PR #21578)
 - studio-assistant-overview.md: Start file of the studio-assistant-* cluster: which file holds which part of the Studio Assistant's proposals, checks and permission; the whole Assistant is designer-assistant-overview.md
 - studio-assistant-permission.md: An assistant whose application lacks Page design: the picker's line and "Give the permission", the settings rows' warning, who may give it, the Site Log line (SA7b) [decision: decisions-made-product-207.md]
 - studio-assistant-replace-place.md: Find and replace and "Place a component" as Assistant operations (SA6): replace_text_many and its hits, place_component (block, shared component, My library entry), find_components
@@ -1854,6 +1857,7 @@
 - widget-placement-settings.md: W21 per-placement content of a system widget (#2326 #2345): what a placement may narrow, props.placement, the pg-placement marker, narrowing rules, the panel section, records filter.
 - widget-repeat-placement-ids.md: A system widget drawn twice on one page (header and offcanvas): the per-placement id suffix of its static part and of its main loop's rows, which renderers use it, the fault it fixed.
 - widget-search-like-pattern.md: How the form data list search and the simple site search of the system widgets build their LIKE pattern, and the backslash fault #5160 fixed
+- widget-settings-two-windows.md: A system widget's settings changed in two Page Design Studio windows: every row reads the stored settings, changes its own value or list entry and writes; what the form binding clears (#21581)
 - widget-shows-other-page.md: A widget whose settings choose another page: who sees that content on an open page when the chosen page is private, and the line in the settings that says it
 - widget-starters-detail.md: W20b-2 whole-layout starters of the detail widgets (#3234): the starterKeep markers that put the Default tree's parts in place, what each kind keeps, one main loop
 - widget-starters.md: W20b layout starters (#3179): style-neutral layouts per widget kind shipped as files, the gallery's fourth source, how the editor builds one, the kinds, the binding test [decision: decisions-made-product-4.md]

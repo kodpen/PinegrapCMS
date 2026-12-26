@@ -256,7 +256,7 @@ if ((ECOMMERCE_CREDIT_DEBIT_CARD == true) && (ECOMMERCE_PAYMENT_GATEWAY == 'PayP
                     list($subject, $body) = pg_order_mail_lang($language, function () use ($recurring_profile) {
                         return array(
                             pg_tr_text((string) $recurring_profile['recurring_profile_disabled_email_subject']),
-                            pg_tr_email(get_page_content($recurring_profile['recurring_profile_disabled_email_page_id'], '', '', 'preview', true)));
+                            pg_tr_email(get_page_content($recurring_profile['recurring_profile_disabled_email_page_id'], '', '', 'preview', true, array('email_sent' => true))));
                     });
                     
                     // The profile is off now, so no later run sends this again:

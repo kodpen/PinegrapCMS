@@ -134,7 +134,7 @@ if ((MEMBERSHIP_EXPIRATION_WARNING_EMAIL == true) && (MEMBERSHIP_EXPIRATION_WARN
                 list($subject, $body) = pg_outside_mail_lang(array('contact_id' => $contact['id'], 'email' => $contact['email_address']), function () use ($contact) {
                     return array(
                         pg_tr_text(MEMBERSHIP_EXPIRATION_WARNING_EMAIL_SUBJECT) . ' ' . prepare_form_data_for_output($contact['expiration_date'], 'date'),
-                        pg_tr_email(get_page_content(MEMBERSHIP_EXPIRATION_WARNING_EMAIL_PAGE_ID, $system_content = '', $extra_system_content = '', $mode = 'preview', $email = true)));
+                        pg_tr_email(get_page_content(MEMBERSHIP_EXPIRATION_WARNING_EMAIL_PAGE_ID, $system_content = '', $extra_system_content = '', $mode = 'preview', $email = true, array('email_sent' => true))));
                 });
 
                 // The site hears of a failed warning only when no later run can

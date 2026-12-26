@@ -115,7 +115,8 @@ function test_ws_voice_message_is_wired()
 
 	$check_from = strpos($voice, 'function ws_voice_message_check(');
 	$check_body = substr($voice, $check_from, strpos($voice, "\n}\n", $check_from) - $check_from);
-	pg_assert_contains('ws_voice_channel_allowed($channel)', $check_body, 'a channel that keeps its recordings gets none');
+	pg_assert_contains('ws_voice_message_place($channel', $check_body, 'a channel that keeps its recordings gets none');
+	pg_assert_contains('ws_voice_channel_allowed($channel)', pg_test_function_source('ws_voice_message_place'));
 	pg_assert_contains('ws_message_parent_check(', $check_body, 'the answered message is checked');
 
 	pg_assert_true(in_array('send_voice_message', ws_ai_tool_names(), true), 'Pinegrap AI names the tool');
