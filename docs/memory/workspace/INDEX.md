@@ -631,13 +631,14 @@
 - message-table-phone.md: A channel message table at phone width (#10816, #11319): natural column widths, 11rem cells, sideways scroll, below 768px as tall as the table up to 90vh; wide screens unchanged
 - model-assistant-canvases.md: A model assistant on the open Artifact Canvas, in the Studio, on the dashboard's Assistant card and on the card that starts a flow: what it is given there, what it is refused
 - model-assistant-channel-rule.md: Where a model assistant is asked (its own ws_channel_agents row; a channel closed to Pinegrap AI on purpose keeps it out too) and how the shared loop's failure sentences name it (PR #8413) [decision: decisions-made-workspace-9.md]
+- model-assistant-pictures.md: Pictures and PDFs sent to a model assistant: the form each provider takes, when a picture is shown, what is said in place of one not taken, what the providers' pages say
 - model-assistant-site-log.md: The Site Log line of a model assistant's answer: "@handle answered a request in #channel (its name)" through ws_ai_log_answered() and ws_ai_log_line(); Pinegrap AI's own lines unchanged (#8454)
 - model-assistant-test.md: The ability and security test of a model assistant: its jobs on a made-up site, how code judges them, how a run is kept and guarded, where the result is stored, how a job is added
 - model-assistants-anthropic.md: Anthropic (Claude) as a provider of model assistants: why it was added, how the Messages API is translated to and from Pinegrap AI's chat completions loop, what its reference said (2026-11-12) [decision: decisions-made-workspace-15.md]
 - model-assistants-hunt.md: Bug hunts of the Workspace model assistants (#16174, 2026-12-19): kept error, cancelled requests, running state put back after a throw, key kept out of the error; what read clean
 - model-assistants-responses.md: OpenAI and xAI model assistants are asked through the Responses API: which calls go there, the translation, reasoning handed back, a refused model, what the pages said (2026-12-26)
 - model-assistants.md: Model assistants (ws_agents kind 'model'): providers, the card, how ws_ai_step() answers a model:<id> request with the assistant's address, key, model and application [decision: decisions-made-product-127.md, decisions-made-product-393.md]
-- model-provider-marks.md: The marks of a model provider's row (tools, pictures, typed address, API shape, forced and parallel calls), the names people type, the order of the rows
+- model-provider-marks.md: The marks of a model provider's row (tools, pictures, PDFs, typed address, API shape, forced and parallel calls), the names people type, the order of the rows
 - model-provider-terms.md: What each model provider does with what is sent to it (training, how long it is kept, where), with the day its page was read
 - my-tasks-agent-switch.md: My Tasks' "Agent channels" switch, on at first and kept in ws-tasks-agents (mode include or out), and the toast with "Open it" for a task just made that the list leaves out (#17868)
 - my-tasks-bar-one-line.md: The widths of My Tasks' bar from 576 px: when its six views turn into a select, why the search has a 6rem basis, when the bar may take a second row (large text)
@@ -971,6 +972,7 @@
 - workspace-card-long-words.md: Task card in a channel and template card in the New channel drawer wrap a long word or link (overflow-wrap anywhere)
 - workspace-cards-of-a-kind.md: Workspace cards of a kind without the coloured left bar (SS2): icon tile and tone per card, the guest page's quote lines [decision: here]
 - workspace-cart-quote-tag.md: The cart quote's Workspace tag (cart_quote, #3256): prefixes, the ecommerce right, orders:read, what the chip shows, the search, view_cart_quotes.php?id= and its Workspace button
+- workspace-change-asker.md: What the person who asked for a change reads on its card once there is a record: its values, reason and refusal follow the record's right at each read, else kind and number; the exceptions [decision: here]
 - workspace-change-card-names.md: How a change card, its decision, the difference drawer and quick edit name a record whole when it holds a "<" ("Size <M>"): ws_change_name_text(), ws_change_name_value()
 - workspace-change-choices.md: A choice a person makes as they apply a change card: the switch that starts off and the tick a step needs, how a kind declares one, which roads can never set it, where it is kept [decision: decisions-made-product-301.md]
 - workspace-change-event-moved.md: A repeating calendar event moved to another day by a Workspace change: its cancelled dates are cleared, the card says how many, a new clock time keeps them, Undo cancels them again
@@ -1156,12 +1158,12 @@
 - workspace-flows-arrows-always.md: Arrows on always in a flow (PR #2249): taken however the box ended, as a scheduled follow-up on always; which boxes have it, routing a failure, the timeout check, canvas
 - workspace-flows-assist-agents-mcp.md: An MCP server in agent mode (mcp:<server id>) as the assistant of the "Complete with an assistant" box: one request with the preamble, the answer's words and json changes read as the job's
 - workspace-flows-assist-agents.md: App agents (agent:<id>) and agent-mode MCP servers (mcp:<server id>) as the assistant of the "Complete with an assistant" box: their lines, the tier cap, the hand-over, the MCP answer's changes
-- workspace-flows-assist-answers.md: An assistant job's question answered on its card, and a decider's reply under the card as a further instruction: who is read, the replaced proposal, the cap of 5
+- workspace-flows-assist-answers.md: An assistant job's question answered on its card, and a decider's reply under the card as a further instruction: who is read, the replaced proposal, the cap of 5 [decision: here]
 - workspace-flows-assist-applies.md: Level "Applies" of the assistant box: a job's change written at once (applied_by_kind assist), tier 3 in box and site, Undo on the card, Undo this run
-- workspace-flows-assist-area-keys.md: The twelve areas of the assistant box's Permissions tab by key and label (Page information … Workspace): change kinds, actions, narrowing, default level [decision: here]
+- workspace-flows-assist-area-keys.md: The thirteen areas of the assistant box's Permissions tab by key and label (Page information … Workspace): change kinds, actions, narrowing, default level [decision: here]
 - workspace-flows-assist-areas.md: The Permissions tab of the assistant box: areas and levels, presets, Scope narrowing, Do not touch, and the gate's lines (assist_areas.php) [decision: decisions-made-workspace-63.md]
 - workspace-flows-assist-box.md: Flow box "Complete with an assistant" (kind assist): settings, checks, outcomes, outputs, Job and Outputs tabs, its tables (step 11.0.302)
-- workspace-flows-assist-card.md: Work card of the flow box "Complete with an assistant": the one message a job keeps in its report channel, states, rows, Approve all, Dismiss all, Stop, See the difference
+- workspace-flows-assist-card.md: Work card of the flow box "Complete with an assistant": a job's one message in its report channel, states, rows, Approve all, Dismiss all, Stop, See the difference
 - workspace-flows-assist-checks.md: The checklist in the assistant box's instruction (AB27): "[ ]" lines, the tool mark_checks, the log line, the card row "3 / 3", the value checks, a check not met keeps a change proposed
 - workspace-flows-assist-claude-end.md: How a Claude job of the "Complete with an assistant" box ends (answer, fail, left unfinished), who writes its card, what the sandbox run of AB22 showed
 - workspace-flows-assist-claude.md: Claude as the assistant of the "Complete with an assistant" box (assistant claude): offered or dimmed, the job's request in Claude's queue, the hand-over, answer and fail, the card, unfinished jobs
@@ -1177,6 +1179,7 @@
 - workspace-flows-assist-jobs.md: Jobs of the flow box "Complete with an assistant": start, gate, brief, tools, change limit, settling, outcomes, values, recheck
 - workspace-flows-assist-limits.md: Limits and approval tab of the assistant box: who decides, decision time, the limits and their stops, token budget, hours (gate line eight), Report with live and quiet card
 - workspace-flows-assist-list.md: Jobs of the flow box "Complete with an assistant" over a list: the source registry, the three filters, the cursor, skip by hash, one request a record, limits, Preview
+- workspace-flows-assist-made.md: What the assistant job of a flow box makes (photos, a picture, a canvas design): its area, folder and limit, the ids m1 m2, the part "Made" on the card and who sees a made file
 - workspace-flows-assist-never-owner.md: Whose record a change counts for in "Do not touch" of the assistant jobs: a change that publishes a page counts as a change of that page, a stock change as its product's (#21127)
 - workspace-flows-assist-notes.md: Working notes of the assistant job box: the report channel's entry, note_for_next_time and its cap, how jobs read it, a dismissal offered as a rule, "Add to memory"
 - workspace-flows-assist-outside-record.md: The job record's line of an outside read: "Source read", "Outside its permission" only for a read the job may not make, "Source not read" with its reason for the rest (#14512)

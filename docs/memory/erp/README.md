@@ -46,6 +46,7 @@ ERP (accounting) module: invoices, payments, waybills, cash, e-documents, report
 - `erp-return-*`: 6 files.
 - `erp-stock-*`: 24 files; start at `erp-stock-overview.md`.
 - `erp-till-*`: 9 files.
+- `erp-vat-*`: 6 files.
 - `erp-waybill-*`: 9 files.
 
 ## Files
