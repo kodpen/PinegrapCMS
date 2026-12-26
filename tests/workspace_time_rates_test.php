@@ -137,6 +137,26 @@ function pg_test_time_rates_php($code, $run)
 	return trim((string) shell_exec(escapeshellarg(PHP_BINARY) . ' -r ' . escapeshellarg($code . "\n" . $run) . ' 2>&1'));
 }
 
+// After the base currency moved: shown, named as not used, never filled.
+function test_time_rates_kept_in_another_currency_are_shown()
+{
+	$rows = array(pg_test_time_rate_row(0, 3, 0, 85000, 'TRY'), pg_test_time_rate_row(7, 3, 0, 0, 'TRY'), pg_test_time_rate_row(8, 3, 0, 9000, 'EUR'));
+	$line = ws_time_rates_other_line($rows, array(7 => array('name' => 'Ann'), 8 => array('name' => 'Bo')), false);
+
+	foreach (array(lang('Everyone') . ' ' . erp_money_input(85000, 'TRY') . ' TRY', 'Ann ' . erp_money_input(0, 'TRY') . ' TRY', 'Bo ' . erp_money_input(9000, 'EUR') . ' EUR') as $part) {
+		pg_assert_contains($part, $line['text']);
+	}
+
+	pg_assert_same(array('TRY', 'EUR'), $line['currencies']);
+	pg_assert_same(array('text' => '', 'currencies' => array()), ws_time_rates_other_line(array(), array(), false), 'none: no line');
+	pg_assert_true(strpos(ws_time_rates_other_line(array($rows[2]), array(8 => array('name' => 'Bo')), true)['text'], 'Bo') === false, 'on their own card nobody is named');
+	pg_assert_same(null, ws_time_rate_pick($rows, 7, 3, 9, 'USD'), 'they fill nothing');
+	pg_assert_contains("currency <> '", pg_test_function_source('ws_time_rates_other'));
+	pg_assert_contains('array((string) $currency, \'\')', pg_test_function_source('ws_time_rates_other_delete'), 'never the base currency\'s');
+	pg_assert_contains('ws_time_rates_other(', pg_test_function_source('ws_time_rates_card_html'), 'Edit User and Edit Account');
+	pg_assert_contains("'other' => ws_time_rates_other(", pg_test_function_source('ws_time_rates_answer'), 'the channel');
+}
+
 // Each door asks before it answers.
 function test_time_rates_every_door_asks()
 {
@@ -189,6 +209,6 @@ function test_time_rates_boxes_are_not_read_from_the_screen()
 	pg_assert_same(2, substr_count((string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/workspace/time_rates_cards.php'), '<input data-pg-secret type="text"'));
 
 	$script = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/workspace_task_time.js');
-	pg_assert_same(3, substr_count($script, "setAttribute('data-pg-secret', '')"));
+	pg_assert_same(4, substr_count($script, "setAttribute('data-pg-secret', '')"));
 	pg_assert_contains("place.setAttribute('data-pg-secret', '')", $script);
 }

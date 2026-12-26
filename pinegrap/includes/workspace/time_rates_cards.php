@@ -45,7 +45,8 @@ function ws_time_rates_card_may($user, $person_id = 0)
  *
  * @param string $place     user_id or erp_account_id
  * @param int    $id
- * @param array  $post      time_rate, time_rate_was (user id => as typed), time_rate_person, time_rate_new
+ * @param array  $post      time_rate, time_rate_was (user id => as typed), time_rate_person, time_rate_new;
+ *                          or time_rate_other (currency codes): the rates kept in them are deleted
  * @param int    $editor_id
  * @return void
  */
@@ -53,6 +54,14 @@ function ws_time_rates_card_post($place, $id, $post, $editor_id)
 {
     $form = new liveform('time_rates');
     $form->remove_form();
+
+    if (!empty($post['time_rate_other'])) {
+        ws_time_rates_other_delete($place, $id, $post['time_rate_other'], erp_base_currency(), $editor_id);
+        $form->add_notice(h(lang('The rates in another currency were deleted.')));
+
+        return;
+    }
+
     $typed = is_array($post['time_rate'] ?? null) ? $post['time_rate'] : array();
     $was = is_array($post['time_rate_was'] ?? null) ? $post['time_rate_was'] : array();
     $new_person = is_scalar($post['time_rate_person'] ?? null) ? (int) $post['time_rate_person'] : 0;
@@ -138,6 +147,18 @@ function ws_time_rates_card_html($place, $id, $action, $send_to = '')
                             </div>';
     }
 
+    $keys = get_token_field() . '
+                            <input type="hidden" name="id" value="' . $id . '">
+                            <input type="hidden" name="step" value="time_rates">
+                            <input type="hidden" name="send_to" value="' . h($send_to) . '">';
+    $other = ws_time_rates_other($place, $id, $currency);
+    $output_other = ($other['text'] === '') ? '' : '
+                        <form method="post" action="' . h($action) . '" class="disable_shortcut mt-5" id="time_rates_other" data-pg-confirm="' . h(lang('Delete the rates kept in another currency?')) . '" data-pg-confirm-title="' . h(lang('Delete')) . '" data-pg-confirm-ok="' . h(lang('Delete')) . '">' . $keys . '
+                            <input type="hidden" name="time_rate_other" value="' . h(implode(',', $other['currencies'])) . '">
+                            <div class="small fg-secondary text-break mb-3" data-pg-secret>' . h($other['text']) . '</div>
+                            <button type="submit" class="pg-button pg-button-danger pg-button-sm">' . h(lang('Delete these rates')) . '</button>
+                        </form>';
+
     return '
                 <div class="card pg-card my-7" id="time_rates">
                     <h2 class="card-header bg-reset border-0 pg-title-section">' . h($own ? lang('Hourly rate') : lang('Hourly rates')) . '</h2>
@@ -146,14 +167,11 @@ function ws_time_rates_card_html($place, $id, $action, $send_to = '')
                         <p class="small fg-secondary">' . h($own
                             ? lang('Fills an invoice draft made from this person\'s hours when the channel and the customer have no rate. 0 is work that is not charged, an empty box is no rate.')
                             : lang('Fills an invoice draft made from the hours of this customer\'s channels, unless the channel has a rate of its own. 0 is work that is not charged, an empty box is no rate.')) . '</p>
-                        <form method="post" action="' . h($action) . '" class="disable_shortcut">' . get_token_field() . '
-                            <input type="hidden" name="id" value="' . $id . '">
-                            <input type="hidden" name="step" value="time_rates">
-                            <input type="hidden" name="send_to" value="' . h($send_to) . '">
+                        <form method="post" action="' . h($action) . '" class="disable_shortcut">' . $keys . '
                             <div class="row g-5">' . $rows . '
                             </div>
                             <button type="submit" class="pg-button pg-button-quiet mt-5">' . h($own ? lang('Save the rate') : lang('Save the rates')) . '</button>
-                        </form>
+                        </form>' . $output_other . '
                     </div>
                 </div>';
 }

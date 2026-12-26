@@ -26,7 +26,7 @@ description: Stored hourly rates of tracked time (ws_time_rates, time_rates.php)
 - With the account and at an erasure: `pg_user_doors_close_queries()`; the dry run counts it under "Hourly rates" and the export lists it. With a discussion deleted for good: `ws_time_rates_forget()`. Current accounts and channels have no other delete; one that is added calls it.
 
 ## What of another base currency?
-- After the base currency moves, the rows in the old one stay and fill nothing; the cards show the new currency's boxes, empty.
+- After the base currency moves, the rows in the old one stay and fill nothing. The boxes are the new currency's, empty; under them each of the three cards says "Kept in another currency, not used: 850.00 TRY" with "Delete these rates" (`ws_time_rates_other()`), so nobody looks for a rate that seems lost. A person's card in a channel shows the base currency's alone.
 
 Tests: `tests/workspace_time_rates_test.php`, `tests/workspace_rate_per_person_test.php`.
 

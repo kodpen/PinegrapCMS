@@ -864,6 +864,28 @@
             });
             form.appendChild(save);
 
+            // Rates kept from another base currency: they fill nothing.
+            if (answer.other && answer.other.text) {
+                var kept = h.el('div', 'small fg-secondary text-break mt-3 mb-2', answer.other.text);
+                var drop = lookButton(h, 'pg-button pg-button-danger pg-button-sm', h.t('tt_rates_other_delete'), 'bi-trash');
+
+                kept.setAttribute('data-pg-secret', '');
+                drop.addEventListener('click', function () {
+                    h.ask(h.t('tt_rates_other_ask'), h.t('delete'), true).then(function (yes) {
+                        if (!yes) {
+                            return;
+                        }
+
+                        h.api('ws_time_rates_save', { channel_id: channel.id, other: answer.other.currencies }).then(function (saved) {
+                            h.toast(h.t('tt_rates_other_gone'), 'success');
+                            form.replaceWith(ratesForm(saved));
+                        }).catch(h.fail);
+                    });
+                });
+                form.appendChild(kept);
+                form.appendChild(drop);
+            }
+
             return form;
         }
 

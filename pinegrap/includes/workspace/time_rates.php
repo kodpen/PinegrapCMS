@@ -300,6 +300,70 @@ function ws_time_rates_save($place, $id, $typed, $was, $currency, $editor_id)
 }
 
 /**
+ * The rates typed on one card in another currency than the site's: kept
+ * after the base currency moved, they fill nothing.
+ *
+ * @param string $place    user_id, erp_account_id or channel_id
+ * @param int    $id
+ * @param string $currency the base currency
+ * @return array text (one line, '' for none), currencies (their codes)
+ */
+function ws_time_rates_other($place, $id, $currency)
+{
+    $rows = (((int) $id > 0) && pg_schema_has('ws_time_rates')) ? (array) db_items("SELECT user_id, rate, currency FROM ws_time_rates
+        WHERE currency <> '" . e((string) $currency) . "' AND " . ws_time_rates_place_sql($place, $id) . " ORDER BY currency, user_id") : array();
+    $people = ($rows && ($place !== 'user_id')) ? ws_people(array_filter(array_map('intval', array_column($rows, 'user_id')))) : array();
+
+    return ws_time_rates_other_line($rows, $people, $place === 'user_id');
+}
+
+/**
+ * The line of ws_time_rates_other(). Pure but for lang().
+ *
+ * @param array $rows   user_id, rate, currency
+ * @param array $people user id => brief
+ * @param bool  $own    one person's own rates: nobody is named
+ * @return array text, currencies
+ */
+function ws_time_rates_other_line($rows, $people, $own)
+{
+    $parts = array();
+
+    foreach ($rows as $row) {
+        $figure = erp_money_input((int) $row['rate'], (string) $row['currency']) . ' ' . $row['currency'];
+        $name = ((int) $row['user_id'] === 0) ? lang('Everyone') : (string) ($people[(int) $row['user_id']]['name'] ?? '');
+        $parts[] = ($own || ($name === '')) ? $figure : $name . ' ' . $figure;
+    }
+
+    return array(
+        'text'       => $parts ? lang(array('string' => 'Kept in another currency, not used: {var:1}', 'vars' => implode('; ', $parts))) : '',
+        'currencies' => array_values(array_unique(array_column($rows, 'currency'))),
+    );
+}
+
+/**
+ * Takes away the rates of ws_time_rates_other(), of the currencies the card
+ * showed alone: one that is the base currency by now is left.
+ *
+ * @param string $place
+ * @param int    $id
+ * @param mixed  $shown     currency codes, a list or with commas
+ * @param string $currency  the base currency
+ * @param int    $editor_id
+ * @return void
+ */
+function ws_time_rates_other_delete($place, $id, $shown, $currency, $editor_id)
+{
+    $shown = is_array($shown) ? $shown : explode(',', is_scalar($shown) ? (string) $shown : '');
+
+    foreach (array_diff(array_map('strtoupper', array_filter($shown, 'is_string')), array((string) $currency, '')) as $other) {
+        $people = array_keys(ws_time_rates_of($place, $id, $other));
+
+        ws_time_rates_save($place, $id, array_fill_keys($people, ''), array_fill_keys($people, '-'), $other, $editor_id);
+    }
+}
+
+/**
  * The rates of a customer account or a channel that is deleted go with it.
  * A deleted account's go by pg_user_doors_close_queries().
  *
@@ -353,7 +417,8 @@ function ws_time_rate_card($user, $person_id)
  *
  * @param array $viewer
  * @param array $user    validate_user()
- * @param array $request channel_id or person_id; rates and was (user id => as typed)
+ * @param array $request channel_id or person_id; rates and was (user id => as typed), or
+ *                       other (currency codes): the rates kept in them are deleted
  * @param bool  $save
  * @return array a panel action's answer
  */
@@ -385,7 +450,9 @@ function ws_time_rates_answer($viewer, $user, $request, $save)
         $id = (int) $channel['id'];
     }
 
-    if ($save) {
+    if ($save && !empty($request['other'])) {
+        ws_time_rates_other_delete($place, $id, $request['other'], $currency, (int) $viewer['id']);
+    } elseif ($save) {
         $saved = ws_time_rates_save($place, $id, $list($request['rates'] ?? null), $list($request['was'] ?? null), $currency, (int) $viewer['id']);
 
         if (!$saved['ok']) {
@@ -395,7 +462,7 @@ function ws_time_rates_answer($viewer, $user, $request, $save)
 
     return ws_action_ok(($place === 'user_id')
         ? array('rate' => ws_time_rate_card($user, $person_id))
-        : array('rates' => ws_time_rates_boxes($place, $id, $currency), 'currency' => $currency));
+        : array('rates' => ws_time_rates_boxes($place, $id, $currency), 'currency' => $currency, 'other' => ws_time_rates_other($place, $id, $currency)));
 }
 
 /**
