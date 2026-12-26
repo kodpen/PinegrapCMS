@@ -84,6 +84,49 @@ function ws_rows_ahead_read($kind, $select, $column, $ids, $and = '', $key = 'id
 }
 
 /**
+ * The last few rows of each of several records in one query: each record's
+ * own read with its LIMIT, 50 to a statement, joined with UNION ALL, so that
+ * each still walks its index.
+ *
+ * @param string[] $reads   key => SELECT with its ORDER BY and LIMIT
+ * @param string[] $columns the columns it is ordered by, the largest first
+ * @return array key => rows in that order, an empty list for none
+ */
+function ws_rows_ahead_last($reads, $columns)
+{
+    $out = array_fill_keys(array_keys($reads), array());
+
+    foreach (array_chunk($reads, 50, true) as $chunk) {
+        $parts = array();
+
+        foreach ($chunk as $key => $sql) {
+            $parts[] = "SELECT '" . (int) $key . "' AS read_for, r.* FROM (" . $sql . ") AS r";
+        }
+
+        foreach ((array) db_items(implode(' UNION ALL ', $parts)) as $row) {
+            $out[(int) $row['read_for']][] = $row;
+        }
+    }
+
+    // The order inside a derived table is not promised to the outer read.
+    foreach ($out as $key => $rows) {
+        usort($rows, function ($a, $b) use ($columns) {
+            foreach ($columns as $column) {
+                if ((int) $a[$column] !== (int) $b[$column]) {
+                    return ((int) $a[$column] > (int) $b[$column]) ? -1 : 1;
+                }
+            }
+
+            return 0;
+        });
+
+        $out[$key] = $rows;
+    }
+
+    return $out;
+}
+
+/**
  * Reads what these inbox lines name, so that asking each line reads nothing
  * more. Only while no such row is written; ws_rows_ahead_forget() ends it.
  *
@@ -188,7 +231,7 @@ function ws_inbox_notices_ahead($of)
 
     // The kinds whose words stand beside the line.
     $noted = array_column($of(array_merge(ws_leave_kinds(),
-        array('scheduled_notice', 'flow_finished', 'flow_shared', 'flows_stopped', 'flow_taken_over', 'wtable_shared', 'note_group_shared', 'mail_app_limit', 'task_taken', 'work_handed'))), 'id');
+        array('scheduled_notice', 'flow_finished', 'flow_shared', 'flows_stopped', 'flow_taken_over', 'wtable_shared', 'wtable_taken', 'note_group_shared', 'mail_app_limit', 'task_taken', 'work_handed'))), 'id');
     $notices = ws_rows_ahead_read('notice', "SELECT n.inbox_id, n.action_id, n.text, a.name, a.channel_id, a.message_id
         FROM ws_scheduled_notices n
         LEFT JOIN ws_scheduled_actions a ON a.id = n.action_id", 'n.inbox_id', $noted, '', 'inbox_id');

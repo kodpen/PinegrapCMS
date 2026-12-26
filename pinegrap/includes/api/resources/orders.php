@@ -229,11 +229,14 @@ function api_order_date($value) {
 
 // The columns api_order_shipments() reads.
 //
-// ship_tos.district arrives with a migration step, and the files land before
+// ship_tos.district and ship_tos.delivered_told_at arrive with a migration
+// step, and the files land before
 // the upgrade runs: naming a missing column fails the whole query, and
 // api_rows() would then answer with no shipments at all. $district_ready
 // stands in for the schema probe in tests.
 function api_order_shipment_columns($district_ready = null) {
+
+	require_once(PG_FUNCTIONS_DIR . '/includes/fn/delivery_told.php');
 
 	if ($district_ready === null) {
 
@@ -246,7 +249,7 @@ function api_order_shipment_columns($district_ready = null) {
 			ship_tos.address_1, ship_tos.address_2, " . ($district_ready ? "ship_tos.district, " : "") . "ship_tos.city, ship_tos.state,
 			ship_tos.zip_code, ship_tos.country, ship_tos.phone_number,
 			ship_tos.shipping_cost, ship_tos.shipping_method_id, ship_tos.shipping_method_code,
-			ship_tos.arrival_date, ship_tos.ship_date, ship_tos.delivery_date, ship_tos.complete,
+			ship_tos.arrival_date, ship_tos.ship_date, ship_tos.delivery_date, ship_tos.complete, " . pg_delivery_told_column() . ",
 			shipping_methods.name AS method_name";
 
 }
@@ -345,6 +348,9 @@ function api_order_shipments($order_id) {
 			'requested_arrival' => api_order_date($row['arrival_date']),
 			'ship_date'        => api_order_date($row['ship_date']),
 			'delivery_date'    => api_order_date($row['delivery_date']),
+			// The time the address's last goods arrived and order.delivered
+			// was announced; null while a part is still to come.
+			'delivered_at'     => (pg_delivery_told($row) > 0) ? api_time(pg_delivery_told($row)) : null,
 			'complete'         => ((int)$row['complete'] === 1),
 			'tracking_numbers' => isset($numbers[$key]) ? $numbers[$key] : array(),
 			// Each number with the carrier, link, status and dates the order
@@ -2188,6 +2194,12 @@ function api_order_return_present($row, $reasons = null, $windows = array(), $pa
 
 	}
 
+	if (!isset($row['part_rows'])) {
+
+		$row = api_order_returns_with_parts(array($row))[0];
+
+	}
+
 	$items = array();
 
 	foreach ((array)(isset($row['items']) ? $row['items'] : array()) as $item) {
@@ -2195,6 +2207,10 @@ function api_order_return_present($row, $reasons = null, $windows = array(), $pa
 		$items[] = array(
 			'order_item_id'   => (int)$item['order_item_id'],
 			'quantity'        => (int)$item['quantity'],
+			// A set's products: their units in the returned sets, those the
+			// buyer kept and those fit for sale (null: no stock is kept of
+			// it). Empty for another line, and while nobody has said.
+			'parts'           => isset($row['part_rows'][(int)$item['order_item_id']]) ? array_values($row['part_rows'][(int)$item['order_item_id']]) : array(),
 			// How many of them were found fit for sale, null while nobody has
 			// said, and the stock location that took them.
 			'fit_quantity'    => isset($item['fit_quantity']) ? (int)$item['fit_quantity'] : null,
@@ -2251,6 +2267,25 @@ function api_order_return_present($row, $reasons = null, $windows = array(), $pa
 		'refund_deadline'  => ($refund_due !== '') ? $refund_due : null,
 		'payment_recorded' => ($refund_due !== '') ? ($payment['payment'] !== 'none') : null
 	);
+
+}
+
+// These returns with the parts of their sets beside them (part_rows: order
+// line id => product id => row), read once for all of them
+// (pg_return_stock_part_rows()).
+function api_order_returns_with_parts($rows) {
+
+	require_once(PG_FUNCTIONS_DIR . '/includes/fn/returns_stock.php');
+
+	$parts = pg_return_stock_part_rows(array_column($rows, 'id'));
+
+	foreach ($rows as $index => $row) {
+
+		$rows[$index]['part_rows'] = isset($parts[(int)$row['id']]) ? $parts[(int)$row['id']] : array();
+
+	}
+
+	return $rows;
 
 }
 
@@ -2401,6 +2436,8 @@ function api_orders_returns($params) {
 	$windows = api_order_return_windows($rows);
 
 	$payments = api_order_return_payments($rows);
+
+	$rows = api_order_returns_with_parts($rows);
 
 	$out = array();
 
@@ -2774,6 +2811,7 @@ function api_order_return_schema() {
 		'items'           => array(array(
 			'order_item_id'   => 'integer',
 			'quantity'        => 'integer',
+			'parts'           => array(array('product_id' => 'integer', 'quantity' => 'integer', 'kept_quantity' => 'integer', 'fit_quantity' => 'integer?')),
 			'fit_quantity'    => 'integer?',
 			'fit_location_id' => 'integer?',
 			'pieces'          => 'integer[]?',
@@ -2968,6 +3006,7 @@ function api_order_schema() {
 			'requested_arrival' => 'string?',
 			'ship_date'         => 'date?',
 			'delivery_date'     => 'date?',
+			'delivered_at'      => 'datetime?',
 			'complete'          => 'boolean',
 			'tracking_numbers'  => 'string[]',
 			'parcels' => array(array(

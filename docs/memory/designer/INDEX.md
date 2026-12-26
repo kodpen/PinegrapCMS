@@ -276,7 +276,7 @@
 - custom-form-page-copy.md: What Duplicate Page copies of a form: every column of the fields, choices and pick list targets, a field once, a designed form's settings and its field-id settings moved to the copy (#11453, #16276)
 - custom-form-payment-staff.md: Paid state of a designed form's record for staff and integrations: the badge, the order link, Record an offline payment, the API fields, form.paid
 - custom-form-payment-step.md: The payment step of a designed form on the site (FL5, #6368): choices, pg_payment_box(), submit, the fee order's completion, 3-D Secure return, the payment alone on retry [decision: here]
-- custom-form-payment.md: Fee of a designed form: the setting's shape and store, pg_form_fee() rules, the fee order, forms.order_id and paid_at [decision: decisions-made-product-19.md, decisions-made-product-368.md, decisions-made-schema-118.md]
+- custom-form-payment.md: Fee of a designed form: the setting's shape and store, pg_form_fee() rules, the fee order, forms.order_id and paid_at [decision: decisions-made-product-19.md, decisions-made-product-368.md, decisions-made-product-401.md, decisions-made-schema-118.md]
 - custom-form-picture.md: The "Picture choice" form field (kind picture, board N5): tiles of a picture and a text, One or Several, the Options panel's "Picture" cell, the option's text as the stored answer
 - custom-form-quiz-gives.md: What a quiz form gives (membership, private access, contact group, offer) goes only to a submission that passed; the one pass rule, failing first, ways that never give [decision: decisions-made-product-283.md]
 - custom-form-quiz-panel-import.md: Quiz Score of a record added with Add Submitted Form or brought in by Import Submitted Forms: when it is scored, the file's quiz_score column, an incomplete row, a second import, what it costs a row
@@ -1183,6 +1183,7 @@
 - designer-video-item.md: Palette > Content > Video: a <video> with controls, no autoplay; its panel (file, poster, "Use a frame of the video", switches), "Fill its box", what a player holds
 - designer-widget-ghosts-and-edit-chips.md: Canvas ghost records of listing widgets (designer/widget_ghosts); the edit pencil on records (pg_sw_add_edit_chip()): who sees it, inline !important look, its page stylesheet.
 - designs-list-held-drafts.md: "Put on the site" on the designs list leaves a draft that a release bundle, an experiment or a prototype link's approval holds, and its notice names what holds it (#18887)
+- detail-date-filter.md: A detail widget keeps back what its list keeps back: the Site health hint "Detail Date Filters" and the upgrade step that adds the date filter of the list; what counts, what it costs
 - display-conditions-hunt.md: Bug hunt of the display conditions outside widgets (visit facts, audience, page record) (2026-12-17): two faults fixed, what read clean, what was left
 - document-paragraphs.md: A .docx, .md or .txt turned into the paragraphs the designer's document reader takes (includes/fn/document_paragraphs.php): styles, bold leads, pictures taken out, limits, how much was read
 - document-reader.md: The designer's document reader (assets/js/pg_document_reader.js): paragraphs with their styles in, sections with kinds, items and unsure marks out; pasted text to paragraphs; rules, test

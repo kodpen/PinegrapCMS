@@ -155,7 +155,7 @@ foreach (array('rows_ahead', 'flow_assist_box', 'assist_site', 'assist_areas', '
 	require_once(PG_FUNCTIONS_DIR . '/includes/workspace/' . $file . '.php');
 }
 
-foreach (array('ws_ai_task_present', 'ws_ai_author_words', 'ws_ai_text', 'ws_ai_author', 'ws_design_ai') as $function) {
+foreach (array('ws_ai_task_present', 'ws_ai_task_words', 'ws_ai_task_notes_sql', 'ws_ai_author_words', 'ws_ai_text', 'ws_ai_author', 'ws_design_ai') as $function) {
 	preg_match('/^function ' . $function . '\(.*?^}$/ms', file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/ai.php'), $code);
 	eval($code[0]);
 }
@@ -286,6 +286,11 @@ function ws_agent_reach_rows($channel)
 function ws_agent_request_value($agent)
 {
 	return 'agent:' . (int) $agent['id'];
+}
+
+function ws_agents_ready()
+{
+	return false;
 }
 
 function ws_channel_agent_row()

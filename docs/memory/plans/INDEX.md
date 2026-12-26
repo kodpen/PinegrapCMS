@@ -40,8 +40,9 @@
 - assistant-asks-alike.md: Plan (owner 2026-12-26): everything an assistant asks a person in a talk looks alike, and Pinegrap AI asks questions before a job as a stack of cards like the channel's agent questions; AS1-AS6
 - assistant-chains-list.md: The chains the assistant chains plan wants, by area (orders, returns, quotes and invoices, bookings, forms, products, customers), and what the census step checks for each
 - assistant-chains-screen.md: How the chain card of the assistant chains plan is put together, in words: its head, the step lines, the press, what shows while it runs, the result, in a channel, on a phone
+- assistant-chains-steps-2.md: The assistant chains plan past the order: money steps in every area, what stays out, naming an earlier step's record, the choice at the press (CHN2a), steps CHN13 to CHN23
 - assistant-chains-steps.md: What each step of the assistant chains plan holds: the engine, the card, an order's documents, label, money, PDFs, the census, many orders, the API routes
-- assistant-chains.md: Plan (owner 2026-12-26): an assistant prepares several jobs on a record as one card, one approval applies them in order and the talk gets the links and files; steps CHN1-CHN12
+- assistant-chains.md: Plan (owner 2026-12-26): an assistant prepares several jobs on a record as one card, one approval applies them in order and the talk gets the links and files; steps CHN1-CHN23
 - assistant-conversations-screen.md: Screens of plans/assistant-conversations.md in words: the talk after New conversation, the Conversations list and its rows, reading a past one, Continue, "Continue with", the delete confirm
 - assistant-conversations-steps.md: Steps ACH1-ACH6 of plans/assistant-conversations.md: the readers, the list, continuing a past conversation, deleting one for good, the assistant's search in past conversations
 - assistant-conversations.md: Plan (owner 2026-12-26): New conversation starts clean, a person's past conversations with every assistant stand in one list, one is continued, searched or deleted for good; steps ACH1-ACH6
@@ -122,9 +123,9 @@
 - flow-job-same-abilities-steps.md: Steps FJ1-FJ9 of plans/flow-job-same-abilities.md: what each builds for a flow's assistant job, what stays left out of a job and why, what is open
 - flow-job-same-abilities.md: Plan (owner 2026-12-25): the assistant of a flow's "Complete with an assistant" box gets what an assistant window has: canvas, pictures, photos, 3D, documents, page design; steps FJ1-FJ9
 - flow-ready-setups-recipes.md: The recipes the plan flow-ready-setups adds to Flows quick setup, by area: start, then steps; thirty-eight, five with an assistant
-- flow-ready-setups-steps.md: Steps RS1-RS9 of the plan flow-ready-setups: the "Ready setups" entry, three rounds of recipes, the assistant as a recipe's step, two rounds of templates, the box Find records, close-out
+- flow-ready-setups-steps.md: Steps RS1-RS10 of the plan flow-ready-setups: the "Ready setups" entry, three rounds of recipes, the assistant as a recipe's step, two rounds of templates, the box Find records, close-out
 - flow-ready-setups-templates.md: The flow templates the plan flow-ready-setups adds: seven complex ones (content calendar, triage, weekly round, win-back, launch, first week, checked daily job) and eight plain
-- flow-ready-setups.md: Plan (owner 2026-12-26): dozens of ready choices in Flows quick setup (a post written, a daily job for the assistant, more) and valuable flow templates, seven of them complex; RS1-RS9
+- flow-ready-setups.md: Plan (owner 2026-12-26): dozens of ready choices in Flows quick setup (a post written, a daily job for the assistant, more) and valuable flow templates, seven of them complex; RS1-RS10
 - flow-writes-post.md: Plan (owner 2026-12-23): a flow box "Write a post" asks Pinegrap AI for a post where the site keeps its posts, a draft by default, live at once with the box's switch; FW1-FW2
 - github-channel-connection.md: Plan (owner 2026-11-08): connect GitHub with OAuth from Settings › Connections, the site sets its own webhook on chosen repositories and writes CI, pull request and label lines into a channel
 - global-features.md: Owner (2026-11-27, poll 246): nine features for selling and working outside Turkey; their order, which plan carries each, which start with a census because they may need a table

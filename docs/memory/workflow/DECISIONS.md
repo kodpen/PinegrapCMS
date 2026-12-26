@@ -1046,6 +1046,16 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - decisions-made-product-40.md: Which rules bind every feature plan? (recorded 2026-11-09)
 - decisions-made-product-40.md: How do workflow tables behave like SQL tables? (2026-11-09)
 - decisions-made-product-40.md: What alt text does a product photo get? (2026-11-10)
+- decisions-made-product-400.md: Is a signed-in buyer's marketing answer in a checkout box written? (owner, 2026-12-26, agent channel poll 570)
+- decisions-made-product-400.md: What counts as shipped on a line with units not in the shop? (owner, 2026-12-26, agent channel poll 572)
+- decisions-made-product-400.md: May an assistant put a product on or off sale, or switch an offer, without a press? (owner, 2026-12-26, agent channel polls 573 and 577)
+- decisions-made-product-400.md: What does the shop charge for an account price finer than a hundredth? (owner, 2026-12-26, agent channel poll 574)
+- decisions-made-product-401.md: Which papers does an exchange get? (architect, 2026-12-26)
+- decisions-made-product-401.md: Who earns the commission of an exchanged sale? (architect, 2026-12-26)
+- decisions-made-product-401.md: What does an order sent again at no price get? (architect, 2026-12-26)
+- decisions-made-product-401.md: When does a campaign on "custom form submitted" start on a form with a fee? (architect, 2026-12-26)
+- decisions-made-product-401.md: Who completes a submitted form? (architect, 2026-12-26)
+- decisions-made-product-401.md: How is "1.085" read in a box that takes a fine price? (architect, 2026-12-26)
 - decisions-made-product-41.md: How is scheduled work set up and listed now that scheduled actions are flows? (2026-11-09)
 - decisions-made-product-41.md: How does the new dashboard's System Status card look and behave? (2026-11-10)
 - decisions-made-product-42.md: How is a file or a page chosen across the software? (owner, 2026-11-10)
@@ -1342,6 +1352,10 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - decisions-made-schema-126.md: Where is an hourly rate kept? (owner, 2026-12-26, agent channel poll 558)
 - decisions-made-schema-126.md: Which columns does a conversation that can be continued and pinned get? (owner, 2026-12-26, agent channel poll 565)
 - decisions-made-schema-126.md: Which columns does a chain of changes get? (owner, 2026-12-26, agent channel poll 567)
+- decisions-made-schema-127.md: How many pack rows does an address get? (owner, 2026-12-26, agent channel poll 571, answered in his own words)
+- decisions-made-schema-127.md: Where is what a return paid on an exchange order kept? (owner, 2026-12-26, agent channel poll 575)
+- decisions-made-schema-127.md: Does an order get a staff note? (owner, 2026-12-26, agent channel poll 576)
+- decisions-made-schema-127.md: Where is a standing permission of an assistant kept? (owner, 2026-12-26, agent channel poll 577)
 - decisions-made-schema-18.md: May a mail draft keep its files in a column of ws_mail_items? (owner, 2026-11-14, in the architect's window)
 - decisions-made-schema-18.md: Which tables hold a person's own plans? (owner, 2026-11-14, in the architect's window)
 - decisions-made-schema-18.md: Which columns do the mailbox features get? (owner, 2026-11-14, in the architect's window)
@@ -2006,7 +2020,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - commerce/new-product-defaults.md: What a new product starts with when nobody said (tax, shipping, zones, commission): one function for the form, Import Products, the Site API, the Workspace and the other doors; where they still differ
 - commerce/new-shop-first-week-hunt.md: Bug hunt of a new shop's first week (2026-12-25, #20559) in Romania, Canada, the Emirates and Türkiye, from the installer to the first paid, shipped and invoiced order: start values at every door
 - commerce/new-site-shipping-mail-beta-step.md: A shop installed from a 2026.11.0 beta: the update step that turns its untouched "Order Shipped" profile into a flow, and how a person's profile is told apart
-- commerce/new-site-shipping-mail-flow.md: A new installation's "Order Shipped" e-mail becomes an automation flow at the general job's first tick: who marks the conversion due, what the mark covers, what data/ not writable does
+- commerce/new-site-shipping-mail-flow.md: A new installation's "Order Shipped" e-mail becomes an automation flow at the general job's first tick: who marks the conversion due, what the mark covers
 - commerce/offer-cheapest-gift-card.md: A gift card or donation is never the piece "the cheapest item" frees and fills no quantity of such an offer (#20540); pg_offer_line_is_money(), which kinds of money line exist, what other offers count
 - commerce/offer-cheapest-recipient.md: "The cheapest item" with the offer scope "Recipient" (#20541): conditions and the freed piece are each recipient's own; items that are not shipped, a cart without recipients, the Applied Offers list
 - commerce/offer-every-n-cheapest.md: The "cheapest item" result of an offer: once for every N pieces, only among the products the conditions name; stored target values, how the pieces are picked and charged
@@ -2072,6 +2086,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - commerce/pick-pack-bundles.md: A bundle line picked and packed as its components: units multiplied, a product also sold alone summed, old orders unchanged (#15115)
 - commerce/pick-pack-line-state.md: What packers read about a line that is not in the shop (pre-order, back order) or not paid (a trial box): the one rule, each screen, what stays as it was
 - commerce/pick-pack-notes.md: The Pack screen shows the order's note and the form answers above the lines, a product form's in its line; no e-mail address for the packing right alone; a wave marks orders with a note
+- commerce/pick-pack-nothing-here.md: A pick list line with nothing in the shop asks for no tick and does not hold the wave from "All picked"; when it is judged, goods that arrive meanwhile, the printed list, the API
 - commerce/pick-pack-refunded.md: Units refunded before sending, in pick waves, Pack, the packing slip, labels and shipment marks: not picked, not packed, not counted as sent; an address packed already is marked
 - commerce/pick-pack-short-count.md: Short pick's count fix (#11346): drawer switch asks the shelf figure, the location gets max(0, shelf − units held by unsent orders), the count movement note, the held query
 - commerce/pick-pack-slip.md: The packing slip for a "Packing only" user: which address's slip prints, what the paper leaves out for that right, where Print Packing Slip stands on Pack and on a wave's Addresses
@@ -2098,6 +2113,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - commerce/product-set-part-off-listed.md: A set's page lists every part its sale hands over: one switched off or in the Recycle Bin by name and quantity alone, its link drawn as text; which readers follow (#21335)
 - commerce/product-shown-in.md: A product on sale in no product group: "Shown in" on Create Product, the sentence and its button after a save and on the product's screen, the view "On sale, in no group", the assistants' card
 - commerce/product-tax-rate.md: How product tax_rate and tax_zones combine, NULL vs 0.000 semantics, line-total tax in order_items.tax_total, deprecated order_items.tax, PayPal Express tax field.
+- commerce/product-withdrawal-mark.md: products.withdrawal_exempt, a product with no right of withdrawal and its reason: the mark of today holds for placed orders too, where it is set, the two reasons that need the buyer's consent
 - commerce/products-file-round-trip.md: Products file round trip: fixed headings win over custom field labels (#13964); a workbook cell over 32,767 characters is cut with a mark the import refuses (#13965)
 - commerce/products-of-a-private-page.md: What only a private page lists opens for those who may open that page: products, sets and groups, a page in Drafts or the bin, guest folders, when the kept answer is renewed
 - commerce/referral-busy-retry.md: A referral reward whose referrer's lock was busy at completion: kept in config_text referral_pending and tried again by the general job; limits and why only busy orders
@@ -2198,7 +2214,8 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - core/campaign-profile-flow-switch.md: How e-mail campaign profiles become flows with no mail lost or sent twice (MA9a, #9077): one flow per chain, the switch moment, campaigns already waiting, followers drained, the owner
 - core/campaign-profile-overview.md: Start file of e-mail campaign profiles turned into flows (MA9, #9077): the decisions that bind it and which file holds each part
 - core/campaign-profile-screens-left.md: Profile screens after the switch to flows (MA9f): only profiles left, converted ones lead to their flow, screens leave with none, the report and who reads what of it, reasons as specs
-- core/campaign-profile-switch-writer.md: The code that switches e-mail campaign profiles to their flows (MA9e2): update step marks due, general job converts, the file in data/, the window on events, the report notice and bell, a second run
+- core/campaign-profile-switch-mark.md: The mark of campaign profiles turned into flows is a config_text row, so a restored database is converted again; when the update marks anew, what an earlier beta's file still says
+- core/campaign-profile-switch-writer.md: The code that switches e-mail campaign profiles to their flows (MA9e2): the update step marks due, the general job converts, the window on events, the report notice and bell, a second run
 - core/checkout-marketing-boxes.md: What the e-mail and SMS boxes of a checkout start with over a refusal, and what the e-mail box's answer writes for a proven, an unproven and a guest buyer
 - core/confirm-my-address.md: The "Confirm my address" button of My Account and the link in a new account's welcome mail: which way the link goes, where the button stands, who never sees it
 - core/contact-holders-flow-runs.md: A contact merged, erased or deleted while a Workspace flow run waits: the run follows to the contact that stays; an erased person's runs are cancelled and emptied (#19189)
@@ -2227,6 +2244,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - core/erasure-sent-copies.md: A personal data erasure takes the person's phone number out of the notes of key codes, and their address off the reconciliation letters sent; what stays [decision]
 - core/erasure-waiting-imports.md: An import that waits or runs at a personal data erasure leaves the person's rows out: the mark beside its file, who reads it, the order of the erasure, what is said [decision]
 - core/erasure-workspace-copies.md: What a personal data erasure empties in the Workspace: proposed changes, the decision line under a card, assistants' job records, and the list of messages, tasks and comments that stay
+- core/erasure-workspace-names.md: What an erasure replaces, deletes and lists in the Workspace (channel names, guests, own lines, messages, tasks), why e-mail, SMS and WhatsApp conversations stay, and when guest sessions are deleted
 - core/form-item-view-closed-form.md: While a form is switched off a page's edit rights change no sent answer; staff and a Form Editor go on; the function that decides, the doors that ask it, what is not covered (#20797)
 - core/form-paid-link.md: The signed link in the payer's e-mail of a paid form sent signed out with a known address: who may use it, what it gives, once, and what staff read meanwhile
 - core/form-single-opt-in-resubscribe.md: A signed-in visitor's sign-up through a single opt-in form: the group's opt_in row 1 again after leaving, contacts.opt_in switched on for a mailing list, consent_log
@@ -2599,14 +2617,17 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - erp/erp-auto-receipt-taken-back.md: "How a refunded or cancelled order takes its automatic receipt back out of the till: a payment out for the money that really went back, once, and the note on the ERP card"
 - erp/erp-auto-receipts.md: Automatic receipts by payment method, off by default: the switch and the till for each payment method and currency, their config_text rows, reader and writer, what is left out and why
 - erp/erp-base-currency-move.md: What a base currency move does in the ERP (BC4; architect, 2026-12-23): every base figure and rate re-expressed at the move's rate, tills, foreign currency switched on, the period lock
+- erp/erp-cash-row-pair.md: erp_cash_transactions.transfer_pair_id has two uses: the other half of a transfer between tills, and on a receipt or payment the deposit it gives back; who writes and reads each (#20387)
 - erp/erp-close-remainder.md: Close the remainder: a few cents left on an ERP invoice given up, up to a limit of the shop's own; what it writes, foreign invoices, returns, the period lock, rights, the API (#19118)
 - erp/erp-counter-paid-at.md: orders.paid_at of a counter sale (PR #20359): when it is stamped, who leaves such an open invoice alone, "Counter payments to record", the way back when a receipt is cancelled, what stays as it was
+- erp/erp-credit-owed.md: What an ERP account owes as its credit limit weighs it, erp_credit_owed(): the balance without the deposits to be given back; every place that asks, the two figures on Edit Account (#20387)
 - erp/erp-document-language.md: The language an ERP document and its e-mail are written in: the account's "Document language", else the site's; an order's invoice keeps the order's; which readers and holder to ask
 - erp/erp-efatura-threshold.md: The e-Fatura threshold warning (includes/erp/efatura_threshold.php): sales without VAT, last year weighed until 1 July, the daily cache, the System Status tile.
 - erp/erp-expense-recurring-source-cancelled.md: Cancelling the expense a repeat was started from stops that repeat in the cancel itself, with the reason kept and said in the cancel's message; an expense the repeat wrote does not stop it
 - erp/erp-expense-tax-only.md: An expense that is all tax, paid at customs (import VAT, GST): the switch on New Expense, net 0, what refuses it, its line in the tax report and workbook, tax_only in the API
 - erp/erp-fx-difference-date.md: The date an ERP exchange difference carries: the day the debt was settled, the first open day in a locked period, the day one is taken back, and what a rewritten one follows
 - erp/erp-fx-square-home-account.md: An ERP account kept in the home currency whose EUR (or other foreign) movements come to zero: what the rates left is written as an exchange difference, each currency on its own
+- erp/erp-held-deposit.md: A receipt or supplier payment marked "Deposit, to be given back": how it leaves, "Give back", "Set against a document", when a mark is refused, API fields (#20387)
 - erp/erp-home-figures-whole-units.md: The home-currency figures of an ERP document in a foreign currency count in the home currency's smallest unit: total first, VAT per rate, net the rest; which step an older document keeps
 - erp/erp-hours-list.md: "List of hours" of an ERP invoice made from Workspace time (hours_list.php): what it holds, how it agrees with the invoice, when it is drawn, where it goes, who makes and who opens it
 - erp/erp-isbasi-invoice-payload.md: What goes to İşbaşı: draft then hand-over (integrationInvoices, eInvoiceWithJson), the final consumer, pre-send checks, SimpleInv fields (order number, line discount), type codes.
@@ -2642,7 +2663,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - erp/erp-quote-signature-notes.md: What a sales quote's signature binds (notes, quote date, exchange rate), what stays out, the three readings that keep older signatures unchanged, and the accepted limit
 - erp/erp-quote-template-fill.md: What "Fill the lines" of a quote template does with a product deleted since it was kept, with prices kept in another currency (#13176), and that it does not apply the account's own prices.
 - erp/erp-quote-templates.md: Sales quote templates (#3717, step 11.0.63; API #3921): table, who sees and writes one, what it keeps, shared checks, events, the panel box; the API routes are in erp-quote-templates-api.md.
-- erp/erp-receipt-cheque-customer-kept.md: Whose name and tax number a receipt, payment, cheque or note shows after the ERP account is renamed: its own copy; when it is taken, older rows, cancellations, screens that keep the present name
+- erp/erp-receipt-cheque-customer-kept.md: Whose name and tax number a receipt, payment, cheque or note shows after the account is renamed: its own copy; when it is taken, how older rows were filled, screens keeping the present name
 - erp/erp-receipt-numbers.md: "A receipt and a payment take a number from the document series (PGFR, PGFG): which till movements get one, when it is taken, old receipts without a number, where it is shown and searched"
 - erp/erp-shared-prices.md: An ERP account using another account's prices (price_account_id, 11.0.235): one hop checked at the save, where the pointer is followed, retail in public
 - erp/erp-stock-count-held-units.md: Which orders' pieces a stock count keeps beside the stock (paid and to send, waiting for their payment, without a shipping address), who reads them, and why a counter sale holds none
@@ -3362,6 +3383,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - workspace/data-site-rows.md: data_rows.php's read side (#15956): the endpoint's order of checks, the table token and its binding, start, list and mine, which columns a site page reads, the limits by address
 - workspace/data-tables-api.md: Data tables in the API and MCP with the Workspace off: the data module, what it merges (34 routes, row events, objects), the channel parts refused (403), its scope row and ceiling
 - workspace/data-tables-gate.md: The one gate of Data tables, pg_data_enabled(), and pg_data_user_may(): Data on at every site whose four ws_wtable tables are there, with the Workspace off too; who asks it
+- workspace/data-tables-of-deleted-account.md: Who gets a person's own Data tables when their account is deleted - hand over or delete at every door, the API's fields, an erasure, tables left by earlier deletions
 - workspace/direct-messages-chat-move.md: The team's old chat talks moved into direct messages by step 11.0.297: which talks, a line's mapping, read cursors, files, the separator line, and the chat refusing two people of the team
 - workspace/direct-messages-scope.md: What a direct message does not do, and why: no close or delete of the whole talk, no "AI Chat", only its two people's session over the API, no talk of three or agent; typing line, Mark as unread
 - workspace/direct-messages-workspace-off.md: Direct messages with the Workspace off: the talk actions let through, the screen gate, slot 23's "Chat" form, the talks-only list and its "Workspace" card, where its close is kept

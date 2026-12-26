@@ -197,6 +197,23 @@ function test_workspace_flow_fill_waited_until_local()
 	pg_assert_same('2026-10-30T00:50:44Z', $values['delay_1']['waited_until'], 'the run values themselves are unchanged');
 }
 
+// A moment of what started the run (an event's start_at) is read by people in
+// the site's date and time too; a field that is not named for a moment is not
+// touched, and a machine keeps the ISO value.
+function test_workspace_flow_fill_trigger_moments_local()
+{
+	$iso = '2026-10-30T00:50:44Z';
+	$values = array(WS_STEP_TRIGGER => array('start_at' => $iso, 'note' => $iso, 'expires_at' => null));
+	$local = ws_step_local_time($iso, defined('DATE_FORMAT') ? DATE_FORMAT : '', defined('TIME_FORMAT') ? TIME_FORMAT : '');
+	$email = ws_step_fill_action('email', array('type' => 'email', 'subject' => 'x', 'body' => '{{trigger.start_at}} / {{trigger.note}}'), $values);
+	$post = ws_step_fill_action('post', array('type' => 'post', 'body' => '{{trigger.start_at}}'), $values);
+	$hook = ws_step_fill_action('webhook', array('type' => 'webhook', 'format' => 'generic', 'text' => '{{trigger.start_at}}'), $values);
+
+	pg_assert_same($local . ' / ' . $iso, $email['body']);
+	pg_assert_same($local, $post['body']);
+	pg_assert_same($iso, $hook['text'], 'a webhook body keeps the machine value');
+}
+
 // A value's fallback stands in when its box gave nothing (skipped, not run)
 // and never when it ran; it is made safe as the value would be.
 function test_workspace_flow_fill_empty_fallback()

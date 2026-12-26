@@ -1,6 +1,6 @@
 ---
 name: campaign-profile-switch-writer
-description: The code that switches e-mail campaign profiles to their flows (MA9e2): update step marks due, general job converts, the file in data/, the window on events, the report notice and bell, a second run
+description: The code that switches e-mail campaign profiles to their flows (MA9e2): the update step marks due, the general job converts, the window on events, the report notice and bell, a second run
 module: campaign_profile_switch
 ---
 
@@ -8,12 +8,12 @@ module: campaign_profile_switch
 - `includes/fn/campaign_profile_switch.php`; tests `tests/campaign_profile_switch_test.php`. The decisions it carries out: [[campaign-profile-flow-switch]].
 
 ## Who converts, and when? (architect, 2026-11-14, channel 25 message 3005)
-- Step 11.0.206 `upgrade_2026_11_0_campaign_profile_flows()` only marks it due (`pg_profile_flow_switch_mark()`): the upgrade request loads no Workspace code. Written once: not with the file there, a flow carrying a profile, or no profile; data/ not writable: an `install_note`. A new installation marks again after its own shipping e-mail: `new-site-shipping-mail-flow`.
-- The file `data/campaign_profile_flows_<md5(database@host)>.php` (another name: `new-site-shipping-mail-flow`; not data/temp, swept by clean-up) opens with `<?php exit; ?>` and holds JSON: status due/running/done, `ceiling` (highest profile id then), switched, failed, report.
-- Security Scan knows the file by name and content (`pg_security_php_generated_kind()`, #13025): never quarantined: moving it drops the due mark.
-- `job.php` calls `pg_profile_flow_switch_tick()` every tick while the file is there: chain by chain within 20 s (the first always, `pg_profile_flow_switch_goes_on()`, #13762), a Site Log line and a file write each. With none left: status done, the report stored as the plan (`pg_profile_flow_switch_final()`), and one bell line `profile_flows` for role 0, opening the Automatic sends tab (#16313).
+- Step 11.0.206 `upgrade_2026_11_0_campaign_profile_flows()` only marks it due (`pg_profile_flow_switch_mark()`): the upgrade request loads no Workspace code. When it marks, and when a restored database is marked again: [[campaign-profile-switch-mark]]. A new installation marks again after its own shipping e-mail: `new-site-shipping-mail-flow`.
+- The state is JSON in `config_text`, row `campaign_profile_flows`: status due/running/done, `ceiling` (highest profile id then), switched, failed, report.
+- Earlier betas kept it in `data/campaign_profile_flows_<md5(database@host)>.php`; Security Scan knows that file by name and content (`pg_security_php_generated_kind()`, #13025).
+- `job.php` calls `pg_profile_flow_switch_tick()` every tick, one read of the state with nothing due: chain by chain within 20 s (the first always, `pg_profile_flow_switch_goes_on()`, #13762), a Site Log line and a write of the state each. With none left: status done, the report stored as the plan (`pg_profile_flow_switch_final()`), and one bell line `profile_flows` for role 0, opening the Automatic sends tab (#16313).
 - One tick at a time: lock `job_profile_flows` (`pg_cron_claim()`), the state read again under it; two overlapping ticks had switched a chain twice.
-- What is done lives in the rows: a flow's start box with `profile_id`, the head turned off. A lost file converts nothing more. A profile above the ceiling stays ("It was made after the update.").
+- What is done lives in the rows: a flow's start box with `profile_id`, the head turned off. A profile above the ceiling stays ("It was made after the update.").
 
 ## How is a chain switched?
 - `pg_profile_flow_switch_chain()`: `ws_flow_save()` and `ws_flow_publish()` as the owner, then `UPDATE … SET enabled = 0 WHERE id = ? AND enabled = 1`; no row changed: the flow is paused. A refused publish deletes the new draft, so the chain stays a profile with the reason.

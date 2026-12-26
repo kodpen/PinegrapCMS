@@ -409,6 +409,12 @@ function upgrade_to_2026_11_0() {
 	upgrade_2026_11_0_fediverse_addresses_exact(); // 11.0.420
 	upgrade_2026_11_0_order_tax_number_fill();  // 11.0.421
 	upgrade_2026_11_0_beta_shipping_mail_flow(); // 11.0.422
+	upgrade_2026_11_0_erp_account_copy_fill();  // 11.0.423
+	upgrade_2026_11_0_detail_date_filter();     // 11.0.424
+	upgrade_2026_11_0_booking_resources();      // 11.0.425
+	upgrade_2026_11_0_file_version_artifact();  // 11.0.426
+	upgrade_2026_11_0_ai_change_chains();       // 11.0.427
+	upgrade_2026_11_0_delivered_told();         // 11.0.428
 
 }
 
@@ -4769,6 +4775,8 @@ function upgrade_2026_11_0_commission_cancel_marker() {
 // newest version write no row. The pixels are a file under
 // data/file_versions/ named stored_name, never served by URL. Deleting the
 // file deletes its rows and files; the original plus the last 10 saves stay.
+// artifact is 1 for a version made in the Artifact Canvas
+// (pg_file_version_artifact(); upgrade_2026_11_0_file_version_artifact()).
 function upgrade_2026_11_0_file_versions() {
 
 	install_create_table('file_versions', "CREATE TABLE file_versions (
@@ -4786,9 +4794,11 @@ function upgrade_2026_11_0_file_versions() {
 		user_id      INT UNSIGNED NOT NULL DEFAULT 0,
 		source       VARCHAR(16) NOT NULL DEFAULT 'save',
 		created_at   INT UNSIGNED NOT NULL DEFAULT 0,
+		artifact     TINYINT UNSIGNED NOT NULL DEFAULT 0,
 		PRIMARY KEY (version_id),
 		UNIQUE KEY idx_file_version (file_id, version_no),
-		KEY idx_file_created (file_id, created_at)
+		KEY idx_file_created (file_id, created_at),
+		KEY idx_artifact (artifact, file_id)
 	) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci");
 
 	install_note('Image versions: every save in the image editor keeps a version of the picture; the original and the last 10 saves can be previewed and restored from the editor.');
@@ -7447,17 +7457,18 @@ function upgrade_2026_11_0_ws_mail_draft_files() {
 
 // E-mail campaign profiles turned into flows (includes/fn/campaign_profile_switch.php).
 // No schema: the step only marks the conversion due, with the highest profile
-// id of this moment, in a file of data/ named after the database. The general
-// job converts chain by chain within its time budget (publishing a flow needs
-// the Workspace's flow code, which the upgrade request does not load) and
-// keeps the report there for the E-mail Campaign Profiles screen. The mark is
-// written once: with the file there, or a flow already carrying a profile, a
-// second run of the steps opens no second conversion.
+// id of this moment, in config_text. The general job converts chain by chain
+// within its time budget (publishing a flow needs the Workspace's flow code,
+// which the upgrade request does not load) and keeps the report there for the
+// E-mail Campaign Profiles screen. The mark is written once, and goes into the
+// dump with the profiles: a second run of the steps opens no second
+// conversion, a database restored from before the update is marked again. The
+// file earlier betas kept the mark in counts only where the flows are there.
 function upgrade_2026_11_0_campaign_profile_flows() {
 
-	if (!install_table_exists('email_campaign_profiles') || !install_table_exists('ws_flows')) {
+	if (!install_table_exists('email_campaign_profiles') || !install_table_exists('ws_flows') || !install_table_exists('config_text')) {
 
-		install_skipped('email_campaign_profiles or ws_flows does not exist, skipped');
+		install_skipped('email_campaign_profiles, ws_flows or config_text does not exist, skipped');
 
 		return;
 
@@ -7465,13 +7476,12 @@ function upgrade_2026_11_0_campaign_profile_flows() {
 
 	require_once(PG_FUNCTIONS_DIR . '/includes/fn/campaign_profile_switch.php');
 
+	// config_text may have been made by this very run.
+	pg_schema_forget('config_text');
+
 	$mark = pg_profile_flow_switch_mark(time());
 
-	if ($mark['error'] !== '') {
-
-		install_note(lang('E-mail campaign profiles: they keep sending as profiles, because the data folder cannot be written; make it writable and run the upgrade steps again to turn them into flows.'));
-
-	} elseif ($mark['marked']) {
+	if ($mark['marked']) {
 
 		install_note(lang(array('string' => 'E-mail campaign profiles: the general job turns the {var:1} profiles into flows over its next runs; the report is on the E-mail Campaign Profiles screen.', 'vars' => (int) $mark['profiles'])));
 
@@ -14804,5 +14814,602 @@ function upgrade_2026_11_0_beta_shipping_mail_flow() {
 		install_skipped('no untouched shipping e-mail of a beta\'s installer left as a profile, skipped');
 
 	}
+
+}
+
+// 11.0.423 - The receipts, payments, cheques and notes written before their
+// tables kept a name take the name and tax number their account has now, once
+// (erp_cash_transactions, erp_cheques: account_title, account_tax_number; read
+// by includes/erp/account_copy.php). Only an empty copy is filled, both columns
+// at once; no other column is written. A bounce takes the copy of its cheque
+// and a cancellation that of the movement it takes back, so the two sides
+// carry one name even when the account was renamed between two passes. A row
+// without an account, or whose account is gone or has no name, stays empty.
+// The rows go in pieces of 5,000 ids with a pause between them; the rows still
+// empty say where the next pass goes on, and a rerun finds none.
+function upgrade_2026_11_0_erp_account_copy_fill() {
+
+	foreach (array('erp_cheques', 'erp_cash_transactions') as $table) {
+
+		foreach (array('account_title', 'account_tax_number') as $column) {
+
+			if (!install_table_exists($table) || !install_column_exists($table, $column)) {
+
+				install_skipped(lang(array('string' => '{var:1} does not exist, skipped', 'vars' => $table . '.' . $column)));
+
+				return;
+
+			}
+
+		}
+
+	}
+
+	// Each: the table walked, the rows still due, the statements of a piece.
+	$walks = array(
+		array(
+			'table'      => 'erp_cheques',
+			'due'        => "FROM erp_cheques AS w INNER JOIN erp_accounts AS a ON a.id = w.account_id
+				WHERE w.account_title = '' AND TRIM(a.title) <> ''",
+			'statements' => array(
+				"UPDATE erp_cheques AS w INNER JOIN erp_accounts AS a ON a.id = w.account_id
+				SET w.account_title = TRIM(a.title), w.account_tax_number = TRIM(a.tax_number)
+				WHERE w.account_title = '' AND TRIM(a.title) <> ''",
+			),
+		),
+		array(
+			'table'      => 'erp_cheques',
+			'due'        => "FROM erp_cheques AS w INNER JOIN erp_cash_transactions AS c ON c.id = w.close_cash_id
+				WHERE w.status = 'bounced' AND c.account_title = '' AND w.account_title <> ''",
+			'statements' => array(
+				"UPDATE erp_cash_transactions AS c INNER JOIN erp_cheques AS w ON w.close_cash_id = c.id
+				SET c.account_title = w.account_title, c.account_tax_number = w.account_tax_number
+				WHERE w.status = 'bounced' AND c.account_title = '' AND w.account_title <> ''",
+			),
+		),
+		array(
+			'table'      => 'erp_cash_transactions',
+			'due'        => "FROM erp_cash_transactions AS w INNER JOIN erp_accounts AS a ON a.id = w.account_id
+				WHERE w.account_title = '' AND TRIM(a.title) <> ''",
+			'statements' => array(
+				"UPDATE erp_cash_transactions AS w INNER JOIN erp_accounts AS a ON a.id = w.account_id
+				SET w.account_title = TRIM(a.title), w.account_tax_number = TRIM(a.tax_number)
+				WHERE w.doc_type <> 'cancel' AND w.account_title = '' AND TRIM(a.title) <> ''",
+				// A cancellation has a higher id than the movement it takes
+				// back, so that one was filled in this piece or before it.
+				"UPDATE erp_cash_transactions AS w INNER JOIN erp_cash_transactions AS o ON o.id = w.doc_id
+				SET w.account_title = o.account_title, w.account_tax_number = o.account_tax_number
+				WHERE w.doc_type = 'cancel' AND w.account_title = '' AND o.account_title <> ''",
+				// One whose movement is no longer there.
+				"UPDATE erp_cash_transactions AS w INNER JOIN erp_accounts AS a ON a.id = w.account_id
+				SET w.account_title = TRIM(a.title), w.account_tax_number = TRIM(a.tax_number)
+				WHERE w.doc_type = 'cancel' AND w.account_title = '' AND TRIM(a.title) <> ''",
+			),
+		),
+	);
+
+	$filled = 0;
+
+	foreach ($walks as $walk) {
+
+		$due = db_item("SELECT COUNT(*) AS due, MIN(w.id) AS first_id, MAX(w.id) AS last_id " . $walk['due']);
+
+		if (!is_array($due) || ((int) $due['due'] === 0)) {
+
+			continue;
+
+		}
+
+		$after = (int) $due['first_id'] - 1;
+		$last = (int) $due['last_id'];
+
+		while ($after < $last) {
+
+			if (($filled > 0) && (install_pass_seconds() >= install_pause_budget())) {
+
+				install_pause(lang(array('string' => 'The older receipts and cheques are taking the name of their account: {var:1}, up to number {var:2}', 'vars' => array($walk['table'], $after))));
+
+			}
+
+			$to = (int) db_value("SELECT id FROM " . $walk['table'] . " WHERE id > '" . $after . "' ORDER BY id LIMIT 4999, 1");
+
+			if (($to === 0) || ($to > $last)) {
+
+				$to = $last;
+
+			}
+
+			foreach ($walk['statements'] as $statement) {
+
+				db($statement . " AND w.id > '" . $after . "' AND w.id <= '" . $to . "'");
+
+			}
+
+			$filled++;
+			$after = $to;
+
+		}
+
+		install_ran($walk['table'] . ': ' . (int) $due['due'] . ' row(s) took the name and tax number of their account');
+
+	}
+
+	if ($filled === 0) {
+
+		install_skipped('erp_cash_transactions, erp_cheques: every row with an account already keeps its name');
+
+		return;
+
+	}
+
+	install_note(lang('Accounting: older receipts, payments, cheques and notes now keep the name and tax number their account had at the update. An account renamed later no longer changes them.'));
+
+}
+
+// The settings and layout of a widget as one fingerprint, without what an
+// installation fills in itself: the ids of the nodes and pages, the name a
+// linked page got ("/episodes-2" reads "episodes"), the sample date, and the
+// order of the keys.
+function upgrade_2026_11_0_widget_fingerprint($config, $tree) {
+
+	$plain = function ($node) use (&$plain) {
+
+		unset($node['_id']);
+
+		foreach ($node as $key => $value) {
+
+			if (is_array($value)) {
+
+				$node[$key] = $plain($value);
+
+			} elseif (in_array($key, array('page_id', 'custom_form_page_id'), true)) {
+
+				$node[$key] = 'page';
+
+			} elseif (($key === 'href') && is_string($value) && (strpos($value, '/') === 0)) {
+
+				$node[$key] = preg_replace('/-\d+$/', '', substr($value, strrpos($value, '/') + 1));
+
+			}
+
+		}
+
+		if (isset($node['text'], $node['_bindings']['text']) && ($node['_bindings']['text'] === 'aired') && (preg_match('/^\d{4}-\d{2}-\d{2}$/', (string) $node['text']) === 1)) {
+
+			$node['text'] = 'day';
+
+		}
+
+		if (array_keys($node) !== range(0, count($node) - 1)) {
+
+			ksort($node, SORT_STRING);
+
+		}
+
+		return $node;
+
+	};
+
+	return sha1((string) json_encode(array($plain((array) $config), $plain((array) $tree))));
+
+}
+
+// 11.0.424 - A detail widget keeps back what its list keeps back. The date
+// filter is added where the stored widget is still exactly the template's,
+// every public list of its form has that filter and the form has the date. A
+// widget that was changed is named and left alone. Only the settings are
+// written. A rerun finds the filter there.
+function upgrade_2026_11_0_detail_date_filter() {
+
+	$origin = 'pinegrap-podcast/episode_detail';
+	$field = 'aired';
+	$nothing = 'shared_components: every detail widget of the template keeps back what its list keeps back';
+	$widgets = array();
+
+	foreach (install_table_exists('shared_components') ? (array) db_items("SELECT id, name, system_region_config FROM shared_components WHERE system_region_config LIKE '%pinegrap-podcast%episode_detail%' ORDER BY id") : array() as $row) {
+
+		$config = json_decode((string) $row['system_region_config'], true);
+
+		// A page that is not published yet is named by its tab.
+		if (is_array($config) && (($config['template_origin'] ?? '') === $origin) && (($config['regionType'] ?? '') === 'form_item_view') && is_numeric($config['custom_form_page_id'] ?? '')) {
+
+			$widgets[] = array('id' => (int) $row['id'], 'name' => (string) $row['name'], 'config' => $config);
+
+		}
+
+	}
+
+	// A new installation leaves here, before a file is loaded.
+	if (!$widgets) {
+
+		install_skipped($nothing);
+
+		return;
+
+	}
+
+	require_once(PG_FUNCTIONS_DIR . '/includes/fn/detail_date_filter.php');
+
+	// The template's widget in each wording and language it was given out in.
+	$shipped = array(
+		'3792d201df443877dd0034ad0816be587d64cdf4',
+		'94581721b3798926e0670b42a0f17108bc751e34',
+		'f0f34b17bc37a010b61c1b4214316ab53a6c8565',
+		'3b102c032593f0930b545909d2ec8aab3a8786b6',
+		'0d2fe65cc9ab7d844e11cba73d3f788044e0c414',
+		'3dc9bc3d1fb191f1a2a52662547b11f8a6a83176',
+		'61b7539c8ebeebf768146dc043c55e80f62b6ffd',
+		'32fd8a127c068d4581b2a8b7b7bafad33ec1285b',
+	);
+
+	$types = pg_record_file_widget_types();
+	$added = 0;
+	$changed = array();
+
+	foreach ($widgets as $widget) {
+
+		$form = (int) $widget['config']['custom_form_page_id'];
+
+		if (!pg_record_file_widget_public($widget['config']) || isset(pg_detail_date_filter_fields($widget['config'])['until'][$field])) {
+
+			continue;
+
+		}
+
+		$lists = array();
+		$unheld = 0;
+
+		foreach ((array) db_items("SELECT system_region_config FROM shared_components WHERE system_region_config LIKE '%" . $form . "%'") as $row) {
+
+			$list = json_decode((string) $row['system_region_config'], true);
+
+			if (is_array($list) && (($types[(string) ($list['regionType'] ?? '')] ?? '') === 'form_list_view') && pg_record_file_widget_form_matches($list, $form, '') && pg_record_file_widget_public($list)) {
+
+				$lists[] = $list;
+				$unheld += isset(pg_detail_date_filter_fields($list)['until'][$field]) ? 0 : 1;
+
+			}
+
+		}
+
+		if (!in_array($field, pg_detail_date_filter_held($lists), true)) {
+
+			continue;
+
+		}
+
+		$tree = json_decode((string) db_value("SELECT tree_json FROM shared_components WHERE id = '" . $widget['id'] . "'"), true);
+
+		if (($unheld > 0)
+			|| !is_array($tree)
+			|| !in_array(upgrade_2026_11_0_widget_fingerprint($widget['config'], $tree), $shipped, true)
+			|| ((int) db_value("SELECT COUNT(*) FROM form_fields WHERE page_id = '" . $form . "' AND name = '" . $field . "' AND type = 'date'") === 0)) {
+
+			$changed[] = $widget['name'];
+
+			continue;
+
+		}
+
+		$config = $widget['config'];
+		unset($config['template_origin']);
+		$config['filters'] = array(array('field' => $field, 'operator' => 'is less than or equal to', 'value' => '', 'dynamic_value' => 'current date'));
+		$config['template_origin'] = $origin;
+
+		db("UPDATE shared_components SET system_region_config = '" . e(json_encode($config, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES)) . "' WHERE id = '" . $widget['id'] . "'");
+
+		$added++;
+
+	}
+
+	if ($added > 0) {
+
+		// Pages kept before the filter are drawn again.
+		if (function_exists('pg_page_cache_bump')) {
+
+			pg_page_cache_bump();
+
+		}
+
+		install_ran('shared_components: ' . $added . ' detail widget(s) took the date filter of their list');
+		install_note(($added === 1) ? lang('Design: 1 detail widget now keeps back what its list keeps back.') : lang(array('string' => 'Design: {var:1} detail widgets now keep back what their list keeps back.', 'vars' => $added)));
+
+	} elseif (!$changed) {
+
+		install_skipped($nothing);
+
+	}
+
+	if ($changed) {
+
+		$left = (count($changed) === 1)
+			? lang(array('string' => 'Design: the detail widget "{var:1}" was changed on this site and is left as it is. A detail widget keeps back what its list keeps back: give it the date filter of the list.', 'vars' => $changed[0]))
+			: lang(array('string' => 'Design: these detail widgets were changed on this site and are left as they are: {var:1}. A detail widget keeps back what its list keeps back: give them the date filter of the list.', 'vars' => implode(', ', $changed)));
+
+		if ($added > 0) {
+
+			install_note($left);
+
+		} else {
+
+			install_skipped($left);
+
+		}
+
+	}
+
+}
+
+// 11.0.425 - The rooms and devices of bookings
+// (includes/fn/booking_resources.php). booking_resources: one row a room or
+// device; customer_sees 1 names it in the messages to the customer, exceptions
+// are its days out of use in the shape of booking_staff.exceptions.
+// booking_service_resources: what a service needs, one of each need_group; the
+// key keeps a resource in one group of a service. booking_resource_uses: what
+// a booking took, kept after it ends or is cancelled. New tables only, no row
+// is written, and a site without a resource books as before.
+function upgrade_2026_11_0_booking_resources() {
+
+	install_create_table('booking_resources', "CREATE TABLE booking_resources (
+		id             INT UNSIGNED NOT NULL AUTO_INCREMENT,
+		name           VARCHAR(100) NOT NULL DEFAULT '',
+		enabled        TINYINT UNSIGNED NOT NULL DEFAULT 1,
+		customer_sees  TINYINT UNSIGNED NOT NULL DEFAULT 1,
+		sort_order     SMALLINT UNSIGNED NOT NULL DEFAULT 0,
+		exceptions     TEXT NULL,
+		created_at     INT UNSIGNED NOT NULL DEFAULT 0,
+		updated_at     INT UNSIGNED NOT NULL DEFAULT 0,
+		PRIMARY KEY (id)
+	) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci");
+
+	install_create_table('booking_service_resources', "CREATE TABLE booking_service_resources (
+		service_id   INT UNSIGNED NOT NULL DEFAULT 0,
+		resource_id  INT UNSIGNED NOT NULL DEFAULT 0,
+		need_group   TINYINT UNSIGNED NOT NULL DEFAULT 0,
+		PRIMARY KEY (service_id, resource_id),
+		KEY idx_resource (resource_id)
+	) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci");
+
+	install_create_table('booking_resource_uses', "CREATE TABLE booking_resource_uses (
+		booking_id   INT UNSIGNED NOT NULL DEFAULT 0,
+		resource_id  INT UNSIGNED NOT NULL DEFAULT 0,
+		PRIMARY KEY (booking_id, resource_id),
+		KEY idx_resource (resource_id)
+	) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci");
+
+}
+
+// 11.0.426 - The versions made in the Artifact Canvas: file_versions.artifact
+// and its index. A database made since has both from the table's own step;
+// one that ran the earlier shape gets them here. The rows already there take
+// their mark from their documents.
+function upgrade_2026_11_0_file_version_artifact() {
+
+	if (!install_table_exists('file_versions')) {
+
+		install_skipped(lang(array('string' => 'table {var:1} does not exist, skipped', 'vars' => 'file_versions')));
+
+		return;
+
+	}
+
+	if (install_pass_spent() && !install_column_exists('file_versions', 'artifact')) {
+
+		install_pause(lang(array('string' => 'The column {var:1} follows in the next pass', 'vars' => 'file_versions.artifact')));
+
+	}
+
+	install_add_column('file_versions', 'artifact', "TINYINT UNSIGNED NOT NULL DEFAULT 0");
+
+	if (install_pass_spent() && !install_index_exists('file_versions', 'idx_artifact')) {
+
+		install_pause(lang(array('string' => 'The index {var:1} follows in the next pass', 'vars' => 'file_versions.idx_artifact')));
+
+	}
+
+	install_add_index('file_versions', 'idx_artifact', 'INDEX idx_artifact (artifact, file_id)');
+
+	upgrade_2026_11_0_file_version_artifact_fill();
+
+	install_note(lang('The pictures, animations, videos and presentations made in the Artifact Canvas are marked as such.'));
+
+}
+
+// Marks the rows there before the column, whichever run added it: ids in
+// slices, one document in memory at a time, the marks of a slice in one
+// short write. A document that cannot be read leaves its row at 0, and one
+// over the megabyte a save keeps is not loaded. Once the pass's time is
+// spent the rows read and found to be no artifact are set to 2, which every
+// reader of the column takes as unmarked: the next pass reads only what is
+// still 0, so each one moves on however the upgrade is driven. The last pass
+// puts them back to 0.
+function upgrade_2026_11_0_file_version_artifact_fill() {
+
+	require_once(PG_FUNCTIONS_DIR . '/includes/fn/file_version_rows.php');
+
+	$after = 0;
+
+	do {
+
+		$ids = (array) db_values(
+			"SELECT version_id
+			FROM file_versions
+			WHERE
+				(version_id > '" . $after . "')
+				AND (artifact = 0)
+				AND (redacted = 0)
+			ORDER BY version_id
+			LIMIT 200");
+
+		$artifacts = array();
+
+		$paused = false;
+
+		foreach ($ids as $id) {
+
+			$after = (int) $id;
+
+			$json = (string) db_value(
+				"SELECT doc_json
+				FROM file_versions
+				WHERE
+					(version_id = '" . $after . "')
+					AND (LENGTH(doc_json) <= 1048576)");
+
+			if (pg_file_version_artifact($json) === 1) {
+
+				$artifacts[] = $after;
+
+			}
+
+			if (install_pass_seconds() >= install_pause_budget()) {
+
+				$paused = true;
+
+				break;
+
+			}
+
+		}
+
+		if (count($artifacts) > 0) {
+
+			db("UPDATE file_versions SET artifact = 1 WHERE version_id IN (" . implode(', ', $artifacts) . ")");
+
+		}
+
+		if ($paused) {
+
+			db("UPDATE file_versions SET artifact = 2 WHERE (version_id <= '" . $after . "') AND (artifact = 0)");
+
+			install_pause(lang(array('string' => 'The versions made in the Artifact Canvas are being marked, up to number {var:1}', 'vars' => $after)));
+
+		}
+
+	} while (count($ids) > 0);
+
+	db("UPDATE file_versions SET artifact = 0 WHERE artifact = 2");
+
+}
+
+// 11.0.427 - The proposed changes that belong to one chain, applied one after
+// the other: chain_id is the same on all of them (0: no chain, a change of its
+// own as every row so far) and chain_position is the place of each, from 1.
+// No row is changed.
+function upgrade_2026_11_0_ai_change_chains() {
+
+	if (!install_table_exists('ws_ai_changes')) {
+
+		install_skipped(lang(array('string' => 'table {var:1} does not exist, skipped', 'vars' => 'ws_ai_changes')));
+
+		return;
+
+	}
+
+	install_add_column('ws_ai_changes', 'chain_id', "INT UNSIGNED NOT NULL DEFAULT 0");
+	install_add_column('ws_ai_changes', 'chain_position', "TINYINT UNSIGNED NOT NULL DEFAULT 0");
+	install_add_index('ws_ai_changes', 'idx_chain', "INDEX idx_chain (chain_id)");
+
+	install_note(lang('The changes an assistant proposes can belong together in one chain, in order. No record is changed.'));
+
+}
+
+// 11.0.428 - ship_tos.delivered_told_at: the time an address was announced as delivered,
+// which is when its last goods arrived; 0 while it was not
+// (includes/fn/delivery_told.php). Its return period runs from it, and a spare
+// part sent later neither starts the period again nor is announced.
+//
+// An older address takes the time of its last arrival, so it is not announced
+// again, where three things hold: every numbered parcel arrived, no unit is
+// left to send, and no parcel left more than PG_SHIPMENT_LATER_DAYS after the
+// one before. The return period runs from the last goods: with a part still to
+// come it would end before that part arrives, and a repaired piece would open
+// the return of an old sale again. The others keep 0 and read as before; one
+// that waits for a part is announced when it arrives.
+//
+// The first statement fills the plain addresses, the loop asks
+// pg_delivery_told_older() about the rest (a line marked shipped in part may
+// be refunded, a cancelled order waits for nothing). Only a 0 is written, so
+// a rerun changes nothing.
+function upgrade_2026_11_0_delivered_told() {
+
+	install_add_column('ship_tos', 'delivered_told_at', "INT UNSIGNED NOT NULL DEFAULT 0");
+
+	require_once(PG_FUNCTIONS_DIR . '/includes/fn/delivery_told.php');
+
+	$left = "IF(shipped_at > 0, shipped_at, created_at)";
+
+	db("UPDATE ship_tos
+		INNER JOIN (
+			SELECT ship_to_id, MAX(delivered_at) AS arrived
+			FROM shipping_tracking_numbers
+			WHERE (ship_to_id > 0) AND (TRIM(number) != '')
+			GROUP BY ship_to_id
+			HAVING (MIN(delivered_at) > 0) AND (COALESCE(MAX(" . $left . ") - MIN(NULLIF(" . $left . ", 0)), 0) <= " . (PG_SHIPMENT_LATER_DAYS * 86400) . ")
+		) AS parcels ON parcels.ship_to_id = ship_tos.id
+		SET ship_tos.delivered_told_at = parcels.arrived
+		WHERE
+			(ship_tos.delivered_told_at = 0)
+			AND NOT EXISTS (
+				SELECT 1 FROM order_items
+				WHERE
+					(order_items.ship_to_id = ship_tos.id)
+					AND ((order_items.show_shipped_quantity != 0) OR (order_items.shipped_quantity > 0))
+					AND (order_items.shipped_quantity < order_items.quantity))");
+
+	$filled = max(0, (int) mysqli_affected_rows(db::$con));
+	$last_id = 0;
+
+	do {
+
+		$rows = (array) db_items("SELECT ship_tos.id, ship_tos.order_id
+			FROM ship_tos
+			WHERE
+				(ship_tos.id > '" . $last_id . "')
+				AND (ship_tos.delivered_told_at = 0)
+				AND EXISTS (
+					SELECT 1 FROM shipping_tracking_numbers AS parcel
+					WHERE (parcel.ship_to_id = ship_tos.id) AND (TRIM(parcel.number) != '') AND (parcel.delivered_at > 0))
+			ORDER BY ship_tos.id
+			LIMIT 200");
+
+		foreach ($rows as $row) {
+
+			$last_id = (int) $row['id'];
+			$order_id = (int) $row['order_id'];
+			$at = pg_delivery_told_older(pg_delivery_told_parcels($last_id), pg_order_address_units($order_id)[$last_id] ?? array(), pg_delivery_told_closed($order_id));
+
+			if ($at > 0) {
+
+				db("UPDATE ship_tos SET delivered_told_at = '" . $at . "' WHERE (id = '" . $last_id . "') AND (delivered_told_at = 0)");
+
+				$filled += max(0, (int) mysqli_affected_rows(db::$con));
+
+			}
+
+		}
+
+		// The next pass starts from the first row again and passes over those
+		// filled so far; it pauses only after a write, so every pass gets
+		// further.
+		if (($filled > 0) && (count($rows) === 200) && (install_pass_seconds() >= install_pause_budget())) {
+
+			install_pause('ship_tos.delivered_told_at: older delivered addresses are being filled, up to id ' . $last_id . '.');
+
+		}
+
+	} while (count($rows) === 200);
+
+	if ($filled === 0) {
+
+		install_skipped('ship_tos.delivered_told_at: no older delivered address to fill');
+
+		return;
+
+	}
+
+	install_ran('ship_tos.delivered_told_at: ' . $filled . ' older delivered address(es) filled with the time of their last arrival');
+
+	install_note(lang('Orders: an order sent in parts is announced as delivered once, when its last goods arrive, and the return period runs from that day. Orders delivered before the upgrade are not announced again.'));
 
 }

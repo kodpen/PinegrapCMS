@@ -22,7 +22,7 @@ module: calendar_event_text
 ## What do staff read?
 - How many were told by e-mail and how many by text, and under "could not be told" each person's name, phone number (a link that dials) and orders: on Edit Event's save and Delete, and a date's Remove and Unremove.
 - The names and numbers only for a user who may open orders (role 0 to 2, or Commerce); anybody else reads the count (`pg_calendar_event_notice_show()`). The Site Log keeps counts alone.
-- The API answers counts in `reserved_told` (`api/api-calendar-event-move.md`). A change card approved in the Workspace still tells nobody.
+- The API answers counts in `reserved_told` (`api/api-calendar-event-move.md`). A change card in the Workspace answers counts alone.
 
 Tests: `tests/calendar_event_text_test.php`.
 

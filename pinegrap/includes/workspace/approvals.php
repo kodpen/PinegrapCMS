@@ -1018,6 +1018,36 @@ function ws_approval_decisions($approval_id)
 }
 
 /**
+ * Whose answer settled a request. Two answers given at the same moment are
+ * both read by whichever request comes to settle it first, so the person
+ * settling may be one who approved what the other rejected: the outcome is
+ * then the other's, never theirs. Pure.
+ *
+ * @param string $outcome   open | approved | rejected | expired
+ * @param array  $decisions ws_approval_decisions()
+ * @param int    $actor_id  whoever's answer is being written (0 = the clock,
+ *                          a guest or an agent)
+ * @return int a person, 0 when somebody from outside or an agent settled it
+ */
+function ws_approval_settled_by($outcome, $decisions, $actor_id)
+{
+    $actor_id = (int) $actor_id;
+
+    if (!in_array($outcome, array('approved', 'rejected'), true) || ($actor_id <= 0)
+        || (($decisions['user:' . $actor_id] ?? '') === $outcome)) {
+        return $actor_id;
+    }
+
+    foreach ($decisions as $who => $decision) {
+        if (((string) $decision === $outcome) && (strpos((string) $who, 'user:') === 0)) {
+            return (int) substr((string) $who, 5);
+        }
+    }
+
+    return 0;
+}
+
+/**
  * Settles a request whose rule is met or whose deadline passed; leaves an
  * open one as it is.
  *
@@ -1027,10 +1057,11 @@ function ws_approval_decisions($approval_id)
  */
 function ws_approval_evaluate($approval, $actor_id = 0)
 {
-    $outcome = ws_approval_outcome($approval['rule'], array_values(ws_approval_decisions($approval['id'])), time(), (int) $approval['closes_at']);
+    $decisions = ws_approval_decisions($approval['id']);
+    $outcome = ws_approval_outcome($approval['rule'], array_values($decisions), time(), (int) $approval['closes_at']);
 
     if ($outcome !== 'open') {
-        ws_approval_settle($approval, $outcome, $actor_id);
+        ws_approval_settle($approval, $outcome, ws_approval_settled_by($outcome, $decisions, $actor_id));
     }
 
     return $outcome;

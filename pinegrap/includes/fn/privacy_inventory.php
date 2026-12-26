@@ -114,6 +114,7 @@ function pg_privacy_inventory_retentions()
         'import_files'     => 'Uploaded import files: 30 days after the import, 7 days for one not started',
         'waiting_imports'  => 'Files between two steps of an import: 1 day; marks of erased addresses go with their import',
         'record_imports'   => 'Import files: 7 days after the import, 1 day for a preview',
+        'guest_sessions'   => 'Sessions of Workspace guests: 30 days after they end',
         'list_imports'     => 'Cut-off imports: 7 days after the last row',
         'lead_journey'     => 'The journey\'s keep period (13 months)',
     );
@@ -218,6 +219,8 @@ function pg_privacy_inventory()
             'purpose' => 'Shipping labels', 'ground' => 'contract', 'retention' => array('orders', 'amazon_orders', 'tiktok_shop_orders')),
         'order_item_proofs' => array('categories' => array('identity', 'messages', 'uploads'), 'subjects' => array('customer'),
             'purpose' => 'Proofs of order lines and the buyers\' answers', 'ground' => 'contract', 'retention' => array('orders', 'amazon_orders', 'tiktok_shop_orders')),
+        'order_withdrawals' => array('categories' => array('identity', 'contact', 'messages'), 'subjects' => array('customer'),
+            'purpose' => 'Statements of withdrawal from an order', 'ground' => 'legal_obligation', 'retention' => 'orders', 'person' => array('email', 'text')),
         // Swept after PG_AD_CONVERSION_KEEP_DAYS (ad_conversions.php), not
         // by the orders rule.
         'ad_conversion_events' => array('categories' => array('contact', 'ip_cookie'), 'subjects' => array('customer'),
@@ -365,6 +368,14 @@ function pg_privacy_inventory()
             'purpose' => 'Guests who approve Workspace items', 'ground' => 'contract', 'retention' => 'until_erased', 'person' => array('email', 'text')),
         'ws_events' => array('categories' => array('identity'), 'subjects' => array('customer'),
             'purpose' => 'Customer visits on the Work Calendar', 'ground' => 'legitimate_interest', 'retention' => 'until_erased', 'person' => $contact),
+        'ws_channels' => array('categories' => array('identity', 'messages'), 'subjects' => array('customer', 'staff'),
+            'purpose' => 'Channels of the Workspace, some about a customer', 'ground' => 'legitimate_interest', 'retention' => 'until_erased', 'person' => $contact),
+        'ws_messages' => array('categories' => array('identity', 'messages'), 'subjects' => array('customer', 'staff'),
+            'purpose' => 'Messages in the Workspace', 'ground' => 'legitimate_interest', 'retention' => 'until_erased'),
+        'ws_guests' => array('categories' => array('identity'), 'subjects' => array('customer', 'visitor'),
+            'purpose' => 'Guests of Workspace channels', 'ground' => 'legitimate_interest', 'retention' => 'until_erased'),
+        'ws_guest_sessions' => array('categories' => array('ip_cookie'), 'subjects' => array('customer', 'visitor'),
+            'purpose' => 'Browser sessions of Workspace guests', 'ground' => 'legitimate_interest', 'retention' => 'guest_sessions'),
         'ws_personal_plans' => array('categories' => array('identity'), 'subjects' => array('customer'),
             'purpose' => 'Personal plans made for a customer', 'ground' => 'legitimate_interest', 'retention' => 'until_erased', 'person' => $contact),
         'ws_assist_items' => array('categories' => array('identity', 'messages'), 'subjects' => array('customer'),

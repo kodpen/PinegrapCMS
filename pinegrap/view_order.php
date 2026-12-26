@@ -1337,7 +1337,11 @@ if (!$_POST) {
                         </div>';
                 }
                   }
-                    
+
+                  // Goods arrived but the delivery was not announced, for a
+                  // reason only staff can settle: why, and "Mark as delivered".
+                  require_once(dirname(__FILE__) . '/includes/fn/delivery_told.php');
+                  $output_ship_mark .= pg_delivery_told_card($id, $ship_to_id, $status);
                 }
 
                 // If the shipping method still exists, then show name and code and link to it.
@@ -3952,6 +3956,23 @@ if (!$_POST) {
         $liveform->remove_form();
         $liveform->add_notice(lang('The shipment has been marked shipped.'));
         go($back);
+
+    // "Mark as delivered" on a shipment card: nothing more will be sent to
+    // that address (pg_delivery_told_mark()).
+    } elseif ((string) $liveform->get_field_value('submit_mark_delivered') !== '') {
+
+        $ship_to_id = (int) $liveform->get_field_value('submit_mark_delivered');
+
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/delivery_told.php');
+
+        if (pg_delivery_told_mark($id, $ship_to_id)) {
+            $liveform->remove_form();
+            $liveform->add_notice(lang('The address has been marked as delivered.'));
+        } else {
+            $liveform->mark_error('_error', h(lang('This address can no longer be marked as delivered.')));
+        }
+
+        go(URL_SCHEME . HOSTNAME . OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/view_order.php?id=' . $id . '&send_to=' . urlencode($liveform->get_field_value('send_to')));
 
     // if the user selected to delete this order, then delete it
     } elseif ($liveform->get_field_value('submit_delete') == 'Delete') {

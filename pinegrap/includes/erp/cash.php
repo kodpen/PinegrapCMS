@@ -647,7 +647,10 @@ function erp_receipt_account_row_refusal($account)
  *                     payment take a cash till below zero, and
  *                     allow_inactive_till lets it use a till taken off, and
  *                     allow_future_date lets it carry a date after today, for
- *                     the cheque module's own postings only
+ *                     the cheque module's own postings only; held_deposit
+ *                     marks the money as a deposit to be given back, and
+ *                     closes_deposit as the movement that gives one back or
+ *                     the bounce of its cheque (held_deposit.php)
  * @return array ['success' => bool, 'cash_id' => int, 'account_id' => int,
  *                'settled' => int, 'error' => string]
  */
@@ -674,6 +677,9 @@ function erp_post_receipt_check($data)
     }
     if ($cash_account_id <= 0) {
         return lang('Choose a till or bank account.');
+    }
+    if (($refusal = erp_held_deposit_post_refusal($data)) !== '') {
+        return $refusal;
     }
     // The screen and a bank statement line send the posted id as it came:
     // a missing account got a ledger row nobody owned while the till moved.
@@ -1046,6 +1052,7 @@ function erp_post_receipt($data)
         'direction' => $is_collection ? 'credit' : 'debit',
         'doc_type' => $is_collection ? 'collection' : 'payment',
         'doc_id' => $cash_id,
+        'held_deposit' => !empty($data['closes_deposit']) ? 2 : (empty($data['held_deposit']) ? 0 : 1),
     ));
 
     if ($ledger_id === false) {
@@ -1558,6 +1565,10 @@ function erp_receipt_cancel_check($cash_id, $reason)
         return $refuse($refusal);
     }
 
+    if (($refusal = erp_held_deposit_cancel_refusal((int) $receipt['id'])) !== '') {
+        return $refuse($refusal);
+    }
+
     $reason = trim((string) $reason);
 
     if ($reason === '') {
@@ -1726,6 +1737,12 @@ function erp_receipt_cancel($cash_id, $reason, $created_by = 0)
             : lang('That receipt has already been cancelled.'));
     }
 
+    // And so is what was given back of a deposit meanwhile.
+    if (($refusal = erp_held_deposit_cancel_refusal($cash_id)) !== '') {
+        erp_tx_rollback();
+        return $fail($refusal);
+    }
+
     if (!erp_lock_rows('erp_invoices', $invoice_ids)) {
         $error = erp_db_error();
         erp_tx_rollback();
@@ -1779,6 +1796,7 @@ function erp_receipt_cancel($cash_id, $reason, $created_by = 0)
         'direction' => ((string) $ledger['direction'] === 'debit') ? 'credit' : 'debit',
         'amount_base' => (int) $ledger['amount_base'],
         'reverses' => $ledger_id,
+        'held_deposit' => ((int) ($ledger['held_deposit'] ?? 0) > 0) ? 2 : 0,
     ));
 
     if ($posted === false) {

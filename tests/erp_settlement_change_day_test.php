@@ -99,7 +99,7 @@ foreach (array('pg_erp_overdue_day', 'pg_erp_returns_join_sql') as $name) {
 	preg_match('/^function ' . $name . '\(.*?^\}/ms', $shop, $m);
 	eval($m[0]);
 }
-foreach (array('money', 'fx', 'home_figures', 'lock', 'aging', 'settlement') as $file) {
+foreach (array('money', 'fx', 'home_figures', 'lock', 'aging', 'held_deposit', 'settlement') as $file) {
 	require_once $pg_dir . '/includes/erp/' . $file . '.php';
 }
 $cash = file_get_contents($pg_dir . '/includes/erp/cash.php');
@@ -306,6 +306,7 @@ function test_erp_settlements_have_one_reader_and_one_writer()
 	pg_assert_same(array(
 		'erp_receipt.php' => 1,
 		'includes/erp/fx.php' => 1,
+		'includes/erp/held_money.php' => 1,
 		'includes/erp/order_credit_tie.php' => 1,
 		'includes/erp/refund_elsewhere.php' => 1,
 		'includes/erp/remainder.php' => 1,

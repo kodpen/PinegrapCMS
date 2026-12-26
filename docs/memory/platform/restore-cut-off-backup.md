@@ -23,7 +23,7 @@ module: backup_restore
 
 ## Are half-copied files/ and layouts/ noticed?
 - Yes, when a file the backup's `files` table (or a page with `layout_modified`) names is on the site but not in the backup's folder: the same question, also for a whole dump. Without the folder at all the site's files are kept.
-- Not noticed: a single file cut short, or a file the site does not have either. A ZIP has checksums for each.
+- Not noticed: a single file cut short, or a file the site does not have either (confirmed 2, 2026-12-26). A ZIP has checksums for each.
 
 ## What if `user` or `page` is missing?
 - A backup without one of the eleven core tables is refused before the swap (`pg_restore_core_error()`).

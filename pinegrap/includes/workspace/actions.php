@@ -2257,6 +2257,8 @@ function ws_handle_action($action, $request)
         // can_copy says whether the viewer may send a copy as .xlsx
         // (ws_file_office_copy).
         case 'ws_file_office':
+            pg_office_load();
+
             $message = ws_message((int) ($request['message_id'] ?? 0));
             $channel = $message ? ws_channel($message['channel_id']) : null;
 
@@ -2331,6 +2333,8 @@ function ws_handle_action($action, $request)
         // person's own file (the old one stays as an earlier version) or
         // sent as an edited copy of somebody else's, the way a text file is.
         case 'ws_file_office_save':
+            pg_office_load();
+
             $target = ws_file_edit_target($viewer, (int) ($request['message_id'] ?? 0), 'office');
 
             if (!is_array($target)) {
@@ -2374,6 +2378,8 @@ function ws_handle_action($action, $request)
         // to the original, for whoever may read and post in the channel; the
         // copy is then changed as any workbook is.
         case 'ws_file_office_copy':
+            pg_office_load();
+
             $message = ws_message((int) ($request['message_id'] ?? 0));
             $channel = $message ? ws_channel($message['channel_id']) : null;
 
@@ -2415,6 +2421,8 @@ function ws_handle_action($action, $request)
         // the upload checks of any file; the screen then opens it for
         // editing, where saving puts the edited file in its place.
         case 'ws_file_office_new':
+            pg_office_load();
+
             $channel = ws_action_channel($viewer, $request, 'post');
 
             if (!is_array($channel)) {
@@ -5449,7 +5457,8 @@ function ws_handle_action($action, $request)
         // A record change Claude proposed: applied by the person who asked,
         // with their own rights, or set aside.
         case 'ws_ai_change_apply':
-            $result = ws_change_apply($viewer, (int) ($request['change_id'] ?? 0));
+            // choices: what the person set on the card (change_choices.php).
+            $result = ws_change_apply($viewer, (int) ($request['change_id'] ?? 0), false, $request['choices'] ?? array());
 
             if (!$result['ok']) {
                 return ws_action_error($result['error']);

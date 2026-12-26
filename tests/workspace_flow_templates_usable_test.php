@@ -45,7 +45,8 @@ function ws_flow_templates_usable_test_fill($overrides = array())
 {
 	$events = array('order.created', 'form.submitted', 'stock.low', 'workspace.task.overdue', 'workspace.approval.decided',
 		'order.delivered', 'order.return.requested', 'booking.cancelled', 'order.cancelled', 'booking.confirmed', 'workspace.flow.run.failed',
-		'erp.invoice.overdue', 'product.review.created', 'subscription.failed', 'cart_quote.created', 'content.review_due');
+		'erp.invoice.overdue', 'product.review.created', 'subscription.failed', 'cart_quote.created', 'content.review_due', 'application.scored', 'shipment.problem',
+			'shift.unfilled', 'calendar_event.reserved', 'credit.issued', 'course.completed');
 	$metrics = array('tasks_open', 'tasks_overdue', 'tasks_due_today', 'orders_today', 'sales_today', 'forms_new',
 		'comments_pending', 'visitors_yesterday', 'stock_low', 'invoices_overdue', 'invoices_overdue_amount', 'orders_new');
 
@@ -60,6 +61,7 @@ function ws_flow_templates_usable_test_fill($overrides = array())
 				array('key' => 'plan', 'label' => 'Planned'), array('key' => 'draft', 'label' => 'Drafted'), array('key' => 'ok', 'label' => 'Approved')))),
 		))),
 		'modules' => array('store' => true, 'erp' => true), 'workspace' => true,
+		'ways' => array('no_order' => true, 'hand_groups' => true, 'sms' => true, 'products' => true, 'assist' => array('lack' => '', 'assistant' => 'ai')),
 	);
 }
 

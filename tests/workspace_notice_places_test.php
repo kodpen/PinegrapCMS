@@ -372,7 +372,7 @@ function test_workspace_notice_tool_read_kinds_per_cell()
 	pg_assert_same(array('always' => array('note_group_shared'), 'gone' => array('note_shared', 'note_updated', 'note_answer', 'note_answer_ai', 'note_group_added')), ws_notice_tool_read_kinds('notes'));
 	pg_assert_same(array('always' => array('flow_shared', 'flows_stopped', 'flow_taken_over', 'scheduled_failed'), 'gone' => array('flow_finished')), ws_notice_tool_read_kinds('flows'));
 	pg_assert_same(array('always' => array('flow_shared', 'flows_stopped', 'flow_taken_over'), 'gone' => array('flow_finished')), ws_notice_tool_read_kinds('flows', false), 'a failed action is the scheduled screen\'s');
-	pg_assert_same(array('always' => array('wtable_shared'), 'gone' => array()), ws_notice_tool_read_kinds('wtables'));
+	pg_assert_same(array('always' => array('wtable_shared', 'wtable_taken'), 'gone' => array()), ws_notice_tool_read_kinds('wtables'));
 	pg_assert_same(array('always' => array('meeting_soon', 'leave_entered', 'leave_changed', 'leave_removed'), 'gone' => array()), ws_notice_tool_read_kinds('calendar'));
 	pg_assert_same(array('always' => array('plan_reminder'), 'gone' => array()), ws_notice_tool_read_kinds('my_calendar'));
 	pg_assert_same(array('always' => array(), 'gone' => array()), ws_notice_tool_read_kinds('tasks'));
