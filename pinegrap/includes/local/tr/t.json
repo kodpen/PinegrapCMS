@@ -12856,6 +12856,7 @@
     "This copy's stock and prices are sent, and orders are fetched.": "Bu kopyanın stokları ve fiyatları gönderilir, siparişler alınır.",
     "This correction was given up: {var:1} of {var:2} line(s) are done.": "Bu düzeltme bırakıldı: {var:2} satırın {var:1} tanesi tamam.",
     "This could not be done: the shift changed meanwhile. Please check it and try again.": "Bu işlem yapılamadı: vardiya bu arada değişti. Lütfen kontrol edip yeniden deneyin.",
+    "This could not be read. Write it like this: {var:1}": "Bu okunamadı. Şu biçimde yazın: {var:1}",
     "This count is open; you can view it but not change it. The stock column is what the store has now.": "Bu sayım açık; görebilirsiniz ama değiştiremezsiniz. Stok sütunu mağazanın şimdiki stoğudur.",
     "This count was cancelled; no stock was changed.": "Bu sayım iptal edildi; stok değişmedi.",
     "This course could not be found. It may have been renamed or taken off the list.": "Bu kurs bulunamadı. Adı değişmiş ya da listeden kaldırılmış olabilir.",
