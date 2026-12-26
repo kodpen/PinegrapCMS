@@ -56,7 +56,8 @@ function test_form_reply_answered_by_the_newest_comment()
 {
 	$sql = pg_form_answered_sql();
 
-	pg_assert_contains('ORDER BY answer_comment.created_timestamp DESC, answer_comment.id DESC LIMIT 1', $sql, 'the newest; of one second the later row');
+	pg_assert_contains('ORDER BY answer_comment.created_timestamp + 0 DESC, answer_comment.id DESC LIMIT 1', $sql, 'the newest; of one second the later row');
+	pg_assert_contains('(answer_comment.item_id > 0)', $sql, 'the range that leaves the comments of pages unread');
 
 	$where = (string) strstr($sql, ' WHERE ');
 	pg_assert_true($where !== '', 'the search');

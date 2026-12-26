@@ -93,6 +93,11 @@ function pg_form_reply_out_sql($alias = 'comments')
  * when it is an answer, so the greater of the two is the later word and an
  * odd one is an answer; of one second the answer wins.
  *
+ * "+ 0" and "item_id > 0" change no row, they lead the server to the index
+ * on item_id. Without the first it walks the index on created_timestamp
+ * backwards, the whole table for a submission nobody commented; without the
+ * second MySQL reads the whole table while hardly any comment has an item.
+ *
  * @param string    $forms_alias the forms table's name or alias in the query
  * @param bool|null $requests    the site keeps support requests; null asks
  * @return string a parenthesised SQL condition
@@ -105,8 +110,9 @@ function pg_form_answered_sql($forms_alias = 'forms', $requests = null)
     $newest = " FROM comments AS answer_comment"
         . " WHERE (answer_comment.item_type = 'submitted_form')"
         . " AND (answer_comment.item_id = $f.id)"
+        . " AND (answer_comment.item_id > 0)"
         . " AND (answer_comment.published = '1')"
-        . " ORDER BY answer_comment.created_timestamp DESC, answer_comment.id DESC LIMIT 1), 0)";
+        . " ORDER BY answer_comment.created_timestamp + 0 DESC, answer_comment.id DESC LIMIT 1), 0)";
 
     if (!(($requests === null) ? pg_form_requests_kept() : $requests)) {
         return "(COALESCE((SELECT " . $answer . $newest . " = 1)";

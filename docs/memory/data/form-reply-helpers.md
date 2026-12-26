@@ -13,6 +13,7 @@ module: form_reply
 - A form that opened a support request: the request's last word counts beside the thread's, the later of the two decides (`data/form-answer-both-places.md`).
 - A comment waiting for approval counts once it is published. A guest comment never answers: in a conversation on the site only the submitter writes as a guest.
 - 0 or 1, never NULL (`COALESCE`), as callers put NOT before it. For the comments alone no index was needed: over 100,000 submissions and 200,000 comments the "Not answered" count took 0.4 s (0.25 s before), through the index on `item_id`.
+- The order is `created_timestamp + 0` and the condition says `item_id > 0` too: neither changes a row, both keep the servers on the index on `item_id`. Before, on a site whose comments stand on pages and few or none on submissions, MySQL 8.4 and MariaDB 10.11 walked the whole table for each row of the Forms list: 101 rows over 20,000 comments took 2.6 s and 2.1 s, now under 10 ms on each (#21480). MySQL needs both, MariaDB either.
 
 ## How is a reply written and read?
 - `pg_form_reply_write($submission_id, $user_id, $message)`: one `comments` row (`published` 1, `name` the person's username, the text trimmed with "\n" breaks, `pg_form_reply_message()`); returns the id or 0. It writes nothing else: no `submitted_form_info`, notification, e-mail or event. Called once the mailer took the e-mail (`ui/submitted-form-reply-card.md`).
