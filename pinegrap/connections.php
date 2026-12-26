@@ -808,6 +808,21 @@ if ($_POST) {
 
 	}
 
+	if (($action === 'drawing_3d_share') && pg_drawing_3d_page_may_open($user)) {
+
+		$drawing_3d_share = (isset($_POST['share']) && is_string($_POST['share'])) ? trim($_POST['share']) : '';
+
+		if ((preg_match('/\A[0-9]{1,3}\z/', $drawing_3d_share) !== 1) || ((int) $drawing_3d_share > 100)) {
+			$liveform->add_error(h(lang('The share is a whole number from 0 to 100.')));
+		} elseif (!pg_drawing_3d_share_set((int) $drawing_3d_share)) {
+			$liveform->add_error(h(lang('The change could not be saved.')));
+		} else {
+			$liveform->add_notice(lang('The share was saved.'));
+			log_activity(lang(array('string' => 'set the share of the day\'s 3D drawings for applications to {var:1} %', 'vars' => (int) $drawing_3d_share)), $_SESSION['sessionusername']);
+		}
+
+	}
+
 	// Cloudflare's token and zone, on its page, by an administrator. A typed
 	// token is asked about at Cloudflare first and goes on, sealed, to the
 	// form's second step, where its zone is chosen; only Save stores it. The

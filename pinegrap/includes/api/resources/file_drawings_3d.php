@@ -13,7 +13,12 @@
  * The drawing service names a drawing by its recipe, so two applications
  * that send the same one share it. The id an application is given is that
  * name signed for the application and its owner: nobody else's is read,
- * changed or used, and a wrong one is told as an unknown one.
+ * changed or used, and a wrong one is told as an unknown one. A draft made
+ * from a drawing of a Workspace canvas also carries which state of it that
+ * was, which redraw asks for.
+ *
+ * An application's drawings count in the applications' share of the day
+ * (includes/fn/drawing_3d_share.php).
  *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
@@ -45,25 +50,44 @@ function api_file_drawing_3d_who($app) {
 }
 
 // The id an application is given for a drawing: the drawing service's 32
-// letters, then as many that sign them for this application. Pure.
-function api_file_drawing_3d_id($drawing, $app, $secret) {
+// letters, then as many that sign them for this application. Between the two
+// $sum, the 40 letters of ws_canvas_design3d_sum(), for a draft made from a
+// canvas's drawing. Pure.
+function api_file_drawing_3d_id($drawing, $app, $secret, $sum = '') {
 
-	return $drawing . substr(hash_hmac('sha256', 'file-drawing-3d:' . api_file_drawing_3d_who($app) . ':' . $drawing, (string)$secret), 0, 32);
+	return $drawing . $sum . substr(hash_hmac('sha256', 'file-drawing-3d:' . api_file_drawing_3d_who($app) . ':' . $drawing . (($sum !== '') ? ':' . $sum : ''), (string)$secret), 0, 32);
+
+}
+
+// What an id names for this application: drawing and sum, both '' for none.
+// Pure.
+function api_file_drawing_3d_parts($id, $app, $secret) {
+
+	$none = array('drawing' => '', 'sum' => '');
+
+	if (!is_string($id) || (preg_match('/\A([0-9a-f]{32})([0-9a-f]{40})?[0-9a-f]{32}\z/', $id, $found) !== 1) || ((string)$secret === '')) {
+
+		return $none;
+
+	}
+
+	$sum = $found[2] ?? '';
+
+	return hash_equals(api_file_drawing_3d_id($found[1], $app, $secret, $sum), $id) ? array('drawing' => $found[1], 'sum' => $sum) : $none;
 
 }
 
 // The drawing an id names for this application, or ''. Pure.
 function api_file_drawing_3d_named($id, $app, $secret) {
 
-	if (!is_string($id) || (preg_match('/\A[0-9a-f]{64}\z/', $id) !== 1) || ((string)$secret === '')) {
+	return api_file_drawing_3d_parts($id, $app, $secret)['drawing'];
 
-		return '';
+}
 
-	}
+// What every order and question of an application goes with.
+function api_file_drawing_3d_context($context = array()) {
 
-	$drawing = substr($id, 0, 32);
-
-	return hash_equals(api_file_drawing_3d_id($drawing, $app, $secret), $id) ? $drawing : '';
+	return $context + array('applications' => true);
 
 }
 
@@ -77,12 +101,27 @@ function api_file_drawing_3d_secret($context) {
 /* ----- What every route asks first ---------------------------------------- */
 
 // The refusal of a call while the site makes no 3D drawings; with $draws also
-// while the day's drafts are used up. Null when it may go on.
+// while the day's drafts, or the applications' share of them, are used up.
+// Null when it may go on.
 function api_file_drawing_3d_shut($draws, $context = array()) {
 
 	$shut = ws_canvas_ai_drawing_shut($context);
 
-	return (($shut !== null) && ($draws || ($shut['code'] === 'off'))) ? $shut : null;
+	if ($shut !== null) {
+
+		return ($draws || ($shut['code'] === 'off')) ? $shut : null;
+
+	}
+
+	require_once(PG_FUNCTIONS_DIR . '/includes/fn/drawing_3d_share.php');
+
+	$wait = $draws ? pg_drawing_3d_share_wait('draft', $context) : 0;
+
+	return ($wait > 0) ? array(
+		'error' => pg_drawing_3d_used_text('applications', (string)call_user_func($context['clock'] ?? 'pg_drawing_3d_clock', (int)($context['now'] ?? time()) + $wait)),
+		'code'  => 'used',
+		'wait'  => $wait
+	) : null;
 
 }
 
@@ -105,7 +144,7 @@ function api_file_drawing_3d_open($draws = false) {
 
 	api_file_drawings_3d_load();
 
-	$shut = api_file_drawing_3d_shut($draws);
+	$shut = api_file_drawing_3d_shut($draws, api_file_drawing_3d_context());
 
 	if ($shut !== null) {
 
@@ -120,7 +159,9 @@ function api_file_drawing_3d_open($draws = false) {
 // The call of a draft checked, nothing asked of the drawing service.
 //
 // Answers read (a drawing asked for again), or scene (an object), more and
-// field; or a refusal: error, code, field.
+// field, with sum for a draft of a canvas's drawing; or a refusal: error,
+// code, field. $context['canvas'] reads the canvas a message carries
+// (api_file_drawing_3d_canvas() without it).
 function api_file_drawing_3d_order_of($params, $app, $context = array()) {
 
 	$given = array();
@@ -159,7 +200,25 @@ function api_file_drawing_3d_order_of($params, $app, $context = array()) {
 
 	}
 
-	$drawing = api_file_drawing_3d_named($params['from'], $app, api_file_drawing_3d_secret($context));
+	if (!empty($params['message_id'])) {
+
+		$asked = call_user_func($context['canvas'] ?? 'api_file_drawing_3d_canvas', (int)$params['message_id']);
+
+		$base = ws_canvas_ai_drawing_from((string)$params['from'], array('canvas_asked' => $asked), $context);
+
+		if (is_string($base)) {
+
+			return array('error' => $base, 'code' => 'missing', 'field' => 'from');
+
+		}
+
+		return array('scene' => json_decode($base['scene']), 'more' => get_object_vars($change) ? array('change' => $change) : array(), 'field' => 'change', 'sum' => $base['sum']);
+
+	}
+
+	$from = api_file_drawing_3d_parts($params['from'], $app, api_file_drawing_3d_secret($context));
+
+	$drawing = $from['drawing'];
 
 	$kept = pg_drawing_3d_kept($drawing, $context);
 
@@ -171,7 +230,7 @@ function api_file_drawing_3d_order_of($params, $app, $context = array()) {
 
 	if (!get_object_vars($change)) {
 
-		return array('read' => $drawing);
+		return array('read' => $drawing, 'sum' => $from['sum']);
 
 	}
 
@@ -183,7 +242,43 @@ function api_file_drawing_3d_order_of($params, $app, $context = array()) {
 
 	}
 
-	return array('scene' => $scene, 'more' => array('change' => $change), 'field' => 'change');
+	return array('scene' => $scene, 'more' => array('change' => $change), 'field' => 'change', 'sum' => $from['sum']);
+
+}
+
+// The canvas a message of the Workspace carries, for this application, as the
+// assistants' tools read one (ws_canvas_design3d_asked()). A message it may
+// not read, or one without a canvas, ends the call with a 404.
+function api_file_drawing_3d_canvas($message_id) {
+
+	if (!pg_agent_guide_module_on('workspace')) {
+
+		api_fail_validation(lang('The Workspace is switched off on this site.'), 'message_id');
+
+	}
+
+	if (!api_has_scope(api_current_scopes(), 'workspace:read')) {
+
+		api_fail_scope('workspace:read');
+
+	}
+
+	require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bootstrap.php');
+
+	$message = ws_api_canvas_message(ws_api_message_or_404(ws_api_viewer(), $message_id));
+
+	// Claude in a talk with an assistant: the talk's own routes draw there.
+	ws_api_claude_talk_canvas_stop((int)$message['channel_id']);
+
+	$doc = ((int)$message['file_id'] > 0) ? ws_canvas_open_doc((int)$message['file_id']) : null;
+
+	if (!$doc) {
+
+		api_fail_not_found(lang('Canvas'));
+
+	}
+
+	return ws_canvas_design3d_asked(json_decode(json_encode($doc), true));
 
 }
 
@@ -207,15 +302,15 @@ function api_file_drawing_3d_draw($order, $app, $context = array()) {
 		? ws_canvas_ai_drawing_waited(pg_drawing_3d_read($order['read'], 10, $context), 'from', $context)
 		: ws_canvas_ai_drawing_order($order['scene'], $order['more'], 'app' . api_file_drawing_3d_who($app), $order['field'], $context);
 
-	return isset($made['error']) ? $made : api_file_drawing_3d_present($made['told']['id'], $made['told']['state'], $made['result'], $app, $context);
+	return isset($made['error']) ? $made : api_file_drawing_3d_present($made['told']['id'], $made['told']['state'], $made['result'], $app, $context, $order['sum'] ?? '');
 
 }
 
 // A draft as the API answers it. Its look is fetched here, so that the
 // picture's address answers at once.
-function api_file_drawing_3d_present($drawing, $state, $result, $app, $context) {
+function api_file_drawing_3d_present($drawing, $state, $result, $app, $context, $sum = '') {
 
-	$id = api_file_drawing_3d_id($drawing, $app, api_file_drawing_3d_secret($context));
+	$id = api_file_drawing_3d_id($drawing, $app, api_file_drawing_3d_secret($context), $sum);
 
 	$address = '/files/drawings/3d-drafts/' . $id;
 
@@ -248,7 +343,9 @@ function api_file_drawing_3d_present($drawing, $state, $result, $app, $context) 
 // (error, code, wait) when the drawing service cannot be asked.
 function api_file_drawing_3d_state($id, $app, $context = array()) {
 
-	$drawing = api_file_drawing_3d_named($id, $app, api_file_drawing_3d_secret($context));
+	$parts = api_file_drawing_3d_parts($id, $app, api_file_drawing_3d_secret($context));
+
+	$drawing = $parts['drawing'];
 
 	$kept = pg_drawing_3d_kept($drawing, $context);
 
@@ -284,20 +381,21 @@ function api_file_drawing_3d_state($id, $app, $context = array()) {
 
 	$scene = $result->scene ?? null;
 
-	return api_file_drawing_3d_present($drawing, $state, $result, $app, $context) + array(
+	return api_file_drawing_3d_present($drawing, $state, $result, $app, $context, $parts['sum']) + array(
 		'reason' => $reason,
 		'scene'  => ($scene instanceof stdClass) ? (string)json_encode($scene, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE) : ''
 	);
 
 }
 
-// The draft POST /files/drawings lays under its words, as
-// pg_picture_drawing_3d_op() gives it; or why not. It asks nobody.
-function api_file_drawing_3d_ground($id, $app, $context = array()) {
+// A finished draft as the canvas's functions read one of an assistant's
+// answer (ws_canvas_ai_drawings_drawn()); or why there is none. It asks
+// nobody.
+function api_file_drawing_3d_drawn($id, $app, $context = array()) {
 
-	$drawing = api_file_drawing_3d_named($id, $app, api_file_drawing_3d_secret($context));
+	$parts = api_file_drawing_3d_parts($id, $app, api_file_drawing_3d_secret($context));
 
-	$kept = pg_drawing_3d_kept($drawing, $context);
+	$kept = pg_drawing_3d_kept($parts['drawing'], $context);
 
 	if ($kept === null) {
 
@@ -308,15 +406,31 @@ function api_file_drawing_3d_ground($id, $app, $context = array()) {
 	$result = $kept->answer->result ?? null;
 
 	// The catalogue only as it is kept: it gives the drawing its name.
-	$field = ($result instanceof stdClass) ? pg_drawing_3d_field($drawing, 'draft', $result, pg_drawing_3d_kept_json('catalogue.json', $context)->body ?? null) : null;
+	$field = ($result instanceof stdClass) ? pg_drawing_3d_field($parts['drawing'], 'draft', $result, pg_drawing_3d_kept_json('catalogue.json', $context)->body ?? null) : null;
 
-	if ($field === null) {
+	return ($field === null) ? api_file_drawing_3d_unfinished() : array('id' => $parts['drawing'], 'field' => $field, 'result' => $result, 'sum' => $parts['sum']);
 
-		return api_file_drawing_3d_unfinished();
+}
 
-	}
+// The draft POST /files/drawings lays under its words, as
+// pg_picture_drawing_3d_op() gives it; or why not.
+function api_file_drawing_3d_ground($id, $app, $context = array()) {
 
-	return pg_picture_drawing_3d_op($id, array($id => array('id' => $drawing, 'field' => $field, 'result' => $result)));
+	$drawn = api_file_drawing_3d_drawn($id, $app, $context);
+
+	return is_string($drawn) ? $drawn : pg_picture_drawing_3d_op($id, array($id => $drawn));
+
+}
+
+// The look of an answer's draft, for the model a tool answers: its path, ''
+// for an answer without one.
+function api_file_drawing_3d_look($body) {
+
+	$id = ((string)($body['picture'] ?? '') !== '') ? ($body['id'] ?? '') : '';
+
+	$drawing = api_file_drawing_3d_named($id, api_current_app(), api_file_drawing_3d_secret(array()));
+
+	return ($drawing !== '') ? ws_canvas_ai_drawing_look_kept($drawing) : '';
 
 }
 
@@ -359,7 +473,7 @@ function api_file_drawing_3d_draft($params) {
 
 	api_dry_run_stop('drawn', 'file_drawing_3d_draft');
 
-	$told = api_file_drawing_3d_draw($order, $app);
+	$told = api_file_drawing_3d_draw($order, $app, api_file_drawing_3d_context());
 
 	if (isset($told['error'])) {
 
@@ -375,7 +489,7 @@ function api_file_drawing_3d_get($params) {
 
 	api_file_drawing_3d_open();
 
-	$told = api_file_drawing_3d_state($params['id'], api_current_app());
+	$told = api_file_drawing_3d_state($params['id'], api_current_app(), api_file_drawing_3d_context());
 
 	if ($told === null) {
 
@@ -404,6 +518,13 @@ function api_file_drawing_3d_picture($params) {
 	if ($path === '') {
 
 		api_fail(404, 'not_found', lang('This application has no such 3D draft, or it is not finished or no longer kept.'));
+
+	}
+
+	// A tool's answer carries the picture beside its text (mcp_look).
+	if (api_send_hook() !== null) {
+
+		api_ok(array('id' => $params['id'], 'picture' => '/files/drawings/3d-drafts/' . $params['id'] . '/picture'));
 
 	}
 

@@ -5341,6 +5341,12 @@ function ws_ai_briefing($row, $asker, $agent = 'ai')
         $request_text = ws_talk_canvas_notes_beside($row, $request_text);
         $asked = array_merge($asked, ws_talk_canvas_no_drawing($row, $request_text));
 
+        // Claude in a channel draws in 3D with its request's routes.
+        if ($claude && pg_drawing_3d_offered()) {
+            require_once(PG_FUNCTIONS_DIR . '/includes/workspace/api_canvas_drawing3d.php');
+            $asked = array_merge($asked, ws_api_canvas_drawing_brief($row));
+        }
+
         // The files it carries, every file sent with it (ws_file_groups.php):
         // Claude fetches them over the API, Pinegrap AI reads them with
         // read_file (ai_files.php). Pinegrap AI is shown the pictures instead,

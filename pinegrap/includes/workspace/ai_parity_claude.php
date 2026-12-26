@@ -243,8 +243,6 @@ function ws_ai_parity_off_mcp()
         'push.*'                                      => 'api/api-mcp-server',
         'storefront.*'                                => 'api/api-storefront-customer-token',
         'batch'                                       => 'api/api-batch-reads',
-        'files.drawings.3d_guide'                     => 'owed:3D drawings over the connector, with a draft\'s look in the answer',
-        'files.drawings.3d_drafts.*'                  => 'owed:3D drawings over the connector, with a draft\'s look in the answer',
         'design.prototype_links.create'               => 'api/api-mcp-no-tool-routes',
         'design.prototype_links.revoke'               => 'api/api-mcp-no-tool-routes',
         'translations.jobs.*'                         => 'api/api-mcp-no-tool-routes',

@@ -441,7 +441,7 @@ function api_file_drawings_create($params) {
 
 	if ($read['ground']) {
 
-		$laid = pg_picture_drawing_3d_ground($doc, $read['ground'], $folder, (int)$app['owner']['id']);
+		$laid = pg_picture_drawing_3d_ground($doc, $read['ground'], $folder, (int)$app['owner']['id'], api_file_drawing_3d_context());
 
 		if (!$laid) {
 

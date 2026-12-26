@@ -80,18 +80,13 @@ function test_api_drawing_3d_routes()
 		pg_assert_same($is, array($route['method'] ?? '', $route['path'] ?? '', $route['scope'] ?? ''), $id);
 		pg_assert_contains('drawing_off', $route['description'] . ($route['details'] ?? ''), $id . ' says what a site without 3D answers');
 		pg_assert_contains('api_file_drawing_3d_open(', pg_test_function_source($route['handler']), $id . ' is closed while 3D is not offered');
-		pg_assert_false(pg_mcp_route_is_offered($route), $id . ' is no tool');
+		pg_assert_true(pg_mcp_route_is_offered($route) && ($route['needs'] === 'drawing_3d'), $id . ' is a tool where 3D is offered');
 	}
 
 	pg_assert_true(!empty($routes['files.drawings.3d_drafts.create']['dry_run']));
 	pg_assert_true(!empty($routes['files.drawings.3d_drafts.picture']['binary']));
 
-	// The tool of POST /files/drawings says nothing of 3D.
-	$create = $routes['files.drawings.create'];
-	pg_assert_true(isset(array_column($create['params'], null, 'name')['drawing']));
-	$tool = pg_mcp_tool_from_route($create);
-	pg_assert_false(isset($tool['inputSchema']['properties']->drawing));
-	pg_assert_same(0, preg_match('/3-?d/i', (string) json_encode($tool)));
+	pg_assert_same('drawing_3d', array_column($routes['files.drawings.create']['params'], null, 'name')['drawing']['needs']);
 }
 
 // ── A draft and whose it is ──────────────────────────────────────────────────
@@ -408,14 +403,13 @@ function test_agent_guide_3d_topic()
 
 	foreach (api_schema() as $route) {
 		if (strpos($route['id'], 'files.drawings.3d_') === 0) {
-			pg_assert_contains($route['method'] . ' ' . $route['path'], $text);
+			pg_assert_contains(pg_mcp_tool_name($route['id']), $text);
 		}
 	}
 
-	// Over MCP the routes are no tools, so the topic is not listed there.
-	$routes = array_values(array_filter(api_schema(), function ($route) {
-		return strpos($route['id'], 'files.') === 0;
-	}));
-	pg_assert_true(in_array('files.drawings.3d_guide', api_guide_route_ids_for($routes, array('files:read'), true), true));
-	pg_assert_false(in_array('files.drawings.3d_guide', api_guide_route_ids_for($routes, array('files:read'), true, true), true));
+	pg_assert_same(false, strpos($text, 'channel'), 'a site without the Workspace');
+	pg_assert_contains('redraw', pg_agent_guide_topic_text($registry, '3d', array('drawing_3d', 'workspace')));
+
+	// Listed over MCP too, where the routes are tools.
+	pg_assert_true(in_array('files.drawings.3d_guide', api_guide_route_ids_for(api_schema(), array('files:read'), true, true), true));
 }

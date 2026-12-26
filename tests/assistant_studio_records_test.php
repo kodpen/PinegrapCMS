@@ -62,6 +62,23 @@ function test_assistant_studio_records_pick()
 	pg_assert_same(array('answer', 'a_new_tool'), assistant_studio_records_names(ws_ai_studio_tools_pick(assistant_studio_records_tools(array('answer', 'a_new_tool')), array())), 'a tool of no group is not lost');
 }
 
+// The Studio's own 3D tools wait behind load_tools too, and the talk's never
+// take their place.
+function test_assistant_studio_records_3d()
+{
+	$tools = assistant_studio_records_tools(array('answer', 'page_set', 'draw_picture', 'read_3d_guide', 'draw_3d'));
+	$first = ws_ai_studio_tools_pick($tools, array());
+
+	pg_assert_same(array('answer', 'page_set', 'draw_picture', 'load_tools'), assistant_studio_records_names($first));
+	pg_assert_contains('read_3d_guide, draw_3d (draw things', $first[3]['function']['description']);
+	pg_assert_contains('for a picture of the page', $first[3]['function']['description']);
+
+	$loaded = ws_ai_load_tools_groups(array('draw_3d'), array('read_3d_guide', 'draw_3d'), array(), ws_ai_studio_groups())['loaded'];
+	pg_assert_same(array('drawing3d'), $loaded);
+	pg_assert_same(array('answer', 'page_set', 'draw_picture', 'read_3d_guide', 'draw_3d'), assistant_studio_records_names(ws_ai_studio_tools_pick($tools, $loaded)));
+	pg_assert_same(array(), ws_ai_studio_brought(assistant_studio_records_tools(array('read_3d_guide', 'draw_3d'))));
+}
+
 // load_tools finds the groups a talk is always given too.
 function test_assistant_studio_records_load()
 {
