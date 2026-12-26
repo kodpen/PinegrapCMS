@@ -733,6 +733,8 @@ function erp_export_rows_csv_invoices($invoices, $profile)
             }
 
             if (erp_export_names_taxes()) {
+                require_once(PG_FUNCTIONS_DIR . '/includes/fn/tax_parts_lines.php');
+
                 $rows[count($rows) - 1][] = pg_csv_formula_guard(implode('; ', array_map(function ($tax) use ($profile) {
                     return pg_tax_line_name($tax) . ': ' . number_format($tax['amount'] / 100, 2, $profile['decimal'], '');
                 }, $line['taxes'] ?? array())));
