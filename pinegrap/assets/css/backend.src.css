@@ -21952,14 +21952,21 @@ html[data-bs-theme="dark"] :is(.pg-assistant-foot .ws-qs-host, .pg-assistant-log
 }
 .ws-task-note-meta {
   display: flex;
+  flex-wrap: wrap;
   align-items: baseline;
-  gap: .5rem;
+  gap: 0 .5rem;
   font-size: .75rem;
   color: var(--pg-fg-2);
 }
 .ws-task-note-meta b {
   font-size: .82rem;
   color: var(--pg-fg-body);
+}
+.ws-task-note-meta .ws-via-badge {
+  display: block;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 .ws-task-note-tools {
   margin-left: auto;
@@ -26597,6 +26604,9 @@ a.ws-tr-file-face:focus-visible {
   gap: 10px;
   padding: 6px 0;
   font-size: var(--pg-text-base);
+}
+.ws-tr-notes .ws-task-note-main {
+  min-width: 0;
 }
 .ws-tr-notes .ws-task-note-avatar {
   flex: none;
