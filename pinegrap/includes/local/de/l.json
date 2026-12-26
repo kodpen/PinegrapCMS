@@ -194,6 +194,7 @@
     "Last automatic check: {var:1}.": "Letzte automatische Prüfung: {var:1}.",
     "Last backup": "Letzte Sicherung",
     "Last change": "Letzte Änderung",
+    "Last change: {var:1}": "Letzte Änderung: {var:1}",
     "Last changed": "Zuletzt geändert",
     "Last changed by {var:1} · {var:2}": "Zuletzt geändert von {var:1} · {var:2}",
     "Last changed {var:1}": "Zuletzt geändert {var:1}",

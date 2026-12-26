@@ -1415,6 +1415,16 @@ if (!$_POST) {
 
         // if the user is allowed to be deleted
         if ($allow_delete == true) {
+            // Each of its tables is handed over or deleted; until all have
+            // their answer the question is shown and nothing below runs.
+            require_once(PG_FUNCTIONS_DIR . '/includes/fn/user_tables_left.php');
+            $tables_left = pg_user_tables_answered(array($audit_user_id), array(
+                'action' => 'edit_user.php',
+                'fields' => array('id' => $audit_user_id, 'submit_delete' => 'Delete', 'cancel_subscriptions' => $_POST['cancel_subscriptions'] ?? '', 'send_to' => $_REQUEST['send_to'] ?? ''),
+                'button' => lang('Delete the user'),
+                'back'   => 'edit_user.php?id=' . $audit_user_id,
+            ));
+
             // The switch in the question: the subscriptions are cancelled
             // first, and the account stays when one of them goes on.
             $cancelled = array('cancelled' => 0, 'reason' => '', 'notes' => array());
@@ -1434,11 +1444,19 @@ if (!$_POST) {
                 }
             }
 
+            $tables_handed = pg_user_tables_hand_over($tables_left['answer'], $tables_left['tables'], (int) $user['id'], (string) $_SESSION['sessionusername']);
             $closed = pg_user_delete($audit_user_id, (int) $user['id']);
+            $tables_deleted = pg_user_tables_delete($tables_left['answer'], $tables_left['tables'], (string) $_SESSION['sessionusername']);
 
             log_activity(lang(array('string'=>'user ({var:1}) was deleted','vars'=>$deleted_username)), $_SESSION['sessionusername']);
             
             $liveform_view_users->add_notice(lang('The user has been deleted.'));
+
+            $tables_text = pg_user_tables_done_text(count($tables_handed), $tables_deleted, $tables_left['to_name']);
+
+            if ($tables_text !== '') {
+                $liveform_view_users->add_notice(h($tables_text));
+            }
 
             if ($cancelled['cancelled'] > 0) {
                 $liveform_view_users->add_notice(h(pg_user_cancelled_text($cancelled['cancelled'])));

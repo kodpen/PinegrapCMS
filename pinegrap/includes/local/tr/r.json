@@ -3024,6 +3024,7 @@
     "Rows went from {var:1} to {var:2}.": "Satır sayısı {var:1} iken {var:2} oldu.",
     "Rows without a date: {var:1}": "Tarihi olmayan satırlar: {var:1}",
     "Rows without a step were left out: {var:1}.": "Adımı olmayan satırlar dışarıda bırakıldı: {var:1}.",
+    "Rows: {var:1}": "Satır: {var:1}",
     "Rows: {var:1} and {var:2} more.": "Satırlar: {var:1} ve {var:2} tane daha.",
     "Rows: {var:1}.": "Satırlar: {var:1}.",
     "Royal": "Saray Mavisi",

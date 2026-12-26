@@ -168,6 +168,20 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $back = $self_url . (($back_scope === 'all') ? '' : '?scope=' . rawurlencode($back_scope));
             break;
 
+        case 'tables_left':
+            // The tables left by deleted accounts, for a Manager and above.
+            $back = $self_url . '?view=left';
+
+            if ((int) $viewer['role'] > 2) {
+                $liveform->add_error(h(lang('Only a Manager, a Designer or an Administrator can decide about these tables.')));
+                break;
+            }
+
+            require_once(PG_FUNCTIONS_DIR . '/includes/fn/user_tables_left.php');
+            $result = pg_user_tables_gone_answer($_POST, (int) $viewer['id'], (string) ($_SESSION['sessionusername'] ?? ''));
+            $result['ok'] ? $liveform->add_notice(h($result['text'])) : $liveform->add_error(h($result['text']));
+            break;
+
         case 'table_restore':
             // A table of the person's own back from the bin, whole.
             $binned = ws_wtable_binned((int) ($_POST['wt_table'] ?? 0));
@@ -1021,10 +1035,24 @@ if (!$table) {
     $binned = ws_wtables_binned($viewer);
     $deleted_view = ws_wtable_bin_ready() && (($_GET['view'] ?? '') === 'deleted');
 
+    // The tables left by accounts deleted earlier: a hint over the list and a
+    // view of their own, for a Manager and above.
+    $left_count = 0;
+
+    if ((int) $viewer['role'] <= 2) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/user_tables_left.php');
+        $left_count = pg_user_tables_gone_count();
+    }
+
+    $left_view = ((int) $viewer['role'] <= 2) && (($_GET['view'] ?? '') === 'left');
+
     $bulk_delete = '';
     $empty_list = false;
 
-    if ($deleted_view) {
+    if ($left_view) {
+        $list_name = WS_WTABLE_LIST;
+        $list_html = pg_user_tables_gone_view(pg_user_tables_gone(), $self_url);
+    } elseif ($deleted_view) {
         $list_name = WS_WTABLE_LIST_DELETED;
         $list_rows = array();
 
@@ -1099,7 +1127,7 @@ if (!$table) {
     $scope_items = array();
 
     foreach (ws_wtable_list_scopes($with_channels) as $key => $label) {
-        $scope_items[] = array('label' => $label, 'url' => $self_url . (($key === 'all') ? '' : '?scope=' . $key), 'count' => $counts[$key], 'current' => (!$deleted_view && ($key === $scope)));
+        $scope_items[] = array('label' => $label, 'url' => $self_url . (($key === 'all') ? '' : '?scope=' . $key), 'count' => $counts[$key], 'current' => (!$deleted_view && !$left_view && ($key === $scope)));
     }
 
     // Deleted tables, an icon button at the bar's end: pressed, it goes
@@ -1189,7 +1217,11 @@ if (!$table) {
 
     // The list in the rounder look: its card's buttons are pills, its icon
     // buttons circles; the windows keep their own corners.
-    $body = $import_card . '<div class="pg-round ws-wt-list">' . $list_html . '</div>' . $windows;
+    $left_hint = (($left_count > 0) && !$left_view)
+        ? '<div class="alert theme-warning small py-3 mb-5"><i class="bi bi-person-x me-1" aria-hidden="true"></i>' . h(lang(array('string' => 'Tables of deleted accounts that nobody can open: {var:1}.', 'vars' => pg_format_number($left_count, 0))))
+            . ' <a href="' . h($self_url . '?view=left') . '">' . h(lang('Hand over or delete')) . '</a></div>'
+        : '';
+    $body = $import_card . '<div class="pg-round ws-wt-list">' . $left_hint . $list_html . '</div>' . $windows;
 
     $toolbar = ws_wtable_list_bar($list_name, $scope_items, $deleted_link, $empty_list);
 

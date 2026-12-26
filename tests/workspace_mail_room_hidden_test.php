@@ -73,6 +73,8 @@ function workspace_mail_room_hidden_test_readers()
 		'includes/fn/content_proposals.php::pg_content_proposals_channel_offered' => array('kinds'),
 		// The public channels a survey's low scores may be told in.
 		'includes/fn/feedback_surveys.php::pg_feedback_survey_choices'      => array('kinds'),
+		// The channels a deleted account's Data tables are shared with.
+		'includes/fn/user_tables_left.php::pg_user_tables_read'            => array('id'),
 		// The channel a waiting content change is also asked in.
 		'includes/settings/features.php::(file)'                           => array('kinds'),
 		'includes/workspace/access.php::ws_channel'                        => array('id'),

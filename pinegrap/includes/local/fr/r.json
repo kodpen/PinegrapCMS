@@ -2946,6 +2946,7 @@
     "Rows went from {var:1} to {var:2}.": "Le nombre de lignes est passé de {var:1} à {var:2}.",
     "Rows without a date: {var:1}": "Lignes sans date : {var:1}",
     "Rows without a step were left out: {var:1}.": "Les lignes sans étape ont été laissées de côté : {var:1}.",
+    "Rows: {var:1}": "Lignes : {var:1}",
     "Rows: {var:1} and {var:2} more.": "Lignes : {var:1} et {var:2} de plus.",
     "Rows: {var:1}.": "Lignes : {var:1}.",
     "Royal": "Bleu roi",

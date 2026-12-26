@@ -57,6 +57,7 @@ require_once(PG_FUNCTIONS_DIR . '/includes/workspace/frame.php');
  *                           were closed: gone_flows.php)
  *                         | flow_taken_over (a flow shared with one got a new owner: flow_takeover.php)
  *                         | wtable_shared (a workflow table was shared with one: wtable_shares.php)
+ *                         | wtable_taken (one is a table's new owner: wtable_takeover.php)
  *                         | note_group_shared, note_group_added (note_group_shares.php)
  *                         | mail_assigned | mail_customer (an e-mail conversation given to one, its
  *                           customer writing again on one held: mail_status.php, mail.php)
@@ -909,6 +910,18 @@ function ws_inbox_describe($viewer, $row)
                 'title' => lang(array('string' => '{var:1} shared a table with you', 'vars' => $actor)),
                 'body'  => $notice ? (string) $notice['text'] : '',
                 'url'   => $base . 'workspace_wtables.php?scope=shared',
+                'icon'  => 'bi-table',
+            );
+
+        // The person is the new owner of a deleted account's tables
+        // (wtable_takeover.php): the sentence beside the row names them.
+        case 'wtable_taken':
+            $notice = function_exists('ws_scheduled_notice') ? ws_scheduled_notice((int) ($row['id'] ?? 0)) : null;
+
+            return array(
+                'title' => lang(array('string' => '{var:1} handed over tables to you', 'vars' => $actor)),
+                'body'  => $notice ? (string) $notice['text'] : '',
+                'url'   => $base . 'workspace_wtables.php?scope=mine',
                 'icon'  => 'bi-table',
             );
 
