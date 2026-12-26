@@ -1054,7 +1054,7 @@ function account_blocks_test_volunteering()
 		return array('id' => $id, 'state' => $state, 'calls' => '1', 'call_channel' => 'sms');
 	};
 
-	return array(
+	$views = array(
 		array('programme' => $programme('Food <i>bank</i> & more', 'open', array('Licence'), array('email', 'sms')), 'volunteer' => $volunteer(4, 'active'), 'approved_minutes' => 450,
 			'mine' => array(
 				$signup(1, 'signed', 0, 0, false, array('cancel', 'offer'), 'Bring <gloves>'),
@@ -1077,6 +1077,11 @@ function account_blocks_test_volunteering()
 		array('programme' => $programme('Library', 'open', array(), array()), 'volunteer' => $volunteer(7, 'paused'), 'approved_minutes' => 0, 'mine' => array(), 'open' => array(), 'documents' => array()),
 		array('programme' => $programme('Kitchen', 'open', array(), array()), 'volunteer' => $volunteer(8, 'active'), 'approved_minutes' => 60, 'mine' => array(), 'open' => array(), 'documents' => array()),
 	);
+
+	// Every channel of the programme reaches these volunteers.
+	return array_map(function ($view) {
+		return $view + array('call_channels' => $view['programme']['call_channels']);
+	}, $views);
 }
 
 // The section as development printed it.
