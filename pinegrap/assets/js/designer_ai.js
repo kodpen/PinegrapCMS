@@ -526,8 +526,7 @@
         panel.id = 'sd-ai-panel';
         panel.setAttribute('aria-label', t('title'));
         panel.innerHTML =
-            '<div class="sd-ai-top"><button type="button" class="sd-ai-ctx" aria-expanded="false" aria-controls="sd-ai-ctxo"></button>' +
-            '<button type="button" class="sd-ai-past" title="' + esc(t('conversations')) + '" aria-label="' + esc(t('conversations')) + '"><span class="bi bi-clock-history" aria-hidden="true"></span></button></div>' +
+            '<button type="button" class="sd-ai-ctx" aria-expanded="false" aria-controls="sd-ai-ctxo"></button>' +
             '<div class="sd-ai-ctxo" id="sd-ai-ctxo" hidden></div>' +
             '<div class="sd-ai-scope" role="radiogroup" aria-label="' + esc(t('scope')) + '">' +
                 '<button type="button" role="radio" class="sd-ai-scope-opt" data-scope="selection"><span class="bi bi-cursor" aria-hidden="true"></span>' + esc(t('scope_selection')) + '</button>' +
@@ -584,15 +583,21 @@
         el.send = panel.querySelector('.sd-ai-send');
         el.ctx = panel.querySelector('.sd-ai-ctx');
         el.ctxOpen = panel.querySelector('.sd-ai-ctxo');
-        el.top = panel.querySelector('.sd-ai-top');
-        el.past = panel.querySelector('.sd-ai-past');
-        el.past.addEventListener('click', openConversations);
         el.ring = panel.querySelector('.sd-ai-ring');
         el.usage = panel.querySelector('.sd-ai-usg');
         el.chips = panel.querySelector('.sd-ai-chips');
         el.plus = panel.querySelector('.sd-ai-plus');
         el.plusMenu = panel.querySelector('.sd-ai-plus-menu');
         el.file = panel.querySelector('.sd-ai-file');
+
+        // "Conversations" ends the Context row.
+        el.top = document.createElement('div');
+        el.top.className = 'sd-ai-top';
+        panel.insertBefore(el.top, el.ctx);
+        el.top.appendChild(el.ctx);
+        el.top.insertAdjacentHTML('beforeend', '<button type="button" class="sd-ai-past" title="' + esc(t('conversations')) + '" aria-label="' + esc(t('conversations')) + '"><span class="bi bi-clock-history" aria-hidden="true"></span></button>');
+        el.past = el.top.lastChild;
+        el.past.addEventListener('click', openConversations);
 
         if (el.plus) {
             el.plus.addEventListener('click', function () { plusMenu(el.plusMenu.hidden); });
