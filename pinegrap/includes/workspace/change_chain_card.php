@@ -433,6 +433,8 @@ function ws_change_chain_does($step)
         'create'  => lang('added'),
         'delete'  => ws_change_binned((string) $step['record_type']) ? lang('moved to the Recycle Bin') : lang('deleted'),
         'ship'    => lang('marked as shipped'),
+        'reply'   => lang('answered by e-mail'),
+        'contact' => lang('tied to a contact'),
         'invoice' => lang('made into an invoice draft'),
     );
 

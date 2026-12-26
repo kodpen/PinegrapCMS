@@ -20,7 +20,7 @@ module: submission_customer
 - `contact_id` of the FormSubmission answers it, as for any record. No name is given there.
 
 ## Can it be changed afterwards?
-- No. Edit Submitted Form offers no such change, so neither the update route nor an assistant's `update` takes it.
+- By an assistant's proposal alone: `form` action `contact`, applied by a person (`workspace/workspace-change-form-reply.md`). Edit Submitted Form has no button for it, and the update route does not take it.
 
 ## What does the assistant's card show?
 - "Form" with the form's name (`ws_ai_agenda_form_name()`; a bare number before). "For the customer" with the contact's tag, resolved for each reader (`ws_change_points_to()`); "A customer" for whoever may not open the contact. The channel's decision does not name it (`ws_change_decision_says()`).

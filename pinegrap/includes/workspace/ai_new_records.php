@@ -90,6 +90,25 @@ function ws_ai_new_names($proposals, $before = null)
 }
 
 /**
+ * Whether the proposed changes hold one of a kind, alone or as a step of a
+ * chain. Pure.
+ *
+ * @param array  $changes the answer's changes
+ * @param string $type    a key of ws_change_types()
+ * @return bool
+ */
+function ws_ai_changes_have($changes, $type)
+{
+    foreach ((array) $changes as $change) {
+        if (in_array((string) $type, array_column((array) ($change['chain'] ?? array($change)), 'type'), true)) {
+            return true;
+        }
+    }
+
+    return false;
+}
+
+/**
  * A number no new record of the answer has as its name. Pure.
  *
  * @param array $names ws_ai_new_names()

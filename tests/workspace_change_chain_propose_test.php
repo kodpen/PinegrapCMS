@@ -145,3 +145,16 @@ return array(
 	pg_assert_false(isset($ran['out'][3]['can']), 'whoever only reads the ERP is offered nothing');
 	pg_assert_same(array(array(), array(), array('id' => 5), array('error' => 'no')), array_slice($ran['out'], 4));
 }
+
+// A chain that makes the task answers the request for one: the model is not
+// told to propose it a second time.
+function test_change_chain_propose_counts_a_step_as_the_task_asked_for()
+{
+	$step = array('type' => 'task', 'action' => 'create');
+
+	pg_assert_same(true, ws_ai_changes_have(array('a' => array('chain' => array(array('type' => 'form', 'action' => 'reply'), $step))), 'task'));
+	pg_assert_same(true, ws_ai_changes_have(array('a' => $step), 'task'));
+	pg_assert_same(false, ws_ai_changes_have(array('a' => array('chain' => array(array('type' => 'form', 'action' => 'reply')))), 'task'));
+	pg_assert_same(false, ws_ai_changes_have(array(), 'task'));
+	pg_assert_contains("!ws_ai_changes_have((array) (\$state['proposals']['changes'] ?? array()), 'task')", (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/ai.php'));
+}

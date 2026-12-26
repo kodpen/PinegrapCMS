@@ -102,6 +102,15 @@ function ws_change_chain_already($row)
         return (($address > 0) && pg_order_ship_mark_has_told((int) $record['id'], $address)) ? $same : null;
     }
 
+    // Tied to that very contact by now. A reply is never taken for sent.
+    if (($type === 'form') && ($action === 'contact')) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_form_reply.php');
+        $contact_id = (int) (((array) (array_column($fields, 'to', 'name')['contact'] ?? array()))[0] ?? 0);
+        $now = ws_change_form_contact_now($record);
+
+        return (($now > 0) && ($now === (int) pg_contact_merged_into($contact_id))) ? $same : null;
+    }
+
     if (($type === 'erp_quote') && ($action === 'invoice')) {
         return ((int) ($record['invoice_id'] ?? 0) > 0) ? array('type' => 'invoice', 'id' => (int) $record['invoice_id']) : null;
     }
