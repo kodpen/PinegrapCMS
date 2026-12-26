@@ -441,6 +441,30 @@ function pg_ad_region_form_validate_behavior($liveform)
 }
 
 /**
+ * The edit form's fields as an ad region is stored; the default duration is
+ * a blank box. The name only for those who may rename a region: the others'
+ * form does not post one. Pure.
+ *
+ * @param array $row      the ad_regions row
+ * @param bool  $may_name
+ * @return array field => value
+ */
+function pg_ad_region_form_stored(array $row, $may_name)
+{
+    $fields = array_map('strval', array_intersect_key($row, pg_ad_region_form_opened_kinds() + array('name' => 1)));
+    $fields['transition_duration'] = ((int) $row['transition_duration'] === 0) ? '' : $fields['transition_duration'];
+
+    return $may_name ? $fields : array_diff_key($fields, array('name' => 1));
+}
+
+/** How the region's fields compare: pg_form_opened_moved(). Pure. */
+function pg_ad_region_form_opened_kinds()
+{
+    return array('display_type' => 'text', 'transition_type' => 'text', 'transition_duration' => 'number', 'slideshow' => 'number',
+        'slideshow_interval' => 'number', 'slideshow_continuous' => 'number');
+}
+
+/**
  * The six region behaviour values a save writes, in INSERT/UPDATE order:
  * display type, transition type, transition duration, autoplay, interval,
  * continuous play. A value the form does not show for the chosen type (a

@@ -332,6 +332,30 @@ function pg_ad_form_values($liveform, $path = null)
 }
 
 /**
+ * The edit form's fields as an ad is stored; no sort order is a blank box.
+ *
+ * @param array $row the ads row
+ * @return array field => value
+ */
+function pg_ad_form_stored(array $row)
+{
+    return array(
+        'name' => (string) $row['name'],
+        'content' => (string) prepare_rich_text_editor_content_for_output($row['content']),
+        'caption' => (string) prepare_rich_text_editor_content_for_output($row['caption']),
+        'ad_region_id' => (string) $row['ad_region_id'],
+        'label' => (string) $row['label'],
+        'sort_order' => ((int) $row['sort_order'] === 0) ? '' : (string) $row['sort_order'],
+    );
+}
+
+/** How the two texts of the editor compare: pg_form_opened_moved(). Pure. */
+function pg_ad_form_opened_kinds()
+{
+    return array('content' => 'html', 'caption' => 'html');
+}
+
+/**
  * Whether the edit form kept in the session was posted for this ad. A
  * refused save comes back with what was typed; a form another ad left
  * behind (a save sent back to a site page kept it) must not be drawn on

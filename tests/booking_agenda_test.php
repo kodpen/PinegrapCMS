@@ -400,7 +400,7 @@ function test_booking_agenda_edit_keeps_typed_values_of_a_final_booking()
 	$at = strpos($source, '// An existing booking.');
 
 	pg_assert_true($at !== false, 'the existing booking part is there');
-	pg_assert_contains("if (!\$liveform->field_in_session('name')) {", substr($source, $at, 300), 'the stored values wait for a field every form posts');
+	pg_assert_contains("\$typed = \$liveform->field_in_session('name');\n\nif (!\$typed) {", substr($source, $at, 300), 'the stored values wait for a field every form posts');
 }
 
 // In a zone whose clock skips midnight (Santiago, 7 September 2025, 00:00 to
@@ -455,8 +455,8 @@ function test_booking_agenda_form_stale()
 	pg_assert_true(pg_booking_agenda_form_stale(array('1700000500'), $booking), 'a list');
 
 	$page = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/edit_booking.php');
-	pg_assert_contains('name="updated_at"', $page, 'the form carries it');
-	pg_assert_contains('pg_booking_agenda_form_stale($_POST[\'updated_at\'] ?? null, $booking)', $page, 'the save checks it');
+	pg_assert_contains('name="updated_at_was"', $page, 'the form carries it');
+	pg_assert_contains('pg_booking_agenda_form_stale($_POST[\'updated_at_was\'] ?? $_POST[\'updated_at\'] ?? null, $booking)', $page, 'the save checks it');
 }
 
 // A refused status write tells a taken start (1062), a failed query and a

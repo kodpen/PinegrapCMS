@@ -424,7 +424,7 @@ function pg_booking_move_step_html($view)
         }
 
         $times = '
-            <form action="edit_booking.php" method="post">
+            <form action="edit_booking.php" method="post"' . ($view['follow'] ?? '') . '>
                 ' . $view['token'] . '
                 <input type="hidden" name="id" value="' . (int) $view['id'] . '">
                 <input type="hidden" name="move" value="1">

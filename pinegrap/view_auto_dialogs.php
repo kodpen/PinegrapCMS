@@ -122,6 +122,7 @@ foreach ($auto_dialogs as $auto_dialog) {
 
 $list = pg_list_table_printed(array(
     'list' => 'view_auto_dialogs',
+    'records' => 'auto_dialog',
     'columns' => array(
         'name' => array('heading' => lang('Name')),
         'enabled' => array('heading' => lang('Enabled'), 'kind' => 'check'),

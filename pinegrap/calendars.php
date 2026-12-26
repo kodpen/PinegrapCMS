@@ -132,7 +132,7 @@ pg_page_shell(
             ' . $liveform->get_warnings() . '
             ' . $liveform->output_notices() . '
             ' . pg_calendar_day_close_notes_html($user) . '
-            <div class="card my-7">
+            <div class="card my-7" data-pg-records="calendar_event calendar" data-pg-records-view="calendar_' . md5(json_encode($_SESSION['software']['calendars'])) . '">
                 ' . (!$calendars ? $output_no_calendar : get_calendar(($_SESSION['software']['calendars']['calendar_id'] ?? ''), $calendars, ($_SESSION['software']['calendars']['view'] ?? ''), ($_SESSION['software']['calendars']['status'] ?? ''), $user, ($_SESSION['software']['calendars']['date'] ?? ''), PATH . SOFTWARE_DIRECTORY . '/edit_calendar_event.php')) . '
             </div>
         </div>

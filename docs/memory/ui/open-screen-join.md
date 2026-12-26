@@ -9,7 +9,7 @@ module: assistant_panel, list_table
 
 ## How does an edit screen join?
 - One call in its form tag: `<form method="post"' . pg_record_form_attributes('offer', $offer_id, $typed) . '>` (`includes/fn/assistant_panel.php`, which the screen loads for `pg_assistant_panel_subject()`). `$typed`: the form is drawn with what a refused save posted.
-- Before it joins, its save must leave alone what nobody typed (`includes/fn/form_opened_values.php` or `*_was` fields): else a save from the "Reload" line writes the old values back. Hidden fields of those names follow by themselves.
+- Before it joins, its save must leave alone what nobody typed (`includes/fn/form_opened_values.php` or `*_was` fields): else a save from the "Reload" line writes the old values back. The calls for a liveform, a "Last Modified" and a view that is no list table: `open-screen-bookings-ads.md`. Hidden fields of those names follow by themselves.
 - A block that only shows (a head, a card) gets `data-pg-records-part="name"`; `pg_record_head()` takes `'part' => true`. A time told from now in it stands in `<span data-pg-records-time>`.
 - A field the screen's script draws itself: `form.pgRecordOwn['name[]'] = function (freshForm) {}`; work kept outside the fields: `form.pgRecordTyped`; after the values stand the form hears `pg-record-followed` (Edit Product uses all three, `product_builder.js`).
 - Try it: open the screen twice without a change; it must find no difference. Then a change while clean, one while typed, and a save after each.
@@ -26,10 +26,11 @@ module: assistant_panel, list_table
 | `product_group` | group, variant set | Product Groups, Variant Sets, Edit Product Group |
 | `offer`, `gift_card`, `commission`, `cart_quote`, `return`, `form`, `comment` | the same | their list and edit screen |
 | `user_account`, `contact_group`, `campaign`, `short_link` | user, contact group, e-mail campaign, short link | their list and edit screen |
-| `calendar_event`, `calendar`, `event_location`, `booking` | the same | their list and edit screen |
+| `calendar_event`, `calendar`, `event_location`, `booking` | the same | their list, agenda, month and edit screen: done |
 | `erp_account`, `erp_quote` | the same | Accounts, Quotes and their edit screens |
 | `shipping_method`, `shipping_zone`, `tax_zone`, `country`, `state`, `currency`, `arrival_date`, `ship_date_adjustment`, `verified_address`, `referral_source`, `product_attribute` | the same | their list and edit screen under Commerce |
-| `ad`, `ad_region`, `common_region`, `auto_dialog`, `menu_item` | the same | their list and edit screen |
+| `ad`, `ad_region`, `auto_dialog` | the same | their list and edit screen: done |
+| `common_region`, `menu_item` | the same | their list and edit screen |
 
 - Without a list and edit screen of this kind: `setting`, `file`, `folder` (File Manager), `translation_update`, `exchange_rates` and the Workspace's own kinds (tasks, notes, channels, tables), which its screen reads itself.
 

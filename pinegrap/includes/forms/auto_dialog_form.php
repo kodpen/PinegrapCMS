@@ -173,6 +173,35 @@ function pg_auto_dialog_form_whole_number($raw, $max)
 }
 
 /**
+ * The edit form's fields as an auto dialog is stored: a number that is 0 is
+ * a blank box, an open setting or a content this version does not know is
+ * the default it opens with, no component is none chosen.
+ *
+ * @param array $row   the auto_dialogs row
+ * @param bool  $asked pg_auto_dialog_form_content_asked(): else the form has
+ *                     no content fields
+ * @return array field => value
+ */
+function pg_auto_dialog_form_stored(array $row, $asked)
+{
+    $fields = array('name' => (string) $row['name'], 'enabled' => (string) $row['enabled'], 'url' => (string) $row['url'], 'page' => (string) $row['page']);
+
+    foreach (array_keys(pg_auto_dialog_form_number_limits()) as $field) {
+        $fields[$field] = ((int) $row[$field] === 0) ? '' : (string) $row[$field];
+    }
+
+    $fields += array_map('strval', pg_auto_dialog_open_settings($row));
+
+    if ($asked) {
+        $content = pg_auto_dialog_content($row);
+        $fields['content'] = $content['content'];
+        $fields['component_id'] = ($content['component_id'] > 0) ? (string) $content['component_id'] : '';
+    }
+
+    return $fields;
+}
+
+/**
  * The page name a save stores: a leading slash (a URL typed instead of a
  * page name) is removed.
  *

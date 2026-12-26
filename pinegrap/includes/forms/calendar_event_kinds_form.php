@@ -76,29 +76,30 @@ function pg_calendar_event_form_kinds($liveform)
 }
 
 /**
- * Fills the form with an event's stored kinds and closing time. product_id is
- * filled by the screen, as the event has it.
+ * The form's fields for an event's stored kinds and closing time. product_id
+ * is among them only where the event has kinds of its own.
  *
- * @param liveform $liveform
- * @param int      $calendar_event_id
- * @return void
+ * @param int $calendar_event_id
+ * @return array field => value
  */
-function pg_calendar_event_form_kinds_fill($liveform, $calendar_event_id)
+function pg_calendar_event_form_kinds_fields($calendar_event_id)
 {
     $kinds = pg_event_ticket_kinds($calendar_event_id);
+    $fields = array();
 
     if (!pg_event_ticket_kinds_plain($kinds)) {
-        $liveform->assign_field_value('product_id', (string) $kinds[0]['product_id']);
-        $liveform->assign_field_value('kind_product', array_map('strval', array_slice(array_column($kinds, 'product_id'), 1)));
-        $liveform->assign_field_value('kind_places', array_map('strval', array_column($kinds, 'places')));
-        $liveform->assign_field_value('kind_max', array_map(function ($most) {
-            return ($most > 0) ? (string) $most : '';
-        }, array_column($kinds, 'max_per_date')));
+        $fields = array(
+            'product_id' => (string) $kinds[0]['product_id'],
+            'kind_product' => array_map('strval', array_slice(array_column($kinds, 'product_id'), 1)),
+            'kind_places' => array_map('strval', array_column($kinds, 'places')),
+            'kind_max' => array_map(function ($most) {
+                return ($most > 0) ? (string) $most : '';
+            }, array_column($kinds, 'max_per_date')));
     }
 
-    list($number, $unit) = pg_event_sale_close_parts(pg_event_sale_close_stored($calendar_event_id));
-    $liveform->assign_field_value('close_number', $number);
-    $liveform->assign_field_value('close_unit', $unit);
+    list($fields['close_number'], $fields['close_unit']) = pg_event_sale_close_parts(pg_event_sale_close_stored($calendar_event_id));
+
+    return $fields;
 }
 
 /**

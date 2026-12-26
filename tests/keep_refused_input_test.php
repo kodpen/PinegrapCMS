@@ -38,5 +38,5 @@ function test_edit_calendar_keeps_refused_name()
 {
 	$source = pg_test_keep_input_source('edit_calendar.php');
 
-	pg_assert_true((bool) preg_match('/if \(\$liveform->prefill\(\)\) \{\s*\$liveform->assign_field_value\(\'name\', \$row\[\'name\'\]\);/', $source), 'the stored name fills the box only when no post came back');
+	pg_assert_true((bool) preg_match('/\$typed = !\$liveform->prefill\(\);\s*if \(!\$typed\) \{\s*pg_form_opened_fill\(\$liveform, array\(\'name\' => \$row\[\'name\'\]\)\);/', $source), 'the stored name fills the box only when no post came back');
 }

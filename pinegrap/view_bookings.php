@@ -163,6 +163,7 @@ if ($bookings_view === 'list') {
 
     $bookings_list = pg_list_table_printed(array(
         'list'    => 'view_bookings',
+        'records' => 'booking',
         'columns' => $bookings_list_columns,
         'levels'  => $bookings_list_state['sorts'],
         'rows'    => $bookings_rows,
@@ -183,7 +184,7 @@ if ($bookings_view === 'list') {
     // Seven columns from xl up, one per day; below that the days stack, so
     // a phone reads the week top to bottom.
     $bookings_column = ($bookings_view === 'week') ? 'col-12 md:col-6 xl:col' : 'col-12';
-    $bookings_body = '<div class="row g-3 mb-12' . (($bookings_view === 'week') ? ' pg-bookings-week' : '') . '">';
+    $bookings_body = '<div class="row g-3 mb-12' . (($bookings_view === 'week') ? ' pg-bookings-week' : '') . '" data-pg-records="booking" data-pg-records-view="bookings">';
 
     foreach ($bookings_by_day as $bookings_day => $bookings_list) {
         $bookings_today = ($bookings_day === $bookings_period['today']);

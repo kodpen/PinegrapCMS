@@ -38,6 +38,8 @@ if (($id < 1) || ((int) db_value("SELECT COUNT(*) FROM calendar_event_locations 
 
 include_once('liveform.class.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/forms/calendar_event_location_form.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/form_opened_values.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/assistant_panel.php');
 $liveform = new liveform('edit_calendar_event_location', $id);
 
 if (!$_POST) {
@@ -58,15 +60,17 @@ if (!$_POST) {
     // Load the stored name only when no typed value waits in the session:
     // after a refused rename (blank or already in use) the screen shows the
     // name the user typed next to the error.
-    if (!$liveform->field_in_session('name')) {
-        $liveform->assign_field_value('name', $row['name']);
+    $typed = $liveform->field_in_session('name');
+
+    if (!$typed) {
+        pg_form_opened_fill($liveform, array('name' => $row['name']));
     }
 
     // Summary rows of the status column: the events held at the location,
     // then when and by whom it was last saved.
     $output_status =
         pg_calendar_event_location_form_status_row(lang('Events'), number_format((int) $row['number_of_events']), false)
-        . pg_calendar_event_location_form_status_row(lang('Last Modified'), get_relative_time(array('timestamp' => (int) $row['last_modified_timestamp'])) . ((string) $row['user_username'] !== '' ? ' ' . h($row['user_username']) : ''));
+        . pg_calendar_event_location_form_status_row(lang('Last Modified'), pg_record_saved_html($row['last_modified_timestamp'], $row['user_username']));
 
     print 
     pg_page_shell(
@@ -87,8 +91,9 @@ if (!$_POST) {
                 ' . $liveform->output_errors() . '
                 ' . $liveform->output_notices() . '
                 
-                <form name="form" action="edit_calendar_event_location.php" method="post">
+                <form name="form" action="edit_calendar_event_location.php" method="post"' . pg_record_form_attributes('event_location', $id, $typed) . '>
                     ' . get_token_field() . '
+                    ' . pg_form_opened_field($liveform->get_field_value('opened_values')) . '
                     <input type="hidden" name="id" value="' . h($id) . '" />
                     ' . pg_calendar_event_location_form_layout(
                         pg_calendar_event_location_form_cards($liveform, $output_status),
@@ -133,7 +138,10 @@ if (!$_POST) {
     // else calendar event location was not selected for delete
     } else {
         $liveform->add_fields_to_session();
-        
+
+        // A name nobody changed here stays as it is stored now.
+        pg_form_opened_keep($liveform, array('name' => (string) db_value("SELECT name FROM calendar_event_locations WHERE id = '" . $id . "'")));
+
         $liveform->validate_required_field('name', lang('Name is required.'));
         pg_calendar_form_check_lengths($liveform, array('name' => array(lang('Name'), 100)));
 

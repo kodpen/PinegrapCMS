@@ -57,7 +57,8 @@ function test_calendar_event_next_page_keeps_the_stored_page()
 
 	// The page field shows the stored page however it is and posts it unchanged.
 	pg_assert_contains("pg_picker_field('page', 'next_page_id', \$liveform->get_field_value('next_page_id'), array(", $form, 'the Next Page field holds the stored page');
-	pg_assert_contains("\$liveform->assign_field_value('next_page_id', \$row['next_page_id']);", $edit, 'edit fills it from the stored event');
+	pg_assert_contains("'product_id', 'next_page_id'", $form, 'read with the stored event');
+	pg_assert_contains('$stored = pg_calendar_event_form_stored($id, $choices);', $edit, 'edit fills it from the stored event');
 	pg_assert_contains('pg_calendar_event_form_cards($liveform, $user, $calendars, $calendar_event_locations, $id)', $edit, 'edit passes its id');
 	// Add passes event id 0 (and only the day picked in the calendar grid).
 	pg_assert_contains("pg_calendar_event_form_cards(\$liveform, \$user, \$choices['calendars'], \$choices['calendar_event_locations'], 0, ", page_pickers_keep_test_source('add_calendar_event.php'), 'add keeps nothing');

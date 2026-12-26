@@ -40,6 +40,8 @@ if (validate_calendar_access($id) == false) {
 
 require_once(PG_FUNCTIONS_DIR . '/includes/forms/calendar_form.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/calendar_pages.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/form_opened_values.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/assistant_panel.php');
 $liveform = new liveform('edit_calendar', $id);
 
 // get number of calendar events in this calendar
@@ -60,8 +62,10 @@ if (!$_POST) {
     $row = mysqli_fetch_assoc($result);
 
     // A name sent back by a refused save stays as it was typed.
-    if ($liveform->prefill()) {
-        $liveform->assign_field_value('name', $row['name']);
+    $typed = !$liveform->prefill();
+
+    if (!$typed) {
+        pg_form_opened_fill($liveform, array('name' => $row['name']));
     }
     
     $output_delete_note = '';
@@ -88,7 +92,7 @@ if (!$_POST) {
         pg_calendar_form_status_row(lang('Events'), '<a href="calendars.php?calendar_id=' . $id . '">' . number_format($number_of_calendar_events) . '</a>', false)
         . pg_calendar_form_status_row(lang('Appears on these pages'), pg_calendar_pages_html($calendar_pages)
             . ($calendar_pages ? '' : '<div class="form-text fw-normal">' . h(pg_calendar_pages_how()) . '</div>'), false)
-        . pg_calendar_form_status_row(lang('Last Modified'), get_relative_time(array('timestamp' => (int) $row['last_modified_timestamp'])) . ((string) $row['user_username'] !== '' ? ' ' . h($row['user_username']) : ''));
+        . pg_calendar_form_status_row(lang('Last Modified'), pg_record_saved_html($row['last_modified_timestamp'], $row['user_username']));
 
     echo 
     
@@ -113,8 +117,9 @@ if (!$_POST) {
                 ' . $liveform->output_errors() . '
                 ' . $liveform->output_notices() . '
                 
-                <form name="form" action="edit_calendar.php" method="post">
+                <form name="form" action="edit_calendar.php" method="post"' . pg_record_form_attributes('calendar', $id, $typed) . '>
                     ' . get_token_field() . '
+                    ' . pg_form_opened_field($liveform->get_field_value('opened_values')) . '
                     <input type="hidden" name="id" value="' . h($id) . '" />
                     ' . pg_calendar_form_layout(
                         pg_calendar_form_cards($liveform, $output_status),
@@ -182,7 +187,10 @@ if (!$_POST) {
     // else calendar was not selected for delete
     } else {
         $liveform->add_fields_to_session();
-        
+
+        // A name nobody changed here stays as it is stored now.
+        pg_form_opened_keep($liveform, array('name' => (string) db_value("SELECT name FROM calendars WHERE id = '" . $id . "'")));
+
         pg_calendar_form_validate_name($liveform, $id);
         
         // if there is an error, forward user back to edit calendar screen

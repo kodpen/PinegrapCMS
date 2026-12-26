@@ -82,132 +82,22 @@ if (!$_POST) {
     $calendars = $choices['calendars'];
     $calendar_event_locations = $choices['calendar_event_locations'];
     
+    // A refused save left what was typed.
+    $typed = $liveform->field_in_session('name');
+
     // if edit calendar event screen has not been submitted already, pre-populate fields with data
-    if ($liveform->field_in_session('name') == FALSE) {
-        // get calendar event data
-        $query =
-            "SELECT
-                name,
-                published,
-                unpublish_days,
-                short_description,
-                full_description,
-                notes,
-                all_day,
-                start_time,
-                end_time,
-                show_start_time,
-                show_end_time,
-                recurrence,
-                recurrence_number,
-                recurrence_type,
-                recurrence_day_sun,
-                recurrence_day_mon,
-                recurrence_day_tue,
-                recurrence_day_wed,
-                recurrence_day_thu,
-                recurrence_day_fri,
-                recurrence_day_sat,
-                recurrence_month_type,
-                location,
-                reservations,
-                separate_reservations,
-                limit_reservations,
-                number_of_initial_spots,
-                no_remaining_spots_message,
-                reserve_button_label,
-                product_id,
-                next_page_id
-            FROM calendar_events
-            WHERE id = ?";
-        $result = db_q($query, array((string) $_GET['id'])) or output_error('Query failed.');
-        $row = mysqli_fetch_assoc($result);
-        
-        $liveform->assign_field_value('name', $row['name']);
-        $liveform->assign_field_value('published', $row['published']);
-        $liveform->assign_field_value('published_was', ((string) $row['published'] === '1') ? '1' : '0');
-        $liveform->assign_field_value('unpublish_days', $row['unpublish_days']);
-        $liveform->assign_field_value('short_description', $row['short_description']);
-        $liveform->assign_field_value('full_description', prepare_rich_text_editor_content_for_output($row['full_description']));
-        $liveform->assign_field_value('notes', prepare_rich_text_editor_content_for_output($row['notes']));
-        $liveform->assign_field_value('all_day', $row['all_day']);
-        $liveform->assign_field_value('start_time', prepare_form_data_for_output($row['start_time'], 'date and time', $prepare_for_html = false));
-        $liveform->assign_field_value('end_time', prepare_form_data_for_output($row['end_time'], 'date and time', $prepare_for_html = false));
-        $liveform->assign_field_value('show_start_time', $row['show_start_time']);
-        $liveform->assign_field_value('show_end_time', $row['show_end_time']);
-        $liveform->assign_field_value('recurrence', $row['recurrence']);
+    if (!$typed) {
+        $stored = pg_calendar_event_form_stored($id, $choices);
 
-        // If the recurrence number is 0, then set a default value of 1.
-        if ($row['recurrence_number'] == 0) {
-            $liveform->assign_field_value('total_recurrence_number', 1);
-        } else {
-            $liveform->assign_field_value('total_recurrence_number', $row['recurrence_number']);
+        foreach ($stored as $field => $value) {
+            $liveform->assign_field_value($field, $value);
         }
 
-        $liveform->assign_field_value('recurrence_type', $row['recurrence_type']);
-        $liveform->assign_field_value('recurrence_day_sun', $row['recurrence_day_sun']);
-        $liveform->assign_field_value('recurrence_day_mon', $row['recurrence_day_mon']);
-        $liveform->assign_field_value('recurrence_day_tue', $row['recurrence_day_tue']);
-        $liveform->assign_field_value('recurrence_day_wed', $row['recurrence_day_wed']);
-        $liveform->assign_field_value('recurrence_day_thu', $row['recurrence_day_thu']);
-        $liveform->assign_field_value('recurrence_day_fri', $row['recurrence_day_fri']);
-        $liveform->assign_field_value('recurrence_day_sat', $row['recurrence_day_sat']);
-        $liveform->assign_field_value('recurrence_month_type', $row['recurrence_month_type']);
-        $liveform->assign_field_value('location', $row['location']);
-        $liveform->assign_field_value('reservations', $row['reservations']);
-        $liveform->assign_field_value('separate_reservations', $row['separate_reservations']);
-        $liveform->assign_field_value('limit_reservations', $row['limit_reservations']);
-        $liveform->assign_field_value('number_of_initial_spots', $row['number_of_initial_spots']);
-        $liveform->assign_field_value('no_remaining_spots_message', prepare_rich_text_editor_content_for_output($row['no_remaining_spots_message']));
-        $liveform->assign_field_value('reserve_button_label', $row['reserve_button_label']);
-        $liveform->assign_field_value('product_id', $row['product_id']);
-        $liveform->assign_field_value('next_page_id', $row['next_page_id']);
-        pg_calendar_event_form_kinds_fill($liveform, (int) $_GET['id']);
-        
-        // get all calendars that this event is in
-        $query =
-            "SELECT calendar_id
-            FROM calendar_events_calendars_xref
-            WHERE calendar_event_id = ?";
-        $result = db_q($query, array((string) $_GET['id'])) or output_error('Query failed.');
-        
-        $selected_calendars = array();
-        
-        // loop through all selected calendars in order to build array
-        while ($row = mysqli_fetch_assoc($result)) {
-            $selected_calendars[] = $row['calendar_id'];
-        }
-        
-        // loop through all calendars in order to prepare to check selected calendars
-        foreach ($calendars as $calendar) {
-            // if user has access to calendar and calendar event is in this calendar, then prepare to check calendar checkbox
-            if ((validate_calendar_access($calendar['id']) == true) && (in_array($calendar['id'], $selected_calendars) == true)) {
-                $liveform->assign_field_value('calendar_' . $calendar['id'], 1);
-            }
-        }
-        
-        // get all calendars event locations that this event is at
-        $query =
-            "SELECT calendar_event_location_id
-            FROM calendar_events_calendar_event_locations_xref
-            WHERE calendar_event_id = ?";
-        $result = db_q($query, array((string) $_GET['id'])) or output_error('Query failed.');
-        
-        $selected_calendar_event_locations = array();
-        
-        // loop through all selected calendar event locations in order to build array
-        while ($row = mysqli_fetch_assoc($result)) {
-            $selected_calendar_event_locations[] = $row['calendar_event_location_id'];
-        }
-        
-        // loop through all calendar event locations in order to prepare to check selected calendar event locations
-        foreach ($calendar_event_locations as $calendar_event_location) {
-            // if calendar event is at this location, then prepare to check calendar checkbox
-            if (in_array($calendar_event_location['id'], $selected_calendar_event_locations) == true) {
-                $liveform->assign_field_value('calendar_event_location_' . $calendar_event_location['id'], 1);
-            }
-        }
-        
+        $published = (string) db_value("SELECT published FROM calendar_events WHERE id = '" . $id . "'");
+        $liveform->assign_field_value('published', $published);
+        $liveform->assign_field_value('published_was', ($published === '1') ? '1' : '0');
+        $liveform->assign_field_value('opened_values', pg_calendar_event_form_opened_text($stored));
+
         // if the event repeats and reservations are separated for each recurring instance then prepare to look for remaining spots for this recurrence number
         if (($liveform->get_field_value('recurrence') == 1) && ($liveform->get_field_value('separate_reservations') == 1)) {
             $recurrence_number = $requested_recurrence_number;
@@ -292,13 +182,14 @@ if (!$_POST) {
     ' . get_wysiwyg_editor_code(array('full_description', 'notes', 'no_remaining_spots_message')) . '
     ' . $liveform->output_errors() . '
     ' . $liveform->output_notices() . '
-    <form name="form" action="edit_calendar_event.php" method="post">
+    <form name="form" action="edit_calendar_event.php" method="post"' . pg_record_form_attributes('calendar_event', $id, $typed) . '>
         ' . get_token_field() . '
         <input type="hidden" name="id" value="' . h($_GET['id']) . '" />
         ' . $liveform->output_field(array('type'=>'hidden', 'name'=>'send_to', 'value'=>($_GET['send_to'] ?? ''))) . '
         ' . $liveform->output_field(array('type'=>'hidden', 'name'=>'recurrence_number', 'value'=>$requested_recurrence_number)) . '
         ' . $liveform->output_field(array('type'=>'hidden', 'name'=>'number_of_remaining_spots_was')) . '
         ' . $liveform->output_field(array('type'=>'hidden', 'name'=>'published_was')) . '
+        ' . pg_form_opened_field($liveform->get_field_value('opened_values')) . '
         <div class="row">
             ' . pg_calendar_event_form_cards($liveform, $user, $calendars, $calendar_event_locations, $id) . '
             <div class="col-12 order-3 position-sticky" style="bottom:0; z-index:3;">
@@ -314,6 +205,24 @@ if (!$_POST) {
             </div>
         </div>
     </form>
+    <script>
+        // A time followed from the stored event goes in as a date and time;
+        // the switch "All Day Event" then makes it the day alone.
+        (function () {
+            var take = function (fresh) {
+                ["start_time", "end_time"].forEach(function (id) {
+                    var field = document.getElementById(id);
+
+                    pgFields.switchKind(field, "datetime");
+                    field.value = fresh.elements[id].defaultValue;
+                    pgFields.refresh(field);
+                });
+                toggle_calendar_event_all_day();
+            };
+
+            document.forms["form"].pgRecordOwn = {start_time: take, end_time: take};
+        })();
+    </script>
 </main>' .
     output_footer();
     
@@ -384,7 +293,20 @@ if (!$_POST) {
         
     // else calendar event was not selected for delete
     } else {
-        
+        // What moved while the form stood open, and nobody changed on it, goes
+        // in as it is stored now, before the checks: the room is checked for
+        // the time the event has, not for the one it had.
+        $stored = pg_calendar_event_form_stored($id, pg_calendar_event_form_choices());
+        $posted = array();
+
+        foreach (array_keys($stored + array('kind_product' => 1, 'kind_places' => 1, 'kind_max' => 1)) as $field) {
+            $posted[$field] = $liveform->get_field_value($field);
+        }
+
+        foreach (pg_calendar_event_form_moved($liveform->get_field_value('opened_values'), $posted, $stored) as $field => $value) {
+            $liveform->assign_field_value($field, $value);
+        }
+
         $checked = pg_calendar_event_form_validate($liveform, $liveform->get_field_value('id'));
         $start_time = $checked['start_time'];
         $end_time = $checked['end_time'];

@@ -30,6 +30,8 @@ if (($id < 1) || ((int) db_value("SELECT COUNT(*) FROM auto_dialogs WHERE id = '
 }
 
 require_once(PG_FUNCTIONS_DIR . '/includes/forms/auto_dialog_form.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/form_opened_values.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/assistant_panel.php');
 
 $liveform = new liveform('edit_auto_dialog');
 
@@ -54,52 +56,19 @@ $auto_dialog = db_item(
 // If the form has not been submitted, then output it.
 if (!$_POST) {
 
-    // If the form has not been submitted yet, then pre-populate fields with data.
-    if (!$liveform->field_in_session('id')) {
-        $liveform->assign_field_value('name', $auto_dialog['name']);
-        $liveform->assign_field_value('enabled', $auto_dialog['enabled']);
-        $liveform->assign_field_value('url', $auto_dialog['url']);
+    // A refused save left what was typed; else the stored dialog is drawn.
+    $typed = $liveform->field_in_session('id');
 
-        // If there is a width then prefill it.
-        // If the value is just zero, then we just want the field to be blank.
-        if ($auto_dialog['width']) {
-            $liveform->assign_field_value('width', $auto_dialog['width']);
-        }
-
-        // If there is a height then prefill it.
-        // If the value is just zero, then we just want the field to be blank.
-        if ($auto_dialog['height']) {
-            $liveform->assign_field_value('height', $auto_dialog['height']);
-        }
-
-        // If there is a delay then prefill it.
-        // If the value is just zero, then we just want the field to be blank.
-        if ($auto_dialog['delay']) {
-            $liveform->assign_field_value('delay', $auto_dialog['delay']);
-        }
-
-        // If there is a frequency then prefill it.
-        // If the value is just zero, then we just want the field to be blank.
-        if ($auto_dialog['frequency']) {
-            $liveform->assign_field_value('frequency', $auto_dialog['frequency']);
-        }
-
-        $liveform->assign_field_value('page', $auto_dialog['page']);
-
-        // When, to whom and where it opens: a row stored before these
-        // columns, or with a value this version does not know, shows the
-        // defaults it opens with.
-        foreach (pg_auto_dialog_open_settings($auto_dialog) as $open_field => $open_value) {
-            $liveform->assign_field_value($open_field, (string) $open_value);
-        }
-
-        // What it shows: no component reads as none chosen.
-        $content = pg_auto_dialog_content($auto_dialog);
-        $liveform->assign_field_value('content', $content['content']);
-        $liveform->assign_field_value('component_id', ($content['component_id'] > 0) ? (string) $content['component_id'] : '');
+    if (!$typed) {
+        pg_form_opened_fill($liveform, pg_auto_dialog_form_stored($auto_dialog, pg_auto_dialog_form_content_asked()), array('enabled' => 'number'));
     }
 
     $screen = 'edit';
+
+    // The form follows the stored dialog while it is open (includes/fn/assistant_panel.php).
+    $record_form = pg_record_form_attributes('auto_dialog', $id, $typed);
+    $record_opened = pg_form_opened_field($liveform->get_field_value('opened_values'));
+    $record_saved = pg_record_saved_html($auto_dialog['last_modified_timestamp'], $auto_dialog['user_username']);
 
     // The last 30 days' counts the Summary shows (includes/fn/auto_dialog_counts.php).
     $auto_dialog_counts = pg_auto_dialog_count_of(pg_auto_dialog_count_figures($id), $id);
@@ -151,6 +120,12 @@ if (!$_POST) {
 
     // Otherwise the user selected to save the auto dialog, so save it.
     } else {
+        // What moved while the form stood open, and nobody changed on it,
+        // goes in as it is stored now, before the checks. When it opens, and
+        // what it shows, are one choice each.
+        pg_form_opened_keep($liveform, pg_auto_dialog_form_stored($auto_dialog, pg_auto_dialog_form_content_asked()), array('enabled' => 'number'),
+            array(array('open_on', 'open_scroll'), array('content', 'component_id')));
+
         pg_auto_dialog_form_validate($liveform, (string) $id, $auto_dialog);
 
         // If there is an error, forward user back to previous screen.

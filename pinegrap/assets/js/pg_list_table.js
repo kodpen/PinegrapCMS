@@ -3045,12 +3045,12 @@
 
     /** What a row says, to know whether it says something else when drawn again. */
     function rowSays(row) {
-        return Array.prototype.map.call(row.cells, function (cell) {
+        // A row just drawn has no "Details" cell yet and may wait for others.
+        return Array.prototype.filter.call(row.cells, function (cell) {
+            return !cell.hasAttribute('data-pg-card-more') && !cell.hasAttribute('data-pg-wait');
+        }).map(function (cell) {
             var box = cell;
 
-            if (cell.hasAttribute('data-pg-card-more') || cell.hasAttribute('data-pg-wait')) {
-                return '';
-            }
             if (typeof cell.pgQuickHtml === 'string') {
                 box = document.createElement('div');
                 box.innerHTML = cell.pgQuickHtml;

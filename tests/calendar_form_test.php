@@ -107,7 +107,7 @@ function test_calendar_form_edit_summary_reads_the_last_change()
 
 	pg_assert_contains('LEFT JOIN user ON calendars.last_modified_user_id = user.user_id', $source, 'the last change names its user');
 	pg_assert_contains("number_format(\$number_of_calendar_events)", $source, 'the event count');
-	pg_assert_contains("get_relative_time(array('timestamp' => (int) \$row['last_modified_timestamp']))", $source, 'when it was last saved');
+	pg_assert_contains("pg_record_saved_html(\$row['last_modified_timestamp'], \$row['user_username'])", $source, 'when it was last saved');
 }
 
 function test_calendar_form_delete_of_last_assigned_calendar_leaves_for_welcome()

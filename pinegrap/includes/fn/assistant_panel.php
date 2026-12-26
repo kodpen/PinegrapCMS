@@ -1536,6 +1536,26 @@ function pg_record_form_attributes($kind, $id, $typed = false)
 }
 
 /**
+ * When a record was last saved and by whom, on the screen of a form that
+ * joined (pg_record_form_attributes()): exchanged once the record was saved
+ * again, and not because the time told from now reads otherwise.
+ *
+ * @param mixed  $timestamp Unix seconds; 0 for a record that has none
+ * @param string $username  '' when not known
+ * @return string HTML
+ */
+function pg_record_saved_html($timestamp, $username)
+{
+    $timestamp = (int) $timestamp;
+
+    return '<span id="record_saved_' . $timestamp . '" data-pg-records-part="saved">'
+        . (($timestamp > 0)
+            ? '<span data-pg-records-time>' . get_relative_time(array('timestamp' => $timestamp)) . '</span>' . (((string) $username !== '') ? ' ' . h($username) : '')
+            : '&mdash;')
+        . '</span>';
+}
+
+/**
  * The record this request's screen named, or null; with $set, it is
  * replaced by $pair first.
  *
