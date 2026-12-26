@@ -324,6 +324,7 @@
 - mail-bounce-screens-hunt.md: The bug hunt of the bounced and suppressed address screens (campaign delivery report, Suppressed view, export column, contact card badge and Allow again): what was fixed, what read clean
 - mail-bounce-screens.md: Where the bounce record is shown: campaign delivery counts, the Suppressed contact view and export column, the contact card badge with Allow again, personal data export and erasure
 - mail-bounce-verp.md: VERP return path with a signed per-message token, pg_mail_parse_dsn() for delivery reports and ARF complaints, and the Workspace mailbox that reads bounces and records them
+- mail-bounce-without-smtp.md: Bounces of a site that sends with PHP's mail(): the plain mailbox is the return path, the signed address stands in the X-Pinegrap-Bounce header; what is still not read (#21411)
 - mail-bounces-hunt.md: Bug hunt of the bounce record and the send gate (2026-12-19): mail_bounces.php, mail_bounce_report.php, mail_webhook.php; three faults fixed, what read clean, what was left
 - mail-bounces.md: The bounce record (mail_bounces, one row per address) and the send gate the mail queue and campaigns ask before a send; complaint withdraws e-mail consent; resubscribe or address change clears [decision: decisions-made-product-19.md]
 - mail-campaign-way.md: How campaign e-mail leaves: the layers email() reads, the campaigns' ways sheet and its stored way (config_text campaign_mail_way), why a site that never chose keeps today's order [decision: here]
