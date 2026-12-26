@@ -32,8 +32,6 @@ module: page_cache, captcha
 - Q2: the cart form first, though the site form gives more pages. It holds a token and nothing else.
 - Q3, Q4: classic pages and the guest comment form (FC8) and the calendars (FC7) are taken. Most running sites are classic: FC8 is the step they gain by.
 - Q6: a visitor who answered the cookie notice gets the kept copy: FC11, `page-cache-forms-consent.md`. A visitor with a cart stays as today.
-
-## Which question is open?
-- Q5 (owner, asked 2026-12-26) The setting after the last step. Proposal: on for new and running sites whose page cache is on, with a switch in Site Settings, Features, Speed, for a site whose own script reads the token out of a form. Only FC9 waits for it.
+- Q5: Owner (2026-12-26): "Sayfa önbelleği açık olan her sitede açık". After the last step the setting is on on every site whose page cache is on, old and new, with its switch in Site Settings, Features, Speed. A site whose own script reads the token out of a form turns it off there, and the card says so in one plain sentence.
 
 Related: docs/memory/platform/page-cache-overview.md, docs/memory/platform/page-cache-starter-sites.md

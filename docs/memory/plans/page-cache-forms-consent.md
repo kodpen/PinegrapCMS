@@ -25,7 +25,8 @@ module: page_cache, consent
 
 ## Which tests come first? (each tried in a browser on a sandbox)
 - (a) A refused category starts nothing from a copy, not even once: scripts, a script written to run, players. Trial: held.
-- (b) What was allowed starts without a second load, and a tag in the page reads "granted" at its first command. Trial: held, with the head's line.
+- (b) What was allowed starts without a second load. Trial: held.
+- A test of its own: the head's line reads the answer's cookie, so a Google tag added by hand hears "granted" at its first command where statistics are allowed, never "denied" first. Trial: held with the line, not without it.
 - (c) The notice does not flash for a visitor who answered, at 360 and 1,280 px. Trial: shown in no frame.
 - (d) A withdrawn or changed answer holds on the very next page, also one opened with Back. Trial: held on the next page; Back from the browser's own cache was not tried.
 - A copy first drawn for a visitor who allowed everything is letter for letter the one drawn for a visitor without an answer.

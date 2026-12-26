@@ -31,6 +31,6 @@ All hold the 2026.11.0 release. FC1 and FC2 stand whole, with what a visitor not
 
 - FC11 (M, ~250) after FC1, beside the others, before FC9: a visitor who answered the cookie notice gets the kept copy. Files, tests and trial: `page-cache-forms-consent.md`. Measured: the figure of the day for a visitor with an answer too, 0 today.
 
-- FC9 (S, ~150) after all but FC10, and the owner's answer to Q5; nothing waits for it: the switch in the Speed card, a `pg-switch` row as "Enable Page Cache"; that card's help corrected; the proxy guide's line on prices.
+- FC9 (S, ~150) after all but FC10: the setting is on where the page cache is on; its `pg-switch` row in the Speed card with the sentence of `page-cache-forms.md`; the card's help corrected; the proxy guide's line on prices.
 
-- FC10 (S) after all, by the architect: the rules into `platform/page-cache-gate.md`, the figures into `platform/page-cache-starter-figures.md`, these files deleted.
+- FC10 (S) after all, by the architect: the rules, the setting's too, into `platform/page-cache-gate.md`, the figures into `platform/page-cache-starter-figures.md`, these files deleted.
