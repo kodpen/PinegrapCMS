@@ -810,7 +810,7 @@ function ws_task_delegation_run_check($viewer, $task, $key)
     // person's run is never held back, an application's call is refused once
     // the hour is full and is told so at once.
     if (ws_assistant_is_agent($key)) {
-        if (!ws_agent_call_by_person() && (ws_agent_brake(0, ws_agent_hour_count($key)) !== '')) {
+        if (!ws_agent_call_by_person() && (ws_agent_brake(0, ws_agent_hour_count($key), ws_agent_hourly_max(ws_assistant_agent_row($key))) !== '')) {
             return $fail(lang(array('string' => '@{var:1} was not woken: it was woken too often in the last hour.', 'vars' => ltrim((string) ws_assistant($key)['handle'], '@'))));
         }
 

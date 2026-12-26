@@ -13,7 +13,6 @@ description: Tables and columns 2026.11.0 adds in one PR (#21213) before the job
 | `order_returns.exchange_order_id`; `orders.follows_order_id` (indexed), `follows_kind` | poll 496 | the next steps of `plans/order-exchanges.md` |
 | `orders.key_code` | poll 530 | #20851 |
 | table `erp_invoice_tax_parts` | poll 540 | #20906 |
-| `ws_agents.hourly_max` | architect, `decisions-made-schema-121.md` | #21106 |
 | `order_items.tax_reason` | poll 545 | #21157 |
 | table `order_return_item_parts`; its `kept_amount`; `order_item_components.unit_price` | polls 552; 553 | the return of a set by its parts |
 | table `ws_time_rates` | poll 558 | the stored hourly rate of tracked time |
