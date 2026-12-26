@@ -208,3 +208,23 @@ function test_return_exchange_affiliate_ends_with_the_new_goods_commission()
 		),
 		'11.00 with the first 10.00 taken back; 1.00 beside a 10.00 that stands or was paid out; 11.00 again where it was taken back before; nobody without an affiliate');
 }
+
+/**
+ * Two lines of 100.00 with 10 %, one exchanged: the first order keeps its
+ * 20.00, the exchange order earns the difference alone and never less than 0.
+ */
+function test_return_exchange_affiliate_of_two_lines_earns_the_difference()
+{
+	order_return_paid_test_check(order_return_paid_test_commission('
+		$two = $first;
+		$two["order"]["subtotal"] = 20000;
+		$two["order"]["total"] = 21650;
+		$read = array("worth" => 10825, "plan" => array("credit_remaining" => 21650), "lines" => array(array("id" => 50, "quantity" => 1)));
+		$out = array(pg_return_exchange_commission(6, $two, $read, $sums)["commission"]);
+		db("UPDATE order_items SET price = 9000, tax_total = 743 WHERE order_id = 6");
+		$cheaper = pg_return_exchange_commission(6, $two, $read, array("discount" => 0, "subtotal" => 9000, "total" => 9743));
+		$out[] = $cheaper["commission"];
+		$out[] = $cheaper["taken_back"];'),
+		array(100, 0, false),
+		'20.00 and 1.00 are 21.00; for something cheaper the 20.00 stays, as after a refund in part');
+}
