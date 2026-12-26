@@ -24,7 +24,7 @@ module: pasted_order_list, pasted_order_site
 - It finds every product the visitor may see in the shop, not only the widget's group. Switched off, in no group that is on, or closed to the visitor (`products-of-a-private-page.md`): the words of an unknown code.
 - "Check the list" reads back; "Add to cart" takes only what was read back (`order_list_key`), else the list is read again. The right lines go in, the wrong ones stay in the box. Pressed twice within 10 seconds: added once.
 - Refused as when added by hand: stock, a pre-order's limit, too many forms or gift cards on a line. Minimum and maximum are settled by the cart with its notice; product forms are asked there.
-- A donation, and a product an event takes reservations with (`pg_event_ticket_product_sql()`), are sent to their own page.
+- A donation is sent to its own page. What `add_order_item()` itself refuses is read back beside its line (`$kept['refused']`), until the list is checked again.
 - 40 lists in 10 minutes for each address (`pg_visitor_write_limits()`, `ord_list`), so that nobody walks through the codes.
 
 ## What does it cost?

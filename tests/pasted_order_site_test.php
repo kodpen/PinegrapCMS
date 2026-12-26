@@ -21,12 +21,12 @@ require_once(PG_FUNCTIONS_DIR . '/includes/fn/pasted_order_site.php');
 function _pasted_site_product(array $more = array())
 {
 	return $more + array('id' => '4', 'name' => 'AB-1200', 'short_description' => 'Seal <b>', 'selection_type' => 'quantity', 'shippable' => '0', 'gift_card' => '0',
-		'form' => '0', 'form_quantity_type' => '', 'maximum_quantity' => '0', 'inventory' => '0', 'inventory_quantity' => '0', 'backorder' => '0', 'dated' => '0');
+		'form' => '0', 'form_quantity_type' => '', 'maximum_quantity' => '0', 'inventory' => '0', 'inventory_quantity' => '0', 'backorder' => '0');
 }
 
 function _pasted_site_state(array $more = array())
 {
-	return $more + array('problem' => '', 'products' => array(4 => _pasted_site_product()), 'items' => array(4 => 3), 'left' => array(), 'heading' => '', 'key' => 'k1');
+	return $more + array('problem' => '', 'products' => array(4 => _pasted_site_product()), 'items' => array(4 => 3), 'typed' => array(4 => array("AB-1200\t2", 'ab1200 1')), 'left' => array(), 'heading' => '', 'key' => 'k1');
 }
 
 function test_pasted_site_refusals_are_those_of_a_product_added_by_hand()
@@ -34,7 +34,6 @@ function test_pasted_site_refusals_are_those_of_a_product_added_by_hand()
 	pg_assert_same('', pg_pasted_site_refusal(_pasted_site_product(), 5000));
 	pg_assert_same('', pg_pasted_site_refusal(_pasted_site_product(array('selection_type' => 'checkbox')), 3), 'as on its own page');
 	pg_assert_contains(lang('This is a donation: its amount is given on its own page.'), pg_pasted_site_refusal(_pasted_site_product(array('selection_type' => 'donation')), 1));
-	pg_assert_contains(lang('This is sold for a date: choose it on the page of its event.'), pg_pasted_site_refusal(_pasted_site_product(array('dated' => '1')), 1));
 
 	$stocked = array('inventory' => '1', 'inventory_quantity' => '4');
 	pg_assert_same('', pg_pasted_site_refusal(_pasted_site_product($stocked), 4));
@@ -49,7 +48,16 @@ function test_pasted_site_wrong_lines_stay_as_typed()
 {
 	$state = _pasted_site_state(array('left' => array(array('text' => "XX\t1", 'product' => 0, 'reason' => 'r'), array('text' => 'YY 2', 'product' => 0, 'reason' => 'r'))));
 	pg_assert_same("XX\t1\nYY 2", pg_pasted_site_rest($state, array()));
-	pg_assert_same("XX\t1\nYY 2\nAB-1200;3", pg_pasted_site_rest($state, array(4 => 'refused by the cart')));
+	pg_assert_same("XX\t1\nYY 2\nAB-1200\t2\nab1200 1", pg_pasted_site_rest($state, array(4 => 'refused by the cart')));
+}
+
+// What add_order_item() refuses is told beside its line, not above the box.
+function test_pasted_site_the_carts_refusal_stands_beside_the_line()
+{
+	pg_assert_contains("\$by_cart[\$id] ?? pg_pasted_site_refusal(", pg_test_function_source('pg_pasted_site_read'));
+	pg_assert_contains('pg_line_quantity_refusal_take()', pg_test_function_source('pg_pasted_site_add'));
+	pg_assert_contains("\$kept['refused'] = \$by_cart + \$done['refused'];", pg_test_function_source('pg_pasted_site_post'));
+	pg_assert_contains("\$kept['refused'] ?? array()", pg_test_function_source('pg_pasted_site_box'));
 }
 
 function test_pasted_site_box()

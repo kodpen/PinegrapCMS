@@ -37,19 +37,10 @@ require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_form_pieces.php');
  */
 function pg_pasted_site_products(array $codes)
 {
-    // A product sold for a date of the calendar is reserved on its event.
-    $dated = '0';
-
-    if (defined('CALENDARS') && CALENDARS) {
-        require_once(PG_FUNCTIONS_DIR . '/includes/fn/event_ticket_kinds.php');
-        $dated = 'IF(' . pg_event_ticket_product_sql('products.id') . ', 1, 0)';
-    }
-
     $rows = array_column((array) db_items(
         "SELECT products.id, products.name, products.short_description, products.mpn, products.gtin, products.selection_type,
             products.shippable, products.gift_card, products.form, products.form_quantity_type, products.maximum_quantity,
-            products.inventory, " . pg_stock_web_sql('products') . " AS inventory_quantity, products.backorder,
-            " . $dated . " AS dated
+            products.inventory, " . pg_stock_web_sql('products') . " AS inventory_quantity, products.backorder
         FROM products
         WHERE (products.enabled = '1')
             AND products.id IN (SELECT products_groups_xref.product FROM products_groups_xref
@@ -76,10 +67,6 @@ function pg_pasted_site_refusal(array $product, $quantity)
         return lang('This is a donation: its amount is given on its own page.');
     }
 
-    if ((int) $product['dated'] === 1) {
-        return lang('This is sold for a date: choose it on the page of its event.');
-    }
-
     $stock = pg_cart_add_stock_refusal($product, $quantity);
 
     if ($stock === 'unavailable') {
@@ -100,19 +87,21 @@ function pg_pasted_site_refusal(array $product, $quantity)
 /**
  * A list read for the visitor and held against the rules of the cart.
  *
- * @param string $text pg_pasted_list_clean()
+ * @param string $text   pg_pasted_list_clean()
+ * @param array  $by_cart product id => why the cart itself refused it
  * @return array problem, products, items (product id => quantity that may go
- *               in), left (lines that may not: text, reason), heading ('' or
- *               the line left out as one), key (what was read, in one word)
+ *               in), typed (product id => its lines), left (lines that may
+ *               not: text, product, reason), heading ('' or the line left out
+ *               as one), key (what was read, in one word)
  */
-function pg_pasted_site_read($text)
+function pg_pasted_site_read($text, array $by_cart = array())
 {
     $read = pg_pasted_list_read($text, 'pg_pasted_site_products');
     $refused = array();
     $limited = $read['items'] ? pg_preorder_draws(array_keys($read['items'])) : array();
 
     foreach ($read['items'] as $id => $quantity) {
-        $reason = pg_pasted_site_refusal($read['products'][$id], $quantity);
+        $reason = $by_cart[$id] ?? pg_pasted_site_refusal($read['products'][$id], $quantity);
 
         // A pre-order takes no more than its limit.
         if (($reason === '') && isset($limited[$id])) {
@@ -124,7 +113,7 @@ function pg_pasted_site_read($text)
         }
     }
 
-    $state = array('problem' => $read['problem'], 'products' => $read['products'], 'items' => array_diff_key($read['items'], $refused), 'left' => array(), 'heading' => '');
+    $state = array('problem' => $read['problem'], 'products' => $read['products'], 'items' => array_diff_key($read['items'], $refused), 'typed' => array(), 'left' => array(), 'heading' => '');
 
     foreach ($read['lines'] as $line) {
         $reason = pg_pasted_list_line_text($line, $read['products']);
@@ -133,6 +122,8 @@ function pg_pasted_site_read($text)
             $state['heading'] = trim($line['text']);
         } elseif (($reason !== '') || isset($refused[$line['product']])) {
             $state['left'][] = array('text' => $line['text'], 'product' => ($reason === '') ? $line['product'] : 0, 'reason' => ($reason !== '') ? $reason : $refused[$line['product']]);
+        } else {
+            $state['typed'][$line['product']][] = $line['text'];
         }
     }
 
@@ -167,8 +158,8 @@ function pg_pasted_site_add(array $state, $ship_to, $add_name)
 
     foreach ($state['items'] as $id => $quantity) {
         if (!add_order_item($id, $quantity, 0, $ship_to, $add_name)) {
-            // Over what one line holds with the units already in the cart, or
-            // switched off in this moment.
+            // The cart's own word: over what one line holds with the units
+            // it has already. Without one the product went off in this moment.
             $refused[$id] = pg_line_quantity_refusal_take() ?: lang('No product with this code was found.');
         }
     }
@@ -195,7 +186,7 @@ function pg_pasted_site_rest(array $state, array $refused)
     $rest = array_column($state['left'], 'text');
 
     foreach (array_keys($refused) as $id) {
-        $rest[] = $state['products'][$id]['name'] . ';' . $state['items'][$id];
+        $rest = array_merge($rest, $state['typed'][$id]);
     }
 
     return implode("\n", $rest);
@@ -224,9 +215,10 @@ function pg_pasted_site_post($page_id, $next_page_id)
     };
     $kept = &$_SESSION['ecommerce']['order_lists'][$page_id];
     $last = $kept['last'] ?? array('key' => '', 'at' => 0);
+    $by_cart = $kept['refused'] ?? array();
     // Cut only so that the session never holds more than the reader refuses.
     $text = mb_strcut(pg_pasted_list_clean($_POST['order_list'] ?? ''), 0, PG_PASTED_LIST_BYTES + 1, 'UTF-8');
-    $kept = array('text' => $text, 'read' => false, 'error' => '', 'notice' => '', 'added' => false, 'last' => $last, 'ship_to' => $posted('ship_to'), 'add_name' => $posted('add_name'));
+    $kept = array('text' => $text, 'read' => false, 'error' => '', 'notice' => '', 'added' => false, 'refused' => array(), 'last' => $last, 'ship_to' => $posted('ship_to'), 'add_name' => $posted('add_name'));
     $back = function () use ($page_id, $widget_id) {
         header('Location: ' . URL_SCHEME . HOSTNAME . PATH . encode_url_path(get_page_name($page_id)) . '#pg-order-list-' . $widget_id);
         exit();
@@ -250,6 +242,7 @@ function pg_pasted_site_post($page_id, $next_page_id)
     // The button pressed twice: the first press did it.
     if (($last['key'] !== '') && ($last['key'] === $posted('order_list_key')) && (time() - (int) $last['at'] <= 10)) {
         $kept['text'] = $last['rest'];
+        $kept['refused'] = $last['refused'];
 
         if ($last['rest'] !== '') {
             $back();
@@ -260,13 +253,15 @@ function pg_pasted_site_post($page_id, $next_page_id)
         exit();
     }
 
-    $state = pg_pasted_site_read($text);
+    $state = pg_pasted_site_read($text, $by_cart);
 
     // Only what the visitor saw read back goes in.
     if ($state['key'] !== $posted('order_list_key')) {
         $kept['notice'] = lang('The list is not the one that was read back, so it was read again. Check it, then add it to the cart.');
         $back();
     }
+
+    $kept['refused'] = $by_cart;
 
     if (!$state['items']) {
         $back();
@@ -285,7 +280,8 @@ function pg_pasted_site_post($page_id, $next_page_id)
     $done = pg_pasted_site_add($state, $kept['ship_to'], $kept['add_name']);
     $rest = pg_pasted_site_rest($state, $done['refused']);
     $kept['text'] = $rest;
-    $kept['last'] = array('key' => $state['key'], 'at' => time(), 'rest' => $rest);
+    $kept['refused'] = $by_cart + $done['refused'];
+    $kept['last'] = array('key' => $state['key'], 'at' => time(), 'rest' => $rest, 'refused' => $kept['refused']);
 
     if ($rest === '') {
         // The last press is remembered, the list is not.
@@ -299,7 +295,6 @@ function pg_pasted_site_post($page_id, $next_page_id)
         $kept['notice'] = lang(array('string' => 'Products added to your cart: {var:1}. The lines below were not added.', 'vars' => array($done['added'])));
     }
 
-    $kept['error'] = implode(' ', array_unique($done['refused']));
     $back();
 }
 
@@ -314,7 +309,7 @@ function pg_pasted_site_box($page_id, $widget_id)
 {
     $kept = $_SESSION['ecommerce']['order_lists'][(int) $page_id] ?? array();
     $text = (string) ($kept['text'] ?? '');
-    $state = (!empty($kept['read']) && ($text !== '')) ? pg_pasted_site_read($text) : null;
+    $state = (!empty($kept['read']) && ($text !== '')) ? pg_pasted_site_read($text, $kept['refused'] ?? array()) : null;
     $error = (string) ($kept['error'] ?? '');
 
     // An empty box is told once, by the press that sent it.
