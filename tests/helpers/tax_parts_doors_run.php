@@ -48,7 +48,7 @@ $tables = array(
 	'order_tax_parts' => 'id INTEGER PRIMARY KEY, order_id INTEGER, order_item_id INTEGER, name, rate, amount INTEGER, position INTEGER',
 	'contact_tax_exemptions' => 'contact_id INTEGER, country, state, valid_until',
 	'orders' => "id INTEGER, user_id INTEGER, contact_id INTEGER, status, type, order_date INTEGER, tax_exempt INTEGER, vat_id, billing_country, billing_state, prices_include_tax INTEGER, transaction_id, payment_method, order_number,
-		discount INTEGER DEFAULT 0, tax INTEGER DEFAULT 0, shipping INTEGER DEFAULT 0, surcharge INTEGER DEFAULT 0, installment_charges INTEGER DEFAULT 0, total INTEGER DEFAULT 0, refunded_amount INTEGER DEFAULT 0, refund_status DEFAULT ''",
+		discount INTEGER DEFAULT 0, tax INTEGER DEFAULT 0, shipping INTEGER DEFAULT 0, surcharge INTEGER DEFAULT 0, installment_charges INTEGER DEFAULT 0, total INTEGER DEFAULT 0, refunded_amount INTEGER DEFAULT 0, refund_status DEFAULT '', billing_address_1 DEFAULT '', billing_city DEFAULT '', billing_zip_code DEFAULT ''",
 	'ship_tos' => 'id INTEGER, order_id INTEGER, country, state, shipping_cost INTEGER DEFAULT 0',
 	'products' => 'id INTEGER, taxable INTEGER, tax_rate, tax_class, selection_type, recurring INTEGER, start INTEGER',
 	'order_items' => "id INTEGER, order_id INTEGER, ship_to_id INTEGER, product_id INTEGER, price INTEGER, quantity INTEGER, tax INTEGER DEFAULT 0, tax_total INTEGER DEFAULT 0, tax_rate, tax_country, recurring_payment_period DEFAULT '', recurring_start_date DEFAULT '', saved_for_later INTEGER DEFAULT 0",
@@ -111,6 +111,7 @@ function escape($value) { return e($value); }
 function h($value) { return (string) $value; }
 function lang($text) { return is_array($text) ? $text['string'] : $text; }
 function output_error($message) { throw new RuntimeException($message); }
+function _eo_default_country() { return ''; }
 function pg_config_text($name) { global $case; return (($name === 'ecommerce_prices_include_tax') && $case['include']) ? '1' : ''; }
 function pg_config_text_claim($name, $expected, $value) { return true; }
 function pg_market_cart_step($order_id) { global $case; return $case['step']; }

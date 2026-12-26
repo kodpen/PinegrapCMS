@@ -12,7 +12,7 @@ module: assistant_panel
 - The column sends `screen_form` with a line and `look.form` with a look: `pgAssistantFill.form(column)` (`assets/js/pg_assistant_fill.js`), JSON `{look, screen, title, fields: [{key, label, type, choices, more, screen}]}`. Kept as `screen_form` in the request's work file; the newest look replaces it.
 - `ws_ai_fill_run($row, $given)` (`includes/workspace/ai_screen_fill.php`) checks and keeps `screen_fill`; `ws_talk_extras()` puts it on the answer's line as `fill`; `opts.under` of the panel's column (`pgAssistantFill.under()`) writes it once and draws the card (`assistant-screen-fill-writer.md`).
 - The column reports what it wrote (`api.php assistant_talk_filled` → `ws_ai_fill_report()`, own request only), kept as `screen_filled`: after a reload the card reads the same, without "Undo", and the values are not sent again.
-- The Workspace's talk, the Studio and the canvas have no `under` for it: they show the answer's words only.
+- The Studio and the canvas have no `under` for it: they show the answer's words only. On the Workspace nothing offers a fill.
 
 ## Which fields may be filled?
 - Only keys of the last look, of a type in `ws_ai_fill_types()`. Limits: 300 fields and 50 choices a look, 100 fields an answer, 20,000 characters a value.

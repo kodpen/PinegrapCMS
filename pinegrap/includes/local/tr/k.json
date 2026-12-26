@@ -179,6 +179,7 @@
     "Kept at the old address: {var:1}": "Eski adresinde kaldı: {var:1}",
     "Kept by hand": "Elle korunuyor",
     "Kept by hand since {var:1}": "{var:1} tarihinden beri elle korunuyor",
+    "Kept by the buyer": "Alıcıda kalan",
     "Kept by {var:1}": "{var:1} sakladı",
     "Kept by {var:1}, {var:2}": "{var:1} sakladı, {var:2}",
     "Kept copy": "Saklı kopya",

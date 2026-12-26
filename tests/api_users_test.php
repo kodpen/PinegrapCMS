@@ -252,7 +252,19 @@ function test_api_users_routes_reach_a_handler_under_the_users_scope()
 		}
 	}
 
-	pg_assert_same(array('users.list', 'users.get', 'users.create', 'users.update', 'users.delete', 'users.delete_post'), $found);
+	pg_assert_same(array('users.list', 'users.get', 'users.create', 'users.update', 'users.own_contact', 'users.delete', 'users.delete_post'), $found);
+}
+
+// The router spells the domain of a posted address in its xn-- form: the
+// stored address sent back is no change, another one is.
+function test_api_user_address_sent_back_is_no_change()
+{
+	$fields = array('email' => "ada@m\u{fc}nchen.de") + api_user_fields_new();
+	$same = api_user_fields_apply($fields, array('email' => 'ada@xn--mnchen-3ya.de'), 0, array(), array());
+	pg_assert_same("ada@m\u{fc}nchen.de", $same['fields']['email'] ?? $same['email'] ?? null);
+
+	$new = api_user_fields_apply($fields, array('email' => 'ada@example.com'), 0, array(), array());
+	pg_assert_same('ada@example.com', $new['fields']['email'] ?? $new['email'] ?? null);
 }
 
 // The role a write gives is strictly below the owner's: an administrator's

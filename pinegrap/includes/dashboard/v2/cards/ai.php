@@ -447,7 +447,7 @@ function pg_dashboard_v2_ai_digest_data($facts)
         return null;
     }
 
-    $writer = (($digest['writer'] ?? '') === 'ai') ? 'ai' : 'claude';
+    $writer = ws_talk_assistant_known((string) ($digest['writer'] ?? '')) ? (string) $digest['writer'] : 'claude';
     $hour = pg_form_output_time(sprintf('%02d:00', (int) ($digest['hour'] ?? 0)));
     $today = $facts['today'] ?? null;
     $shown = null;
@@ -586,7 +586,7 @@ function pg_dashboard_v2_ai_digest($viewer, $talk)
             $midnight = strtotime(date('Y-m-d', $now));
             $writer = $digest['writer'];
             $facts['writer'] = ws_digest_writer_name($writer);
-            $facts['ready'] = isset(ws_digest_writers()[$writer]);
+            $facts['ready'] = ws_digest_writer_ready($writer);
             $facts['avatar'] = PATH . SOFTWARE_DIRECTORY . '/assets/images/pinegrap-ai.svg';
             $facts['now_hour'] = (int) date('G', $now);
             require_once(PG_FUNCTIONS_DIR . '/includes/workspace/digest_sheet.php');
@@ -675,10 +675,14 @@ function pg_dashboard_v2_ai_talk($viewer)
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/assistant_panel.php');
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assistant_talk_view.php');
 
-    $assistants = pg_assistant_panel_assistants(ws_assistants());
-    // The assistant the column opens on: the one chosen in its picker this
-    // session (assistant_talk_open), else Pinegrap AI, else Claude.
-    $key = pg_assistant_panel_pick($assistants, pg_assistant_panel_chosen());
+    // The card asks one of the product's own two: a model assistant is asked
+    // in the column and the Workspace.
+    $own = ws_talk_assistants_own();
+    $assistants = pg_assistant_panel_assistants(array_intersect_key(ws_assistants(), array_flip($own)));
+    // The one chosen in the column's picker this session, else Pinegrap AI,
+    // else Claude.
+    $chosen = pg_assistant_panel_chosen();
+    $key = pg_assistant_panel_pick($assistants, in_array($chosen, $own, true) ? $chosen : '');
 
     if (($key === '') || (ws_talk_open_refusal(true, $key, !empty($viewer['member']), ws_user_may_use_assistants((int) $viewer['id']), ws_talk_assistant_on($key)) !== '')) {
         return null;

@@ -55,7 +55,7 @@ function erp_accounts($filters = array())
 
     if (!empty($filters['search'])) {
         $search = escape($filters['search']);
-        $where[] = "(title LIKE '%" . $search . "%' OR tax_number LIKE '%" . $search . "%' OR email LIKE '%" . $search . "%'" . pg_email_search_or_sql(array('email'), $filters['search']) . pg_phone_search_or_sql(array('phone'), $filters['search']) . erp_tax_number_search_or_sql('tax_number', $filters['search']) . ")";
+        $where[] = "(" . pg_name_search_sql('title', $filters['search']) . " OR tax_number LIKE '%" . $search . "%' OR email LIKE '%" . $search . "%'" . pg_email_search_or_sql(array('email'), $filters['search']) . pg_phone_search_or_sql(array('phone'), $filters['search']) . erp_tax_number_search_or_sql('tax_number', $filters['search']) . ")";
     }
 
     return (array) db_items("SELECT * FROM erp_accounts WHERE " . implode(' AND ', $where) . " ORDER BY title ASC, id ASC");
@@ -1500,7 +1500,8 @@ function erp_account_data_filled_from_contact($data, $contact_id, &$left_out = '
 /**
  * Contacts matching what was typed, for the account form's search box.
  *
- * Names and companies are searched, and e-mail addresses and phone numbers
+ * Names and companies are searched in any spelling pg_name_search_where()
+ * knows, those holding what was typed first, and e-mail addresses and phone numbers
  * too when $scope is 'all'; each hit says which account it is already linked to, so the form can
  * say so before the operator picks a contact that belongs to another card.
  *
@@ -1527,8 +1528,10 @@ function erp_contact_search($query, $limit = 15, $scope = 'names', $user_id = 0)
     $groups = ($scope === 'groups');
     $details = $groups || ($scope === 'all');
 
-    $like = escape(escape_like(mb_substr($query, 0, 100)));
+    $name_words = mb_substr($query, 0, 100);
+    $like = escape(escape_like($name_words));
     $limit = max(1, min(50, (int) $limit));
+    $names = array('c.first_name', 'c.last_name', "CONCAT(c.first_name, ' ', c.last_name)", 'c.company');
 
     $details_sql = $details
         ? "c.email_address LIKE '%" . $like . "%'" . pg_email_search_or_sql(array('c.email_address'), $query) . pg_phone_search_or_sql(array('c.mobile_phone', 'c.business_phone', 'c.home_phone'), $query)
@@ -1551,12 +1554,11 @@ function erp_contact_search($query, $limit = 15, $scope = 'names', $user_id = 0)
     $rows = (array) db_items("SELECT c.id, c.first_name, c.last_name, c.company," . ($groups ? " (" . $reach_sql . ") AS in_reach," : "") . ($details ? " c.email_address, c.mobile_phone, c.business_phone, c.home_phone, c.business_city, c.business_state, c.business_country," : "") . "
             (SELECT a.id FROM erp_accounts a WHERE a.contact_id = c.id ORDER BY a.id ASC LIMIT 1) AS account_id
         FROM contacts c
-        WHERE c.first_name LIKE '%" . $like . "%'
-            OR c.last_name LIKE '%" . $like . "%'
-            OR CONCAT(c.first_name, ' ', c.last_name) LIKE '%" . $like . "%'
-            OR c.company LIKE '%" . $like . "%'"
+        WHERE " . implode(' OR ', array_map(function ($column) use ($name_words) {
+            return pg_name_search_sql($column, $name_words);
+        }, $names))
             . ($details ? " OR " . $details_sql : "") . "
-        ORDER BY c.last_name ASC, c.first_name ASC, c.id ASC
+        ORDER BY " . pg_name_search_first_sql($names, $name_words) . "c.last_name ASC, c.first_name ASC, c.id ASC
         LIMIT " . $limit);
 
     $results = array();
