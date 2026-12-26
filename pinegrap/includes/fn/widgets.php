@@ -2317,9 +2317,7 @@ function pg_sw_form_list_attendees_sql($cfg, $custom_form_page_id)
     if (!empty($cfg['cancelled_tickets']) || ((int)$custom_form_page_id <= 0)) return '';
 
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_made_state.php');
-    $sql = pg_order_made_state_sql('standing', array((int)$custom_form_page_id));
-
-    return ($sql !== '') ? ' AND ' . $sql : '';
+    return pg_order_made_attendees_sql(array((int)$custom_form_page_id));
 }
 
 /**

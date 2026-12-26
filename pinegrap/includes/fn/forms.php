@@ -4628,6 +4628,21 @@ function pg_form_list_view_complete_sql($viewer_filtered)
     return $viewer_filtered ? '' : ' AND (forms.complete = 1)';
 }
 
+// The condition that leaves the records of cancelled orders and of tickets
+// given back out of a classic form list view, its RSS feed and its sitemap
+// entries, as out of a designed list (pg_sw_form_list_attendees_sql()). The
+// page type has no setting that lists them.
+function pg_form_list_view_attendees_sql($custom_form_page_id)
+{
+    if ((int) $custom_form_page_id <= 0) {
+        return '';
+    }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_made_state.php');
+
+    return pg_order_made_attendees_sql(array((int) $custom_form_page_id));
+}
+
 // The standard fields a classic form list view may sort and filter by, the
 // only list of them: form_list_view_pages.order_by_1_standard_field to _3 and
 // form_list_view_filters.standard_field are plain text, so the screen offers,

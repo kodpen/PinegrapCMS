@@ -23,6 +23,7 @@ module: order_made_state
 ## Who leaves such records out, and what brings them in?
 - Submitted Forms shows them with a pill in Status and has the filter "Ticket"; Delete All Forms takes what the list shows. Its Summary, Export and Export to Excel leave them out: "With cancelled tickets", or the filter naming a state, brings them in. "Export this view to Excel" writes the rows on screen, their pill in Status.
 - A designed list (Form List View), with its feed, map, sitemap and search: List Settings, "Cancelled and given back tickets" (`cancelled_tickets`), off for every list. The record's own page still opens.
+- A classic Form List View, its directory, feed and sitemap: always out, without a switch, as its settings are columns. Records without the link hold 0, so no running list lost one.
 - Contact groups by rules ("Sent a form", a form's answer), a waiting survey about the form, and the messages of a flow started by `form.submitted`: always out.
 - API and MCP: `ticket_state`, `ticket_units_back`, `ticket_units` in a submission, the filter `ticket_state` (every record by default); an assistant's read_module takes it as `status`.
 

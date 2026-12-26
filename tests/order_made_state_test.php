@@ -184,3 +184,61 @@ function test_order_made_state_lists_read_it()
 	pg_assert_true(substr_count((string) file_get_contents($dir . 'includes/fn/audiences.php'), ' . pg_audience_attendees_sql(') >= 2, 'both form rules');
 	pg_assert_true(strpos((string) file_get_contents($dir . 'assets/js/style_designer.src.js'), 'data-sw-cfg="cancelled_tickets"') !== false, 'the list has the switch');
 }
+
+// A record from before the link holds 0 in the column: the upgrade guesses no
+// line for it, so no list that is running loses a record it shows today, not
+// even one whose order is cancelled.
+function test_order_made_state_running_lists_keep_every_record_they_show()
+{
+	$migration = (string) file_get_contents(dirname(__DIR__) . '/pinegrap/includes/migrations/2026.11.0.php');
+
+	pg_assert_same(1, substr_count($migration, "install_add_column('forms', 'made_by_order_item_id', \"INT UNSIGNED NOT NULL DEFAULT 0\")"));
+	pg_assert_same(0, preg_match('/(UPDATE|SET)[^;]*made_by_order_item_id/', $migration), 'the upgrade links no record that is there');
+
+	if (!extension_loaded('pdo_sqlite')) {
+		return;
+	}
+
+	$run = _order_made_state_run(<<<'PHP'
+$GLOBALS['reads'] = array('SELECT 1 FROM forms' => array('1'));
+$out['with a cancelled order'] = pg_order_made_attendees_sql(array(5));
+$GLOBALS['has'] = false;
+$out['before the upgrade'] = pg_order_made_attendees_sql(array(5));
+PHP
+	);
+
+	if ($run === null) {
+		return;
+	}
+
+	pg_assert_same('', $run['before the upgrade']);
+
+	require_once(__DIR__ . '/helpers/sqlite.php');
+	$pdo = pg_test_sqlite();
+	$pdo->exec("CREATE TABLE orders (id INTEGER, status TEXT)");
+	$pdo->exec("CREATE TABLE order_items (id INTEGER, order_id INTEGER)");
+	$pdo->exec("CREATE TABLE forms (id INTEGER, page_id INTEGER, made_by_order_item_id INTEGER NOT NULL DEFAULT 0)");
+	$pdo->exec("INSERT INTO orders VALUES (1, 'cancelled'), (2, 'complete')");
+	$pdo->exec("INSERT INTO order_items VALUES (11, 1), (12, 2)");
+	$pdo->exec("INSERT INTO forms (id, page_id) VALUES (1, 5), (2, 5), (3, 5)");
+	$shown = function () use ($pdo, $run) {
+		return array_map('intval', $pdo->query("SELECT id FROM forms WHERE page_id = 5" . $run['with a cancelled order'] . " ORDER BY id")->fetchAll(PDO::FETCH_COLUMN));
+	};
+
+	pg_assert_same(array(1, 2, 3), $shown(), 'records without the link');
+
+	$pdo->exec("INSERT INTO forms VALUES (4, 5, 11), (5, 5, 12)");
+	pg_assert_same(array(1, 2, 3, 5), $shown(), 'only the linked record of the cancelled order goes');
+
+	$pdo->exec("UPDATE orders SET status = 'complete' WHERE id = 1");
+	pg_assert_same(array(1, 2, 3, 4, 5), $shown(), 'a restored order brings it back');
+}
+
+function test_order_made_state_classic_list_reads_it_everywhere()
+{
+	$dir = dirname(__DIR__) . '/pinegrap/';
+
+	foreach (array('get_form_list_view.php' => 1, 'get_form_view_directory_screen_content.php' => 1, 'get_page.php' => 2, 'get_sitemap_info.php' => 1) as $file => $uses) {
+		pg_assert_same($uses, substr_count((string) file_get_contents($dir . $file), 'pg_form_list_view_attendees_sql($custom_form_page_id)'), $file);
+	}
+}

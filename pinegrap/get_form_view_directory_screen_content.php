@@ -261,6 +261,8 @@ function get_form_view_directory_screen_content($properties) {
             }
         }
 
+        $sql_viewer_filter .= pg_form_list_view_attendees_sql($custom_form_page_id);
+
         // Assume that we don't need to join various tables until we find out otherwise.
         $submitter_join_required = FALSE;
         $last_modifier_join_required = FALSE;

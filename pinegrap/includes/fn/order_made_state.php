@@ -304,6 +304,20 @@ function pg_order_made_state_sql($state, array $page_ids = array())
 }
 
 /**
+ * The condition a list of attendees adds to its own: without the records of
+ * cancelled orders and of tickets given back whole.
+ *
+ * @param array $page_ids the forms' pages, empty for every form
+ * @return string starting with AND, or '' when it leaves nothing out
+ */
+function pg_order_made_attendees_sql(array $page_ids = array())
+{
+    $sql = pg_order_made_state_sql('standing', $page_ids);
+
+    return ($sql !== '') ? ' AND ' . $sql : '';
+}
+
+/**
  * The pill that says how a record's ticket stands: "Order cancelled",
  * "Ticket given back", or "Partly given back: 2 of 5".
  *

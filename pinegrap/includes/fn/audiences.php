@@ -911,9 +911,7 @@ function pg_audience_attendees_sql(array $page_ids = array())
 {
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_made_state.php');
 
-    $sql = pg_order_made_state_sql('standing', $page_ids);
-
-    return ($sql !== '') ? ' AND ' . $sql : '';
+    return pg_order_made_attendees_sql($page_ids);
 }
 
 /**
