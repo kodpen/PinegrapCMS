@@ -1764,6 +1764,20 @@ function submit_order($type) {
         } elseif ($offer_use == 'busy') {
             $liveform->add_notice(lang('Another order is using the same offer right now. Please submit the order again in a moment.'));
         }
+
+        // A product whose maximum counts the customer's earlier orders: the
+        // billing address is known here, so a guest's are counted too. An
+        // order of the same customer placed at this moment is waited for.
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/customer_quantity_limit.php');
+        $customer_quantity = pg_customer_quantity_check_order((int) ($_SESSION['ecommerce']['order_id'] ?? 0));
+
+        foreach ($customer_quantity['over'] as $index => $over) {
+            $liveform->mark_error('customer_quantity_' . $index, h($over['sentence'] . ' ' . lang('Please lower the quantity or take the product out of your order.')));
+        }
+
+        if ($customer_quantity['state'] == 'busy') {
+            $liveform->mark_error('customer_quantity', lang('Another order of the same customer is being completed right now. Please submit the order again in a moment.'));
+        }
     }
 
     // A cash-on-delivery order is placed only with the code texted to its

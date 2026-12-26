@@ -132,6 +132,16 @@ function test_product_copy_extra_sql_gives_tickets()
 	pg_assert_same("'0',", pg_product_copy_extra_sql(array('gives_tickets' => '0'), false)['values'], 'no mark stays none');
 }
 
+// What the maximum quantity counts goes with the copy, and only as 0 or 1.
+function test_product_copy_extra_sql_maximum_quantity_scope()
+{
+	$extra = pg_product_copy_extra_sql(array('maximum_quantity_scope' => '1', 'maximum_quantity_days' => '30'), false);
+	pg_assert_same('maximum_quantity_scope, maximum_quantity_days,', $extra['columns']);
+	pg_assert_same("'1', '30',", $extra['values']);
+
+	pg_assert_same("'0', '0',", pg_product_copy_extra_sql(array('maximum_quantity_scope' => "1' OR '1", 'maximum_quantity_days' => 'x'), false)['values']);
+}
+
 // A copy keeps the original's fixed prices in other markets; without them
 // it sold there at the base price converted, and a Duplicate Product Group
 // copy of a variant set lost every variant's market price.

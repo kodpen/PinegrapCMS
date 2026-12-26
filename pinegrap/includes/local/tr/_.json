@@ -1171,6 +1171,7 @@
     "{var:1} can see, add rows, update and delete every row.": "{var:1} görür, satır ekler, her satırı günceller ve siler.",
     "{var:1} can see, add rows, update and delete their own rows.": "{var:1} görür, satır ekler, kendi satırlarını günceller ve siler.",
     "{var:1} can see.": "{var:1} görür.",
+    "{var:1} can still be ordered.": "{var:1} adet daha sipariş edilebilir.",
     "{var:1} can update and delete every row.": "{var:1} her satırı günceller ve siler.",
     "{var:1} can update and delete their own rows.": "{var:1} kendi satırlarını günceller ve siler.",
     "{var:1} can update every row.": "{var:1} her satırı günceller.",
