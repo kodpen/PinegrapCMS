@@ -477,6 +477,7 @@ function ws_js_strings()
         'aq_waiting'             => lang('Not answered yet'),
         'poll_voters'            => ws_js_template('{var:1} people voted', 1),
         'poll_voters_one' => lang('1 person voted'),
+        'poll_voters_split'      => ws_js_template('People: {var:1} · Agents: {var:2}', 2),
         'poll_withdraw'          => lang('Take back my vote'),
         // The poll box's option parts, take back and ask again.
         'poll_again_help'        => lang('The new poll goes to the end of the channel. This one is taken back if it is still open.'),

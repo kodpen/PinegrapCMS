@@ -851,6 +851,9 @@ function ws_api_claude_request_present($viewer, $row, $place = null, $read = nul
         'design'           => ws_change_kind_read('page', $viewer['record_scopes'] ?? null) ? $design : array_merge($design, array('page_name' => '')),
         'task'             => $task,
         'summary'          => $summary,
+        // The open poll the message asks, where the agent may vote in it
+        // (poll_agent_votes.php); id 0 for none.
+        'poll'             => ws_api_claude_request_poll($read['polls'][(string) $row['agent']][(int) $row['message_id']] ?? null),
         // A flow job (assist_claude.php): its brief hands it over; 0 for none.
         'job_id'           => (int) ($row['assist_job_id'] ?? 0),
         // An agent's scheduled wake (agent_wake.php): no message asked.
@@ -875,6 +878,20 @@ function ws_api_claude_request_present($viewer, $row, $place = null, $read = nul
             'at'   => ($progress && ($progress['at'] > 0)) ? api_time($progress['at']) : null,
         ),
     );
+}
+
+/**
+ * The poll block of a request: empty where its message asks none the agent
+ * may vote in.
+ *
+ * @param array|null $poll ws_poll_agent_open()'s entry
+ * @return array
+ */
+function ws_api_claude_request_poll($poll)
+{
+    $poll = $poll ? $poll : array('id' => 0, 'question' => '', 'multiple' => false, 'anonymous' => false, 'closes_at' => 0, 'options' => array());
+
+    return array_diff_key(array('closes_at' => ($poll['closes_at'] > 0) ? api_time($poll['closes_at']) : null) + $poll, array('message_id' => true));
 }
 
 /**
@@ -914,6 +931,8 @@ function ws_api_claude_request_schema()
         'design'           => array('page_id' => 'integer', 'page_name' => 'string', 'node_id' => 'string', 'scope' => 'string', 'from_editor' => 'boolean'),
         'task'             => ws_api_claude_task_schema(),
         'summary'          => 'boolean',
+        'poll'             => array('id' => 'integer', 'question' => 'string', 'multiple' => 'boolean', 'anonymous' => 'boolean', 'closes_at' => 'datetime?',
+            'options' => array(array('id' => 'integer', 'label' => 'string', 'description' => 'string', 'other' => 'boolean'))),
         'job_id'           => 'integer',
         'wake'             => array('kind' => 'string', 'note' => 'string', 'due_at' => 'datetime?'),
         'requested_by'     => array('user_id' => 'integer', 'name' => 'string', 'app_id' => 'integer', 'app_handle' => 'string', 'app_name' => 'string'),

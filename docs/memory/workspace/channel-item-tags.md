@@ -17,6 +17,7 @@ description: A tag in a channel item asks the tagged assistant or wakes the tagg
 
 ## Which tags outside a message's body wake? (TW3 #9390)
 - Owner (2026-11-13, #9341): only in an agent channel, only when its owner or a manager wrote them, never in a canvas. The writer's check: `ws_message_item_tags_writer($viewer, $channel)` (a discussion follows its channel) over the pure `ws_message_item_tags_may()`.
+- A poll's question is a message's body: in an agent channel its tags ask for whoever wrote it, an option's for a manager alone (`ws_poll_ask_tags()`, `agent-poll-votes.md`).
 - `ws_message_ask_item()`: the check, then `ws_message_ask_added()` on the item's message: poll question and options (`ws_poll_tag_text()`), a check-in answer, a forward's copies, a task's title and description on its card (`ws_task_ask_tags()`), a task note (registry agents only; Pinegrap AI's own note wakes nobody).
 
 ## Where does a note's or a cell's tag hang? (TW4)

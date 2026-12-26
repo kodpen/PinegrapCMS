@@ -176,7 +176,7 @@ function workspace_request_place_run($scenario)
 		'assistant_talk_told.php' => array('ws_talk_asker_reads'),
 		'ai.php'             => array('ws_ai_finish_fail', 'ws_ai_type_scope'),
 		'delegation.php'     => array('ws_task_delegation_told', 'ws_task_run_given', 'ws_delegation_status_open'),
-		'api_claude.php'     => array('ws_api_claude_request_present', 'ws_api_claude_task_present'),
+		'api_claude.php'     => array('ws_api_claude_request_present', 'ws_api_claude_request_poll', 'ws_api_claude_task_present'),
 	) as $file => $names) {
 		$source = pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/workspace/' . $file);
 
