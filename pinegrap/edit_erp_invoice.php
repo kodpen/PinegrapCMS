@@ -666,7 +666,7 @@ if (function_exists('erp_stock_ready') && erp_stock_ready() && ((string) $invoic
                             <td class="align-middle text-break" style="min-width:10rem">' . h($product_name) . ((trim((string) $move['product_sku']) !== '') ? '<div class="small fg-secondary font-monospace">' . h($move['product_sku']) . '</div>' : '') . '</td>
                             <td class="align-middle">' . h($stock_kinds[(string) $move['kind']] ?? (string) $move['kind']) . '</td>
                             <td class="align-middle">' . h(erp_stock_effect_text($move)) . '</td>
-                            <td class="align-middle text-end text-nowrap" data-sort="' . (int) $move['unit_cost'] . '">' . h($cost_texts['unit']) . '</td>
+                            <td class="align-middle text-end text-nowrap" data-sort="' . erp_stock_cost_millionths($move, 'unit_cost') . '">' . h($cost_texts['unit']) . '</td>
                             <td class="align-middle text-end text-nowrap" data-sort="' . (int) $move['cost_total'] . '">' . h($cost_texts['total']) . '</td>
                         </tr>';
     }

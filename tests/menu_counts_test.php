@@ -325,6 +325,24 @@ JS
 	pg_assert_same(array('', '', $asked, $asked, $asked, $asked . ', badge removed, badge <b>7</b>, line removed'), json_decode(implode("\n", $out), true), implode("\n", $out));
 }
 
+// The request that is given the number another one kept a moment ago: nothing
+// is counted, so nothing the count loads is there.
+function test_menu_counts_to_ship_request_with_a_kept_number()
+{
+	foreach (array('1' => 3, '0' => null) as $shipping => $older) {
+		$lines = array();
+		exec(escapeshellarg(PHP_BINARY) . ' -d display_errors=1 -d error_reporting=-1 ' . escapeshellarg(__DIR__ . '/helpers/menu_to_ship_kept_run.php') . ' ' . $shipping . ' 2>&1', $lines);
+		$said = explode('@@RESULT@@', implode("\n", $lines));
+		pg_assert_same('', trim($said[0]), 'no error and no notice, shipping ' . $shipping);
+		$run = json_decode($said[1] ?? '', true);
+
+		pg_assert_same(false, $run['loaded_before'] ?? null, 'the window\'s file is not loaded by itself');
+		pg_assert_same('success', $run['answer']['status'] ?? null, 'answered');
+		pg_assert_contains('7', $run['answer']['badge'] ?? '', 'the kept number');
+		pg_assert_same($older, $run['answer']['older']['count'] ?? null, 'the older line');
+	}
+}
+
 // What the page draws and what the request answers are the same markup.
 function test_menu_counts_to_ship_markup()
 {
