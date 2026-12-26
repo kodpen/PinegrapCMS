@@ -34,9 +34,14 @@ function pg_exact_columns()
 {
     return array(
         'ai_fetch_daily' => array('id' => 'ascii_bin'),
+        'ap_blocks' => array('value' => 'utf8mb4_bin'),
+        'ap_followers' => array('actor_id' => 'utf8mb4_bin'),
+        'ap_outbox' => array('inbox' => 'utf8mb4_bin'),
+        'ap_reactions' => array('actor_id' => 'utf8mb4_bin'),
         'application_entries' => array('fix_token_hash' => 'ascii_bin'),
         'application_reviewers' => array('email' => 'utf8mb4_bin', 'token_hash' => 'ascii_bin'),
         'auth_tokens' => array('kind' => 'ascii_general_ci'),
+        'comments' => array('remote_actor' => 'utf8mb4_bin', 'remote_id' => 'utf8mb4_bin'),
         'connect_accounts' => array('provider' => 'ascii_bin', 'external_id' => 'ascii_bin'),
         'connect_apps' => array('provider' => 'ascii_bin'),
         'content_review' => array('item_kind' => 'ascii_bin'),

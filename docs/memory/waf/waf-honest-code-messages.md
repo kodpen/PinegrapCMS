@@ -16,6 +16,7 @@ description: waf_honest_mentions(): which messages about code, a path, a map or 
 - Only a form field's value (`BODY`), never its name, the address, a cookie or a header: there the same text is still refused.
 - Most need a sentence around them (`waf_line_is_sentence()`): enough words, no `;|&<>=` or other sign SQL, a shell or markup needs, no command as the line's first word.
 - A path straight after a command's name is no mention, also inside a sentence (`waf_command_before_mention()`).
+- Between backticks one bare name from a fixed list, with digits after it: no slash, dot, dash, dollar sign, space or argument, nothing glued outside; `whoami`, `uname` and `nc` are not on the list.
 - One request has 30 mentions over all its fields (`WAF_MAX_MENTIONS`); past that the rules read the text as it stands, so a body full of them neither slows the scan nor hides a hit.
 - Beside any other hit in the same value every mention counts in full, so Low sensitivity loses no pair it refused.
 - A percent-encoded value has no honest mention, except the map and video embeds. A pattern that fails keeps the refusal.

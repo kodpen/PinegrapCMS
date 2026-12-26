@@ -33,6 +33,8 @@ foreach (array('pg_basename', 'pg_csv_separator', 'pg_csv_read_separator', 'pg_c
 
 function pg_contact_import_announce_joins($joins) { }
 
+eval('?>' . preg_replace('/^\s*require_once\(PG_FUNCTIONS_DIR \. \'\/includes\/fn\/(?:importers|privacy_imports)\.php\'\);$/m', '', str_replace("\r", '', (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/privacy_waiting_imports.php'))));
+
 $pdo->$add_function('GET_LOCK', function () { return 1; }, 2);
 $pdo->$add_function('RELEASE_LOCK', function () { return 1; }, 1);
 $pdo->exec('DROP TABLE imports');
@@ -52,6 +54,7 @@ $upload = function ($shop, $status, $text) use ($first, &$number) {
 	register_shutdown_function(function () use ($id) {
 		@unlink(pg_import_source_path($id, 'customers.csv'));
 		@unlink(pg_import_cursor_path($id));
+		@unlink(pg_import_mark_path($id));
 	});
 
 	return $id;
@@ -148,6 +151,63 @@ foreach ($files as $shop => $text) {
 	$seen['swept'] = (int) db_value('SELECT COUNT(*) FROM import_items');
 	$run($upload($shop, 'dry_run', $text), $shop, $text);
 	$seen['third'] = $people();
+
+	// An erasure while one import waits to be started, one was stopped after
+	// its first lines and one has read the whole file but not ended.
+	$pdo->exec('DELETE FROM import_items');
+	$pdo->exec('DELETE FROM imports');
+	$pdo->exec('DELETE FROM contacts');
+	$pdo->exec('DELETE FROM consent_log');
+	db("INSERT INTO contacts (email_address) VALUES ('ayse@example.com')");
+	$paused = $upload($shop, 'running', $text);
+	pg_import_dry_run($paused, 30);
+	$mapping = array();
+
+	foreach (($shop === 'wix') ? array_filter(pg_import_wix_contact_guess(str_getcsv(strtok($text, "\n"), ',', '"', '\\')), 'strlen') : array() as $part => $column) {
+		$mapping['contact_' . $part] = $column;
+	}
+
+	pg_import_start($paused, $mapping);
+	$cursor = (array) call_user_func('pg_import_' . $shop . '_open', pg_import_source_path($paused, 'customers.csv'));
+	$item = call_user_func_array('pg_import_' . $shop . '_next', array(&$cursor));
+	$answer = pg_import_write(pg_import_get($paused), array($paused), $item);
+	$report = pg_import_report_add(array('lines' => array(), 'more' => 0), $answer['result'], $item, $answer['reason']);
+	pg_import_cursor_write($paused, array('cursor' => $cursor, 'position' => 1, 'counts' => pg_import_counts_empty(), 'report' => $report, 'of' => array(0 => pg_import_item_digests($item))));
+	$seen['named'] = $report['lines'][0]['title'];
+	$waiting = $upload($shop, 'dry_run', $text);
+	$ended = $upload($shop, 'done', $text);
+	$marked = pg_privacy_imports_mark(array('AYSE@example.com'));
+	$seen['marked'] = array();
+
+	foreach ($marked as $path => $digests) {
+		if (strncmp(basename($path), 'import_', 7) === 0) {
+			$seen['marked'][] = basename($path);
+		} else {
+			// A file that waits on the machine the tests run on.
+			pg_import_marks_take($path, $digests);
+		}
+	}
+
+	$seen['names'] = array(basename(pg_import_mark_path($paused)), basename(pg_import_mark_path($waiting)));
+	$pdo->exec('DELETE FROM contacts');
+
+	while (pg_import_run($paused, 30)['status'] === 'running');
+
+	$seen['paused'] = array('people' => $people(), 'report' => pg_import_get($paused)['report']);
+	$pdo->exec('DELETE FROM contacts');
+	$pdo->exec('DELETE FROM consent_log');
+	$pdo->exec('DELETE FROM import_items');
+	pg_import_dry_run($waiting, 30);
+	$seen['waiting_check'] = pg_import_get($waiting)['report'];
+	pg_import_start($waiting, $mapping);
+	pg_import_run($waiting, 30);
+	$seen['waiting'] = array('people' => $people(), 'report' => pg_import_get($waiting)['report'], 'consents' => db_value("SELECT COUNT(*) FROM consent_log WHERE status = 'refused'"), 'mark' => (string) file_get_contents(pg_import_mark_path($waiting)));
+	$pdo->exec('DELETE FROM imports WHERE id = ' . $waiting);
+	db("INSERT INTO imports VALUES (" . $waiting . ", '" . $shop . "', 'customers.csv', 'dry_run', '', '', '', '', 1, 1000, 1000, 0)");
+	pg_import_discard($waiting);
+	clearstatcache();
+	$seen['mark_after_discard'] = is_file(pg_import_mark_path($waiting));
+	db("INSERT INTO imports VALUES (" . $one . ", '" . $shop . "', 'customers.csv', 'done', '', '', '', '', 1, 1000, 1000, 1000)");
 	$out[$shop] = $seen;
 }
 

@@ -144,9 +144,9 @@ function db_item($sql) { $row = db_items($sql); return $row ? $row[0] : null; }
 function db_value($sql) { $value = $GLOBALS['pdo']->query(sql($sql))->fetchColumn(); return ($value === false) ? '' : $value; }
 function erp_query($sql)
 {
-	if (preg_match('/^INSERT INTO (\w+) SET(.*?)(ON DUPLICATE KEY UPDATE(.*))?$/s', $sql, $m)) {
+	if (preg_match('/^INSERT INTO (\w+) SET(.*?)$/s', $sql, $m)) {
 		preg_match_all("/(\w+) = '((?:[^']|'')*)'/", $m[2], $set);
-		$sql = 'INSERT INTO ' . $m[1] . ' (' . implode(',', $set[1]) . ") VALUES ('" . implode("','", $set[2]) . "') ON CONFLICT (invoice_id, account_txn_id) DO UPDATE SET " . $m[4];
+		$sql = 'INSERT INTO ' . $m[1] . ' (' . implode(',', $set[1]) . ") VALUES ('" . implode("','", $set[2]) . "')";
 	}
 	return $GLOBALS['pdo']->exec(sql($sql));
 }
@@ -161,6 +161,7 @@ function pg_config_text($name) { return ($name === 'cash_rounding') ? $GLOBALS['
 function pg_erp_store_country() { return $GLOBALS['country']; }
 function pg_base_move_erp_carried($code) { return false; }
 function erp_lock_refusal($date) { return ''; }
+function erp_locked($date) { return false; }
 function erp_db_error() { return ''; }
 function erp_tx_begin() { return $GLOBALS['pdo']->beginTransaction(); }
 function erp_tx_commit() { return $GLOBALS['pdo']->commit(); }

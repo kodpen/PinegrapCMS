@@ -661,7 +661,8 @@ function pg_logo_markup($id_suffix = '')
  * navigation that never happens shows nothing: a cancelled confirm() never
  * navigates, a cancelled "unsaved changes" prompt is read back from the
  * beforeunload event, and an answer that turns out to be a download (it
- * carries the pg_download cookie, pg_download_marker_hook()) clears the bar.
+ * carries the pg_download cookie, pg_download_marker_hook()) clears the bar
+ * and tells the page (the event pg:file-came).
  *
  * Deliberately self-contained — markup, style hook and script arrive
  * together, right after <body>, so the curtain is up before any stylesheet or
@@ -766,7 +767,12 @@ function pg_preloader_markup()
                 wait = 0;
                 if ((e && e.defaultPrevented) || prompted()) return;
                 root.classList.add('pg-is-leaving');
-                poll = setInterval(function () { if (dropMarker()) settle(); }, 400);
+                poll = setInterval(function () {
+                    if (!dropMarker()) return;
+                    settle();
+                    // The page stays; the form keeper frees the button.
+                    window.dispatchEvent(new Event('pg:file-came'));
+                }, 400);
             }, 150);
         }
 
@@ -5830,6 +5836,7 @@ function output_menu($properties = false)
         case 'view_orders.php':
         case 'view_order.php':
         case 'edit_order_answers.php':
+        case 'edit_order_tax_number.php':
         case 'order_proof.php':
         case 'view_orders_for_contact.php':
         case 'add_order.php':

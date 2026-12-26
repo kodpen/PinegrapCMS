@@ -8,7 +8,8 @@ description: What functions.php must load and what a caller loads itself: the te
 - Run `php tools/test.php functions_manifest_load`: it lists every function that names the module without having it. Each gets `require_once(PG_FUNCTIONS_DIR . '/includes/fn/<module>.php');` before that line, outside a branch the line does not stand in; a screen loads it once at its top.
 - In a function many requests run, load it only where it is needed: `pg_order_list_status_html()` loads `parasut.php` only for an order that has a Paraşüt invoice.
 - Then measure (`platform/request-memory-limit.md`) and set a ceiling in `tools/load_peaks.php` lower where its rule gives less; none goes up.
-- Taken out so far: `parasut.php` (0.7 MB in every load).
+- Taken out so far: `parasut.php` (0.7 MB in every load), the 15 office files (2.7 to 3 MB, `office-files-load.md`).
+- A family that calls itself gets one loader function in a small module that stays in the list (`pg_office_load()`); the test follows it.
 
 ## What does the test say?
 - A module never in the list or taken out: a call, constant, class, a callback's name in a string or a `function_exists()` that has no load before it. A guard that finds nothing leaves its check out without an error, so it counts as a use. A guard over a rule of access, consent or money is taken out and the file loaded; one that only spares an optional part may stay.
@@ -26,8 +27,7 @@ Measured 2026-12-26 on PHP 8.6 at CI's path: the lines of a row removed from `fu
 
 | Module | MB on a visitor's page | Places | Files |
 |---|---|---|---|
-| 1. office family (15 files) | 2.8 | 63 | 24 |
-| 2. image editor and pictures (14) | 2.9 | 160 | 87 |
+| image editor and pictures (14) | 2.9 | 160 | 87 |
 | `update.php` | 0.8 | 97 | 77 |
 | `file_picker_search.php` and what it loads (10) | 0.7 | 61 | 49 |
 | `system_status.php` | 0.6 | 55 | 41 |

@@ -380,7 +380,7 @@ if (pg_shipment_labels_ready() && (pg_shipment_label_drivers() || pg_shipment_la
     $output_shipment_label_buttons =
         '<button type="submit" formaction="view_orders.php" name="label_request" value="bulk_create" title="' . h(lang('Create Labels')) . '" class="btn btn-sm btn-solid theme-secondary" data-confirm-content="' . h($shipment_label_confirm) . '"><i class="bi bi-upc-scan me-1" aria-hidden="true"></i><span class="pg-btn-label">' . lang('Create Labels') . '</span></button>
         <button type="submit" formaction="view_orders.php" formtarget="_blank" name="label_request" value="bulk_print" title="' . h(lang('Print Labels')) . '" class="btn btn-sm btn-solid theme-secondary"><i class="bi bi-printer me-1" aria-hidden="true"></i><span class="pg-btn-label">' . lang('Print Labels') . '</span></button>
-        <button type="submit" formaction="view_orders.php" name="label_request" value="bulk_zpl" title="' . h(lang('Download ZPL Labels')) . '" class="btn btn-sm btn-solid theme-secondary"><i class="bi bi-download me-1" aria-hidden="true"></i><span class="pg-btn-label">' . lang('Download ZPL Labels') . '</span></button>';
+        <button type="submit" formaction="view_orders.php" name="label_request" value="bulk_zpl" data-pg-file title="' . h(lang('Download ZPL Labels')) . '" class="btn btn-sm btn-solid theme-secondary"><i class="bi bi-download me-1" aria-hidden="true"></i><span class="pg-btn-label">' . lang('Download ZPL Labels') . '</span></button>';
 }
 
 // A carrier pickup for the active labels of the selected orders: a dialog

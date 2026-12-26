@@ -8,8 +8,10 @@
  * apart from the money given back. For the Returns screen, the Performance
  * card of a product and the goods lost in Profit and loss.
  *
- * Units are pieces: a set counts by its parts, as only the stock moves of a
- * set (pg_return_stock_ref()) say which of them were fit. Read are the
+ * Units are pieces: a set counts by its parts, which their own rows
+ * (order_return_item_parts) say were fit, kept by the buyer or neither; of a
+ * set received before the rows the stock moves (pg_return_stock_ref()) do. A
+ * kept part did not come back: it counts nowhere. Read are the
  * returns whose goods are here (pg_return_stock_open()) and the products the
  * return's own screen asks about. Goods refunded without coming back
  * (pg_return_without_goods()) are counted apart, all of them as lost.
@@ -46,6 +48,7 @@ function pg_return_goods_figures($from, $costs, $where = '', $to = 0)
     }
 
     $sets = pg_bundles_ready();
+    $rows = pg_return_stock_parts_ready();
     $came = "FROM order_returns
         INNER JOIN orders ON orders.id = order_returns.order_id
         INNER JOIN order_return_items ON order_return_items.return_id = order_returns.id
@@ -62,10 +65,11 @@ function pg_return_goods_figures($from, $costs, $where = '', $to = 0)
     // gone, or a line whose cancel put its goods back.
     $asked = "(" . $live . (pg_stock_returned_ready('order_items') ? " AND NOT " . pg_return_stock_cancelled_sql('order_items', 'order_return_items.quantity') : '') . ")";
     $unfit = "(order_return_items.quantity - LEAST(order_return_items.quantity, order_return_items.fit_quantity))";
+    $no_rows = "NOT EXISTS (SELECT 1 FROM order_return_item_parts WHERE order_return_item_parts.return_item_id = order_return_items.id)";
     $plain = $came . "
         LEFT JOIN products ON products.id = order_items.product_id" . $cost_join . ($sets ? "
         LEFT JOIN order_item_components ON order_item_components.order_item_id = order_items.id" : '') . "
-        " . $open . ($sets ? " AND (order_item_components.id IS NULL)" : '');
+        " . $open . ($sets ? " AND (order_item_components.id IS NULL)" : '') . ($rows ? " AND " . $no_rows : '');
 
     $sums = db_item("SELECT SUM(order_return_items.quantity) AS came,
             SUM(IF(order_return_items.fit_quantity IS NULL, order_return_items.quantity, 0)) AS unsaid
@@ -75,14 +79,25 @@ function pg_return_goods_figures($from, $costs, $where = '', $to = 0)
         " . $plain . " AND (order_return_items.fit_quantity < order_return_items.quantity)
         ORDER BY order_returns.received_at, order_return_items.id");
 
-    $parts = !$sets ? array() : (array) db_items("SELECT order_returns.id AS return_id, order_returns.order_id, order_returns.received_at, order_items.id AS item_id, order_item_components.product_id,
+    $head = "SELECT order_returns.id AS return_id, order_returns.order_id, order_returns.received_at, order_items.id AS item_id, ";
+    $parts = !$sets ? array() : (array) db_items($head . "order_item_components.product_id,
             order_return_items.quantity, order_return_items.fit_quantity, SUM(GREATEST(1, order_item_components.quantity)) AS each_set, MAX(" . $cost . ") AS cost
         " . $came . "
         INNER JOIN order_item_components ON order_item_components.order_item_id = order_items.id
         INNER JOIN products ON products.id = order_item_components.product_id" . $cost_join . "
-        " . $open . " AND " . $live . (pg_stock_returned_ready('order_item_components')
+        " . $open . " AND " . $live . ($rows ? " AND " . $no_rows : '') . (pg_stock_returned_ready('order_item_components')
             ? " AND ((order_return_items.fit_quantity IS NOT NULL) OR NOT " . pg_return_stock_cancelled_sql('order_item_components', 'order_return_items.quantity * GREATEST(1, order_item_components.quantity)') . ")" : '') . "
         GROUP BY order_returns.id, order_returns.order_id, order_returns.received_at, order_items.id, order_item_components.product_id, order_return_items.quantity, order_return_items.fit_quantity");
+
+    // A set with rows says it itself, also once its line lost its contents.
+    if ($rows) {
+        $parts = array_merge($parts, (array) db_items($head . "order_return_item_parts.product_id,
+                order_return_item_parts.quantity, order_return_item_parts.kept_quantity, order_return_item_parts.fit_quantity AS row_fit, " . $cost . " AS cost
+            " . $came . "
+            INNER JOIN order_return_item_parts ON order_return_item_parts.return_item_id = order_return_items.id
+            INNER JOIN products ON products.id = order_return_item_parts.product_id" . $cost_join . "
+            " . $open . " AND (order_return_item_parts.fit_quantity IS NOT NULL) AND " . $live));
+    }
 
     // Where the unfit ones are, and which parts of a set were fit, stands in
     // the stock moves alone. Their reference has no index, so the products
@@ -176,7 +191,9 @@ function pg_return_goods_not_back($from, $costs, $where = '', $to = 0)
  * @param array $sums  the lines that are no set, summed: came, unsaid
  * @param array $parts the parts of the sets: return_id, order_id,
  *                     received_at, item_id, product_id, quantity and
- *                     fit_quantity (sets), each_set, cost
+ *                     fit_quantity (sets), each_set, cost; one with a row
+ *                     of its own: quantity, kept_quantity and row_fit
+ *                     (units) in place of the sets
  * @param array $moves return_id, item_id, fit, product_id, units
  * @param array $plain the lines that are no set and have unfit units:
  *                     return_id, order_id, received_at, product_id, units, cost
@@ -234,17 +251,18 @@ function pg_return_goods_fold(array $sums, array $parts, array $moves, array $pl
 
     foreach ($parts as $part) {
         $line = (int) $part['return_id'] . ':' . (int) $part['item_id'];
-        $units = (int) $part['quantity'] * (int) $part['each_set'];
+        $row = isset($part['row_fit']);
+        $units = $row ? max(0, (int) $part['quantity'] - (int) $part['kept_quantity']) : (int) $part['quantity'] * (int) $part['each_set'];
         $figures['came'] += $units;
 
-        if ($part['fit_quantity'] === null) {
+        if (!$row && ($part['fit_quantity'] === null)) {
             $figures['unsaid'] += $units;
             continue;
         }
 
         // A set that went into a stock without locations left no moves: its
         // complete sets are all that is known.
-        $good = isset($moved[$line]) ? ($fit[$line][(int) $part['product_id']] ?? 0) : (int) $part['fit_quantity'] * (int) $part['each_set'];
+        $good = $row ? (int) $part['row_fit'] : (isset($moved[$line]) ? ($fit[$line][(int) $part['product_id']] ?? 0) : (int) $part['fit_quantity'] * (int) $part['each_set']);
         $bad = $units - max(0, min($units, $good));
 
         if ($bad > 0) {

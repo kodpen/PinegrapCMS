@@ -36,7 +36,7 @@ module: memory_limit, lang_files
 - Staff whose request runs out read one sentence (`pg_memory_limit_answer()`, JSON from `api.php`), called by `pg_error_shutdown()`, which first frees 512 KB kept for it. A PHP 7.1 build ran no shutdown function after a memory error: there the page stays blank.
 
 ## Which test warns early?
-- `tests/request_memory_limit_test.php`: the bare load of a visitor's page (87 MB) and a panel screen (92), under 128M, the general job with nothing due (93, `workspace/workspace-part-job.md`; a tick with work loads the Workspace, under the raise) and a Site API call (149; `api/api-route-files-load.md`).
+- `tests/request_memory_limit_test.php`: the bare load of a visitor's page (85 MB) and a panel screen (90), under 128M, the general job with nothing due (91, `workspace/workspace-part-job.md`; a tick with work loads the Workspace, under the raise) and a Site API call (147; `api/api-route-files-load.md`).
 - It judges by `memory_get_peak_usage(false)`, the same in every run; `(true)`, printed beside it, moves by 2 MB for a few lines. A ceiling is the higher of PHP 7.1's and the newest PHP's figure plus 2 (`tools/load_peaks.php`; `measure_load.php` ends with the same figures).
 - Measure under `/home/runner/work/PinegrapCMS/PinegrapCMS`, CI's path (a shorter one reads 1 to 2 less), with a writable `data/temp` (no word index: 20 more).
 - A file one screen, driver or job needs is loaded there, never by `functions.php` or `bootstrap.php`; `test_request_memory_limit_files_loaded_where_used` lists such files (`form_account_mails.php`, #20628).

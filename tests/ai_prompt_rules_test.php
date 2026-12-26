@@ -29,6 +29,7 @@ if (!defined('PG_INIT_LOADED')) {
 }
 
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/api.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/model_test_jobs.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_tool_files.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/designer_ai.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/document_sort.php');
@@ -61,6 +62,7 @@ function ai_prompt_rules_test_builders()
 		'includes/workspace/assist_second.php'   => array('ws_assist_second_system_prompt', 'assistant'),
 		'includes/workspace/mcp_ask.php'         => array('ws_mcp_ask_system_prompt', 'assistant'),
 		'includes/designer_ai.php'               => array('pg_design_ai_system_prompt', 'assistant'),
+		'includes/workspace/model_test_jobs.php' => array('ws_model_test_state', 'assistant'),
 		'includes/workspace/briefing.php'        => array('ws_recap_ask', 'writer'),
 		'includes/workspace/status.php'          => array('ws_status_ai_messages', 'writer'),
 		'includes/workspace/bulk.php'            => array('ws_bulk_generate', 'writer'),

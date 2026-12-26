@@ -2786,10 +2786,10 @@ function waf_honest_mentions()
             array('sign' => '/' . $before . '(?:\.\.\/){2,5}[\w\-]+(?:[\/.][\w\-]+)*\.(?:png|jpe?g|gif|webp|svg|ico|css|js|woff2?|ttf)' . $after . '/i',
                   'words' => 3, 'path' => true),
         ),
-        // `id` or `python` as a name: no argument, in a sentence that names
-        // no address and no other command.
+        // `id` or `python3` as a name: letters and digits alone between the
+        // backticks, in a sentence that names no address and no other command.
         'rce-shell' => array(
-            array('sign' => '/' . $before . '`(?:ls|id|pwd|wget|curl|bash|sh|python|perl|ruby|chmod|chown|rm|mv|cp|nslookup|dig)[\d.]*`' . $after . '/',
+            array('sign' => '/' . $before . '`(?:ls|id|pwd|wget|curl|bash|sh|python|perl|ruby|chmod|chown|rm|mv|cp|nslookup|dig)\d*`' . $after . '/',
                   'words' => 3, 'check_line' => 'waf_line_names_no_target'),
         ),
         // A JavaScript function whose body is empty or begins with a call:

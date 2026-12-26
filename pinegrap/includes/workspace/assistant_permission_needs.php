@@ -291,6 +291,10 @@ function ws_ai_permission_tools_with($tools, $reach, $app)
  */
 function ws_ai_request_tools($row)
 {
+    if (ws_ai_test_site($row)) {
+        return ws_model_test_tools();
+    }
+
     $tools = ws_ai_tools($row);
     $asker = (ws_ai_permission_origin($row) !== '') ? ws_ai_viewer((int) $row['requested_by']) : null;
     $app = $asker ? ws_ai_app() : null;

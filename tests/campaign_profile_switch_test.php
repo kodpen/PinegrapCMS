@@ -34,6 +34,7 @@ require_once(PG_FUNCTIONS_DIR . '/includes/workspace/flow_mail_campaign.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/task_events.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/campaign_profile_flow.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/campaign_profile_switch.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/install_first_day.php');
 
 // A profile row with what the test changes.
 function campaign_profile_switch_test_row($id, $values = array())
@@ -620,18 +621,68 @@ function test_campaign_profile_switch_installed_file()
 	unlink($own);
 }
 
-// A site installed from a beta: its profiles are all the installer's (made
-// by the end of the installation) and one stands above the old mark.
+// A profile as the installer of a beta wrote it, at $at.
+function campaign_profile_switch_test_installer_row($id, $at, $language = 'en', $values = array())
+{
+	return $values + array('id' => (string) $id, 'created_timestamp' => (string) $at, 'last_modified_timestamp' => (string) $at)
+		+ array('body' => 'Hello, an older wording') + pg_install_order_shipped_profile($language, 'Shop', 'shop@example.test');
+}
+
+// Which profile is the installer's: its name, subject and settings in an
+// offered language, whatever the body says.
+function test_campaign_profile_switch_installer_made()
+{
+	pg_assert_true(pg_profile_flow_installer_made(campaign_profile_switch_test_installer_row(9, 1000)));
+	pg_assert_true(pg_profile_flow_installer_made(campaign_profile_switch_test_installer_row(9, 1000, 'tr')), 'in Turkish');
+	pg_assert_true(pg_profile_flow_installer_made(campaign_profile_switch_test_installer_row(9, 1000, 'de')), 'in German');
+
+	foreach (array('subject' => 'On its way', 'name' => 'Shipping', 'enabled' => '0', 'action_item_id' => '4', 'format' => 'html', 'schedule_length' => '2', 'action' => 'order_delivered') as $column => $value) {
+		pg_assert_false(pg_profile_flow_installer_made(campaign_profile_switch_test_installer_row(9, 1000, 'en', array($column => $value))), $column);
+	}
+
+	pg_assert_false(pg_profile_flow_installer_made(array()));
+}
+
+// A site installed from a beta: its profiles are as the installation left
+// them and the last one, the installer's, stands above the old mark.
 function test_campaign_profile_switch_beta_site()
 {
 	$t = 1798158994;
-	$rows = array(array('id' => 8, 'created_timestamp' => $t - 8), array('id' => 9, 'created_timestamp' => $t + 120));
+	$starter = array('id' => 8, 'action' => 'order_abandoned', 'created_timestamp' => $t - 8, 'last_modified_timestamp' => $t - 7);
+	$rows = array($starter, campaign_profile_switch_test_installer_row(9, $t + 120));
 
 	pg_assert_true(pg_profile_flow_switch_beta_site($t, $rows, 8, array()));
+	pg_assert_true(pg_profile_flow_switch_beta_site($t, array_reverse($rows), 8, array()), 'whatever the order of the rows');
 	pg_assert_true(pg_profile_flow_switch_beta_site($t, $rows, 0, array()), 'no mark was ever written');
+	pg_assert_true(pg_profile_flow_switch_beta_site($t, array(array('id' => 9, 'action' => 'booking_confirmed') + $starter, campaign_profile_switch_test_installer_row(10, $t + 120)), 8, array()), 'a design template made its booking e-mail first');
 	pg_assert_false(pg_profile_flow_switch_beta_site(0, $rows, 8, array()), 'not a new installation');
 	pg_assert_false(pg_profile_flow_switch_beta_site($t, $rows, 9, array()), 'marked already');
 	pg_assert_false(pg_profile_flow_switch_beta_site($t, $rows, 8, array(9 => 41)), 'turned already');
 	pg_assert_false(pg_profile_flow_switch_beta_site($t, array(), 0, array()));
-	pg_assert_false(pg_profile_flow_switch_beta_site($t, array_merge($rows, array(array('id' => 10, 'created_timestamp' => $t + 86400))), 8, array()), 'a person made one since');
+	pg_assert_false(pg_profile_flow_switch_beta_site($t, array($starter), 0, array()), 'the installer\'s was deleted');
+}
+
+// One profile a person made or changed since leaves the site as it is.
+function test_campaign_profile_switch_beta_site_touched()
+{
+	$t = 1798158994;
+	$starter = array('id' => 8, 'action' => 'order_abandoned', 'created_timestamp' => $t - 8, 'last_modified_timestamp' => $t - 8);
+	$rows = array($starter, campaign_profile_switch_test_installer_row(9, $t + 120));
+
+	pg_assert_false(pg_profile_flow_switch_beta_site($t, array_merge($rows, array(array('id' => 10, 'action' => 'order_completed', 'created_timestamp' => $t + 86400, 'last_modified_timestamp' => $t + 86400))), 8, array()), 'one made later');
+	pg_assert_false(pg_profile_flow_switch_beta_site($t, array_merge($rows, array(array('id' => 10, 'action' => 'order_completed', 'created_timestamp' => $t + 600, 'last_modified_timestamp' => $t + 600))), 8, array()), 'one made within the first hour');
+	pg_assert_false(pg_profile_flow_switch_beta_site($t, array($starter, array('last_modified_timestamp' => $t + 86400) + $rows[1]), 8, array()), 'the installer\'s changed later');
+	pg_assert_false(pg_profile_flow_switch_beta_site($t, array($starter, array('last_modified_timestamp' => $t + 300) + $rows[1]), 8, array()), 'the installer\'s changed within the first hour');
+	pg_assert_false(pg_profile_flow_switch_beta_site($t, array(array('last_modified_timestamp' => $t + 86400) + $starter, $rows[1]), 8, array()), 'the starter\'s own changed');
+}
+
+// The step calls the shared mark behind its table checks and is in the
+// open version's call list after the step for upgraded sites.
+function test_campaign_profile_switch_beta_step_wired()
+{
+	$source = pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/migrations/2026.11.0.php');
+
+	pg_assert_same(1, substr_count($source, 'pg_profile_flow_switch_mark_beta_site(time())'));
+	pg_assert_same(1, substr_count($source, "\tupgrade_2026_11_0_beta_shipping_mail_flow();"));
+	pg_assert_true(strpos($source, "\tupgrade_2026_11_0_beta_shipping_mail_flow();") > strpos($source, "\tupgrade_2026_11_0_campaign_profile_flows();"));
 }
