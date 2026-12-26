@@ -160,7 +160,7 @@ function db_values($sql) { return array_map('current', db_items($sql)); }
 
 $stand_ins = 'return_shop_country|return_reminder_job_switch_on|return_announce|return_send_decision_mail|return_send_address|return_undelivered_waiting|return_tickets_lines|return_pieces_lines|return_delivery_state';
 
-foreach (array('order_line_title', 'return_period', 'return_pieces', 'return_sent', 'return_exchange', 'units_to_send', 'store_credit_points', 'returns', 'return_tickets', 'withdrawals', 'withdrawal_online', 'withdrawal_receipt', 'withdrawal_staff') as $module) {
+foreach (array('order_line_title', 'return_period', 'return_pieces', 'return_sent', 'return_exchange', 'units_to_send', 'order_follow_counts', 'store_credit_points', 'returns', 'return_tickets', 'withdrawals', 'withdrawal_online', 'withdrawal_receipt', 'withdrawal_staff') as $module) {
 	$source = str_replace("\r\n", "\n", (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/' . $module . '.php'));
 	$source = preg_replace('/^function pg_(' . $stand_ins . ')\(/m', 'function real_$1(', $source);
 	$source = preg_replace('/^(define\(|\s*require_once\().*$/m', '', $source);
@@ -193,7 +193,7 @@ function shop(array $told = array(), array $left = array())
 		"CREATE TABLE shipping_tracking_numbers (id INTEGER PRIMARY KEY, order_id INT, ship_to_id INT, number TEXT, source TEXT, status TEXT, created_at INT DEFAULT 0, shipped_at INT DEFAULT 0, delivered_at INT DEFAULT 0)",
 		"CREATE TABLE order_refunds (id INTEGER PRIMARY KEY, order_id INT, refund_type TEXT, notes TEXT, created_at INT)",
 		"CREATE TABLE order_return_items (id INTEGER PRIMARY KEY, return_id INT, order_item_id INT, quantity INT, pieces TEXT, exchange_product_id INT DEFAULT 0)",
-		"CREATE TABLE order_returns (id INTEGER PRIMARY KEY, order_id INT, ship_to_id INT, status TEXT, reason TEXT, customer_note TEXT, decision_note TEXT, source TEXT, carrier TEXT DEFAULT '', carrier_code TEXT DEFAULT '', tracking_number TEXT DEFAULT '', requested_by INT, requested_at INT, decided_by INT DEFAULT 0, decided_at INT DEFAULT 0, updated_at INT, shipped_at INT DEFAULT 0, received_at INT DEFAULT 0, refunded_at INT DEFAULT 0, closed_at INT DEFAULT 0, refund_amount INT DEFAULT 0, withdrawal_id INT DEFAULT 0)",
+		"CREATE TABLE order_returns (id INTEGER PRIMARY KEY, order_id INT, exchange_order_id INT DEFAULT 0, ship_to_id INT, status TEXT, reason TEXT, customer_note TEXT, decision_note TEXT, source TEXT, carrier TEXT DEFAULT '', carrier_code TEXT DEFAULT '', tracking_number TEXT DEFAULT '', requested_by INT, requested_at INT, decided_by INT DEFAULT 0, decided_at INT DEFAULT 0, updated_at INT, shipped_at INT DEFAULT 0, received_at INT DEFAULT 0, refunded_at INT DEFAULT 0, closed_at INT DEFAULT 0, refund_amount INT DEFAULT 0, withdrawal_id INT DEFAULT 0)",
 		"CREATE TABLE order_withdrawals (id INTEGER PRIMARY KEY, order_id INT, user_id INT, name TEXT, email TEXT, whole INT, note TEXT, source TEXT, language TEXT, status TEXT, submitted_at INT, receipt_sent_at INT DEFAULT 0, handled_at INT DEFAULT 0, handled_by INT DEFAULT 0, staff_note TEXT, updated_at INT)",
 		"CREATE TABLE order_withdrawal_items (id INTEGER PRIMARY KEY, withdrawal_id INT, order_item_id INT, quantity INT)",
 		"INSERT INTO orders VALUES (5, '1005', 'REF5', 'complete', 'online', 0, 0, " . (time() - 3 * 86400) . ", 'zoe@example.com', 'Zoe', 'Weiss', 'DE')",
