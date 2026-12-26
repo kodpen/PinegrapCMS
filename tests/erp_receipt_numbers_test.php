@@ -59,7 +59,7 @@ function fake_fetch($result) { return array_shift($result->rows); }
 function fake_errno($con) { return 0; }
 function mysqli_last() { return (int) $GLOBALS['pdo']->lastInsertId(); }
 class db { public static $con = true; }
-function sql($sql) { return preg_replace(array('/ FOR UPDATE| FORCE INDEX \([^)]*\)/', '/ON DUPLICATE KEY UPDATE id = id/'), array('', 'ON CONFLICT DO NOTHING'), $sql); }
+function sql($sql) { return preg_replace(array('/ FOR UPDATE| FORCE INDEX \([^)]*\)/', '/ON DUPLICATE KEY UPDATE id = id/', '/\bIF\(/'), array('', 'ON CONFLICT DO NOTHING', 'IIF('), $sql); }
 function db_items($sql) { return $GLOBALS['pdo']->query(sql($sql))->fetchAll(PDO::FETCH_ASSOC); }
 function db_item($sql) { $rows = db_items($sql); return $rows ? $rows[0] : null; }
 function db_value($sql) { $row = db_item($sql); return $row ? reset($row) : ''; }
@@ -101,6 +101,7 @@ function erp_event_receipt() {}
 function erp_account_refresh_balance() { return true; }
 function erp_account_post($m) { if ($GLOBALS['fail'] === 'account') { return false; } $GLOBALS['pdo']->exec("INSERT INTO erp_account_transactions (account_id, direction, amount, amount_base, doc_type, doc_id) VALUES (" . (int) $m['account_id'] . ", '" . $m['direction'] . "', " . (int) $m['amount'] . ", " . (int) ($m['amount_base'] ?? 0) . ", '" . $m['doc_type'] . "', " . (int) $m['doc_id'] . ")"); return mysqli_last(); }
 require $pg_dir . '/includes/erp/receipt_numbers.php';
+require $pg_dir . '/includes/erp/held_deposit.php';
 require $pg_dir . '/includes/erp/invoice_manual.php';
 require $pg_dir . '/includes/erp/fiscal_year.php';
 erp_fiscal_year_start($GLOBALS['fiscal']);

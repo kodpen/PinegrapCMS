@@ -17,12 +17,17 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/clock_turn.php');
+
 function _offer_code_gift_run($part)
 {
 	static $result = null;
 
 	if ($result === null) {
-		$output = (string) shell_exec(escapeshellarg(PHP_BINARY) . ' ' . escapeshellarg(__DIR__ . '/helpers/offer_code_gift_run.php') . ' 2>&1');
+		// The helper and the code it runs each read today's date.
+		$output = pg_test_in_one(PG_TEST_ONE_DAY, function () {
+			return (string) shell_exec(escapeshellarg(PHP_BINARY) . ' ' . escapeshellarg(__DIR__ . '/helpers/offer_code_gift_run.php') . ' 2>&1');
+		});
 		$at = strpos($output, '@@RESULT@@');
 		$result = ($at === false) ? null : json_decode(substr($output, $at + 10), true);
 		pg_assert_true(is_array($result), 'the stories ran: ' . substr($output, 0, 600));
