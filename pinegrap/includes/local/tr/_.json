@@ -3443,6 +3443,7 @@
     "{var:1} whole month(s) of them went at once.": "Bunlardan {var:1} tam ay bir seferde kaldırıldı.",
     "{var:1} whose contact is gone or has another address now": "{var:1} kişinin kaydı silinmiş veya adresi değişmiş",
     "{var:1} whose form somebody else filled in": "{var:1} kişinin formunu başkası doldurmuş",
+    "{var:1} widgets": "{var:1} widget",
     "{var:1} will be extracted into a new folder. File types that can run on a web site (php, htaccess, web.config and similar) are not extracted.": "{var:1} yeni bir klasöre çıkartılacak. Web sitesinde çalışabilecek dosya türleri (php, htaccess, web.config ve benzeri) çıkartılmaz.",
     "{var:1} will be removed.": "{var:1} kaldırılacak.",
     "{var:1} will be taken out of this group. The product itself is not deleted and stays in its other groups.": "{var:1} bu gruptan çıkarılacak. Ürünün kendisi silinmez ve diğer gruplarında kalmaya devam eder.",
