@@ -35,8 +35,7 @@ function test_duplicate_products_copies_everything()
 	pg_assert_contains("'short_description' => \$short_description,", $body, 'the mark follows the changed short description');
 	pg_assert_contains("\" . \$extra['columns'] . \"", $body);
 	pg_assert_contains("\" . \$extra['values'] . \"", $body);
-	pg_assert_contains('pg_product_more_images(array($id))', $body);
-	pg_assert_contains('INSERT INTO products_images_xref (product, file_name)', $body);
+	pg_assert_contains('pg_product_images_copy($id, $new_product_id);', $body);
 	pg_assert_contains('pg_bundle_items_save($new_product_id, pg_bundle_items($id), $id);', $body);
 	pg_assert_contains('pg_bundle_refresh($new_product_id);', $body);
 	pg_assert_true(strpos($body, '$is_bundle = !empty($row[\'bundle\']);') !== false

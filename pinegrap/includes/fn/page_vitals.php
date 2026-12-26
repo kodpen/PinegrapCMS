@@ -741,18 +741,66 @@ function pg_vitals_pages($from, $to, $order = 'lcp', $limit = 10, $device = '')
         return array();
     }
 
-    $rows = db_items('SELECT v.page_id, MAX(p.page_name) AS page_name, COUNT(p.page_id) = 0 AS page_gone, ' . str_replace('SUM(', 'SUM(v.', pg_vitals_sum_columns_sql())
-        . ' FROM page_vitals_hourly AS v LEFT JOIN page AS p ON p.page_id = v.page_id'
-        . ' WHERE ' . str_replace(array('day ', 'device '), array('v.day ', 'v.device '), $where)
-        . ' GROUP BY v.page_id');
-
+    $rows = db_items('SELECT page_id, ' . pg_vitals_sum_columns_sql() . ' FROM page_vitals_hourly WHERE ' . $where . ' GROUP BY page_id');
     $pages = array();
 
     foreach (is_array($rows) ? $rows : array() as $row) {
-        $pages[] = array('page_id' => (int) $row['page_id'], 'page_name' => (string) $row['page_name'], 'deleted' => !empty($row['page_gone'])) + pg_vitals_figures($row);
+        $pages[] = array('page_id' => (int) $row['page_id'], 'page_name' => '', 'deleted' => true) + pg_vitals_figures($row);
     }
 
-    return array_slice(pg_vitals_sort_pages($pages, $order), 0, max(1, (int) $limit));
+    $pages = array_slice(pg_vitals_sort_pages($pages, $order), 0, max(1, (int) $limit));
+
+    if (count($pages) === 0) {
+        return array();
+    }
+
+    // The names are read for the pages of the list alone.
+    $found = db_items('SELECT page_id, page_name FROM page WHERE page_id IN (' . implode(', ', array_column($pages, 'page_id')) . ')');
+    $names = array_column(is_array($found) ? $found : array(), 'page_name', 'page_id');
+
+    foreach ($pages as $index => $page) {
+        if (array_key_exists($page['page_id'], $names)) {
+            $pages[$index]['page_name'] = (string) $names[$page['page_id']];
+            $pages[$index]['deleted'] = false;
+        }
+    }
+
+    return $pages;
+}
+
+/**
+ * The figures of a window from one read of the rollup: the site's, as
+ * pg_vitals_site() gives them, and each day's, as pg_vitals_trend() does.
+ *
+ * Grouped by the day's number, not by the column: on a long window the server
+ * would take the days in the order of the index and fetch every row of the
+ * table one by one, several times the cost of reading it through.
+ *
+ * @param string $from
+ * @param string $to
+ * @param string $device
+ * @return array array('site' => pg_vitals_figures(), 'days' => list of day
+ *               (Y-m-d) and pg_vitals_figures(), in order)
+ */
+function pg_vitals_site_and_days($from, $to, $device = '')
+{
+    $where = pg_vitals_where_sql($from, $to, $device);
+    $rows = (($where !== '') && pg_vitals_ready())
+        ? db_items('SELECT MIN(day) AS first_day, ' . pg_vitals_sum_columns_sql() . ' FROM page_vitals_hourly WHERE ' . $where . ' GROUP BY TO_DAYS(day) ORDER BY first_day')
+        : array();
+    $total = array();
+    $days = array();
+
+    foreach (is_array($rows) ? $rows : array() as $row) {
+        $days[] = array('day' => (string) $row['first_day']) + pg_vitals_figures($row);
+        unset($row['first_day']);
+
+        foreach ($row as $column => $number) {
+            $total[$column] = (isset($total[$column]) ? $total[$column] : 0) + (int) $number;
+        }
+    }
+
+    return array('site' => pg_vitals_figures($total), 'days' => $days);
 }
 
 /**
@@ -765,18 +813,7 @@ function pg_vitals_pages($from, $to, $order = 'lcp', $limit = 10, $device = '')
  */
 function pg_vitals_trend($from, $to, $device = '')
 {
-    $where = pg_vitals_where_sql($from, $to, $device);
+    $figures = pg_vitals_site_and_days($from, $to, $device);
 
-    if (($where === '') || !pg_vitals_ready()) {
-        return array();
-    }
-
-    $rows = db_items('SELECT day, ' . pg_vitals_sum_columns_sql() . ' FROM page_vitals_hourly WHERE ' . $where . ' GROUP BY day ORDER BY day');
-    $days = array();
-
-    foreach (is_array($rows) ? $rows : array() as $row) {
-        $days[] = array('day' => (string) $row['day']) + pg_vitals_figures($row);
-    }
-
-    return $days;
+    return $figures['days'];
 }

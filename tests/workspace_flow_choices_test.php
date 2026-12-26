@@ -23,6 +23,7 @@ require_once(PG_FUNCTIONS_DIR . '/includes/mcp/tools.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/api/scopes.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/api.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/flow_catalogue.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/api_flow_ready.php');
 
 // A canvas config as ws_flow_js_config() gives it to staff who build flows.
 function ws_flow_choices_test_config($steps = array(), $extra = array())

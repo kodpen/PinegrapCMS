@@ -120,7 +120,7 @@ function erp_order_profit_return_map($invoice_lines, $items)
  *                  lines      invoice line id => units, net and gross (with tax; the order's currency),
  *                             cost (base, null when not known) and gift_card; 0 for a line that names none
  *                  sold       invoice line id => units, gross (with tax), item (order line id, 0 for a charge)
- *                             and gift_card
+ *                             and gift_card, set as well on a line paid on the customer's behalf
  *                  refunds    list of amount, lines (invoice line id => units) and lump (an amount
  *                             typed for the lines, which may hold more than them)
  */
@@ -160,7 +160,7 @@ function erp_order_profit_returns_read_chunk($by_invoice, $items)
     $in = implode(',', array_merge(array_keys($by_invoice), array_keys($documents)));
     $lines = array();
 
-    foreach ((array) db_items("SELECT id, invoice_id, parent_line_id, product_id, quantity, line_total, discount_amount" . erp_home_tax_columns() . "
+    foreach ((array) db_items("SELECT id, invoice_id, parent_line_id, product_id, quantity, line_total, discount_amount" . erp_home_tax_columns() . erp_profit_on_behalf_column() . "
         FROM erp_invoice_items WHERE invoice_id IN (" . $in . ")
         ORDER BY invoice_id ASC, line_no ASC, id ASC") as $line) {
         $lines[(int) $line['invoice_id']][] = $line;
@@ -173,7 +173,7 @@ function erp_order_profit_returns_read_chunk($by_invoice, $items)
     $costs = array();
 
     if (function_exists('erp_stock_ready') && erp_stock_ready()) {
-        $costs = erp_profit_move_costs(db_items("SELECT line_id, kind, cost_total FROM erp_stock_moves
+        $costs = erp_profit_move_costs(db_items("SELECT line_id, kind, cost_total, " . pg_stock_cost_columns('unit_cost') . " FROM erp_stock_moves
             WHERE invoice_id IN (" . $in . ") AND kind IN ('sale', 'sales_return')"));
     }
 
@@ -194,7 +194,7 @@ function erp_order_profit_returns_read_chunk($by_invoice, $items)
                 'units' => (float) $line['quantity'],
                 'gross' => erp_order_profit_line_with_tax($line),
                 'item' => max(0, (int) ($map[$line_id] ?? 0)),
-                'gift_card' => isset($cards[(int) $line['product_id']]),
+                'gift_card' => isset($cards[(int) $line['product_id']]) || erp_on_behalf_marked($line),
             );
         }
 
@@ -209,10 +209,11 @@ function erp_order_profit_returns_read_chunk($by_invoice, $items)
                 $cost = $costs['sales_return:' . (int) $line['id']] ?? null;
 
                 if (($cost === null) && isset($costs['sale:' . $sold_id]) && ($read['sold'][$sold_id]['units'] > 0)) {
-                    $cost = (int) round($costs['sale:' . $sold_id] * (float) $line['quantity'] / $read['sold'][$sold_id]['units']);
+                    $cost = (int) round($costs['sale:' . $sold_id] * (float) $line['quantity'] / $read['sold'][$sold_id]['units']
+                        * erp_order_profit_returned_share(array('units' => (float) $line['quantity'], 'gross' => $grosses[$index]), $read['sold'][$sold_id]));
                 }
 
-                $card = isset($cards[$product_id]);
+                $card = isset($cards[$product_id]) || erp_on_behalf_marked($line);
                 $before = $read['lines'][$sold_id] ?? array('units' => 0.0, 'net' => 0, 'gross' => 0, 'cost' => null, 'gift_card' => $card);
                 $read['lines'][$sold_id] = array(
                     'units' => $before['units'] + (float) $line['quantity'],
@@ -307,7 +308,8 @@ function erp_order_profit_refund_notes($order_ids)
 }
 
 /**
- * The refunds of an order that sold a gift card and has no return invoice, as
+ * The refunds of an order that sold a gift card, or a line paid on the
+ * customer's behalf (gift_card is set on both), and has no return invoice, as
  * erp_order_profit_given_back() takes them, on the order's own lines: the
  * card's money was never in the revenue, so a refund of it takes nothing off.
  * Shipping is line -1 and the surcharge -2, as a refund by lines notes them.
@@ -443,7 +445,8 @@ function erp_order_profit_given_back($order, $returns, $charge_tax = 0, $cards =
     $whole = !empty($all_sold);
 
     foreach ($all_sold as $line_id => $sold) {
-        $whole = $whole && (($lines[$line_id]['units'] ?? 0) > $sold['units'] - 0.00001);
+        $whole = $whole && (($lines[$line_id]['units'] ?? 0) > $sold['units'] - 0.00001)
+            && (erp_order_profit_returned_share($lines[$line_id], $sold) >= 1);
     }
 
     if ($whole) {
@@ -540,9 +543,28 @@ function erp_order_profit_given_back($order, $returns, $charge_tax = 0, $cards =
 }
 
 /**
+ * How much of its returned units' price a returned line gave back: below 1
+ * for a set of which the buyer kept a part. Within half a percent it is the
+ * whole, since a price brought over from another currency is rounded. Pure.
+ *
+ * @param array $line units, gross
+ * @param array $sold units, gross of the sold line; empty for a line that names none
+ * @return float
+ */
+function erp_order_profit_returned_share($line, $sold)
+{
+    $worth = ((float) ($sold['units'] ?? 0) > 0) ? $sold['gross'] / $sold['units'] * (float) $line['units'] : 0;
+    $share = ($worth > 0) ? max(0, (float) $line['gross']) / $worth : 1;
+
+    return ($share < 0.995) ? $share : 1;
+}
+
+/**
  * The units the return invoices took back of each order line, without those
  * the order already lost before they were sent (order unsent): a refund and a
- * return of one line name the same units, so their cost comes off once. Pure.
+ * return of one line name the same units, so their cost comes off once. A set
+ * of which the buyer kept a part is taken back by the share of its price that
+ * was given back: the rest of it stays sold. Pure.
  *
  * @param array|null $returns  one order of erp_order_profit_returns_read()
  * @param array      $unsent   order_item_id => units given back before they were sent
@@ -566,6 +588,7 @@ function erp_order_profit_returned_units($returns, $unsent = array())
         }
 
         $cost = ($line['cost'] === null) ? null : (int) round($line['cost'] * $units / $line['units']);
+        $units *= erp_order_profit_returned_share($line, $returns['sold'][$line_id] ?? array());
         $before = $out[$item_id] ?? array('units' => 0, 'cost' => null);
         $out[$item_id] = array('units' => $before['units'] + $units,
             'cost' => ($cost === null) ? $before['cost'] : (int) $before['cost'] + $cost);
@@ -662,7 +685,8 @@ function erp_order_profit_given_back_text($order_id, $basis)
         WHERE id IN (" . implode(',', array_map('intval', array_keys($order['returns']))) . ") ORDER BY id");
 
     return erp_order_profit_given_back_words(erp_order_profit_given_back($order,
-        $input['returns'] ?? erp_order_profit_card_refunds_read($order, $input['items']), $input['charge_tax'], $input['gift_card_charged']), $numbers);
+        $input['returns'] ?? erp_order_profit_card_refunds_read($order, $input['items']), $input['charge_tax'], $input['gift_card_charged']), $numbers,
+        in_array(true, array_column($input['items'], 'on_behalf'), true));
 }
 
 /**
@@ -670,15 +694,18 @@ function erp_order_profit_given_back_text($order_id, $basis)
  *
  * @param array    $back     erp_order_profit_given_back()
  * @param string[] $numbers  the numbers of the return invoices that stand
+ * @param bool     $paid_on  whether the order has a line paid on the customer's behalf
  * @return string
  */
-function erp_order_profit_given_back_words($back, $numbers)
+function erp_order_profit_given_back_words($back, $numbers, $paid_on = false)
 {
     $numbers = implode(', ', (array) $numbers);
 
     if (!empty($back['split'])) {
         return trim(erp_order_profit_given_back_words(array('split' => false) + $back, array_filter(array($numbers), 'strlen')) . ' '
-            . lang('A refund that names no line is shared between the goods and the gift card by their amounts.'));
+            . ($paid_on
+                ? lang('A refund that names no line is shared between the goods and what is not a sale by their amounts.')
+                : lang('A refund that names no line is shared between the goods and the gift card by their amounts.')));
     }
 
     if ($back['used'] === 'refund') {

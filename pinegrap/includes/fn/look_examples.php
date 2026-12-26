@@ -912,6 +912,8 @@ function pg_look_examples_talk_samples($now)
     $asked['cards'] = array(
         pg_design_ai_talk_card($page, false, '', $base . 'design_examples.php') + array('asks' => ''),
         $change(6, '', array(array('label' => lang('Site name'), 'from' => lang('Mug shop'), 'to' => lang('Winter mug shop'))), array('type' => 'setting', 'type_label' => lang('Site Settings'), 'icon' => 'bi-gear', 'action_label' => '', 'alone' => true)),
+        // Asked every time, and taken back for 7 days.
+        $change(8, lang('Ceramic mug'), array(array('label' => lang('On sale'), 'from' => lang('No'), 'to' => lang('Yes'))), array('alone' => true, 'takes_back' => true, 'words' => ws_change_asks_words())),
         $change(7, lang('Remind late payers'), array(array('label' => lang('Runs'), 'from' => '', 'to' => lang('Every day'))), array('type' => 'flow', 'type_label' => lang('Flow'), 'icon' => 'bi-diagram-3', 'action' => 'draft', 'action_label' => '', 'can_apply' => false, 'draft' => array('can_dismiss' => true))),
         ws_talk_task_card($task) + array('asks' => ''),
         pg_design_ai_talk_card(array('id' => 2, 'status' => 'applied', 'applied_to' => 'page', 'summary' => lang('The banner links to the winter mugs.'), 'ops_count' => 1) + $page, true, pg_short_time_text($now - 20, 'time'), '', true, 'Pinegrap') + array('asks' => ''),
@@ -1069,6 +1071,7 @@ function pg_look_examples_picture_tiles_pattern()
         . '<div class="pg-pics-menu-head"><b>desk-lamp-side.jpg</b><small>' . h(str_replace(array('{w}', '{h}'), array('4000', '3000'), lang('{w} × {h} px'))) . ' · 2.8 MB · JPEG</small></div>'
         . '<button type="button" class="menu-item" role="menuitem"><i class="bi bi-star" aria-hidden="true"></i><span>' . h(lang('Make cover')) . '</span></button>'
         . '<button type="button" class="menu-item" role="menuitem"><i class="bi bi-eye" aria-hidden="true"></i><span>' . h(lang('View')) . '</span></button>'
+        . '<button type="button" class="menu-item" role="menuitem"><i class="bi bi-card-text" aria-hidden="true"></i><span>' . h(lang('Alt text')) . '</span><span class="pg-pics-menu-note">' . h(lang('not yet')) . '</span></button>'
         . '<button type="button" class="menu-item" role="menuitem"><i class="bi bi-pencil" aria-hidden="true"></i><span>' . h(lang('Edit in Artifact Canvas')) . '</span></button>'
         . '<div class="menu-divider" role="separator"></div>'
         . '<button type="button" class="menu-item" role="menuitem"><i class="bi bi-lightning-charge" aria-hidden="true"></i><span>' . h(lang('Optimize')) . '</span><span class="pg-pics-menu-note">' . h(lang('not yet')) . '</span></button>'
@@ -1080,6 +1083,13 @@ function pg_look_examples_picture_tiles_pattern()
         . '<button type="button" class="menu-item" role="menuitem"><i class="bi bi-folder2-open" aria-hidden="true"></i><span>' . h(lang('Show in File Manager')) . '</span></button>'
         . '<div class="menu-divider" role="separator"></div>'
         . '<button type="button" class="menu-item fg-emphasis-danger" role="menuitem"><i class="bi bi-x-lg" aria-hidden="true"></i><span>' . h(lang('Remove from product')) . '</span></button>'
+        . '</div>'
+        // The sheet its Alt text opens.
+        . '<div class="menu show pg-pics-menu pg-pics-menu-example pg-pics-vsheet mt-3" role="group" aria-label="' . h(lang('Alt text')) . '">'
+        . '<h5 class="pg-title-status pg-pics-vsheet-title">' . h(lang('Alt text')) . '</h5><p class="pg-pics-vsheet-sub">desk-lamp-side.jpg</p>'
+        . '<textarea class="pg-input" rows="3" maxlength="255" aria-label="' . h(lang('Alt text')) . '"></textarea>'
+        . '<p class="pg-field-help mb-0">' . h(lang('Says what the picture shows to people who cannot see it and to search engines.')) . '</p>'
+        . '<div class="pg-pics-vsheet-foot"><button type="button" class="pg-button pg-button-quiet pg-button-sm">' . h(lang('Done')) . '</button></div>'
         . '</div></div>'
         . '<div class="pg-card pg-pics is-empty pg-look-pad mt-3">' . $head(0, '')
         . '<div class="pg-pics-empty"><span class="pg-icon-tile pg-icon-tile-lg pg-tone-blue" aria-hidden="true"><i class="bi bi-images"></i></span>'

@@ -92,7 +92,17 @@ if (ws_claude_schema_ready()) {
 // Each agent's activity and form, and Add an agent, open in drawers whose
 // fields and buttons join the settings form by its id.
 $ws_all = '';
-$ws_card = ws_agents_settings_card($ws_viewer, $ws_form, $ws_all);
+// The assistant the save before this draw added: read once, and never by the
+// dialog's search index, which draws every category.
+$ws_added = 0;
+
+if (isset($_SESSION['software']['ws_assistant_added']) && !isset($_GET['search'])) {
+    $ws_added = (int) $_SESSION['software']['ws_assistant_added'];
+    unset($_SESSION['software']['ws_assistant_added']);
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/model_setup.php');
+}
+
+$ws_card = ws_agents_settings_card($ws_viewer, $ws_form, $ws_all, $ws_added);
 
 if ($ws_card !== '') {
     $ws_apps = ws_agents_settings_apps();
@@ -102,9 +112,21 @@ if ($ws_card !== '') {
     $ws_requests = ws_agent_request_counts($ws_agents, $ws_now);
     $ws_parts['ws-agents'] = array('html' => $ws_card . pg_settings_later_script()) + ws_assistants_fold_agents(ws_assistants_fold_facts_agents($ws_agents, $ws_requests, $ws_now));
 
+    // The model assistants' limits and tokens of the month, read once too.
+    $ws_months = array();
+
+    if (in_array('model', array_column($ws_agents, 'kind'), true)) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/model_test_card.php');
+        $ws_months = ws_model_test_months($ws_agents);
+    }
+
     // Each drawer's Requests (its figures and its waiting and failed
     // requests, read a row at a time) come when the drawer first opens.
     foreach ($ws_agents as $ws_agent) {
+        if (isset($ws_months[(int) $ws_agent['id']])) {
+            $ws_agent['month'] = $ws_months[(int) $ws_agent['id']];
+        }
+
         $pg_settings_modals[] = ws_settings_agent_drawer($ws_agent, $ws_viewer, $ws_apps, array(), $ws_form, !empty($pg_settings_in_dialog), $ws_requests,
             pg_settings_later_url('workspace_assistants', 'agent-requests-' . (int) $ws_agent['id'], !empty($pg_settings_in_dialog)));
     }

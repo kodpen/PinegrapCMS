@@ -3295,16 +3295,8 @@ function validate_contacts_access($user, $only_return = false)
         return true;
         // else if user has access to manage contacts
     } elseif ($user['manage_contacts'] == true) {
-        // check if user has access to at least one contact group
-        $query = "SELECT count(*)
-
-            FROM users_contact_groups_xref
-
-            WHERE user_id = ?";
-        $result = db_q($query, array((string) $user['id'])) or output_error(lang('Query failed.'));
-        $row = mysqli_fetch_row($result);
         // if user has access to at least one contact group, return true
-        if ($row[0] > 0) {
+        if (pg_contact_group_rights_of($user['id'])) {
             return true;
             // else user does not have access to at least one contact group
         } else {
@@ -3323,32 +3315,101 @@ function validate_contacts_access($user, $only_return = false)
         return false;
     }
 }
+/**
+ * The contact group rights this request has read: of (user id => group id =>
+ * true), read (when the first of them was read) and asks (ws_person_asks at
+ * that time). A reading is used for PG_FOLDER_RIGHTS_SECONDS, as the folder
+ * rights are, so a request that waits or a long job does not go on with a
+ * right taken away meanwhile; ws_person_ask_again() ends it at once.
+ *
+ * @return array
+ */
+function &pg_contact_group_rights_kept()
+{
+    static $kept = array('of' => array(), 'read' => 0, 'asks' => 0);
+
+    $now = microtime(true);
+    $asks = (int) ($GLOBALS['ws_person_asks'] ?? 0);
+
+    // A clock set back counts as time passed.
+    if ((abs($now - $kept['read']) >= PG_FOLDER_RIGHTS_SECONDS) || ($kept['asks'] !== $asks)) {
+        $kept = array('of' => array(), 'read' => $now, 'asks' => $asks);
+    }
+
+    return $kept;
+}
+/**
+ * Drops the contact group rights read so far when a statement may change
+ * them: one that names their table, one that takes writes back, and a lock,
+ * for which another request that changed them may have been waited for.
+ * pg_folder_rights_drop() passes on every statement the database helpers run.
+ *
+ * @param string $query
+ */
+function pg_contact_group_rights_drop($query)
+{
+    $kept = &pg_contact_group_rights_kept();
+
+    // Nothing to drop on most requests.
+    if (!$kept['of']) {
+        return;
+    }
+
+    if (preg_match('/^[\s(]*(SELECT|SHOW)\b/i', $query)) {
+        $drop = (stripos($query, 'GET_LOCK') !== false);
+    } else {
+        $drop = (preg_match('/\busers_contact_groups_xref\b|^\s*ROLLBACK\b/i', $query) === 1);
+    }
+
+    if ($drop) {
+        $kept['of'] = array();
+    }
+}
+/**
+ * The contact groups given to a user, all read at once. A read that fails
+ * ends the request; where it does not, the user has no group and nothing is
+ * kept.
+ *
+ * @param int|string $user_id
+ * @return array group id => true
+ */
+function pg_contact_group_rights_of($user_id)
+{
+    $user_id = pg_folder_rights_id($user_id);
+    $kept = &pg_contact_group_rights_kept();
+
+    if (isset($kept['of'][$user_id])) {
+        return $kept['of'][$user_id];
+    }
+
+    $result = db_q("SELECT contact_group_id FROM users_contact_groups_xref WHERE user_id = ?", array((string) $user_id)) or output_error(lang('Query failed.'));
+
+    if (!$result) {
+        return array();
+    }
+
+    $groups = array();
+
+    while ($row = mysqli_fetch_assoc($result)) {
+        $groups[(int) $row['contact_group_id']] = true;
+    }
+
+    if (count($kept['of']) >= PG_FOLDER_RIGHTS_USERS) {
+        $kept['of'] = array();
+    }
+
+    $kept['of'][$user_id] = $groups;
+
+    return $groups;
+}
 function validate_contact_group_access($user, $contact_group_id)
 {
     // if user has a role greater than user role, user has access, so return true
     if ($user['role'] < 3) {
         return true;
-        // else user does not have a role greater than user role, so do further checks to see if user has access
-    } else {
-        // check to see if user has access to contact group
-        $query = "SELECT user_id
-
-            FROM users_contact_groups_xref
-
-            WHERE
-
-                (user_id = ?)
-
-                AND (contact_group_id = ?)";
-        $result = db_q($query, array((string) $user['id'], (string) $contact_group_id)) or output_error(lang('Query failed.'));
-        // if user has access to contact group, return true
-        if (mysqli_num_rows($result) > 0) {
-            return true;
-            // else user does not have access to contact group, so return false
-        } else {
-            return false;
-        }
     }
+
+    return isset(pg_contact_group_rights_of($user['id'])[pg_folder_rights_id($contact_group_id)]);
 }
 /**
  * Gate for the ERP screens.

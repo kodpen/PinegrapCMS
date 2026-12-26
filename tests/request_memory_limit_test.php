@@ -55,7 +55,7 @@ function test_request_memory_limit_files_loaded_where_used()
 
 	pg_assert_true(in_array('form_account.php', $loaded, true), 'the list holds what every request loads');
 
-	foreach (array('bank_number.php', 'form_account_mails.php', 'form_gives.php', 'form_finish.php', 'form_paid_link.php', 'privacy_erase_state.php') as $file) {
+	foreach (array('bank_number.php', 'customer_quantity_limit.php', 'form_account_mails.php', 'form_gives.php', 'form_finish.php', 'form_paid_link.php', 'privacy_erase_state.php', 'privacy_retention_overview.php') as $file) {
 		pg_assert_true(is_file(PG_FUNCTIONS_DIR . '/includes/fn/' . $file) && !in_array($file, $loaded, true), $file . ' is not part of every request');
 	}
 
@@ -64,6 +64,8 @@ function test_request_memory_limit_files_loaded_where_used()
 	});
 
 	pg_assert_same(array(), array_values($office), 'the office files are not part of every request');
+
+	pg_assert_same(array(), array_values(array_intersect(request_memory_limit_picture_files(), $loaded)), 'the picture files are not part of every request');
 }
 
 // The one loader brings every office file functions.php leaves out, the second
@@ -79,6 +81,37 @@ function test_request_memory_limit_the_office_files_come_together()
 	foreach (array('', '_pptx_design', '_edit', '_formula', '_shift', '_sheets', '_format', '_size', '_docx_format', '_docx_kind', '_docx_paragraphs', '_docx_link', '_docx_table', '_docx_picture', '_new') as $part) {
 		pg_assert_true(in_array('office' . $part . '.php', $loaded, true), 'office' . $part . '.php is loaded');
 	}
+}
+
+// The files pg_picture_load() brings, the ones image_editor.php requires
+// among them.
+function request_memory_limit_picture_files()
+{
+	return array(
+		'image_editor.php', 'image_editor_data.php', 'image_editor_design.php', 'image_editor_drop.php',
+		'image_editor_unkept.php', 'image_editor_words.php', 'picture_translation.php', 'picture_drawing.php',
+		'drawing_3d.php', 'drawing_3d_layer.php', 'drawing_3d_things.php', 'problem_report.php',
+		'problem_report_send.php', 'push_broker.php',
+	);
+}
+
+// The one loader brings every picture file, after one of them was loaded
+// alone and called twice; the two files every panel page asks for its marks
+// answer without the rest.
+function test_request_memory_limit_the_picture_files_come_together()
+{
+	$names = 'implode(",", array_map("basename", get_included_files()))';
+
+	list($exit, $output) = pg_load_run('require_once(PG_FUNCTIONS_DIR . "/functions.php"); require_once(PG_FUNCTIONS_DIR . "/includes/fn/picture_translation.php"); pg_picture_load(); pg_picture_load(); echo "loaded:" . ' . $names . ';', '256M');
+
+	pg_assert_true(($exit === 0) && (strpos($output, 'loaded:') !== false), 'the picture files are read: ' . substr($output, 0, 300));
+	pg_assert_same(array(), array_values(array_diff(request_memory_limit_picture_files(), explode(',', substr($output, (int) strpos($output, 'loaded:') + 7)))), 'every picture file is loaded');
+
+	list($exit, $output) = pg_load_run('require_once(PG_FUNCTIONS_DIR . "/functions.php"); define("USER_LOGGED_IN", true); $tag = pg_picture_tr_auto_tag(); echo "tag:" . $tag . "loaded:" . ' . $names . ';', '256M');
+
+	pg_assert_same(0, $exit, 'the panel\'s footer asks the marks: ' . substr($output, 0, 300));
+	pg_assert_true(strpos($output, 'picture_translation.php') !== false, 'the file of the marks is loaded');
+	pg_assert_true(strpos($output, 'image_editor.php') === false, 'the rest of the picture files is not');
 }
 
 function test_request_memory_limit_raise()

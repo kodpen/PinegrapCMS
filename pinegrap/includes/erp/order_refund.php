@@ -610,9 +610,12 @@ function erp_order_refund_rest($source, $quantities)
  * @param array|null $source from erp_order_refund_lines()
  * @param array|null $map    order item id => invoice line id (pg_return_erp_line_map())
  * @param array      $pieces order item id => quantity given back in all
+ * @param array      $kept   pg_return_kept_pieces(): what the buyer kept of
+ *                           returned sets, counted for the units no return
+ *                           invoice carries yet
  * @return int|null  minor units; null when the lines are not known
  */
-function erp_order_refund_value($source, $map, array $pieces)
+function erp_order_refund_value($source, $map, array $pieces, array $kept = array())
 {
     if (!is_array($source) || ($source['source'] !== 'invoice') || ($map === null)) {
         return null;
@@ -631,6 +634,8 @@ function erp_order_refund_value($source, $map, array $pieces)
 
     $lines = erp_returnable_lines((int) $source['invoice_id']);
     $rest = array();
+    $off = 0;
+    $items = array_flip($map);
 
     foreach ($lines as $line) {
         $id = (int) $line['id'];
@@ -639,6 +644,10 @@ function erp_order_refund_value($source, $map, array $pieces)
 
         if ($back > (float) $line['returned_qty'] + 0.00001) {
             $rest[$id] = $back - (float) $line['returned_qty'];
+
+            if (isset($items[$id], $kept[$items[$id]])) {
+                $off += pg_return_kept_over($kept[$items[$id]], (float) $line['returned_qty'], $rest[$id], (int) ($line['money_step'] ?? 1))['amount'];
+            }
         }
     }
 
@@ -650,7 +659,7 @@ function erp_order_refund_value($source, $map, array $pieces)
 
     $built = erp_order_refund_amount(array('lines' => $lines) + $source, $rest);
 
-    return ($built['error'] === '') ? $returned + (int) $built['amount'] : null;
+    return ($built['error'] === '') ? $returned + max(0, (int) $built['amount'] - $off) : null;
 }
 
 /**
@@ -889,16 +898,17 @@ if (!defined('ERP_RETURN_HAND_OFFS_KEPT')) {
  *
  * @param int   $invoice_id
  * @param array $quantities  invoice line id => quantity
+ * @param int   $return_id   the order's return that was refunded, 0 for a refund by lines
  * @return string  The key
  */
-function erp_return_hand_off_keep($invoice_id, $quantities)
+function erp_return_hand_off_keep($invoice_id, $quantities, $return_id = 0)
 {
     $kept = $_SESSION['software']['erp_return_hand_offs'] ?? array();
     $kept = is_array($kept) ? $kept : array();
     // A letter first: a key of digits alone would become a number in the
     // array and be renumbered by array_slice().
     $key = 'r' . bin2hex(random_bytes(8));
-    $kept[$key] = array('invoice_id' => (int) $invoice_id, 'quantities' => (array) $quantities);
+    $kept[$key] = array('invoice_id' => (int) $invoice_id, 'quantities' => (array) $quantities, 'return_id' => (int) $return_id);
 
     $_SESSION['software']['erp_return_hand_offs'] = array_slice($kept, -ERP_RETURN_HAND_OFFS_KEPT);
 
@@ -917,4 +927,18 @@ function erp_return_hand_off_read($invoice_id, $key)
     $kept = is_string($key) ? ($_SESSION['software']['erp_return_hand_offs'][$key] ?? null) : null;
 
     return (is_array($kept) && ((int) $kept['invoice_id'] === (int) $invoice_id)) ? $kept['quantities'] : null;
+}
+
+/**
+ * The return whose refund a key's quantities are of.
+ *
+ * @param int   $invoice_id
+ * @param mixed $key  As it came with the request
+ * @return int|null  0: a refund by lines, of no return; null when this
+ *                   session holds none for this invoice
+ */
+function erp_return_hand_off_return($invoice_id, $key)
+{
+    return (erp_return_hand_off_read($invoice_id, $key) === null) ? null
+        : ($_SESSION['software']['erp_return_hand_offs'][$key]['return_id'] ?? null);
 }

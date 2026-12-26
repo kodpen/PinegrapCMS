@@ -3706,7 +3706,7 @@ function pg_design_ai_agents($all = false, $viewer = null)
         }
     }
 
-    return $workspace ? $out + pg_design_ai_model_agents() : $out;
+    return $workspace ? $out + pg_design_ai_model_agents($viewer) : $out;
 }
 
 /**
@@ -4296,7 +4296,8 @@ function pg_design_ai_site_fault($thrown)
     pg_error_write(pg_error_entry('error', get_class($thrown), $thrown->getMessage(), $thrown->getFile(), $thrown->getLine(),
         pg_error_trace_short($thrown->getTrace())));
 
-    db_value("SELECT RELEASE_LOCK(CONCAT('pg_ws_ai_run_', MD5(DATABASE())))");
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/run_lock.php');
+    ws_run_lock_leave('ai');
 
     $request_id = function_exists('ws_ai_usage_request') ? (int) ws_ai_usage_request() : 0;
 
@@ -7063,27 +7064,16 @@ function pg_design_ai_tool_run($row, &$state, $name, $args, $asker)
             return array('error' => $refused, 'nothing_changed' => true);
         }
 
-        $ground = null;
-
         // A 3D draft of this answer under the layers (picture_drawing_3d.php),
         // one of the few an answer places.
         if (pg_design_ai_picture_arg($args, 'drawing') !== '') {
             require_once(PG_FUNCTIONS_DIR . '/includes/fn/picture_drawing_3d.php');
-            $ground = pg_picture_drawing_3d_asked($row, pg_design_ai_picture_arg($args, 'drawing'));
-            $refused = is_string($ground) ? $ground : ws_canvas_design3d_placed((int) $row['id'], 1);
-
-            if ($refused !== '') {
-                return array('error' => $refused, 'nothing_changed' => true);
-            }
+            $drawn = pg_picture_drawing_3d_draw($row, $asker, $page, $tree, $args);
+        } else {
+            $drawn = pg_design_ai_picture_draw($asker, $page, $tree, $args);
         }
 
-        $drawn = pg_design_ai_picture_draw($asker, $page, $tree, $args, $ground);
-
         if (isset($drawn['error'])) {
-            if ($ground) {
-                ws_canvas_design3d_placed((int) $row['id'], -1);
-            }
-
             return array('error' => $drawn['error'], 'nothing_changed' => true);
         }
 

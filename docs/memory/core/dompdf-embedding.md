@@ -33,4 +33,7 @@ description: How dompdf and its chain are embedded in includes/dompdf/: versions
 ## What about Arabic and Hebrew letters?
 - A new `new \Dompdf\Dompdf` calls `pg_pdf_rtl_prepare($dompdf, $html)` before `loadHtml()`: `pdf-right-to-left.md`.
 
+## What about a long table?
+- `pg_pdf_long_table_prepare($dompdf)` keeps dompdf from measuring all its rows again at each page: `pdf-long-table-speed.md`.
+
 Related: docs/memory/core/pdf-right-to-left.md, docs/memory/core/file-header-and-embedded-libraries.md
