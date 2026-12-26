@@ -2276,6 +2276,7 @@ function pg_legal_documents_panel_card($order_id)
 {
     $types = pg_legal_document_labels();
     $rows = '';
+    $by_staff = false;
 
     foreach (pg_legal_documents_of_order($order_id) as $type => $row) {
         if (!isset($types[$type])) {
@@ -2290,16 +2291,13 @@ function pg_legal_documents_panel_card($order_id)
                 ? '<span class="fg-secondary">' . h(lang('No consent')) . '</span>'
                 : '<span class="fg-danger">' . h(lang('Not accepted')) . '</span>');
 
-        $from = '';
+        // One sentence under the list says it for all of them: an order's
+        // documents are accepted together.
+        $by_staff = $by_staff || (($accepted > 0) && pg_legal_document_given_by_staff($row));
+        $address = ($accepted > 0) ? trim((string) $row['ip']) : '';
 
-        if ($accepted > 0) {
-            $from = pg_legal_document_given_by_staff($row) ? lang('Given by staff for the customer, by telephone') : trim((string) $row['ip']);
-        }
-
-        $rows .= '<div class="row">
-                        <span class="col fg-secondary"><a class="pg-link-secondary" href="' . h(pg_legal_document_copy_url($order_id, $type)) . '" target="_blank" rel="noopener">' . h($types[$type]) . '</a>:</span>
-                        <span class="col text-end">' . $status . (($from !== '') ? '<span class="d-block small fg-secondary">' . h($from) . '</span>' : '') . '</span>
-                    </div>';
+        $rows .= '<div><dt><a class="pg-link-secondary" href="' . h(pg_legal_document_copy_url($order_id, $type)) . '" target="_blank" rel="noopener">' . h($types[$type]) . '</a></dt>'
+            . '<dd>' . $status . (($address !== '') ? '<span class="pg-kv-note">' . h($address) . '</span>' : '') . '</dd></div>';
     }
 
     if ($rows === '') {
@@ -2315,13 +2313,10 @@ function pg_legal_documents_panel_card($order_id)
             ? lang('Ended')
             : ($withdrawal['estimated'] ? lang('Estimated') : '');
 
-        $rows .= '<div class="row">
-                        <span class="col fg-secondary">' . h(lang('Right of withdrawal until')) . ':</span>
-                        <span class="col text-end"' . ($withdrawal['estimated'] ? ' title="' . h(lang('Estimated from the ship date or the expected delivery date; the period runs from delivery.')) . '"' : '') . '>'
-                            . h(pg_return_day_text($withdrawal['deadline']))
-                            . (($note !== '') ? ' <span class="fg-secondary small">(' . h($note) . ')</span>' : '')
-                        . '</span>
-                    </div>';
+        $rows .= '<div><dt>' . h(lang('Right of withdrawal until')) . '</dt>'
+            . '<dd' . ($withdrawal['estimated'] ? ' title="' . h(lang('Estimated from the ship date or the expected delivery date; the period runs from delivery.')) . '"' : '') . '>'
+            . h(pg_return_day_text($withdrawal['deadline']))
+            . (($note !== '') ? '<span class="pg-kv-note">' . h($note) . '</span>' : '') . '</dd></div>';
     }
 
     return '<div class="card pg-card mt-5">
@@ -2329,7 +2324,8 @@ function pg_legal_documents_panel_card($order_id)
                     ' . h(lang('Legal Documents')) . '
                 </h2>
                 <div class="card-body">
-                    ' . $rows . '
+                    <dl class="pg-kv mb-0">' . $rows . '</dl>'
+                    . ($by_staff ? '<p class="small fg-secondary mt-3 mb-0">' . h(lang('Accepted by staff for the customer, by telephone.')) . '</p>' : '') . '
                 </div>
             </div>';
 }

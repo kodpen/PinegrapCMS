@@ -162,6 +162,42 @@ function test_order_documents_note_names_staff()
 	pg_assert_same($buyer, pg_legal_document_acceptance_note(array('ip' => '', 'user_agent' => '', 'source' => '') + $old), 'an empty address is no sign of staff');
 }
 
+// The order screen says it once, under the list, and shows a buyer's address
+// as before.
+function test_order_documents_panel_card_says_it_once()
+{
+	$source = str_replace("\r\n", "\n", (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/legal_documents.php'));
+	pg_assert_same(1, preg_match('/^function pg_legal_documents_panel_card\(.*?^\}$/ms', $source, $match), 'the card is found');
+	$space = 'PgStaffDocumentsCard' . bin2hex(random_bytes(6));
+
+	eval('namespace ' . $space . '; class shop { public static $rows; }
+		function pg_legal_documents_of_order($id) { return shop::$rows; }
+		function pg_legal_withdrawal_of_order($id) { return null; }
+		function pg_legal_document_copy_url($id, $type) { return "copy?type=" . $type; }
+		' . $match[0]);
+
+	$card = function (array $changes) use ($space) {
+		$shop = '\\' . $space . '\\shop';
+		$shop::$rows = array();
+
+		foreach (array('preinfo', 'contract', 'kvkk') as $type) {
+			$shop::$rows[$type] = $changes + array('type' => $type, 'accepted_at' => 1700000000, 'ip' => '', 'user_agent' => '');
+		}
+
+		return ('\\' . $space . '\\pg_legal_documents_panel_card')(17);
+	};
+	$said = h(lang('Accepted by staff for the customer, by telephone.'));
+
+	pg_assert_same(1, substr_count($card(array('source' => 'panel')), $said), 'staff');
+	pg_assert_same(0, substr_count($card(array('source' => 'panel', 'accepted_at' => null)), $said), 'nothing was accepted');
+
+	foreach (array(array(), array('source' => '')) as $buyer) {
+		$html = $card($buyer + array('ip' => '203.0.113.9'));
+		pg_assert_same(0, substr_count($html, $said), 'the buyer');
+		pg_assert_same(3, substr_count($html, '203.0.113.9'), 'with the address');
+	}
+}
+
 // The table is made with the column, and the later step adds it to one that
 // is there already.
 function test_order_documents_source_column()
