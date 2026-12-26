@@ -3078,6 +3078,72 @@ $(document).ready(function () {
         });
     }
 
+    // The Orders row drawn with the last To ship number asks for the new one
+    // (includes/fn/menu_to_ship.php) and puts it on the row and, where the
+    // row's panel has one, on the To ship entry under All Orders; the
+    // dashboard's line of older orders is of the same count. A request that
+    // fails leaves the numbers as they are.
+    function askMenuToShip(menu) {
+        var row = menu.querySelector('[data-pg-menu-to-ship]');
+
+        if (!row || !pg_background_calls_allowed()) {
+            return;
+        }
+
+        pg_token_ajax({ action: 'menu_to_ship_count' }).done(function (response) {
+            if (!response || (response.status !== 'success')) {
+                return;
+            }
+
+            var badge = row.querySelector('.pg-menu-badge');
+
+            if (badge) {
+                badge.remove();
+            }
+
+            row.querySelector('.list-group-text').insertAdjacentHTML('afterend', response.badge);
+            pgBindTitlePopovers(row);
+
+            document.querySelectorAll('.pg-older-orders, .pg-dash-older[href*="quick=to_ship"]').forEach(function (line) {
+                if (!response.older) {
+                    line.remove();
+                    return;
+                }
+
+                line.setAttribute('href', response.older.url);
+                line.firstChild.nodeValue = response.older.text + ' ';
+            });
+
+            var panel = document.getElementById(row.getAttribute('data-pg-menu-panel'));
+            var first = panel ? panel.querySelector('.pg-menu-panel-body a[href]') : null;
+
+            if ((row.getAttribute('data-pg-menu-to-ship') !== 'entry') || !first) {
+                return;
+            }
+
+            var entry = panel.querySelector('.pg-menu-to-ship');
+
+            if (entry && (response.entry !== '')) {
+                // Kept in place, so an entry that has the focus keeps it.
+                var drawn = document.createElement('div');
+                drawn.innerHTML = response.entry;
+                entry.setAttribute('href', drawn.firstChild.getAttribute('href'));
+                entry.innerHTML = drawn.firstChild.innerHTML;
+            } else if (entry) {
+                entry.remove();
+            } else if (response.entry !== '') {
+                first.insertAdjacentHTML('afterend', response.entry);
+
+                if (first.hasAttribute('target')) {
+                    first.nextElementSibling.setAttribute('target', first.getAttribute('target'));
+                }
+            }
+
+            pgBindTitlePopovers(panel);
+            markMenuCurrent(menu);
+        });
+    }
+
     function initMenuPanels() {
         var menu = document.getElementById('menu');
         var sidebar = menu ? menu.closest('.software-sidebar') : null;
@@ -3087,6 +3153,7 @@ $(document).ready(function () {
         }
 
         markMenuCurrent(menu);
+        askMenuToShip(menu);
 
         menu.addEventListener('click', function (e) {
             var target = e.target;

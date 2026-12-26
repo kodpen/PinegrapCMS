@@ -1450,3 +1450,30 @@ function pg_panel_shipment_label_choose($request, $action)
 
     respond(array('status' => 'success', 'due' => $answer['due'], 'html' => $answer['html']));
 }
+
+/**
+ * The main menu's To ship number for a page drawn before it was counted: for
+ * a person whose menu has the Orders row, and the one request a minute that
+ * works it out for the whole site. The session is let go of first, so the
+ * person's other pages do not wait behind the count; a site that keeps the
+ * number in the session gets it written back.
+ */
+function pg_panel_menu_to_ship_count($request, $action)
+{
+    validate_token();
+
+    if (!USER_MANAGE_ECOMMERCE || !pg_shop_part_open('orders')) {
+        return array('status' => 'error', 'message' => lang('Access denied.'));
+    }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/session_release.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/menu_to_ship.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/older_waiting.php');
+
+    $held = pg_session_release();
+    $to_ship = pg_order_to_ship_menu_count(true);
+    pg_session_settle($held);
+
+    // The line is of the same count, held by the function for this request.
+    return pg_menu_to_ship_answer($to_ship, ECOMMERCE_SHIPPING ? pg_older_orders_line(pg_dashboard_ops_shipping_scope()['since']) : null);
+}
