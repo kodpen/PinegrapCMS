@@ -2958,16 +2958,10 @@ function ws_handle_action($action, $request)
                             WHERE " . (empty($cards) ? "t.updated_at >= '" . $since . "'" : "(t.updated_at >= '" . $since . "' OR t.id IN (" . implode(',', $cards) . "))") . " AND " . ws_task_live_sql('t') . "
                             LIMIT " . (50 + count($cards)));
 
-                        $ids = array();
+                        $drawn = ws_task_cards($viewer, $changed);
 
                         foreach ($changed as $task) {
-                            $ids[] = (int) $task['id'];
-                        }
-
-                        $assignees = ws_task_assignees_map($ids);
-
-                        foreach (ws_tasks_with_field_lines($changed) as $task) {
-                            $out['tasks'][] = array('id' => (int) $task['id'], 'html' => ws_task_card_html($viewer, $task, $assignees[(int) $task['id']] ?? array()));
+                            $out['tasks'][] = array('id' => (int) $task['id'], 'html' => $drawn[(int) $task['id']]['html']);
                         }
                     }
                 } else {

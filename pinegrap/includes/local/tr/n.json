@@ -4148,6 +4148,7 @@
     "Nothing found.": "Bir şey bulunamadı.",
     "Nothing goes out before Status is set to Scheduled on the next screen.": "Sonraki ekranda Durum \"Zamanlandı\" yapılmadan hiçbir şey gönderilmez.",
     "Nothing goes out {var:1}": "Hiçbir şey gönderilmez: {var:1}",
+    "Nothing half-made was kept.": "Yarım kalan bir şey bırakılmadı.",
     "Nothing has been counted yet.": "Henüz bir şey sayılmadı.",
     "Nothing has been read yet.": "Henüz hiçbir şey okunmadı.",
     "Nothing has been recorded yet.": "Henüz bir şey kaydedilmedi.",

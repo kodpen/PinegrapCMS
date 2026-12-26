@@ -1429,8 +1429,8 @@ function get_form_info($page_id, $product_id, $order_item_id, $quantity_number, 
             $default_value = $contact[$field['contact_field']];
             // The SMS question has no contacts column: it starts from the
             // person's last answer in the consent log.
-        } else if (($editable == false) && ($form_type == 'custom') && ($field['contact_field'] != '')
-            && !pg_cf_contact_column($field['contact_field']) && (($sms_start_value = pg_cf_sms_start_value($contact)) !== '')) {
+        } else if (($editable == false) && ($form_type == 'custom')
+            && pg_cf_contact_sms($field['contact_field']) && (($sms_start_value = pg_cf_sms_start_value($contact)) !== '')) {
             $default_value = $sms_start_value;
             // Otherwise, if field is set to use folder name for default value, then use it.
         } else if ($field['use_folder_name_for_default_value'] == 1) {

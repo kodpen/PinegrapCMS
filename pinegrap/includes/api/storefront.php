@@ -325,7 +325,7 @@ function api_storefront_routes() {
 			'params'  => array(
 				array('name' => 'number', 'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true, 'description' => 'order_number from the list.'),
 				array('name' => 'shipment_id', 'in' => 'body', 'type' => 'int', 'min' => 1, 'description' => 'The delivery the goods came in. Optional while the order went to one address.'),
-				array('name' => 'items',       'in' => 'body', 'type' => 'list', 'of' => array('order_item_id' => 'integer', 'quantity' => 'integer', 'pieces' => 'integer[]?'), 'max_items' => 200, 'required' => true, 'description' => 'Lines of that delivery, each once. pieces: the numbers of the pieces that come back, for a line whose pieces are listed.'),
+				array('name' => 'items',       'in' => 'body', 'type' => 'list', 'of' => array('order_item_id' => 'integer', 'quantity' => 'integer', 'pieces' => 'integer[]?', 'exchange_product_id' => 'integer?'), 'max_items' => 200, 'required' => true, 'description' => 'Lines of that delivery, each once. pieces: the numbers of the pieces that come back, for a line whose pieces are listed. exchange_product_id: the size or colour wanted instead, one of the line\'s exchanges in return_options; null or left out is money back. A wish: nothing is reserved.'),
 				array('name' => 'reason',      'in' => 'body', 'type' => 'enum', 'values' => array_keys(pg_return_reasons()), 'required' => true),
 				array('name' => 'note',        'in' => 'body', 'type' => 'string', 'max_length' => 2000, 'description' => 'The customer\'s words. Required with reason other.')
 			)
