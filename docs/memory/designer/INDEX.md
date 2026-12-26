@@ -107,6 +107,7 @@
 - catalog-filter-group-cards.md: Which group cards a Catalog List keeps while the price, stock or attribute filter is on: only a group with a matching product in its tree; the card's range and count, search and filter together
 - catalog-filter-into-groups.md: The filter a visitor chose in a Catalog List (price, stock, attributes, sort) goes along in its links to groups; what stays behind, the stock box, the chip of an attribute the group lacks
 - catalog-item-checkout-options-tab.md: The product page starter's Checkout Options tab (catalog_item_view) is bound to the store's switched-on payment methods, with real fees, or not drawn (#4556); saved trees untouched
+- catalog-list-choice-by-kind.md: The designed Catalog List draws a variant set's colour or swatch as dots on its card and in the filter, and a card follows the chosen colour: its member's picture, price and link (#21319)
 - catalog-listing-open-blocks.md: Catalog listing blocks opened (CB6b): the category tree and the filters offcanvas drawn on the canvas from twins of pure PHP builders, settings only
 - catalog-listing-subtree-sort.md: Catalog listing widget's catalog-order sort while a search or filter spans the group subtree: the product's lowest sort order, not an arbitrary group row.
 - catalog-listing-system-widget.md: catalog_listing system widget defaults (PHP and designer JS), a card's own flags, group cards (browse/select), group scope rules, the subtree helper (no recursive SQL) and group price range rules.

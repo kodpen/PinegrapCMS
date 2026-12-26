@@ -1023,6 +1023,23 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - decisions-made-product-395.md: Which rows of Survey Results hold their score back? (architect, 2026-12-26)
 - decisions-made-product-395.md: What does the Tax Report say of orders without named taxes? (architect, 2026-12-26)
 - decisions-made-product-395.md: Which other calls of the day stand elsewhere?
+- decisions-made-product-396.md: What becomes of an assistant's earlier conversations? (owner, 2026-12-26, to the architect; polls 560 to 564)
+- decisions-made-product-396.md: What does the assistant do with a command of several steps on one record? (owner, 2026-12-26; poll 566)
+- decisions-made-product-396.md: What happens to a line written while the assistant works? (owner, 2026-12-26)
+- decisions-made-product-396.md: Does an assistant look at what it made, read drafts, search the web? (owner, 2026-12-26; poll 569)
+- decisions-made-product-397.md: What becomes of the words typed into "Other" of an anonymous poll? (owner, 2026-12-26, agent channel poll 556)
+- decisions-made-product-397.md: Where is Pay With Iyzico offered? (owner, 2026-12-26, agent channel poll 557, answered in his own words)
+- decisions-made-product-397.md: When do the widget files leave the general load? (owner, 2026-12-26, agent channel poll 559)
+- decisions-made-product-398.md: What does a parcel mark as sent when part of a line is not in the shop? (architect, 2026-12-26)
+- decisions-made-product-398.md: When does an address read Partially shipped? (architect, 2026-12-26; corrects part 325)
+- decisions-made-product-398.md: How does the Orders list open on a very large shop? (architect, 2026-12-26)
+- decisions-made-product-398.md: What is said of a taken-over flow's addresses? (architect, 2026-12-26)
+- decisions-made-product-398.md: What does a bank statement's import ask? (architect, 2026-12-26)
+- decisions-made-product-399.md: What may an address nobody has proved change? (architect, 2026-12-26)
+- decisions-made-product-399.md: How does the checkout's marketing box start? (architect, 2026-12-26)
+- decisions-made-product-399.md: How long are customer conversations kept? (architect, 2026-12-26)
+- decisions-made-product-399.md: Which copies does an erasure empty? (architect, 2026-12-26)
+- decisions-made-product-399.md: What does a content role read in the Studio, and whose is a counter sale? (architect, 2026-12-26)
 - decisions-made-product-4.md: How does a carrier return label work on the returns screen? (#3178)
 - decisions-made-product-4.md: What is the W20b starter library? (#3179)
 - decisions-made-product-4.md: Do published pages prefetch same-site links with Speculation Rules? (#3184)
@@ -1322,6 +1339,9 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - decisions-made-schema-125.md: Where is it kept? (architect, 2026-12-26)
 - decisions-made-schema-125.md: By what is a kept part's share measured? (owner, 2026-12-26, agent channel poll 553, message 9107)
 - decisions-made-schema-125.md: What does a set's product page list? (architect, 2026-12-26)
+- decisions-made-schema-126.md: Where is an hourly rate kept? (owner, 2026-12-26, agent channel poll 558)
+- decisions-made-schema-126.md: Which columns does a conversation that can be continued and pinned get? (owner, 2026-12-26, agent channel poll 565)
+- decisions-made-schema-126.md: Which columns does a chain of changes get? (owner, 2026-12-26, agent channel poll 567)
 - decisions-made-schema-18.md: May a mail draft keep its files in a column of ws_mail_items? (owner, 2026-11-14, in the architect's window)
 - decisions-made-schema-18.md: Which tables hold a person's own plans? (owner, 2026-11-14, in the architect's window)
 - decisions-made-schema-18.md: Which columns do the mailbox features get? (owner, 2026-11-14, in the architect's window)
@@ -1982,7 +2002,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - commerce/memberships-hunt.md: Memberships bug hunt (#15167): cron fatal, signed-out confirmation, Ended pill, staff notice subject, binned warning page; what read clean and what was left
 - commerce/merchant-center-push.md: Per-product push to Google Merchant Center on the outbound marketplace layer (#4389, #4423): managed provider, mapping from the feed, queue, supplemental source
 - commerce/month-figures-hunt.md: Bug hunt of one month closed by a shop owner (2026-12-23): which places give the month's orders, revenue, tax and refunds, which orders and which day each counts, and why two places may differ
-- commerce/my-account-subscriptions-all-charging.md: My Account lists every subscription that can still charge the customer, first and uncut; the 50 counts the cancelled and ended ones alone; where the states come from, and the reads in one set
+- commerce/my-account-subscriptions-all-charging.md: My Account lists every subscription that can still charge, first and uncut; the 50 and a designed list's own limit count the cancelled and ended ones alone; the states, the reads in one set
 - commerce/n11-warehouse.md: Products n11 ships from its own warehouse (n11depom): read into the catalogue with sender=ALL and marked, their stock never pushed, their orders not pulled
 - commerce/new-product-defaults.md: What a new product starts with when nobody said (tax, shipping, zones, commission): one function for the form, Import Products, the Site API, the Workspace and the other doors; where they still differ
 - commerce/new-shop-first-week-hunt.md: Bug hunt of a new shop's first week (2026-12-25, #20559) in Romania, Canada, the Emirates and Türkiye, from the installer to the first paid, shipped and invoiced order: start values at every door
@@ -2072,6 +2092,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - commerce/product-review-locked.md: A verified buyer's review keeps its own stars and words (architect 2026-12-13, #15330): Edit Comment draws them as text, no panel save or API update writes them
 - commerce/product-review-request-left-out.md: Whom the review request e-mail leaves alone (#20548): items reviewed or refunded, an order with nothing left, a renewal whose subscription was asked; asked at the start and again at sending
 - commerce/product-reviews-hunt.md: Bug hunt of product reviews (2026-12-13): four faults fixed (moderation stars, the assistant's reply, #15330 locked words, #15331 API reviews), what read clean, what was left
+- commerce/product-set-part-off-listed.md: A set's page lists every part its sale hands over: one switched off or in the Recycle Bin by name and quantity alone, its link drawn as text; which readers follow (#21335)
 - commerce/product-shown-in.md: A product on sale in no product group: "Shown in" on Create Product, the sentence and its button after a save and on the product's screen, the view "On sale, in no group", the assistants' card
 - commerce/product-tax-rate.md: How product tax_rate and tax_zones combine, NULL vs 0.000 semantics, line-total tax in order_items.tax_total, deprecated order_items.tax, PayPal Express tax field.
 - commerce/products-file-round-trip.md: Products file round trip: fixed headings win over custom field labels (#13964); a workbook cell over 32,767 characters is cut with a mark the import refuses (#13965)
@@ -3539,6 +3560,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - workspace/workspace-flows-records-box.md: A list's new posts mailed by themselves to a contact group (records box, contact group, ready flow); features D1 to D13 checked against the code with their PRs
 - workspace/workspace-flows-records-edge.md: Where the window of "Only records new since the last run" opens: which earlier start counts, a run cleared 30 days after its end (monthly or yearly digest), a pause, a new version, Run now, Try
 - workspace/workspace-flows-records-window.md: The flow box Read the records of a list (list_records, #9978): the feed's pick, a page open to everyone, the window of only new records (ws_scheduled_runs.started_at), a record's date, left out, Try
+- workspace/workspace-flows-run-values.md: What GET /workspace/flow-runs/{id} gives per box beyond its status (A5, #2284): threads_in as the walk reads them, outputs from the result's data, what a reader without edit does not get
 - workspace/workspace-flows-runs-again.md: Flow runs names the contact and filters All, Open, Failed; "Try the failed ones again" for a box and a range of days: the question, portions, room for new starts, API and MCP (#19188)
 - workspace/workspace-flows-scheduled-merge.md: Scheduled actions moved into Flows (owner, 2026-10-24): what was decided, the two anchors, what stays a scheduled action, and the PRs of each slice
 - workspace/workspace-flows-set-variable-box.md: Flow variables on the editor (#15760): the Variables group under the flow's name, the "Set a variable" box (set_variable), {{var.<name>}} filled in every box and condition, a trial writes nothing
