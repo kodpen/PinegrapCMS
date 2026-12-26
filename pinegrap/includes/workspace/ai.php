@@ -1720,6 +1720,8 @@ function ws_ai_step($row)
         return 'step';
     }
 
+    // The rounds of look and mend are counted apart (ai_look_rounds.php).
+    $most += (int) ($state['look_turns'] ?? 0);
     $model = ws_ai_model();
 
     // Counted before the call: a web server that cuts the request off in the
@@ -1755,6 +1757,7 @@ function ws_ai_step($row)
     // Only the tools the request's words call for, and load_tools for the
     // rest: every tool's schema is read again at every step.
     $tools = ws_ai_tools_offered($row, $state);
+    $tools = ws_ai_answer_rest_told($tools);
 
     $response = ws_ai_http('POST', '/chat/completions', array(
         'model'       => $model,
@@ -1773,6 +1776,13 @@ function ws_ai_step($row)
     ), ws_ai_call_timeout());
 
     $problem = ws_ai_response_problem($response);
+
+    if (!empty($state['looked']) && ($problem === '')) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_look_rounds.php');
+        $spent = ws_ai_usage_tokens($response['json'] ?? null);
+        ws_look_cost($row, $spent['in'] + $spent['out']);
+        unset($state['looked']);
+    }
 
     // The model may have written for a minute: asked anew before anything it
     // asked for is read, made or written, and before it is called again.
@@ -2010,7 +2020,7 @@ function ws_ai_step($row)
             }
 
             if ($held && ($steps < $most - 2)) {
-                $state['messages'][] = ws_ai_tool_message($call['id'], null, 'A tool above answered with an error or a warning, so what it was to make or change is not there. Fix that first, then call answer again.');
+                $state['messages'][] = ws_ai_tool_message($call['id'], null, 'A tool above answered with an error, a warning or a picture and faults to look at. Deal with that first, then call answer again.');
                 continue;
             }
 
@@ -2111,7 +2121,9 @@ function ws_ai_step($row)
             continue;
         }
 
-        // The 3D guide comes whole (WS_CANVAS_AI_GUIDE).
+        // A long answer is cut by its shape, what is left out said
+        // (ai_answer_shapes.php). The 3D guide comes whole (WS_CANVAS_AI_GUIDE).
+        $result = ws_ai_answer_shaped($name, $call['args'], $result);
         $state['messages'][] = ws_ai_tool_message($call['id'], $result, '', ($name === 'read_3d_guide') ? 20000 : 12000);
     }
 
@@ -2157,7 +2169,8 @@ function ws_ai_turn_order($calls)
  * page, live page, canvas or 3D drawing tool that answered with an error, or whose
  * arguments were not valid JSON (it never ran): the answer was written
  * before the model saw the result and would describe what is not there.
- * A page tool's warning holds it back too.
+ * A page tool's warning holds it back too, and a canvas that is to be
+ * looked at or mended first (canvas_look.php).
  *
  * @param string     $name
  * @param array|null $result null when the arguments were not valid JSON
@@ -2179,7 +2192,7 @@ function ws_ai_holds_answer($name, $result)
         return true;
     }
 
-    return isset($result['error']) || ($page && isset($result['warning']));
+    return isset($result['error']) || ($page && isset($result['warning'])) || !empty($result['mend']) || !empty($result['shown']);
 }
 
 /**
@@ -4429,9 +4442,11 @@ function ws_ai_author_words($kind, $name, $detail = '')
  * @param array $channel
  * @param int   $limit  how many of the latest messages
  * @param string $more  how the reader reads the messages left out
+ * @param string|null $rest read_channel's own answer: '' or the part asked for
+ *                          (ws_ai_answer_channel()); null for a briefing
  * @return string
  */
-function ws_ai_channel_context($viewer, $channel, $limit = 40, $per = 800, $budget = 0, $more = 'read_channel reads them')
+function ws_ai_channel_context($viewer, $channel, $limit = 40, $per = 800, $budget = 0, $more = 'read_channel reads them', $rest = null)
 {
     $limit = max(1, min(100, (int) $limit));
     $per = max(100, (int) $per);
@@ -4502,7 +4517,7 @@ function ws_ai_channel_context($viewer, $channel, $limit = 40, $per = 800, $budg
         }
 
         $text = ws_ai_text($viewer, (string) $row['body'], $refs, $per);
-        $lines[] = $line . ' ' . (isset($heard[(int) $row['file_id']]) ? ws_voice_with_transcript($text, $heard[(int) $row['file_id']], $per) : $text);
+        $lines[(int) $row['id']] = $line . ' ' . (isset($heard[(int) $row['file_id']]) ? ws_voice_with_transcript($text, $heard[(int) $row['file_id']], $per) : $text);
     }
 
     // Within the budget: the newest messages that fit, the rest left to
@@ -4527,21 +4542,15 @@ function ws_ai_channel_context($viewer, $channel, $limit = 40, $per = 800, $budg
         $lines = array_reverse($kept);
     }
 
-    $out[] = 'Latest messages (oldest first):';
-
-    if ($left_out > 0) {
-        $out[] = '(' . $left_out . ' earlier messages are left out; ' . $more . '.)';
-    }
-
-    $out = array_merge($out, $lines);
-
     // Tasks need tasks:read, as in every other read of an application.
     $tasks = (isset($viewer['record_scopes']) && !ws_change_kind_read('task', $viewer['record_scopes']))
         ? array()
         : ws_tasks_list($viewer, array('scope' => 'channel', 'channel_id' => (int) $channel['id'], 'status' => 'open', 'limit' => ($budget > 0) ? 15 : 30));
 
+    $open = array();
+
     if (!empty($tasks)) {
-        $out[] = 'Open tasks of the channel:';
+        $open[] = 'Open tasks of the channel:';
 
         foreach ($tasks as $brief) {
             $people = array();
@@ -4550,13 +4559,27 @@ function ws_ai_channel_context($viewer, $channel, $limit = 40, $per = 800, $budg
                 $people[] = $person['name'] . ' <@user:' . (int) $person['id'] . '>';
             }
 
-            $out[] = '- <#task:' . (int) $brief['id'] . '> ' . $brief['number'] . ' "' . $brief['title'] . '" · ' . $brief['status']
+            $open[] = '- <#task:' . (int) $brief['id'] . '> ' . $brief['number'] . ' "' . $brief['title'] . '" · ' . $brief['status']
                 . (!empty($brief['due_date']) ? ' · due ' . $brief['due_date'] : '')
                 . (!empty($people) ? ' · ' . implode(', ', $people) : '');
         }
     }
 
-    return implode("\n", $out);
+    // A tool's answer holds only so much: the newest messages whole, and the
+    // way to the rest.
+    if ($rest !== null) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_answer_shapes.php');
+
+        return ws_ai_answer_channel($out, $lines, $open, $rest);
+    }
+
+    $out[] = 'Latest messages (oldest first):';
+
+    if ($left_out > 0) {
+        $out[] = '(' . $left_out . ' earlier messages are left out; ' . $more . '.)';
+    }
+
+    return implode("\n", array_merge($out, $lines, $open));
 }
 
 /**
@@ -5434,6 +5457,12 @@ function ws_ai_briefing($row, $asker, $agent = 'ai')
         $request_text = ws_talk_canvas_notes_beside($row, $request_text);
         $asked = array_merge($asked, ws_talk_canvas_no_drawing($row, $request_text));
 
+        // Claude in a channel draws in 3D with its request's routes.
+        if ($claude && pg_drawing_3d_offered()) {
+            require_once(PG_FUNCTIONS_DIR . '/includes/workspace/api_canvas_drawing3d.php');
+            $asked = array_merge($asked, ws_api_canvas_drawing_brief($row));
+        }
+
         // The files it carries, every file sent with it (ws_file_groups.php):
         // Claude fetches them over the API, Pinegrap AI reads them with
         // read_file (ai_files.php). Pinegrap AI is shown the pictures instead,
@@ -6025,7 +6054,7 @@ function ws_ai_tools($row)
             $tools[] = ws_canvas_ai_photo_tool($tool);
 
             // 3D drawings for them, in a talk and a channel (canvas_ai_design3d.php).
-            if (!$note && !$task && pg_drawing_3d_offered()) {
+            if (!$note && !$task && empty($row['from_studio']) && pg_drawing_3d_offered()) {
                 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/canvas_ai_design3d.php');
                 $tools = ws_canvas_design3d_tools($tools, $tool);
             }
@@ -6674,7 +6703,7 @@ function ws_ai_tool_run($row, &$state, $name, $args)
                 return array('error' => 'A talk with an assistant is read with read_talk.');
             }
 
-            $context = ws_ai_channel_context($asker, $channel, (int) ($args['limit'] ?? 60));
+            $context = ws_ai_channel_context($asker, $channel, (int) ($args['limit'] ?? 60), 800, 0, '', ws_ai_answer_rest_of($args));
             ws_ai_seen_add($state, $context);
             ws_ai_tw_seen($state, $context);
 
@@ -6907,6 +6936,20 @@ function ws_ai_tool_run($row, &$state, $name, $args)
 }
 
 /**
+ * The read of a task's latest notes, the latest first.
+ *
+ * @param int $task_id
+ * @return string
+ */
+function ws_ai_task_notes_sql($task_id)
+{
+    return "SELECT id, body, sender_kind, sender_id, created_at FROM ws_task_notes
+        WHERE task_id = '" . (int) $task_id . "' AND deleted_at = 0
+        ORDER BY created_at DESC, id DESC
+        LIMIT 10";
+}
+
+/**
  * A task, as the model reads it.
  *
  * @param array $asker
@@ -6914,6 +6957,22 @@ function ws_ai_tool_run($row, &$state, $name, $args)
  * @return array
  */
 function ws_ai_task_present($asker, $task)
+{
+    return ws_ai_task_words($asker, $task) + ws_ai_task_whole_present($asker, $task);
+}
+
+/**
+ * The words of a task, its people and its latest notes: what
+ * ws_ai_task_present() says without the labels, the stage, the fields and
+ * the rest of ws_ai_task_whole_present().
+ *
+ * @param array      $asker
+ * @param array      $task
+ * @param array|null $refs the tagged records of its texts as the asker sees
+ *                         them, read here when the caller has none
+ * @return array
+ */
+function ws_ai_task_words($asker, $task, $refs = null)
 {
     $people = array();
 
@@ -6924,13 +6983,14 @@ function ws_ai_task_present($asker, $task)
     $notes = array();
 
     if (function_exists('ws_task_work_ready') && ws_task_work_ready()) {
-        $rows = array_reverse((array) db_items("SELECT body, sender_kind, sender_id, created_at FROM ws_task_notes
-            WHERE task_id = '" . (int) $task['id'] . "' AND deleted_at = 0
-            ORDER BY created_at DESC, id DESC
-            LIMIT 10"));
+        $rows = ws_row_ahead('task_notes', $task['id']);
 
-        foreach ($rows as $note) {
-            $notes[] = date('Y-m-d H:i', (int) $note['created_at']) . ' · ' . ws_ai_author($note) . ': ' . ws_ai_text($asker, (string) $note['body'], null, 600);
+        if ($rows === false) {
+            $rows = (array) db_items(ws_ai_task_notes_sql($task['id']));
+        }
+
+        foreach (array_reverse($rows) as $note) {
+            $notes[] = date('Y-m-d H:i', (int) $note['created_at']) . ' · ' . ws_ai_author($note) . ': ' . ws_ai_text($asker, (string) $note['body'], $refs, 600);
         }
     }
 
@@ -6938,7 +6998,7 @@ function ws_ai_task_present($asker, $task)
         'tag'         => '<#task:' . (int) $task['id'] . '>',
         'number'      => ws_task_number($task['id']),
         'title'       => (string) $task['title'],
-        'description' => ws_ai_text($asker, (string) $task['description'], null, 3000),
+        'description' => ws_ai_text($asker, (string) $task['description'], $refs, 3000),
         'status'      => (string) $task['status'],
         'priority'    => (string) $task['priority'],
         'start_date'  => $task['start_date'] ?: null,
@@ -6946,7 +7006,7 @@ function ws_ai_task_present($asker, $task)
         'assignees'   => $people,
         'channel'     => ((int) $task['channel_id'] > 0) ? '<#channel:' . (int) $task['channel_id'] . '>' : null,
         'notes'       => $notes,
-    ) + ws_ai_task_whole_present($asker, $task);
+    );
 }
 
 /**
@@ -7070,6 +7130,14 @@ function ws_ai_record_present($asker, $type, $id)
         }
 
         $out['lines'] = $lines;
+
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_answer_shapes.php');
+
+        // The first 100 of more: the count is said beside a cut answer.
+        if ((count($lines) === 100) && (ws_ai_answer_length($out) > WS_AI_ANSWER_ROOM)) {
+            $count = (int) db_value("SELECT COUNT(*) FROM order_items WHERE order_id = '" . (int) $id . "'");
+            $out['lines_note'] = 'The order has ' . $count . ' lines' . (($count > 100) ? '; the first 100 are read here, all of them with read_site (kind orders, this id).' : '.');
+        }
     }
 
     return $out;

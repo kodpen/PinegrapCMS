@@ -421,7 +421,9 @@ function ws_step_whatsapp_fallback($action, $context, $email, $why, $email_error
     $subject = ws_scheduled_fill_cut(ws_scheduled_fill((string) $action['fallback_subject'], $context), $limits['email_subject']);
     $body = ws_scheduled_fill_cut(ws_scheduled_fill((string) $action['fallback_body'], $context), $limits['email_body']);
     $source = !empty($context['flow']['id']) ? 'flow:' . (int) $context['flow']['id'] : '';
-    $sent = ws_scheduled_mail($to['to'], $subject, $body, 'plain_text', $to['marketing'], $source);
+    $sent = ws_flow_mail_in_language($action, function () use ($to, $subject, $body, $source) {
+        return ws_scheduled_mail($to['to'], $subject, $body, 'plain_text', $to['marketing'], $source);
+    });
 
     if ($sent === 0) {
         return array('ok' => false, 'text' => $why . ' ' . lang('The e-mail in its place could not be sent either.'), 'data' => array('sent' => 0, 'emailed' => 0));
@@ -447,6 +449,7 @@ function ws_step_whatsapp_do($action, $context, $reference, $person = array())
     ws_step_whatsapp_load();
     $email = (string) ($person['email'] ?? '');
     $email_error = (string) ($person['email_error'] ?? '');
+    $action += array_intersect_key($person, array('language' => true));
     $number = pg_sms_number((string) $action['to']);
 
     if ($number === '') {
@@ -502,22 +505,77 @@ function ws_step_whatsapp_do($action, $context, $reference, $person = array())
  * @param array $owner
  * @param array $run
  * @param bool  $fallback whether the box may send an e-mail
+ * @param bool  $marketing ws_step_whatsapp_marketing()
  * @return array number (E.164 digits, '' for none), email, error (why
- *               there is no number), email_error
+ *               there is no number), email_error; a sales quote's with the
+ *               e-mail's language
  */
-function ws_step_whatsapp_person($owner, $run, $fallback)
+function ws_step_whatsapp_person($owner, $run, $fallback, $marketing = false)
 {
-    $phone = ws_step_sms_person($owner, $run);
-    $mail = $fallback ? ws_flow_mail_person($owner, $run) : array('email' => '', 'error' => '');
+    $phone = ws_step_sms_person($owner, $run, $marketing);
+    $mail = $fallback ? ws_flow_mail_person($owner, $run, $marketing) : array('email' => '', 'error' => '');
     $email = ((string) ($mail['error'] ?? '') === '') ? (string) ($mail['email'] ?? '') : '';
 
     return array('number' => $phone['number'], 'email' => $email, 'error' => ws_step_whatsapp_person_error($phone['error']),
-        'email_error' => (string) ($mail['error'] ?? ''));
+        'email_error' => (string) ($mail['error'] ?? '')) + array_intersect_key($mail, array('language' => true));
+}
+
+/**
+ * Whether the box's template is a marketing one, as Meta has it now.
+ *
+ * @param array $config the box's settings
+ * @return bool
+ */
+function ws_step_whatsapp_marketing($config)
+{
+    ws_step_whatsapp_load();
+    $key = ws_step_whatsapp_template_split((string) ($config['template'] ?? ''));
+    $template = pg_whatsapp_template_find($key['name'], $key['language']);
+
+    return is_array($template) && (strtoupper((string) $template['category']) === 'MARKETING');
+}
+
+/**
+ * What a try of a marketing box says when the message would be refused as
+ * it is queued, or its e-mail for want of a yes: the run's own words.
+ *
+ * @param array    $person   ws_step_whatsapp_person(), with a number or an address
+ * @param bool     $fallback whether the box may send an e-mail
+ * @param callable $number   number => why no marketing message may go, ''
+ * @param callable $email    address => why no marketing e-mail may go, ''
+ * @return array said ('' when the message or its e-mail goes as asked),
+ *               idle (whether nothing goes at all)
+ */
+function ws_step_whatsapp_refusal_said($person, $fallback, $number, $email)
+{
+    $why = (string) $person['error'];
+
+    if ((string) $person['number'] !== '') {
+        $refused = (string) call_user_func($number, (string) $person['number']);
+
+        if ($refused === '') {
+            return array('said' => '', 'idle' => false);
+        }
+
+        $why = lang(array('string' => 'The WhatsApp message was not queued: {var:1}', 'vars' => $refused));
+    }
+
+    if (!$fallback) {
+        return array('said' => $why, 'idle' => true);
+    }
+
+    $to = ws_step_whatsapp_fallback_to(array('recipient' => 'record_person', 'category' => 'MARKETING'), (string) $person['email'], $email, (string) ($person['email_error'] ?? ''));
+
+    if ($to['error'] !== '') {
+        return array('said' => $why . ' ' . $to['error'], 'idle' => true);
+    }
+
+    return array('said' => $why . ' ' . lang('Without a number, or when it cannot be queued, an e-mail goes in its place.'), 'idle' => false);
 }
 
 /**
  * Whether the box ends with nothing sent before it is queued: no number, and
- * no e-mail to send in its place, or a buyer the marketplace tells, to whom
+ * no e-mail or no address to send one to in its place, or a buyer the marketplace tells, to whom
  * that e-mail does not go either. Pure but for lang().
  *
  * @param array $person   ws_step_whatsapp_person()
@@ -526,7 +584,27 @@ function ws_step_whatsapp_person($owner, $run, $fallback)
  */
 function ws_step_whatsapp_nothing_goes($person, $fallback)
 {
-    return ((string) $person['number'] === '') && (!$fallback || ((string) $person['error'] === ws_flow_marketplace_buyer_line()));
+    return ((string) $person['number'] === '') && (!$fallback || ((string) ($person['email'] ?? '') === '') || ((string) $person['error'] === ws_flow_marketplace_buyer_line()));
+}
+
+/**
+ * Why such a box sent nothing, as the run and a try say it: why there is no
+ * number, and why no e-mail went in its place when the box asks for one.
+ * Pure but for lang().
+ *
+ * @param array $person   ws_step_whatsapp_person()
+ * @param bool  $fallback whether the box may send an e-mail
+ * @return string
+ */
+function ws_step_whatsapp_nothing_said($person, $fallback)
+{
+    $why = (string) $person['error'];
+
+    if (!$fallback || ($why === ws_flow_marketplace_buyer_line())) {
+        return $why;
+    }
+
+    return $why . ' ' . ws_step_whatsapp_fallback_to(array('recipient' => 'record_person'), '', 'ws_flow_mail_marketing_refusal', (string) ($person['email_error'] ?? ''))['error'];
 }
 
 /**

@@ -18,6 +18,7 @@ description: The ERP invoice register prints at most 500 rows and names both num
 
 ## Where is it tested?
 - `tests/erp_invoice_search_test.php`: the search.
+- `tests/callback_by_reference_test.php`: no `array_map()` names a function that takes a reference. `array_map('reset', …)` over the e-document labels wrote a PHP warning on every opening of the list.
 - `tests/erp_invoice_register_count_test.php` pins the shared cap, the count over `$where`, the note, the line under the table and their Turkish values.
 
 Related: docs/memory/erp/erp-quotes.md, docs/memory/ui/list-and-table-screens.md

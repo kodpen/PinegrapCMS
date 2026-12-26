@@ -422,6 +422,8 @@
 - decisions-made-product-399.md: Decisions made, product part 399 (2026-12-26, architect), rules only: an unproven address, the checkout's marketing box, kept conversations, an erasure's copies, the Studio, a counter sale
 - decisions-made-product-4.md: Decisions list, product part 4 (2026-10-29 evening on): the carrier return label on the returns screen, the W20b starter library, Speculation Rules prefetch
 - decisions-made-product-40.md: Decisions list, product part 40 (2026-11-09 on): standing feature rules (legacy stays, global audience, no design variables); workflow tables like SQL tables; a product photo's alt text
+- decisions-made-product-400.md: Decisions made, product part 400 (2026-12-26, owner polls 570, 572, 573, 574, 577): a checkout box's marketing answer, units not in the shop, an assistant's standing permission, a fine price
+- decisions-made-product-401.md: Decisions made, product part 401 (2026-12-26, architect): an exchange's papers and affiliate, an order sent again, a fee form's campaign, completing a submission asks a person, a typed 1.085
 - decisions-made-product-41.md: Decisions list, product part 41 (2026-11-09 on): Workspace scheduling in one place (no Scheduled flow window, one flow list); the new dashboard's System Status card: look, lights off, chips in sight
 - decisions-made-product-42.md: Decisions list, product part 42 (2026-11-10 on): one modern picker for a file or a page (no "Choose from File Manager" button), its screens, archived pages; the image editor's clip timeline and length
 - decisions-made-product-43.md: Decisions list, product part 43 (2026-11-11 on): classic styles sharing a CSS/JS set move as one "Legacy" design, its badge "Legacy" / "Eski", what follows the move (#8671)
@@ -517,6 +519,7 @@
 - decisions-made-schema-124.md: Decisions made, schema part 124 (2026-12-26, architect): seven measured indexes in one step of the open version, and a wide index on ws_messages that was refused
 - decisions-made-schema-125.md: Decisions made, schema part 125 (2026-12-26, owner polls 552 and 553): the parts of a returned set the buyer kept, order_return_item_parts, and the share measured by the price at the sale
 - decisions-made-schema-126.md: Decisions made, schema part 126 (2026-12-26, owner polls 558, 565 and 567): ws_time_rates for stored hourly rates, the columns of a continued and pinned conversation, a chain's two columns
+- decisions-made-schema-127.md: Decisions made, schema part 127 (2026-12-26, owner polls 571, 575, 576, 577): a pack row for each parcel, what a return paid on an exchange, an order's staff note, ws_standing_leaves
 - decisions-made-schema-13.md: Decisions list, schema part 13 (2026-11-08 on): agent channel switch (AC); channel memory and agent mark (A5); A7 undo; GitHub channel links (G2); carrier service on a shipping method (R2)
 - decisions-made-schema-14.md: Decisions list, schema part 14 (2026-11-09 on): a bundle's own back order choice (bundle_backorder); the workflow table bin and row numbers; the team replies right; agent token counts and limit
 - decisions-made-schema-15.md: Decisions list, schema part 15 (2026-11-10 on): ws_messages.via_client_id, ws_ai_requests.claimed_device_id, the Workspace mail screen's columns and ws_mail_reads, the image editor's largest upload

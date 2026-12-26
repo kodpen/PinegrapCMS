@@ -135,12 +135,13 @@ function pg_audit_as_site($on = null)
  * @param string $table
  * @param int    $id
  * @param array  $before  empty for a create
+ * @param string|null $label pg_audit_record()'s
  * @return bool  whether a line was written
  */
-function pg_audit_site_record($action, $table, $id, array $before = array())
+function pg_audit_site_record($action, $table, $id, array $before = array(), $label = null)
 {
     $was = pg_audit_as_site(true);
-    $written = pg_audit_record($action, $table, $id, $before);
+    $written = pg_audit_record($action, $table, $id, $before, $label);
     _pg_audit_site_contact_left($action, $table, array((int) $id => $before));
     pg_audit_as_site($was);
 

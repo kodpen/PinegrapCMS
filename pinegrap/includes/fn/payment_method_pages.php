@@ -19,15 +19,15 @@ if (!defined('PG_FUNCTIONS_DIR')) {
 
 /**
  * The variable the checkout pages hand a method to their layout in: PayPal
- * Express Checkout and the gift card box have their own, the payment drivers
- * share a list.
+ * Express Checkout, Pay with iyzico and the gift card box have their own, the
+ * payment drivers share a list.
  *
  * @param string $method a checkout method, or 'Givex'
  * @return string with its dollar sign
  */
 function pg_payment_method_layout_variable($method)
 {
-    $own = array('PayPal Express Checkout' => '$paypal_express_checkout', 'Givex' => '$gift_card_code');
+    $own = array('PayPal Express Checkout' => '$paypal_express_checkout', 'Pay With Iyzico' => '$pay_with_iyzico', 'Givex' => '$gift_card_code');
 
     return $own[(string) $method] ?? '$payment_driver_methods';
 }
