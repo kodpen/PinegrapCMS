@@ -10,7 +10,7 @@ module: menu_counts
 - The function asks no right and keeps no name: it is called inside the row's gate only.
 
 ## Where is it kept?
-- In `config_text`, rows `menu_count_to_ship` and `menu_count_out_of_stock`: `form` (the text's version, `PG_MENU_COUNT_FORM`), `count`, `oldest`, `at` (counted), `tried` (last begun). A table, not a file: two web servers of one site share it.
+- In `config_text`, rows `menu_count_to_ship` and `menu_count_out_of_stock`: `form` (the text's version, `PG_MENU_COUNT_FORM`), `count`, `oldest`, `older` (To ship alone: how many are from before the dashboard's window, `dashboard-older-waiting.md`), `at` (counted), `tried` (last begun). A table, not a file: two web servers of one site share it.
 - The age is worked out with the database's clock, read in the same query. A moment ahead of it (the clock was set back) counts as long ago.
 - A site without the table, or one that cannot write it, keeps the count in the session as before.
 
@@ -36,7 +36,7 @@ module: menu_counts
 - Nothing drops the kept number after an order is shipped or a product restocked: no one place runs after every such write, and in a large shop each drop would make the next page wait for a whole count.
 
 ## What still counts per session?
-- The older orders' line of the dashboard (`dashboard-older-waiting.md`): `menu_counts.older_to_ship`, a read over the whole history once a minute for each person, only when an order from before the window waits.
+- Forms alone (`main-menu-forms-unread.md`): it counts what the person may open. The dashboard's older orders come with the To ship count since #21359.
 
 Test: `tests/menu_counts_test.php`.
 

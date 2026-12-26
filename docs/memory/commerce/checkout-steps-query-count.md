@@ -9,7 +9,7 @@ module: ecommerce, product_form_pieces, widgets_shipping_method
 - What was answered on the lines' product forms: `pg_product_form_order_answered()`, handed to `pg_product_form_order_pieces()` as its fourth value by the receipt and View Order. The plain text receipt of the mail asks a line at a time.
 
 ## When does update_order_item_taxes() write a line?
-- When its row holds another tax, rate or country than the one just worked out, or still a unit tax (`pg_order_line_tax_held()`, exact, NULL is a difference). Before, every view of the order preview and the express order wrote every line.
+- When its row holds another tax, rate, country or reason for no tax than the one just worked out, or still a unit tax (`pg_order_line_tax_held()`, exact, NULL is a difference). Before, every view of the order preview and the express order wrote every line.
 - The amounts, their rounding and the order of the steps are the same; so are the rows afterwards, compared after a new cart, a moved address, a changed quantity and an exempt order.
 
 ## What do the pages cost?

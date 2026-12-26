@@ -14,12 +14,11 @@ module: bundles, returns_stock, returns_stock_form
 ## What does a return's screen say of a set?
 - The contents as sold (`order_item_components`), under the line's name at every status, never today's contents of the set (`pg_return_stock_contents_text()`).
 - In "Goods in Stock" each part has two boxes: units fit for sale (`part_<line>_<product>`) and "Kept by the buyer" (`kept_<line>_<product>`). Kept units go into no stock, neither for sale nor to a location closed to sale; the two together may not pass the units of the return.
-- The suggested refund does not change with a kept part: no rule prices a part. Staff type the amount.
+- The suggested refund does not change with a kept part: staff type the amount.
 
 ## Where is a kept part stored?
-- Nowhere of its own. It is worked out from the stock moves (`pg_return_stock_kept()`): with the unfit ones at a location, what is missing was kept; with "nowhere", kept and thrown away read as one ("in no stock: kept by the buyer or thrown away").
-- The audit trail holds what was said, on a site without stock locations too.
-- So the reports count a kept part as lost on unfit goods when the unfit ones went nowhere. A column would be needed to tell the two apart.
+- In `order_return_item_parts`, a row for each part ([[order-returns-set-parts]]).
+- A return received before that table has no rows and is worked out from the stock moves (`pg_return_stock_kept()`): with the unfit ones at a location, what is missing was kept; with "nowhere", kept and thrown away read as one ("in no stock: kept by the buyer or thrown away"), and the reports count it as lost.
 
 ## How does a set's minimum stock work?
 - A set at minimum M with N of a part needs M × N of the part. A part's need is the larger of its own minimum and the largest need of the sets that hold it, never the sum: all of them read the same units (`pg_product_stock_need()`, SQL twin `erp_stock_need_sql()`).

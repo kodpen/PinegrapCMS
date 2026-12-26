@@ -31,7 +31,8 @@ define('PG_MENU_COUNT_FORM', 1);
  * A kept text as an array. Pure.
  *
  * @param mixed $text not a text: nothing is kept
- * @return array count (int, null when none was ever kept), oldest, at (when
+ * @return array count (int, null when none was ever kept), oldest, older (how
+ *               many of them are from before the dashboard's window), at (when
  *               it was counted), tried (when a count was last begun)
  */
 function pg_menu_count_parse($text)
@@ -45,6 +46,7 @@ function pg_menu_count_parse($text)
     return array(
         'count'  => isset($kept['count']) ? (int) $kept['count'] : null,
         'oldest' => (int) ($kept['oldest'] ?? 0),
+        'older'  => (int) ($kept['older'] ?? 0),
         'at'     => (int) ($kept['at'] ?? 0),
         'tried'  => (int) ($kept['tried'] ?? 0),
     );
@@ -86,11 +88,11 @@ function pg_menu_count_due(array $kept, $now)
  * is no number. Pure.
  *
  * @param array $kept as pg_menu_count_parse() gives it
- * @return array count, oldest
+ * @return array count, oldest, older
  */
 function pg_menu_count_answer(array $kept)
 {
-    return array('count' => (int) $kept['count'], 'oldest' => (int) $kept['oldest']);
+    return array('count' => (int) $kept['count'], 'oldest' => (int) $kept['oldest'], 'older' => (int) $kept['older']);
 }
 
 /**
@@ -142,9 +144,10 @@ function pg_menu_count_store()
  * Where nothing can be kept for the site the count is kept in the session.
  *
  * @param string     $name  a short name in lower case letters and underscores
- * @param callable   $count gives array(count, oldest), null when it failed
+ * @param callable   $count gives array(count, oldest) and, where it has one,
+ *                          older; null when it failed
  * @param array|null $store as pg_menu_count_store() gives it
- * @return array count, oldest (Unix time or 0)
+ * @return array count, oldest (Unix time or 0), older
  */
 function pg_menu_count_kept($name, $count, $store = null)
 {
@@ -212,7 +215,7 @@ function pg_menu_count_kept($name, $count, $store = null)
  * @param string   $name
  * @param callable $count as for pg_menu_count_kept()
  * @param int      $now
- * @return array count, oldest
+ * @return array count, oldest, older
  */
 function pg_menu_count_in_session($name, $count, $now)
 {

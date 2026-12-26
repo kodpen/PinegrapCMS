@@ -6739,19 +6739,22 @@ function pg_order_installment_charge($lines, $discount, $charges, $installment, 
  * that is NULL is. Pure.
  *
  * @param array  $row       held_tax_total, held_tax and, where the columns
- *                          exist, held_tax_rate and held_tax_country, as read
+ *                          exist, held_tax_rate, held_tax_country and
+ *                          held_tax_reason, as read
  * @param int    $tax_total
  * @param float  $rate
  * @param string $country   pg_tax_line_country()
+ * @param string $reason    pg_order_tax_reason()
  * @return bool
  */
-function pg_order_line_tax_held(array $row, $tax_total, $rate, $country)
+function pg_order_line_tax_held(array $row, $tax_total, $rate, $country, $reason = '')
 {
     $written = array(
         'held_tax_total' => (string) (int) $tax_total,
         'held_tax' => '0',
         'held_tax_rate' => number_format((float) $rate, 3, '.', ''),
         'held_tax_country' => (string) $country,
+        'held_tax_reason' => (string) $reason,
     );
 
     foreach (array_intersect_key($written, $row) as $column => $value) {
@@ -6829,12 +6832,15 @@ function update_order_item_taxes($ship_to_addresses = array())
             ? ", tax_country = '" . escape(pg_tax_line_country(pg_tax_switched_on(), false, $country, date('Y-m-d'))) . "'"
             : '';
     };
+    // And why it is charged none (order_items.tax_reason), '' on a taxed line.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_tax_reason.php');
 
     // if order is tax-exempt by the box, clear tax from all order items
     if (($tax_mode === 'exempt') && ($exempt_places === null)) {
         $query = "UPDATE order_items
 
-                 SET tax_total = 0, tax = 0" . $rate_sql(0) . $country_sql('') . "
+                 SET tax_total = 0, tax = 0" . $rate_sql(0) . $country_sql('')
+                    . pg_order_tax_reason_exempt_sql((int) ($_SESSION['ecommerce']['order_id'] ?? 0), $ship_to_addresses, date('Y-m-d')) . "
 
                  WHERE order_id = ?";
         $result = db_q($query, array((string) ($_SESSION['ecommerce']['order_id'] ?? ''))) or output_error(lang('Query failed.'));
@@ -6917,7 +6923,9 @@ function update_order_item_taxes($ship_to_addresses = array())
 
                         order_items.tax_rate AS held_tax_rate," : "") . ($with_country ? "
 
-                        order_items.tax_country AS held_tax_country," : "") . ($with_saved ? "
+                        order_items.tax_country AS held_tax_country," : "") . (pg_order_tax_reason_ready() ? "
+
+                        order_items.tax_reason AS held_tax_reason," : "") . ($with_saved ? "
 
                         order_items.saved_for_later," : "") . "
 
@@ -6966,6 +6974,9 @@ function update_order_item_taxes($ship_to_addresses = array())
                     'alone' => !empty($order_item['saved_for_later'])
                         || !pg_order_line_charged_today($order_item['recurring'], $order_item['recurring_start_date'], $order_item['start'], $today, $clearcommerce),
                 );
+                $lines[(int) $order_item['id']]['reason'] = pg_order_tax_reason($order_item, array('tax_on' => pg_tax_switched_on(), 'rate' => $lines[(int) $order_item['id']]['rate'],
+                    'mode' => $line_mode, 'ship_to_id' => (int) $ship_to['ship_to_id'], 'country' => $line_country, 'site_country' => $site_country,
+                    'zone_rate' => $zone_rate, 'list_country' => $list_country, 'date' => $today));
             }
         }
 
@@ -6984,13 +6995,13 @@ function update_order_item_taxes($ship_to_addresses = array())
         foreach ($lines as $id => $line) {
             // A page that only shows the cart again works out what the row
             // holds already: that is not written.
-            if (pg_order_line_tax_held($held[$id], (int) $taxes[$id], $line['rate'], pg_tax_line_country(pg_tax_switched_on(), false, $line['country'], $today))) {
+            if (pg_order_line_tax_held($held[$id], (int) $taxes[$id], $line['rate'], pg_tax_line_country(pg_tax_switched_on(), false, $line['country'], $today), $line['reason'])) {
                 continue;
             }
 
             $query = "UPDATE order_items
 
-                     SET tax_total = ?, tax = '0'" . $rate_sql($line['rate']) . $country_sql($line['country']) . "
+                     SET tax_total = ?, tax = '0'" . $rate_sql($line['rate']) . $country_sql($line['country']) . pg_order_tax_reason_set_sql($line['reason']) . "
 
                      WHERE id = ?";
             $result = db_q($query, array((string) (int) $taxes[$id], (string) (int) $id)) or output_error(lang('Query failed.'));
@@ -13718,6 +13729,12 @@ function pg_product_copy_extra_sql($row, $ai_fields, $now = null)
         $values .= "'" . pg_product_tax_class_parse($row['tax_class']) . "',";
     }
 
+    // Money the store passes on for its customer: a copy is the same charge.
+    if (array_key_exists('on_behalf', $row)) {
+        $columns .= 'on_behalf,';
+        $values .= "'" . (((string) $row['on_behalf'] === '1') ? 1 : 0) . "',";
+    }
+
     // The "Gives tickets" mark (11.0.247): a copy of a ticket product left
     // without it sold places that gave no ticket.
     if (array_key_exists('gives_tickets', $row)) {
@@ -13735,6 +13752,13 @@ function pg_product_copy_extra_sql($row, $ai_fields, $now = null)
     if (array_key_exists('proof_required', $row)) {
         $columns .= 'proof_required,';
         $values .= "'" . (((string) $row['proof_required'] === '1') ? 1 : 0) . "',";
+    }
+
+    // A copy has the right of withdrawal its product has, or none for the
+    // same reason.
+    if (array_key_exists('withdrawal_exempt', $row)) {
+        $columns .= 'withdrawal_exempt,';
+        $values .= "'" . e(substr((string) $row['withdrawal_exempt'], 0, 16)) . "',";
     }
 
     if (array_key_exists('bundle', $row) && array_key_exists('bundle_pricing', $row) && array_key_exists('bundle_discount_bp', $row)) {
@@ -15474,6 +15498,16 @@ function process_order_cancellation_locked($order_id, $reason = '', $is_admin = 
     // Only with tickets on; those waiting for a freed date are mailed.
     pg_order_event_places_cancelled($order_id);
 
+    // ── Free the order's one-use key code ──────────────────────────────
+    // A restore uses it again.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_key_code.php');
+    $freed_key_code = pg_order_key_code_move($order_id, 'free', $user_id);
+    if ($freed_key_code !== '') {
+        log_activity(pg_log_lang(array(
+            'string' => 'Order #{var:1}: the one-use key code {var:2} can be used again.',
+            'vars'   => array($order_log_number, $freed_key_code))));
+    }
+
     // ── The booking whose deposit the order holds ───────────────────────
     // Cancelled with it when the person said so; with nobody asked it stays
     // and its staff member is told. A restore does not book it again.
@@ -15508,17 +15542,39 @@ function process_order_cancellation_locked($order_id, $reason = '', $is_admin = 
     $refund_columns_exist  = _orders_has_refund_columns();
 
     $void_lock = '';
+    $void_attempt = null;
 
     if ($payment_plan['action'] === 'void') {
         // The service's refund message (Stripe charge.refunded) can arrive
         // before refund_status is written; payment_callback.php waits for
         // this lock, then reads the order again, so the void counts as known.
-        // Not waited for: one held elsewhere leaves the void unlocked.
+        // Every refund of the order takes it: one held elsewhere, or that
+        // wrote its amount or its attempt since the order was read, leaves
+        // the payment to staff.
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_refund_attempts.php');
         $void_lock = pg_payment_refund_lock_name((int) $order_id);
-        if ((int) db_value("SELECT GET_LOCK('" . e($void_lock) . "', 0)") !== 1) {
+        $void_free = false;
+
+        if (!pg_payment_refund_locks_take(array($void_lock), 0)) {
             $void_lock = '';
+        } else {
+            $refunded_now = pg_schema_has('orders', 'refunded_amount') ? (int) db_value("SELECT COALESCE(refunded_amount, 0) FROM orders WHERE id = '" . $order_id . "'") : 0;
+            $payment_plan['attempt'] = pg_refund_attempt_open($order_id);
+            $void_free = ($payment_plan['attempt'] === null) && ($refunded_now === (int) $order['refunded_amount']);
         }
 
+        // Written down before the service is asked.
+        if ($void_free && pg_refund_attempts_ready()) {
+            $void_attempt = pg_refund_attempt_start($order, $cancel_driver, (int) $payment_plan['remaining'], 'cancel', (int) $user_id);
+            $void_free = ($void_attempt !== null);
+        }
+
+        if (!$void_free) {
+            $payment_plan['action'] = 'manual';
+        }
+    }
+
+    if ($payment_plan['action'] === 'void') {
         // The driver is given the orders row as the cancellation left it, so
         // the reason just typed goes to the service as the description.
         $cancelled_order = db_item("SELECT * FROM orders WHERE id = '" . e($order_id) . "' LIMIT 1");
@@ -15529,10 +15585,11 @@ function process_order_cancellation_locked($order_id, $reason = '', $is_admin = 
 
         // pg_payment_call() never throws: an exception inside the driver comes
         // back as a failure, which the outcome logs as an EXCEPTION line.
+        $cancel_answer = pg_payment_call($cancel_driver, 'cancel', array(pg_refund_attempt_order($cancelled_order, $void_attempt), (string) $order['transaction_id']));
         $cancel_outcome = pg_payment_cancel_outcome(
             $order_log_number,
             (string) $order['transaction_id'],
-            pg_payment_call($cancel_driver, 'cancel', array($cancelled_order, (string) $order['transaction_id'])),
+            $cancel_answer,
             pg_payment_log_name($cancel_driver)
         );
 
@@ -15547,6 +15604,10 @@ function process_order_cancellation_locked($order_id, $reason = '', $is_admin = 
         $refund_status_outcome = $cancel_outcome['refund_status'];
         $refund_reference      = $cancel_outcome['refund_reference'];
         $refund_refusal        = $cancel_outcome['refusal'];
+
+        if (($void_attempt !== null) && !$cancel_answer['success'] && $cancel_answer['unclear']) {
+            pg_refund_attempt_unclear($void_attempt, $cancel_answer, $order);
+        }
     } elseif ($payment_plan['action'] === 'manual') {
         // No auto-refund — but money did change hands, so flag for the operator.
         // The amounts are named in the currency the order was charged in
@@ -15563,6 +15624,11 @@ function process_order_cancellation_locked($order_id, $reason = '', $is_admin = 
             log_activity(pg_log_lang(array(
                 'string' => 'Order #{var:1}: {var:2} of the payment was refunded before the cancellation, so the payment was not voided; only the amount above is still to return.',
                 'vars'   => array($order_log_number, pg_order_money($order, $payment_plan['refunded'])))));
+        }
+        if (is_array($payment_plan['attempt'] ?? null)) {
+            log_activity(pg_log_lang(array(
+                'string' => 'Order #{var:1}: its payment was not refunded by itself, because refund attempt {var:2} of {var:3} has no clear answer yet. Settle it on the order\'s screen before the money is given back another way.',
+                'vars'   => array($order_log_number, (int) $payment_plan['attempt']['id'], pg_order_money($order, (int) $payment_plan['attempt']['amount'])))));
         }
         if ($elsewhere['amount'] > 0) {
             log_activity(pg_log_lang(array(
@@ -15612,8 +15678,15 @@ function process_order_cancellation_locked($order_id, $reason = '', $is_admin = 
         );
     }
 
+    // The order says how the void ended before its attempt does: a process
+    // that ends in between leaves the attempt open.
+    if (($void_attempt !== null) && ($cancel_answer['success'] || !$cancel_answer['unclear'])) {
+        pg_refund_attempt_close($void_attempt, $cancel_answer['success'] ? 'done' : 'refused',
+            $cancel_answer['success'] ? array('reference' => (string) $refund_reference) : array('message' => pg_refund_attempt_words($cancel_answer)));
+    }
+
     if ($void_lock !== '') {
-        db_value("SELECT RELEASE_LOCK('" . e($void_lock) . "')");
+        pg_payment_refund_locks_release(array($void_lock));
     }
 
     // A payment given back leaves the till its automatic receipt came into.
@@ -16011,7 +16084,8 @@ function pg_order_cancel_row($order_id)
 //  'driver'    the driver that cancels the payment, '' for none;
 //  'unread'    the refund is staff's only because of $unread;
 //  'elsewhere' pg_refund_elsewhere(), amount 0 when nothing was looked for;
-//  'asks'      the refund is staff's unless somebody confirms that amount.
+//  'asks'      the refund is staff's unless somebody confirms that amount;
+//  'attempt'   the open refund attempt that keeps the void from being sent.
 function pg_order_cancel_settle(array $order, $unread = false, $attempt_refund = null, $money_elsewhere = null)
 {
     $auto_refund = ($attempt_refund === null)
@@ -16030,6 +16104,15 @@ function pg_order_cancel_settle(array $order, $unread = false, $attempt_refund =
         pg_order_card_uncharged($order),
         pg_order_cancel_received($order)
     ) + array('driver' => $driver, 'unread' => false, 'elsewhere' => array('amount' => 0), 'asks' => false);
+
+    // A refund nobody knows the end of may have sent this money already, so
+    // no void is sent, and whoever gives it back by hand is told of it.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_refund_attempts.php');
+    $plan['attempt'] = ($plan['action'] !== 'none') ? pg_refund_attempt_open((int) $order['id']) : null;
+
+    if (($plan['action'] === 'void') && ($plan['attempt'] !== null)) {
+        $plan['action'] = 'manual';
+    }
 
     if ($plan['action'] !== 'void') {
         return $plan;
@@ -16172,6 +16255,12 @@ function pg_order_restore_refused($order_id)
     return is_array($row) && pg_order_refunded_in_full($row);
 }
 
+// Why an order whose refund attempt has no clear answer is not restored.
+function pg_order_restore_unclear_message()
+{
+    return lang('A refund of this order got no clear answer yet, so the order cannot be restored. Settle that refund attempt first.');
+}
+
 // What Restore answers on a cancelled order refunded in full, on the order
 // screen, in the API and in the Workspace.
 function pg_order_restore_refunded_message()
@@ -16233,6 +16322,14 @@ function pg_order_restore_cancelled_locked($order_id, $status = 'complete', &$re
     $order_id = (int) $order_id;
     $status   = ($status === 'exported') ? 'exported' : 'complete';
     $refusal  = '';
+
+    // While nobody knows whether a refund of it went out, neither side can be
+    // written.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_refund_attempts.php');
+    if (pg_refund_attempt_open($order_id) !== null) {
+        $refusal = 'refund_unclear';
+        return false;
+    }
 
     // A cancelled order whose money went back in full is not completed
     // again: the stock, tickets, access and commissions would come back while
@@ -16296,6 +16393,16 @@ function pg_order_restore_cancelled_locked($order_id, $status = 'complete', &$re
 
     // The event places the cancellation gave back are taken again.
     pg_order_event_places_restored($order_id, $tickets_back);
+
+    // The one-use key code the cancellation freed, unless another order used
+    // it meanwhile (pg_order_key_code_elsewhere_text()).
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_key_code.php');
+    $taken_key_code = pg_order_key_code_move($order_id, 'take', defined('USER_ID') ? (int) USER_ID : 0);
+    if ($taken_key_code !== '') {
+        log_activity(pg_log_lang(array(
+            'string' => 'Order #{var:1}: the one-use key code {var:2} is used up again.',
+            'vars'   => array(pg_order_log_number($cancelled_order), $taken_key_code))));
+    }
 
     // The stock the cancellation put back is taken again, as far as the
     // stock holds (pg_order_stock_take_again(): never more than went back).
@@ -17002,6 +17109,8 @@ function pg_erp_overdue_badge_sql($today)
  */
 function pg_erp_overdue_amount_sql($today)
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/erp_settled.php');
+
     $today = pg_erp_overdue_day($today);
     $unit = defined('BASE_CURRENCY_CODE') ? pg_currency_minor_step((string) BASE_CURRENCY_CODE) : 1;
     // Whole units of a currency without decimals, unless the invoice was
@@ -17009,7 +17118,7 @@ function pg_erp_overdue_amount_sql($today)
     $step = ($unit > 1) ? 'IF(i.grand_total_base % ' . $unit . ' = 0, ' . $unit . ', 1)' : '1';
 
     return "SELECT COALESCE(SUM(ROUND(i.grand_total_base * (i.grand_total
-            - (SELECT COALESCE(SUM(s.amount), 0) FROM erp_settlements s WHERE s.invoice_id = i.id AND s.doc_date <= '" . $today . "')
+            - " . pg_erp_settled_sql('e.invoice_id = i.id', $today) . "
             - COALESCE(ret.returned, 0)) / i.grand_total / " . $step . ") * " . $step . "), 0)
         FROM erp_invoices i
         " . pg_erp_returns_join_sql($today) . "
@@ -17063,15 +17172,17 @@ function pg_erp_returns_join_sql($day)
  */
 function pg_erp_overdue_where_sql($today)
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/erp_settled.php');
+
     $today = pg_erp_overdue_day($today);
     $on_road = pg_order_cod_on_road_sql('i', $today);
 
     return "i.doc_type = 'invoice' AND i.direction = 'sales' AND i.status NOT IN ('draft', 'cancelled')
-          AND (i.status IN ('issued', 'partially_paid') OR EXISTS (SELECT 1 FROM erp_settlements s WHERE s.invoice_id = i.id AND s.doc_date > '" . $today . "')
+          AND (i.status IN ('issued', 'partially_paid') OR " . pg_erp_settled_after_sql('i.id', "'" . $today . "'") . "
             OR ret.last_return > '" . $today . "')
           AND i.issue_date <= '" . $today . "'
           AND IF(i.due_date = '0000-00-00', i.issue_date, i.due_date) < '" . $today . "'
-          AND i.grand_total - (SELECT COALESCE(SUM(s.amount), 0) FROM erp_settlements s WHERE s.invoice_id = i.id AND s.doc_date <= '" . $today . "') - COALESCE(ret.returned, 0) > 0"
+          AND i.grand_total - " . pg_erp_settled_sql('e.invoice_id = i.id', $today) . " - COALESCE(ret.returned, 0) > 0"
         . (($on_road !== '') ? ' AND NOT ' . $on_road : '');
 }
 
@@ -18317,6 +18428,7 @@ function pg_products_import_fixed_column($heading)
         'price' => 'price',
         'taxable' => 'taxable',
         'tax_rate' => 'tax_rate',
+        'on_behalf' => 'on_behalf',
         'selection_type' => 'selection_type',
         'default_quantity' => 'default_quantity',
         'minimum_quantity' => 'minimum_quantity',
@@ -18370,6 +18482,7 @@ function pg_products_import_fixed_column($heading)
         'private_days' => 'private_days',
         'access_when_paid' => 'access_when_paid',
         'proof_required' => 'proof_required',
+        'withdrawal_exempt' => 'withdrawal_exempt',
         'start_page_id' => 'send_to_page',
         'reward_points' => 'reward_points',
         'gift_card' => 'gift_card',
