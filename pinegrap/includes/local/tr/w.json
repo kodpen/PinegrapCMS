@@ -3613,6 +3613,8 @@
     "Workspace messages": "Çalışma Alanı mesajları",
     "Workspace note": "Çalışma Alanı notu",
     "Workspace plans ({var:1})": "Workspace planları ({var:1})",
+    "Workspace profile": "Çalışma Alanı profili",
+    "Workspace profiles of the team": "Ekibin Çalışma Alanı profilleri",
     "Workspace tasks": "Çalışma Alanı görevleri",
     "Workspace tasks ({var:1})": "Çalışma Alanı görevleri ({var:1})",
     "Workspace: a channel can ask chosen people to approve something; the result is written into the channel as a locked decision.": "Çalışma Alanı: bir kanalda seçilen kişilerden onay istenebilir; sonuç kanala kilitli bir karar olarak yazılır.",

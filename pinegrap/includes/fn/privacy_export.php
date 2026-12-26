@@ -394,6 +394,7 @@ function pg_privacy_export_document(array $person, array $collected, array $meta
     }
 
     $time = isset($meta['time']) ? (int) $meta['time'] : time();
+    $own_notes = pg_privacy_own_notes_line(isset($sections['workspace']['rows']) ? $sections['workspace']['rows'] : array());
 
     return array(
         'format'       => 'pinegrap-personal-data',
@@ -408,7 +409,8 @@ function pg_privacy_export_document(array $person, array $collected, array $meta
             'actors'      => array_values(isset($person['actors']) ? (array) $person['actors'] : array()),
         ),
         'sections'     => $sections,
-    ) + ($unsure ? array('unsure_forms' => $unsure) : array());
+    ) + ($unsure ? array('unsure_forms' => $unsure) : array())
+        + (($own_notes !== '') ? array('own_notes' => $own_notes) : array());
 }
 
 /**
@@ -620,6 +622,10 @@ function pg_privacy_export_summary_html(array $document)
 
     foreach (isset($document['unsure_forms']) ? $document['unsure_forms'] : array() as $unsure) {
         $html .= '<p>' . h((string) $unsure['note']) . '</p>';
+    }
+
+    if (!empty($document['own_notes'])) {
+        $html .= '<p class="muted">' . h((string) $document['own_notes']) . '</p>';
     }
 
     if (array_filter($sections, function ($section) {
@@ -1706,6 +1712,9 @@ function pg_privacy_export_collect(array $found)
 
         $workspace[] = ws_personal_plans_export($contact_ids, $limit);
     }
+
+    // The notes that go with the person's account.
+    $workspace[] = pg_privacy_own_notes_export($user_ids, $limit);
 
     $sections['workspace'] = pg_privacy_export_join($workspace);
 

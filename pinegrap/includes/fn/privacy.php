@@ -1428,6 +1428,10 @@ function pg_privacy_erase_tables()
         'comment_likes'                => array('find' => $user, 'action' => 'delete', 'fields' => array()),
         // The person is no longer named on a Data table's site access.
         'ws_wtable_site_people'        => array('find' => $user, 'action' => 'delete', 'fields' => array()),
+        // The mail signature, the meeting address, the working hours.
+        'ws_profiles'                  => array('find' => $user, 'action' => 'delete', 'fields' => array()),
+        // The notes nobody else reads (includes/fn/privacy_own_notes.php).
+        'ws_notes'                     => array('files' => 'pg_privacy_own_notes_erase', 'find' => $user, 'action' => 'delete', 'fields' => array()),
         'membership_activations'       => array('find' => array('contact_id' => 'contact_ids', 'user_id' => 'user_ids', 'email' => 'emails'), 'action' => 'delete', 'fields' => array()),
         'stock_notify'                 => array('find' => array('user_id' => 'user_ids', 'email_address' => 'emails'), 'action' => 'delete', 'fields' => array()),
         // The person's order rhythm, by the Customers Report's key of their
@@ -1752,6 +1756,8 @@ function pg_privacy_erase_labels()
         'wishlist_items'               => lang('Favourites'),
         'comment_likes'                => lang('Comment likes'),
         'ws_wtable_site_people'        => lang('Named on a data table\'s site access'),
+        'ws_profiles'                  => lang('Workspace profile'),
+        'ws_notes'                     => lang('Own Workspace notes'),
         'membership_activations'       => lang('Requests to activate a membership'),
         'stock_notify'                 => lang('Back-in-stock requests'),
         'customer_rhythm'              => lang('Order rhythm'),
