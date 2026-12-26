@@ -24,7 +24,7 @@ description: Site keeper, the one permission: the keeper reads its duties, lists
 - Open, the owner's call: what happens when the person who allowed it loses the role or the account. Proposal: the keeper goes on and the administrators get one mail to look at the permission.
 
 ## What is never in a permission?
-- The keeper's own permission, share, report addresses and security test; people's roles and rights; keys, secrets and passwords; the licence; the firewall and security settings; software updates; another site.
+- The keeper's own permission, share, report addresses and security test; people's roles and rights; keys, secrets and passwords; the licence; the firewall and security settings; software updates; backups; another site.
 - Money outside the site: it buys nothing and pays nobody. A refund or a cancelled order is tier 3 work of the site and stands in the permission by its name, or it is not done.
 - A new recipient: it mails the report addresses and, where a duty says so, the customer of the record in hand by the site's own templates; it adds no address by itself.
 
