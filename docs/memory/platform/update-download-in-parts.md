@@ -1,7 +1,7 @@
 ---
 name: update-download-in-parts
 description: Software Updater and Repair Software fetch the package in 10 s steps with HTTP Range: what a step does, when it falls back to one request, how it goes on after a reload, what ends the part file
-module: update
+module: update_download
 ---
 
 ## Why in parts?
