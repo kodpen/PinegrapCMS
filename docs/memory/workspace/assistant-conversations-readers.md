@@ -33,6 +33,6 @@ description: The readers of a person's conversations with their assistants over 
 ## Why a key for the next page, and what does a page cost?
 - `next` is the group and the last line's id of the last row (`pinned-120`, `kept-120`), the pinned the first group of one order. Line ids grow over all talks and a line belongs to one conversation: the days stand in order, and one put away or deleted between two pages moves none.
 - MariaDB, two talks: 9 queries whatever the number, two more once one is continued, one more a further talk; about 10 ms and 12 KB with 1,000.
-- Before the schema step every kept conversation stands alone, none pinned.
+- Before the schema step each kept one stands alone, none pinned.
 
 Tests, with two people: `tests/assistant_conversations_test.php`. Related: docs/memory/workspace/assistant-talk-told.md, docs/memory/workspace/assistant-talk-overview.md
