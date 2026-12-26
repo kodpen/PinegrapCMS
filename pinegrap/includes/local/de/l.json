@@ -832,6 +832,7 @@
     "Left empty, the key of the provider's connection on Connections is used.": "Leer gelassen, wird der Schlüssel der Verbindung des Anbieters unter Verbindungen verwendet.",
     "Left empty, the kind is used as the title.": "Leer gelassen, wird die Art als Titel verwendet.",
     "Left empty, the link works for {var:1} days. The customer gets no reminder.": "Leer gelassen, gilt der Link {var:1} Tage. Der Kunde erhält keine Erinnerung.",
+    "Left empty, the name is your organization's and the website is this site's address, as shown in the boxes.": "Bleiben die Felder leer, gilt der Name Ihrer Organisation und als Website die Adresse dieser Website, wie in den Feldern angezeigt.",
     "Left empty, the stock is not tracked, unless {var:1} is set to Yes: then it is tracked from 0.": "Leer gelassen, wird der Lagerbestand nicht geführt, außer {var:1} ist auf Ja gesetzt: dann wird er ab 0 geführt.",
     "Left empty, the task has no due date.": "Leer gelassen, hat die Aufgabe kein Fälligkeitsdatum.",
     "Left empty, the transcripts' key is used.": "Leer gelassen, wird der Schlüssel der Transkripte verwendet.",

@@ -83,9 +83,9 @@ function pg_catalog_listing_search_sql($search_query, array $columns, $charset)
  * lists: switched on, in their own order. A variant set with every variant
  * off sale is left out, as its link answers 404. Pure.
  *
- * @param int    $parent_id
- * @param string $columns   the columns read, of product_groups
- * @param string $and       a further condition on product_groups, or ''
+ * @param int|int[] $parent_id a group, or several read together
+ * @param string    $columns   the columns read, of product_groups
+ * @param string    $and       a further condition on product_groups, or ''
  * @return string SQL
  */
 function pg_catalog_child_groups_sql($parent_id, $columns, $and = '')
@@ -94,11 +94,11 @@ function pg_catalog_child_groups_sql($parent_id, $columns, $and = '')
 
     return "SELECT $columns
         FROM product_groups
-        WHERE product_groups.parent_id = '" . (int)$parent_id . "'
+        WHERE product_groups.parent_id " . (is_array($parent_id) ? 'IN (' . implode(',', array_map('intval', $parent_id)) . ')' : "= '" . (int)$parent_id . "'") . "
           AND product_groups.enabled = 1
           AND " . pg_catalog_set_on_sale_sql() . (($and !== '') ? "
           AND " . $and : '') . "
-        ORDER BY product_groups.sort_order ASC, product_groups.name ASC";
+        ORDER BY product_groups.sort_order ASC, product_groups.name ASC" . (is_array($parent_id) ? ', product_groups.id ASC' : '');
 }
 
 /**
@@ -173,14 +173,36 @@ function pg_catalog_groups_with_match($subtree, $rows)
 // ============================================================================
 function _pg_render_catalog_group_tree($parent_id, $listing_path_base, $listing_root_url, $active_group_id, $detail_url_prefix, $depth = 0, $filter_query = '')
 {
-    if ($depth > 6) return '';
+    $levels = _pg_catalog_group_tree_read((int)$parent_id, 6 - $depth);
+    $draw = function ($group_id, $depth) use (&$draw, $levels, $listing_path_base, $active_group_id, $detail_url_prefix, $filter_query) {
+        if ($depth > 6 || empty($levels[$group_id])) return '';
+        return pg_catalog_group_tree_level($levels[$group_id], $listing_path_base, $active_group_id, $detail_url_prefix, $depth, $draw, $filter_query);
+    };
+    return $draw((int)$parent_id, $depth);
+}
+
+// The groups the tree draws under $parent_id, a query a level down to $depth
+// levels below the first: group id => its rows, without those closed to the
+// visitor.
+function _pg_catalog_group_tree_read($parent_id, $depth)
+{
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/catalog_reach.php');
-    $rows = db_items(pg_catalog_child_groups_sql($parent_id, 'id, name, address_name, display_type', pg_catalog_open_below_sql($parent_id)['groups']));
-    if (!$rows) return '';
-    return pg_catalog_group_tree_level($rows, $listing_path_base, $active_group_id, $detail_url_prefix, $depth,
-        function ($group_id, $next_depth) use ($listing_path_base, $listing_root_url, $active_group_id, $detail_url_prefix, $filter_query) {
-            return _pg_render_catalog_group_tree($group_id, $listing_path_base, $listing_root_url, $active_group_id, $detail_url_prefix, $next_depth, $filter_query);
-        }, $filter_query);
+    $levels = array();
+    $parents = array($parent_id);
+    for (; $depth >= 0 && $parents; $depth--) {
+        $next = array();
+        foreach ($parents as $id) $levels[$id] = array();
+        foreach (array_chunk($parents, 1000) as $ids) {
+            foreach ((array)db_items(pg_catalog_child_groups_sql($ids, 'id, name, address_name, display_type, parent_id')) as $r) {
+                if (pg_catalog_closed_below($r['parent_id'], $r['id'])) continue;
+                $levels[(int)$r['parent_id']][] = $r;
+                // A parent_id ring: a group is read once.
+                if (!isset($levels[(int)$r['id']])) $next[] = (int)$r['id'];
+            }
+        }
+        $parents = $next;
+    }
+    return $levels;
 }
 
 /**
