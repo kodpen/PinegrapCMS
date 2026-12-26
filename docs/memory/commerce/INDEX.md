@@ -1021,6 +1021,7 @@
 - product-bundle-card-states.md: The Product screen's Bundle card: the empty-bundle notice, the discount field only under the summed price, a refused save's error page naming the refused product (issue #15086) [decision: here]
 - product-bundle-life-hunt.md: Bug hunt of a product bundle from its first sale to its end (2026-12-24, PR #19827): what each place says of one bundle after it was changed or deleted; what was right, fixed and left open [decision: decisions-made-schema-125.md]
 - product-bundle-part-switched.md: A product a bundle holds cannot be switched to a gift card, a recurring payment, a donation or private access; which screens, lists and files refuse it and with which sentence
+- product-bundle-parts-forms.md: The product forms of a bundle's parts on an order line: how often each is asked, the column that keeps an answer with its part, the one reader, the three PRs, how far it is (#19159) [decision: here]
 - product-bundle-parts-told.md: What a bundle does with a part that gives something when sold, a part on pre-order and a part with a price of its own in a market or for an account, and where the buyer reads what the bundle held [decision: decisions-made-schema-107.md]
 - product-bundles-backorder.md: A bundle's back order: the merchant's choice in products.bundle_backorder (11.0.176) and products.backorder as a cache of choice and components; what the screen, the refresh and a copy do
 - product-bundles-hunt.md: The product bundles bug hunts (2026-12-11 PR #15079, 2026-12-18 PR #16203): faults fixed, what read clean, what was left

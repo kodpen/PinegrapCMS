@@ -334,3 +334,10 @@ function test_feedback_sends_pass_locked()
 	pg_assert_true(($release !== false) && ($remind !== false) && ($release > $remind), 'given back after the reminders');
 	pg_assert_contains("register_shutdown_function('pg_cron_release', PG_FEEDBACK_SEND_LOCK)", $source, 'given back when the run ends inside the pass');
 }
+
+function test_feedback_hours_text_follows_the_sites_clock()
+{
+	pg_assert_same('Sent between 09:00 and 20:00, site time.', pg_feedback_hours_text('twenty_four_hours'));
+	pg_assert_same('Sent between 9:00 AM and 8:00 PM, site time.', pg_feedback_hours_text('twelve_hours'));
+	pg_assert_contains('h(pg_feedback_hours_text())', (string) file_get_contents(PG_FUNCTIONS_DIR . '/edit_feedback_survey.php'), 'the form asks for it');
+}

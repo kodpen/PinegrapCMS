@@ -420,8 +420,10 @@ function upgrade_to_2026_11_0() {
 	upgrade_2026_11_0_content_date_index();     // 11.0.431
 	upgrade_2026_11_0_order_item_preorder_index(); // 11.0.432
 	upgrade_2026_11_0_order_document_source();  // 11.0.433
+	upgrade_2026_11_0_form_data_part();         // 11.0.434
 	upgrade_2026_11_0_order_pack_parcels();     // 11.0.435
 	upgrade_2026_11_0_ws_memory_kinds();        // 11.0.437
+	upgrade_2026_11_0_form_number_boxes();      // 11.0.438
 
 }
 
@@ -3666,7 +3668,8 @@ function upgrade_2026_11_0_product_bundles() {
 
 	// stock_taken: the units the sale took from the stock; stock_returned: those
 	// a cancel put back. NULL is not recorded. unit_price: the price of the part
-	// itself at the sale, 0 not kept.
+	// itself at the sale, 0 not kept. product_title: the name it was sold under,
+	// '' not kept.
 	install_create_table('order_item_components', "CREATE TABLE order_item_components (
 		id             INT UNSIGNED NOT NULL AUTO_INCREMENT,
 		order_id       INT UNSIGNED NOT NULL DEFAULT 0,
@@ -3677,6 +3680,7 @@ function upgrade_2026_11_0_product_bundles() {
 		stock_taken    INT UNSIGNED NULL DEFAULT NULL,
 		stock_returned INT UNSIGNED NULL DEFAULT NULL,
 		unit_price     BIGINT NOT NULL DEFAULT 0,
+		product_title  VARCHAR(255) NOT NULL DEFAULT '',
 		PRIMARY KEY (id),
 		KEY idx_order_item (order_item_id),
 		KEY idx_order (order_id)
@@ -15563,6 +15567,55 @@ function upgrade_2026_11_0_order_document_source() {
 
 }
 
+// 11.0.434 - The answers of a bundle's parts. A part with a product form of
+// its own (a cup with a text engraved on it) is asked on the bundle's order
+// line, and part_product_id says which of the line's products an answer
+// belongs to; 0 is the line's own form, which every row so far is. Not read
+// from form_fields.product_id: a product form made again from its template
+// has new fields, and the answers given before point to none.
+//
+// Added last and in place where the server can, else the table is copied
+// (install_heavy_tables()). No index: a line's answers are found by
+// order_item_id. A second run finds the column and does nothing.
+//
+// order_item_components.product_title is the name a part was sold under, as
+// order_items.product_title is the line's, so its answers and the contents
+// keep a name when the product is renamed or deleted. '' says it was not kept,
+// as for every bundle sold before the step; none is filled.
+function upgrade_2026_11_0_form_data_part() {
+
+	$columns = array(
+		'part_product_id' => "INT UNSIGNED NOT NULL DEFAULT 0",
+	);
+
+	if (!install_add_columns_instant('form_data', $columns)) {
+
+		foreach ($columns as $column => $definition) {
+
+			if (install_pass_spent() && !install_column_exists('form_data', $column)) {
+
+				install_pause(lang(array('string' => 'form_data: a large table; {var:1} follows in the next pass', 'vars' => $column)));
+
+			}
+
+			install_add_column('form_data', $column, $definition);
+
+		}
+
+	}
+
+	if (install_pass_spent() && install_table_exists('order_item_components') && !install_column_exists('order_item_components', 'product_title')) {
+
+		install_pause(lang(array('string' => 'The column {var:1} follows in the next pass', 'vars' => 'order_item_components.product_title')));
+
+	}
+
+	install_add_column('order_item_components', 'product_title', "VARCHAR(255) NOT NULL DEFAULT ''");
+
+	install_note(lang('Orders: an answer to a product form can belong to a product inside a bundle, and every page and print of the order shows it under that product. Orders so far stay as they are.'));
+
+}
+
 // 11.0.435 - An address that leaves in several parcels has a pack for each:
 // order_packs.parcel_no, unique with the address, in place of one row an
 // address. A parcel's number is a name, not the order the parcels leave in.
@@ -15655,5 +15708,109 @@ function upgrade_2026_11_0_ws_memory_kinds() {
 	}
 
 	install_note(lang('Workspace: a person can have a memory of their own that only they and the assistants working for them read. The stored records stay in their channels and in the general memory.'));
+
+}
+
+// 11.0.438 - A field drawn as a number box keeps the kind `number` in
+// form_fields.rules, as the design save writes it: the Summary of submitted
+// forms adds up such a field alone. The fields of designs saved before take it
+// from their stored design, form by form in id order (pg_form_number_box_page()).
+// The place, with the forms whose design cannot be read, is kept in config_text,
+// so a pass goes on where the one before it stopped. No column is added and
+// nothing else of a field is changed.
+function upgrade_2026_11_0_form_number_boxes() {
+
+	$nothing = 'form_fields.rules: every field drawn as a number box says so';
+
+	if (!install_table_exists('shared_components') || !install_column_exists('form_fields', 'rules')
+		|| (install_place('form_number_boxes') === 'done')) {
+
+		install_skipped($nothing);
+
+		return;
+
+	}
+
+	require_once(PG_FUNCTIONS_DIR . '/includes/fn/form_number_box.php');
+
+	$place = json_decode(install_place('form_number_boxes'), true);
+	$last = (int) ($place['page'] ?? 0);
+	$marked = (int) ($place['marked'] ?? 0);
+	$unread = (array) ($place['unread'] ?? array());
+	$since = install_pass_seconds();
+	$variants = array();
+
+	if (install_table_exists('experiments') && install_table_exists('experiment_variants')) {
+
+		foreach ((array) db_items("SELECT experiments.page_id, experiment_variants.draft_page_id
+			FROM experiment_variants
+			INNER JOIN experiments ON experiments.id = experiment_variants.experiment_id
+			WHERE (experiments.status IN ('running', 'paused')) AND (experiment_variants.draft_page_id > 0)
+			ORDER BY experiment_variants.id") as $row) {
+
+			$variants[(int) $row['page_id']][] = (int) $row['draft_page_id'];
+
+		}
+
+	}
+
+	do {
+
+		$pages = array_map('intval', (array) db_values("SELECT DISTINCT page_id
+			FROM form_fields
+			WHERE (form_type = 'custom') AND (type = 'text box') AND (page_id > '" . $last . "')
+			ORDER BY page_id
+			LIMIT 100"));
+
+		foreach ($pages as $page) {
+
+			$found = pg_form_number_box_page($page, $variants[$page] ?? array());
+
+			foreach ($found['lost'] as $field => $rules) {
+
+				db("UPDATE form_fields SET rules = '" . e($rules) . "' WHERE id = '" . (int) $field . "'");
+
+				$marked++;
+
+			}
+
+			if ($found['unread']) {
+
+				$unread[] = $page;
+
+			}
+
+			$last = $page;
+
+			if (install_slice_spent($since)) {
+
+				install_place_keep('form_number_boxes', json_encode(array('page' => $last, 'marked' => $marked, 'unread' => $unread)));
+				install_pause('form_fields.rules: the number boxes of the designed forms are being marked, up to page ' . $last . '.');
+
+			}
+
+		}
+
+	} while (count($pages) === 100);
+
+	install_place_keep('form_number_boxes', 'done');
+
+	if ($marked > 0) {
+
+		install_ran('form_fields.rules: ' . $marked . ' field(s) drawn as a number box marked as one');
+
+	}
+
+	if ($unread) {
+
+		$names = (array) db_values("SELECT page_name FROM page WHERE page_id IN (" . implode(', ', array_map('intval', $unread)) . ") ORDER BY page_id LIMIT 20");
+
+		install_skipped('form_fields.rules: the design of ' . count($unread) . ' form(s) could not be read (' . implode(', ', $names) . '); their number boxes are marked when the design is saved');
+
+	} elseif ($marked === 0) {
+
+		install_skipped($nothing);
+
+	}
 
 }

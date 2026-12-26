@@ -1018,10 +1018,16 @@ function pg_privacy_export_collect(array $found, $operator_id = 0, $sent_to = ''
     $order_ids = _pg_privacy_export_column($sections['orders']['rows'], 'id');
 
     if ($order_ids) {
-        // A product form's answers belong to the order line they were given for.
+        // A product form's answers belong to the order line they were given
+        // for; one about a product inside a bundle names that product.
         $answers = array();
+        $part = pg_schema_has('form_data', 'part_product_id') ? ', part_product_id' : '';
 
-        foreach (db_items("SELECT order_id, order_item_id, ship_to_id, quantity_number, form_field_id, name, data, type, file_id FROM form_data WHERE " . _pg_privacy_export_in('order_id', $order_ids) . " ORDER BY order_id, id LIMIT " . ($limit * 20)) as $row) {
+        foreach (db_items("SELECT order_id, order_item_id, ship_to_id, quantity_number, form_field_id, name, data, type, file_id" . $part . " FROM form_data WHERE " . _pg_privacy_export_in('order_id', $order_ids) . " ORDER BY order_id, id LIMIT " . ($limit * 20)) as $row) {
+            if (empty($row['part_product_id'])) {
+                unset($row['part_product_id']);
+            }
+
             $answers[(int) $row['order_id']][] = $row;
         }
 
