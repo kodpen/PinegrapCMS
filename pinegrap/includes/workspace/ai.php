@@ -2525,10 +2525,10 @@ function ws_ai_finish_answer($row, $state, $text, $steps, $content = '', $call_i
         // Written to an MCP server's alias: the words are the answer, with the
         // calls of its tools that write waiting under it (mcp_ask.php).
         $result = ws_ai_deliver($row, $text, array('mcp_calls' => (array) ($state['proposals']['mcp_calls'] ?? array())));
-    } elseif (!empty($state['design']) && empty($state['proposals']['pages']) && empty($state['page_nudged']) && empty($state['report_read']) && ($steps < WS_AI_MAX_STEPS - 2)) {
+    } elseif (!empty($state['design']) && empty($state['proposals']['pages']) && empty($state['page_nudged']) && empty($state['report_read']) && empty($state['tools_loaded']) && ($steps < WS_AI_MAX_STEPS - 2)) {
         // Asked from the editor and answered without a proposal: the words
         // alone change nothing on the page. A question its figures answered
-        // (read_report) asked for no change.
+        // (read_report) or one about records (load_tools) asked for no change.
         $result = array('ok' => false, 'error' => 'Nothing was proposed, so the page would not change. Change it with the page tools first (page_set, page_css, page_replace, page_insert, page_remove, page_rewrite), then call answer again. If the request cannot be done, call fail.');
         $state['page_nudged'] = 1;
     } elseif (!empty($state['design_page']) && empty($state['proposals']['pages']) && empty($state['page_nudged']) && ($steps < WS_AI_MAX_STEPS - 2)) {
@@ -2548,7 +2548,7 @@ function ws_ai_finish_answer($row, $state, $text, $steps, $content = '', $call_i
         && !in_array('task', ws_ai_new_names((array) ($state['proposals'] ?? array())), true) && !in_array('task', array_column((array) ($state['proposals']['changes'] ?? array()), 'type'), true) && ws_ai_asks_for_task($state) && ($steps < WS_AI_MAX_STEPS - 2)) {
         $result = array('ok' => false, 'error' => 'The request asks for a task: call propose_task for it first, then call answer again.');
         $state['task_nudged'] = 1;
-    } elseif (empty($state['proposals']['changes']) && empty($state['proposals']['pages']) && empty($state['proposals']['scheduled']) && empty($state['proposals']['flows']) && empty($state['canvas_done']) && empty($state['live_page_done']) && empty($state['screen_filled']) && empty($state['done_nudged']) && ((int) ($row['note_id'] ?? 0) === 0) && empty($state['design'])
+    } elseif (empty($state['proposals']['changes']) && empty($state['proposals']['pages']) && empty($state['proposals']['scheduled']) && empty($state['proposals']['flows']) && empty($state['canvas_done']) && empty($state['live_page_done']) && empty($state['screen_filled']) && empty($state['done_nudged']) && ((int) ($row['note_id'] ?? 0) === 0) && (empty($state['design']) || !empty($state['tools_loaded']))
         && ws_ai_claims_done($text) && ($steps < WS_AI_MAX_STEPS - 2)) {
         // An answer that says a record was changed, with no change
         // proposed (a canvas or live page made or edited is done, not
@@ -5082,7 +5082,7 @@ function ws_ai_briefing($row, $asker, $agent = 'ai')
         $view = pg_design_ai_view($tree, (string) $row['node_id'], array('max_html' => PG_DESIGN_AI_READ_MAX));
         $brief = pg_design_ai_brief($view, (string) $row['node_id'], $request_text, ws_ai_request_language($request_text));
         // What the page's last requests did, and a stopped one taken up.
-        $parts = array_merge(pg_design_ai_work_brief($row), array_slice(explode("\n", $brief), 0, -2));
+        $parts = array_merge(pg_design_ai_work_brief($row), array('People in the workspace:', pg_ai_data_block('people', ws_ai_team_text()), ''), array_slice(explode("\n", $brief), 0, -2));
         pg_design_ai_context_brief($row, implode("\n", $parts));
     } elseif ((int) ($row['note_id'] ?? 0) > 0) {
         $note = $place['note'];
@@ -5614,8 +5614,9 @@ function ws_ai_tools($row)
         }
     }
 
-    // A request from the Visual Page Editor: its page, and nothing else;
-    // one for the whole site also has the tools that find the places.
+    // A request from the Visual Page Editor: its page, and what load_tools
+    // brings of the talk's (assistant_studio_records.php); one for the whole
+    // site also has the tools that find the places.
     if (((int) ($row['page_id'] ?? 0) > 0) && ws_design_ai() && pg_design_ai_is_design_request($row)) {
         $tools[0] = $tool('answer', 'Say what you propose, once, at the end, after changing the page with the page tools: only what the page tools did can be applied.', array(
             'text' => array('type' => 'string', 'description' => 'One or two plain sentences in the language of the request on what the proposal changes, as the person will see it. No code, HTML, CSS, element ids or tool calls: the change itself is shown next to it.'),
@@ -5627,6 +5628,9 @@ function ws_ai_tools($row)
             $tools[] = ws_talk_read_tool($tool);
             $tools[] = ws_ai_card_tool($tool);
         }
+
+        // What load_tools may bring (ws_ai_studio_tools_pick()).
+        $tools = array_merge($tools, ws_ai_studio_brought(ws_ai_tools(ws_ai_studio_as_talk($row))));
 
         // The page's own figures, under the asker's visitor right
         // (report_ai.php).
@@ -6158,12 +6162,13 @@ function ws_ai_tools_pick($tools, $called)
 /**
  * load_tools, naming the tools left out by group in one line. Pure.
  *
- * @param array $left group key => tool names left out
+ * @param array      $left   group key => tool names left out
+ * @param array|null $groups the groups named, ws_ai_tool_groups() for null
  * @return array
  */
-function ws_ai_load_tools_tool($left)
+function ws_ai_load_tools_tool($left, $groups = null)
 {
-    $groups = ws_ai_tool_groups();
+    $groups = ($groups === null) ? ws_ai_tool_groups() : $groups;
     $named = array();
 
     foreach ($left as $key => $names) {
@@ -6181,8 +6186,9 @@ function ws_ai_load_tools_tool($left)
 
 /**
  * Whether a request's tools are picked by its words: a channel, talk, task
- * or note request. A flow's assistant job, an MCP server's alias, a
- * request of the Studio and the daily digest keep their own lists whole.
+ * or note request. A flow's assistant job, an MCP server's alias and the
+ * daily digest keep their own lists whole; a request of the Studio has its
+ * own pick (ws_ai_studio_tools_pick()).
  *
  * @param array $row
  * @return bool
@@ -6212,12 +6218,15 @@ function ws_ai_tools_offered($row, $state)
 {
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_tool_files.php');
     $tools = ws_ai_request_tools($row);
+    $loaded = (array) ($state['tools_loaded'] ?? array());
+
+    if (ws_assistant_window_of($row) === 'studio') {
+        return ws_ai_studio_tools_pick($tools, $loaded);
+    }
 
     if (!ws_ai_tools_picked_for($row)) {
         return $tools;
     }
-
-    $loaded = (array) ($state['tools_loaded'] ?? array());
 
     // An open canvas that holds a 3D drawing: "make the cup green" names none.
     if (!empty(ws_talk_canvas_asked((int) ($row['id'] ?? 0))['drawings'])) {
@@ -6257,15 +6266,16 @@ function ws_ai_step_room($state, $tools)
  * @param mixed    $names   as the model wrote them: a list or a text
  * @param string[] $offered the names ws_ai_tools() gives the request
  * @param string[] $loaded  group keys loaded before
+ * @param array|null $groups  the groups, ws_ai_tool_groups() for null
  * @return array loaded (group keys, all), names (the tools now loaded)
  */
-function ws_ai_load_tools_groups($names, $offered, $loaded)
+function ws_ai_load_tools_groups($names, $offered, $loaded, $groups = null)
 {
     $asked = is_array($names) ? $names : preg_split('/[\s,]+/', (string) $names);
     $loaded = array_values((array) $loaded);
     $now = array();
 
-    foreach (ws_ai_tool_groups() as $key => $group) {
+    foreach (($groups === null) ? ws_ai_tool_groups() : $groups as $key => $group) {
         $given = array_values(array_intersect($group['tools'], (array) $offered));
 
         if (empty(array_intersect($given, array_map('strval', array_filter((array) $asked, 'is_scalar'))))) {
@@ -6293,7 +6303,8 @@ function ws_ai_load_tools_run($row, &$state, $args)
     $offered = array_map(function ($tool) {
         return (string) ($tool['function']['name'] ?? '');
     }, ws_ai_request_tools($row));
-    $done = ws_ai_load_tools_groups($args['names'] ?? array(), $offered, (array) ($state['tools_loaded'] ?? array()));
+    $studio = (ws_assistant_window_of($row) === 'studio');
+    $done = ws_ai_load_tools_groups($args['names'] ?? array(), $offered, (array) ($state['tools_loaded'] ?? array()), $studio ? ws_ai_studio_groups() : null);
 
     if (empty($done['names'])) {
         return array('error' => 'None of these tools can be loaded for this request. Use the tools you were given.');
@@ -6301,7 +6312,7 @@ function ws_ai_load_tools_run($row, &$state, $args)
 
     $state['tools_loaded'] = $done['loaded'];
 
-    return array('loaded' => $done['names'], 'note' => 'These tools can be called from the next step on.');
+    return array('loaded' => $done['names'], 'note' => 'These tools can be called from the next step on.') + ($studio ? ws_ai_studio_loaded_told($done['loaded']) : array());
 }
 
 /**
@@ -6345,13 +6356,24 @@ function ws_ai_tool_run($row, &$state, $name, $args)
 
     // What the window lacks is not run either, whatever the model wrote
     // (assistant_windows.php).
-    if (ws_assistant_window_refuses($name, ws_assistant_window_of($row))) {
+    $window = ws_assistant_window_of($row);
+
+    if (ws_assistant_window_refuses($name, $window)) {
         return array('error' => $name . ' is not one of the tools of this request. Use the tools you were given.');
     }
 
     // Tools the first step left out, given from the next one on.
     if ($name === 'load_tools') {
         return ws_ai_load_tools_run($row, $state, (array) $args);
+    }
+
+    // A tool of the talk, asked for in the Studio: run as in the talk, and a
+    // line of the tab's list (assistant_studio_records.php).
+    if (($window === 'studio') && !in_array($name, ws_ai_studio_own_names(), true)) {
+        $result = ws_ai_tool_run(ws_ai_studio_as_talk($row), $state, $name, $args);
+        pg_design_ai_work_tool($row, $name, $args, $result);
+
+        return $result;
     }
 
     // What is asked for in a note is made in the asker's own talk.

@@ -101,6 +101,11 @@
 (function () {
     "use strict";
 
+    // The panel's talk and the Studio's Assistant tab both bring it.
+    if (window.pgAssistantCards) {
+        return;
+    }
+
     var seq = 0;
 
     function el(tag, className, text) {
@@ -1828,5 +1833,5 @@
         return box;
     }
 
-    window.pgAssistantCards = {steps: steps, card: card, leave: leave, goOn: goOn, marks: marks, links: links, pictures: pictures, results: results, made: made, under: under, picker: picker};
+    window.pgAssistantCards = {steps: steps, card: card, leave: leave, goOn: goOn, marks: marks, links: links, pictures: pictures, results: results, made: made, under: under, picker: picker, post: post};
 })();
