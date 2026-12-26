@@ -22,7 +22,7 @@ description: Agent risk tiers (agent_tiers.php, A7): the tier of a change, when 
 - No MCP tool: undoing is a person's act. `GET /workspace/changes` shows status `undone`.
 - A new contact or event edited since is not deleted: `agent-tiers-hunt.md`.
 
-## Does a share link need a card?
+## Does a share link ask?
 - No: tier 1, at once (`share-links.md`, `workflow/decisions-made-workspace-49.md`).
 
 ## And in flows?
