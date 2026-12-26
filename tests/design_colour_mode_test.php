@@ -190,7 +190,7 @@ function test_colour_mode_page_output_and_save_path()
 
 	$screen = _test_colour_mode_src('includes/designer_screen.php');
 	pg_assert_contains('name="style_color_mode" id="sd-style-color-mode"', $screen, 'the hidden input');
-	pg_assert_contains("\$style_data['color_mode'] = (string)\$_POST['style_color_mode'];", $screen, 'the save posts it');
+	pg_assert_contains("\$style_data['color_mode'] = \$design_value('style_color_mode');", $screen, 'the save posts it');
 
 	$js = _test_colour_mode_src('assets/js/style_designer.src.js');
 	pg_assert_contains("'style_look', 'style_palette', 'style_color_mode', 'style_meta_tags'", $js, 'a changed mode makes the design unsaved');

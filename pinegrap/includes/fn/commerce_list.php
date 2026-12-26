@@ -226,6 +226,24 @@ function pg_commerce_list_letter_i_term($term)
 }
 
 /**
+ * What a text column sorts by, in the order the browser sorts a list printed
+ * whole: a text that begins with a number by that number ("9 Oak Street"
+ * before "10 Oak Street"), and on a Turkish panel by the Turkish alphabet
+ * ("Çanta" after "Cam", not among the C's).
+ *
+ * @param string      $column  SQL expression of the text
+ * @param string|null $turkish pg_list_search_turkish_charset(), null to ask it
+ * @return string
+ */
+function pg_commerce_list_text_sort_sql($column, $turkish = null)
+{
+    $turkish = ($turkish === null) ? pg_list_search_turkish_charset() : (string) $turkish;
+    $sql = 'IF(' . $column . " REGEXP '^[0-9]', CONCAT(LPAD(CAST(" . $column . " AS UNSIGNED), 20, '0'), ' ', " . $column . '), ' . $column . ')';
+
+    return ($turkish === '') ? $sql : 'CONVERT(' . $sql . ' USING ' . $turkish . ') COLLATE ' . $turkish . '_turkish_ci';
+}
+
+/**
  * The name behind "by ..." in a Created or Last Modified cell.
  *
  * @param string $column SQL expression of the user id

@@ -936,6 +936,23 @@ function ws_store_file_bytes($channel, $original_name, $extension, $binary, $use
         return array('ok' => false, 'error' => ws_folder_fault());
     }
 
+    return ws_store_file_in($folder_id, (int) $channel['id'], $original_name, $extension, $binary, $user_id);
+}
+
+/**
+ * Keeps inspected bytes as a new file of one folder, with its row in the
+ * file manager. Who may write in the folder is the caller's to ask.
+ *
+ * @param int    $folder_id     0 for none (the schema not updated yet)
+ * @param int    $channel_id    named in the file's name when there is no folder
+ * @param string $original_name the name as ws_upload_inspect() cleaned it
+ * @param string $extension
+ * @param string $binary
+ * @param int    $user_id       the owner of the file manager row
+ * @return array ok, error, file_id, name (the name the author gave it)
+ */
+function ws_store_file_in($folder_id, $channel_id, $original_name, $extension, $binary, $user_id)
+{
     // In a folder the file keeps a name a person can read; without one (the
     // schema not updated yet) it keeps the old channel-marked name.
     if ($folder_id > 0) {
@@ -945,7 +962,7 @@ function ws_store_file_bytes($channel, $original_name, $extension, $binary, $use
             $stored_name = get_unique_name(array('name' => $stored_name, 'type' => 'file'));
         }
     } else {
-        $stored_name = 'ws-' . (int) $channel['id'] . '-' . time() . '-' . bin2hex(random_bytes(6)) . '.' . $extension;
+        $stored_name = 'ws-' . (int) $channel_id . '-' . time() . '-' . bin2hex(random_bytes(6)) . '.' . $extension;
     }
 
     $stored_path = FILE_DIRECTORY_PATH . '/' . $stored_name;

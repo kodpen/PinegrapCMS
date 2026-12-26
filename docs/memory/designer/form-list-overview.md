@@ -11,6 +11,7 @@ description: Start file of the form data list (form_list_view system widget) not
 - Filters valued from the page address, and what the page's head then says: [[form-list-url-filters]].
 - The visitor's own records (submitter, editor, watcher): [[form-list-viewer-filter]].
 - The newest record of each submitter: [[form-list-one-per-submitter]].
+- Records of cancelled orders and given back tickets are left out unless "Cancelled and given back tickets" is on: [[order-made-form-record-state]].
 
 ## What does its search box read?
 - The names "Searchable fields" offers, what a switch writes, for whom each is searched: [[form-list-search-choices]].

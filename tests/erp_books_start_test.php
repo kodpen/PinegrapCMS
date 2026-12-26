@@ -257,7 +257,7 @@ function test_erp_books_start_every_place_asks_the_one_answer()
 	foreach (array(
 		'add_erp_invoice.php' => 'erp_order_to_invoice_sql(',
 		'includes/fn/erp_order_invoice_list.php' => 'erp_order_to_invoice_sql(',
-		'erp_waybills.php' => 'erp_order_kept_out(',
+		'includes/fn/erp_waybill_list.php' => 'erp_order_kept_out(',
 		'includes/erp/profit.php' => 'erp_order_before_books_sql(',
 		'includes/erp/vat_report.php' => 'erp_orders_kept_out_period(',
 		'includes/erp/storefront.php' => 'erp_order_outside_sql(',
@@ -273,8 +273,8 @@ function test_erp_books_start_every_place_asks_the_one_answer()
 
 function test_the_screens_read_the_kind_that_keeps_an_order_out()
 {
-	foreach (array('includes/erp/order_flow.php', 'erp_waybills.php') as $file) {
+	foreach (array('includes/erp/order_flow.php', 'includes/fn/erp_waybill_list.php') as $file) {
 		$source = (string) file_get_contents(__DIR__ . '/../pinegrap/' . $file);
-		pg_assert_true(preg_match("/SELECT[^;]*pg_schema_has\\('orders', 'follows_kind'\\)[^;]*FROM/", $source) === 1, $file . ' reads orders.follows_kind');
+		pg_assert_true(preg_match("/(?:SELECT|'select' =>)[^;]*pg_schema_has\\('orders', 'follows_kind'\\)[^;]*AS follows_kind/", $source) === 1, $file . ' reads orders.follows_kind');
 	}
 }

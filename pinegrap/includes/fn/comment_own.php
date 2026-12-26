@@ -218,18 +218,27 @@ function pg_comment_own_facts($comment_id)
             && ((int) $thread['item_id'] === (int) $comment['item_id']);
     }
 
+    // A comment on a page its record left is read, and changed, on the page
+    // that shows the record now.
+    $read_on = $facts['may_read'] ? (int) $comment['page_id'] : pg_comment_read_elsewhere_with($comment, 'pg_comment_own_switch');
+
+    if (!$facts['may_read'] && ($read_on > 0)) {
+        $facts['may_read'] = true;
+        $page = db_item("SELECT * FROM page WHERE page_id = '" . $read_on . "'");
+    }
+
     $settings = pg_comments_settings($page);
 
     if ($facts['may_read'] && $settings['enabled']) {
         $facts['own_on'] = pg_comment_likes_page_decision(
-            pg_comment_likes_page_widgets((int) $comment['page_id']),
-            pg_comments_page_facts((int) $comment['page_id'])['blocks'],
+            pg_comment_likes_page_widgets($read_on),
+            pg_comments_page_facts($read_on)['blocks'],
             $page['page_type'],
             'pg_comment_own_switch');
     }
 
     $facts['review'] = pg_review_gate_applies($comment['item_type'], (int) $comment['item_id']);
-    $facts['allow_new'] = pg_comments_allow_new((int) $comment['page_id'], $comment['item_type'], (int) $comment['item_id'], $settings['allow_new']);
+    $facts['allow_new'] = pg_comments_allow_new($read_on, $comment['item_type'], (int) $comment['item_id'], $settings['allow_new']);
     // A page that holds comments for approval holds an edit too; those who
     // may edit the page publish their own.
     $facts['held'] = !$settings['auto_publish'] && !check_edit_access($page['page_folder']);

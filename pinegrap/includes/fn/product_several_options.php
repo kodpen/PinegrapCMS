@@ -329,8 +329,8 @@ function pg_product_several_join($labels, $language = null)
  * The attribute rows of one product with one row for each quality, after
  * the choices, and none for a way to look at it, which is no property: its options joined in the attribute's own order.
  * Title and options are taken in the page's language here, since the joined
- * line is no text of the Translations screen. Without a quality the rows come
- * back as they are.
+ * line is no text of the Translations screen. A number has its unit
+ * (pg_product_attribute_value_text()); the other rows come back as they are.
  *
  * @param array $rows each attribute_id, name, label, option_id, option_label, option_sort, no_value, sort_order
  * @param array $marks option id => HTML that stands before the option's word: the
@@ -350,6 +350,7 @@ function pg_product_several_fold_rows($rows, $marks = array())
         }
 
         if (!in_array((int) $row['attribute_id'], $marked, true)) {
+            $row['option_label'] = empty($row['no_value']) ? pg_product_attribute_value_text($row['attribute_id'], (string) $row['option_label']) : $row['option_label'];
             $plain[] = $row;
         } elseif (empty($row['no_value']) && (trim((string) $row['option_label']) !== '')) {
             $several[(int) $row['attribute_id']][(int) $row['option_id']] = $row;
@@ -364,7 +365,10 @@ function pg_product_several_fold_rows($rows, $marks = array())
         $row = reset($options);
         $row['label'] = pg_tr_data_text(pg_product_attribute_title($row['label'], $row['name']), 'text', 'option');
         $words = array_map(function ($option) {
-            return pg_tr_data_text(trim((string) $option['option_label']), 'text', 'option');
+            $label = trim((string) $option['option_label']);
+            $text = pg_product_attribute_value_text($option['attribute_id'], $label);
+
+            return ($text === $label) ? pg_tr_data_text($label, 'text', 'option') : $text;
         }, $options);
         $row['option_label'] = pg_product_several_join($words);
 

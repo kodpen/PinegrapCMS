@@ -1010,16 +1010,23 @@ function ws_ai_posts_tool_run($row, &$state, $name, $args, $asker)
         }
 
         $posts = $read['posts'];
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_draft_reads.php');
+        $beside = empty($args['drafts']) ? array() : array('drafts_note' => WS_AI_DRAFT_READS_ELSEWHERE);
+
+        if (ws_ai_draft_reads_asked($row, $args)) {
+            $unsent = ws_ai_draft_reads_fit(ws_ai_draft_reads_posts($asker, $caller, $home, $count));
+            $beside = array('drafts' => $unsent, 'drafts_note' => $unsent ? 'These are not on the site: never tell one as live.' : WS_AI_DRAFT_READS_NONE);
+        }
 
         if ($home['kind'] === 'page') {
-            return array(
+            return $beside + array(
                 'home'  => $home['name'],
                 'posts' => $posts,
                 'note'  => 'Each post is a page of this folder. Write the new one in the same shape: its headings, its length, its language.',
             );
         }
 
-        return array(
+        return $beside + array(
             'home'  => $home['name'],
             'posts' => $posts,
             'note'  => empty($posts) ? 'No live post yet: write the new one by the fields alone.' : 'Write the new post in the same shape: its headings, its length, the fields it fills, its language.',

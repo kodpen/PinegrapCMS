@@ -10,7 +10,7 @@ module: order_completion, submitted_form_writes, events
 
 ## When does a panel door announce?
 - Architect (2026-12-25): a door of the panel announces when it starts the form's "form submitted" campaign profiles. Where staff type in quietly, nothing starts and nothing is announced.
-- Add Submitted Form: "Send notification e-mails" on, the record complete, the form enabled (`pg_submitted_form_typed_announce()`). A form with a fee is announced at once, as on the site; its e-mails wait for the payment (`designer/typed-submission-fee.md`).
+- Add Submitted Form: "Send notification e-mails" on, the record complete, the form enabled (`pg_submitted_form_typed_announce()`). A form with a fee is announced at once, as on the site; its e-mails and campaigns wait for the payment (`designer/typed-submission-fee.md`).
 - The Page Design Studio's new record and Import Submitted Forms start no profile and stay quiet. The API and the assistant always announce, by themselves: `pg_submitted_form_create()` announces nothing, or they would be heard twice.
 - The panel, and the API and the assistant for a named customer, announce without the listeners: the record's user is the member of staff, who would get the sender's satisfaction survey, and a customer who called was not on the site.
 

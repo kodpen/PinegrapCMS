@@ -4,6 +4,7 @@
  *
  * Tests for the invoice of a seller in India (includes/erp/india_papers.php):
  * the place of supply by the order's own addresses, the HS code under a line,
+ * the title that follows why the goods were sold without tax,
  * and the same page to the last byte for a seller anywhere else.
  *
  * @author      Erdal Güral (Kodpen)
@@ -22,6 +23,8 @@ if (!defined('PG_ERP_ENTRY')) {
 
 require_once(PG_FUNCTIONS_DIR . '/includes/erp/document.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/erp/india_papers.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_tax_reason.php');
+require_once(__DIR__ . '/helpers/source_reader.php');
 
 /** The built-in template with an invoice of one line. */
 function erp_india_papers_test_html($template, array $invoice, array $line)
@@ -103,4 +106,69 @@ function test_erp_india_papers_code_is_kept_by_every_writer()
 	}
 
 	pg_assert_contains("'gtip' => (string) (\$parent['gtip'] ?? '')", (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/erp/returns.php'));
+}
+
+function erp_india_papers_test_line($reason, array $with = array())
+{
+	return $with + array('tax_reason' => $reason, 'tax_rate' => ($reason === '') ? '18.000' : '0.000', 'price' => '1000', 'ship_to_id' => '4', 'ship_country' => 'IN', 'pickup' => null);
+}
+
+function erp_india_papers_test_title(array $lines, $tax = 0, $buyer = '', array $order = array())
+{
+	return erp_india_title_of_goods($order + array('type' => 'online', 'tax_exempt' => '0', 'billing_country' => 'IN'), $lines, $tax, $buyer);
+}
+
+function test_erp_india_papers_title_of_a_seller_in_india()
+{
+	$exempt = erp_india_papers_test_line('goods_exempt');
+	$nil = erp_india_papers_test_line('goods_zero');
+	$taxed = erp_india_papers_test_line('');
+	$gstin = '27AAPFU0939F1ZV';
+
+	pg_assert_same('bill', erp_india_papers_test_title(array($exempt, $nil)));
+	pg_assert_same('bill', erp_india_papers_test_title(array($exempt), 0, $gstin), 'whoever buys');
+	pg_assert_same('invoice_and_bill', erp_india_papers_test_title(array($exempt, $taxed), 180));
+	pg_assert_same('invoice_and_bill', erp_india_papers_test_title(array($nil, $taxed), 180, 'AAPFU0939F'), 'a PAN is no GSTIN');
+	pg_assert_same('', erp_india_papers_test_title(array($exempt, $taxed), 180, $gstin), 'a registered buyer');
+	pg_assert_same('', erp_india_papers_test_title(array($exempt, $taxed), 180, '27 AAPFU 0939 F1ZV'), 'typed with spaces');
+	pg_assert_same('invoice_and_bill', erp_india_papers_test_title(array($exempt), 90), 'the shipping was taxed');
+	pg_assert_same('', erp_india_papers_test_title(array($taxed), 180));
+	pg_assert_same('', erp_india_papers_test_title(array()));
+}
+
+function test_erp_india_papers_title_keeps_the_invoice()
+{
+	$exempt = erp_india_papers_test_line('goods_exempt');
+	$abroad = array('ship_country' => 'AE');
+
+	pg_assert_same('', erp_india_papers_test_title(array(erp_india_papers_test_line('no_zone', $abroad))), 'an export');
+	pg_assert_same('', erp_india_papers_test_title(array(erp_india_papers_test_line('goods_exempt', $abroad))), 'an export of exempt goods');
+	pg_assert_same('', erp_india_papers_test_title(array($exempt, erp_india_papers_test_line('goods_exempt', $abroad))), 'one recipient abroad');
+	pg_assert_same('', erp_india_papers_test_title(array(array('ship_to_id' => '0') + $exempt), 0, '', array('billing_country' => 'AE')), 'nothing is sent, the buyer is abroad');
+	pg_assert_same('', erp_india_papers_test_title(array($exempt), 0, '', array('tax_exempt' => '1')), 'sold as Tax-Exempt');
+
+	foreach (array('no_zone', 'zone_zero', 'buyer_exempt', 'reverse_charge') as $reason) {
+		pg_assert_same('', erp_india_papers_test_title(array($exempt, erp_india_papers_test_line($reason))), $reason);
+	}
+
+	pg_assert_same('', erp_india_papers_test_title(array(erp_india_papers_test_line('', array('tax_rate' => '0.000')))), 'an older order');
+	pg_assert_same('', erp_india_papers_test_title(array($exempt, erp_india_papers_test_line('', array('tax_rate' => null)))), 'one line is not told');
+
+	pg_assert_same('bill', erp_india_papers_test_title(array(erp_india_papers_test_line('goods_exempt', $abroad + array('pickup' => '2')))), 'collected at the shop');
+	pg_assert_same('bill', erp_india_papers_test_title(array(array('ship_to_id' => '0') + $exempt), 0, '', array('type' => 'local', 'billing_country' => 'AE')), 'a counter sale');
+}
+
+// The seller's country is asked before anything is read, so a paper of any
+// other country is made as it was.
+function test_erp_india_papers_leaves_the_other_countries()
+{
+	$body = pg_test_function_source('erp_india_invoice_titles');
+	pg_assert_true(strpos($body, '!erp_seller_in_india()') < strpos($body, 'db_items('));
+
+	$document = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/erp/document.php');
+	pg_assert_contains('$goods_title = $in_india ? (erp_india_invoice_titles(array($invoice_id))', $document);
+
+	foreach (array('includes/erp/mail.php' => 'erp_mail_india_title', 'includes/fn/widgets_account.php' => '_render_system_widget_account_invoices') as $file => $function) {
+		pg_assert_contains('erp_india_invoice_titles(', pg_test_function_source($function), $file);
+	}
 }

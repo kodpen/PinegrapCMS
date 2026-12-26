@@ -122,6 +122,74 @@ function pg_explorer_bin_closed_file($payload)
         'pptx_canvas' => false));
 }
 
+// The visits of a listing's pages (rows of pg_explorer_page_payload() read
+// without them). A short listing is given its figures here. In a longer one
+// every page says it waits for them, and the screen asks for the pages it
+// draws (pg_explorer_handle_page_visits()): summing the visits of every page
+// takes longer than the rest of the answer.
+function pg_explorer_pages_visited($pages)
+{
+    if (count($pages) > 200) {
+        foreach ($pages as $index => $page) {
+            $pages[$index]['visits_wait'] = true;
+        }
+
+        return $pages;
+    }
+
+    $views = pg_seo_traffic_views('page', array_column($pages, 'id'));
+
+    foreach ($pages as $index => $page) {
+        $pages[$index]['views'] = isset($views[$page['id']]) ? $views[$page['id']] : 0;
+        $pages[$index]['impact'] = pg_seo_impact_value(empty($page['seo']['scored']) ? null : $page['seo']['score'], $pages[$index]['views']);
+    }
+
+    return $pages;
+}
+
+// The visits and the impact of some pages, for a listing whose pages wait for
+// them: page_visits holds the ids of the pages drawn, 500 at most, or is
+// 'all' for a listing sorted by impact. The answer is one array of ids and
+// two of figures in the same order. A page without visits is left out, and so
+// is one in a folder this person does not see.
+function pg_explorer_handle_page_visits($type, $request, $folders_that_user_has_access_to)
+{
+    pg_explorer_release_session();
+    require_once(PG_FUNCTIONS_DIR . '/seo.php');
+
+    $all = ($request['page_visits'] === 'all');
+    $ids = $all ? array() : array_slice(array_values(array_unique(array_filter(array_map('intval', array_filter((array) $request['page_visits'], 'is_scalar'))))), 0, 500);
+    $answer = array('status' => 'success', 'request' => $type, 'ids' => array(), 'impact' => array(), 'views' => array());
+
+    if (!pg_seo_traffic_ready() || (!$all && !$ids)) {
+        respond($answer);
+    }
+
+    $views = $all ? array() : pg_seo_traffic_views('page', $ids);
+
+    // Sorted by impact, the visits of every page are read through once.
+    $rows = db_items(
+        "SELECT page.page_id, page.page_folder, page.seo_score, page.seo_flags, page.seo_checked_at" . ($all ? ", seo_traffic.views" : "") . "
+        FROM page
+        " . ($all ? pg_seo_traffic_join('page', 'page.page_id', true) . " WHERE seo_traffic.views > 0" : "WHERE page.page_id IN (" . implode(',', $ids) . ")"));
+
+    $map = pg_explorer_folder_map();
+
+    foreach (($rows ? $rows : array()) as $row) {
+        $seen = (int) ($all ? $row['views'] : ($views[(int) $row['page_id']] ?? 0));
+
+        if (($seen < 1) || !isset($map[(int) $row['page_folder']]) || !pg_explorer_folder_visible($row['page_folder'], $folders_that_user_has_access_to)) {
+            continue;
+        }
+
+        $answer['ids'][] = (int) $row['page_id'];
+        $answer['impact'][] = pg_seo_impact_value(pg_seo_row_scored($row) ? $row['seo_score'] : null, $seen);
+        $answer['views'][] = $seen;
+    }
+
+    respond($answer);
+}
+
 // The flat all-files view: every file in every visible, unarchived folder
 // outside the recycle bin, folder shown per row. The browse position in the
 // session stays untouched.
@@ -169,10 +237,12 @@ function pg_explorer_handle_list_all_files($type, $request, $user, $folders_that
 
     $files = array();
     $all_pages = array();
+    $packed = !empty($request['rows_packed']);
 
     if ($pages_only) {
 
         require_once(PG_FUNCTIONS_DIR . '/seo.php');
+        $visits_apart = $packed && pg_seo_traffic_ready();
 
         $rows = db_items(
             "SELECT
@@ -191,7 +261,7 @@ function pg_explorer_handle_list_all_files($type, $request, $user, $folders_that
                 page.page_search,
                 page.comments,
                 " . (pg_seo_schema_ready() ? "page.seo_flags, page.seo_checked_at," : "'0' AS seo_flags, '0' AS seo_checked_at,") . "
-                " . pg_seo_impact_select('page.seo_score', 'page.seo_checked_at') . ",
+                " . ($visits_apart ? "NULL AS seo_impact, '0' AS seo_views" : pg_seo_impact_select('page.seo_score', 'page.seo_checked_at')) . ",
                 style.style_name,
                 folder.folder_archived,
                 user.user_username AS user_username
@@ -199,7 +269,7 @@ function pg_explorer_handle_list_all_files($type, $request, $user, $folders_that
             LEFT JOIN style ON page.page_style = style.style_id
             LEFT JOIN folder ON page.page_folder = folder.folder_id
             LEFT JOIN user ON page.page_user = user.user_id
-            " . pg_seo_traffic_join('page', 'page.page_id') . "
+            " . ($visits_apart ? '' : pg_seo_traffic_join('page', 'page.page_id')) . "
             WHERE folder.folder_archived = '0'"
             . ((count($excluded) > 0) ? " AND page.page_folder NOT IN (" . implode(',', $excluded) . ")" : "")
             . " ORDER BY page.page_name");
@@ -210,6 +280,10 @@ function pg_explorer_handle_list_all_files($type, $request, $user, $folders_that
                     $all_pages[] = pg_explorer_page_payload($row, $user);
                 }
             }
+        }
+
+        if ($visits_apart) {
+            $all_pages = pg_explorer_pages_visited($all_pages);
         }
 
     } else {
@@ -253,13 +327,12 @@ function pg_explorer_handle_list_all_files($type, $request, $user, $folders_that
             foreach ($rows as $row) {
                 if (pg_explorer_folder_visible($row['folder'], $folders_that_user_has_access_to)) {
 
-                    $payload = pg_explorer_file_payload($row, $user);
-                    $payload['live_theme'] = pg_explorer_live_theme_label($row);
-
-                    if (($access_scope != '') && ($payload['access_control_type'] != $access_scope)) {
+                    if (($access_scope != '') && (get_access_control_type($row['folder']) != $access_scope)) {
                         continue;
                     }
 
+                    $payload = pg_explorer_file_payload($row, $user);
+                    $payload['live_theme'] = pg_explorer_live_theme_label($row);
                     $files[] = $payload;
                 }
             }
@@ -295,8 +368,8 @@ function pg_explorer_handle_list_all_files($type, $request, $user, $folders_that
         'recycle' => $recycle,
         'bin_entries' => array(),
         'folders' => array(),
-        'pages' => $all_pages,
-        'files' => $files,
+        'pages' => $packed ? pg_explorer_rows_packed($all_pages) : $all_pages,
+        'files' => $packed ? pg_explorer_rows_packed($files) : $files,
         'capabilities' => array(
             'role' => (int) $user['role'],
             'is_manager' => ($user['role'] <= 2),
@@ -325,6 +398,10 @@ function pg_explorer_handle_list_all_files($type, $request, $user, $folders_that
 // that wait there without a folder.
 function pg_explorer_handle_list($type, $request, $user, $folders_that_user_has_access_to)
 {
+    if (isset($request['page_visits'])) {
+        pg_explorer_handle_page_visits($type, $request, $folders_that_user_has_access_to);
+    }
+
     // Opportunistic daily purge of expired recycle bin entries.
     pg_recycle_purge_if_due($user);
 
@@ -361,11 +438,13 @@ function pg_explorer_handle_list($type, $request, $user, $folders_that_user_has_
 
     $pages = array();
     $files = array();
+    $packed = !empty($request['rows_packed']);
     $current_visible = (($folder_id > 0) && pg_explorer_folder_visible($folder_id, $folders_that_user_has_access_to));
 
     if ($current_visible) {
 
         require_once(PG_FUNCTIONS_DIR . '/seo.php');
+        $visits_apart = $packed && pg_seo_traffic_ready();
 
         $rows = db_items(
             "SELECT
@@ -384,7 +463,7 @@ function pg_explorer_handle_list($type, $request, $user, $folders_that_user_has_
                 page.page_search,
                 page.comments,
                 " . (pg_seo_schema_ready() ? "page.seo_flags, page.seo_checked_at," : "'0' AS seo_flags, '0' AS seo_checked_at,") . "
-                " . pg_seo_impact_select('page.seo_score', 'page.seo_checked_at') . ",
+                " . ($visits_apart ? "NULL AS seo_impact, '0' AS seo_views" : pg_seo_impact_select('page.seo_score', 'page.seo_checked_at')) . ",
                 style.style_name,
                 folder.folder_archived,
                 user.user_username AS user_username
@@ -392,7 +471,7 @@ function pg_explorer_handle_list($type, $request, $user, $folders_that_user_has_
             LEFT JOIN style ON page.page_style = style.style_id
             LEFT JOIN folder ON page.page_folder = folder.folder_id
             LEFT JOIN user ON page.page_user = user.user_id
-            " . pg_seo_traffic_join('page', 'page.page_id') . "
+            " . ($visits_apart ? '' : pg_seo_traffic_join('page', 'page.page_id')) . "
             WHERE page.page_folder = '" . e($folder_id) . "'
             ORDER BY page.page_name");
 
@@ -400,6 +479,10 @@ function pg_explorer_handle_list($type, $request, $user, $folders_that_user_has_
             foreach ($rows as $row) {
                 $pages[] = pg_explorer_page_payload($row, $user);
             }
+        }
+
+        if ($visits_apart) {
+            $pages = pg_explorer_pages_visited($pages);
         }
 
         $rows = db_items(
@@ -569,8 +652,8 @@ function pg_explorer_handle_list($type, $request, $user, $folders_that_user_has_
         'recycle' => $recycle,
         'bin_entries' => $bin_entries,
         'folders' => $folders,
-        'pages' => $pages,
-        'files' => $files,
+        'pages' => $packed ? pg_explorer_rows_packed($pages) : $pages,
+        'files' => $packed ? pg_explorer_rows_packed($files) : $files,
         'capabilities' => array(
             'role' => (int) $user['role'],
             'is_manager' => ($user['role'] <= 2),

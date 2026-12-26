@@ -170,6 +170,16 @@ function ws_assist_reading_groups()
             'about' => 'of a message',
             'words' => array('dosyayı', 'dosyası', 'dosyada', ' ekli ', ' ekte', 'pdf', 'excel', 'attach', 'spreadsheet', 'ekran görüntü', 'screenshot'),
         ),
+        // assist_making.php
+        'make' => array(
+            'tools' => array('find_photos', 'draw_picture', 'draw_canvas', 'read_canvas', 'edit_canvas'),
+            'about' => 'pictures and designs',
+            // Words of making one: a job that writes pictures' descriptions
+            // does not pay for the drawing tools.
+            'words' => array('fotoğraf seç', 'fotoğraf bul', 'görsel çiz', 'görsel hazırla', 'görsel oluştur', 'görseli hazırla', 'görseli oluştur', 'resim çiz', 'resmi çiz',
+                'tasarla', 'tasarım hazırla', 'tasarım yap', 'afiş', 'kapak görsel', 'banner', 'poster', 'draw a', 'choose a photo', 'pick a photo', 'find a photo', 'free photo',
+                'make a picture', 'create an image', 'make a design', 'create a design', 'cover image', 'cover picture', 'canvas'),
+        ),
     );
 }
 

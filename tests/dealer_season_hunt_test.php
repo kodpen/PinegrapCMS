@@ -47,7 +47,7 @@ function test_dealer_season_price_list_file_and_quick_edit_carry_the_net_price()
 {
 	$cells = erp_list_export_account_price(
 		array('net' => pg_list_cell('9,40')),
-		array('list_price' => '1074', 'price' => '0', 'discount_rate' => '12.5', 'net' => 940)
+		array('list_price' => '1074', 'price' => '0', 'discount_rate' => '12.5', 'net' => '9.4')
 	);
 	pg_assert_same(array('type' => 'money', 'value' => 940), $cells['net']['export'], 'an amount in the file');
 
