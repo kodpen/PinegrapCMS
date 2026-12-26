@@ -231,6 +231,10 @@ function get_calendar_event_view_screen_content($properties)
         // empty link would only reload this page, so the button is left out.
         $last_calendar_view_url = $_SESSION['software']['last_calendar_view_url'] ?? '';
 
+        if (function_exists('pg_page_cache_personal')) {
+            pg_page_cache_personal('calendar_back');
+        }
+
         // if back button label is not blank, then prepare to output back button
         if (($back_button_label != '') && ($last_calendar_view_url != '')) {
             // if there is a reserve form, then add separation and set class

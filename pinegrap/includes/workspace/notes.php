@@ -2468,7 +2468,7 @@ function ws_note_card_words($viewer, $note)
  * The ws_message_send() options of a note card's message: who it is written
  * as, nothing else. Pure.
  *
- * @param array $options app_id, via_client_id
+ * @param array $options app_id, via_client_id, unattended (a flow shares it)
  * @return array
  */
 function ws_note_card_send_options($options)
@@ -2479,6 +2479,10 @@ function ws_note_card_send_options($options)
         if ((int) ($options[$key] ?? 0) > 0) {
             $out[$key] = (int) $options[$key];
         }
+    }
+
+    if (!empty($options['unattended'])) {
+        $out['unattended'] = true;
     }
 
     return $out;

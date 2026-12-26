@@ -73,7 +73,7 @@ $state = pg_return_delivery_state(1, 7, $case['today']);
 echo json_encode(array(
 	'left'    => $state['goods_left'],
 	'breach'  => pg_return_rule_breach($state),
-	'gone'    => _order_has_shipped(1),
+	'gone'    => pg_order_parcels_left(1)['left'] !== array(),
 	'labels'  => array_column(pg_order_parcels_left(1)['label'], 'number'),
 	'numbers' => array_column($state['parcels'], 'number'),
 	'window'  => $state['window'],

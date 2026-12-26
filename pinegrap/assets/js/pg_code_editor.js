@@ -191,7 +191,27 @@
             '.cm-panels.cm-panels-top': { borderBottom: '1px solid ' + c.border },
             '.cm-panels.cm-panels-bottom': { borderTop: '1px solid ' + c.border },
             '.cm-panel input, .cm-panel button': { fontSize: '12px' },
-            '.cm-panel.cm-search [name=close]': { color: c.panelFg },
+            // The find bar (_searchPanel()): one line where it fits, two in a
+            // narrow editor, so the match under it stays in view.
+            '.pg-ce-find': { display: 'flex', flexWrap: 'wrap', gap: '4px 8px', padding: '4px 6px' },
+            '.pg-ce-find-row': { display: 'flex', alignItems: 'center', gap: '2px', flex: '1 1 250px', minWidth: '0' },
+            '.pg-ce-find-row[hidden]': { display: 'none' },
+            '.pg-ce-find input': {
+                flex: '1 1 80px', minWidth: '0', height: '24px', padding: '0 8px', marginRight: '4px', boxSizing: 'border-box',
+                border: '1px solid ' + c.border, borderRadius: '6px', backgroundColor: c.bg, color: c.fg, fontFamily: 'inherit', outline: 'none'
+            },
+            '.pg-ce-find button': {
+                display: 'inline-flex', alignItems: 'center', justifyContent: 'center', flex: 'none',
+                minWidth: '24px', height: '24px', padding: '0 5px', boxSizing: 'border-box', margin: '0',
+                border: '1px solid transparent', borderRadius: '6px', background: 'none', color: c.panelFg,
+                fontFamily: 'inherit', lineHeight: '1', whiteSpace: 'nowrap', cursor: 'pointer'
+            },
+            '.pg-ce-find button:hover': { backgroundColor: c.sel },
+            '.pg-ce-find button[aria-pressed=true]': { backgroundColor: c.sel, borderColor: c.prop },
+            '.pg-ce-find input:focus-visible, .pg-ce-find button:focus-visible': { outline: '2px solid ' + c.prop, outlineOffset: '-1px' },
+            '.pg-ce-find input::placeholder': { color: c.comment, opacity: '1' },
+            '.pg-ce-find svg': { width: '12px', height: '12px' },
+            '.pg-ce-find .pg-ce-find-word': { textDecoration: 'underline' },
             '.cm-tooltip': { backgroundColor: c.panel, color: c.panelFg, border: '1px solid ' + c.border },
             '.cm-tooltip.cm-tooltip-autocomplete > ul > li[aria-selected]': { backgroundColor: c.sel, color: c.fg },
             '.cm-tooltip.cm-tooltip-autocomplete > ul': { fontFamily: "'Consolas', 'Cascadia Code', 'SFMono-Regular', Menlo, monospace" },
@@ -1127,6 +1147,127 @@
         });
     }
 
+    // ── The find bar ─────────────────────────────────────────────────────
+    // The panel Ctrl+F opens, in place of the engine's own (raised buttons,
+    // native tick boxes, five lines in a narrow editor). The same query, keys
+    // and phrases: a field, previous, next, the three switches (Aa, ab, .*),
+    // all, close; a second field with Replace and Replace all where the text
+    // may change.
+    function _searchPanel(cm, top) {
+        var icon = {
+            prev: '<path d="M3 10l5-5 5 5"/>', next: '<path d="M3 6l5 5 5-5"/>', close: '<path d="M4 4l8 8M12 4l-8 8"/>'
+        };
+        return function (view) {
+            var query = cm.search.getSearchQuery(view.state);
+            var phrase = function (key) {
+                var p = view.state.phrase(key);
+                // The engine's phrases are lower case; a label starts a line.
+                return p.charAt(0).toLocaleUpperCase(document.documentElement.lang || undefined) + p.slice(1);
+            };
+            var node = function (tag, attrs, parent) {
+                var n = document.createElement(tag);
+                Object.keys(attrs).forEach(function (k) { n.setAttribute(k, attrs[k]); });
+                if (parent) parent.appendChild(n);
+                return n;
+            };
+            var field = function (parent, name, label, value) {
+                var f = node('input', { type: 'text', name: name, placeholder: label, 'aria-label': label, form: '', autocomplete: 'off', spellcheck: 'false' }, parent);
+                f.value = value;
+                f.addEventListener('input', commit);
+                return f;
+            };
+            var button = function (parent, name, label, run, look) {
+                var b = node('button', { type: 'button', name: name }, parent);
+                if (icon[look]) {
+                    b.innerHTML = '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + icon[look] + '</svg>';
+                } else {
+                    b.textContent = look || label;
+                }
+                if (look) {
+                    b.title = label;
+                    b.setAttribute('aria-label', label);
+                }
+                b.addEventListener('click', run);
+                return b;
+            };
+            var toggle = function (parent, name, label, look) {
+                var b = button(parent, name, label, function () {
+                    b.setAttribute('aria-pressed', b.getAttribute('aria-pressed') === 'true' ? 'false' : 'true');
+                    commit();
+                }, look);
+                return b;
+            };
+            var on = function (b) { return b.getAttribute('aria-pressed') === 'true'; };
+            var run = function (command) { return function () { command(view); }; };
+
+            var dom = node('div', { 'class': 'cm-panel pg-ce-find', role: 'search' });
+            var find = node('div', { 'class': 'pg-ce-find-row' }, dom);
+            var search = field(find, 'search', phrase('Find'), query.search);
+            search.setAttribute('main-field', 'true');
+            button(find, 'prev', phrase('previous'), run(cm.search.findPrevious), 'prev');
+            button(find, 'next', phrase('next'), run(cm.search.findNext), 'next');
+            var matchCase = toggle(find, 'case', phrase('match case'), 'Aa');
+            var word = toggle(find, 'word', phrase('by word'), 'ab');
+            word.className = 'pg-ce-find-word';
+            var regexp = toggle(find, 're', phrase('regexp'), '.*');
+            button(find, 'select', phrase('all'), run(cm.search.selectMatches));
+            button(find, 'close', phrase('close'), run(cm.search.closeSearchPanel), 'close');
+            var change = node('div', { 'class': 'pg-ce-find-row' }, dom);
+            var replace = field(change, 'replace', phrase('Replace'), query.replace);
+            button(change, 'replace', phrase('replace'), run(cm.search.replaceNext));
+            button(change, 'replaceAll', phrase('replace all'), run(cm.search.replaceAll));
+
+            function show() {
+                if (search.value !== query.search) search.value = query.search;
+                if (replace.value !== query.replace) replace.value = query.replace;
+                matchCase.setAttribute('aria-pressed', query.caseSensitive ? 'true' : 'false');
+                word.setAttribute('aria-pressed', query.wholeWord ? 'true' : 'false');
+                regexp.setAttribute('aria-pressed', query.regexp ? 'true' : 'false');
+            }
+
+            function commit() {
+                var next = new cm.search.SearchQuery({
+                    search: search.value, replace: replace.value,
+                    caseSensitive: on(matchCase), wholeWord: on(word), regexp: on(regexp)
+                });
+                if (next.eq(query)) return;
+                query = next;
+                view.dispatch({ effects: cm.search.setSearchQuery.of(next) });
+            }
+
+            dom.addEventListener('keydown', function (e) {
+                if (cm.view.runScopeHandlers(view, e, 'search-panel')) {
+                    e.preventDefault();
+                } else if (e.key === 'Enter' && !e.isComposing && e.target === search) {
+                    e.preventDefault();
+                    (e.shiftKey ? cm.search.findPrevious : cm.search.findNext)(view);
+                } else if (e.key === 'Enter' && !e.isComposing && e.target === replace) {
+                    e.preventDefault();
+                    cm.search.replaceNext(view);
+                }
+            });
+            show();
+            change.hidden = view.state.readOnly;
+
+            return {
+                dom: dom,
+                top: top,
+                mount: function () { search.select(); },
+                update: function (update) {
+                    update.transactions.forEach(function (tr) {
+                        tr.effects.forEach(function (effect) {
+                            if (effect.is(cm.search.setSearchQuery) && !effect.value.eq(query)) {
+                                query = effect.value;
+                                show();
+                            }
+                        });
+                    });
+                    change.hidden = update.state.readOnly;
+                }
+            };
+        };
+    }
+
     // ── Emmet ────────────────────────────────────────────────────────────
     // Expand abbreviation on the bundle's Emmet core: the key is Mod+E, never
     // Tab, since Tab indents and accepts a completion, and in HTML text any
@@ -1293,7 +1434,7 @@
             V.crosshairCursor(),
             V.highlightActiveLine(),
             cm.search.highlightSelectionMatches(),
-            cm.search.search({ top: opts.searchPanel !== 'bottom' }),
+            cm.search.search({ top: opts.searchPanel !== 'bottom', createPanel: _searchPanel(cm, opts.searchPanel !== 'bottom') }),
             cm.lint.lintGutter(),
             L.indentUnit.of(opts.indentUnit || '    '),
             S.EditorState.tabSize.of(opts.tabSize || 4),

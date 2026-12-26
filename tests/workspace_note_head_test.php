@@ -195,13 +195,15 @@ function test_workspace_note_head_channel_write()
 // the bundle, never on a record's screen (its drawer loads on demand).
 function test_workspace_note_head_script_on_the_screens()
 {
-	$assets = workspace_note_head_test_function(workspace_note_head_test_source('includes/workspace/screen.php'), 'function ws_screen_assets(');
+	$screen = workspace_note_head_test_source('includes/workspace/screen.php');
+	$assets = workspace_note_head_test_function($screen, 'function ws_screen_assets(');
+	$record = workspace_note_head_test_function($screen, 'function ws_record_drawer_parts(');
 	$head = strpos($assets, 'pg_doc_head_includes()');
-	$record = strpos($assets, "if (\$mode === 'record')");
 
 	pg_assert_true($head !== false, 'the head is printed');
 	pg_assert_true($head < strpos($assets, "pg_js_bundle_tags('assets/js/workspace.min.js');"), 'before the bundle');
-	pg_assert_true($record !== false && $record < $head, 'after a record screen has returned');
+	pg_assert_contains('ws_screen_config($viewer, \'record\')', $record, 'a record\'s drawer has its own read');
+	pg_assert_same(false, strpos($record, 'pg_doc_head'), 'which carries no head');
 }
 
 // My Notes' head renamed a note past the title's 200 characters: the head

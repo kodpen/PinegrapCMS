@@ -11,24 +11,22 @@ description: Speed census of the shop's visitor pages (product, catalog, search,
 | Page (file) | Out | In | ms |
 |---|---|---|---|
 | 1 Payment (`submit_order.php`) | 332 to 1,608 | 338 to 1,615 | 57 / 187 |
-| 2 Catalog, classic, groups (`get_catalog.php`) | 173 to 440 | 228 to 495 | 17 / 53 |
-| 2 the same, products | 172 to 351 | 227 to 406 | 16 / 47 |
+| 2 Catalog, classic, groups (`get_catalog.php`) | 138 to 142 | 201 | 12 / 25 |
+| 2 the same, products | 138 to 142 | 201 to 205 | 14 / 30 |
 | 3 Shipping method (`get_shipping_method.php`) | 175 to 398 | 224 to 447 | 19 / 57 |
-| 2 Product, classic (`get_catalog_detail.php`) | 180 to 315 | 235 to 375 | 15 / 50 |
-| 4 Site search, classic (`get_search_results.php`) | 155 to 199 | 298 to 342 | 12 / 42 |
+| 2 Product, classic (`get_catalog_detail.php`) | 158 to 162 | 221 | 14 / 33 |
+| 4 Site search, classic (`get_search_results.php`) | 163 | 310 | 32 / 87 |
 | 5 Order preview (`get_order_preview.php`) | 184 to 228 | 239 to 283 | 16 / 42 |
 | 5 Receipt / View Order, classic | 148 to 192 | 191 to 235 / 205 to 245 | 16 / 43 |
 | 6 Product, designed; 45 variants the same | 185 to 188 | 239 to 241 | 35 / 75 |
 | 4 Site search, designed | 120 | 246 | 20 / 55 |
-| 2 Catalog, designed | 113 to 158 | 151 to 196 | 31 / 66 |
+| 2 Catalog, designed | 141 to 143 | 200 to 202 | 27 / 47 |
 
 ## What is the excess, and the cut?
 - 1: 29 queries a line. `pg_order_complete_lines()` 15, `pg_stock_hold_place()` 5, `pg_cart_checkout_shipping_check()` 6, taxes, stock check and receipt 1 each. Cut: the zones as in 3, and campaigns, webhooks, bundles and marketplaces read once an order: about 530 fewer. Stock writes stay.
-- 2: the group menu. Classic, 3 a group (`get_product_groups()` 2, `get_catalog_item_address_name_from_id()` 1). Cut: one read of the groups with their addresses, 135 fewer. Designed: 1 a group, 45 fewer.
-- 2, the list: an address a row, and for a group 2 more in `get_price_range()`, which takes rows read ahead (`_pg_sw_search_groups_read()`): 45 and 130 fewer.
+- 2, and the addresses and "simple" of 4: done, read once a page (`catalog-pages-query-count.md`); their rows above are of the later sandbox.
 - 3: 5 a line, `validate_product_for_destination()` asking one address's zones each time. Cut: `pg_db_keeping()` and `pg_product_shipping_zones_keep()`, 220 fewer.
-- 4: an address a product, 44. Signed in, `pg_folder_private_access()` and `pg_folder_edit_access()` walk up from each folder, 2 a level: 130 of 298, 12 to 71 on the other pages. Cut: the user's `aclfolder` rows once and `pg_folder_access_tree()`.
-- 4, Search Type "simple", classic: 3 more for each searchable page of the site, 166 to 304 with 46 more pages.
+- 4: signed in, `pg_folder_private_access()` and `pg_folder_edit_access()` walk up from each folder, 2 a level: 130 of 298, 12 to 71 on the other pages. Cut: the user's `aclfolder` rows once and `pg_folder_access_tree()`.
 - 5: preview, an `UPDATE` a line in `update_order_item_taxes()`, also when nothing changed. Receipt and View Order, one read a line in `pg_product_form_order_pieces()`. One read each, 44 fewer.
 - 6: offers and comments read two to four times, 43 repeats.
 

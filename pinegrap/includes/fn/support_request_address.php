@@ -47,6 +47,17 @@ function pg_support_request_address_mark($conversation_id, $address, $proven = f
 }
 
 /**
+ * What a line says of an address that had been proven, read from its mark. Pure.
+ *
+ * @param string $mark pg_support_request_address_mark()
+ * @return array|null conversation_id, address; null for any other line
+ */
+function pg_support_request_address_mark_proven($mark)
+{
+    return preg_match('/^T(\d+) proven (\S.*)$/', (string) $mark, $found) ? array('conversation_id' => (int) $found[1], 'address' => trim($found[2])) : null;
+}
+
+/**
  * The account's address changed: each of its conversations kept under the
  * old one gets its line, a closed one too. Called right after the write.
  *
@@ -138,6 +149,38 @@ function pg_support_request_address_history($conversation)
 
         if ($address !== '') {
             $out[] = array('address' => $address, 'proven' => $proven, 'created_at' => (int) $row['created_at']);
+        }
+    }
+
+    return $out;
+}
+
+/**
+ * The earlier addresses an account had proven, by the conversation that was
+ * kept under each when the account left it: one read for all of an account's
+ * conversations. The caller asks whether one is still tied to the account.
+ *
+ * @param int $user_id
+ * @return array conversation id => string[] addresses
+ */
+function pg_support_request_account_earlier($user_id)
+{
+    $user_id = (int) $user_id;
+    $out = array();
+
+    if (($user_id <= 0) || !pg_support_request_address_ready()) {
+        return $out;
+    }
+
+    foreach ((array) db_values("SELECT file_name FROM ws_messages
+        WHERE channel_id IN (SELECT channel_id FROM ws_mail_conversations WHERE user_id = '" . $user_id . "')
+            AND kind = 'system' AND sender_kind = 'system' AND sender_id = '" . $user_id . "'
+            AND file_id = 0 AND deleted_at = 0 AND file_name LIKE 'T% proven %'
+        ORDER BY id") as $mark) {
+        $line = pg_support_request_address_mark_proven($mark);
+
+        if ($line) {
+            $out[$line['conversation_id']][] = $line['address'];
         }
     }
 
