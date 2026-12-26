@@ -191,6 +191,7 @@
     "Kept for {var} and up.": "{var} ve üstü için geçerli.",
     "Kept in": "Tutulduğu yer",
     "Kept in a password manager or cloud account, so your other devices can use it too.": "Bir parola yöneticisinde ya da bulut hesabında saklanır; diğer cihazlarınız da kullanabilir.",
+    "Kept in another currency, not used: {var:1}": "Başka para biriminde duruyor, kullanılmıyor: {var:1}",
     "Kept in each record": "Her kaydın kendi içinde",
     "Kept in the mailbox itself": "E-posta kutusunun kendisinde tutuluyor",
     "Kept in the mailbox itself, its mail is in no channel: the people chosen here read and answer it on the E-mails screen.": "E-posta kutusunun kendisinde tutulduğunda e-postaları hiçbir kanalda yer almaz: burada seçilen kişiler onları E-postalar ekranında okur ve yanıtlar.",

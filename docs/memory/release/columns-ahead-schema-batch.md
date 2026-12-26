@@ -12,7 +12,6 @@ description: Tables and columns 2026.11.0 adds in one PR (#21213) before the job
 | table `erp_invoice_tax_parts` | poll 540 | #20906 |
 | `order_items.tax_reason` | poll 545 | #21157 |
 | table `order_return_item_parts`; its `kept_amount`; `order_item_components.unit_price` | polls 552; 553 | the return of a set by its parts |
-| table `ws_time_rates` | poll 558 | the stored hourly rate of tracked time |
 | tables `booking_resources`, `booking_service_resources`, `booking_resource_uses` (their own PR, #21360) | poll 479 | the rooms and devices of bookings |
 
 ## What does a job do when it lands?

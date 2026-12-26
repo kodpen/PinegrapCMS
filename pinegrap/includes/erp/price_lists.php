@@ -303,7 +303,8 @@ function erp_account_price_users_lines(array $rows, $limit)
 /**
  * Why an account may not be deleted for its prices' sake, or '' when it
  * may: accounts that use its prices must let go first. Accounts have no
- * delete today (they are set to passive); a delete path asks this. Pure.
+ * delete today (they are set to passive); a delete path asks this, and
+ * takes its hourly rates away with ws_time_rates_forget(). Pure.
  *
  * @param int $pointed_at_by how many accounts use this account's prices
  * @return string

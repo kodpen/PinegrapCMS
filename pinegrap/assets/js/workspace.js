@@ -7184,7 +7184,14 @@
         node.setAttribute('role', 'dialog');
         node.setAttribute('aria-label', label);
         node.addEventListener('mouseenter', function () { clearTimeout(agentCardOpen.timer); });
-        node.addEventListener('mouseleave', function () { agentCardOpen.timer = setTimeout(agentCardClose, 250); });
+        node.addEventListener('mouseleave', function () {
+            // A box being typed in keeps the card open.
+            if (node.contains(document.activeElement) && (document.activeElement.tagName === 'INPUT')) {
+                return;
+            }
+
+            agentCardOpen.timer = setTimeout(agentCardClose, 250);
+        });
         node.addEventListener('keydown', function (event) {
             if (event.key === 'Escape') {
                 event.stopPropagation();
@@ -8188,6 +8195,10 @@
 
         if (card.seen) {
             agentCardRow(facts, t('ac_seen'), card.seen);
+        }
+
+        if (card.hourly_rate && window.PGWsTaskTime) {
+            agentCardRow(facts, t('pc_rate'), window.PGWsTaskTime.cardRate(person, card, partHelpers()));
         }
 
         if (facts.childNodes.length) {
