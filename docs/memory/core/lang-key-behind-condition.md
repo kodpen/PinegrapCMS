@@ -25,7 +25,7 @@ condition around whole texts, inside `lang()`.
 "Makes these 1 new records at once." stood in English on an assistant's card
 in a Turkish talk, with its two sisters for changing and deleting, and the
 log line of a new design was never translated: the check read only the
-plain form. Found and closed in #0000.
+plain form. Found and closed in #21693.
 `tests/lang_conditional_keys_test.php` holds the card files.
 
 ## How is one record said apart from many?
