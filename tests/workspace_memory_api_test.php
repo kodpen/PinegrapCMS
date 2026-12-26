@@ -163,10 +163,14 @@ function test_workspace_memory_api_whose_record()
 	foreach (array('get', 'update', 'delete') as $do) {
 		$calls['admin ' . $do] = array('user' => 1, 'scopes' => array_merge($memory, $workspace), 'do' => $do, 'id' => 3, 'params' => array('title' => 'x'));
 		$calls['agent ' . $do] = array('user' => 7, 'scopes' => array_merge($memory, $workspace), 'do' => $do, 'id' => 3, 'params' => array('title' => 'x'), 'agent' => true);
+		$calls['ai ' . $do] = array('user' => 7, 'scopes' => array_merge($memory, $workspace), 'do' => $do, 'id' => 3, 'params' => array('title' => 'x'), 'ai' => true);
 		$calls['claude ' . $do] = array('user' => 7, 'scopes' => array_merge($memory, $workspace), 'do' => $do, 'id' => 3, 'params' => array('title' => 'x'), 'claude' => true);
 	}
 
-	foreach (array('agent', 'claude') as $who) {
+	// A person's own sign-in is that person's, whatever its application is.
+	$calls['agent on a device'] = array('user' => 7, 'scopes' => $memory, 'do' => 'get', 'id' => 3, 'agent' => true, 'device' => true);
+
+	foreach (array('agent', 'claude', 'ai') as $who) {
 		$calls[$who . ' list'] = array('user' => 7, 'scopes' => $memory, 'do' => 'mine_list', $who => true);
 		$calls[$who . ' create'] = array('user' => 7, 'scopes' => $memory, 'do' => 'mine_create', 'params' => array('title' => 'x'), $who => true);
 	}
@@ -177,7 +181,7 @@ function test_workspace_memory_api_whose_record()
 		return;
 	}
 
-	foreach (array('own', 'own list', 'own search', 'own projects', 'device', 'general') as $name) {
+	foreach (array('own', 'own list', 'own search', 'own projects', 'device', 'agent on a device', 'general') as $name) {
 		pg_assert_same(200, $answers[$name]['status'], $name);
 	}
 
@@ -187,15 +191,19 @@ function test_workspace_memory_api_whose_record()
 	pg_assert_same(7, $answers['own projects']['asked_user']);
 
 	foreach ($calls as $name => $call) {
-		if (preg_match('/^(admin|agent|claude) (get|update|delete)$/', $name)) {
+		if (preg_match('/^(admin|agent|claude|ai) (get|update|delete)$/', $name)) {
 			pg_assert_same(404, $answers[$name]['status'], $name . ' of a person\'s record');
 			pg_assert_same(0, $answers[$name]['writes'], $name . ' writes nothing');
 		}
 	}
 
-	foreach (array('agent list', 'agent create', 'claude list', 'claude create') as $name) {
+	foreach (array('agent list', 'agent create', 'claude list', 'claude create', 'ai list', 'ai create') as $name) {
 		pg_assert_same(array(403, 'memory_no_person'), array($answers[$name]['status'], $answers[$name]['code']), $name);
 	}
+
+	// An agent of any kind, active or paused, in a channel or in none: the
+	// question names the application alone.
+	pg_assert_contains("SELECT id FROM ws_agents WHERE app_id = '\" . (int) \$app_id . \"' LIMIT 1", pg_test_function_source('ws_app_is_agent'));
 
 	pg_assert_same(404, $answers['channel']['status'], 'a channel\'s record needs the Workspace\'s permission');
 	pg_assert_same('insufficient_scope', $answers['channel projects']['code']);
@@ -277,6 +285,9 @@ function test_workspace_memory_api_log_and_notes()
 		'general added'   => array('user' => 2, 'scopes' => $write, 'do' => 'general_create', 'params' => $secret),
 		'general removed' => array('user' => 2, 'scopes' => $write, 'do' => 'delete', 'id' => 4),
 		'channel'         => array('user' => 2, 'scopes' => $write, 'do' => 'update', 'id' => 5, 'params' => $secret),
+		'private corrected' => array('user' => 2, 'scopes' => $write, 'do' => 'update', 'id' => 6, 'params' => $secret),
+		'private removed' => array('user' => 2, 'scopes' => $write, 'do' => 'delete', 'id' => 6),
+		'private added'   => array('user' => 2, 'scopes' => $write, 'do' => 'create', 'id' => 10, 'params' => $secret),
 	));
 
 	if ($answers === null) {
@@ -296,6 +307,9 @@ function test_workspace_memory_api_log_and_notes()
 	pg_assert_same(array('memory entry #90 (Raise talk) was added'), $answers['general added']['log']);
 	pg_assert_same(array('memory entry #4 (Limits) was removed'), $answers['general removed']['log']);
 	pg_assert_same(array('memory entry #5 (Raise talk) was corrected'), $answers['channel']['log']);
+	pg_assert_same(array('memory entry #6 was corrected'), $answers['private corrected']['log'], 'a private channel\'s by its id alone');
+	pg_assert_same(array('memory entry #6 was removed'), $answers['private removed']['log']);
+	pg_assert_same(array('memory entry #90 was added'), $answers['private added']['log']);
 	pg_assert_same(1, count($answers['channel']['notes']), 'a channel is told of its own');
 
 	foreach ($answers as $name => $answer) {

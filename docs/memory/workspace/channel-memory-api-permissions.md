@@ -16,11 +16,11 @@ description: The memory over the API and MCP: permissions memory:read and memory
 ## Who reaches what?
 - General: with the memory's permission whoever the gate lets in (`ws_memory_can_read()`, `ws_memory_can_write()`); with the Workspace's alone the keeper (`ws_memory_general_can()`): `ws_api_memory_general_reach()`.
 - A person's: the person the call acts for, a key's owner or who signed in. Anybody else's is 404, an administrator's key too.
-- The application Claude works through and an active channel agent's own key answer whoever writes to them, so no person's memory is theirs: 403 `memory_no_person` on the list, 404 on a record (`ws_api_memory_person()`). Claude's application keeps its narrower rule for the general memory whatever it holds.
+- A key that answers others than its owner has no person's memory: 403 `memory_no_person` on the list, 404 on a record. That is an assistant's application (Claude's, Pinegrap AI's) and any registered agent's (`ws_app_is_agent()`: every kind, paused or in no channel too); `ws_api_memory_answers_others()`. Claude's application keeps its narrower rule for the general memory whatever it holds.
 - "Use my memory" off (`ws_profiles.assistant_memory` 0): 403 `memory_paused` for reading and writing alike. Why not an empty list: it would read as "nothing is known" and be filled again. The person's own team devices session goes on.
 
 ## What does a write leave behind?
-- One Site Log line (`ws_api_memory_log()`): the person, the application, the entry's id and title, added, corrected, removed or moved; never the text, and a person's own entry by its id alone. A write that changes nothing, a rehearsal and a team devices session leave none.
+- One Site Log line (`ws_api_memory_log()`): the person, the application, the entry's id and title, added, corrected, removed or moved; never the text; a person's own entry, and one of a channel that is not public, by its id alone. A write that changes nothing, a rehearsal and a team devices session leave none.
 - No webhook event tells of a memory, and a person's record writes no note in a channel. What may not be stored is refused by `ws_memory_check()` alone.
 
 Test: `tests/workspace_memory_api_test.php` runs the handlers over the real gate.

@@ -4,11 +4,11 @@
  *
  * One process of tests/workspace_memory_api_test.php: runs the memory
  * handlers of includes/workspace/api_memory.php with the real gate of
- * channel_memory.php over three records kept in an array, and prints each
+ * channel_memory.php over four records kept in an array, and prints each
  * call's answer. Only what reads or writes the database and what ends a
  * request is a stand-in. $calls (name => call) is set by the test:
  *   user, scopes, do (the handler after ws_api_memory_), id, params,
- *   device, agent, claude, keeper, paused, dry_run
+ *   device, agent, claude, ai, keeper, paused, dry_run
  * An answer: status, code, data, log, notes, writes, asked_user.
  *
  * @author      Erdal Güral (Kodpen)
@@ -80,10 +80,13 @@ function ws_api_viewer()
 
 function ws_api_writer_app_id() { return empty($GLOBALS['run']['device']) ? 12 : 0; }
 function ws_api_is_claude() { return !empty($GLOBALS['run']['claude']); }
-function ws_api_agent_caller_row() { return empty($GLOBALS['run']['agent']) ? null : array('id' => 1); }
+function api_current_device() { return empty($GLOBALS['run']['device']) ? null : array('id' => 1); }
+function ws_api_app_id() { return empty($GLOBALS['run']['claude']) ? (empty($GLOBALS['run']['ai']) ? 12 : 21) : 20; }
+function ws_app_assistant_ids() { return array('claude' => 20, 'ai' => 21); }
+function ws_app_is_agent($app_id) { return ($app_id === 12) && !empty($GLOBALS['run']['agent']); }
 function ws_api_log($what) { $GLOBALS['answer']['log'][] = $what; }
 function ws_user_may_use_assistants($id) { return $id !== 8; }
-function ws_channel($id) { return ((int) $id === 9) ? array('id' => 9, 'kind' => 'public') : null; }
+function ws_channel($id) { return in_array((int) $id, array(9, 10), true) ? array('id' => (int) $id, 'kind' => ((int) $id === 9) ? 'public' : 'private') : null; }
 function ws_can_read_channel($viewer, $channel) { return (bool) $channel; }
 function ws_can_post_channel($viewer, $channel) { return (bool) $channel; }
 function ws_api_channel_or_404($viewer, $id) { $channel = ws_channel($id); return $channel ? $channel : api_fail_not_found(); }
@@ -162,7 +165,8 @@ $out = array();
 
 foreach ($calls as $name => $call) {
 	$GLOBALS['run'] = $call;
-	$GLOBALS['rows'] = array(3 => memory_api_run_row(3, 0, 7, 'My plan'), 4 => memory_api_run_row(4, 0, 0, 'Limits'), 5 => memory_api_run_row(5, 9, 0, 'Channel rule'));
+	$GLOBALS['rows'] = array(3 => memory_api_run_row(3, 0, 7, 'My plan'), 4 => memory_api_run_row(4, 0, 0, 'Limits'), 5 => memory_api_run_row(5, 9, 0, 'Channel rule'),
+		6 => memory_api_run_row(6, 10, 0, 'Private rule'));
 	$GLOBALS['answer'] = array('log' => array(), 'notes' => array(), 'writes' => 0, 'asked_user' => null);
 
 	try {

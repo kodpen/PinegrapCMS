@@ -398,21 +398,35 @@ function ws_api_memory_general_reach($viewer, $write)
 }
 
 /**
+ * Whether this call's key answers others than its owner: the application of
+ * an assistant (Claude's, Pinegrap AI's) or of a registered agent of any
+ * kind, a paused one and one no channel lets in any more too, since the key
+ * lives on. A person's own sign-in answers that person.
+ *
+ * @return bool
+ */
+function ws_api_memory_answers_others()
+{
+    if (api_current_device() !== null) {
+        return false;
+    }
+
+    $app_id = ws_api_app_id();
+
+    return ($app_id > 0) && (in_array($app_id, ws_app_assistant_ids(), true) || ws_app_is_agent($app_id));
+}
+
+/**
  * Whose own memory this call reaches: the person it acts for, 0 for nobody.
- * The application Claude works through and the key of an active channel
- * agent answer whoever writes to them, where others read along, so no
- * person's memory is theirs.
+ * What a key that answers others reads is told where others read along, so
+ * no person's memory is its.
  *
  * @param array $viewer
  * @return int
  */
 function ws_api_memory_person($viewer)
 {
-    if ((function_exists('ws_api_is_claude') && ws_api_is_claude()) || (ws_api_agent_caller_row() !== null)) {
-        return 0;
-    }
-
-    return (int) $viewer['id'];
+    return ws_api_memory_answers_others() ? 0 : (int) $viewer['id'];
 }
 
 /**
@@ -484,8 +498,9 @@ function ws_api_memory_write_or_403($viewer, $place)
 /**
  * The Site Log line of an application's write: the person it acted for and
  * its name (ws_api_log()), the entry's id and title and what was done, never
- * its text. A person's own entry is named by its id alone. A person's own
- * team devices session is no application and leaves none.
+ * its text. A person's own entry, and one of a channel not open to the whole
+ * team, is named by its id alone. A person's own team devices session is no
+ * application and leaves none.
  *
  * @param string $action added | corrected | removed | moved
  * @param array  $row    id, title, channel_id, user_id
@@ -496,7 +511,11 @@ function ws_api_memory_log($action, $row)
         return;
     }
 
-    ws_api_log(ws_api_memory_log_line($action, $row));
+    // An entry moved stands in the general memory now, title and all.
+    $channel = ((ws_memory_kind($row) === 'channel') && ($action !== 'moved')) ? ws_channel($row['channel_id']) : null;
+    $open = (ws_memory_kind($row) === 'general') || ($action === 'moved') || ($channel && ((string) ($channel['kind'] ?? '') === 'public'));
+
+    ws_api_log(ws_api_memory_log_line($action, $row, $open));
 }
 
 /**
@@ -504,9 +523,10 @@ function ws_api_memory_log($action, $row)
  *
  * @param string $action added | corrected | removed | moved
  * @param array  $row    id, title, channel_id, user_id
+ * @param bool   $open   whether the title may be named
  * @return string
  */
-function ws_api_memory_log_line($action, $row)
+function ws_api_memory_log_line($action, $row, $open)
 {
     $id = (int) $row['id'];
 
@@ -520,6 +540,18 @@ function ws_api_memory_log_line($action, $row)
         }
 
         return lang(array('string' => 'an entry of their own memory was corrected (#{var:1})', 'vars' => $id));
+    }
+
+    if (!$open) {
+        switch ($action) {
+            case 'added':
+                return lang(array('string' => 'memory entry #{var:1} was added', 'vars' => $id));
+
+            case 'removed':
+                return lang(array('string' => 'memory entry #{var:1} was removed', 'vars' => $id));
+        }
+
+        return lang(array('string' => 'memory entry #{var:1} was corrected', 'vars' => $id));
     }
 
     $vars = array($id, trim((string) preg_replace('/\s+/u', ' ', (string) $row['title'])));
