@@ -5,7 +5,7 @@
  * Tests for the trial of the 3D drawings (tools/drawing_3d_trial.php): its
  * twelve requests, how many drafts each may draw, when the day does not hold
  * what is left, which drawing is a request's picture, its page and its
- * folder; and what the stand-in of the model (tools/pinegrap_ai_stand_in.php)
+ * folder; the list a person pastes from; and what the stand-in of the model (tools/pinegrap_ai_stand_in.php)
  * does next.
  *
  * @author      Erdal Güral (Kodpen)
@@ -40,6 +40,19 @@ function test_drawing_3d_trial_drafts_stay_within_the_most()
 
 	pg_assert_same(0, drawing_3d_trial_share(36, 0));
 	pg_assert_same(1, drawing_3d_trial_share(35, 4));
+}
+
+// The list to paste from is made of the requests' own file.
+function test_drawing_3d_trial_list_is_the_requests()
+{
+	$list = drawing_3d_trial_list();
+	pg_assert_same($list, (string) file_get_contents(dirname(__DIR__) . '/tools/drawing_3d_trial_list.md'), 'php tools/drawing_3d_trial.php --list > tools/drawing_3d_trial_list.md');
+
+	foreach (drawing_3d_trial_requests() as $number => $request) {
+		pg_assert_same(array('title', 'size', 'tr', 'en', 'shows'), array_keys($request), (string) $number);
+		pg_assert_contains("```text\n" . $request['tr'] . "\n```", $list);
+		pg_assert_contains("```text\n" . $request['en'] . "\n```", $list);
+	}
 }
 
 // Drafts of a run that was cut off count; a request whose full size alone
@@ -133,7 +146,7 @@ function test_drawing_3d_trial_folder_and_state()
 // The model's part is read from the conversation alone.
 function test_drawing_3d_trial_model_stand_in()
 {
-	$said = array(array('role' => 'user', 'content' => 'Asked: ' . drawing_3d_trial_requests()[2]['text']));
+	$said = array(array('role' => 'user', 'content' => 'Asked: ' . drawing_3d_trial_requests()[2]['tr']));
 	$options = array('wrong' => array(2), 'fails' => array(3));
 	$steps = array();
 
@@ -145,6 +158,11 @@ function test_drawing_3d_trial_model_stand_in()
 	}
 
 	pg_assert_same(array('read_3d_guide', 'draw_3d wrong', 'draw_3d', 'change_canvas', 'answer'), $steps);
+
+	// A person's talk keeps the earlier request: the last one counts.
+	$talk = array(array('content' => drawing_3d_trial_requests()[2]['tr']), array('content' => drawing_3d_trial_requests()[1]['en']));
+	pg_assert_same(1, pinegrap_ai_stand_in_request($talk));
+	pg_assert_same(0, pinegrap_ai_stand_in_request(array(array('content' => 'Hello'))));
 
 	$calls = 0;
 	$spent = pinegrap_ai_stand_in_answer('/chat/completions', array(), array('used-after' => 0), $calls);

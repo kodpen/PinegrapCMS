@@ -38,7 +38,8 @@ require_once __DIR__ . '/drawing_3d_trial.php';
 require_once __DIR__ . '/drawing_3d_stand_in.php';
 
 /**
- * Which of the trial's requests a conversation is about.
+ * Which of the trial's requests a conversation is about: the one asked last,
+ * as a person's talk keeps the earlier ones.
  *
  * @param array $messages
  * @return int 0 for none
@@ -46,14 +47,21 @@ require_once __DIR__ . '/drawing_3d_stand_in.php';
 function pinegrap_ai_stand_in_request(array $messages)
 {
 	$text = (string) json_encode($messages, JSON_UNESCAPED_UNICODE);
+	$found = 0;
+	$last = -1;
 
 	foreach (drawing_3d_trial_requests() as $number => $request) {
-		if (strpos($text, trim((string) json_encode($request['text'], JSON_UNESCAPED_UNICODE), '"')) !== false) {
-			return $number;
+		foreach (array($request['tr'], $request['en']) as $words) {
+			$at = strrpos($text, trim((string) json_encode($words, JSON_UNESCAPED_UNICODE), '"'));
+
+			if (($at !== false) && ($at > $last)) {
+				$last = $at;
+				$found = $number;
+			}
 		}
 	}
 
-	return 0;
+	return $found;
 }
 
 /**

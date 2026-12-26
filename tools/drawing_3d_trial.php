@@ -19,10 +19,12 @@
  *
  * Usage:  php tools/drawing_3d_trial.php --folder=<folder> [--user=<username>]
  *             [--site=<path of the pinegrap folder>]
+ *         php tools/drawing_3d_trial.php --list
  *
  *   --folder  where the page, the pictures and the state are written; made
  *             when missing, never inside the site
  *   --user    in whose name it asks (without it the first user of the site)
+ *   --list    prints the requests to paste by hand, and does nothing else
  *   --site    another site's pinegrap folder, where this file is not in tools/
  *
  * It ends with 0 when all twelve have ended, 2 when it stopped before that,
@@ -50,33 +52,63 @@ define('DRAWING_3D_TRIAL_REST', 120);
 // ── What is asked, and the limits (pure) ─────────────────────────────────────
 
 /**
- * The twelve requests, in the words of a site's person.
+ * The twelve requests, in the words of a site's person. They stand in
+ * drawing_3d_trial_requests.json alone; the list to paste from is made of it.
  *
- * @return array number => title, size (width, height of the empty canvas), text
+ * @return array number => title, size (width, height of the empty canvas),
+ *               tr and en (the request), shows (what a good answer shows)
  */
 function drawing_3d_trial_requests()
 {
-	$list = array(
-		array('Returns article, title left', array(1200, 630), 'İade süreci yazımız için bir kapak görseli çiz: bir koli ve geri dönüş fikri olsun. Solda "Kolay İade Rehberi" başlığı dursun.'),
-		array('Shop cover, tag "%50" and a sneaker', array(1600, 840), 'Mağazamız için 3D bir kapak çiz: bir spor ayakkabı, yanında üzerinde %50 yazan bir indirim etiketi.'),
-		array('Dark cover on website security', array(1200, 630), 'Web sitesi güvenliği hakkındaki yazımız için koyu zeminli 3D bir kapak çiz.'),
-		array('Plain ground, free middle', array(1600, 900), 'Sade, 3D bir zemin çiz: kenarlarda birkaç küçük nesne olsun, ortası yazı için boş kalsın.'),
-		array('Square coffee post', array(1080, 1080), 'Kafemizin yeni kahvesi için kare bir gönderi görseli çiz, 3D olsun.'),
-		array('Cut-out shopping bag', array(1000, 1000), 'Arka planı olmayan 3D bir alışveriş çantası çiz.'),
-		array('Plate from above', array(1200, 900), 'Üstten bakılan 3D bir yemek tabağı çiz, yanında çatal ve bıçak olsun.'),
-		array('Tall travel story', array(1080, 1920), 'Yaz tatili turlarımız için dikey bir hikâye görseli çiz, 3D olsun; üstte "Yaz Turları" yazsın.'),
-		array('Accounting', array(1200, 630), 'Ön muhasebe hizmetimizi anlatan 3D bir kapak görseli çiz.'),
-		array('Online meeting', array(1200, 630), 'Çevrimiçi toplantı yazımız için 3D bir görsel çiz.'),
-		array('Hosting', array(1200, 630), 'Web barındırma (hosting) paketlerimiz için 3D bir kapak görseli çiz.'),
-		array('Toy shop', array(1200, 630), 'Oyuncak dükkânımız için neşeli, renkli 3D bir kapak çiz.'),
-	);
-	$requests = array();
+	static $requests = null;
 
-	foreach ($list as $index => $one) {
-		$requests[$index + 1] = array('title' => $one[0], 'size' => $one[1], 'text' => $one[2]);
+	if ($requests === null) {
+		$list = json_decode((string) file_get_contents(__DIR__ . '/drawing_3d_trial_requests.json'), true);
+		$requests = array_combine(range(1, count($list)), $list);
 	}
 
 	return $requests;
+}
+
+/**
+ * The list a person pastes the requests from, one by one, in the Artifact
+ * Canvas: tools/drawing_3d_trial_list.md is this text.
+ *
+ * @return string Markdown
+ */
+function drawing_3d_trial_list()
+{
+	$presets = array('1200x630' => 'Share image', '1080x1080' => 'Square post', '1080x1920' => 'Story');
+	$list = '# The twelve trial requests of the 3D drawings
+
+Made by `php tools/drawing_3d_trial.php --list` from `drawing_3d_trial_requests.json`; change the words there.
+
+## Before starting
+
+- The day\'s numbers: System tools › Connections › 3D drawings › "Today". Press "Check again" first; the state has to be "On". "Drafts" and "Drawings" (the full sizes) each show used and most, and "This site\'s share" under them. The smaller rest counts.
+- The trial takes at most ' . DRAWING_3D_TRIAL_DRAFTS . ' drafts and ' . DRAWING_3D_TRIAL_FINALS . ' full sizes. Start only when "Today" has that many left, and write both numbers down.
+- Nothing stops you at ' . DRAWING_3D_TRIAL_DRAFTS . ': one answer may draw up to ' . DRAWING_3D_TRIAL_DRAFTS_ONE . ' drafts. Look at "Today" after each request, and stop when fewer than ' . DRAWING_3D_TRIAL_DRAFTS_ONE . ' of the ' . DRAWING_3D_TRIAL_DRAFTS . ' are left. The rest can go on another day.
+
+## Each request
+
+1. File Manager › New › New Image › Create, then the canvas size named below (the background "White", for the cut-out bag "Transparent") › Create.
+2. Open the tab "Assistant" with "Pinegrap AI" chosen. Send `/clear` first: the talk keeps the request before, and it can leak into the next drawing.
+3. Paste the request in one language and send it. Ask each request once.
+4. A good answer lays a draft on the canvas first; then the full size takes its place by itself, one a request. Leave the canvas open until it is sharp. An answer without a drawing has to say why in a sentence.
+5. Fill in `drawing_3d_trial_results.md`. Take a picture of the screen. Close the canvas without saving: then no file is left on the site.
+
+Moving, turning or changing a drawing by hand orders further ones: look, do not touch.
+';
+
+	foreach (drawing_3d_trial_requests() as $number => $request) {
+		$size = $request['size'][0] . 'x' . $request['size'][1];
+		$list .= "\n## " . $number . '. ' . $request['title'] . "\n\n"
+			. '- Canvas: ' . (isset($presets[$size]) ? '"' . $presets[$size] . '"' : '"Custom size"') . ', ' . $request['size'][0] . ' × ' . $request['size'][1] . "\n"
+			. '- A good answer shows: ' . $request['shows'] . "\n\n"
+			. "Turkish:\n\n```text\n" . $request['tr'] . "\n```\n\nEnglish:\n\n```text\n" . $request['en'] . "\n```\n";
+	}
+
+	return $list;
 }
 
 /**
@@ -256,7 +288,7 @@ function drawing_3d_trial_page(array $state)
 		$words = implode(' · ', $request['words'] ?? array());
 		$picture = (string) ($request['picture'] ?? '');
 		$pictures .= '<figure>' . (($picture !== '') ? '<a href="' . $text($picture) . '"><img src="' . $text($picture) . '" alt="' . $text($asked['title']) . '"></a>' : '<div class="none">' . $text($said) . '</div>')
-			. '<figcaption><b>' . $number . '. ' . $text($asked['title']) . '</b><br>' . $text($asked['text'])
+			. '<figcaption><b>' . $number . '. ' . $text($asked['title']) . '</b><br>' . $text($asked['tr'])
 			. (($words !== '') ? '<br><i>Text layers:</i> ' . $text($words) : '') . "</figcaption></figure>\n";
 		$rows .= '<tr><td>' . $number . '</td><td>' . $text($asked['title']) . '</td><td>' . $text($said) . '</td><td>' . $text($why) . '</td>';
 
@@ -542,14 +574,14 @@ function drawing_3d_trial_send($folder, array &$state, $number, array $viewer)
 	ws_channel_membership_forget();
 
 	$channel = ws_channel($channel_id);
-	$sent = ws_message_send($viewer, $channel, $asked['text'], array('asked_place' => ws_talk_place_for($viewer, array('place' => 'canvas'))));
+	$sent = ws_message_send($viewer, $channel, $asked['tr'], array('asked_place' => ws_talk_place_for($viewer, array('place' => 'canvas'))));
 
 	if (!$sent['ok']) {
 		return $sent['error'];
 	}
 
 	$state['open'][$number]['message'] = (int) $sent['message_id'];
-	$told = ws_message_ask_assistants($viewer, $channel, (int) $sent['message_id'], $asked['text']);
+	$told = ws_message_ask_assistants($viewer, $channel, (int) $sent['message_id'], $asked['tr']);
 
 	if (empty($told['ai'])) {
 		drawing_3d_trial_write($folder, $state);
@@ -927,6 +959,11 @@ function drawing_3d_trial(string $folder, array $pass)
 }
 
 if (isset($argv[0]) && (realpath($argv[0]) === __FILE__)) {
+	if (array_slice($argv, 1) === array('--list')) {
+		echo drawing_3d_trial_list();
+		exit(0);
+	}
+
 	$given = array_filter(getopt('', array('folder:', 'user:', 'site:', 'step:', 'request:', 'drafts:')), 'is_string');
 	$site = realpath($given['site'] ?? (dirname(__DIR__) . '/pinegrap'));
 

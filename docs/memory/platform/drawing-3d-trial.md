@@ -5,7 +5,13 @@ description: tools/drawing_3d_trial.php, which asks Pinegrap AI for twelve 3D dr
 
 # The trial of the 3D drawings (tools/drawing_3d_trial.php)
 
-## How is it run?
+## How is the trial made with no shell on the site?
+- By hand in the Artifact Canvas, from `tools/drawing_3d_trial_list.md` (Turkish and English, the limits, the steps); what came goes into `tools/drawing_3d_trial_results.md`.
+- The words stand in `tools/drawing_3d_trial_requests.json` alone; `--list` prints the list, and a test compares it.
+- `/clear` before each request: the Assistant tab keeps one talk over all canvases, so an earlier request reaches the model with the next.
+- "Check again" on the 3D drawings page first: a site that has not asked offers no 3D tool, and the answer says so.
+
+## How is the tool run?
 - On the server of a site whose licence has 3D drawings and whose Pinegrap AI is on: `php tools/drawing_3d_trial.php --folder=<a folder outside the site>`; `--user=<username>` names the asker, `--site=<path>` another `pinegrap/`. `tools/` is not in the release package: copy the file there or run it from a checkout.
 - Exit 0: all twelve ended; 2: stopped; 1: not started. The folder gets `index.html`, `01.png` …, `state.json`. The same command goes on where it stopped; with everything ended it asks nothing.
 
