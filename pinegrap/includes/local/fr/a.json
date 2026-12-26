@@ -135,6 +135,7 @@
     "A background is #rrggbb or transparent.": "Un fond est #rrggbb ou transparent.",
     "A backstage tour once a year": "Une visite des coulisses une fois par an",
     "A backup can only be uploaded here after an administrator has unlocked this screen.": "Une sauvegarde ne peut être téléversée ici qu’après qu’un administrateur a déverrouillé cet écran.",
+    "A backup does not hold the site's encryption key. Keep the ENCRYPTION_KEY line of data/config.php in a safe place apart from the backups: restored on another server without it, the site comes back, but not what the key keeps, such as stored passwords and marketing refusals of people who are no longer in the contacts.": "Une sauvegarde ne contient pas la clé de chiffrement du site. Conservez la ligne ENCRYPTION_KEY de data/config.php en lieu sûr, à part des sauvegardes : restauré sur un autre serveur sans elle, le site revient, mais pas ce que la clé conserve, comme les mots de passe enregistrés et les refus marketing de personnes qui ne sont plus dans les contacts.",
     "A backup named {var:1} already exists. Replace it with a new backup?": "Une sauvegarde nommée {var:1} existe déjà. La remplacer par une nouvelle ?",
     "A backup named {var:1} is already on this server.": "Une sauvegarde nommée {var:1} est déjà sur ce serveur.",
     "A backup of the database was written before the upgrade": "Une sauvegarde de la base de données a été écrite avant la mise à niveau",
