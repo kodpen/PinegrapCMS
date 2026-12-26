@@ -15,7 +15,7 @@ description: The marks of a model provider's row (tools, pictures, typed address
 - "Copilot" leads to Azure OpenAI with an English sentence in `note` (translate it where it is drawn). "Claude" is null: it is an assistant of its own, not a provider.
 
 ## In which order are they listed?
-- By name, letters compared without case, "Custom address" last; a test holds it. The Connections page lists the same order. A new assistant's form still starts on OpenAI.
+- By name, letters compared without case, "Custom address" last; a test holds it. The Connections page lists the same order. A new assistant's form still starts on OpenAI; under Model and Address it shows the chosen provider's example alone.
 
 ## What about newest models that call tools only through a Responses API?
 - Nothing translates to it yet, so OpenAI and xAI are called by their chat API as before, and the model hint names one that calls tools there (`gpt-5.4-mini`, whose reasoning is off unless asked for). A newer OpenAI model answers Try, then refuses a request with tools; the card shows the provider's own sentence.

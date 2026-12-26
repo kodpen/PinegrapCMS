@@ -363,14 +363,25 @@ function ws_agents_settings_form($agent, $apps, $admin, $form)
     };
     // $when: field=value[|value] of the field it hangs on; hidden while that
     // field holds another value.
-    $field = function ($field, $label, $control, $help = '', $when = '', $shown = true) use ($p) {
+    // A help line that depends on the provider: the chosen one's alone shows.
+    $chosen = ($agent && ($agent['kind'] === 'model')) ? $agent['provider'] : 'openai';
+    $by_provider = function ($lines) use ($chosen) {
+        $out = '';
+
+        foreach ($lines as $provider_id => $line) {
+            $out .= '<span' . (($provider_id === $chosen) ? '' : ' class="d-none"') . ' data-ws-agent-when="provider=' . h($provider_id) . '">' . h($line) . '</span>';
+        }
+
+        return $out;
+    };
+    $field = function ($field, $label, $control, $help = '', $when = '', $shown = true) use ($p, $by_provider) {
         // The help is the field's description (the look's field recipe).
         if ($help !== '') {
             $control = preg_replace('~ id="' . preg_quote($p . $field, '~') . '"~', '$0 aria-describedby="' . $p . $field . '-help"', $control, 1);
         }
 
         return '<div class="md:col-6' . ($shown ? '' : ' d-none') . '"' . (($when !== '') ? ' data-ws-agent-when="' . h($when) . '"' : '') . '><label class="pg-field-label" for="' . $p . $field . '">' . h($label) . '</label>' . $control
-            . (($help !== '') ? '<div class="pg-field-help" id="' . $p . $field . '-help">' . h($help) . '</div>' : '') . '</div>';
+            . (($help !== '') ? '<div class="pg-field-help" id="' . $p . $field . '-help">' . (is_array($help) ? $by_provider($help) : h($help)) . '</div>' : '') . '</div>';
     };
     $input = function ($field, $current, $extra = '') use ($p, $disabled, $name) {
         return '<input class="pg-input pg-input-sm" name="' . h($name($field)) . '" id="' . $p . $field . '" value="' . $current . '"' . $extra . $disabled . '>';
@@ -463,21 +474,20 @@ function ws_agents_settings_form($agent, $apps, $admin, $form)
 
         foreach (ws_model_providers() as $provider_id => $provider) {
             $providers[$provider_id] = ws_model_provider_name($provider_id);
-            $hints[] = $providers[$provider_id] . ': ' . (!empty($provider['hint_lang']) ? lang($provider['model_hint']) : $provider['model_hint']);
+            $hints[$provider_id] = $providers[$provider_id] . ': ' . (!empty($provider['hint_lang']) ? lang($provider['model_hint']) : $provider['model_hint']);
 
             if ((string) $provider['base'] === '') {
                 $own_address[] = $provider_id;
-                $addresses[] = $providers[$provider_id] . ': ' . $provider['base_example'];
+                $addresses[$provider_id] = lang('The chat API\'s address, such as') . ' ' . $provider['base_example'];
             }
         }
 
-        $chosen = $agent ? $agent['provider'] : 'openai';
         $terms = ($agent && ws_model_provider_terms($chosen) !== '') ? lang(ws_model_provider_terms($chosen)) : lang('For an agent that runs on a model.');
         $shown = (bool) $agent;
 
         $rows .= $field('provider', lang('Provider'), $select('provider', $providers, $chosen), $terms, $when_kind('model'), $shown);
-        $rows .= $field('model', lang('Model'), $input('model', $value('model'), ' maxlength="100"'), implode(' · ', $hints), $when_kind('model'), $shown);
-        $rows .= $field('base', lang('Address'), $input('base', ($kind === 'model') ? $value('door_url') : '', ' type="url" maxlength="500" placeholder="https://…"'), lang('The chat API\'s address, such as') . ' ' . implode(' · ', $addresses),
+        $rows .= $field('model', lang('Model'), $input('model', $value('model'), ' maxlength="100"'), $hints, $when_kind('model'), $shown);
+        $rows .= $field('base', lang('Address'), $input('base', ($kind === 'model') ? $value('door_url') : '', ' type="url" maxlength="500" placeholder="https://…"'), $addresses,
             'provider=' . implode('|', $own_address), in_array($chosen, $own_address, true));
         // A provider with a connection shows it instead of a key field; only
         // the others (a custom address) take a key on the form.
