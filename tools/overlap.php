@@ -1172,7 +1172,7 @@ function overlap_one(array $one, array $prs)
 		echo "It changes nothing against development: has it landed?\n";
 	}
 
-	echo $functions ? "\n!!! SAME FUNCTION: git can merge these without a conflict and be wrong\n" . implode("\n", $functions) . "\n" : "\nSame function: none\n";
+	echo $functions ? "\n!!! SAME FUNCTION: the calls in other files merge without a conflict and can be wrong\n" . implode("\n", $functions) . "\n" : "\nSame function: none\n";
 	echo "\nSame issue or plan step:" . ($same ? "\n" . implode("\n", $same) : ' none') . "\n";
 	echo "\nSame files:" . ($files ? "\n" . implode("\n", $files) : ' none') . "\n";
 	$counts = array();
@@ -1215,7 +1215,7 @@ function overlap_all(array $prs)
 		}
 	}
 
-	echo $pairs ? "!!! SAME FUNCTION: $pairs pairs that git can merge without a conflict and be wrong\n$both$text" : "Same function: no pair\n";
+	echo $pairs ? "!!! SAME FUNCTION: $pairs pairs whose calls in other files merge without a conflict and can be wrong\n$both$text" : "Same function: no pair\n";
 
 	return $pairs > 0;
 }

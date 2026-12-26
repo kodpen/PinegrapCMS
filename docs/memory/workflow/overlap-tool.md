@@ -9,11 +9,11 @@ description: tools/overlap.php: which open PRs a job or a PR would meet, by file
 - Before a train is built, by the merging session: `php tools/overlap.php --all`.
 
 ## Why is there a tool? (PR #21705)
-- Two open PRs gave one function a different third argument each (#20184 `$part = 0`, #21678 `$form = null`). Where git merges such a pair without a conflict, one PR's calls hand their value to the other's argument, and no check says so.
+- Two open PRs gave one function a different third argument each (#20184 `$part = 0`, #21678 `$form = null`). git stops at the definition's line alone: settled with one side, the other PR's calls in files that merged by themselves hand their value to the wrong argument, and no check says so.
 - The same issue and the same file were also given out twice, seen only at the merge.
 
 ## What does each line mean?
-- `!!! SAME FUNCTION`: always first. `BOTH CHANGE its signature` (`was` is development's) is settled before either lands: one takes the other's argument over. `BOTH ADD a function of this name`: PHP stops on the second one.
+- `!!! SAME FUNCTION`: always first. `BOTH CHANGE its signature` (`was` is development's) is settled before either lands: one takes the other's argument over, and every call of both is read again. `BOTH ADD a function of this name`: PHP stops on the second one.
 - `#a changes its signature, #b adds or changes a call of it`: `(an old call still fits)` means an optional argument was added at the end, usually nothing to do; without those words the call is read by hand.
 - `Same issue or plan step`: the title or body closes the issue, or the title claims the step. `Same files`: the paths both change.
 - `Shared by many and not listed`: language files, the open version's migration file, generated memory lists and bundles, counted only.
