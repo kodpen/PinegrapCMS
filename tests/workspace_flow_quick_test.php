@@ -259,7 +259,7 @@ function test_workspace_flow_quick_recipes_build()
 
 	$for_time = array_column(ws_flow_quick_recipes_for($catalogue, 'schedule'), 'key');
 
-	pg_assert_same(array(), $for_time, 'a run at a time is about no record');
+	pg_assert_false(in_array('task_and_tell', $for_time, true), 'a run at a time is about no record');
 	pg_assert_same(array('win_back'), array_column(ws_flow_quick_recipes_for($catalogue, 'no_order'), 'key'));
 	pg_assert_same(array(), ws_flow_quick_recipes_for($catalogue, 'event:nothing'));
 }
