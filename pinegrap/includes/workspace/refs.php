@@ -2462,6 +2462,9 @@ function ws_refs_resolve($viewer, $tokens)
 
         $opened = array();
 
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_made_state.php');
+        $tickets = pg_order_made_states(array_column($rows, 'id'));
+
         foreach ($rows as $row) {
             if ($viewer['forms'] && $folder_open($row['page_folder'])) {
                 $name = ((string) $row['form_name'] !== '') ? $row['form_name'] : lang('Form');
@@ -2469,7 +2472,7 @@ function ws_refs_resolve($viewer, $tokens)
                 list($label, $code) = ws_form_ref_name($name, $row['reference_code'], $row['title']);
 
                 $put('form', $row['id'], $label, ws_record_address('form', $row['id'], $base),
-                    trim($code . ' · ' . $date_out($row['submitted_timestamp']), ' ·'), ((int) $row['complete'] === 1) ? '' : lang('Incomplete'), true, 'bi-ui-checks');
+                    trim($code . ' · ' . $date_out($row['submitted_timestamp']), ' ·'), ((int) $row['complete'] === 1) ? pg_order_made_state_text($tickets[(int) $row['id']] ?? null) : lang('Incomplete'), true, 'bi-ui-checks');
                 $opened[] = (int) $row['id'];
             } else {
                 $put('form', $row['id'], lang('Form'), '', '', '', false, 'bi-ui-checks');

@@ -47605,6 +47605,15 @@ const StyleDesigner = (function () {
                         '</label>' +
                         '<div style="font-size:.66rem;color:#888;margin-top:3px">' + esc(_sdT('A member who sent the form more than once is listed once, with the newest record. Records sent without signing in are all listed.')) + '</div>'
                     ) : '') +
+                    // Records whose order was cancelled or whose ticket was
+                    // given back (pg_sw_form_list_attendees_sql()).
+                    (_isFormListView ? row(_sdT('Cancelled and given back tickets'),
+                        '<label class="sd-prop-switch">' +
+                            '<input type="checkbox" class="sd-sw-inp" data-sw-id="' + sid + '" data-sw-cfg="cancelled_tickets" data-sw-cfg-kind="bool"' + (_cfg.cancelled_tickets ? ' checked' : '') + '>' +
+                            '<span class="sd-sw-track"><span class="sd-sw-thumb"></span></span>' +
+                        '</label>' +
+                        '<div style="font-size:.66rem;color:#888;margin-top:3px">' + esc(_sdT('List the records of cancelled orders and given back tickets too. Off, they are left out.')) + '</div>'
+                    ) : '') +
                     // ── Viewer filter (form_list_view only — catalog products are public) ─
                     (_isFormListView ? row(_sdT('Filter by viewer'),
                         '<label class="sd-prop-switch">' +
