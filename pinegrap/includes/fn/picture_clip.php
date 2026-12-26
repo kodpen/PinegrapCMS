@@ -414,9 +414,7 @@ function pg_picture_clip_fx($l)
  */
 function pg_picture_clip_fx_color($l)
 {
-    if (!function_exists('pg_image_edit_color')) {
-        require_once(PG_FUNCTIONS_DIR . '/includes/fn/image_editor.php');
-    }
+    pg_picture_load();
 
     $fx = pg_picture_clip_fx($l);
 

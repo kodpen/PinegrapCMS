@@ -831,6 +831,9 @@ function pg_tr_owner_auto_saved($owner_type, $owner_id, $user_id = 0)
     }
 
     $auto = pg_tr_auto_languages();
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/picture_translation.php');
+
     $pictures = pg_picture_tr_item_type($owner_type) && pg_picture_tr_item_ready($user_id);
 
     if (!$auto && !$pictures) {
@@ -906,6 +909,9 @@ function pg_tr_records_saved($form_page_id, $user_id = 0)
     }
 
     $auto = pg_tr_auto_languages();
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/picture_translation.php');
+
     $pictures = pg_picture_tr_item_ready($user_id);
 
     if (!$auto && !$pictures) {

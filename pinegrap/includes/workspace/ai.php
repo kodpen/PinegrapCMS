@@ -5533,6 +5533,8 @@ function ws_ai_briefing($row, $asker, $agent = 'ai')
         $asked = array_merge($asked, ws_talk_canvas_no_drawing($row, $request_text));
 
         // Claude in a channel draws in 3D with its request's routes.
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/drawing_3d.php');
+
         if ($claude && pg_drawing_3d_offered()) {
             require_once(PG_FUNCTIONS_DIR . '/includes/workspace/api_canvas_drawing3d.php');
             $asked = array_merge($asked, ws_api_canvas_drawing_brief($row));
@@ -5832,6 +5834,8 @@ function ws_ai_tools($row)
             $tools[0]['function']['parameters']['properties']->offer_conclude = array('type' => 'boolean', 'description' => ws_thread_agent_offer_sentence() . ' It needs text; not with conclude.');
         }
     }
+
+    pg_picture_load();
 
     // A request from the Visual Page Editor: its page, and what load_tools
     // brings of the talk's (assistant_studio_records.php); one for the whole

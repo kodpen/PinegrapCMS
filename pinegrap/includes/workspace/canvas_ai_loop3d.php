@@ -553,6 +553,8 @@ function ws_canvas_loop3d_file($user_id, $canvas, $id, $loop, array $context)
         return false;
     }
 
+    pg_picture_load();
+
     // The site's own bound, as for a loop a canvas lays.
     $most = $loop['clear'] ? 0 : (int) ($context['most'] ?? pg_image_editor_upload_max_mb());
 
@@ -598,6 +600,9 @@ function ws_canvas_loop3d_canvas($user_id, $piece)
 
     $file = db_item("SELECT name, folder FROM files WHERE id = '" . (int) $piece['file_id'] . "'");
     $doc = $file ? ws_canvas_open_doc((int) $piece['file_id']) : null;
+
+    pg_picture_load();
+
     $newest = $doc ? pg_file_versions_newest((int) $piece['file_id']) : null;
 
     return ($newest && !pg_folder_binned((int) $file['folder'])) ? array('doc' => $doc, 'version' => (int) $newest['version_no'], 'source' => (string) $newest['source'],
@@ -622,6 +627,8 @@ function ws_canvas_loop3d_keep($user_id, $piece, $canvas)
     if (!$pending && (($doc->picture ?? '') === 'pending')) {
         unset($doc->picture);
     }
+
+    pg_picture_load();
 
     if (!pg_image_editor_canvas_keep((int) $piece['file_id'], $doc, (int) $user_id, 'agent', false, $canvas['version'])) {
         return false;

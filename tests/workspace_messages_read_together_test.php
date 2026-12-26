@@ -126,6 +126,7 @@ put('ws_profiles', array('user_id' => 4, 'excluded' => 1));
 foreach (array(1 => 'public', 2 => 'private', 3 => 'private') as $id => $kind) { put('ws_channels', array('id' => $id, 'kind' => $kind, 'name' => 'channel' . $id, 'created_by' => 5)); }
 foreach (array(1, 2) as $id) { put('ws_channel_members', array('channel_id' => 2, 'user_id' => $id, 'role' => 'member', 'notify' => 'all')); }
 
+function pg_picture_load() {}
 foreach (array('workspace_mail_gate', 'name_search', 'ws_task_bin') as $module) { require PG_FUNCTIONS_DIR . '/includes/fn/' . $module . '.php'; }
 require PG_FUNCTIONS_DIR . '/includes/workspace/bootstrap.php';
 

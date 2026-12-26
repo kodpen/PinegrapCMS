@@ -1013,7 +1013,9 @@ function ws_canvas_inbox_describe($row, $channel_name, $base)
     $message = ((int) $row['message_id'] > 0) ? ws_message($row['message_id']) : null;
     $agent = '';
 
-    if ($message && ((int) $message['file_id'] > 0) && function_exists('pg_file_versions_ready') && pg_file_versions_ready()) {
+    pg_picture_load();
+
+    if ($message && ((int) $message['file_id'] > 0) && pg_file_versions_ready()) {
         $doc = json_decode((string) db_value("SELECT doc_json FROM file_versions WHERE file_id = '" . (int) $message['file_id'] . "' AND source = 'agent' ORDER BY version_no DESC LIMIT 1"), true);
         $agent = is_array($doc) && isset($doc['by']['handle']) && is_string($doc['by']['handle']) ? $doc['by']['handle'] : '';
     }

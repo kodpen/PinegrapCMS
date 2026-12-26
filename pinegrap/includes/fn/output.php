@@ -4310,9 +4310,14 @@ function pg_shortcuts_dialog()
  */
 function pg_picture_tr_auto_tag()
 {
-    if (!defined('USER_LOGGED_IN') || !USER_LOGGED_IN || !function_exists('pg_picture_tr_marked')) {
+    if (!defined('USER_LOGGED_IN') || !USER_LOGGED_IN) {
         return '';
     }
+
+    // Every panel page asks the marks: the two files that read them, and the
+    // whole family only for a row that waits.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/picture_translation.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/picture_drawing.php');
 
     // An animation's rows come marked (anim): the script takes one under its
     // bound of frames times pixels. One found too large to copy is left out
@@ -4323,6 +4328,7 @@ function pg_picture_tr_auto_tag()
         // A drawing whose picture is still missing comes first.
         return array_merge(pg_picture_drawing_queue(), pg_picture_tr_marked() ? pg_picture_tr_queue_kinds(200) : array());
     }, function ($rows) {
+        pg_picture_load();
         $file = 'assets/js/picture_auto.js';
 
         return pg_image_editor_includes() . pg_picture_tr_auto_script(OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/' . $file . '?v=' . (int) @filemtime(PG_FUNCTIONS_DIR . '/' . $file), $rows);
