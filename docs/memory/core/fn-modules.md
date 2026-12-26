@@ -757,6 +757,7 @@ description: Generated from the module field of the memory files: each includes/
 - `order_search`: [[order-search-own-address]], [[papers-a-year-later-hunt]]
 - `order_sent_again`: [[pressed-twice-hunt]]
 - `order_ship_mark`: [[api-order-shipment-notice]], [[flooring-shop-hunt]], [[flow-mails-the-customer]], [[left-the-shop-counted-once]], [[new-site-shipping-mail-flow]], [[order-mark-shipped]], [[order-save-ship-lock]], [[order-ship-mark-hunt]], [[parcel-carries-what-is-here]], [[phone-customer-hunt]], [[shipment-counts-lines]], [[shipping-import-bought-label]], [[two-buyers-same-moment-hunt]], [[workspace-flows-shipment-start-values]], [[workspace-flows-shipment-untold]], [[workspace-order-ship-change]]
+- `order_staff_note`: [[order-staff-note]]
 - `order_state_mails`: [[order-mails-follow-its-state]]
 - `order_status`: [[erp-order-waits-again]], [[shipworks-order-feed]]
 - `order_summary_sheet`: [[order-summary-sheet]], [[papers-a-year-later-hunt]]
