@@ -57,7 +57,7 @@ function ws_model_test_card($agent, $admin, $run = null, $message = '')
             $mark = '<i class="bi bi-x-lg is-failed" aria-hidden="true"></i><span class="visually-hidden">' . h(lang('Did not pass')) . '</span>';
         }
 
-        $rows .= '<li><span class="ws-agset-test-mark">' . $mark . '</span><span class="ws-agset-main"><span class="pg-text-2">' . h($job['name']) . '</span>'
+        $rows .= '<li><span class="ws-agset-test-mark">' . $mark . '</span><span class="ws-agset-test-text"><span class="pg-text-2">' . h($job['name']) . '</span>'
             . ((is_string($came) && ($came !== '')) ? '<span class="pg-text-meta">' . h(ws_model_test_came_words($came)) . '</span>' : '') . '</span></li>';
     }
 
@@ -103,7 +103,7 @@ function ws_model_test_card($agent, $admin, $run = null, $message = '')
     }
 
     return '<div class="pg-card-inner ws-agset-test" data-ws-model-test="' . (int) $agent['id'] . '"' . ($run ? ' data-ws-model-test-running' : '') . '>'
-        . '<div class="ws-agset-test-head"><span class="pg-icon-tile pg-tone-violet" aria-hidden="true"><i class="bi bi-clipboard-check"></i></span><h4 class="pg-list-row-title ws-agset-main mb-0">' . h(lang('Ability test')) . '</h4>' . $pill . '</div>'
+        . '<div class="ws-agset-test-head"><span class="pg-icon-tile pg-tone-violet" aria-hidden="true"><i class="bi bi-clipboard-check"></i></span><h4 class="pg-title-section ws-agset-test-text mb-0">' . h(lang('Ability test')) . '</h4>' . $pill . '</div>'
         . '<p class="pg-text-2 mb-0">' . h(lang(array(
             'string' => 'It runs on a made-up site: no record of this site is read or changed. It spends the site\'s own allowance, roughly {var:1} tokens; a model that thinks spends more.',
             'vars'   => number_format(WS_MODEL_TEST_TOKENS),

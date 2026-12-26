@@ -16477,6 +16477,10 @@ body.workspace_channels .software-content:not(:has(.ws-home)) > #footer {
 .ws-agset-test-jobs > li {
   align-items: flex-start;
 }
+.ws-agset-test-text {
+  flex: 1;
+  min-width: 0;
+}
 .ws-agset-test-jobs .pg-text-meta {
   display: block;
 }
