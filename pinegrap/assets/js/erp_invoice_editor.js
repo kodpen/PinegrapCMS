@@ -120,61 +120,6 @@
 
     /* ------------------------------------------------------------ parsing */
 
-    // erp_amount_long_fraction(): three or more digits behind a mark that
-    // cannot group thousands (0.085) are decimals.
-    function longFraction(digits) {
-        return /[.,][0-9]{3,}$/.test(digits) && !/^[1-9][0-9]{0,2}[.,][0-9]{3}$/.test(digits);
-    }
-
-    // erp_price_decimals_refusal(): a price that would lose a decimal, which
-    // the server refuses, so its line is not priced.
-    function priceTooFine(raw) {
-        if (!longFraction(String(raw || '').replace(/[^0-9.,]/g, ''))) {
-            return false;
-        }
-        var typed = window.pgTypedAmount(raw, { decimal: decimalMark }) || 0;
-        return Math.abs((typed * 100) - Math.round(typed * 100)) > 0.000001 * Math.max(1, Math.abs(typed));
-    }
-
-    // erp_kurus(): both separators in either role; the last separator with at
-    // most two digits behind it is the decimal point. Returns whole kurus.
-    function parseKurus(raw) {
-        raw = String(raw || '').trim();
-        if (raw === '') {
-            return 0;
-        }
-        var negative = raw.indexOf('-') !== -1;
-        var digits = raw.replace(/[^0-9.,]/g, '');
-        if (digits === '') {
-            return 0;
-        }
-        // Three digits behind the site's decimal mark are a fraction there.
-        if (countsThousandths(currentCurrency()) || longFraction(digits)) {
-            var typed = Math.floor(Math.round((window.pgTypedAmount(digits, { decimal: decimalMark }) || 0) * 1000) / 10);
-            return negative ? -typed : typed;
-        }
-        var lastDot = digits.lastIndexOf('.');
-        var lastComma = digits.lastIndexOf(',');
-        var position = Math.max(lastDot, lastComma);
-        var separator = '';
-        if (position >= 0 && (digits.length - position - 1) <= 2) {
-            separator = digits.charAt(position);
-        }
-        var whole;
-        var fraction;
-        if (separator === '') {
-            whole = digits.replace(/[^0-9]/g, '');
-            fraction = '';
-        } else {
-            var parts = digits.split(separator);
-            fraction = parts.pop().replace(/[^0-9]/g, '');
-            whole = parts.join('').replace(/[^0-9]/g, '');
-        }
-        fraction = (fraction + '00').substring(0, 2);
-        var kurus = (parseInt(whole || '0', 10) * 100) + parseInt(fraction, 10);
-        return negative ? -kurus : kurus;
-    }
-
     // erp_typed_number_ok(): digits and separators only, spaces and a
     // trailing percent sign allowed. A minus sign or a letter makes the box
     // one the server refuses, so its line is not priced.
@@ -281,11 +226,6 @@
     // erp_apply_rate(): the rate at three places, the exact product rounded.
     function applyRate(kurus, rate) {
         return multiplyUnits(kurus, decimalUnits(rate, 3), 100000);
-    }
-
-    // erp_line_total(): the quantity at four places, the exact product rounded.
-    function lineTotal(unitPrice, quantity) {
-        return multiplyUnits(unitPrice, decimalUnits(quantity, 4), 10000);
     }
 
     // The exact price of a line is a decimal text ("0.085"), as in PHP: a
@@ -640,9 +580,10 @@
     }
 
     // A line's total and its discounts, as erp_manual_lines_build() takes
-    // them: the campaign first, the typed discount on what it leaves.
-    function lineAmounts(unitPrice, quantity, offerRate, discountRate, step) {
-        var total = roundToStep(lineTotal(unitPrice, quantity), step);
+    // them: the campaign first, the typed discount on what it leaves. The
+    // price is an exact one (typedPrice()).
+    function lineAmounts(price, quantity, offerRate, discountRate, step) {
+        var total = roundToStep(priceLineTotal(price, quantity), step);
         var offer = offerRate > 0 ? roundToStep(applyRate(total, offerRate), step) : 0;
         var typed = discountRate > 0 ? roundToStep(applyRate(total - offer, discountRate), step) : 0;
         return { total: total, discount: offer + typed };
@@ -653,13 +594,14 @@
             var box = field(row, name);
             return box && !typedOk(box.value);
         });
-        if (refused || (field(row, 'unit_price') && priceTooFine(field(row, 'unit_price').value))) {
+        // A price the server refuses, as one with a fifth decimal, is null.
+        var price = typedPrice(field(row, 'unit_price') ? field(row, 'unit_price').value : '');
+        if (refused || price === null) {
             return { lineTotal: 0, discount: 0, net: 0, taxRate: 0, tax2Rate: 0, withholdingRate: 0, isEmpty: true };
         }
 
         // Priced at the places it is saved with, as the server prices it.
         var quantity = quantityRound(parseQuantity(field(row, 'quantity') ? field(row, 'quantity').value : ''));
-        var unitPrice = parseKurus(field(row, 'unit_price') ? field(row, 'unit_price').value : '');
         var discountRate = parseDecimal(field(row, 'discount_rate') ? field(row, 'discount_rate').value : '');
         var offerRate = parseDecimal(field(row, 'offer_discount_rate') ? field(row, 'offer_discount_rate').value : '');
         var taxRate = parseDecimal(field(row, 'tax_rate') ? field(row, 'tax_rate').value : '');
@@ -668,7 +610,7 @@
         // The taxes come from the document's groups (rateTaxes()): a second
         // tax, where the store names one, is its own rate on the same net,
         // and withholding stays a share of the first.
-        var amounts = lineAmounts(unitPrice, quantity, offerRate, discountRate, currentStep());
+        var amounts = lineAmounts(price, quantity, offerRate, discountRate, currentStep());
 
         return {
             lineTotal: amounts.total,
@@ -677,7 +619,7 @@
             taxRate: taxRate,
             tax2Rate: tax2Rate,
             withholdingRate: withholdingShare(row),
-            isEmpty: (quantity === 0 && unitPrice === 0)
+            isEmpty: (quantity === 0 && price === '0')
         };
     }
 
@@ -903,8 +845,20 @@
         return openList ? Array.prototype.slice.call(openList.menu.querySelectorAll('.menu-item')) : [];
     }
 
+    // A price of whole hundredths, as the unit price box is filled with it.
     function formatPrice(kurus) {
-        return (kurus / 100).toFixed(2);
+        return priceInput((kurus / 100).toFixed(2).replace(/\.?0+$/, ''));
+    }
+
+    // The unit price box beside a price of whole hundredths: its hundredths,
+    // null when it is empty, NaN, which is no other price, for a finer one or
+    // no figure.
+    function typedHundredths(raw) {
+        var price = typedPrice(raw);
+        if (String(raw).trim() === '') {
+            return null;
+        }
+        return (price === null || (price.split('.')[1] || '').length > 2) ? NaN : priceLineTotal(price, 1);
     }
 
     function trimNumber(value) {
@@ -1569,7 +1523,7 @@
                     lines.push({
                         price: row.dataset.erpPickPrice !== undefined && priceText === row.dataset.erpPickPrice,
                         discount: row.dataset.erpPickDiscount !== undefined && discountText === row.dataset.erpPickDiscount,
-                        unitPrice: (priceText === '') ? null : parseKurus(priceText),
+                        unitPrice: typedHundredths(priceText),
                         discountRate: parseDecimal(discountText),
                         offerRate: offerRate ? parseDecimal(offerRate.value) : 0,
                         figures: product ? pickFigures(product, inBase) : null

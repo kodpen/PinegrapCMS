@@ -786,7 +786,7 @@ function erp_invoice_document_data($invoice_id, $source = null)
             // The unit as a person reads it ("kilogram" for KGM); a code the
             // list does not know is printed as it is.
             'unit_name' => function_exists('erp_waybill_unit_label') ? erp_waybill_unit_label((string) $row['unit_code']) : (string) $row['unit_code'],
-            'unit_price' => $money((int) $row['unit_price']),
+            'unit_price' => erp_price_out(erp_price_exact($row, 'unit_price'), $currency),
             'discount' => ($discount > 0) ? $money($discount) : '',
             'has_discount' => ($discount > 0),
             'base' => $money($base),

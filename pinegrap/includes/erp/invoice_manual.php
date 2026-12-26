@@ -128,7 +128,9 @@ function erp_invoice_series($direction = 'sales', $series = null)
  * lines[n][name] shape the form posts), so the screen can mark it.
  *
  * @param array $lines_in  Each: description, quantity, unit_price (kurus),
- *                         tax_rate, and optionally product_id, unit_code,
+ *                         tax_rate, and optionally unit_price_fine (a price
+ *                         finer than a hundredth, erp_price_exact()),
+ *                         product_id, unit_code,
  *                         discount_rate, offer_id, offer_discount_rate,
  *                         withholding_code, withholding_rate, tax2_rate,
  *                         source_line
@@ -167,9 +169,7 @@ function erp_manual_lines_build($lines_in, $step = 1)
         // Priced at the places the line is stored with: an issue rebuilds
         // the lines from what was stored (erp_invoice_issue()).
         $quantity = erp_quantity_round($line['quantity'] ?? 0);
-        // Held within ten times the line cap before the cast: a larger price
-        // is refused below, and casting a float past PHP_INT_MAX warns.
-        $unit_price = (int) max(-10 * ERP_MAX_LINE_AMOUNT, min(10 * ERP_MAX_LINE_AMOUNT, (float) ($line['unit_price'] ?? 0)));
+        $price = erp_price_exact($line, 'unit_price');
         $tax_rate = (float) ($line['tax_rate'] ?? 0);
         $tax2_rate = $tax2_on ? (float) ($line['tax2_rate'] ?? 0) : 0.0;
         $discount_rate = (float) ($line['discount_rate'] ?? 0);
@@ -190,7 +190,7 @@ function erp_manual_lines_build($lines_in, $step = 1)
         }
 
         // A row with nothing typed in it is an empty row, not an error.
-        if (($description === '') && ($quantity == 0) && ($unit_price === 0) && ($product_id === 0)) {
+        if (($description === '') && ($quantity == 0) && ($price === '0') && ($product_id === 0)) {
             continue;
         }
 
@@ -200,10 +200,10 @@ function erp_manual_lines_build($lines_in, $step = 1)
         if ($quantity <= 0) {
             return $fail(lang(array('string' => 'Line {var:1} needs a quantity greater than zero.', 'vars' => $row_no)), $field('quantity'));
         }
-        if ($unit_price < 0) {
+        if ($price[0] === '-') {
             return $fail(lang(array('string' => 'Line {var:1}: the unit price cannot be negative.', 'vars' => $row_no)), $field('unit_price'));
         }
-        if (!erp_line_amount_fits($unit_price, $quantity)) {
+        if (!erp_price_fits($price, $quantity)) {
             return $fail(lang(array('string' => 'Line {var:1}: the amount is too large.', 'vars' => $row_no)), $field(erp_line_amount_fits(0, $quantity) ? 'unit_price' : 'quantity'));
         }
         if (($tax_rate < 0) || ($tax_rate > 100)) {
@@ -231,7 +231,7 @@ function erp_manual_lines_build($lines_in, $step = 1)
             $offer_id = 0;
         }
 
-        $line_total = pg_round_to_step(erp_line_total($unit_price, $quantity), $step);
+        $line_total = pg_round_to_step(erp_price_line_total($price, $quantity), $step);
         $offer_amount = ($offer_rate > 0) ? pg_round_to_step(erp_apply_rate($line_total, $offer_rate), $step) : 0;
         $typed_amount = ($discount_rate > 0) ? pg_round_to_step(erp_apply_rate($line_total - $offer_amount, $discount_rate), $step) : 0;
         $discount_amount = $offer_amount + $typed_amount;
@@ -251,7 +251,7 @@ function erp_manual_lines_build($lines_in, $step = 1)
             'description' => $description,
             'quantity' => $quantity,
             'unit_code' => $unit_code,
-            'unit_price' => $unit_price,
+            'unit_price' => erp_price_pair($price)['price'],
             'offer_id' => max(0, $offer_id),
             'offer_discount_rate' => $offer_rate,
             'offer_discount_amount' => $offer_amount,
@@ -265,7 +265,7 @@ function erp_manual_lines_build($lines_in, $step = 1)
             'withholding_rate' => $withholding_rate,
             'withholding_amount' => 0,
             'line_total' => $line_total,
-        );
+        ) + erp_price_fine_of($line, 'unit_price');
 
         // The purchase order line this line stands for, or an order line's
         // own key (includes/erp/purchase_orders.php): carried as it came,
@@ -614,6 +614,33 @@ function erp_supplier_invoice_twice_warning($invoice_id)
 }
 
 /**
+ * Whether the line table keeps a unit price finer than a hundredth
+ * (11.0.397).
+ *
+ * @return bool
+ */
+function erp_invoice_lines_have_fine_price()
+{
+    return pg_schema_has('erp_invoice_items', 'unit_price_fine');
+}
+
+/**
+ * The fine unit price of a line for the write of its row, beside unit_price.
+ *
+ * @param array $line
+ * @return string  '' while the column is missing
+ */
+function erp_invoice_line_fine_price_sql($line)
+{
+    if (!erp_invoice_lines_have_fine_price()) {
+        return '';
+    }
+
+    return "
+                unit_price_fine = '" . (int) (erp_price_fine_of($line, 'unit_price')['unit_price_fine'] ?? 0) . "',";
+}
+
+/**
  * What a draft holds, as one digest: the header fields and the lines its form
  * writes. What the save works out itself (the totals, the copy of the
  * account) and the rows' ids are left out, so a save that changes nothing
@@ -639,6 +666,14 @@ function erp_invoice_draft_digest($invoice, $lines)
     foreach ($lines as $line) {
         $parts[] = $pick($line, array('product_id', 'description', 'quantity', 'unit_code', 'unit_price', 'offer_id',
             'offer_discount_rate', 'discount_rate', 'tax_rate', 'tax2_rate', 'withholding_code', 'withholding_rate', 'source_line'));
+
+        // Beside the others only where the line has one, so the digest of any
+        // other draft is what a form already open was given.
+        $fine = erp_price_fine_of($line, 'unit_price');
+
+        if ($fine) {
+            $parts[] = array_map('strval', $fine);
+        }
     }
 
     // serialize() rather than json_encode(): it takes a text that is not
@@ -870,7 +905,7 @@ function erp_invoice_draft_save($data, $invoice_id = 0)
                 description = '" . escape($line['description']) . "',
                 quantity = '" . number_format($line['quantity'], 4, '.', '') . "',
                 unit_code = '" . escape($line['unit_code']) . "',
-                unit_price = '" . (int) $line['unit_price'] . "',"
+                unit_price = '" . (int) $line['unit_price'] . "'," . erp_invoice_line_fine_price_sql($line)
                 . (erp_invoice_lines_have_offers() ? "
                 offer_id = '" . (int) $line['offer_id'] . "',
                 offer_discount_rate = '" . escape(number_format($line['offer_discount_rate'], 3, '.', '')) . "'," : "") . "

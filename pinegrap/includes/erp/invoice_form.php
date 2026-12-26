@@ -45,7 +45,7 @@ function erp_invoice_form_unit_codes()
  * One line of the form as a display row.
  *
  * Every value is a string ready for an input: what the operator typed, or the
- * stored figure written the way erp_kurus() and erp_fx_rate_in() read it back.
+ * stored figure written the way erp_price_typed() and erp_fx_rate_in() read it back.
  *
  * @param array $source  A posted lines[n] array or an erp_invoice_items row
  * @param bool  $stored  true when $source is a database row
@@ -76,7 +76,7 @@ function erp_invoice_form_line($source, $stored = false)
             'quantity' => $trim_number($source['quantity'] ?? 0, 4),
             'unit_code' => (string) ($source['unit_code'] ?? 'C62'),
             // '' is a price left to be typed, not one of 0.
-            'unit_price' => (($source['unit_price'] ?? 0) === '') ? '' : number_format(((int) ($source['unit_price'] ?? 0)) / 100, 2, '.', ''),
+            'unit_price' => (($source['unit_price'] ?? 0) === '') ? '' : erp_price_input(erp_price_exact($source, 'unit_price'), ''),
             'offer_id' => (int) ($source['offer_id'] ?? 0),
             'offer_discount_rate' => ((float) ($source['offer_discount_rate'] ?? 0) > 0) ? $trim_number($source['offer_discount_rate'], 3) : '',
             'discount_rate' => ((float) ($source['discount_rate'] ?? 0) > 0) ? $trim_number($source['discount_rate'], 3) : '',
@@ -1228,12 +1228,19 @@ function erp_invoice_form_read($liveform, $user, $stored = null)
             // One value per field: one posted as an array is not given,
             // rather than a line described as "Array".
             $line = pg_request_row_values($line);
-            // erp_kurus() drops letters, so 'abc' would save as a price of 0.
             if (!erp_typed_price_ok($line['unit_price'] ?? '')) {
                 return $fail('lines[' . $index . '][unit_price]', lang(array('string' => 'Line {var:1}: enter the unit price as a number.', 'vars' => $index + 1)));
             }
-            if (($refusal = erp_price_decimals_refusal(lang(array('string' => 'Line {var:1}: unit price', 'vars' => $index + 1)), $line['unit_price'] ?? '', $currency, true)) !== '') {
+            $price_label = lang(array('string' => 'Line {var:1}: unit price', 'vars' => $index + 1));
+            if (($refusal = erp_price_decimals_refusal($price_label, $line['unit_price'] ?? '', $currency, true, ERP_PRICE_DECIMALS)) !== '') {
                 return $fail('lines[' . $index . '][unit_price]', $refusal);
+            }
+            $price = erp_price_typed($line['unit_price'] ?? '');
+            $pair = erp_price_pair($price);
+            $fine = ($pair['fine'] !== 0) ? array('unit_price_fine' => $pair['fine']) : array();
+            // Until the site's update has run there is no column for it.
+            if ($fine && !erp_invoice_lines_have_fine_price()) {
+                return $fail('lines[' . $index . '][unit_price]', lang(array('string' => '{var:1}: {var:2} has more than two decimals. Enter the price of 100 or 1,000 and divide the quantity by it.', 'vars' => array($price_label, erp_price_text($price, '')))));
             }
             // Another product than the order's: a draft may wait for the
             // answer, an issue may not.
@@ -1246,7 +1253,7 @@ function erp_invoice_form_read($liveform, $user, $stored = null)
                 'description' => (string) ($line['description'] ?? ''),
                 'quantity' => $number($line['quantity'] ?? '', 'erp_quantity_in'),
                 'unit_code' => (string) ($line['unit_code'] ?? 'C62'),
-                'unit_price' => erp_kurus($line['unit_price'] ?? '', $currency),
+                'unit_price' => $pair['price'],
                 'offer_id' => (int) ($line['offer_id'] ?? 0),
                 'offer_discount_rate' => $number($line['offer_discount_rate'] ?? '', 'erp_fx_rate_in'),
                 'discount_rate' => $number($line['discount_rate'] ?? '', 'erp_fx_rate_in'),
@@ -1255,7 +1262,7 @@ function erp_invoice_form_read($liveform, $user, $stored = null)
                 'withholding_code' => trim((string) ($line['withholding_code'] ?? '')),
                 'withholding_rate' => $number($line['withholding_rate'] ?? '', 'erp_fx_rate_in'),
                 'source_line' => $tie['source_line'],
-            );
+            ) + $fine;
         }
     }
 

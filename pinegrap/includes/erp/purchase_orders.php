@@ -1497,7 +1497,7 @@ function erp_purchase_order_invoice_data($order, $progress, $user_id)
             'withholding_code' => (string) ($line['withholding_code'] ?? ''),
             'withholding_rate' => (float) ($line['withholding_rate'] ?? 0),
             'source_line' => (string) ($line['source_line'] ?? ''),
-        );
+        ) + erp_price_fine_of($line, 'unit_price');
     }
 
     $data = array(

@@ -786,7 +786,7 @@ function erp_invoice_recurrence_create_locked($invoice_id, $options, $user_id, $
             'tax2_rate' => (float) ($row['tax2_rate'] ?? 0),
             'withholding_code' => (string) $row['withholding_code'],
             'withholding_rate' => (float) $row['withholding_rate'],
-        );
+        ) + erp_price_fine_of($row, 'unit_price');
     }
 
     if (empty($lines)) {

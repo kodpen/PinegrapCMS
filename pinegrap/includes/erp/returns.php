@@ -300,7 +300,7 @@ function erp_return_build($parent_lines, $quantities, $step = null)
         }
 
         // price_step: the amounts are in whole units, the price in hundredths.
-        $line_total = erp_multiply_units((int) $parent['unit_price'], erp_decimal_units($wanted, 4), 10000 * (int) ($parent['price_step'] ?? 1));
+        $line_total = erp_price_line_total(erp_price_exact($parent, 'unit_price'), $wanted, (int) ($parent['price_step'] ?? 1));
         $discount = (int) round((int) $parent['discount_amount'] * $share);
 
         // Each piece is rounded on its own: two halves of 10.01 off both
@@ -381,7 +381,7 @@ function erp_return_build($parent_lines, $quantities, $step = null)
             'withholding_rate' => $withholding_rate,
             'withholding_amount' => 0,
             'line_total' => $line_total,
-        );
+        ) + erp_price_fine_of($parent, 'unit_price');
     }
 
     if (empty($lines)) {
@@ -1009,7 +1009,7 @@ function erp_invoice_return($data)
                 description = '" . escape($line['description']) . "',
                 quantity = '" . number_format($line['quantity'], 4, '.', '') . "',
                 unit_code = '" . escape($line['unit_code']) . "',
-                unit_price = '" . (int) $line['unit_price'] . "',
+                unit_price = '" . (int) $line['unit_price'] . "'," . erp_invoice_line_fine_price_sql($line) . "
                 discount_amount = '" . (int) $line['discount_amount'] . "',
                 tax_rate = '" . escape((string) $line['tax_rate']) . "',
                 tax_total = '" . (int) $line['tax_total'] . "'," . erp_tax2_line_sql($line) . "

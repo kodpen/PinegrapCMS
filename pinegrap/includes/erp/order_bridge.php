@@ -477,8 +477,9 @@ function erp_order_line_without_tax($line, $tax)
  * A line whose quantity times its unit price is not its line total, for a
  * reader that multiplies the two and is told no line total: the unit price a
  * hundredth or so up and the difference as a discount, so that the reader
- * comes to the line's own amount and keeps its quantity. Any other line, one
- * below zero included, is given back as it is. Pure.
+ * comes to the line's own amount and keeps its quantity. A line of 0 whose
+ * rounded price would come to a hundredth goes at a price of 0. Any other
+ * line, one below zero included, is given back as it is. Pure.
  *
  * @param array $line  quantity, unit_price, line_total, discount_amount
  * @return array
@@ -488,7 +489,7 @@ function erp_line_at_its_price($line)
     $total = (int) ($line['line_total'] ?? 0);
     $units = (int) erp_decimal_units($line['quantity'] ?? 0, 4);
 
-    if (!isset($line['line_total']) || ($total <= 0) || ($units <= 0)
+    if (!isset($line['line_total']) || ($total < 0) || ($units <= 0)
         || ((int) erp_line_total((int) $line['unit_price'], $line['quantity']) === $total)) {
         return $line;
     }

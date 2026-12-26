@@ -1128,10 +1128,28 @@ function erp_price_exact($row, $column)
 }
 
 /**
+ * The fine column of a row for a copy of it, beside the old column: the pair
+ * is read together, so a fine price out of date is not carried on. Nothing
+ * for a price of whole hundredths, so a line kept as JSON stays as it was
+ * written before the column existed (a quote's signature is over it). Pure.
+ *
+ * @param array  $row
+ * @param string $column  as for erp_price_exact()
+ * @return array  the fine column => millionths, or empty
+ */
+function erp_price_fine_of($row, $column)
+{
+    $fine = erp_price_pair(erp_price_exact($row, $column))['fine'];
+
+    return ((string) $fine === '0') ? array() : array($column . '_fine' => $fine);
+}
+
+/**
  * A line's amount from its exact price and quantity: erp_line_total() for a
  * price finer than a hundredth, and the same figure for any other. Rounded
  * once, half away from zero, on the exact product: 0.085 x 8,430 is 716.55.
- * The caller takes it to the currency's step (pg_round_to_step()), as there.
+ * The caller takes it to the currency's step (pg_round_to_step()), as there,
+ * or passes the step to have the amount counted in it, still rounded once.
  * The twin is priceLineTotal() in assets/js/erp_invoice_editor.js. Pure.
  *
  * On a 32-bit build the steps run on floats and are exact for a price of up
@@ -1139,9 +1157,11 @@ function erp_price_exact($row, $column)
  *
  * @param string $price
  * @param float  $quantity
+ * @param int    $step  what the amount is counted in: 1 for hundredths, 100
+ *                      for whole units
  * @return int|float  Hundredths; a float only on a 32-bit build, past PHP_INT_MAX
  */
-function erp_price_line_total($price, $quantity)
+function erp_price_line_total($price, $quantity, $step = 1)
 {
     $parts = erp_price_parts($price);
 
@@ -1152,7 +1172,7 @@ function erp_price_line_total($price, $quantity)
     $fraction = str_pad($parts['fraction'], 2, '0');
     $units = ($parts['whole'] . $fraction) + 0;
 
-    return erp_multiply_units(($parts['sign'] === '-') ? -$units : $units, erp_decimal_units($quantity, 4), 10000 * (int) pow(10, strlen($fraction) - 2));
+    return erp_multiply_units(($parts['sign'] === '-') ? -$units : $units, erp_decimal_units($quantity, 4), 10000 * (int) pow(10, strlen($fraction) - 2) * max(1, (int) $step));
 }
 
 /**
