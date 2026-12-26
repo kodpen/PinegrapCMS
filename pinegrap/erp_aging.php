@@ -87,12 +87,12 @@ foreach ($folded['accounts'] as $account) {
 
     // A deposit to be given back is named under the table, in no column.
     foreach (erp_held_deposit_staff_texts($account['held_deposit_in'], $direction) as $deposit_text) {
-        $output_deposits .= '<li>' . h($account['title'] . ': ' . $deposit_text) . '</li>';
+        $output_deposits .= '<li>' . h($account['label'] . ': ' . $deposit_text) . '</li>';
     }
 
     $output_rows .=
         '<tr>
-            <th scope="row" class="text-wrap" data-sort="' . h($account['title']) . '"><a href="edit_erp_account.php?id=' . $account_id . '" class="pg-link-body-emphasis">' . h($account['title']) . '</a>'
+            <th scope="row" class="text-wrap" data-sort="' . h($account['label']) . '"><a href="edit_erp_account.php?id=' . $account_id . '" class="pg-link-body-emphasis">' . h($account['label']) . '</a>'
                 . '<div class="pg-text-meta fg-secondary">' . h(lang(array('string' => '{var:1} document(s)', 'vars' => (int) $account['count']))) . '</div></th>
             ' . $output_cells . '
             <td class="text-end fw-bold" data-sort="' . (int) $account['total'] . '"><a href="erp_invoices.php?' . h($account_query . '&filter=open') . '" class="pg-link-body-emphasis">' . h(erp_money_out((int) $account['total'])) . '</a></td>

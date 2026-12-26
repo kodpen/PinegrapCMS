@@ -151,7 +151,9 @@ function test_workspace_change_readers_an_assistant_reads_with_its_asker()
 	$row = array('record_type' => 'page', 'action' => 'update', 'record_id' => 7, 'requested_by' => 6, 'fields' => '[]');
 	$asker = array('id' => 5, 'role' => 3, 'member' => true);
 
-	pg_assert_true(ws_change_values_read($asker, array('record_type' => 'flow') + $row), 'what is not a kind of record keeps its own rule');
+	pg_assert_true(ws_change_values_read($asker, array('record_type' => 'mcp_call') + $row), 'what is not a kind of record keeps its own rule');
+	pg_assert_false(ws_change_values_read($asker, array('record_type' => 'flow', 'record_id' => 0) + $row), 'a flow draft of somebody else');
+	pg_assert_true(ws_change_values_read($asker, array('record_type' => 'flow', 'record_id' => 0, 'requested_by' => 5) + $row), 'their own, of a flow not made yet');
 	pg_assert_false(ws_change_values_read($asker, array('record_id' => 0) + $row));
 	pg_assert_true(ws_change_values_read($asker, array('record_id' => 0, 'requested_by' => 5) + $row));
 

@@ -74,10 +74,22 @@ function erp_price_box_told($typed)
  */
 function erp_price_box_attributes()
 {
-    return array('data-pg-price-box' => json_encode(erp_price_box_marks() + array(
+    return array('data-pg-price-box' => json_encode(erp_price_box_marks_told(), JSON_UNESCAPED_UNICODE));
+}
+
+/**
+ * What the script needs to write such a box out: the attribute's value, and
+ * the 'price_box' of a list column that changes in place
+ * (pg_list_edit_table()).
+ *
+ * @return array  decimal, thousands, places, told
+ */
+function erp_price_box_marks_told()
+{
+    return erp_price_box_marks() + array(
         'places' => ERP_PRICE_DECIMALS,
         'told' => lang('Read as {var:1}. For the smaller price write {var:2}.'),
-    ), JSON_UNESCAPED_UNICODE));
+    );
 }
 
 /**
