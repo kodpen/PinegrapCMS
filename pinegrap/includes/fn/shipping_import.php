@@ -1003,12 +1003,14 @@ function pg_shipping_import_request($recipient, $entries, $items, $notify, $toda
  *                                shipped_quantity, show_shipped_quantity
  * @param  int        $ship_to_id
  * @param  array|null $pack       pg_shipping_sent_pack()
+ * @param  array|null $units      the order's lines (pg_orders_units_to_send()),
+ *                                for a screen that read them; null reads now
  * @return array the rows as pg_shipping_mark_items() takes them
  */
-function pg_shipping_mark_lines(array $items, $ship_to_id, $pack)
+function pg_shipping_mark_lines(array $items, $ship_to_id, $pack, $units = null)
 {
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/units_left.php');
-    $items = pg_units_held_lines(pg_pack_items_refunded($items, $ship_to_id), $ship_to_id);
+    $items = pg_units_held_lines(pg_pack_items_refunded($items, $ship_to_id, $units), $ship_to_id, $units);
 
     return ($pack && $pack['short']) ? pg_shipping_sent_lines_parts($items) : $items;
 }

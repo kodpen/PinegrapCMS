@@ -106,13 +106,17 @@ function pg_pack_addresses_units(array $ship_to_ids)
  * An address's order lines with 'refunded', the units given back before they
  * were sent, as the shipping writes take them.
  *
- * @param array $items      order_items rows: id
- * @param int   $ship_to_id
+ * @param array      $items      order_items rows of the address: id
+ * @param int        $ship_to_id
+ * @param array|null $units      the order's lines (pg_orders_units_to_send()),
+ *                               for a screen that read them; null reads now
  * @return array
  */
-function pg_pack_items_refunded(array $items, $ship_to_id)
+function pg_pack_items_refunded(array $items, $ship_to_id, $units = null)
 {
-    $lines = pg_pack_addresses_units(array((int) $ship_to_id))[(int) $ship_to_id]['lines'] ?? array();
+    $lines = is_array($units)
+        ? pg_pack_address_units(array_intersect_key($units, array_flip(array_map('intval', array_column($items, 'id')))))['lines']
+        : (pg_pack_addresses_units(array((int) $ship_to_id))[(int) $ship_to_id]['lines'] ?? array());
 
     foreach ($items as $i => $item) {
         $items[$i]['refunded'] = $lines[(int) $item['id']]['refunded'] ?? 0;
