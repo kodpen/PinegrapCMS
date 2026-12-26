@@ -777,13 +777,13 @@ function pg_product_insights_margin($product_id, $window)
 
         $items = array();
 
-        foreach (erp_profit_mark_costless(erp_profit_mark_gift_cards(db_items("SELECT order_items.id, order_items.order_id, order_items.product_id, order_items.quantity,
+        foreach (erp_profit_mark_costless(erp_profit_mark_on_behalf(erp_profit_mark_gift_cards(db_items("SELECT order_items.id, order_items.order_id, order_items.product_id, order_items.quantity,
                 order_items.price, order_items.tax_total, order_items.recurring_payment_period,
                 order_items.recurring_start_date, products.start AS product_start" . pg_line_include_tax_select_sql() . "
             FROM order_items
             LEFT JOIN products ON products.id = order_items.product_id
             WHERE order_items.order_id IN (" . $in . ")" . pg_order_item_active_sql('order_items') . "
-            ORDER BY order_items.id ASC"))) as $item) {
+            ORDER BY order_items.id ASC")), null, true)) as $item) {
             $items[(int) $item['order_id']][] = $item;
         }
 

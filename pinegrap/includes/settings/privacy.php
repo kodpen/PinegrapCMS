@@ -31,6 +31,7 @@ if (!defined('PG_SETTINGS_ENTRY')) {
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/google_analytics.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/connections_screen.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/privacy_settings_fold.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/privacy_retention_overview.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/settings/fold.php');
 
 // Each part's card and its line of state, by row key; drawn as rows at the
@@ -97,9 +98,12 @@ $privacy_parts['analytics'] = array('html' => '
                         </div>') + pg_privacy_fold_tracking($visitor_tracking_checked !== '', $google_analytics_state, $google_analytics_connected && pg_ga_cookieless_active());
 
 // ── How long we keep data ──
-// The visitor records' periods and their daily summary, then one value row a
-// period set elsewhere (pg_privacy_retention_overview()): its value today and
-// Change opening the card that sets it; a fixed period has no Change.
+// The visitor records' periods and their daily summary, the Recycle Bin's
+// days (an administrator's field, words for anyone else), then one value row
+// a period set elsewhere (pg_privacy_retention_overview()): its value today
+// and Change leading to where it is set. A fixed period has no Change, nor
+// has a place the reader may not open.
+$recycle_days_field = $recycle_days_available && isset($user['role']) && ((int) $user['role'] === 0);
 $retention_overview = pg_privacy_retention_overview(array(
     'audit_years'   => $audit_retention_ready ? $audit_retention_years : null,
     'consent_years' => pg_privacy_retention_limits()['consent_years'],
@@ -108,18 +112,28 @@ $retention_overview = pg_privacy_retention_overview(array(
     'api_days'      => $api_log_retention_days,
     'booking_days'  => pg_booking_ready() ? pg_booking_retention_limits()['days'] : null,
     'rules'         => pg_privacy_rules(),
+    'present'       => pg_privacy_rules_present(),
+    'journey_months' => pg_privacy_overview_journey_months(($visitor_tracking_checked !== '') && $cookie_consent),
+    'queue_days'    => pg_privacy_overview_queue_days(),
+    'bin_days'      => ($recycle_days_available && !$recycle_days_field) ? pg_recycle_days_applied($recycle_days) : null,
 ));
+$retention_screens = isset($user['role']) && ((int) $user['role'] <= 2);
 $retention_rows = '';
 
 foreach ($retention_overview as $retention_row) {
-    $retention_change = ($retention_row['url'] !== '')
-        ? OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/' . $retention_row['url']
-        : (($retention_row['category'] !== '') ? pg_settings_link($retention_row['category'], $retention_row['card']) : '');
+    $retention_change = '';
+
+    if ($retention_row['url'] !== '') {
+        $retention_change = $retention_screens ? OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/' . $retention_row['url'] : '';
+    } elseif (($retention_row['category'] !== '') && pg_settings_may_open($retention_row['category'], $user)) {
+        $retention_change = pg_settings_link($retention_row['category'], $retention_row['card']);
+    }
 
     $retention_rows .= '<div class="pg-value-row">'
         . '<span class="pg-icon-tile ' . h($retention_row['tone']) . '" aria-hidden="true"><i class="bi ' . h($retention_row['icon']) . '"></i></span>'
         . '<span class="pg-value-row-text"><span class="pg-value-row-name">' . h($retention_row['name']) . '</span><span class="pg-value-row-line">' . h($retention_row['line']) . '</span></span>'
         . (($retention_change !== '') ? '<a class="pg-button pg-button-quiet pg-button-sm" href="' . h($retention_change) . '" aria-label="' . h(lang('Change') . ': ' . $retention_row['name']) . '">' . h(lang('Change')) . '</a>' : '')
+        . (($retention_row['goto'] !== '') ? '<button type="button" class="pg-button pg-button-quiet pg-button-sm" data-pg-set-goto="' . h($retention_row['goto']) . '" aria-label="' . h(lang('Change') . ': ' . $retention_row['name']) . '">' . h(lang('Change')) . '</button>' : '')
         . '</div>';
 }
 
@@ -158,6 +172,16 @@ $privacy_parts['retention'] = array('html' => '
                                             </div>
                                             <div class="form-text" id="visitor_summary_help">' . lang('Every day through yesterday is added up by source, landing page, campaign, place and device, whatever the period above, so the visitor overview reads it quickly and the visitor report and the API still count a day once its records are removed. Turned off, removed days are gone from the visitor report; the dashboard charts keep them either way.') . '</div>
                                             <div class="form-text"><a href="database_engine.php#visitor-records">' . lang('The size of the table, and a cleanup you can start yourself, are on the Database Engine screen.') . '</a></div>
+                                        </div>' : '') . ($recycle_days_field ? '
+                                        <div class="pg-f-xs">
+                                            <label for="recycle_retention_days" class="form-label">' . lang('Keep the Recycle Bin for') . '</label>
+                                            <label class="form-control form-adorn form-adorn-end">
+                                                <span class="form-adorn-text" aria-hidden="true">' . lang('day(s)') . '</span>
+                                                <input type="text" name="recycle_retention_days" id="recycle_retention_days" class="form-ghost text-end" value="' . h(pg_recycle_days_applied($recycle_days)) . '" size="5" maxlength="4" inputmode="numeric" aria-describedby="recycle_retention_days_help" />
+                                            </label>
+                                        </div>
+                                        <div class="col-12">
+                                            <div class="form-text mt-0" id="recycle_retention_days_help">' . h(lang(array('string' => 'This many days after they were deleted, these leave the bin for good: folders, pages, files, page styles, short links, products and product groups, workflow tables and their rows, and tasks (a page with submitted forms and a task with time on an invoice stay). At least {var:1} and at most {var:2} days. A shorter period deletes nothing when you save it; it holds from the next cleanup.', 'vars' => array(PG_RECYCLE_DAYS_MIN, PG_RECYCLE_DAYS_MAX)))) . '</div>
                                         </div>' : '') . '
                                         <div class="col-12">
                                             <div class="pg-card-inner">' . $retention_rows . '</div>
@@ -227,11 +251,14 @@ if (pg_schema_has('contact_scores', 'interest') && pg_schema_has('config_text'))
     $lead_pages = (array) db_items("SELECT page_id, page_name FROM page ORDER BY page_name");
 
     // A number field with its unit after it; data-pg-default is the value
-    // Back to the defaults puts back.
-    $lead_number = function ($name, $value, $default, $unit, $max_length, $label_id = '') {
+    // Back to the defaults puts back. The required star is printed on the
+    // field's label: without one the panel's script adds it inside the
+    // field's line, after the unit.
+    $lead_star = '<span class="pg-required-marker fg-danger ms-1" aria-hidden="true">*</span>';
+    $lead_number = function ($name, $value, $default, $unit, $max_length) {
         return '<label class="form-control form-adorn form-adorn-end">
                     <span class="form-adorn-text" aria-hidden="true">' . h($unit) . '</span>
-                    <input type="text" required name="' . $name . '" id="' . $name . '" class="form-ghost text-end" value="' . (int) $value . '" data-pg-default="' . (int) $default . '" size="5" maxlength="' . (int) $max_length . '" inputmode="numeric"' . (($label_id !== '') ? ' aria-labelledby="' . $label_id . '"' : '') . '/>
+                    <input type="text" required name="' . $name . '" id="' . $name . '" class="form-ghost text-end" value="' . (int) $value . '" data-pg-default="' . (int) $default . '" size="5" maxlength="' . (int) $max_length . '" inputmode="numeric"/>
                 </label>';
     };
 
@@ -250,8 +277,8 @@ if (pg_schema_has('contact_scores', 'interest') && pg_schema_has('config_text'))
     foreach ($lead_settings['weights'] as $lead_kind => $lead_points) {
         $lead_act_rows .= '
                                                 <div class="pg-card-inner-row">
-                                                    <span class="flex-grow-1" id="lead_score_act_' . $lead_kind . '">' . h(pg_lead_score_reason_text($lead_kind)) . '</span>
-                                                    <span class="pg-f-xs">' . $lead_number('lead_score_weight_' . $lead_kind, $lead_points, $lead_defaults['weights'][$lead_kind], lang('points'), 3, 'lead_score_act_' . $lead_kind) . '</span>
+                                                    <label class="flex-grow-1" for="lead_score_weight_' . $lead_kind . '">' . h(pg_lead_score_reason_text($lead_kind)) . $lead_star . '</label>
+                                                    <span class="pg-f-xs">' . $lead_number('lead_score_weight_' . $lead_kind, $lead_points, $lead_defaults['weights'][$lead_kind], lang('points'), 3) . '</span>
                                                 </div>';
     }
 
@@ -266,7 +293,7 @@ if (pg_schema_has('contact_scores', 'interest') && pg_schema_has('config_text'))
                                     <p class="pg-field-help mt-0">' . h(lang('Scores how interested each contact is from the pages they open and what they do, and marks them hot from the score below. Only visitors who said yes to marketing cookies in the cookie notice are followed.')) . '</p>
                                     <div class="row gy-5">
                                         <div class="pg-f-xs">
-                                            <label for="lead_score_threshold" class="form-label">' . h(lang('Hot from')) . '</label>
+                                            <label for="lead_score_threshold" class="form-label">' . h(lang('Hot from')) . $lead_star . '</label>
                                             ' . $lead_number('lead_score_threshold', $lead_settings['threshold'], $lead_defaults['threshold'], lang('of 100'), 3) . '
                                         </div>
                                         <div class="col-12">
@@ -291,11 +318,11 @@ if (pg_schema_has('contact_scores', 'interest') && pg_schema_has('config_text'))
                                                 <summary class="form-text">' . h(lang('Advanced')) . '</summary>
                                                 <div class="row gy-5 mt-0">
                                                     <div class="pg-f-xs">
-                                                        <label for="lead_score_half_life" class="form-label">' . h(lang('Points halve in')) . '</label>
+                                                        <label for="lead_score_half_life" class="form-label">' . h(lang('Points halve in')) . $lead_star . '</label>
                                                         ' . $lead_number('lead_score_half_life', $lead_settings['half_life'], $lead_defaults['half_life'], lang('day(s)'), 3) . '
                                                     </div>
-                                                    <div class="pg-f-xs">
-                                                        <label for="lead_score_keep_months" class="form-label">' . h(lang('Keep the journey for')) . '</label>
+                                                    <div class="pg-f-xs" id="lead_score_keep">
+                                                        <label for="lead_score_keep_months" class="form-label">' . h(lang('Keep the journey for')) . $lead_star . '</label>
                                                         ' . $lead_number('lead_score_keep_months', $lead_settings['keep_months'], $lead_defaults['keep_months'], lang('month(s)'), 2) . '
                                                     </div>
                                                 </div>

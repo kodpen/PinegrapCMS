@@ -31,6 +31,14 @@ function api_webhook_event_payloads() {
 
 	$order_sample = array('id' => 1042, 'order_number' => '100318');
 
+	// pg_order_tax()
+	$tax = array(
+		'tax_number' => array('string', 'The tax number the order goes by: its own, else its contact\'s; empty for none.'),
+		'tax_office' => array('string', 'The tax office of that number; empty for none.')
+	);
+
+	$tax_sample = array('tax_number' => '1234567890', 'tax_office' => 'Kadıköy');
+
 	$parcels = array(
 		'parcels'               => array('object[]', 'The address\'s numbered parcels: number, carrier (a key, null when not known), carrier_name, tracking_url, status, shipped_at and delivered_at (UTC, null when not known), as GET /orders/{id} gives them.'),
 		'tracking_numbers_text' => array('string', 'The address\'s tracking numbers joined into one text.'),
@@ -259,8 +267,8 @@ function api_webhook_event_payloads() {
 		'order.created' => array(
 			'fields' => $order + array(
 				'notes' => array('string', 'What the buyer wrote with the order, plain text with its line breaks, at most 1,000 characters; empty for nothing.')
-			),
-			'sample' => $order_sample + array('notes' => 'Please leave it with the neighbour.')
+			) + $tax,
+			'sample' => $order_sample + array('notes' => 'Please leave it with the neighbour.') + $tax_sample
 		),
 
 		'order.status_changed' => array(
@@ -337,7 +345,7 @@ function api_webhook_event_payloads() {
 			'sample' => $return_sample('refunded') + array('amount' => 34900, 'refund_method' => 'driver', 'unclear' => false)
 		),
 
-		'marketplace.order.imported'  => array('fields' => $marketplace, 'sample' => $marketplace_sample('Created')),
+		'marketplace.order.imported'  => array('fields' => $marketplace + $tax, 'sample' => $marketplace_sample('Created') + $tax_sample),
 		'marketplace.order.cancelled' => array('fields' => $marketplace, 'sample' => $marketplace_sample('Cancelled')),
 
 		'marketplace.order.shipped' => array(

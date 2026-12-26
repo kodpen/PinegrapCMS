@@ -78,6 +78,9 @@ function pg_picture_drawing_3d_ground($doc, $ground, $folder, $user_id, array $c
     }
 
     $files = array();
+
+    pg_picture_load();
+
     $keep = $context['keep'] ?? function ($bytes, $type, $name) use ($folder, $user_id) {
         require_once(PG_FUNCTIONS_DIR . '/includes/workspace/canvas_photos.php');
 
@@ -116,6 +119,8 @@ function pg_picture_drawing_3d_paths($laid)
  */
 function pg_picture_drawing_3d_forget($laid)
 {
+    pg_picture_load();
+
     foreach ($laid['files'] ?? array() as $file_id) {
         pg_picture_drawing_forget($file_id, (string) db_value("SELECT name FROM files WHERE id = '" . (int) $file_id . "'"));
     }

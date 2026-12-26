@@ -103,6 +103,8 @@ function pg_panel_file_explorer($request, $action)
         $folders_that_user_has_access_to = get_folders_that_user_has_access_to($user['id']);
     }
 
+    pg_picture_load();
+
     switch ($request['type']) {
 
         // Combined folder/page/file explorer (view_folder_and_files.php).

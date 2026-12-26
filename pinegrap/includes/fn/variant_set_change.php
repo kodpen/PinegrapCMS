@@ -48,7 +48,7 @@ function pg_variant_change_columns()
         array('label' => lang('Keywords'), 'columns' => array('keywords')),
         array('label' => lang('Notes'), 'columns' => array('notes')),
         array('label' => lang('Code'), 'columns' => array('code')),
-        array('label' => lang('Quantity'), 'columns' => array('selection_type', 'default_quantity', 'minimum_quantity', 'maximum_quantity')),
+        array('label' => lang('Quantity'), 'columns' => array('selection_type', 'default_quantity', 'minimum_quantity', 'maximum_quantity', 'maximum_quantity_scope', 'maximum_quantity_days')),
         array('label' => lang('Backorder'), 'columns' => array('backorder', 'preorder', 'preorder_date', 'preorder_limit')),
         array('label' => lang('Out of Stock Message'), 'columns' => array('out_of_stock_message')),
         array('label' => lang('Recurring Payment'), 'columns' => array('recurring', 'recurring_schedule_editable_by_customer', 'number_of_payments', 'payment_period', 'start',

@@ -233,7 +233,7 @@ function api_order_money_log_vars($row, $app) {
 // The order as GET /orders lists it, after a write.
 function api_order_money_order($id) {
 
-	return api_order_present(api_row(api_order_select() . " WHERE orders.id = '" . (int)$id . "' LIMIT 1"));
+	return api_order_present(api_order_row_shipping(api_row(api_order_select() . " WHERE orders.id = '" . (int)$id . "' LIMIT 1")));
 
 }
 
