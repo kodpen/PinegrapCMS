@@ -24,4 +24,5 @@ require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_own_plans.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_ws_kinds.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_note_kinds.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_plan_kinds.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_picture.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_store_kinds.php');

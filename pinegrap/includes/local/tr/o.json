@@ -370,6 +370,7 @@
     "Old automatic backup {var:1} was deleted.": "Eski otomatik yedek {var:1} silindi.",
     "Old automatic backups could not be deleted from the remote copy: {var:1}": "Eski otomatik yedekler uzak kopyadan silinemedi: {var:1}",
     "Old backup taken before an update {var:1} was deleted.": "Güncelleme öncesi alınmış eski yedek {var:1} silindi.",
+    "Old file": "Eski dosya",
     "Old furniture and large household items collected from your door.": "Eski mobilya ve büyük ev eşyaları kapınızdan alınır.",
     "Old orders cancelled automatically": "Eski siparişler otomatik iptal edilmiş",
     "Old photographs of the city on show": "Kentin eski fotoğrafları sergide",

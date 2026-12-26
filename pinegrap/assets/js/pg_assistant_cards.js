@@ -278,6 +278,33 @@
     // The cards whose folded rows the reader opened, by id.
     var unfolded = {};
 
+    // The old and the new file of a record's upload field or a page's share
+    // picture, side by side with their names (changePictures() in
+    // workspace.js draws them in a channel).
+    function fileChange(files) {
+        var box = el("div", "ws-change-pictures");
+        [["from", "ws-change-from"], ["to", "ws-change-to"]].forEach(function (side) {
+            var file = files[side[0]];
+            if (!file) {
+                return;
+            }
+            if (box.firstChild) {
+                box.appendChild(icon("bi-arrow-right"));
+            }
+            var figure = el("figure", "ws-change-picture");
+            if (file.url) {
+                var picture = el("img", "");
+                picture.alt = "";
+                picture.addEventListener("error", function () { picture.remove(); });
+                picture.src = file.url;
+                figure.appendChild(picture);
+            }
+            figure.appendChild(el("figcaption", side[1], file.name));
+            box.appendChild(figure);
+        });
+        return box;
+    }
+
     // A task's steps under their row: a box each, ticked where the change
     // ticks it, those past the sixth folded; they stay open once opened.
     function taskSteps(row, words, key) {
@@ -348,12 +375,14 @@
             if (row.label) {
                 line.appendChild(el("span", "pg-assistant-card-label", row.label + ": "));
             }
-            if (row.from && row.to) {
+            if (row.from && row.to && !row.pictures) {
                 line.appendChild(el("s", "pg-text-meta", row.from));
                 line.appendChild(document.createTextNode(" → "));
             }
             if (row.steps) {
                 line.appendChild(taskSteps(row, words, data.id + ":" + index));
+            } else if (row.pictures) {
+                line.appendChild(fileChange(row.pictures));
             } else if (row.html) {
                 var value = el("span", "");
                 // A list of records, as tags (ws_render_inline()).

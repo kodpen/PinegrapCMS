@@ -2443,6 +2443,7 @@ function workspace_flows_parity_table()
 			array(array('order.cancel_booking'), 3, 'change box: whether the booking an order is the deposit of is cancelled with it (no column of its own, so no condition reads it)'),
 			array(array('form.answers'), 3, 'change box: a submission\'s answers, a set of fields (no condition reads them)'),
 			array(array('form.remove_sender'), 'form', 'no step takes it (ws_scheduled_action_input() leaves it out): whether the account that sent a record goes on seeing it is asked of the person who changes the address'),
+			array(array('form.files', 'page.share_image'), 'form', 'no step takes them (ws_scheduled_change_fields()): the card of a picture says what happens to the old file and whether visitors see the new one, and a step has no card'),
 			array(array('product_group.images'), 3, 'change box: a product group\'s pictures, a list written whole (no condition reads it)'),
 			array(array('product.stock_by_location', 'product.shelf', 'product.bundle_items'), 3, 'change box: a product\'s stock and shelves by location and a bundle\'s products, sets of values (no condition reads them)'),
 			array(array('product.images', 'product.options', 'product.market_prices', 'product.zone_ids'), 3, 'change box: a product\'s pictures, options, prices by market and shipping zones, sets of values written whole (no condition reads them)'),

@@ -4584,6 +4584,10 @@ function ws_ai_changes_guide($asker, $channel_id)
                 return ' (a JSON list of {attribute or attribute_id, mode (set, multiply or adjust), options: a list of {option or option_id, amount in minor units, or factor, or percent}}; at most one attribute sets the price)';
             case 'answers':
                 return ' (an object of field name => new answer, only the ones to change)';
+            case 'record_files':
+                return ' (its upload fields, a post\'s picture among them, filled here and not only on its screen: an object of upload field name => the id of a file already on the site, not an address or a name; "" takes the file off; only the ones to change)';
+            case 'page_picture':
+                return ' (the id of a picture file already on the site, not an address or a name; "" takes the page\'s own picture off)';
             // A product's own kinds, as product_reach.php reads them.
             case 'images':
                 return ' (a JSON list of file names, the main picture first, at most ' . (int) $field[1][0] . ': the whole list, [] for none)';

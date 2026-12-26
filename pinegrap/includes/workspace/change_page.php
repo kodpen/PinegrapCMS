@@ -20,6 +20,7 @@
  *   is where Publish puts it (page_drafts), as on the screen.
  * - The styles are a manager's or above, checked by
  *   pg_page_form_style_errors(); a page of a visual design keeps its style.
+ * - The page's own share picture by change_picture.php.
  * - The canonical address and the snippet length by
  *   pg_page_canonical_url_check() and pg_page_max_snippet_check(); nofollow
  *   only on a page closed to search engines.
@@ -44,7 +45,7 @@ if (!defined('PG_FUNCTIONS_DIR')) {
  */
 function ws_page_reach_names()
 {
-    return array('address', 'folder_id', 'nofollow', 'canonical_url', 'noarchive', 'max_snippet', 'style', 'mobile_style');
+    return array('address', 'folder_id', 'nofollow', 'canonical_url', 'noarchive', 'max_snippet', 'style', 'mobile_style', 'share_image');
 }
 
 /**
@@ -89,6 +90,7 @@ function ws_page_reach_record($row)
     $row['__page_folder'] = (function_exists('pg_page_is_draft') && pg_page_is_draft($folder))
         ? (int) pg_page_draft_publish_folder((int) ($row['page_id'] ?? 0))
         : $folder;
+    $row['__share_image'] = ws_cp_page_picture($row['page_meta_tags'] ?? '');
 
     return $row;
 }
@@ -277,6 +279,14 @@ function ws_page_reach_check($viewer, $record, $values)
         }
     }
 
+    if (array_key_exists('share_image', $values)) {
+        $refusal = ws_cp_page_refusal($viewer, $record, $values['share_image']);
+
+        if ($refusal !== '') {
+            return $refusal;
+        }
+    }
+
     // nofollow is the page screen's second switch under noindex.
     $noindex = array_key_exists('noindex', $values) ? (bool) $values['noindex'] : !empty($record['noindex']);
 
@@ -402,6 +412,11 @@ function ws_page_reach_sql($record, $values)
         $write = pg_page_form_folder_write((int) $values['folder_id'], (int) $record['page_folder'], (int) pg_page_draft_folder_id(false));
         $out['names'][] = 'folder_id';
         $out['parts'][] = "page_folder = '" . (int) $write['page_folder'] . "'";
+    }
+
+    if (array_key_exists('share_image', $values)) {
+        $out['names'][] = 'share_image';
+        $out['parts'] = array_merge($out['parts'], ws_cp_page_sql($record, $values['share_image']));
     }
 
     // An empty snippet length is no directive: NULL, as the screen stores it.
