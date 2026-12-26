@@ -1,6 +1,6 @@
 ---
 name: assistant-setup-card
-description: A named assistant that is not set up (a model provider, Pinegrap AI, Claude): its "Not set up" row in every @ list and the setup card above the field, who gets "Set it up", what the card says, where it is not offered, what it costs
+description: A named assistant that is not set up: its "Not set up" row in every @ list, the setup card above the field, who gets "Set it up", where it is not offered
 ---
 
 ## What happens when an assistant is named that is not set up?
