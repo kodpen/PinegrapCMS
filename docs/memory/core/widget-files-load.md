@@ -6,8 +6,8 @@ module: widget_load, widget_helpers
 
 ## Who loads a widget's files?
 - `pg_widget_load('<family>')` in `includes/fn/widget_load.php`: one list says which files a family has. The door that draws, saves or reads a widget names the family, never the files.
-- Out of `functions.php` (eleven, one file each): `menu`, `ad_region`, `tag_cloud`, `google_reviews`, `accessibility`, `data_view`, `folder_view`, `photo_gallery`, `language`, `error`, `calendar`.
-- A family that has not left `functions.php` yet is loaded there. `template` (what the design template files call: comments, order preview, starters) stands in the list and is still in `functions.php` too.
+- Out of `functions.php` (twelve; one file each, `comments` two): `menu`, `ad_region`, `tag_cloud`, `google_reviews`, `accessibility`, `data_view`, `folder_view`, `photo_gallery`, `language`, `error`, `calendar`, `comments` (`widget-comments-load.md`).
+- A family that has not left `functions.php` yet is loaded there. `template` (what the design template files call: comments, order preview, starters) stands in the list; its last two are still in `functions.php` too.
 - A new widget kind: its file goes in the list, its branch in `_expand_system_widgets()` loads it.
 
 ## Which doors load them?
@@ -16,7 +16,7 @@ module: widget_load, widget_helpers
 - `get_file.php` does not load `functions.php`. Its sign-in redirect (`includes/file_sign_in.php`) names each module it needs, `widget_load` and `widget_helpers` included. Symptom when one is missing: a signed-out visitor who opens a private file gets a fatal error. Tests: `file_designed_sign_in_test.php`, `file_access_ended_test.php`.
 
 ## What stays in every load?
-- `includes/fn/widget_helpers.php`: 24 small functions many files ask (which page holds a widget, a product's name, the sign-in address, the date format). A function goes in only when it draws nothing and loads nothing. 0.07 MB (PHP 7.1); 38 of them would be 0.18 MB.
+- `includes/fn/widget_helpers.php`: 27 small functions many files ask (which page holds a widget, a product's name, the sign-in address, the date format). A function goes in only when it draws nothing and loads nothing. 0.07 MB (PHP 7.1); 38 of them would be 0.18 MB.
 - The core (`widgets.php`, `widgets_parts*`, `widgets_lists*`, conditions, attrs, finish, fill, entity_fields: 19 files) is still in `functions.php`.
 
 ## What does the core cost a drawn page?

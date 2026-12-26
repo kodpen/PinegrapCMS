@@ -478,6 +478,94 @@ function pg_sw_default_date_format($type, $time_format = null)
 }
 
 // ============================================================================
+// What the comments widget and the page around it tell each other. The record
+// stands here once: every drawn page asks it, with a comments widget or not.
+// ============================================================================
+
+/**
+ * The pages whose comment thread a comments widget drew in the current
+ * get_page_content() pass, as page id => true, and under 'ids' the ids their
+ * markup took (pg_comments_page_own_ids()).
+ *
+ * get_page_content() starts each widget pass with an empty record and puts
+ * the previous one back afterwards, keeping the pass's own record for its
+ * classic comments block: an e-mail or another page drawn while a page is
+ * drawn (the search index, the SEO pass) neither adds to the page's record
+ * nor clears it. Pass an array to replace the record (the previous one comes
+ * back); pass nothing to read it.
+ *
+ * @param array|null $set
+ * @return array
+ */
+function pg_comments_widget_pages($set = null)
+{
+    static $pages = array();
+
+    if (is_array($set)) {
+        $old = $pages;
+        $pages = $set;
+        return $old;
+    }
+
+    return $pages;
+}
+
+/**
+ * The comment settings the editor holds for the page it previews, saved or
+ * not: array('page_id' => int, 'columns' => column => value), the columns as
+ * pg_comment_editor_columns() gives them. pg_designer_preview_widgets() sets
+ * it around the Preview and clears it after.
+ *
+ * Pass an array with a page id to set it; pass anything else to clear it;
+ * either way the previous value comes back. Pass nothing to read (null when
+ * none is set).
+ *
+ * @param mixed $set
+ * @return array|null
+ */
+function pg_comments_preview_page($set = null)
+{
+    static $preview = null;
+
+    if (func_num_args() === 0) {
+        return $preview;
+    }
+
+    $old = $preview;
+    $page_id = (is_array($set) && isset($set['page_id']) && is_scalar($set['page_id']) && !is_bool($set['page_id'])) ? (int) $set['page_id'] : 0;
+    $preview = ($page_id > 0)
+        ? array('page_id' => $page_id, 'columns' => (isset($set['columns']) && is_array($set['columns'])) ? $set['columns'] : array())
+        : null;
+
+    return $old;
+}
+
+/**
+ * An e-mail address with its name part hidden: the first letter, then ***
+ * and the domain (j***@example.com); an address without @ keeps its first
+ * letter; '' stays ''. Pure.
+ *
+ * @param mixed $email
+ * @return string
+ */
+function pg_comments_mask_email($email)
+{
+    $email = (is_scalar($email) && !is_bool($email)) ? trim((string) $email) : '';
+
+    if ($email === '') {
+        return '';
+    }
+
+    $at = mb_strrpos($email, '@', 0, 'UTF-8');
+
+    if ($at === false) {
+        return mb_substr($email, 0, 1, 'UTF-8') . '***';
+    }
+
+    return mb_substr($email, 0, min(1, $at), 'UTF-8') . '***' . mb_substr($email, $at, null, 'UTF-8');
+}
+
+// ============================================================================
 // The nodes a design tree is put together of; nothing is drawn here.
 // ============================================================================
 

@@ -1149,6 +1149,8 @@ function pg_sw_part_comment_mail_about()
 // _pg_comments_star_svg() draws, shown by the comment's rating.
 function pg_sw_part_comment_star($filled, $place)
 {
+    pg_widget_load('comments');
+
     return array(
         'type'     => 'content',
         'props'    => array_merge(

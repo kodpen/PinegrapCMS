@@ -770,6 +770,7 @@ function send_comment_email_to_custom_form_submitter($comment_id)
             // An e-mail page that places a comments widget is told which comment this is: the widget draws it in its
             // own layout and the markup above is then left out (widgets_comments.php). Any other e-mail page is drawn
             // as before, with the markup in its System region.
+            pg_widget_load('comments');
             if (pg_comments_page_has_widget($comments_submitter_email_page_id)) {
                 $body = get_page_content($comments_submitter_email_page_id, $system_content = '', $extra_system_content, $mode = 'preview', $email = true, array('email_sent' => true, 'comment_id' => (int) $comment_id));
             } else {
@@ -966,6 +967,7 @@ function send_comment_email_to_watchers($comment_id)
             // An e-mail page that places a comments widget is told which comment this is: the widget draws it in its
             // own layout and the markup above is then left out (widgets_comments.php). Any other e-mail page is drawn
             // as before, with the markup in its System region.
+            pg_widget_load('comments');
             if (pg_comments_page_has_widget($comments_watcher_email_page_id)) {
                 $body = get_page_content($comments_watcher_email_page_id, $system_content = '', $extra_system_content, $mode = 'preview', $email = true, array('email_sent' => true, 'comment_id' => (int) $comment_id));
             } else {
