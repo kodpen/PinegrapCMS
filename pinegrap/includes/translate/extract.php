@@ -968,6 +968,8 @@ function pg_tr_uses_prune($page_ids)
         $removed += (int) mysqli_affected_rows(db::$con);
     }
 
+    $removed += pg_tr_gallery_prune($page_ids);
+
     // What the remaining pages reference (pg_tr_extract_page()): node_id is
     // the referenced owner's type, field its id.
     foreach (array('shared', 'menu') as $owner_type) {
@@ -986,7 +988,7 @@ function pg_tr_uses_prune($page_ids)
         }
     }
 
-    return $removed + pg_tr_product_pictures_prune() + pg_tr_calendar_events_prune($page_ids) + pg_tr_gallery_prune($page_ids);
+    return $removed + pg_tr_product_pictures_prune() + pg_tr_calendar_events_prune($page_ids);
 }
 
 /**
