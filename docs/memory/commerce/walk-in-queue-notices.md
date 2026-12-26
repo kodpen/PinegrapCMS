@@ -25,6 +25,7 @@ module: walk_in_queue_tickets
 
 ## What do the screens promise?
 - The number page and the kiosk ask for a phone or an e-mail address, whichever the site can use, or print no line (`pg_waiting_notice_promise()`). Set-up says beside SMS and WhatsApp why they cannot send, with a link to the settings, and leaves them out of the row's line (`pg_sms_site_refusal()`, `pg_waiting_whatsapp_refusal()`).
+- `pg_waiting_whatsapp_refusal()` names the queue's events and its sentence and asks `pg_whatsapp_messages_refusal()`; the events' `service` mark refuses a MARKETING template there too.
 
 ## How was it checked?
 - `tests/walk_in_queue_notice_roads_test.php` (each road, the claim), `walk_in_queue_tickets_test.php`, `walk_in_queue_desk_test.php`. On a sandbox with no provider a number with phone and e-mail queued one mail. No SMS provider or Meta account was tried.
