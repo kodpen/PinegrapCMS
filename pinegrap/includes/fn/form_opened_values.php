@@ -28,7 +28,7 @@ if (!defined('PG_FUNCTIONS_DIR')) {
 
 /**
  * How a column compares: 'number', 'number_null' (NULL is not 0), 'date' or
- * 'text'. Pure.
+ * 'text'. A form names 'html' itself for a text its editor holds. Pure.
  *
  * @param string $type the column's type as SHOW COLUMNS tells it
  * @param bool   $null whether it takes NULL
@@ -70,6 +70,8 @@ function pg_form_opened_kinds($table)
  */
 function pg_form_opened_digest($value, $kind)
 {
+    // A field posted as a list compares by all of it.
+    $value = is_array($value) ? json_encode($value) : $value;
     $value = is_bool($value) ? ($value ? '1' : '0') : trim(str_replace(array("\r\n", "\r"), "\n", (string) $value));
 
     if (($kind === 'number') || (($kind === 'number_null') && ($value !== ''))) {
@@ -77,6 +79,11 @@ function pg_form_opened_digest($value, $kind)
     } elseif ($kind === 'date') {
         // To the minute, which is what the date and time boxes hold.
         $value = (strpos($value, '0000-00-00') === 0) ? '' : preg_replace('/ 00:00$/', '', substr($value, 0, 16));
+    } elseif ($kind === 'html') {
+        // The editor posts a text nobody touched with its own line breaks,
+        // entities and closed tags.
+        $value = preg_replace('/[\s\x{00A0}]+/u', '', html_entity_decode($value, ENT_QUOTES, 'UTF-8')) ?? $value;
+        $value = str_replace('/>', '>', $value);
     }
 
     return substr(md5($value), 0, 12);
@@ -156,33 +163,115 @@ function pg_form_opened_untouched($opened, array $values, array $kinds, array $g
 }
 
 /**
- * The posted fields with each one nobody changed on the form holding what is
- * stored now, so the checks and the save read it as if the form had been
- * opened a moment ago. The hidden field follows with it, for a form drawn
- * again after a refused save. Without the hidden field nothing changes. Pure.
+ * The fields a save takes from the record as it is stored now: nobody
+ * changed them on the form, and the record moved meanwhile. A field the form
+ * was not drawn with (a calendar made since) is one of them. A field whose
+ * record did not move stays as posted. Pure.
  *
- * @param array $post   the posted fields; one that is missing is empty
- * @param array $stored field => what a form drawn now would hold
- * @param array $kinds  field => pg_form_opened_kind()
- * @param array $groups pg_form_opened_untouched()
+ * @param mixed $opened the posted hidden field, drawn from the form's fields
+ * @param array $posted field => value as posted
+ * @param array $stored field => value the form would be drawn with now
+ * @param array $kinds  field => pg_form_opened_kind(), 'text' for one left out
+ * @param array $groups lists of fields that only mean something together
+ * @return array array(field names, the hidden field for the form if this save
+ *               is refused and drawn again)
+ */
+function pg_form_opened_moved($opened, array $posted, array $stored, array $kinds = array(), array $groups = array())
+{
+    $kinds += array_fill_keys(array_keys($stored), 'text');
+    $drawn = array();
+
+    foreach (is_string($opened) ? explode(',', $opened) : array() as $part) {
+        $pair = explode(':', $part);
+
+        if (count($pair) === 2) {
+            $drawn[$pair[0]] = $pair[1];
+        }
+    }
+
+    if (!$drawn) {
+        return array(array(), is_string($opened) ? $opened : '');
+    }
+
+    $untouched = pg_form_opened_untouched($opened, $posted + array_fill_keys(array_keys($stored), ''), $kinds, $groups);
+    $moved = array();
+
+    foreach ($stored as $field => $value) {
+        $digest = pg_form_opened_digest($value, $kinds[$field]);
+
+        if (!isset($drawn[$field]) || (in_array($field, $untouched, true) && ($drawn[$field] !== $digest))) {
+            $moved[] = $field;
+            $drawn[$field] = $digest;
+        }
+    }
+
+    return array($moved, implode(',', array_map(function ($field) use ($drawn) {
+        return $field . ':' . $drawn[$field];
+    }, array_keys($drawn))));
+}
+
+/**
+ * The posted fields with what pg_form_opened_moved() finds in them, before
+ * the checks run, so they see what the save will write. A field that was not
+ * posted counts as empty (a switch turned off). Pure.
+ *
+ * @param array $post
+ * @param array $stored field => value the form would be drawn with now
+ * @param array $kinds  field => kind: the fields that are compared
+ * @param array $groups
  * @return array
  */
 function pg_form_opened_keep(array $post, array $stored, array $kinds, array $groups = array())
 {
-    $values = array();
+    $stored = array_intersect_key($stored, $kinds);
+    list($moved, $opened) = pg_form_opened_moved($post['opened_values'] ?? null, array_intersect_key($post, $stored), $stored, $kinds, $groups);
 
-    foreach (array_keys($kinds) as $field) {
-        $values[$field] = is_scalar($post[$field] ?? '') ? (string) ($post[$field] ?? '') : '';
-    }
-
-    foreach (pg_form_opened_untouched($post['opened_values'] ?? null, $values, $kinds, $groups) as $field) {
-        $now = pg_form_opened_digest($stored[$field] ?? '', $kinds[$field]);
-
-        if (array_key_exists($field, $stored) && ($now !== pg_form_opened_digest($values[$field], $kinds[$field]))) {
-            $post[$field] = (string) $stored[$field];
-            $post['opened_values'] = preg_replace('/(^|,)' . preg_quote($field, '/') . ':[^,]*/', '${1}' . $field . ':' . $now, $post['opened_values']);
-        }
+    foreach ($moved as $field) {
+        $post[$field] = $stored[$field];
+        $post['opened_values'] = $opened;
     }
 
     return $post;
+}
+
+/**
+ * pg_form_opened_keep() for a form held in a liveform.
+ *
+ * @param liveform $liveform the posted form
+ * @param array    $stored   field => value the form would be drawn with now
+ * @param array    $kinds    'text' for a field left out
+ * @param array    $groups
+ * @return void
+ */
+function pg_form_opened_keep_liveform($liveform, array $stored, array $kinds = array(), array $groups = array())
+{
+    $post = array('opened_values' => $liveform->get_field_value('opened_values'));
+
+    foreach (array_keys($stored) as $field) {
+        $post[$field] = $liveform->get_field_value($field);
+    }
+
+    foreach (pg_form_opened_keep($post, $stored, $kinds + array_fill_keys(array_keys($stored), 'text'), $groups) as $field => $value) {
+        if ($value !== $post[$field]) {
+            $liveform->assign_field_value($field, $value);
+        }
+    }
+}
+
+/**
+ * Fills a form with its stored values and the hidden field that remembers
+ * them.
+ *
+ * @param liveform $liveform
+ * @param array    $stored field => value
+ * @param array    $kinds
+ * @return void
+ */
+function pg_form_opened_fill($liveform, array $stored, array $kinds = array())
+{
+    foreach ($stored as $field => $value) {
+        $liveform->assign_field_value($field, $value);
+    }
+
+    $liveform->assign_field_value('opened_values', pg_form_opened_text($stored, $kinds + array_fill_keys(array_keys($stored), 'text')));
 }

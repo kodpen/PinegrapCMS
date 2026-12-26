@@ -43,6 +43,9 @@ function test_open_site_field_nobody_changed_takes_what_is_stored()
 	pg_assert_same(array('B', '0', 'x', 'typed'), array($kept['name'], $kept['on'], $kept['from'], $kept['to']), 'fields that belong together stay as posted together');
 	pg_assert_same(array('name', 'on'), pg_form_opened_untouched($kept['opened_values'], $kept, $kinds, array(array('from', 'to'))), 'the opened values follow, for a form drawn again');
 
+	$list = pg_form_opened_keep(array('name' => array('x')) + $post, $now, $kinds);
+	pg_assert_same(array(array('x'), '0'), array($list['name'], $list['on']), 'a field posted as a list is a change, and says nothing on the way');
+
 	unset($post['on']);
 	pg_assert_same(false, isset(pg_form_opened_keep($post, $now, $kinds)['on']), 'a switch turned off is a change');
 

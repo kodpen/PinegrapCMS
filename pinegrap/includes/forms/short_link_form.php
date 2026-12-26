@@ -1089,19 +1089,6 @@ function pg_short_link_form_opened_row($short_link)
  */
 function pg_short_link_form_keep($liveform, $short_link)
 {
-    $kinds = pg_short_link_form_opened_kinds();
-    $post = array('opened_values' => $liveform->get_field_value('opened_values'));
-
-    foreach (array_keys($kinds) as $field) {
-        $post[$field] = $liveform->get_field_value($field);
-    }
-
-    $kept = pg_form_opened_keep($post, pg_short_link_form_opened_row($short_link), $kinds,
+    pg_form_opened_keep_liveform($liveform, pg_short_link_form_opened_row($short_link), pg_short_link_form_opened_kinds(),
         array(array('destination_type', 'page_id', 'catalog_page_id', 'catalog_detail_page_id', 'product_group_id', 'product_id', 'url', 'file')));
-
-    foreach ($kept as $field => $value) {
-        if ($value !== $post[$field]) {
-            $liveform->assign_field_value($field, $value);
-        }
-    }
 }
