@@ -2764,7 +2764,7 @@
     "Sent back to Legacy": "Legacy'ye geri gönderildi",
     "Sent back to committee": "Komisyona geri gönderildi",
     "Sent before a confirmed booking starts, at the reminder hours of the booking settings.": "Onaylı bir randevu başlamadan önce, randevu ayarlarındaki hatırlatma saatlerinde gönderilir.",
-    "Sent between 09:00 and 20:00, site time.": "Site saatiyle 09:00 ile 20:00 arasında gönderilir.",
+    "Sent between {var:1} and {var:2}, site time.": "Site saatiyle {var:1} ile {var:2} arasında gönderilir.",
     "Sent button": "Gönderildi düğmesi",
     "Sent by": "Gönderen",
     "Sent by SMS": "SMS ile gönderildi",

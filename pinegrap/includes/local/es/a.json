@@ -928,7 +928,7 @@
     "A degree in civil engineering": "Un título en ingeniería civil",
     "A degree in mechanical engineering": "Un título en ingeniería mecánica",
     "A delay or a cancellation is also posted on the travel notices page.": "Los retrasos y las cancelaciones también se publican en la página de avisos de viaje.",
-    "A deleted group or product is switched off and waits here instead of disappearing, and a group brings everything under it along. Restoring puts it back the way it was. Anything still here after 30 days is removed for good.": "Un grupo o producto eliminado se desactiva y espera aquí en lugar de desaparecer, y un grupo trae consigo todo lo que contiene. Restaurarlo lo devuelve a como estaba. Lo que siga aquí después de 30 días se elimina definitivamente.",
+    "A deleted group or product is switched off and waits here instead of disappearing, and a group brings everything under it along. Restoring puts it back the way it was. Anything still here after {var:1} day{suffix:1} is removed for good.": "Un grupo o producto eliminado se desactiva y espera aquí en lugar de desaparecer, y un grupo trae consigo todo lo que contiene. Restaurarlo lo devuelve a como estaba. Lo que siga aquí después de {var:1} día(s) se elimina definitivamente.",
     "A deleted page": "Una página eliminada",
     "A deleted row stays here for {var:1} days. Restored, it comes back at the end of the table.": "Una fila eliminada permanece aquí {var:1} días. Al restaurarla, vuelve al final de la tabla.",
     "A deleted table stays here for {var:1} days, out of everybody's reach; then it is deleted for good.": "Una tabla eliminada permanece aquí {var:1} días, fuera del alcance de todos; después se elimina definitivamente.",

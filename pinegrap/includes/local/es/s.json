@@ -2703,7 +2703,7 @@
     "Sent back to Legacy": "Devuelta al diseño heredado",
     "Sent back to committee": "Devuelto a la comisión",
     "Sent before a confirmed booking starts, at the reminder hours of the booking settings.": "Se envía antes de que empiece una reserva confirmada, a las horas de recordatorio de la configuración de reservas.",
-    "Sent between 09:00 and 20:00, site time.": "Se envía entre las 09:00 y las 20:00, hora del sitio.",
+    "Sent between {var:1} and {var:2}, site time.": "Se envía entre las {var:1} y las {var:2}, hora del sitio.",
     "Sent button": "Botón Enviado",
     "Sent by": "Enviado por",
     "Sent by SMS": "Enviado por SMS",

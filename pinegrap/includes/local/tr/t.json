@@ -5139,6 +5139,7 @@
     "The earlier payment {var:1} of order #{var:2} was taken for another total than the order has now and could not be given back at {var:3}. MANUAL REFUND REQUIRED. {var:4}": "#{var:2} numaralı siparişin önceki {var:1} ödemesi, siparişin şimdiki toplamından başka bir tutar için alınmış ve {var:3} üzerinde geri verilemedi. ELLE İADE GEREKİYOR. {var:4}",
     "The earlier payment {var:1} of order #{var:2} was taken for another total than the order has now: it was refunded in full.": "#{var:2} numaralı siparişin önceki {var:1} ödemesi, siparişin şimdiki toplamından başka bir tutar için alınmış: tamamı iade edildi.",
     "The earlier poll": "Önceki oylama",
+    "The earlier question": "Önceki soru",
     "The earlier software files are being put back, a part at a time. Leave this page open.": "Önceki yazılım dosyaları bölüm bölüm geri konuyor. Bu sayfayı açık bırakın.",
     "The earliest a booking may start, counted from now.": "Bir randevunun şu andan itibaren en erken ne zaman başlayabileceği.",
     "The easiest rule is contrast. A round face looks good in frames with corners; a face with strong lines softens in round or oval frames.": "En kolay kural zıtlıktır. Yuvarlak bir yüze köşeli çerçeveler yakışır; belirgin hatlı bir yüz ise yuvarlak ya da oval çerçevelerde yumuşar.",

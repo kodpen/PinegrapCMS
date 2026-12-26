@@ -639,7 +639,7 @@
     "Deleted by {var:1}, {var:2} · deleted for good on {var:3}": "Gelöscht von {var:1}, {var:2} · endgültig gelöscht am {var:3}",
     "Deleted contact": "Gelöschter Kontakt",
     "Deleted customer": "Gelöschter Kunde",
-    "Deleted folders, pages and files wait here instead of disappearing, and restoring one puts it back where it came from. Anything still here after 30 days is removed for good.": "Gelöschte Ordner, Seiten und Dateien warten hier, statt zu verschwinden, und beim Wiederherstellen kehren sie an ihren Ursprungsort zurück. Was nach 30 Tagen noch hier ist, wird endgültig entfernt.",
+    "Deleted folders, pages and files wait here instead of disappearing, and restoring one puts it back where it came from. Anything still here after {var:1} day{suffix:1} is removed for good.": "Gelöschte Ordner, Seiten und Dateien warten hier, statt zu verschwinden, und beim Wiederherstellen kehren sie an ihren Ursprungsort zurück. Was nach {var:1} Tag(en) noch hier ist, wird endgültig entfernt.",
     "Deleted for good in": "Endgültig gelöscht in",
     "Deleted for good on": "Endgültig gelöscht am",
     "Deleted groups and products wait here until the bin is emptied.": "Gelöschte Gruppen und Produkte warten hier, bis der Papierkorb geleert wird.",

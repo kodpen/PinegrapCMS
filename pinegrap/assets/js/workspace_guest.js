@@ -1081,7 +1081,7 @@
         var foot = [(poll.voters === 1) ? t('poll_voters_one') : t('poll_voters', poll.voters)];
 
         if (poll.withdrawn) {
-            foot.push(t('poll_taken_back'));
+            foot.push(t(poll.question ? 'question_taken_back' : 'poll_taken_back'));
         } else if (poll.closed) {
             foot.push(t('poll_closed'));
         } else {
