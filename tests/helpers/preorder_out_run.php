@@ -3,8 +3,8 @@
  * Pinegrap - Enterprise Website Platform
  *
  * Asks pg_preorder_out_lately() over an in-memory SQLite database of many
- * shapes, beside the question as it was asked before the latest day sold was
- * kept, and prints what differed and which statements ran as JSON. A process
+ * shapes, beside the question as it was asked when it started at the orders,
+ * and prints what differed and which statements ran as JSON. A process
  * of its own, because the test runner has the real db_*().
  *
  * Not a test file.
@@ -28,7 +28,7 @@ date_default_timezone_set('Europe/Amsterdam');
 define('PG_FUNCTIONS_DIR', dirname(dirname(__DIR__)) . '/pinegrap');
 require __DIR__ . '/sqlite.php';
 
-$pdo = pg_test_sqlite(array('GREATEST' => function () { return max(func_get_args()); }));
+$pdo = pg_test_sqlite();
 $asked = array();
 $missing = array();
 
@@ -37,19 +37,7 @@ function run_query($sql)
 	global $pdo, $asked;
 
 	$asked[] = preg_replace('/\s+/', ' ', trim($sql));
-	$sql = strtr($sql, array(
-		'STRAIGHT_JOIN' => 'INNER JOIN',
-		'INSERT IGNORE' => 'INSERT OR IGNORE',
-	));
-
-	// An older SQLite has no upsert: the row that is there is updated, or a
-	// new one goes in.
-	if (preg_match("/^(INSERT INTO config_text .*VALUES \\('(\w+)', ('[^']*')\\)) ON DUPLICATE KEY UPDATE (.+)$/", $sql, $found)) {
-		$there = $pdo->query("SELECT COUNT(*) FROM config_text WHERE name = '" . $found[2] . "'")->fetchColumn();
-		$sql = ((int) $there > 0)
-			? 'UPDATE config_text SET ' . str_replace('VALUES(value)', $found[3], $found[4]) . " WHERE name = '" . $found[2] . "'"
-			: $found[1];
-	}
+	$sql = str_replace('STRAIGHT_JOIN', 'INNER JOIN', $sql);
 
 	return $pdo->query($sql);
 }
@@ -95,13 +83,12 @@ function former_out($days, $ready_days, $now)
 $pdo->exec('CREATE TABLE products (id INT, inventory INT, inventory_quantity INT, preorder INT, preorder_date TEXT, preorder_limit INT)');
 $pdo->exec('CREATE TABLE orders (id INT, status TEXT, order_date INT)');
 $pdo->exec('CREATE TABLE order_items (id INTEGER PRIMARY KEY, order_id INT, product_id INT, preorder_date TEXT)');
-$pdo->exec('CREATE TABLE config_text (name TEXT PRIMARY KEY, value TEXT)');
 
 function shop_empty()
 {
 	global $pdo;
 
-	foreach (array('products', 'orders', 'order_items', 'config_text') as $table) {
+	foreach (array('products', 'orders', 'order_items') as $table) {
 		$pdo->exec('DELETE FROM ' . $table);
 	}
 
@@ -140,24 +127,19 @@ foreach (array(array(30, 30), array(60, 3), array(90, 90)) as $asks) {
 			foreach (array('incomplete', 'complete', 'exported', 'cancelled') as $status) {
 				foreach (array(365, $days) as $edge) {
 					foreach (array(-1, 0, 1) as $off) {
-						foreach (array(array(), array('config_text')) as $missing) {
-							shop_empty();
-							$pdo->exec('INSERT INTO products VALUES (1, 0, 0, 0, ' . (($product_day === null) ? 'NULL' : "'" . $product_day . "'") . ', NULL)');
-							shop_order(1, $status, $now - $edge * 86400 + $off, $line_day);
+						shop_empty();
+						$pdo->exec('INSERT INTO products VALUES (1, 0, 0, 0, ' . (($product_day === null) ? 'NULL' : "'" . $product_day . "'") . ', NULL)');
+						shop_order(1, $status, $now - $edge * 86400 + $off, $line_day);
 
-							$former = former_out($days, $ready_days, $now);
+						$former = former_out($days, $ready_days, $now);
 
-							// The first question of a site, one that finds the
-							// day kept, and one inside the same request.
-							$answers = array(pg_preorder_out_lately($days, $ready_days, $now), pg_preorder_out_lately($days, $ready_days, $now));
-							pg_preorder_out_forget();
-							$answers[] = pg_preorder_out_lately($days, $ready_days, $now);
-							$result['shapes']++;
-							$result['yes'] += $former ? 1 : 0;
+						// Asked, and asked again inside the same request.
+						$answers = array(pg_preorder_out_lately($days, $ready_days, $now), pg_preorder_out_lately($days, $ready_days, $now));
+						$result['shapes']++;
+						$result['yes'] += $former ? 1 : 0;
 
-							if ($answers !== array($former, $former, $former)) {
-								$result['wrong'][] = array($asks, $line_day, $product_day, $status, $edge, $off, $missing);
-							}
+						if ($answers !== array($former, $former)) {
+							$result['wrong'][] = array($asks, $line_day, $product_day, $status, $edge, $off);
 						}
 					}
 				}
@@ -168,7 +150,6 @@ foreach (array(array(30, 30), array(60, 3), array(90, 90)) as $asks) {
 
 // Shops that go on selling, cancelling, deleting and ending pre-orders by
 // hand; every question is a request of its own, days apart.
-$missing = array();
 mt_srand(7);
 
 for ($shop = 0; $shop < 40; $shop++) {
@@ -205,16 +186,12 @@ for ($shop = 0; $shop < 40; $shop++) {
 	}
 }
 
-// What a shop that never sold one is asked: its lines once and never again.
+// How often it asks: once a request, though the clock goes on.
 shop_empty();
 shop_order(1, 'complete', $now - 100 * 86400, null);
 $asked = array();
 pg_preorder_out_lately(90, 90, $now);
-$result['first'] = array(asked_of('MAX(preorder_date)'), asked_of('JOIN orders'));
-pg_preorder_out_forget();
-$asked = array();
-pg_preorder_out_lately(90, 90, $now);
-$result['later'] = array(asked_of('order_items'), count($asked));
+$result['asked'] = array(asked_of('FROM products'), asked_of('FROM order_items'));
 $asked = array();
 pg_preorder_out_lately(90, 90, $now + 40);
 $result['same request'] = count($asked);
@@ -224,32 +201,11 @@ $asked = array();
 pg_preorder_out_lately(30, 90, $now + 61);
 $result['other days'] = count($asked);
 
-// A sale made while another request reads the lines: that one keeps what it
-// found, the sale's own day stands beside it.
-shop_empty();
+// A line sold on pre-order in the same request.
 $pdo->exec("INSERT INTO products VALUES (1, 0, 0, 1, '" . $at(-10) . "', NULL)");
-$line = shop_order(1, 'complete', $now - 100 * 86400, null);
-$before = pg_preorder_line_store($line, 1, $at(100));
-$pdo->exec("INSERT INTO config_text VALUES ('preorder_day_found', '1970-01-01')");
+$result['sold'] = array(pg_preorder_line_store(shop_order(2, 'complete', $now - 100 * 86400, null), 1, $at(100)), count(pg_preorder_out_kept()));
 $pdo->exec('UPDATE products SET preorder = 0, preorder_date = NULL');
-$result['sold meanwhile'] = array($before, pg_preorder_out_lately(90, 90, $now));
-
-// The next line of the day writes no row that others wait for; an answer
-// of the same request is forgotten; an earlier day lowers nothing.
-$pdo->exec("UPDATE products SET preorder = 1, preorder_date = '" . $at(-10) . "'");
-$asked = array();
-pg_preorder_line_store(shop_order(2, 'complete', $now, null), 1, $at(0));
-$result['notes again'] = asked_of('INSERT INTO config_text');
-$result['kept after a sale'] = count(pg_preorder_out_kept());
-$asked = array();
-pg_preorder_day_sold_note($at(5));
-$result['earlier day'] = array(asked_of('INSERT'), pg_preorder_day_sold_last());
-$asked = array();
-$pdo->exec("UPDATE products SET preorder_date = '" . $at(-30) . "'");
-pg_preorder_line_store(shop_order(3, 'complete', $now, null), 1, $at(0));
-$noted = array_keys(array_filter($asked, function ($sql) { return strpos($sql, 'INSERT INTO config_text') === 0; }));
-$stored = array_keys(array_filter($asked, function ($sql) { return strpos($sql, 'UPDATE order_items') === 0; }));
-$result['later day'] = array(pg_preorder_day_sold_last(), $noted && $stored && ($noted[0] < $stored[0]));
+$result['sold'][] = pg_preorder_out_lately(90, 90, $now);
 
 // Before the upgrade the days are the reader's own and nothing is asked.
 $missing = array('order_items.preorder_date');
