@@ -7448,8 +7448,6 @@
     "The owner of the flow is no longer on the staff, so the task was not opened.": "El propietario del flujo ya no forma parte del personal, así que no se abrió la tarea.",
     "The owner of the flow may not use this kind of box in their own flows, so it did not run.": "El propietario del flujo no puede usar este tipo de cuadro en sus propios flujos, así que no se ejecutó.",
     "The owner of the plot, or someone with their written consent": "El propietario del terreno, o alguien con su consentimiento por escrito",
-    "The owner of the table “{var:1}” has left the team: no row is read from it until they are back.": "El propietario de la tabla “{var:1}” ha dejado el equipo: no se lee ninguna fila de ella hasta que vuelva.",
-    "The owner of the table “{var:1}” has left the team: nothing is written in it until they are back.": "El propietario de la tabla “{var:1}” ha dejado el equipo: no se escribe nada en ella hasta que vuelva.",
     "The owner of this application has no contact group to file a customer in, so it could not open the customer again.": "El propietario de esta aplicación no tiene un grupo de contactos en el que archivar a un cliente, así que no podría volver a abrir al cliente.",
     "The owner of this application is not a member of the workspace.": "El propietario de esta aplicación no es miembro del espacio de trabajo.",
     "The owner of this flow is no longer on the staff, so it cannot run.": "El propietario de este flujo ya no forma parte del personal, así que no se puede ejecutar.",

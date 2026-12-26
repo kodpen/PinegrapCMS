@@ -246,7 +246,7 @@ function ws_flow_runs_again_check($viewer, $flow, $data)
     $rows = (array) db_items("SELECT s.id, s.run_id, s.pass, s.result, r.status AS run_status, r.version_id
         FROM ws_flow_runs AS r
         INNER JOIN ws_flow_run_steps AS s ON s.run_id = r.id AND s.node_id = '" . e($node_id) . "' AND s.status = 'failed'
-        WHERE r.flow_id = '" . (int) $flow['id'] . "' AND r.status IN ('running', 'waiting', 'failed')
+        WHERE r.flow_id = '" . (int) $flow['id'] . "' AND r.actor_id = '" . (int) $flow['owner_id'] . "' AND r.status IN ('running', 'waiting', 'failed')
             AND s.finished_at >= '" . $days['since'] . "' AND s.finished_at < '" . $days['until'] . "'
             AND r.context NOT LIKE '%\"erased\":true%'
         ORDER BY s.finished_at, s.id");

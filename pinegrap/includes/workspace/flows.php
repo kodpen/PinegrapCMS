@@ -2874,6 +2874,20 @@ function ws_flow_save($viewer, $data, $flow = null)
 }
 
 /**
+ * Why a flow is not published with its home channel, '' when it may be: its
+ * publisher does not read the channel, as after taking the flow over from
+ * somebody who did (flow_takeover.php). Pure.
+ *
+ * @param array|null $channel the home channel, null for none or one deleted since
+ * @param bool       $reads   the publisher reads it
+ * @return string
+ */
+function ws_flow_home_refusal($channel, $reads)
+{
+    return (is_array($channel) && !$reads) ? lang('You do not read this flow\'s home channel. Choose another home channel, or none, before you publish it.') : '';
+}
+
+/**
  * Whether the person may publish the flow's draft: its owner, while it is
  * theirs to change (ws_flow_share_manager()), no problem left in it, and
  * every task box with people on it giving work only to people they may give
@@ -2905,6 +2919,14 @@ function ws_flow_publish_check($viewer, $flow, $data = array())
 
     if (isset($data['draft_rev']) && ((int) $data['draft_rev'] !== (int) $flow['draft_rev'])) {
         return ws_flow_refusal(lang('This flow was changed meanwhile, on another screen or device. Load it again.'), 409, 'draft_rev');
+    }
+
+    // Its home: the runs open their tasks there in the publisher's name.
+    $home = ((int) ($flow['channel_id'] ?? 0) > 0) ? ws_channel((int) $flow['channel_id']) : null;
+    $home_refusal = ws_flow_home_refusal($home, is_array($home) && ws_can_read_channel($viewer, $home));
+
+    if ($home_refusal !== '') {
+        return ws_flow_refusal($home_refusal, 422, 'channel_id');
     }
 
     $graph = ws_flow_graph_of($flow);
@@ -3597,6 +3619,9 @@ function ws_flow_detail($viewer, $flow)
         // The values of the live version's variables now, with who changed
         // each last (the name's window, flow_set_variable.php).
         'variables' => function_exists('ws_flow_variables_shown') ? ws_flow_variables_shown($flow['id']) : array(),
+        // Resume would take the version it was paused at, not one an earlier
+        // owner published (flow_versions.php).
+        'resumes'  => is_array($version) && (ws_flow_resume_refusal($flow['status'], $flow['version_id'], $flow['owner_id'], $version['published_by']) === ''),
     );
 }
 
@@ -3712,6 +3737,11 @@ function ws_flow_js_strings()
         'fl_list_none_match'  => lang('No flow matches.'),
         'fl_list_never'       => lang('Not run yet'),
         'fl_owner_gone'       => lang("The owner's account was deleted"),
+        'fl_owner_left'       => lang('Its owner is no longer on the team'),
+        'fl_take_who'         => lang('A Manager, a Designer or an Administrator can take it over'),
+        'fl_take'             => lang('Take over'),
+        'fl_take_ask'         => ws_js_template('Take over the flow {var:1}? You become its owner. It stays paused until you publish it, and then it runs with your rights. Its open runs are cancelled.', 1),
+        'fl_taken'            => lang('The flow is yours now, and it is paused. Look through it, then publish it to make it live.'),
         // The accessible name of a flow row's unread dot.
         'fl_notices'          => ws_js_template('{var:1} notification(s)', 1),
         'fl_list_no_start'    => lang('No start box yet'),

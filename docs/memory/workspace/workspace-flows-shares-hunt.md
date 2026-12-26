@@ -18,6 +18,6 @@ description: Bug hunt of flow shares (flow_shares.php, 2026-12-19): what was rea
 - List: a deleted person is named "Former member" and a deleted channel is shown nameless to the owner. Both show "no longer reaches" and can be removed.
 
 ## What is left open?
-- A flow whose owner left the team keeps its shares. Nobody manages them then (the owner reaches nothing). Runs stop at each box (`ws_flow_builder()`).
+- A flow whose owner left the team keeps its shares. Nobody manages them until a Manager or above takes the flow over (`flow-owner-takeover.md`). Runs stop at each box (`ws_flow_builder()`).
 - `ws_flows_nav_visible()` (flows.php) still counts a demoted owner's shares, so the Flows entry may show over an empty list.
 - In the duplicate-key race, the second request writes a "share was changed" Site Log line even when the level is the same.

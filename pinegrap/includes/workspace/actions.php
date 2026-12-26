@@ -359,7 +359,7 @@ function ws_flow_actions_without_workspace()
     return array(
         'ws_bootstrap', 'ws_tick', 'ws_ref_search',
         'ws_flow_list', 'ws_flow_get', 'ws_flow_create', 'ws_flow_save',
-        'ws_flow_publish', 'ws_flow_pause', 'ws_flow_resume', 'ws_flow_bin',
+        'ws_flow_publish', 'ws_flow_pause', 'ws_flow_resume', 'ws_flow_bin', 'ws_flow_take',
         'ws_flow_template_setup', 'ws_flow_quick_setup', 'ws_flow_quick_check',
         'ws_flow_template_save', 'ws_flow_template_update', 'ws_flow_template_bin',
         'ws_flow_run_start', 'ws_flow_run_now', 'ws_flow_runs_list', 'ws_flow_run_get',
@@ -827,8 +827,8 @@ function ws_handle_action($action, $request)
             // lists to staff the converted flows somebody else owns.
             $runnable = ((int) ($request['runnable_in'] ?? 0) > 0);
             $rows = $runnable ? ws_flows_runnable_in($viewer, (int) $request['runnable_in']) : ws_flows_with_converted($viewer, ws_flows_list($viewer));
-            // A manager also gets the paused flows of deleted accounts, those
-            // they do not reach as a row that does not open (gone_flows.php).
+            // A manager also gets the flows whose owner is gone, those they
+            // do not reach as a row that does not open (gone_flows.php).
             $closed = $runnable ? array() : array_column(ws_flows_gone_rows($viewer), null, 'id');
             $all = ws_flows_rows_merge($rows, $closed);
             $closed = array_diff_key($closed, array_column($rows, null, 'id'));
@@ -848,8 +848,8 @@ function ws_handle_action($action, $request)
             $no_run = ws_flows_no_run_texts($rows, $last);
             // The flows that start on a record that is not there any more.
             $start_gone = ws_flows_start_gone_texts($rows);
-            // The rows whose owner's account was deleted say so.
-            $gone = ws_flow_owners_gone($rows);
+            // The rows whose owner is gone say so.
+            $gone = ws_flow_owners_gone($all);
 
             // The flow list opened: what the Flows cell counts for it alone
             // is read (notice_places.php), and the cell's count comes back.
@@ -869,7 +869,7 @@ function ws_handle_action($action, $request)
             // Workspace's: with it off the list does not end with them.
             return ws_action_ok(array('cell_notices' => $cell, 'menu_notices' => ws_notice_menu_count($viewer, $cell), 'scheduled' =>($runnable || !ws_enabled()) ? null : ws_flows_scheduled_rows($viewer), 'flows' => ws_notice_mark_rows(array_map(function ($row) use ($viewer, $numbers, $starts, $channels, $next, $last, $run_numbers, $no_run, $start_gone, $gone, $closed) {
                 if (isset($closed[(int) $row['id']])) {
-                    return ws_flow_gone_brief($row, $numbers[(int) $row['version_id']] ?? 0);
+                    return ws_flow_gone_brief($viewer, $row, $numbers[(int) $row['version_id']] ?? 0, $gone[(int) $row['owner_id']] ?? '');
                 }
 
                 $run = $last[(int) $row['id']] ?? null;
@@ -879,12 +879,10 @@ function ws_handle_action($action, $request)
                 return ws_flow_brief($viewer, $row, $numbers[(int) $row['version_id']] ?? 0, $start['kind']) + array(
                     'start_text'   => ws_flow_start_with_next($start['text'], $moment),
                     'channel_name' => $channels[(int) $row['channel_id']] ?? '',
-                    'owner_gone'   => isset($gone[(int) $row['owner_id']]),
-                    'gone_bin'     => ws_flow_gone_row($viewer, $row, isset($gone[(int) $row['owner_id']])),
                     'last_run'     => $run ? ws_action_flow_run_present($viewer, $run, $run_numbers[(int) $run['version_id']] ?? 0) : null,
                     'no_run'       => $no_run[(int) $row['id']] ?? '',
                     'start_gone'   => $start_gone[(int) $row['id']] ?? '',
-                );
+                ) + ws_flow_gone_words($viewer, $row, $gone[(int) $row['owner_id']] ?? '');
             }, $all), $noticed)));
 
         case 'ws_flow_get':
@@ -900,7 +898,25 @@ function ws_handle_action($action, $request)
 
             $cell = ws_enabled() ? ws_notice_cell_count($viewer, 'flows') : null;
 
-            return ws_action_ok(array('flow' => ws_flow_detail($viewer, $flow), 'cell_notices' => $cell, 'menu_notices' => ws_notice_menu_count($viewer, $cell)));
+            // Whether its owner is gone, as its row in the list says it.
+            $detail = ws_flow_detail($viewer, $flow) + ws_flow_gone_words($viewer, $flow, ws_flow_owners_gone(array($flow))[(int) $flow['owner_id']] ?? '');
+
+            return ws_action_ok(array('flow' => $detail, 'cell_notices' => $cell, 'menu_notices' => ws_notice_menu_count($viewer, $cell)));
+
+        // Take over on the row of a flow whose owner is gone
+        // (flow_takeover.php): the flow, now the person's own and paused.
+        case 'ws_flow_take':
+            require_once(PG_FUNCTIONS_DIR . '/includes/workspace/flow_takeover.php');
+
+            $result = ws_flow_take($viewer, (int) ($request['flow_id'] ?? 0));
+
+            if (!$result['ok']) {
+                return ws_action_flow_refused($result);
+            }
+
+            $flow = ws_flow_for($viewer, $result['flow_id'], 'edit');
+
+            return ws_action_ok(array('flow' => ws_flow_detail($viewer, $flow) + ws_flow_gone_words($viewer, $flow, '')));
 
         // A flow an application proposed (flow_draft.php) or a scheduled
         // action drafted on a card (scheduled_draft.php) opened as a new flow

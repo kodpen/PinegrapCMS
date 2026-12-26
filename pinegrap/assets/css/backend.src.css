@@ -38029,6 +38029,10 @@ html.ws-flow-layer-on body {
 .wsf-flow-name .wsf-list-level {
   display: block;
 }
+/* Take over, under what the row says of an owner who is gone. */
+.wsf-flow-name > .wsf-flow-take {
+  margin-top: var(--ws-space-1);
+}
 /* A flow whose finished run holds a notification: the unread dot after
    its name. */
 .wsf-flow-name > .wsf-flow-dot {

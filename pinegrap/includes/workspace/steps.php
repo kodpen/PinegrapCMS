@@ -4540,8 +4540,9 @@ function ws_step_row_check($viewer, $kind, $config)
     $table = ws_wtable((int) $config['table_id']);
     $gate = $table ? ws_wtable_flow_check($viewer, (int) $table['id'], 'edit') : 'refused';
 
+    // Not by its name: whoever asks may not reach the table.
     if ($gate === 'paused') {
-        return $refuse(lang(array('string' => 'The owner of the table “{var:1}” has left the team: nothing is written in it until they are back.', 'vars' => (string) $table['name'])), true);
+        return $refuse(lang('The owner of this table has left the team: nothing is written in it until they are back.'), true);
     }
 
     if ($gate !== '') {

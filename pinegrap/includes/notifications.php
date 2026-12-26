@@ -66,11 +66,12 @@ function pg_notification_targets_available()
 // ended or failed (flow_finished), a Let people know box told one
 // (scheduled_notice), a flow was shared with one (flow_shared; the Flows
 // screen opens with the Workspace off), a deleted account's flows were
-// stopped (flows_stopped). With the Workspace switched off the
+// stopped (flows_stopped), a flow shared with one got a new owner
+// (flow_taken_over). With the Workspace switched off the
 // bell shows these lines while flows run. Pure.
 function pg_notification_flow_kinds()
 {
-	return array('flow_finished', 'scheduled_notice', 'flow_shared', 'flows_stopped');
+	return array('flow_finished', 'scheduled_notice', 'flow_shared', 'flows_stopped', 'flow_taken_over');
 }
 
 // The kinds of Workspace inbox line Data writes: a table was shared with one
