@@ -61,7 +61,7 @@ function ws_ai_money_names()
         'cost', 'cost_product', 'cost_payment', 'cost_marketplace', 'cost_shipping', 'cost_other', 'net', 'profit', 'average_price',
         'target_price', 'on_behalf_invoiced', 'in', 'out', 'cash', 'opening', 'closing', 'exchange_difference', 'today_in', 'today_out', 'today_net',
         'current', 'd1_30', 'd31_60', 'd61_90', 'd90p', 'overdue', 'due_soon', 'sales', 'order_sales', 'returns', 'cogs', 'cogs_estimated',
-        'gross', 'expenses', 'goods_lost', 'given_up', 'purchase_costs', 'deductible_tax', 'unpaid', 'returns_in_cogs', 'without_goods',
+        'gross', 'expenses', 'goods_lost', 'goods_sent_again', 'given_up', 'purchase_costs', 'deductible_tax', 'unpaid', 'returns_in_cogs', 'without_goods',
         'without_goods_in_cogs', 'stock_counts', 'short_picks', 'invoiced', 'paid_on', 'still_to_pay_on', 'vat', 'calculated', 'deductible',
         'deductible_purchases', 'deductible_expenses', 'expense_not_deductible', 'tax2_calculated', 'tax2_deductible', 'withheld_sales',
         'withheld_purchases', 'on_behalf_tax', 'before_books_tax', 'outside_tax',

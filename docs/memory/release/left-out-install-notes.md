@@ -23,9 +23,9 @@ description: Update screen notes the schema batch of 2026.11.0 (#21213) left out
 - #21172: "Orders: a refund is written down before the payment service is asked, so none is sent twice after a lost answer. The refunds you already have stay as they are."
 - #21254: "Each option of a gender or an age group can say which of Google's values it is. The options already there go out as before."
 - #20879: "Fediverse accounts whose addresses differ only in a letter's case or accent are now told apart among followers, reactions, comments, blocks and deliveries."
-- #21360 (rooms and devices of bookings): "Bookings: a service can need a room or a device, and a time is offered only when one is free. The services already there need none."
-- #21688 (the number boxes of forms): "Submitted forms: the Summary adds up a number box. For a form whose design could not be read, the totals come when the design is saved."
-- #21690: "Accounting: while a deposit is held, the reconciliation letter asks for the debt and for each deposit by itself. A letter template you saved tells both in its sentence but keeps its one reply row; reset it to get a reply for each. Letters already sent stay as they are."
+- #21360: "Bookings: a service can need a room or a device, and a time is offered only when one is free. The services already there need none."
+- #21688: "Submitted forms: the Summary adds up a number box. For a form whose design could not be read, the totals come when the design is saved."
+- #21690: "Accounting: while a deposit is held, the reconciliation letter asks for the debt and for each deposit by itself. A letter template you saved tells both in its sentence but keeps its one reply row; reset it to get a reply for each."
 
 ## Who brings them back?
 - One last step before the version is cut writes the notes of the features that are in. A job keeps no step for its note alone.
