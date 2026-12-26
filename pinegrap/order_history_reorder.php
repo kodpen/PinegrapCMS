@@ -241,7 +241,7 @@ foreach ($lines as $line) {
         $line_refusal = pg_line_quantity_refusal_take();
 
         if ($line_refusal !== '') {
-            $quantity_refusals[$line_refusal] = h($line_refusal);
+            $quantity_refusals[$line_refusal] = pg_line_quantity_refusal_html($line_refusal);
         } else {
             $left_lines[] = $line;
         }
