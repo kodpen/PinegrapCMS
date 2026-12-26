@@ -4721,6 +4721,7 @@ function pg_catalog_variant_set_product($data, $variant, $group_id, $ai_posted)
         'product'   => $product,
         'relations' => array(
             'images'     => !empty($variant['images']) ? $variant['images'] : (isset($data['images']) ? $data['images'] : array()),
+            'image_alts' => $data['image_alts'] ?? array(),
             'group_ids'  => array((int) $group_id),
             'zone_ids'   => isset($data['zone_ids']) ? $data['zone_ids'] : array(),
             'attributes' => $variant['attributes'],
