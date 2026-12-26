@@ -38,7 +38,7 @@
 - bug-hunt.md: A bug hunt (owner 2026-11-15): in a place no plan step or bug issue fills, in an area the coordinator picks itself (owner 2026-11-30); fixes in its own PR, facts in the topic folder [decision: here]
 - ci-changed-files.md: On a worker's pull request PHPStan, PHP compatibility and the syntax pass read only the PHP files it changes, unit tests run on PHP 8.6 alone; a merge train and a push check everything
 - ci-landing-checked.md: A landing on development skips the PHP, install and Docker checks its merge train passed on the same commit (tools/ci_landing_checked.php); when everything still runs
-- ci-outdated-runs.md: A newer push to a pull request or merge train cancels the CI runs of its older push; pushes, drafts and edited bodies never cancel; what each reader makes of a cancelled run
+- ci-outdated-runs.md: A newer push cancels the CI runs of a pull request's older push; what readers make of a cancelled run; when the merging session cancels a middle train's runs
 - ci-runners.md: GitHub Actions runner labels: ubuntu-latest (26.04 since 2026-11-19) for the checks, ubuntu-24.04 and its arm twin for the Docker publish builds, nothing pinned
 - ci-workflows.md: GitHub Actions workflows: what each runs and when, the PHP versions of the checks (8.6 and 7.1), action versions (major tags, node24) and how to bump them, the Node line [decision: here]
 - claim-work.md: How a session claims work before starting it: the open-PR check, the claiming draft PR and its title, the race between two drafts, finishing without a mark in the plan file, marking ready

@@ -193,6 +193,7 @@
 - api-returns-goods.md: POST /returns/{id} with items (receive, stock): fit units, locations, parts of a set, stock_moves in the answer and the rehearsal, 409 stock_refused; the Workspace assistant's goods field
 - api-returns.md: GET /returns, GET /returns/{id} and POST /returns/{id}, the moves and the refund of a return through the return screen's write functions: the action check, codes, events [decision: decisions-made-schema-9.md]
 - api-reviews-and-wishlist.md: Reviews and favourites in the external API: verified and store_reply on Comment, GET /products/{id}/reviews, rating on Product, GET /customers/{id}/wishlist, product.review.created [decision: here]
+- api-route-files-load.md: Which files a Site API call loads: every route's rows, a handler's file only when its route is called; how a caller gets a handler, how a route is added, what it saved
 - api-sale-credit-hunt.md: Bug hunt of POST /orders (counter sale) and the customer store credit routes: a completion refusal named an order_items row id as the product, an order number not taken answered 422; what read clean
 - api-sales-report-group-by.md: GET /reports/sales with group_by: sales by offer, payment method, country, currency, status or source on the Order Report's levels; one row a currency, the rest row, read_report's by [decision: here]
 - api-sales-report-periods.md: GET /reports/sales: periods are site days and months by site.timezone's rules across clock changes; only periods with orders come back, at most 400; more is refused with 422 instead of being cut
