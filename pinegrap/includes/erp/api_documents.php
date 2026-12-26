@@ -1231,11 +1231,20 @@ function erp_api_invoices_email($params)
         erp_pdf_letters_api_warn('invoice', (int) $invoice['id'], (string) $invoice['full_number']);
     }
 
-    api_dry_run_stop('sent', 'erp_invoice_email', array(
-        'invoice_id' => (int) $invoice['id'],
-        'to' => $addresses['addresses'],
-        'official' => $official,
-    ));
+    if (api_dry_run_requested()) {
+        $going = erp_mail_invoice_attachments($invoice, true);
+
+        if ($going['error'] !== '') {
+            api_fail(503, 'service_unavailable', $going['error']);
+        }
+
+        api_dry_run_stop('sent', 'erp_invoice_email', array(
+            'invoice_id' => (int) $invoice['id'],
+            'to' => $addresses['addresses'],
+            'official' => $official,
+            'attachments' => array_column($going['files'], 'name'),
+        ));
+    }
 
     $sent = erp_mail_invoice_send((int) $invoice['id'], implode(', ', $addresses['addresses']),
         (string) ($params['subject'] ?? ''), (string) ($params['message'] ?? ''), erp_api_owner()['id']);
@@ -1253,6 +1262,7 @@ function erp_api_invoices_email($params)
         'invoice_id' => (int) $invoice['id'],
         'to' => $addresses['addresses'],
         'official' => (bool) $sent['official'],
+        'attachments' => $sent['attachments'],
     ));
 }
 

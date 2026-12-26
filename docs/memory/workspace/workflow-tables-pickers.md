@@ -14,7 +14,7 @@ description: A Data table's person and record link cells chosen from a search dr
 - Keys: arrows move, Enter chooses, Escape closes; taken on the window in capture, ahead of Bootstrap's `.menu` handler (`ui/own-menu-dropdown-keydown.md`). A closed drawer field leaves Enter and Escape to its form and drawer.
 
 ## Where does the search come from?
-- `GET workspace_wtables.php?id=N&wt_pick=<column>&kind=&q=`: a writer only, a kind of `ws_wtable_pick_kinds()` (the column's kinds in its order that the reader may tag in `ws_ref_types()`; every record kind when the column names none). It answers `ws_ref_search()` rows through `ws_wtable_pick_rows()` (value `kind:id`, label, detail); an empty query gives the kind's latest eight.
+- `GET workspace_wtables.php?id=N&wt_pick=<column>&kind=&q=`: a writer only, a kind of `ws_wtable_pick_kinds()` (the column's kinds in its order that the reader may tag and whose feature is on, `ws_wtable_kind_types()`; every such kind when the column names none). It answers `ws_ref_search()` rows through `ws_wtable_pick_rows()` (value `kind:id`, label, detail); an empty query gives the kind's latest eight.
 - The person list is the team in the script's settings (`ws_wtable_grid_script_config()` `people`, printed only when a person column exists).
 
 ## How is it saved?

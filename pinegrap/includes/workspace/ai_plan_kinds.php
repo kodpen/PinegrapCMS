@@ -204,6 +204,10 @@ function ws_ai_pk_place_refusal($row, $type)
     $refusal = ws_ai_pk_talk_refusal($type, $channel, (int) ($row['requested_by'] ?? 0));
 
     if ((string) $type === 'own_plan') {
+        if (($refusal !== '') && function_exists('ws_model_running') && ws_model_running()) {
+            return ws_ai_own_plans_rule();
+        }
+
         if ($refusal !== '') {
             return 'A person\'s own plans are changed only in their own talk with Pinegrap AI. Propose nothing here: tell the person to ask there, or to change the plan on My calendar.';
         }

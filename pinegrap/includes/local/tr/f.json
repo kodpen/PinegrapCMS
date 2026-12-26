@@ -1770,7 +1770,6 @@
     "For an adult, a young skier, a senior or the whole family: every lift on every day of the winter, and money off lessons and rental.": "Yetişkin, genç, 65 yaş üstü ya da bütün aile için: kışın her günü her lift, derslerde ve kiralamada indirim.",
     "For an agent in the cloud, which polls": "Bulutta çalışan, yoklayan ajan için",
     "For an agent on your computer, woken by a knock": "Bilgisayarınızda çalışan, dürtmeyle uyanan ajan için",
-    "For an agent that runs on a model.": "Bir modelde çalışan ajan için.",
     "For an agent that should be woken by a knock instead of reading its queue. It builds the receiver and tells you the address and where the secret's file is; then set Door to Push with them.": "Kuyruğunu okumak yerine dürtmeyle uyandırılacak bir ajan için. Ajan alıcıyı kurar, size adresi ve gizli anahtar dosyasının yerini söyler; ardından Kapı'yı bunlarla Dürtme yapın.",
     "For an agent that starts work on each knock. A knock starts a new run; it never wakes a session that is already open.": "Her dürtmede işe yeniden başlayan bir ajan için. Her dürtme yeni bir çalışma başlatır; açık olan bir oturumu asla uyandırmaz.",
     "For an agent with an address the site can reach: a routine starts a new run on each knock, a receiver on the agent's own computer wakes its open session.": "Sitenin ulaşabildiği bir adresi olan ajan için: bir rutin her dürtmede yeni bir çalışma başlatır, ajanın kendi bilgisayarındaki bir alıcı açık oturumunu uyandırır.",

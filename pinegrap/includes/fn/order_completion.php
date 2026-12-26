@@ -1370,10 +1370,14 @@ function pg_order_complete($order_id, array $values, array $documents = array(),
 
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_note.php');
 
+    $tax = pg_order_tax((int) $order_id);
+
     pg_announce('order.created', array(
         'id'           => $order_id,
         'order_number' => (string) $order_number,
-        'notes'        => pg_order_note($order_id)
+        'notes'        => pg_order_note($order_id),
+        'tax_number'   => $tax['tax_number'],
+        'tax_office'   => $tax['tax_office']
     ), array('listeners' => false));
 
     // What an order that is no new sale does not do

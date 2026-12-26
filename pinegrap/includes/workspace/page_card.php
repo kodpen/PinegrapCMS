@@ -114,6 +114,8 @@ function ws_page_source($message, $version)
         }
     }
 
+    pg_picture_load();
+
     $html = $picked ? @file_get_contents(pg_file_versions_path($picked), false, null, 0, PG_GUARDED_FRAME_MAX_BYTES + 1) : false;
 
     if (!is_string($html)) {
@@ -164,6 +166,9 @@ function ws_page_undo($viewer, $message, $version, $check_only = false)
     }
 
     $before = $rows[count($rows) - 2];
+
+    pg_picture_load();
+
     $html = @file_get_contents(pg_file_versions_path($before));
     $by = ws_page_version_by($before['doc_json'] ?? '');
 
