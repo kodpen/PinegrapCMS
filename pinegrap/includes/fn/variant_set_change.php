@@ -64,6 +64,7 @@ function pg_variant_change_columns()
         array('label' => lang('Commission'), 'columns' => array('commissionable', 'commission_rate_limit')),
         array('label' => lang('Tickets'), 'columns' => array('gives_tickets')),
         array('label' => lang('Proof'), 'columns' => array('proof_required')),
+        array('label' => lang('Right of withdrawal'), 'columns' => array('withdrawal_exempt')),
         array('label' => lang('Custom Form'), 'columns' => array('submit_form', 'submit_form_custom_form_page_id', 'submit_form_create', 'submit_form_update',
             'submit_form_update_where_field', 'submit_form_update_where_value', 'submit_form_quantity_type')),
         array('label' => lang('Add Comment'), 'columns' => array('add_comment', 'add_comment_page_id', 'add_comment_name', 'add_comment_message', 'add_comment_only_for_submit_form_update')),

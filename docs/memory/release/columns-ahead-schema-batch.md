@@ -9,7 +9,6 @@ description: Tables and columns 2026.11.0 adds in one PR (#21213) before the job
 | `erp_account_transactions.held_deposit` | poll 495 | #20387 |
 | `products.maximum_quantity_scope`, `maximum_quantity_days` | poll 521 | #20642 |
 | table `calendar_event_products`; `calendar_events.reservations_close_minutes` | polls 503, 508 | #20779 |
-| tables `order_withdrawals`, `order_withdrawal_items`; `order_returns.withdrawal_id`; `products.withdrawal_exempt` | poll 492 | #20780 |
 | table `email_confirmations` | poll 527 | #20801 |
 | `order_returns.exchange_order_id`; `orders.follows_order_id` (indexed), `follows_kind` | poll 496 | the next steps of `plans/order-exchanges.md` |
 | `orders.key_code` | poll 530 | #20851 |
