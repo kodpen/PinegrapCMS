@@ -1765,7 +1765,7 @@ function ws_api_flows_box_try($params)
         ws_api_flow_refused($result);
     }
 
-    api_ok(ws_api_flow_box_try_present(ws_flow_tried_as_read($result, ws_flow_graph_of($flow), ws_change_reader_scopes())));
+    api_ok(ws_api_flow_box_try_present(ws_flow_tried_as_read($result, ws_flow_graph_of($flow), ws_change_reader_scopes(), ($run_id > 0) ? $run : null)));
 }
 
 /**
@@ -1886,9 +1886,19 @@ function ws_api_flows_trial($params)
     }
 
     $graph = ws_flow_graph_of($flow);
+    $scopes = ws_change_reader_scopes();
+
+    // The run a customer's trial stands in for (ws_flow_trial_record()).
+    if ($run_id > 0) {
+        $about = $run;
+    } elseif ((int) ($params['contact_id'] ?? 0) > 0) {
+        $about = array('subject_type' => 'contact', 'subject_id' => (int) $params['contact_id'], 'context' => '{"trigger":"manual"}');
+    } else {
+        $about = null;
+    }
 
     foreach ($result['steps'] as $index => $step) {
-        $result['steps'][$index] = ws_flow_tried_as_read($step, $graph, ws_change_reader_scopes());
+        $result['steps'][$index] = ws_flow_tried_as_read($step, $graph, $scopes, $about);
     }
 
     api_ok(ws_api_flow_trial_present($result));
@@ -2142,13 +2152,19 @@ function ws_api_flow_run_present($viewer, $run, $n, $steps = null, $graph = null
         require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_names.php');
         $steps = ws_assist_steps_as_read($viewer, $steps, $graph);
 
-        // So is the record of a change box, by an application's scopes.
+        // So is every record a box read or passed on, by an application's scopes.
         require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_scopes.php');
-        $steps = ws_flow_steps_as_read($steps, $graph, ws_change_reader_scopes());
+        $steps = ws_flow_steps_as_read($steps, $graph, ws_change_reader_scopes(), $run);
     }
 
     $states = $full ? ws_flow_step_states($steps) : array();
     $titles = $full ? ws_api_flow_run_titles($viewer, $steps, $graph) : array();
+
+    if ($titles) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/flow_scopes.php');
+        $titles = ws_flow_titles_scoped($titles, $steps, $graph, ws_change_reader_scopes(), $run);
+    }
+
     $jobs = ($full && function_exists('ws_assist_api_run_jobs')) ? ws_assist_api_run_jobs((int) $run['id']) : array();
 
     if ($result === null) {

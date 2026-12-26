@@ -948,103 +948,25 @@ function ws_change_unnamed_text($types, $change, $undone, $told = '')
 }
 
 /**
- * The boxes of a flow's graph whose sentence an application with these scopes
- * does not read: a change box on a record it lacks a scope for, its fields'
- * kinds included, and the end of a loop that gathers such a sentence.
- *
- * @param array    $graph
- * @param string[] $scopes
- * @return array node id => kind of box
- */
-function ws_flow_boxes_unread($graph, $scopes)
-{
-    $types = ws_change_types();
-    $unread = array();
-    $ends = array();
-
-    foreach ((array) ($graph['nodes'] ?? array()) as $node) {
-        $config = (array) ($node['config'] ?? array());
-
-        if ((string) $node['kind'] === 'for_each_end') {
-            $ends[(string) $node['id']] = (string) ($config['collect'] ?? '');
-        }
-
-        if ((string) $node['kind'] !== 'change') {
-            continue;
-        }
-
-        $type = (string) ($config['record'] ?? '');
-
-        // The sentence tells what a field held before too, so a field that is
-        // emptied asks its kind as one that is given does.
-        $fields = array_map(function ($name) {
-            return array('name' => (string) $name, 'new' => true);
-        }, array_keys((array) ($config['fields'] ?? array())));
-
-        if (!isset($types[$type]) || ws_change_scopes_lack($types, array('record_type' => $type,
-            'action' => (string) ($config['action'] ?? ''), 'fields' => json_encode($fields)), $scopes)) {
-            $unread[(string) $node['id']] = 'change';
-        }
-    }
-
-    // A loop's list may be gathered again by the loop around it.
-    do {
-        $more = false;
-
-        foreach ($ends as $id => $collect) {
-            if (!isset($unread[$id]) && preg_match(WS_STEP_VALUE_PATTERN, $collect, $match)
-                && isset($unread[(string) $match[1]]) && in_array((string) $match[2], array('text', 'list'), true)) {
-                $unread[$id] = 'for_each_end';
-                $more = true;
-            }
-        }
-    } while ($more);
-
-    return $unread;
-}
-
-/**
- * The boxes of a run as an application reads them: a change box names its
- * record, and says the values, only with the scopes that read them. The
- * number of the record stays. A person reads what is stored.
+ * The boxes of a run as an application reads them: a box says what it read
+ * of a record, or passed on of one, only with the scopes that read it
+ * (flow_scopes.php). A person reads what is stored.
  *
  * @param array[]       $steps  ws_flow_run_steps rows of one run
  * @param array         $graph  the version the run follows
  * @param string[]|null $scopes ws_change_reader_scopes()
+ * @param array|null    $run    ws_flow_runs row
  * @return array[]
  */
-function ws_flow_steps_as_read($steps, $graph, $scopes)
+function ws_flow_steps_as_read($steps, $graph, $scopes, $run = null)
 {
-    $unread = ws_change_kinds_all_read($scopes) ? array() : ws_flow_boxes_unread($graph, $scopes);
-
-    foreach ($unread ? (array) $steps : array() as $index => $step) {
-        $kind = $unread[(string) $step['node_id']] ?? '';
-
-        if (($kind === '') || ((string) ($step['result'] ?? '') === '')) {
-            continue;
-        }
-
-        $result = json_decode((string) $step['result'], true);
-        $result = is_array($result) ? $result : array();
-
-        if ($kind === 'for_each_end') {
-            if (isset($result['data']['list'])) {
-                $result['data']['list'] = '[]';
-            }
-        } else {
-            $result['text'] = ((string) $step['status'] === 'waiting')
-                ? lang('A flow asks to approve a change')
-                : ws_step_result_shown('change', (string) $step['outcome'], 'change', false);
-
-            if (is_array($result['data'] ?? null)) {
-                $result['data'] = array_intersect_key($result['data'], array('record_id' => 1));
-            }
-        }
-
-        $steps[$index]['result'] = (string) json_encode($result, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_PARTIAL_OUTPUT_ON_ERROR);
+    if (empty($steps) || ws_change_kinds_all_read($scopes)) {
+        return $steps;
     }
 
-    return $steps;
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/flow_scopes.php');
+
+    return ws_flow_steps_scoped((array) $steps, $graph, $scopes, $run);
 }
 
 /**
@@ -1053,14 +975,16 @@ function ws_flow_steps_as_read($steps, $graph, $scopes)
  * @param array         $tried  ws_flow_box_try() or a step of ws_flow_trial()
  * @param array         $graph
  * @param string[]|null $scopes ws_change_reader_scopes()
+ * @param array|null    $run    ws_flow_runs row its values are read from
  * @return array
  */
-function ws_flow_tried_as_read($tried, $graph, $scopes)
+function ws_flow_tried_as_read($tried, $graph, $scopes, $run = null)
 {
-    if (((string) ($tried['said'] ?? '') === '') || ws_change_kinds_all_read($scopes)
-        || ((ws_flow_boxes_unread($graph, $scopes)[(string) $tried['node_id']] ?? '') !== 'change')) {
+    if (ws_change_kinds_all_read($scopes)) {
         return $tried;
     }
 
-    return array('said' => lang('Change a record')) + $tried;
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/flow_scopes.php');
+
+    return ws_flow_tried_scoped($tried, $graph, $scopes, $run);
 }

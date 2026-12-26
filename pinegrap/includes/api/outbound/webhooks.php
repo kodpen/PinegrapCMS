@@ -709,6 +709,15 @@ function api_webhook_enqueue($event, $payload, $recorded = false) {
 
 		});
 
+		// So is the box a flow's run tells of.
+		if (strncmp((string)$event, 'workspace.flow.run.', 19) === 0) {
+
+			require_once(PG_FUNCTIONS_DIR . '/includes/workspace/flow_scopes.php');
+
+			$read = ws_flow_event_as_read($read, api_webhook_app_scopes(api_webhook_hook_app($hook)));
+
+		}
+
 		$told = ($read === $payload) ? $body : api_webhook_body($event, $read, $created_at);
 
 		if ($told === null) {

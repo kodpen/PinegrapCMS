@@ -2116,7 +2116,7 @@ function ws_flow_run_result_of($run, $steps, $graph)
     $edit = ((string) ($run['access'] ?? '') === 'edit');
     $lines = array();
 
-    foreach (ws_flow_steps_as_read((array) $steps, $graph, ws_change_reader_scopes()) as $step) {
+    foreach (ws_flow_steps_as_read((array) $steps, $graph, ws_change_reader_scopes(), $run) as $step) {
         $node = ws_flow_graph_node($graph, (string) $step['node_id']);
 
         $lines[] = array(
