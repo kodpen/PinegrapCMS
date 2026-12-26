@@ -647,6 +647,9 @@ function _pg_privacy_mail_files_delete(array $file_ids)
     pg_cloudflare_note_files(array_column($gone, 'id'));
     pg_record_files_delete($gone);
 
+    // The versions of a picture file are kept by the picture editor's file.
+    pg_picture_load();
+
     foreach ($gone as $file) {
         pg_file_versions_delete_file($file['id']);
         pg_recycle_forget('file', $file['id']);
