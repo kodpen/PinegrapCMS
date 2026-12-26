@@ -252,6 +252,10 @@ function pg_db_run($query)
         output_error(lang('No database connection.'));
     }
 
+    if (function_exists('pg_folder_rights_drop')) {
+        pg_folder_rights_drop($query);
+    }
+
     $counters = &pg_db_counters();
 
     $started = microtime(true);
@@ -383,6 +387,10 @@ function db_q($sql, array $params = array())
 
     if (!isset(db::$con) || !db::$con) {
         return false;
+    }
+
+    if (function_exists('pg_folder_rights_drop')) {
+        pg_folder_rights_drop($query);
     }
 
     $counters = &pg_db_counters();

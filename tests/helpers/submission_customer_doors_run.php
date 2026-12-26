@@ -49,10 +49,10 @@ $pg_doors_db->exec("CREATE TABLE user (user_id INTEGER, user_username TEXT, user
 	INSERT INTO contact_groups VALUES (8, 'Mine', 'hand');
 	INSERT INTO contacts_contact_groups_xref VALUES (30, 8), (32, 8);
 	INSERT INTO users_contact_groups_xref VALUES (5, 8);
-	CREATE TABLE aclfolder (aclfolder_user INTEGER, aclfolder_folder INTEGER, aclfolder_rights INTEGER);
+	CREATE TABLE aclfolder (aclfolder_user INTEGER, aclfolder_folder INTEGER, aclfolder_rights INTEGER, expiration_date TEXT);
 	CREATE TABLE folder (folder_id INTEGER, folder_parent INTEGER);
 	CREATE TABLE audit_log (id INTEGER PRIMARY KEY, entity_type TEXT, entity_id INTEGER, action TEXT, after_json TEXT, request_id TEXT);
-	INSERT INTO aclfolder VALUES (5, 1, 2), (6, 1, 2);
+	INSERT INTO aclfolder VALUES (5, 1, 2, '0000-00-00'), (6, 1, 2, '0000-00-00');
 	INSERT INTO folder VALUES (1, 0);
 	INSERT INTO page VALUES (7, 'repair', 1);
 	INSERT INTO custom_form_pages VALUES (7, 'Repair request', 1, 0, 0)");

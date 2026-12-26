@@ -188,7 +188,7 @@ namespace {
 			$own = pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/workspace/change_open.php');
 			preg_match_all('/^function (ws_[a-z_]+)\(/m', $own, $found);
 
-			foreach (array_merge($found[1], array('ws_change_in_folder', 'ws_change_decision_named', 'ws_change_sees', 'ws_change_sees_many', 'ws_change_place_reached', 'ws_change_calendar_access', 'ws_bulk_reached', 'ws_bulk_match', 'pg_folder_edit_access', 'ws_task_whole_kept', 'ws_change_calendar_event_dates_keep')) as $function) {
+			foreach (array_merge($found[1], array('ws_change_in_folder', 'ws_change_decision_named', 'ws_change_sees', 'ws_change_sees_many', 'ws_change_place_reached', 'ws_change_calendar_access', 'ws_bulk_reached', 'ws_bulk_match', 'pg_folder_rights_kept', 'pg_folder_rights_drop', 'pg_folder_rights_id', 'pg_folder_rights_of', 'pg_folder_rights_parent', 'pg_folder_rights_way_up', 'pg_folder_edit_access', 'ws_task_whole_kept', 'ws_change_calendar_event_dates_keep')) as $function) {
 				$source .= pg_test_function_source($function) . "\n";
 			}
 
@@ -210,8 +210,8 @@ namespace {
 			INSERT INTO ws_tasks VALUES (1,10), (2,12), (3,0), (4,11), (5,12);
 			CREATE TABLE folder (folder_id INTEGER, folder_parent INTEGER, folder_access_control_type TEXT, folder_archived TEXT);
 			INSERT INTO folder VALUES (1,0,'public','0'), (2,1,'','0'), (3,1,'private','0'), (4,3,'','0'), (5,1,'public','1'), (8,1,'private','0'), (9,1,'','0'), (10,9,'public','0');
-			CREATE TABLE aclfolder (aclfolder_user INTEGER, aclfolder_folder INTEGER, aclfolder_rights INTEGER);
-			INSERT INTO aclfolder VALUES (3,3,2), (4,3,1);
+			CREATE TABLE aclfolder (aclfolder_user INTEGER, aclfolder_folder INTEGER, aclfolder_rights INTEGER, expiration_date TEXT);
+			INSERT INTO aclfolder VALUES (3,3,2,'0000-00-00'), (4,3,1,'0000-00-00');
 			CREATE TABLE page (page_id INTEGER, page_folder INTEGER, page_name TEXT);
 			INSERT INTO page VALUES (1,2,'winter-a'), (2,4,'winter-b'), (3,8,'draft'), (4,10,'old'), (5,5,'past'), (6,4,'spring');
 			CREATE TABLE files (id INTEGER, folder INTEGER, attachment TEXT, design TEXT, name TEXT);
@@ -237,6 +237,7 @@ namespace {
 			CREATE TABLE comments (id INTEGER, page_id INTEGER, published INTEGER, item_type TEXT, item_id INTEGER);
 			INSERT INTO comments VALUES (1,1,1,'',0), (2,1,0,'',0), (3,2,1,'',0), (4,1,1,'product',1), (5,1,1,'product',2), (6,1,1,'submitted_form',1);");
 		\PgChangeOpen\Site::$db = $db;
+		\PgChangeOpen\pg_folder_rights_drop('INSERT INTO aclfolder');
 		\PgChangeOpen\Site::$asked = 0;
 
 		return true;
@@ -499,7 +500,8 @@ namespace {
 			pg_assert_true(\PgChangeOpen\ws_change_sees($manager, $type, '', $row), $type);
 		}
 
-		\PgChangeOpen\Site::$db->exec('INSERT INTO aclfolder VALUES (3,8,2)');
+		\PgChangeOpen\Site::$db->exec("INSERT INTO aclfolder VALUES (3,8,2,'0000-00-00')");
+		\PgChangeOpen\pg_folder_rights_drop('INSERT INTO aclfolder');
 		pg_assert_true(\PgChangeOpen\ws_change_sees($three, 'page_new', '', array('record_id' => 0, 'requested_by' => 1, 'fields' => json_encode(array(array('name' => 'folder', 'to' => 4))))));
 		pg_assert_false(\PgChangeOpen\ws_change_sees($three, 'page_new', '', array('record_id' => 0, 'requested_by' => 1, 'fields' => json_encode(array(array('name' => 'folder', 'to' => 2))))));
 
