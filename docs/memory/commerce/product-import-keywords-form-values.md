@@ -4,10 +4,10 @@ description: Import Products, Update Existing Products on: tag cloud keywords co
 module: sheet_import
 ---
 
-## When does an update give a product its tag cloud keywords back?
-- When the row turns `enabled` from 0 to 1: `pg_pb_sync_tag_cloud_keywords()` runs with the keywords the product has after the row, so a `keywords` cell in the same row wins. As on the product screen, only a product that is in a cloud (`tag_cloud_keywords_xref`) gets them.
-- A product that stays on sale, a new product and a row without an `enabled` value write nothing here. When the row takes the product off sale: `product-import-row-refusals.md`.
-- Before (#18824), the cloud stayed without the keywords until the product was saved on its own screen.
+## When does an update change a product's tag cloud keywords?
+- When the file has an `enabled` or `keywords` column and the row changed something: `pg_tag_cloud_follow_products()` runs after the row is written, so both cells of one row count, and a product off sale offers none (`search-page-cloud-follows-group.md`).
+- A row that changes nothing and a new product (an import puts it in no group) write nothing here.
+- Before (#18824), the cloud stayed without the keywords of a product put back on sale until it was saved on its own screen.
 
 ## Which submit form values does an update write?
 - Only the fields whose `sfc_` (create) or `sfu_` (update) cell holds a value: the stored value of that field and action is replaced. A field without a column, an empty cell and a cell the workbook cut keep the stored value, the rule of every other column.

@@ -217,6 +217,10 @@ if (!$_POST) {
                         $price_renewed = pg_product_price_renewed($product_ids);
                     }
 
+                    // The products whose status is written, for the search
+                    // pages' tag clouds.
+                    $cloud_product_ids = array();
+
                     // Loop through selected products in order to edit them.
                     foreach ($product_ids as $product_id) {
                         // A product in the Recycle Bin is not changed, as on
@@ -256,41 +260,7 @@ if (!$_POST) {
 						
                         // If the status pick list was selected, then update status for product.
                         if ($_POST['edit_enabled'] != '') {
-                            // Delete any existing tag cloud data for this product.
-                            db("DELETE FROM tag_cloud_keywords WHERE (item_id = '" . escape($product_id) . "') AND (item_type = 'product')");
-
-                            // If products are being enabled, and there are xref records for this product,
-                            // then deal with adding keywords for tag clouds.
-                            if (
-                                ($_POST['edit_enabled'] == '1')
-                                && (db_value("SELECT COUNT(*) FROM tag_cloud_keywords_xref WHERE (item_id = '" . escape($product_id) . "') AND (item_type = 'product')") > 0)
-                            ) {
-                                // Create an array of keywords.
-                                $keywords = explode(',', db_value("SELECT keywords FROM products WHERE id = '" . escape($product_id) . "'"));
-
-                                // Remove spaces from the beginning and end of all keywords.
-                                $keywords = array_map('trim', $keywords);
-
-                                // Remove blank keywords.
-                                $keywords = array_filter($keywords, 'strlen');
-
-                                // Remove duplicate keywords.
-                                $keywords = array_unique($keywords);
-
-                                // Loop through the keywords in order to add them to database.
-                                foreach ($keywords as $keyword) {
-                                    db(
-                                        "INSERT INTO tag_cloud_keywords 
-                                        (
-                                            keyword, 
-                                            item_id, 
-                                            item_type
-                                        ) VALUES (
-                                            '" . escape($keyword) . "',
-                                            '" . escape($product_id) . "',
-                                            'product')");
-                                }
-                            }
+                            $cloud_product_ids[] = $product_id;
 
                             // The SEO keyword check applies only to an enabled product
                             // and only stale rows are recalculated, as the product
@@ -554,6 +524,9 @@ if (!$_POST) {
                         }
                     }
                     
+                    require_once(PG_FUNCTIONS_DIR . '/includes/fn/tag_cloud_products.php');
+                    pg_tag_cloud_follow_products($cloud_product_ids);
+
                     // A history row for each product whose price moved, none
                     // for one left as it was (a decrease that would have gone
                     // to zero or below keeps its price).

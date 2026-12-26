@@ -9886,6 +9886,8 @@ function _pg_tpl_catalog($tpl, $user_id, $root_group_id, $folders, $shop)
             db("INSERT INTO products_groups_xref (product, product_group, sort_order, featured, featured_sort_order, new_date)
                 VALUES ('$pid', '$gid', '$n', '" . (!empty($p['featured']) ? 1 : 0) . "', '" . (!empty($p['featured']) ? $n : 0) . "',
                         '" . (!empty($p['new']) ? $today : '0000-00-00') . "')");
+            require_once(PG_FUNCTIONS_DIR . '/includes/fn/tag_cloud_products.php');
+            pg_tag_cloud_follow_products($pid);
         }
     };
 

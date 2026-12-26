@@ -814,6 +814,9 @@ function pg_panel_update_product_status($request, $action)
             WHERE id = '" . e($request['id']) . "'"
     );
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/tag_cloud_products.php');
+    pg_tag_cloud_follow_products($request['id']);
+
     $product = db_item(
         "SELECT name, short_description
             FROM products
