@@ -1,6 +1,7 @@
 # assets/js/workspace.min.js
 # The scripts of every Workspace screen and of a record's Workspace drawer:
-# one file, fetched and compiled once for all of them. workspace.js runs last.
+# one file, fetched and compiled once for all of them. workspace.js runs last,
+# on the stack of questions a talk with an assistant shares (pg_question_stack.js).
 # They write dates with window.PGWsDates (workspace_dates.js), which the
 # panel's own script (backend.txt) brings to every screen. pg_assistant_ask.js and pg_assistant_setup.js draw
 # the card of a named assistant that is not set up; the assistant column's
@@ -57,5 +58,6 @@ assets/js/workspace_my_calendar_move.js
 assets/js/workspace_my_calendar.js
 assets/js/workspace_translate.js
 assets/js/workspace_highlights.js
+assets/js/pg_question_stack.js
 assets/js/workspace_replies.js
 assets/js/workspace.js
