@@ -16,6 +16,7 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/clock_turn.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/notifications.php');
 
 function test_goal_bell_period_on_both_sides_of_each_span_end()
@@ -59,8 +60,9 @@ function test_goal_bell_line_names_its_own_period()
 {
 	$row = array('action' => 'goal_reached', 'title' => 'Sales', 'order_total' => '120', 'product_id' => '100', 'form_id' => 'year');
 
-	$row['timestamp'] = (string) time();
-	pg_assert_same('120 of 100 · This year', pg_notification_display($row)['brief']);
+	pg_assert_same('120 of 100 · This year', pg_test_in_one(PG_TEST_ONE_DAY, function () use ($row) {
+		return pg_notification_display(array('timestamp' => (string) time()) + $row)['brief'];
+	}));
 
 	$row['timestamp'] = (string) mktime(12, 0, 0, 12, 31, 2020);
 	pg_assert_same('120 of 100 · 2020', pg_notification_display($row)['brief']);
