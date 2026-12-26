@@ -347,6 +347,7 @@ function ws_openapi_objects()
         'WorkspaceClaudeDocument' => 'ws_api_claude_document_schema',
         'WorkspaceClaudeFeedback' => 'ws_api_claude_feedback_schema',
         'WorkspaceClaudeWork'     => 'ws_api_claude_work_schema',
+        'WorkspaceClaudeQuestions' => 'ws_api_claude_questions_schema',
         'WorkspaceClaudeCanvas'   => 'ws_api_claude_canvas_schema',
         'WorkspaceClaudeCanvasSteps' => 'ws_api_claude_canvas_steps_schema',
         'WorkspaceClaudePage'     => 'ws_api_claude_page_schema',

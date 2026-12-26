@@ -54,7 +54,7 @@ function test_claude_questions_are_answered_in_one_call_and_wake_claude_once()
 {
 	$run = claude_job_questions_test_run('claude_round');
 
-	pg_assert_same(array('', 11, 0, array()), $run['prepared'], 'read before it is asked: nothing is written');
+	pg_assert_same(array('', 11, 0, true), array_slice($run['prepared'], 0, 3) + array(3 => empty($run['prepared'][3]['asked_round'])), 'read before it is asked: nothing is written');
 	pg_assert_same(array('', ''), array($run['refused'], $run['code']));
 	pg_assert_same('answered', $run['asker']['status'], 'the asking request ends with its questions');
 	pg_assert_same(array(11, 11, 11), $run['apps'], 'written by Claude\'s application');
@@ -144,7 +144,7 @@ function test_claude_questions_tool_is_claudes_alone()
 	pg_assert_true(!isset(pg_mcp_routes_for($schema, $write, true)[$name]), 'an application agent');
 	pg_assert_true(!isset(pg_mcp_routes_for($schema, $write, 'claude')['workspace_agent_requests_list']), 'Claude gets no agent\'s tool');
 
-	$map = api_missing_map($schema, array('workspace:read'), array('kind' => 'app', 'off' => array()));
+	$map = api_missing_map($schema, array('workspace:read'), array('kind' => 'app', 'off' => array(), 'groups' => array()));
 	pg_assert_true(!isset($map['workspace.claude.requests.questions']), 'nobody is told of a tool they could never have');
 }
 

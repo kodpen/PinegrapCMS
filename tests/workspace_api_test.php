@@ -214,7 +214,9 @@ function test_ws_api_claude_only_routes_are_no_tools()
 		foreach ($gates as $gate) {
 			if (strpos($source, $gate) !== false) {
 				$gated[] = $route['id'];
-				pg_assert_same(false, $route['mcp'] ?? null, $route['id'] . ' carries \'mcp\' => false');
+				// The one tool of Claude's own key; no other caller is offered it.
+				$own = ($route['id'] === 'workspace.claude.requests.questions') ? 'claude' : false;
+				pg_assert_same($own, $route['mcp'] ?? null, $route['id'] . ' carries the \'mcp\' mark that keeps it from other callers');
 				pg_assert_false(pg_mcp_route_is_offered($route), $route['id'] . ' is no MCP tool');
 				break;
 			}
