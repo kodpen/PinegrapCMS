@@ -4530,6 +4530,7 @@
     "The deposit of each package": "Die Anzahlung für jedes Paket",
     "The deposit order of booking #{var:1} could not be written.": "Die Anzahlungsbestellung der Buchung #{var:1} konnte nicht geschrieben werden.",
     "The deposit paid with a catering request.": "Die mit einer Catering-Anfrage bezahlte Anzahlung.",
+    "The deposit still held and what is left to pay are told as of {var:1}.": "Gehaltene und offene Beträge: Stand vom {var:1}.",
     "The deposit that holds one traveller's place on %s, once we have confirmed your booking request.": "Die Anzahlung, die den Platz eines Reisenden auf %s sichert, sobald wir Ihre Buchungsanfrage bestätigt haben.",
     "The deposit that holds the date of each package's shoot.": "Die Anzahlung, die den Shooting-Termin jedes Pakets sichert.",
     "The deposit that holds your places on a confirmed tour, and gift cards for someone who dreams of a journey.": "Die Anzahlung, die Ihre Plätze auf einer bestätigten Tour sichert, und Geschenkkarten für jemanden, der von einer Reise träumt.",

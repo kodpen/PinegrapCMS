@@ -287,7 +287,7 @@ function erp_receipt_paper_data(array $paper)
 
     if (($documents !== array()) || ($unallocated > 0) || $is_deposit) {
         $as_of = lang(array(
-            'string' => $is_deposit ? 'What is still held and what is left to pay are told as of {var:1}.' : 'What is left to pay and what is not set against a document are told as of {var:1}.',
+            'string' => $is_deposit ? 'The deposit still held and what is left to pay are told as of {var:1}.' : 'What is left to pay and what is not set against a document are told as of {var:1}.',
             'vars' => erp_document_date($paper['as_of']),
         ));
     }

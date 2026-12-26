@@ -4717,6 +4717,7 @@
     "The deposit of {var:1} that is to be given back is not counted.": "Geri verilecek {var:1} tutarındaki depozito hesaba katılmaz.",
     "The deposit order of booking #{var:1} could not be written.": "{var:1} numaralı rezervasyonun kapora siparişi yazılamadı.",
     "The deposit paid with a catering request.": "Catering talebiyle birlikte ödenen kapora.",
+    "The deposit still held and what is left to pay are told as of {var:1}.": "Tutulan depozito ve kalan borç {var:1} tarihindeki durumu gösterir.",
     "The deposit that holds one traveller's place on %s, once we have confirmed your booking request.": "Rezervasyon talebinizi onayladıktan sonra %s turunda bir gezginin yerini ayıran kapora.",
     "The deposit that holds the date of each package's shoot.": "Her paketin çekim tarihini tutan kapora.",
     "The deposit that holds your places on a confirmed tour, and gift cards for someone who dreams of a journey.": "Onaylanmış bir turda yerlerinizi ayıran kapora ve bir seyahat hayal eden biri için hediye kartları.",

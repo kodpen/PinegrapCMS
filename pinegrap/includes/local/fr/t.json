@@ -4530,6 +4530,7 @@
     "The deposit of each package": "L’acompte de chaque formule",
     "The deposit order of booking #{var:1} could not be written.": "La commande d’acompte de la réservation n° {var:1} n’a pas pu être écrite.",
     "The deposit paid with a catering request.": "L’acompte versé avec une demande de traiteur.",
+    "The deposit still held and what is left to pay are told as of {var:1}.": "La caution détenue et le reste à payer sont ceux du {var:1}.",
     "The deposit that holds one traveller's place on %s, once we have confirmed your booking request.": "L’acompte qui garde la place d’un voyageur sur %s, une fois votre demande de réservation confirmée.",
     "The deposit that holds the date of each package's shoot.": "L’acompte qui retient la date de la séance de chaque formule.",
     "The deposit that holds your places on a confirmed tour, and gift cards for someone who dreams of a journey.": "L’acompte qui garde vos places sur un voyage confirmé, et des cartes cadeaux pour quelqu’un qui rêve d’un voyage.",

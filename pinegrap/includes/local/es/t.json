@@ -4530,6 +4530,7 @@
     "The deposit of each package": "El depósito de cada paquete",
     "The deposit order of booking #{var:1} could not be written.": "No se pudo escribir el pedido del anticipo de la reserva #{var:1}.",
     "The deposit paid with a catering request.": "El depósito que se paga con una solicitud de catering.",
+    "The deposit still held and what is left to pay are told as of {var:1}.": "El depósito retenido y lo pendiente de pago son los del {var:1}.",
     "The deposit that holds one traveller's place on %s, once we have confirmed your booking request.": "El depósito que reserva la plaza de un viajero en %s, cuando hayamos confirmado su solicitud de reserva.",
     "The deposit that holds the date of each package's shoot.": "El depósito que reserva la fecha de la sesión de cada paquete.",
     "The deposit that holds your places on a confirmed tour, and gift cards for someone who dreams of a journey.": "El depósito que reserva sus plazas en un viaje confirmado, y tarjetas de regalo para quien sueña con viajar.",

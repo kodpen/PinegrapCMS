@@ -5,7 +5,7 @@ description: The language an ERP document and its e-mail are written in: the acc
 
 ## Which language is a customer or a supplier written to in?
 - The account's Document language (`erp_accounts.language`, ERP › Accounts › the card), chosen among the site's languages. Blank, or a language the site no longer serves, is the site's source language. Never the panel's language and never that of the job which sends.
-- It holds for the quote, the invoice without an order, the purchase order, the paper of a receipt or payment, the payment reminder and the reconciliation letter: the e-mail and the PDF beside it speak one language.
+- It holds for the quote, the invoice without an order, the purchase order, the payment reminder and the reconciliation letter: the e-mail and the PDF beside it speak one language.
 - An invoice made from an order speaks the order's language, its PDF too, whatever the account's card says.
 - The delivery note follows its order's language, and the overdue text message (SMS) the account's.
 - There is no language choice on the document itself. Owner (2026-12-24, poll 456): the field is on the account card; no country sets it.

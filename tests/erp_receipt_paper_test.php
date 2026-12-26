@@ -208,7 +208,7 @@ function test_erp_receipt_paper_of_a_payment()
 
 function test_erp_receipt_paper_of_a_deposit()
 {
-	erp_receipt_paper_test_says('deposit', array('Held as a deposit, to be given back', '$300.00', 'Given back so far', '$200.00', 'What is still held'), array('The receipt was set against', 'Not set against any document'));
+	erp_receipt_paper_test_says('deposit', array('Held as a deposit, to be given back', '$300.00', 'Given back so far', '$200.00', 'The deposit still held'), array('The receipt was set against', 'Not set against any document'));
 	erp_receipt_paper_test_says('gives_back', array('Gives back the deposit of PGFR2026000000012'), array('Held as a deposit', 'Not set against any document'));
 }
 
