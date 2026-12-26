@@ -1220,7 +1220,6 @@
     "{var:1} cards": "{var:1} kart",
     "{var:1} cards ({var:2} archived)": "{var:1} kart ({var:2} arşivlenmiş)",
     "{var:1} cards carry this number": "Bu numarayı {var:1} kart taşıyor",
-    "{var:1} carries no right of withdrawal: {var:2}.": "{var:1} için cayma hakkı yok: {var:2}.",
     "{var:1} cart": "{var:1} sepet",
     "{var:1} carts": "{var:1} sepet",
     "{var:1} case to look at so far": "Şimdiye kadar bakılacak {var:1} durum",

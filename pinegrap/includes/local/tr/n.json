@@ -2923,6 +2923,7 @@
     "No revisions yet. One is recorded with every save that changes this item.": "Henüz sürüm yok. Bu öğeyi değiştiren her kayıtta bir sürüm tutulur.",
     "No rides at this pace right now. Try another pace, or subscribe to the newsletter to hear about the next ones.": "Şu anda bu tempoda sürüş yok. Başka bir tempo deneyin ya da sonrakilerden haberdar olmak için bültene abone olun.",
     "No rides planned right now.": "Şu anda planlanmış sürüş yok.",
+    "No right of withdrawal for {var:1}: {var:2}.": "{var:1} için cayma hakkı yok: {var:2}.",
     "No right of withdrawal, because:": "Cayma hakkı yok, nedeni:",
     "No ring to hand?": "Elinizde yüzük yok mu?",
     "No role": "Rol yok",

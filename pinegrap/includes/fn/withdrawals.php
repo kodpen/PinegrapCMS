@@ -643,7 +643,7 @@ function pg_withdrawal_refusal($code, array $vars = array())
             return lang(array('string' => '{var:1}: enter the number of pieces as a whole number.', 'vars' => $vars));
 
         case 'line_exempt':
-            return lang(array('string' => '{var:1} carries no right of withdrawal: {var:2}.', 'vars' => $vars));
+            return lang(array('string' => 'No right of withdrawal for {var:1}: {var:2}.', 'vars' => $vars));
 
         case 'line_ended':
             return lang(array('string' => '{var:1}: the period for withdrawing has ended.', 'vars' => $vars));

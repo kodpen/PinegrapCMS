@@ -1058,16 +1058,6 @@ function pg_privacy_erase_tables()
     $user = array('user_id' => 'user_ids');
 
     return array(
-        // A statement of withdrawal stays with its order as the order does;
-        // one made for somebody else's order is found by its account or its
-        // address.
-        'order_withdrawals' => array('find' => array('order_id' => 'order_ids', 'user_id' => 'user_ids', 'email' => 'emails'), 'action' => 'anonymise', 'fields' => array(
-            'name'       => '{name}',
-            'email'      => '{token}',
-            'note'       => '',
-            'staff_note' => '',
-            'user_id'    => 0,
-        )),
         'ship_tos' => array('find' => array('order_id' => 'order_ids'), 'action' => 'anonymise', 'fields' => array(
             'ship_to_name' => '',
             'salutation'   => '',
@@ -1281,6 +1271,16 @@ function pg_privacy_erase_tables()
             'note'        => '',
             'answer_name' => '',
             'answer_note' => '',
+        )),
+        // A statement of withdrawal stays with its order as the order does;
+        // one made for somebody else's order is found by its account or its
+        // address.
+        'order_withdrawals' => array('find' => array('order_id' => 'order_ids', 'user_id' => 'user_ids', 'email' => 'emails'), 'action' => 'anonymise', 'fields' => array(
+            'name'       => '{name}',
+            'email'      => '{token}',
+            'note'       => '',
+            'staff_note' => '',
+            'user_id'    => 0,
         )),
         'comments' => array('find' => array('created_user_id' => 'user_ids'), 'action' => 'anonymise', 'fields' => array(
             'name'            => '',
@@ -1706,7 +1706,6 @@ function pg_privacy_export_screen_sections(array $sections)
 function pg_privacy_erase_labels()
 {
     return array(
-        'order_withdrawals'            => lang('Withdrawal statements'),
         'ship_tos'                     => lang('Shipping addresses'),
         'order_documents'              => lang('Accepted documents'),
         'order_returns'                => lang('Returns'),
@@ -1741,6 +1740,7 @@ function pg_privacy_erase_labels()
         'erp_cheques'                  => lang('Cheques and notes'),
         'erp_document_mails'           => lang('E-mails sent with accounting documents'),
         'order_item_proofs'            => lang('Proofs of order lines'),
+        'order_withdrawals'            => lang('Withdrawal statements'),
         'comments'                     => lang('Comments and reviews'),
         'prototype_comments'           => lang('Prototype comment answers'),
         'prototype_verdicts'           => lang('Prototype approvals'),
