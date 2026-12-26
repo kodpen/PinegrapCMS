@@ -593,7 +593,7 @@ if ($import === null) {
                 <td>' . h($writer_kinds[$line['kind'] ?? ''] ?? ($line['kind'] ?? '')) . '</td>
                 <td>' . h((string) ($line['title'] ?? '')) . '</td>
                 <td class="text-break" style="min-width:14rem;">' . h((string) ($line['detail'] ?? '')) . '</td>
-                <td>' . (!empty($line['gone']) ? h(lang('Imported already, and deleted on this site since.')) : (!empty($line['seen']) ? h(lang('Imported already')) : h((string) ($line['refusal'] ?? '')))) . '</td>
+                <td style="min-width:14rem;">' . (!empty($line['gone']) ? h(lang('Imported already, and deleted on this site since.')) : (!empty($line['seen']) ? h(lang('Imported already')) : h((string) ($line['refusal'] ?? '')))) . '</td>
             </tr>';
         }
 
@@ -676,7 +676,7 @@ if ($import === null) {
                 <td>' . h($line_results[$line['result'] ?? ''] ?? lang('Skipped')) . '</td>
                 <td>' . h($writer_kinds[$line['kind'] ?? ''] ?? ($line['kind'] ?? '')) . '</td>
                 <td>' . h((string) (($line['title'] ?? '') !== '' ? $line['title'] : ($line['key'] ?? ''))) . '</td>
-                <td>' . h((string) ($line['reason'] ?? '')) . '</td>
+                <td style="min-width:14rem;">' . h((string) ($line['reason'] ?? '')) . '</td>
             </tr>';
         }
 

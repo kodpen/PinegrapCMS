@@ -155,8 +155,9 @@ function test_settings_general_fold_pane_is_rows()
 	pg_assert_contains('$pg_settings_cards[] = pg_settings_fold($general_rows);', $pane, 'the pane is one list of folded rows');
 	pg_assert_same(1, substr_count($pane, '$pg_settings_cards[]'), 'no card outside the rows');
 	pg_assert_same(0, substr_count($pane, 'class="switch"'), 'no old switch drawing');
-	pg_assert_same(2, substr_count($pane, 'class="pg-switch"'), 'Verbose database errors and Show the set-up card are pg-switches');
-	pg_assert_contains('id="launch_show" name="launch_show"', $pane, 'the set-up card switch');
+	pg_assert_same(1, substr_count($pane, 'class="pg-switch"'), 'Verbose database errors is a pg-switch');
+	pg_assert_false(strpos($pane, 'launch_') !== false, 'the set-up card\'s fields are Appearance\'s');
+	pg_assert_false(strpos(settings_general_fold_test_source('includes/settings/general.save.php'), 'launch_') !== false, 'and General writes none of them');
 
 	foreach (array('Server & Domain', 'Date & Time', 'Proxy Address', 'Verbose Database Errors', 'Website IP Address') as $old) {
 		pg_assert_false(strpos($pane, "lang('" . $old . "')") !== false, 'no "' . $old . '" label');
@@ -243,4 +244,14 @@ function test_settings_general_fold_registry_and_search()
 
 	$anchors = pg_settings_legacy_anchors();
 	pg_assert_same(array('general', 'pgset-server'), $anchors['pgset-general'], 'an old General link lands on Site address');
+}
+
+// An old address of a field that moved opens its new category on the field;
+// a card's own id stays with the category the address names.
+function test_settings_general_fold_moved_field_address()
+{
+	$script = settings_general_fold_test_source('assets/js/backend.src.js');
+
+	pg_assert_contains("!/^(?:pg(?:set|sub)|ws)-/.test(String(section)) && anchors[String(section)]", $script, 'only a field, only one that moved');
+	pg_assert_contains("if (went && known(went[0])) {", $script, 'and only to a category in the list');
 }

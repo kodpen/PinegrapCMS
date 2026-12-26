@@ -17,8 +17,8 @@ stored (#5450).
 ## How does the options list come back after an error?
 
 `pg_product_attribute_form_output_options()` decodes the posted or stored JSON,
-keeps only `id`/`label`/`no_value` (an option's color and picture stay as stored,
-`product-attribute-kinds-model.md`) and prints it with `JSON_HEX_TAG|AMP|APOS|QUOT`.
+keeps only `id`/`label`/`no_value` and, where given, the colors and the picture
+(which of them a save reads: `product-attribute-kinds-screens-panel.md`) and prints it with `JSON_HEX_TAG|AMP|APOS|QUOT`.
 The raw posted JSON used to be printed into the `<script>`: a label holding
 `</script>` broke it and the options were lost (#5451).
 

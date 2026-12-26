@@ -1,0 +1,60 @@
+<?php
+/**
+ * Pinegrap - Enterprise Website Platform
+ *
+ * An import writes the options of a shop (in SQLite) that has the attribute
+ * Size without a meaning: the meanings its attributes end up with, as JSON.
+ * A process of its own, because the test runner has the real db_items().
+ *
+ * @author      Erdal Güral (Kodpen)
+ * @link        https://kodpen.com
+ * @copyright   2017–2026 Kodpen
+ * @license     https://opensource.org/licenses/mit-license.html MIT License
+ */
+
+if (PHP_SAPI !== 'cli') {
+	exit;
+}
+
+error_reporting(E_ALL);
+define('PG_FUNCTIONS_DIR', dirname(dirname(__DIR__)) . '/pinegrap');
+
+if (!class_exists('PDO') || !in_array('sqlite', PDO::getAvailableDrivers(), true)) {
+	echo json_encode(array('skipped' => true));
+	exit;
+}
+
+$pg_shop = new PDO('sqlite::memory:');
+$pg_shop->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
+$pg_shop->sqliteCreateFunction('UNIX_TIMESTAMP', 'time');
+$pg_shop->exec("CREATE TABLE product_attributes (id INTEGER PRIMARY KEY, name TEXT, label TEXT, several INT DEFAULT 0, kind TEXT DEFAULT 'text', role TEXT DEFAULT 'choice',
+	meaning TEXT DEFAULT '', unit TEXT DEFAULT '', view_list TEXT DEFAULT 'switch', view_product INT DEFAULT 1,
+	created_user_id INT, created_timestamp INT, last_modified_user_id INT, last_modified_timestamp INT)");
+$pg_shop->exec('CREATE TABLE product_attribute_options (id INTEGER PRIMARY KEY, product_attribute_id INT, label TEXT, no_value INT, sort_order INT)');
+$pg_shop->exec("INSERT INTO product_attributes (id, name, label) VALUES (1, 'Size', 'Size')");
+
+function pg_schema_has() { return true; }
+function lang($text) { return is_array($text) ? $text['string'] : $text; }
+function e($value) { return str_replace("'", "''", (string) $value); }
+function db_items($sql) { global $pg_shop; return $pg_shop->query($sql)->fetchAll(PDO::FETCH_ASSOC); }
+function db_value($sql) { return preg_match('/GET_LOCK|RELEASE_LOCK/', $sql) ? 1 : (current(db_items($sql)[0] ?? array('')) ?? ''); }
+function db($sql) { global $pg_shop; return preg_match('/RELEASE_LOCK/', $sql) ? 1 : $pg_shop->exec($sql); }
+function db_q($sql, $values = array()) { global $pg_shop; return $pg_shop->prepare($sql)->execute($values); }
+function pg_shop_insert_id() { global $pg_shop; return $pg_shop->lastInsertId(); }
+
+foreach (array('list_paging', 'product_attributes', 'product_attribute_several', 'product_attribute_kinds_write', 'product_attribute_meanings') as $file) {
+	require_once(PG_FUNCTIONS_DIR . '/includes/fn/' . $file . '.php');
+}
+
+preg_match('/^function pg_import_product_option\(.*?^}/ms', str_replace("\r\n", "\n", (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/import/write_product.php')), $found);
+eval(str_replace('mysqli_insert_id(db::$con)', 'pg_shop_insert_id()', $found[0]));
+
+pg_import_product_option('Renk', 'Kırmızı', 1);
+pg_import_product_option('Renk', 'Mavi', 1);
+pg_import_product_option('Size', 'M', 1);
+pg_import_product_option('Ayak', 'Ahşap', 1);
+
+echo json_encode(array(
+	'meanings' => array_column(db_items("SELECT name, meaning FROM product_attributes ORDER BY name = 'Renk' DESC, id"), 'meaning', 'name'),
+	'options'  => count(db_items('SELECT id FROM product_attribute_options')),
+));

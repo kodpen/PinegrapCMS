@@ -33,6 +33,7 @@ function test_consent_staff_writes_only_what_changes()
 	pg_assert_same(true, pg_consent_staff_due(array(), 'A', 5, true));
 	pg_assert_same(false, pg_consent_staff_due(array(_consent_staff_row(1, 'refused', 'unsubscribe')), 'A', 5, false), 'the person said so');
 	pg_assert_same(true, pg_consent_staff_due(array(_consent_staff_row(1, 'refused', 'unsubscribe')), 'A', 5, true));
+	pg_assert_same(true, pg_consent_staff_due(array(_consent_staff_row(1, 'refused', 'unsubscribe'), array('purpose' => 'group:6') + _consent_staff_row(2, 'pending', 'form')), 'A', 5, false), 'the same no, after a confirmation mail');
 	pg_assert_same(true, pg_consent_staff_due(array(_consent_staff_row(1, 'refused', 'import')), 'A', 5, false), 'a file\'s no gives way, staff\'s does not');
 	pg_assert_same(false, pg_consent_staff_due(array(_consent_staff_row(1, 'granted', 'import')), 'A', 5, true));
 	pg_assert_same(true, pg_consent_staff_due(array(_consent_staff_row(1, 'refused', 'panel', 'B')), 'A', 5, false), 'the contact had another address');

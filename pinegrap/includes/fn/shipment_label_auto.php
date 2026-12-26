@@ -301,7 +301,8 @@ function pg_shipment_label_auto_run($now = 0)
  * not stop the run from reaching the ones paid after it. Pure.
  *
  * @param callable $read     function ($after, $limit): rows with paid_at and ship_to_id
- * @param callable $try      function ($row): 'created', 'failed' or ''
+ * @param callable $try      function ($row): 'created', 'failed', '' or
+ *                           'stop' to end the run
  * @param int      $limit    labels and failures a run
  * @param int      $page     addresses a read
  * @param int      $read_max addresses a run looks at
@@ -325,6 +326,10 @@ function pg_shipment_label_auto_walk($read, $try, $limit, $page, $read_max)
             $after = array('paid_at' => (int) $row['paid_at'], 'ship_to_id' => (int) $row['ship_to_id']);
             $outcome = (string) $try($row);
 
+            if ($outcome === 'stop') {
+                return $out;
+            }
+
             if (isset($out[$outcome])) {
                 $out[$outcome]++;
             }
@@ -341,12 +346,15 @@ function pg_shipment_label_auto_walk($read, $try, $limit, $page, $read_max)
 /**
  * One candidate of a run: its label made when its driver's switch is on
  * and it was paid since; a failure of the service leaves the failed row and
- * a Site Log line.
+ * a Site Log line. An answer that did not say leaves the row the service was
+ * asked with (pg_shipment_label_open()), which keeps the next run from asking
+ * again. Labels that cannot be recorded end the run: the next address would
+ * be asked for in vain, or paid for without a record.
  *
  * @param array $candidate pg_shipment_label_auto_candidates() row
  * @param array $auto      pg_shipment_label_auto_drivers()
  * @param int   $now
- * @return string 'created', 'failed', or '' when it was passed over
+ * @return string 'created', 'failed', '' when it was passed over, or 'stop'
  */
 function pg_shipment_label_auto_try($candidate, $auto, $now)
 {
@@ -362,18 +370,33 @@ function pg_shipment_label_auto_try($candidate, $auto, $now)
         return 'created';
     }
 
+    if ((string) $result['code'] === 'not_filled') {
+        return 'stop';
+    }
+
+    if ((string) $result['code'] === 'not_recorded') {
+        log_activity(lang(array(
+            'string' => 'The automatic shipping label of order {var:1} waits: {var:2}',
+            'vars'   => array($candidate['order_number'], $result['error']),
+        )), 'UNKNOWN');
+
+        return 'stop';
+    }
+
     // Refused before the service was asked: nothing was tried.
     if ((string) $result['code'] !== '') {
         return '';
     }
 
-    $values = array();
+    if (empty($result['unclear'])) {
+        $values = array();
 
-    foreach (pg_shipment_label_failed_row($candidate['order_id'], $candidate['ship_to_id'], $check['driver'], $now) as $column => $value) {
-        $values[] = "`" . $column . "` = '" . e((string) $value) . "'";
+        foreach (pg_shipment_label_failed_row($candidate['order_id'], $candidate['ship_to_id'], $check['driver'], $now) as $column => $value) {
+            $values[] = "`" . $column . "` = '" . e((string) $value) . "'";
+        }
+
+        db("INSERT IGNORE INTO shipment_labels SET " . implode(', ', $values));
     }
-
-    db("INSERT IGNORE INTO shipment_labels SET " . implode(', ', $values));
 
     log_activity(lang(array(
         'string' => 'The automatic shipping label of order {var:1} could not be created; create it on the order: {var:2}',

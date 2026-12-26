@@ -110,6 +110,9 @@ function test_privacy_erase_order_of_the_marks()
 {
 	$order = array_flip(array_keys(pg_privacy_erase_order(pg_privacy_erase_tables())));
 
+	// The notes are searched by the numbers the other two hold.
+	pg_assert_true($order['invoice_vat_notes'] < min($order['order_vat_ids'], $order['subscription_vat_checks']), 'invoice_vat_notes');
+
 	pg_assert_same(count(pg_privacy_erase_tables()), count($order), 'every entry once');
 
 	// The record before the one that finds it.

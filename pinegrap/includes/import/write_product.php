@@ -37,6 +37,7 @@ if (!defined('PG_FUNCTIONS_DIR')) {
 }
 
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_attribute_kinds_write.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_attribute_meanings.php');
 
 /**
  * Why the writer will not make a product item, '' when it will: the store
@@ -807,7 +808,8 @@ function pg_import_product_category($path, $mapped, $user_id, &$notes)
 
 /**
  * The attribute_id / option_id pair of an axis and its value, the attribute
- * and the option found by name or made.
+ * and the option found by name or made. An attribute made here gets the
+ * meaning its name says; one the shop has is not changed.
  *
  * @param string $axis
  * @param string $value
@@ -825,6 +827,11 @@ function pg_import_product_option($axis, $value, $user_id)
         db("INSERT INTO product_attributes (name, label, created_user_id, created_timestamp, last_modified_user_id, last_modified_timestamp)
             VALUES ('" . e($axis) . "', '" . e($axis) . "', '" . (int) $user_id . "', UNIX_TIMESTAMP(), '" . (int) $user_id . "', UNIX_TIMESTAMP())");
         $attribute_id = (int) mysqli_insert_id(db::$con);
+        $meaning = pg_product_meaning_of_name($axis);
+
+        if (($attribute_id > 0) && ($meaning !== '') && pg_product_attribute_kinds_ready()) {
+            pg_product_attribute_settings_save($attribute_id, array('meaning' => $meaning));
+        }
     }
 
     $option_id = (int) db_value("SELECT id FROM product_attribute_options

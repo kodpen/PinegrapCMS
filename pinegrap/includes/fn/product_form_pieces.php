@@ -278,17 +278,37 @@ function pg_product_form_reviews_with_pieces_without(array $forms, $form_quantit
  * @param int|string  $order_item_id
  * @param string|null $form_quantity_type products.form_quantity_type today
  * @param int         $quantity the line's quantity
+ * @param array|null  $answered pg_product_form_order_answered() of the order,
+ *                              for a page of many lines; null reads this one
  * @return int
  */
-function pg_product_form_order_pieces($order_item_id, $form_quantity_type, $quantity)
+function pg_product_form_order_pieces($order_item_id, $form_quantity_type, $quantity, $answered = null)
 {
     if ((int) $order_item_id <= 0) {
         return 0;
     }
 
-    $answered = (int) db_value("SELECT MAX(quantity_number) FROM form_data WHERE order_item_id = '" . (int) $order_item_id . "'");
+    $answered = ($answered !== null)
+        ? (int) ($answered[(int) $order_item_id] ?? 0)
+        : (int) db_value("SELECT MAX(quantity_number) FROM form_data WHERE order_item_id = '" . (int) $order_item_id . "'");
 
     return ($answered > 0) ? pg_product_form_pieces($form_quantity_type, $quantity, $answered) : 0;
+}
+
+/**
+ * The last piece answered of every line of an order that has answers.
+ *
+ * @param int|string $order_id
+ * @return array order item id => piece
+ */
+function pg_product_form_order_answered($order_id)
+{
+    return array_map('intval', array_column((array) db_items(
+        "SELECT form_data.order_item_id, MAX(form_data.quantity_number) AS piece
+        FROM order_items
+        INNER JOIN form_data ON form_data.order_item_id = order_items.id
+        WHERE order_items.order_id = '" . (int) $order_id . "'
+        GROUP BY form_data.order_item_id"), 'piece', 'order_item_id'));
 }
 
 /**

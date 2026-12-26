@@ -25,6 +25,7 @@ if (PHP_SAPI !== 'cli') {
 
 $root = dirname(dirname(__DIR__)) . '/pinegrap';
 define('PG_FUNCTIONS_DIR', $root);
+define('PG_VAT_ID_ERASED', '*erased*');
 
 class state
 {
@@ -76,14 +77,15 @@ function cut($point)
 function key_of($table, array $find)
 {
 	foreach (pg_privacy_erase_tables() as $key => $spec) {
-		if ((($spec['table'] ?? $key) === $table) && ($spec['find'] === $find)) {
+		if (($key !== 'order_vat_ids') && (($spec['table'] ?? $key) === $table) && ($spec['find'] === $find)) {
 			return $key;
 		}
 	}
 }
 
 function pg_privacy_erase_where(array $find, array $scope, $table = '') { return '[' . key_of($table, $find) . ']'; }
-function key_in($where) { return preg_match('/\[(\w+)\]/', $where, $m) ? $m[1] : ''; }
+// Two entries read the orders by their ids; the VAT ids narrow the rows.
+function key_in($where) { return strpos($where, 'vat_request_id <>') ? 'order_vat_ids' : (preg_match('/\[(\w+)\]/', $where, $m) ? $m[1] : ''); }
 function db_value($sql) { return (strpos($sql, 'SELECT status FROM privacy_requests') === 0) ? state::$status : state::$rows[key_in($sql)] ?? 0; }
 function db($sql) { state::$sql[] = $sql; return true; }
 function db_items($sql) { return array_map(function ($name, $value) { return array('name' => $name, 'value' => $value); }, array_keys(state::$kept), state::$kept); }
