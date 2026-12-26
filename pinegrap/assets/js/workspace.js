@@ -1647,6 +1647,52 @@
     }
 
     var toastRoot = null;
+    var toastWatch = null;
+
+    // How far the notices' corner is lifted off the window's bottom edge so
+    // that it covers no foot (the message box, a drawer's or a dialog's
+    // buttons). box: { left, right, height } of the corner; feet: { left,
+    // right, top, bottom } each; whole: the window's height. A foot beside
+    // the corner or clear of it lifts nothing; the corner never leaves the
+    // window. Pure.
+    function toastLift(box, feet, whole) {
+        var lift = 0;
+
+        feet.slice().sort(function (a, b) { return b.bottom - a.bottom; }).forEach(function (foot) {
+            if ((foot.left < box.right) && (foot.right > box.left)
+                && (foot.top < whole - lift) && (foot.bottom > whole - lift - box.height)) {
+                lift = whole - foot.top;
+            }
+        });
+
+        return Math.max(0, Math.round(Math.min(lift, whole - box.height)));
+    }
+
+    // Puts the corner over the feet of what it stands in: the open drawer or
+    // dialog, or the page. The feet are watched while a notice stands, as the
+    // box grows with its words and a drawer's foot goes with the drawer.
+    function toastStand() {
+        var host = toastRoot.parentNode;
+        var shown = !!toastRoot.querySelector('.toast');
+
+        toastWatch.disconnect();
+        toastWatch.observe(toastRoot);
+
+        if (!host || !shown) {
+            toastRoot.style.bottom = '';
+            return;
+        }
+
+        var feet = Array.prototype.filter.call(host.querySelectorAll('.ws-composer-wrap, .drawer-footer, .dialog-footer'), function (foot) {
+            toastWatch.observe(foot);
+
+            return foot.getClientRects().length > 0;
+        }).map(function (foot) { return foot.getBoundingClientRect(); });
+        var box = toastRoot.getBoundingClientRect();
+        var lift = toastLift(box, feet, document.documentElement.clientHeight);
+
+        toastRoot.style.bottom = lift ? lift + 'px' : '';
+    }
 
     // The corner the notices stand in. While a drawer or dialog is open it
     // lives inside it: a modal <dialog> and its backdrop are in the top
@@ -1658,6 +1704,10 @@
             toastRoot = el('div', 'toast-container position-fixed bottom-0 start-0 p-5');
             toastRoot.style.zIndex = 1090;
             document.body.appendChild(toastRoot);
+            // Told on the next frame: also when a notice is put in or leaves.
+            toastWatch = new ResizeObserver(toastStand);
+            toastWatch.observe(toastRoot);
+            window.addEventListener('resize', toastStand);
         }
 
         if (window.pgUI && pgUI.hostLayer) {

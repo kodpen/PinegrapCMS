@@ -727,7 +727,7 @@ function ws_agent_questions_for($viewer, $limit = 5)
         }
 
         return ($channels[$channel_id] !== null) && !ws_poll_in_past($row)
-            && ws_agent_question_waits_for($row, ws_question_asked_ids($channels[$channel_id], ws_tokens($row['body'])), $me);
+            && ws_waits_for_person('question', ws_agent_question_waits_for($row, ws_question_asked_ids($channels[$channel_id], ws_tokens($row['body'])), $me), true);
     };
     $kept = ws_agent_questions_collect($fetch, $keep, $limit, 100);
 

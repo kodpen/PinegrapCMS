@@ -1803,6 +1803,7 @@
     "It has an effect a text layer does not have.": "Yazı katmanında olmayan bir efekti var.",
     "It has been a while since your last order. Have a look at what is new with us.": "Son siparişinizin üzerinden epey zaman geçti. Bizde neler yeni, bir göz atın.",
     "It has been quiet here since {var:1}.": "{var:1} tarihinden beri burası sessiz.",
+    "It has ended, was taken back or is not whole; ask the person who sent it for a new one.": "Süresi dolmuş, geri alınmış ya da eksik; gönderen kişiden yenisini isteyin.",
     "It has expired or was removed in Figma. Make a new one in Figma's settings and save it here.": "Süresi dolmuş ya da Figma'da kaldırılmış. Figma ayarlarında yenisini oluşturup buraya kaydedin.",
     "It has more decimals than the new column keeps.": "Yeni sütunun tuttuğundan fazla ondalığı var.",
     "It has no application to write through: choose one on its card.": "Üzerinden yazacağı bir uygulaması yok: kartında birini seçin.",
