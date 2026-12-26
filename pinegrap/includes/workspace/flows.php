@@ -4642,6 +4642,7 @@ function ws_flow_js_strings()
         'fl_tpl_cells_none'   => lang('Leave empty'),
         'fl_tpl_cells_help'   => lang('A column left empty can be filled in later on the canvas.'),
         'fl_tpl_set_roles'    => lang('Which column is which'),
+        'fl_tpl_set_place'    => lang('Where the post goes'),
         'fl_tpl_roles_first'  => lang('Choose the table first.'),
         'fl_tpl_roles_column' => lang('Choose a column'),
         'fl_tpl_roles_choice' => lang('Choose a status'),
@@ -5338,7 +5339,7 @@ function ws_flow_js_config($viewer, $mode)
 
     if ($staff_build && is_array($scheduled ?? null) && function_exists('ws_flow_templates_for')) {
         $templates = ws_flow_templates_for($viewer, $scheduled, array('reads' => $steps['reads'], 'tables' => $steps['tables'],
-            'posts_why' => (string) ($steps['posts_why']['text'] ?? ''), 'groups' => $steps['groups'], 'no_order' => $steps['no_order'],
+            'posts' => $steps['posts'], 'posts_why' => (string) ($steps['posts_why']['text'] ?? ''), 'groups' => $steps['groups'], 'no_order' => $steps['no_order'],
             'sms' => $steps['sms'], 'assist' => $steps['assist']));
     }
 

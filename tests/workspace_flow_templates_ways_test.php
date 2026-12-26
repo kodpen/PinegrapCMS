@@ -227,3 +227,45 @@ function test_flow_ways_texts_are_translated()
 		pg_assert_true(isset($map[stripslashes($text)]), 'translated: ' . stripslashes($text));
 	}
 }
+
+// Where a post goes is asked only while the person has several places, and
+// only one of those is taken; the panel and the API answer it alike.
+function test_flow_ways_the_place_for_a_post()
+{
+	$places = array(array('id' => -4, 'name' => 'News', 'note' => ''), array('id' => 12, 'name' => 'Blog', 'note' => 'x'));
+	$columns = array(
+		array('id' => 1, 'name' => 'Topic', 'type' => 'text', 'options' => array()),
+		array('id' => 2, 'name' => 'Link', 'type' => 'url', 'options' => array()),
+		array('id' => 3, 'name' => 'Status', 'type' => 'status', 'options' => array('choices' => array(array('key' => 'a', 'label' => 'A')))),
+	);
+
+	foreach (array('product_launch', 'content_calendar') as $key) {
+		$build = function ($places) use ($key, $columns) {
+			return flow_ways_test_marked(array(), array('places' => $places, 'posts_why' => '', 'recap_ai' => true,
+				'tables' => array(array('id' => 6, 'name' => 'Calendar', 'edit' => true, 'columns' => $columns))))[$key];
+		};
+
+		foreach (array(array(), array($places[0])) as $few) {
+			pg_assert_false(in_array('place', array_column($build($few)['settings'], 'type'), true), $key . ' asks nothing');
+			pg_assert_same(array(), ws_api_flow_template_present($build($few))['places']);
+		}
+
+		$template = $build($places);
+		$setting = array_column($template['settings'], null, 'type')['place'];
+		$offered = array(array('id' => -4, 'name' => 'News'), array('id' => 12, 'name' => 'Blog'));
+		pg_assert_same(array(array('write', 'home')), $setting['targets'], $key);
+		pg_assert_same($offered, $setting['places']);
+		pg_assert_same($offered, ws_api_flow_template_present($template)['places']);
+
+		$only = array('settings' => array($setting)) + $template;
+
+		foreach (array(null, 0, 99, array(12), '') as $wrong) {
+			$check = ws_flow_template_answers_check($only, array('place' => $wrong));
+			pg_assert_same(array(false, 'place'), array($check['ok'], $check['field']), json_encode($wrong));
+		}
+
+		$check = ws_flow_template_answers_check($only, array('place' => '-4'));
+		$graph = ws_flow_template_apply($only, $template['graph'], $check['values']);
+		pg_assert_same(-4, array_column($graph['nodes'], null, 'id')['write']['config']['home'], $key);
+	}
+}

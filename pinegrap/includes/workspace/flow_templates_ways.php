@@ -328,7 +328,8 @@ function ws_flow_templates_ways($fill, $days)
             'find'  => array('kind' => 'records_find', 'config' => array('record' => 'product', 'page_id' => 0, 'match' => 'all',
                 'where' => '[{"column":"name","op":"contains","value":"{{node.which.answer}}"}]', 'dir' => 'desc', 'limit' => 1, 'sum' => '')),
         ) : array()) + array(
-            'write' => array('kind' => 'write_post', 'config' => array('home' => 0, 'prompt' => $brief . "\n" . $facts, 'publish' => false, 'closes_in' => 6)),
+            'write' => array('kind' => 'write_post', 'config' => array('home' => 0, 'prompt' => $brief . "\n" . $facts, 'publish' => false, 'closes_in' => 6),
+                'setting' => array('place', 'home')),
             'short' => array('kind' => 'ai', 'config' => array('mode' => 'write',
                 'prompt' => lang('Write an announcement of two or three sentences about this new product for our own team. Use only the facts given here and invent none:') . "\n" . $facts, 'text' => '', 'classes' => array(), 'closes_in' => 6)),
             'ask'   => $ask(lang('Launch {{node.which.answer}}?'), '{{node.short.answer}}' . "\n\n" . lang('The draft of the post:') . ' {{node.write.link}}', 48, lang('A note, or the reason when you refuse')),

@@ -2576,6 +2576,7 @@
     "Where the page's link goes. The menu itself is edited as today.": "Où mène le lien de la page. Le menu lui-même se modifie comme aujourd’hui.",
     "Where the pharmacy is, its opening hours and phone lines, and how to reach it by car, bus or on foot.": "Où se trouve la pharmacie, ses horaires et ses lignes téléphoniques, et comment y venir en voiture, en bus ou à pied.",
     "Where the platform query goes; the API address itself comes back from that query. Leave empty for {var:1}.": "Où va la requête de plateforme ; l’adresse de l’API elle-même revient de cette requête. Laissez vide pour {var:1}.",
+    "Where the post goes": "Où va la publication",
     "Where the practice is, its opening hours and emergency line, and how to reach it by car, bus or on foot.": "Où se trouve le cabinet, ses horaires et sa ligne d’urgence, et comment y venir en voiture, en bus ou à pied.",
     "Where the restaurant is, when it is open for lunch and dinner and how to reach it on foot, by bus or by car.": "Où se trouve le restaurant, quand il ouvre midi et soir et comment y venir à pied, en bus ou en voiture.",
     "Where the saddle sits over the pedals.": "La position de la selle au-dessus des pédales.",

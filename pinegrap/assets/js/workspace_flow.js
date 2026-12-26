@@ -85,7 +85,7 @@
     var CARD_GAP = 24;
     // The label of each kind of template setting (ws_flow_template_setting_types()).
     var SETTINGS = { channel: 'fl_tpl_set_channel', person: 'fl_tpl_set_person', time: 'fl_tpl_set_time', url: 'fl_tpl_set_url', address: 'fl_tpl_set_address', table: 'fl_tpl_set_table', text: 'fl_tpl_set_text',
-        page: 'fl_records_page', group: 'fl_tpl_set_group', subject: 'fl_email_subject', day: 'fl_tpl_set_day', form: 'fl_tpl_set_form', cells: 'fl_tpl_set_cells', roles: 'fl_tpl_set_roles' };
+        page: 'fl_records_page', group: 'fl_tpl_set_group', subject: 'fl_email_subject', day: 'fl_tpl_set_day', form: 'fl_tpl_set_form', cells: 'fl_tpl_set_cells', roles: 'fl_tpl_set_roles', place: 'fl_tpl_set_place' };
     var SAVE_DELAY = 1500;
     // Browsers refuse a keepalive request body over 64 KiB; the action and
     // the token ride on top of the draft.
@@ -3580,6 +3580,12 @@
             answers[type] = listed ? value : 0;
             control = K.select([[0, t((type === 'page') ? 'fl_records_page_pick' : 'fl_email_group_pick')]].concat(choices), answers[type]);
             control.addEventListener('change', function () { answers[type] = parseInt(control.value, 10) || 0; });
+        } else if (type === 'place') {
+            // Where the person may write a post, asked while there are
+            // several (ws_flow_template_places()).
+            answers.place = setting.places.some(function (item) { return item.id === value; }) ? value : 0;
+            control = K.select([[0, t('fl_post_box_home_pick')]].concat(setting.places.map(function (item) { return [item.id, item.name]; })), answers.place);
+            control.addEventListener('change', function () { answers.place = parseInt(control.value, 10) || 0; });
         } else if (type === 'day') {
             // A weekly start keeps its days as a list; the setup asks one.
             var day = (Array.isArray(value) && value.length) ? value[0] : 1;
@@ -3602,7 +3608,7 @@
         control.setAttribute('data-setting', type);
 
         // A list page's help says which records a run leaves out.
-        var help = { address: 'fl_email_to_help', page: 'fl_records_only_new_help', table: template.tables ? 'fl_tpl_table_roles_help' : (asksAnswers(template) ? 'fl_tpl_table_link_help' : '') }[type];
+        var help = { address: 'fl_email_to_help', place: 'fl_post_box_home_help', page: 'fl_records_only_new_help', table: template.tables ? 'fl_tpl_table_roles_help' : (asksAnswers(template) ? 'fl_tpl_table_link_help' : '') }[type];
 
         return field(t(SETTINGS[type] || type), control, help ? t(help) : '');
     }

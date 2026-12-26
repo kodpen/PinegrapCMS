@@ -28,7 +28,7 @@ description: Eleven flow templates with two ways out or a later second look: win
 - The task closes it: finished within two days nobody is told. `leave` on `shipment.problem_resolved` would leave the task open with no run behind it.
 
 ## What do people pick themselves?
-- `product_launch` on a site with posts in several places: publishing says to choose where the post box writes; the setup panel has no such setting.
+- `product_launch`: where the post goes, on a site with several places for posts (`workspace-flows-template-post-place.md`).
 - `win_back` asks a contact group filled by hand; the setup's list is the contact group box's own, not that of the e-mail box.
 
 ## How is a moment of the start shown?
