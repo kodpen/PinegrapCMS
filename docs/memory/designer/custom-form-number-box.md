@@ -9,7 +9,7 @@ module: form_number_box
 
 ## How is a number box told?
 - Kind `{"is": "number"}` in `form_fields.rules` ([[custom-form-kind]]), on a text box. The server sets it from `<input type="number">` when it reads the design (`pg_cf_rules_number_box()` in `_pg_cf_controls()`) and takes it off any other control. The designer's own `_cf.rules` never holds it.
-- Every design save, copy, template, import, undo and assistant's change goes through that read. A draft written onto its live page is written for a changed kind too, and a field the new layout draws no more keeps its kind (`pg_page_copy_form_fields()`).
+- Every save of a page with a form, a copy, a template, an import and an undo goes through that read; the API and the assistants cannot change a form's widget. A draft written onto its live page is written for a changed kind too, and a field the new layout draws no more keeps its kind (`pg_page_copy_form_fields()`).
 - A slider (`range`), a phone and a postcode box have no such kind. The classic field screens and an assistant's "New form" draw no number box.
 
 ## What does the Summary show?
