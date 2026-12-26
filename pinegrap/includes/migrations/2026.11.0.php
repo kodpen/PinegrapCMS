@@ -418,6 +418,7 @@ function upgrade_to_2026_11_0() {
 	upgrade_2026_11_0_product_pictures();       // 11.0.429
 	upgrade_2026_11_0_order_staff_note();       // 11.0.430
 	upgrade_2026_11_0_content_date_index();     // 11.0.431
+	upgrade_2026_11_0_order_item_preorder_index(); // 11.0.432
 
 }
 
@@ -15516,5 +15517,24 @@ function upgrade_2026_11_0_content_date_index() {
 		install_drop_index('visitor_content_hourly', 'idx_date_views');
 
 	}
+
+}
+
+// 11.0.432 - The order lines sold on pre-order are found through an index on
+// their day: the dashboard, the pick waves and the automatic labels ask
+// whether one is out (includes/fn/preorder.php, pg_preorder_lines_out_sql()),
+// and read a year of orders for it. No row is changed. The index is waited
+// for only while it is missing and this pass's budget is spent.
+function upgrade_2026_11_0_order_item_preorder_index() {
+
+	if (install_pass_spent() && !install_index_exists('order_items', 'idx_preorder_date')) {
+
+		install_pause(lang(array('string' => 'The index {var:1} follows in the next pass', 'vars' => 'order_items.idx_preorder_date')));
+
+	}
+
+	install_add_index('order_items', 'idx_preorder_date', 'INDEX idx_preorder_date (preorder_date)');
+
+	install_note(lang('The order lines sold on pre-order are read through an index of their own. No record is changed.'));
 
 }

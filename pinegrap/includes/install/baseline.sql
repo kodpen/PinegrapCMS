@@ -4539,7 +4539,8 @@ CREATE TABLE `order_items` (
   KEY `calendar_event_id` (`calendar_event_id`),
   KEY `recurrence_number` (`recurrence_number`),
   KEY `offer_action_id` (`offer_action_id`),
-  KEY `idx_saved_for_later` (`saved_for_later`)
+  KEY `idx_saved_for_later` (`saved_for_later`),
+  KEY `idx_preorder_date` (`preorder_date`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 CREATE TABLE `order_packs` (
   `id` int(10) unsigned NOT NULL AUTO_INCREMENT,
