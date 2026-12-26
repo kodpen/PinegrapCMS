@@ -37,8 +37,6 @@ define('PG_FUNCTIONS_DIR', $pg_dir);
 define('INSTALL_OR_UPDATE', true);
 $pdo = new PDO('sqlite::memory:');
 $pdo->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
-$pdo->exec("ATTACH ':memory:' AS information_schema");
-$pdo->sqliteCreateFunction('DATABASE', function () { return 'main'; }, 0);
 $writes = array();
 $stop_after = null;
 $spent = false;
