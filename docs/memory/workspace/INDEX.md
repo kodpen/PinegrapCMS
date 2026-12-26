@@ -474,6 +474,7 @@
 - held-row-tool-bar.md: A message row held out of layout after a panel edge drag loses its mark when hovered or focused, so its hover tool bar is not clipped (#16648)
 - hourly-consultant-hunt.md: Bug hunt 2026-12-23: hours recorded on Workspace tasks and billed from the ERP (task_time.php): what a billed hour comes to, which hours the draft form reaches, a cancelled invoice
 - hours-draft-customer-text-and-tie.md: "Undo the tie" on a channel's "Time spent" card for the person who made the invoice, its audit lines, and the neutral texts a customer reads on a draft made from hours (task_time.php)
+- hours-draft-rate-per-person.md: A rate for each person on the invoice draft made from a channel's time (task_time_rates.php): the boxes, which lines they make, the line's key, why no rate is stored
 - kind-tags.md: A tag that names a change's kind and no record type (<#product_attribute:5>) said in words: where it is changed, who reads the record's name, what a new kind needs
 - law-office-hours-hunt.md: Bug hunt of a law office's quarter (2026-12-25, #20680): private matter, name check, deadlines, billed hours, a returned invoice, erasure
 - leave-bookings-other-ways.md: What /away, a holiday added in the settings, the API, a Pinegrap AI card and Edit User say when a leave or a switched-off account leaves bookings ahead

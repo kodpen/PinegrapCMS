@@ -46,6 +46,10 @@
 - assistant-conversations-steps.md: Steps ACH1-ACH6 of plans/assistant-conversations.md: the readers, the list, continuing a past conversation, deleting one for good, the assistant's search in past conversations
 - assistant-conversations.md: Plan (owner 2026-12-26): New conversation starts clean, a person's past conversations with every assistant stand in one list, one is continued, searched or deleted for good; steps ACH1-ACH6
 - assistant-daily-digest.md: Plan (owner 2026-12-10): a daily digest Pinegrap AI or Claude writes, switched on in Site Settings and shown on the dashboard's Assistant card, which is improved with it; steps DD1-DD3
+- assistant-looks-back-screen.md: What the assistant looks back plan shows on screen, in words: the work's list lines, the card's line after applying, Sources, the Web search switch, Watch my screen in the Studio
+- assistant-looks-back-steps-2.md: Steps ALB7-ALB12 of the assistant looks back plan: drafts inside the asker's rights, a page as a visitor meets it, web search through the platform, sources, trimming, side reads
+- assistant-looks-back-steps.md: Steps ALB1-ALB6 of the assistant looks back plan, and what an assistant sees of its own work today: the Studio as text and in the browser, the canvas, after a card is applied
+- assistant-looks-back.md: Plan (owner 2026-12-26): an assistant looks at what it made and mends it in the same request within a limit, reads drafts inside the asker's rights, searches the web; steps ALB1-ALB12
 - assistant-message-while-working.md: Plan (owner 2026-12-26): a line a person writes while an assistant is working gets a short answer at once and is taken into the running work at its next step; steps AMW1-AMW4
 - assistant-reach-design.md: Plan assistant-reach, step AR1: a page's content or design asked in the panel's or the Workspace's talk runs as the Studio's request; its card with Apply, Open in the Studio, Dismiss, Take back
 - assistant-reach-records.md: Plan assistant-reach, steps AR5-AR7, written from census AR2: a product's pictures, options and prices, a page's address, folder and search engine fields, an order marked as shipped

@@ -1497,6 +1497,7 @@
 - user-fields-autofill.md: Password managers writing "admin" into Username (Create User, Edit User, Users quick edit): opt-out attributes, data-pg-own-value, quick edit saves typed text only (#9005)
 - user-form-untouched-names.md: Edit User keeps a stored username or e-mail address nobody touched, even one that would be refused today (not an address, empty, shared by two accounts); only a changed one is checked
 - user-list-folder-filters.md: Users list filters My Private Users and My Content Managers: one row per user, managers listed without folder rights, the fault the PR fixed
+- user-own-contact.md: "Give this account its own contact" on Edit User and POST /users/{id}/own-contact: when it is offered, who may, what stays with the old contact, the new contact's opt-in, the log line
 - user-permission-rows.md: Permission rows in add_user/edit_user/import_users (includes/user_permissions.php): value rules, gate_field/gate_scope, drawer panels, top layer, multiselect pitfalls.
 - user-picker-search.md: Searchable user pickers: staff and team lists as local data-pg-combobox, every-user fields on user_search_action.php (users list right, role scope, Turkish fold, 30 results), stored user kept
 - user-rights-ease-round.md: Ease round ER4 and ES3 on Create User / Edit User / Import Users: rights rows under five named sections, the "What this account can do" line, the rows and drawers on a phone, what is left
