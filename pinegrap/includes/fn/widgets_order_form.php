@@ -325,7 +325,7 @@ function _pg_of_schedule_html($id, $values)
     $f = 'of_' . $id . '_';
     $html = '<fieldset class="border rounded p-3 mt-2"><legend class="fs-6 fw-semibold w-auto px-1">' . h(lang('Payment Schedule')) . '</legend>'
         . '<div class="row g-2">'
-        . '<div class="col-sm-4"><label class="form-label small" for="' . $f . 'period">' . h(lang('Frequency')) . '*</label>'
+        . '<div class="col-sm-4"><label class="form-label small" for="' . $f . 'period">' . h((lang(array('string' => 'Frequency (of payments)', 'if_known' => true)) ?? lang('Frequency'))) . '*</label>'
         . '<select class="form-select form-select-sm" id="' . $f . 'period" name="recurring_payment_period_' . $id . '">' . $options . '</select></div>'
         . '<div class="col-sm-4"><label class="form-label small" for="' . $f . 'count">' . h(lang('Number of Payments')) . ($rules['payments_required'] ? '*' : '') . '</label>'
         . '<input type="text" inputmode="numeric" autocomplete="off" class="form-control form-control-sm' . ($values['count_refused'] ? ' is-invalid' : '') . '" id="' . $f . 'count" name="recurring_number_of_payments_' . $id . '" maxlength="9" value="' . h($values['count']) . '">'
@@ -356,7 +356,7 @@ function _pg_of_schedule_controls()
 // in the label's sentence, and the start date show by the gateway's rules.
 function _pg_of_part_schedule_field($name)
 {
-    $labels = array('recurring_payment_period' => lang('Frequency'), 'recurring_number_of_payments' => lang('Number of Payments'),
+    $labels = array('recurring_payment_period' => (lang(array('string' => 'Frequency (of payments)', 'if_known' => true)) ?? lang('Frequency')), 'recurring_number_of_payments' => lang('Number of Payments'),
         'recurring_start_date' => lang('Start Date'));
     $label = $labels[$name];
     $caption = ($name === 'recurring_number_of_payments')
