@@ -2341,6 +2341,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - core/privacy-requests.md: The Privacy centre's request box (P11, KV4): the privacy_requests table, the 30 days from received_at, the 7-day sweep, the reminders, the Requests view, its drawer
 - core/privacy-rule-site-chats.md: The Privacy centre's "Site chats" rule (off, 60 days) that replaced Chat's unread Chat Retention Period; what it picks and deletes, why the update deletes nothing
 - core/record-address-change-sender.md: When a form record's e-mail address is changed, staff say whether the account that sent it keeps seeing it; the panel, the API, a bulk edit and an import
+- core/record-given-to-an-account.md: A submitted form without an account is given to one by staff (Account card of Edit Submitted Form, give_to_user_id of the API): who may, what goes with it, what stays, the refusals
 - core/record-import-erasure.md: An erasure of a person's data reaches the files an import of corrected records keeps (data/record_imports): by record id, previews end, restore files keep working for everybody else
 - core/record-leaves-its-account-whole.md: "This account no longer sees the record": what goes with the record (contact, followers, support request, unpaid fee order, IP address), what stays, the order of the steps, a part that fails
 - core/right-to-left-texts-and-icons.md: pg_rtl.css of a page read from right to left: the software's English texts take the direction of their first letter, sideways icons are mirrored, pg-no-flip-rtl keeps one; canvas, preview, e-mail
@@ -2917,7 +2918,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - ui/booking-settings-gone-staff.md: Settings › Bookings, a staff member whose panel account was deleted or switched off: the line says so, and More actions › Remove takes the member off the list unless a booking of theirs is ahead
 - ui/booking-settings-hours-ranges.md: Settings › Bookings, a staff member's Weekly hours and Days off and special hours: until midnight, every stored range drawn and kept, a row longer than a year refused
 - ui/booking-settings-hunt.md: The bug hunt of Settings › Bookings (2026-12-19): what it fixed (stored step, past exception row, lead time past horizon, failed writes), what read clean, what was left
-- ui/booking-settings.md: Settings › Bookings: six folded rows, services and staff in drawers, a new member's days, the Messages row, rules and texts in config_text, what the save refuses
+- ui/booking-settings.md: Settings › Bookings: seven folded rows, services and staff in drawers, a new member's days, the Messages row, rules and texts in config_text, what the save refuses
 - ui/bootstrap-6.md: The panel on Bootstrap 6 (switch #1866): docs and skills, the dist copy, what is v6 and what stays 5.3.8, layers and breakpoints, own class names, a branch older than the switch
 - ui/brand-logo.md: The Pinegrap logo (the squirrel's space window, the single-line wordmark): its files, which shape goes where, the panel's moving loop, the still frames, private label
 - ui/calendar-classic-page-days.md: The site's classic calendar page (month table, week list): on which days an event of several days stands, where its hour is written, what the upcoming list and the calendar widget keep
