@@ -155,6 +155,7 @@ function test_shop_deleted_pictures_code_loop()
 	$code = '<b>^^image_loop_start^^<img src="^^image_url^^" alt="^^image_alt^^">^^image_loop_end^^</b>';
 
 	pg_assert_same('<b><img src="/a.jpg" alt="Tea"><img src="/b.jpg" alt="Tea"></b>', pg_shop_code_with_pictures($code, array('', '/a.jpg', '/b.jpg'), 'Tea'));
+	pg_assert_same('<b><img src="/a.jpg" alt="Tea"><img src="/b.jpg" alt="5 &lt; 6"></b>', pg_shop_code_with_pictures($code, array('/a.jpg', '/b.jpg'), 'Tea', array('b.jpg' => '5 < 6')), 'a picture\'s own alt text');
 	pg_assert_same('', pg_shop_code_with_pictures($code, array(''), 'Tea'), 'without a picture the code is not printed');
 	pg_assert_same('<p>Plain</p>', pg_shop_code_with_pictures('<p>Plain</p>', array(), ''));
 	pg_assert_same('^^image_loop_end^^^^image_url^^^^image_loop_start^^', pg_shop_code_with_pictures('^^image_loop_end^^^^image_url^^^^image_loop_start^^', array('/a.jpg'), ''));

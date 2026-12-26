@@ -205,7 +205,7 @@ function test_workspace_flow_assist_diff_html()
 	pg_assert_contains('Product · last edit 14 Oct, Ayşe', $html['head']);
 	pg_assert_contains('Proposal 2 / 3', $html['head']);
 	pg_assert_contains('data-change="0" disabled', $html['head']);
-	pg_assert_contains('Full description <span class="pg-seg-count">1</span>', $html['body']);
+	pg_assert_contains('Full Description <span class="pg-seg-count">1</span>', $html['body']);
 	pg_assert_contains('On the site now', $html['body']);
 	pg_assert_contains('The assistant&#039;s proposal', $html['body']);
 	pg_assert_contains('<del>Old</del>', $html['body']);

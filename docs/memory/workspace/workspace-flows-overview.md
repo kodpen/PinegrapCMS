@@ -25,7 +25,7 @@ description: Workspace Flows ("Akışlar"): the decisions that bind it, every bo
 ## Where is each part?
 - Store, check, problems: `workspace-flows-store.md`, variables `-variables.md`; look: `-box-look.md`, `-visual-spec.md`; runner: `-runner.md`, who drives it `-runner-rounds.md`, return arrows `-return-arrows.md`, retry and skip `-retry-skip.md`.
 - Boxes: `workspace-flows-<name>-box.md`, `-table-boxes.md`, `-for-each.md`, `-steps.md`; starts: `-anchors.md`, `-web-start.md`, `-mention-start.md`, `-*-start-events.md`.
-- Values: `-outputs.md`, `-trigger-values.md`, `-references.md`, `-value-picker.md`, `-thread-*.md`. Runs: `-run-view.md`, `-run-notice.md`, `-run-events.md`.
+- Values: `-outputs.md`, `-trigger-values.md`, `-references.md`, `-value-picker.md`, `-thread-*.md`. Runs: `-run-{view,notice,events,app-names}.md`.
 - AI drafts: `workspace-flow-ai-drafts.md`; API: `-api-*.md` (new keys: `-api-audit.md`), `-catalogue.md`; shares: `-shares.md`, `-member.md`.
 - Adding a box or start event: `-adding.md`; a template: `-template-adding.md`.
 

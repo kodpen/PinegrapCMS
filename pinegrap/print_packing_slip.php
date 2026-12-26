@@ -222,11 +222,13 @@ $slip_missing = pg_pack_slip_missing((int) $ship_to['id']);
 // What is not in the shop is not in the box: each line says so.
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/pack_line_state.php');
 $slip_states = array();
+// An address that leaves in several parcels: the units in this one.
+$slip_parcel = array();
 
-if (pg_pick_waves_ready() && $slip_units && !$slip_units['done']) {
-    $line_states = pg_pack_line_states(array((int) $ship_to['id']));
-    $slip_pack = pg_pack_read(array('ship_to_id' => (int) $ship_to['id'], 'order_id' => 0, 'wave_id' => 0));
-    $slip_states = pg_pack_slip_states($line_states, pg_pack_lines_with_states($slip_pack['lines'], $line_states));
+if (pg_pick_waves_ready() && $slip_units && !$slip_units['all_refunded']) {
+    $slip_read = pg_pack_slip_read((int) $ship_to['id']);
+    $slip_parcel = $slip_read['parcel'];
+    $slip_states = $slip_units['done'] ? array() : $slip_read['states'];
 }
 
 $output_slip_missing = ($slip_missing !== '') ? '<div class="slip_missing">' . h($slip_missing) . '</div>' : '';
@@ -236,8 +238,15 @@ foreach ($order_items as $order_item) {
     // The buyer answered a form for each piece ordered.
     $ordered_quantity = $order_item['quantity'];
     $order_item['quantity'] = $slip_units['lines'][(int) $order_item['id']]['want'] ?? $ordered_quantity;
+    $slip_line = $slip_parcel[(int) $order_item['id']] ?? null;
 
-    if ((int) $order_item['quantity'] <= 0) {
+    if ($slip_line) {
+        // What waits for its goods is named, and stands with none in the box.
+        $order_item['quantity'] = (array_sum($slip_line['parts']) > 0 || implode('', $slip_states[(int) $order_item['id']] ?? array()) !== '')
+            ? $slip_line['quantity'] : -1;
+    }
+
+    if ((int) $order_item['quantity'] < ($slip_line ? 0 : 1)) {
         continue;
     }
 
@@ -272,6 +281,10 @@ foreach ($order_items as $order_item) {
     $output_contents = '';
     $output_state = '';
     $line_contents = pg_pick_bundle_contents($bundle_components[(int) $order_item['id']] ?? array(), $order_item['quantity']);
+
+    foreach ($slip_line ? array_keys($line_contents) : array() as $content_index) {
+        $line_contents[$content_index]['units'] = $slip_line['parts'][$content_index] ?? 0;
+    }
     $line_state = array_map(function ($text) {
         return ($text !== '') ? '<div class="slip_state">' . h($text) . '</div>' : '';
     }, $slip_states[(int) $order_item['id']] ?? array());

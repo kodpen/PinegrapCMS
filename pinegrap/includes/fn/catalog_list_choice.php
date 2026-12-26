@@ -99,15 +99,17 @@ function pg_catalog_choice_filter_looks($available_attrs)
  * @param bool   $checked
  * @param string $base    the site's root for the picture
  * @param string $picture the picture the card shows for it, '' for none
+ * @param string $text    that picture's alt text, '' for the card's own
  * @return string
  */
-function pg_catalog_choice_link($kind, $option, $href, $checked, $base, $picture = '')
+function pg_catalog_choice_link($kind, $option, $href, $checked, $base, $picture = '', $text = '')
 {
     $mark = pg_product_attribute_option_mark($kind, $option, $base);
     $label = h((string) $option['label']);
 
     return '<a class="pg-attr-option pg-attr-' . (($mark === '') ? PG_ATTRIBUTE_KIND_BUTTON : $kind) . '" role="radio" aria-checked="' . ($checked ? 'true' : 'false') . '" href="' . h($href) . '"'
-        . (($mark === '') ? '' : ' title="' . $label . '"') . (($picture === '') ? '' : ' data-pg-picture-of="' . h($picture) . '"') . '>'
+        . (($mark === '') ? '' : ' title="' . $label . '"') . (($picture === '') ? '' : ' data-pg-picture-of="' . h($picture) . '"')
+        . (($text === '') ? '' : ' data-pg-picture-text="' . h($text) . '"') . '>'
         . $mark . '<span class="pg-attr-name">' . $label . '</span></a>';
 }
 
@@ -593,7 +595,8 @@ function pg_catalog_choice_cards($choice, $set_of, $sets, $used)
                 $choice['prefix'] . encode_url_path($pictures[$id]['address_name']),
                 $option === $options['own'],
                 $choice['base'],
-                pg_file_page_address($pictures[$id]['image_name'], $choice['base'])
+                pg_file_page_address($pictures[$id]['image_name'], $choice['base']),
+                pg_shop_picture_text($id, $pictures[$id]['image_name'])
             );
         }
 
@@ -633,7 +636,7 @@ function pg_catalog_choice_assets($html)
             . '.pg-attr-dots .pg-attr-button{min-width:28px;min-height:28px;padding:2px 8px;font-size:13px;line-height:1.3}'
             . '.pg-attr-more{position:relative;font-size:13px}'
             . '</style>'
-            . '<script src="' . h((defined('OUTPUT_PATH') ? OUTPUT_PATH : '/') . (defined('OUTPUT_SOFTWARE_DIRECTORY') ? OUTPUT_SOFTWARE_DIRECTORY : 'software')) . '/assets/js/pg_catalog_choice.js?v=2" defer></script>';
+            . '<script src="' . h((defined('OUTPUT_PATH') ? OUTPUT_PATH : '/') . (defined('OUTPUT_SOFTWARE_DIRECTORY') ? OUTPUT_SOFTWARE_DIRECTORY : 'software')) . '/assets/js/pg_catalog_choice.js?v=3" defer></script>';
     }
 
     return $assets;

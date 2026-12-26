@@ -138,7 +138,7 @@ function test_privacy_erase_each_section_may_fail()
 	$got = _privacy_erase_unfinished_run();
 	$tables = pg_privacy_erase_tables();
 
-	pg_assert_same(count($tables) + 3, count($got['entries'] ?? array()), 'every entry and the closing steps');
+	pg_assert_same(count($tables) + 4, count($got['entries'] ?? array()), 'every entry and the closing steps');
 	pg_assert_same(array(1, true), array($got['whole']['mails'], $got['whole']['whole']), 'a whole erasure, one answer');
 	pg_assert_same(count($tables), $got['whole']['entries'], 'each entry counted');
 	pg_assert_same(array(), array_intersect(array('partial', 'left_sections', 'finished', 'answer'), array_keys($got['whole']['entry'])), 'its line says neither partial nor finished');
@@ -251,6 +251,20 @@ function test_privacy_erase_scope_keeps_the_ids()
 
 	$empty = pg_privacy_erase_empty_scope(array('user_ids' => array(4), 'copied' => array('site_log' => array(4 => 'x'), 'import_reports' => array()), 'wtable_form_rows' => array(4 => array('name' => 'x')), 'meant' => array('own' => array('a'))));
 	pg_assert_same(array('user_ids' => array(), 'copied' => array('site_log' => array(), 'import_reports' => array()), 'wtable_form_rows' => array(), 'meant' => null), $empty, 'nobody, with the same keys');
+}
+
+function test_privacy_erase_fediverse_account_is_said()
+{
+	pg_tr_hold_language('en', function () {
+		$said = function (array $state, array $actors = array()) {
+			return pg_privacy_erase_fediverse_text(pg_privacy_erase_work($state), $actors);
+		};
+		$own = 'erase it by its own address';
+		pg_assert_contains($own, $said(array('id' => 'a')), 'a state from before the list was kept');
+		pg_assert_contains('after the erasure began', $said(array('id' => 'a', 'fediverse' => 'listed')));
+		pg_assert_same(array('', '', '', '', ''), array($said(array()), $said(array('id' => 'a', 'fediverse' => 'none')), $said(array('id' => 'a', 'request' => 3)),
+			$said(array('id' => 'a'), array('https://social.example/users/dora')), $said(array('id' => 'a', 'fediverse' => 'listed'), array('https://social.example/users/dora'))));
+	});
 }
 
 function test_privacy_erase_unfinished_is_said()
@@ -456,4 +470,59 @@ function test_privacy_erase_every_caller_loads_it()
 	foreach (array('privacy_erase.php ', 'includes/privacy_centre_requests.php ', 'includes/api/resources/privacy.php api_privacy_requests_list', 'includes/fn/privacy_retention.php pg_privacy_rules_run', 'includes/fn/privacy_retention.php pg_privacy_rule_one', 'includes/fn/privacy_requests.php pg_privacy_request_send', 'includes/fn/lone_box_people.php pg_lone_box_forget') as $caller) {
 		pg_assert_true(isset($callers[$caller]), $caller . ' is among them');
 	}
+}
+
+function test_privacy_erase_kept_text_drops_the_lone_lists_last()
+{
+	$kept = array('names_left' => array(), 'gifts' => array(), 'fediverse' => 'listed', 'ids' => array('order_ids' => array(1, 2), 'remote_comment_ids' => array(7), 'request_ids' => array(9)));
+	$read = function (array $kept) {
+		$json = pg_privacy_erase_kept_json($kept);
+		pg_assert_true(strlen($json) <= 60000, 'it fits');
+
+		return json_decode($json, true);
+	};
+	pg_assert_same($kept, $read($kept), 'a small state is kept whole');
+
+	$many = $kept;
+	$many['ids']['order_ids'] = range(100000, 110000);
+	$got = $read($many);
+	pg_assert_same(array('remote_comment_ids' => array(7), 'request_ids' => array(9)), $got['ids'], 'the orders are read again, these are not');
+	pg_assert_same('listed', $got['fediverse']);
+
+	$some = $kept;
+	$some['ids'] += array('contact_ids' => range(1, 900), 'form_ids' => range(1, 500), 'number_sms_outbox_ids' => range(200000, 203000));
+	$some['ids']['order_ids'] = range(1000000, 1008000);
+	$got = $read($some);
+	pg_assert_same(array_diff_key($some['ids'], array('order_ids' => 0)), $got['ids'], 'only the longest list goes');
+
+	$some['ids']['form_ids'] = range(1000000, 1006000);
+	$some['ids']['contact_ids'] = range(100000, 104000);
+	$got = $read($some);
+	pg_assert_same(array(array('remote_comment_ids', 'request_ids', 'contact_ids', 'number_sms_outbox_ids'), 'listed'), array(array_keys($got['ids']), $got['fediverse']), 'one after another until it fits, the contacts last');
+
+	$many['ids']['remote_comment_ids'] = range(100000, 110000);
+	$got = $read($many);
+	pg_assert_same(array(array(), ''), array($got['ids'], $got['fediverse']), 'without its list the account is not known');
+	pg_assert_same('none', $read(array('fediverse' => 'none') + $many)['fediverse'], 'no account was given');
+}
+
+// An event announced while the erasure runs waits in the webhooks' queue and
+// with the flows, behind the sections that have been through them.
+function test_privacy_erase_looks_again_before_the_contact_goes()
+{
+	require_once PG_FUNCTIONS_DIR . '/includes/fn/privacy_erase_state.php';
+
+	$again = array();
+
+	foreach (pg_privacy_erase_steps(array(), array()) as $step) {
+		if ($step[2] === 3) {
+			$again[] = $step[0];
+		}
+	}
+
+	pg_assert_same(array('webhook_queue', 'ws_events_in'), $again);
+
+	$entries = pg_privacy_erase_flow_entries(pg_privacy_erase_tables());
+	pg_assert_same(array(), array_diff(array('ws_events_in', 'ws_scheduled_queue', 'ws_flow_runs_open', 'ws_flow_runs'), $entries), 'events, starts and runs');
+	pg_assert_false(in_array('contacts', $entries, true), 'nothing but what the flows hold');
 }

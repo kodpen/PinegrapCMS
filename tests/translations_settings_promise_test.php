@@ -36,7 +36,7 @@ function test_translations_fallback_engine_for()
 
 function test_translations_saved_owner_scopes()
 {
-	pg_assert_same(array(array('product', 7)), pg_tr_scope_owners('product:7'), 'a product');
+	pg_assert_same(array(array('product', 7), array('product_picture', 7)), pg_tr_scope_owners('product:7'), 'a product, with its pictures');
 	pg_assert_same(array(array('product_group', 3)), pg_tr_scope_owners('product_group:3'), 'a product group');
 	pg_assert_same(array(array('offer', 2)), pg_tr_scope_owners('offer:2'), 'an offer');
 	pg_assert_same(array(array('form', 14)), pg_tr_scope_owners('form:14'), 'a form');

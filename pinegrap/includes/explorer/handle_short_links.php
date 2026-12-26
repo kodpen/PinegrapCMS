@@ -79,6 +79,7 @@ function pg_explorer_short_link_name_taken($name, $short_link_id)
  * view_folders.php). A name of a column is sent once, and a column is one of:
  *
  *   {"all": value}                every row holds it
+ *   {"all": value, "but": [[n, other]]}  all but a few rows, by their place
  *   {"each": [values]}            one value a row
  *   {"set": [values], "at": [n]}  few values, and which of them each row holds
  *   {"set": …, "at": …, "of": []} as before, a value being the texts around
@@ -135,6 +136,12 @@ function pg_explorer_rows_column($values, $rows, $name)
         return array('all' => $first);
     }
 
+    $column = pg_explorer_rows_column_but($values);
+
+    if ($column !== null) {
+        return $column;
+    }
+
     // A number is as short as its place in a list of numbers.
     if (is_int($first)) {
         return array('each' => $values);
@@ -156,6 +163,29 @@ function pg_explorer_rows_column($values, $rows, $name)
     }
 
     return ($column === null) ? array('each' => $values) : $column;
+}
+
+// The values of a column nearly every row holds alike (at most one row in
+// twenty differs) as that value and the rows with another; null otherwise.
+// The value is the one two of three rows far apart share.
+function pg_explorer_rows_column_but($values)
+{
+    $count = count($values);
+    $middle = $values[intdiv($count, 2)];
+    $usual = (($values[0] === $middle) || ($values[0] === $values[$count - 1])) ? $values[0] : $middle;
+    $but = array();
+
+    foreach ($values as $index => $value) {
+        if ($value !== $usual) {
+            if (count($but) >= $count / 20) {
+                return null;
+            }
+
+            $but[] = array($index, $value);
+        }
+    }
+
+    return array('all' => $usual, 'but' => $but);
 }
 
 // The texts before, between and after a row's own columns $of in a value made
@@ -294,6 +324,12 @@ function pg_explorer_handle_short_link_options($type, $request, $user)
 
     $short_link_url_note = ($short_link_row && ((string) $short_link_row['destination_type'] === 'url')) ? pg_short_link_form_url_note($short_link_row['url']) : '';
     $short_link_page_fields = array();
+    // A long catalogue is searched while typing: the window carries only the
+    // link's own product.
+    $short_link_product_source = pg_short_link_product_source();
+    $short_link_products = ($short_link_product_source === '')
+        ? get_product_options(true, $short_link_keep_product)
+        : array_flip(array_map('h', pg_product_choice_texts(array($short_link_keep_product))));
 
     foreach (array('page' => array('page', 'page_id'), 'catalog_page' => array('page_catalog', 'catalog_page_id'), 'catalog_detail_page' => array('page_catalog_detail', 'catalog_detail_page_id')) as $slot => $field) {
         $short_link_page_fields[$slot] = pg_picker_field($field[0], $field[1], $short_link_pages[$slot], array('id' => 'sl_' . $slot, 'user' => $user, 'asks_note' => pg_short_link_form_asks_note()));
@@ -309,7 +345,8 @@ function pg_explorer_handle_short_link_options($type, $request, $user)
         'request' => $type,
         'options' => array(
             'product_group' => pg_short_link_options_list(get_product_group_options(0, 0, 0, 0, array(), TRUE, 'array', TRUE, TRUE, FALSE, $short_link_keep_group)),
-            'product' => pg_short_link_options_list(get_product_options(true, $short_link_keep_product))),
+            'product' => pg_short_link_options_list($short_link_products)),
+        'product_source' => $short_link_product_source,
         // The File field drawn with the link's own file (marked when
         // binned); it searches and browses the rest (picker.php, kind file).
         'file_field' => pg_picker_field('file', 'file_id', $short_link_keep_file, array('id' => 'sl_file', 'title' => lang('Choose a file'), 'user' => $user, 'asks_note' => pg_short_link_form_asks_note())),
@@ -318,10 +355,10 @@ function pg_explorer_handle_short_link_options($type, $request, $user)
         // Page, Catalog Page and Catalog Detail Page, each drawn with the
         // page it holds.
         'page_fields' => $short_link_page_fields,
-        // The lists hold a binned entry kept for this one link, or the
+        // The lists hold an entry kept for this one link, or the
         // fields this link's page or file, so the screen does not keep
         // them for the next window.
-        'kept' => (($short_link_keep_product > 0) && pg_catalog_product_binned($short_link_keep_product))
+        'kept' => (($short_link_keep_product > 0) && (($short_link_product_source !== '') || pg_catalog_product_binned($short_link_keep_product)))
             || (($short_link_keep_group > 0) && pg_catalog_group_binned($short_link_keep_group))
             || (max($short_link_pages) > 0)
             || ($short_link_url_note !== '')

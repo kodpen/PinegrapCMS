@@ -55,7 +55,7 @@ function pg_list_table_definitions()
         'view_submitted_forms' => array('file' => 'includes/fn/submitted_form_list.php', 'source' => 'pg_submitted_form_list_source'),
         'view_products' => array('file' => 'includes/fn/product_list.php', 'source' => 'pg_product_list_source'),
         'duplicate_products' => array('file' => 'includes/fn/duplicate_product_list.php', 'source' => 'pg_duplicate_product_list_source'),
-        'view_orders' => array('file' => 'includes/fn/order_page_list.php', 'source' => 'pg_order_page_list_source'),
+        'view_orders' => array('file' => 'includes/fn/order_list_figures.php', 'source' => 'pg_order_list_paged_source'),
         'view_orders_for_contact' => array('file' => 'includes/fn/contact_order_list.php', 'source' => 'pg_contact_order_list_source'),
         'view_withdrawals' => array('file' => 'includes/fn/withdrawal_panel.php', 'source' => 'pg_withdrawal_list_source'),
         'view_gift_cards' => array('file' => 'includes/fn/gift_card_list.php', 'source' => 'pg_gift_card_list_source'),
@@ -76,6 +76,7 @@ function pg_list_table_definitions()
         'erp_accounts' => array('file' => 'includes/fn/erp_account_list.php', 'source' => 'pg_erp_account_list_source'),
         'erp_waybills' => array('file' => 'includes/fn/erp_waybill_list.php', 'source' => 'pg_erp_waybill_list_source'),
         'erp_orders_to_invoice' => array('file' => 'includes/fn/erp_order_invoice_list.php', 'source' => 'pg_erp_order_invoice_list_source'),
+        'erp_stock' => array('file' => 'includes/fn/erp_stock_list.php', 'source' => 'pg_erp_stock_list_source'),
         'customer_rhythm' => array('file' => 'includes/fn/customer_rhythm_report.php', 'source' => 'pg_customer_rhythm_list_source'),
     );
 }
@@ -325,11 +326,20 @@ function pg_list_table_sort_columns(array $columns)
  *                    pg_list_table_page()'s answer; it then reads every
  *                    batch, and an export hands it the picked rows as the
  *                    source's 'selection'),
+ *                    'next_where' (callable: the condition as it stands,
+ *                    a selection's included => the same condition written
+ *                    for reading on from a cursor, where only a batch is
+ *                    read; not asked for the first batch, which counts,
+ *                    nor for a search),
  *                    'params_out' (the list parameters the browser sends
  *                    back with every rows request), 'edit' (quick edit:
  *                    array('url' => the screen pg_list_edit_request()
  *                    answers on, 'columns' => its field => definition);
- *                    left out for a viewer who may not change the list)
+ *                    left out for a viewer who may not change the list),
+ *                    'records' (the kinds of record the rows are, as their
+ *                    tags name them, e.g. 'product'; several by a space:
+ *                    the row of one an assistant has just changed is drawn
+ *                    again in place, assets/js/pg_record_follow.js)
  * @return array
  */
 function pg_list_table_source(array $spec)
@@ -379,6 +389,7 @@ function pg_list_table_source(array $spec)
         'lazy' => (isset($spec['lazy']) && is_callable($spec['lazy'])) ? $spec['lazy'] : null,
         'all' => !empty($spec['all']),
         'page' => (isset($spec['page']) && is_callable($spec['page'])) ? $spec['page'] : null,
+        'next_where' => (isset($spec['next_where']) && is_callable($spec['next_where'])) ? $spec['next_where'] : null,
         // The line shown with no row, as HTML; '' for "No records found.".
         'empty' => (string) ($spec['empty'] ?? ''),
         'params_out' => isset($spec['params_out']) && is_array($spec['params_out']) ? $spec['params_out'] : array(),
@@ -386,6 +397,7 @@ function pg_list_table_source(array $spec)
         // Quick edit already on when the list opens (an address asked for
         // it); nothing is remembered for the next visit.
         'edit_on' => !empty($spec['edit_on']),
+        'records' => (string) ($spec['records'] ?? ''),
     );
 }
 
@@ -491,6 +503,41 @@ function pg_list_table_lazy_answer(array $source, array $ids)
     }
 
     return array('status' => 'success', 'rows' => $rows);
+}
+
+/**
+ * Rows already on screen, read again after their records changed: the
+ * batch's own query held to these ids, so the condition with the user's
+ * rights, the columns and the cells are the list's. A record that left the
+ * list (deleted, or out of its filter) has no row in the answer. The search
+ * box is not asked: a row stays where it is until the list is loaded again.
+ *
+ * @param array $source pg_list_table_show()'s source
+ * @param array $ids    pg_list_table_ids()
+ * @return array|false the rows action's answer; false when a query failed
+ */
+function pg_list_table_again_answer(array $source, array $ids)
+{
+    if (!$ids) {
+        return array('status' => 'success', 'rows' => array());
+    }
+
+    if (!empty($source['page'])) {
+        // A list with a reader of its own takes the picked rows from here.
+        $source['selection'] = array('mode' => 'ids', 'ids' => $ids);
+    } else {
+        $picked = pg_list_table_selection_where($source, array('mode' => 'ids', 'ids' => $ids));
+        $source['where'] = '(' . $source['where'] . ') AND ' . $picked['sql'];
+        $source['params'] = array_merge($source['params'], $picked['params']);
+    }
+
+    $page = pg_list_table_page($source, array(), null, count($ids));
+
+    if ($page === false) {
+        return false;
+    }
+
+    return array('status' => 'success', 'rows' => pg_list_table_answer($page, $source['columns'])['rows']);
 }
 
 /**
@@ -999,6 +1046,10 @@ function pg_list_table_page(array $source, array $terms, $cursor = null, $batch 
 
         list($total, $newest) = $count;
     } else {
+        if (($source['next_where'] ?? null) && ($search['sql'] === '')) {
+            $where = call_user_func($source['next_where'], $where);
+        }
+
         $keyset = pg_list_table_keyset_where($source, $after);
         $where .= ' AND ' . $keyset['sql'];
         $params = array_merge($params, $keyset['params']);
@@ -1587,6 +1638,13 @@ function pg_list_table_texts()
         'exporting' => lang('Preparing the Excel file…'),
         'exported' => lang('The Excel file is ready.'),
         'exportFailed' => lang('The Excel file could not be written.'),
+        // A row whose record changed while the list was open.
+        'changed' => lang('Changed'),
+        'changedHint' => lang('This record changed and may no longer be in this list. Reload the page to see it.'),
+        'gone' => lang('Deleted'),
+        'goneHint' => lang('This record was deleted or put in the Recycle Bin.'),
+        'rowOne' => lang('1 row was updated.'),
+        'rowMany' => lang(array('string' => '{var:1} rows were updated.', 'vars' => array('%n'))),
     );
 }
 
@@ -1644,6 +1702,7 @@ function pg_list_table_html(array $source, array $page, $label, $actions = '')
     $json = JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_UNESCAPED_UNICODE;
 
     $output = '<div class="pg-list-table pg-card" data-pg-list-table="' . h($source['list']) . '"'
+        . (($source['records'] !== '') ? ' data-pg-records="' . h($source['records']) . '"' : '')
         . ' data-pg-list-mode="' . ($source['all'] ? 'browser' : 'server') . '"'
         . (!empty($source['printed']) ? ' data-pg-list-printed="1"' : '')
         . (!empty($source['ids_field']) ? ' data-pg-list-ids-field="' . h($source['ids_field']) . '"' : '')
@@ -1651,7 +1710,9 @@ function pg_list_table_html(array $source, array $page, $label, $actions = '')
         . ' data-pg-list-params="' . h((string) json_encode((object) $source['params_out'], $json)) . '"'
         . ' data-pg-list-sort="' . h(pg_list_sort_value($source['levels'])) . '"'
         . ' data-pg-list-next="' . h((string) $page['next']) . '"'
-        . ' data-pg-list-total="' . (int) $page['total'] . '"'
+        // Empty while the rows are not counted: the screen says it later
+        // ('pg-list-table:counted' of assets/js/pg_list_table.js).
+        . ' data-pg-list-total="' . (($page['total'] === null) ? '' : (int) $page['total']) . '"'
         // The server's clock, so a whole-list selection's moment is read on it.
         . ' data-pg-list-now="' . (int) ($page['counted'] ?? time()) . '"'
         . (!empty($page['newest']) ? ' data-pg-list-newest="' . (int) $page['newest'] . '"' : '')
@@ -1970,6 +2031,7 @@ function pg_list_table_printed(array $spec)
         'columns' => $specs,
         'all' => true,
         'edit' => $spec['edit'] ?? null,
+        'records' => $spec['records'] ?? '',
     ));
 
     foreach ($source['columns'] as $key => $column) {

@@ -8,7 +8,7 @@ description: The check of the Site API design routes against the Studio assistan
 - Tool lists: `pg_design_ai_tools()` (includes/designer_ai.php), the site tools list_pages and find_text, read_recipe (designer_ai_recipe.php), add_site_part/add_folder/add_form/add_page/add_capability (designer_ai_site.php), place_photo/draw_illustration (designer_ai_photo.php), console_read/console_run, draw_picture, find_photos.
 
 ## Which routes have a tool?
-- design.pages.get: read_page. design.pages.list: list_pages. design.search: find_text. design.pages.create: add_page (and add_form, add_site_part). design.proposals.create: the change tools above.
+- design.pages.get: read_page. design.pages.list: list_pages. design.search: find_text. design.pages.create: add_page (and add_form, add_site_part). design.proposals.create: the change tools above; its `look`, `warnings` and `replaces`: check_design (`studio-assistant-looks-back.md`).
 
 ## Which routes are no tool on purpose?
 - design.proposals.apply: the assistant never applies its own proposals; a person does.

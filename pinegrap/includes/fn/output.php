@@ -108,6 +108,11 @@ function output_control_panel_header_includes($include_assistant = true, $help_t
     $translate = array(
         'No data available in table' => lang('No data available in table'),
         'Query failed.' => lang('Query failed.'),
+        // An open form whose record an assistant changed (pg_record_follow.js).
+        'This record has changed.' => lang('This record has changed.'),
+        'This record has changed. The screen shows the new values.' => lang('This record has changed. The screen shows the new values.'),
+        'This record was deleted or put in the Recycle Bin.' => lang('This record was deleted or put in the Recycle Bin.'),
+        'Reload' => lang('Reload'),
         'Hold, move and reposition' => lang('Hold, move and reposition'),
         'Pin' => lang('Pin'),
         'Remove' => lang('Remove'),
@@ -1951,6 +1956,12 @@ function pg_list_edit_table($url, $columns)
             }
         }
 
+        // The marks a box of a finer price is written out with
+        // (erp_price_box_marks_told()); the page loads pg_price_box.js.
+        if (isset($column['price_box'])) {
+            $entry['price_box'] = (array) $column['price_box'];
+        }
+
         // A searching select asks this address for its choices as the
         // operator types (GET source&q=text answering {results: [{id, text}]}).
         if (isset($column['source'])) {
@@ -2402,7 +2413,9 @@ function pg_record_head(array $head)
     $actions = (string) ($head['actions'] ?? '');
     $media = (string) ($head['media'] ?? '');
 
-    return '<div class="pg-record-head">' . (($media !== '') ? '
+    // part: the head follows its record while the screen is open
+    // (assets/js/pg_record_follow.js).
+    return '<div class="pg-record-head"' . (!empty($head['part']) ? ' data-pg-records-part="head"' : '') . '>' . (($media !== '') ? '
                 <div class="pg-record-head-media">' . $media . '</div>' : '') . '
                 <div class="pg-record-head-main">
                     <div class="pg-record-head-line">
@@ -6254,7 +6267,7 @@ function pg_menu_explorer_side($area, $user, $toolbar, &$menu_tail)
         'api'     => OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/api.php',
         'base'    => OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/',
         'target'  => ($toolbar == true) ? '_parent' : '',
-        'quick'   => pg_explorer_side_quick($area, (int) $user['role'], $erp),
+        'quick'   => pg_explorer_side_quick($area, (int) $user['role'], $erp, pg_schema_has('file_versions', 'artifact')),
         'loading' => lang('Loading…'),
         'error'   => lang('Something went wrong. Please try again.'),
         'retry'   => lang('Try again'),

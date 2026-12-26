@@ -487,6 +487,7 @@ if (!defined('PG_SETTINGS_ENTRY')) {
     if (post_value('customer_order_switches_card') && pg_schema_has('config_text')) {
         pg_config_text_save('customer_returns', post_value('customer_returns') ? '1' : '0');
         pg_config_text_save('customer_order_cancel', post_value('customer_order_cancel') ? '1' : '0');
+        pg_config_text_save('return_exchange_delivery', post_value('return_exchange_delivery') ? '1' : '0');
     }
 
     if ($return_period_checked !== null) {

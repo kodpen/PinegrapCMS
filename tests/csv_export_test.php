@@ -130,7 +130,7 @@ function test_csv_export_erp_aging_guards_the_account_title()
 {
 	$body = csv_export_test_function_body('includes/erp/aging.php', 'erp_aging_csv');
 
-	pg_assert_true(strpos($body, "pg_csv_formula_guard(\$account['title'])") !== false, 'aging CSV guards the account title');
+	pg_assert_true(strpos($body, "pg_csv_formula_guard(\$account['label'])") !== false, 'aging CSV guards the account title');
 	pg_assert_true(strpos($body, 'pg_csv_formula_guard(erp_export_amount(') === false, 'aging CSV leaves amounts numbers');
 
 	$export = csv_export_test_function_body('includes/erp/export.php', 'erp_export_write_csv');

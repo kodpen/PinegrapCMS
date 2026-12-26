@@ -32,7 +32,7 @@ module: order_send_again, order_send_again_make
 - "Issue the Invoice" on the order's documents card still works by hand.
 
 ## Where is the cost of the goods sent again read?
-- `erp_profit_order_lines($from, $to, $ids)` (`includes/erp/profit.php`) gives each line's product and units at net 0. The report counts such an order only while "orders without an invoice" is on: a cost line of its own must not add it twice.
+- In Profit and loss, in the line "Goods sent again": `erp/erp-profit-goods-sent-again.md`.
 
 ## Which readers do not tell it apart yet?
 - Those that read what an order gave from its lines' products: `pg_credit_points_order_cancelled()`, `pg_order_membership_sold()`, `pg_order_membership_bought_lines()`, `pg_order_folder_access_lines()`, `pg_order_folder_access_bought_lines()`.

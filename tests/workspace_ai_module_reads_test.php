@@ -457,7 +457,7 @@ function test_workspace_ai_module_reads_viewer_runner()
 	$bind = workspace_ai_module_reads_function('ws_report_ai_route_for');
 
 	pg_assert_contains('ws_viewer((array) $owner)', $bind, 'the viewer is built from the asker');
-	pg_assert_contains("call_user_func(\$runner, \$viewer, \$params, 'ws_report_ai_channel_passes')", $bind, 'with the assistant\'s channel gate');
+	pg_assert_contains("call_user_func(\$runner, \$viewer, \$params, 'ws_ai_loop_channel_told')", $bind, 'with the assistant\'s channel gate');
 
 	$day = workspace_ai_module_reads_function('ws_api_my_day_get');
 

@@ -58,14 +58,14 @@ function pg_comment_delete(array $comment)
         }
     }
 
-    // Its likes, then the comment.
+    // Its bell rows with their read marks and its likes, then the comment: a
+    // request that ends on the way leaves nothing that only it leads to.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/notification_records.php');
+    pg_notification_delete_for_record('comment_id', $id);
+
     if (!pg_comment_likes_forget_ids(array($id)) || !db_q("DELETE FROM comments WHERE id = ?", array((string) $id))) {
         return false;
     }
-
-    // Its bell rows and their read marks go with it.
-    require_once(PG_FUNCTIONS_DIR . '/includes/fn/notification_records.php');
-    pg_notification_delete_for_record('comment_id', $id);
 
     // A question goes with its answer.
     if (($comment['kind'] ?? '') === 'question') {

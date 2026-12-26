@@ -542,6 +542,8 @@ function pg_panel_get_product($request, $action)
     $_pg_pictures = pg_shop_item_pictures($product_raw['image_name'], pg_shop_gallery($product_id));
     $product_raw['image_name'] = $_pg_pictures['image_name'];
 
+    $_pg_texts = pg_shop_picture_texts(array($product_id))[$product_id] ?? array();
+
     // The code with its picture loop (^^image_loop_start^^ ... ^^image_url^^
     // ... ^^image_loop_end^^), once for each picture, or as it is without one.
     $_pg_addresses = array();
@@ -550,7 +552,7 @@ function pg_panel_get_product($request, $action)
         $_pg_addresses[] = pg_file_page_address($_pg_picture);
     }
 
-    $product_raw['code'] = pg_shop_code_with_pictures($product_raw['code'], $_pg_addresses, pg_product_store_name($product_raw['short_description'], $product_raw['name'] ?? ''));
+    $product_raw['code'] = pg_shop_code_with_pictures($product_raw['code'], $_pg_addresses, pg_product_store_name($product_raw['short_description'], $product_raw['name'] ?? ''), $_pg_texts);
     $product = $product_raw;
 
     // If a product was not found then respond with an error.
@@ -597,14 +599,14 @@ function pg_panel_get_product($request, $action)
     if ($_pg_main !== '') {
         $_pg_gallery[] = array(
             'url' => pg_file_page_address($_pg_main),
-            'alt' => pg_product_store_name($product['short_description'], $product['name'] ?? ''),
+            'alt' => $_pg_texts[pg_product_picture_key($_pg_main)] ?? pg_product_store_name($product['short_description'], $product['name'] ?? ''),
         );
     }
     foreach ($_pg_pictures['gallery'] as $_pg_picture) {
         if ((string) $_pg_picture !== '') {
             $_pg_gallery[] = array(
                 'url' => pg_file_page_address($_pg_picture),
-                'alt' => pg_product_store_name($product['short_description'], $product['name'] ?? ''),
+                'alt' => $_pg_texts[pg_product_picture_key($_pg_picture)] ?? pg_product_store_name($product['short_description'], $product['name'] ?? ''),
             );
         }
     }
@@ -813,6 +815,9 @@ function pg_panel_update_product_status($request, $action)
                 timestamp = UNIX_TIMESTAMP()
             WHERE id = '" . e($request['id']) . "'"
     );
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/tag_cloud_products.php');
+    pg_tag_cloud_follow_products($request['id']);
 
     $product = db_item(
         "SELECT name, short_description
@@ -1477,6 +1482,10 @@ function pg_panel_menu_to_ship_count($request, $action)
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/session_release.php');
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/menu_to_ship.php');
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/older_waiting.php');
+    // The older line's window. The count loads these too, but only the request
+    // that counts: one given the kept number has to bring its own.
+    require_once(PG_FUNCTIONS_DIR . '/includes/dashboard/widgets.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/dashboard/widgets/widget_9.php');
 
     $held = pg_session_release();
     $to_ship = pg_order_to_ship_menu_count(true);

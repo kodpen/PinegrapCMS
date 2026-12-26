@@ -1411,7 +1411,7 @@ function api_orders_update($params) {
 
 		if ($restore_refusal === 'refunded') {
 
-			api_fail(409, 'order_refunded', pg_order_restore_refunded_message(), 'status');
+			api_fail(409, 'order_refunded', pg_order_restore_refused_text($id), 'status');
 
 		}
 
@@ -2144,7 +2144,8 @@ function api_orders_ship_recipient($recipient, $params, $numbers, $items = array
 //
 // accepted_at is null on a copy that was stored without acceptance (a checkout
 // that did not show the box); accepted says the same thing as a boolean so a
-// client need not compare timestamps to null.
+// client need not compare timestamps to null. source is 'panel' where staff
+// accepted while they acted as the customer, and empty for the buyer.
 function api_order_document_present($row, $types = null) {
 
 	if ($types === null) {
@@ -2164,6 +2165,7 @@ function api_order_document_present($row, $types = null) {
 		'accepted_at_unix' => ($accepted > 0) ? $accepted : null,
 		'ip'               => (string)$row['ip'],
 		'user_agent'       => (string)$row['user_agent'],
+		'source'           => (string)($row['source'] ?? ''),
 		'created_at'       => api_time($row['created_at']),
 		'created_at_unix'  => (int)$row['created_at'],
 		'html'             => (string)$row['html']
@@ -2196,7 +2198,7 @@ function api_orders_documents($params) {
 
 		$types = pg_legal_document_labels();
 
-		foreach (api_rows("SELECT id, type, html, accepted_at, ip, user_agent, created_at
+		foreach (api_rows("SELECT id, type, html, accepted_at, ip, user_agent, " . (pg_schema_has('order_documents', 'source') ? 'source, ' : '') . "created_at
 			FROM order_documents
 			WHERE order_id = '" . $id . "'
 			ORDER BY id ASC") as $row) {
@@ -2223,6 +2225,7 @@ function api_order_document_schema() {
 		'accepted_at_unix' => 'integer?',
 		'ip'               => 'string',
 		'user_agent'       => 'string',
+		'source'           => 'string',
 		'created_at'       => 'datetime?',
 		'created_at_unix'  => 'integer',
 		'html'             => 'string'

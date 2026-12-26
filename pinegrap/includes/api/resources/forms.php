@@ -1264,7 +1264,7 @@ function api_form_collection_settings($form_page_id) {
 
 	$view = pg_ap_record_page((int)$form_page_id);
 
-	$filters = (($view !== null) && function_exists('pg_sw_record_view_filters')) ? pg_sw_record_view_filters($view['cfg']) : array();
+	$filters = ($view !== null) ? pg_sw_record_view_filters($view['cfg']) : array();
 
 	return array(
 		'share_image_field_id' => $has_share ? (int)$custom['share_image_field_id'] : 0,

@@ -106,13 +106,17 @@ function pg_pack_addresses_units(array $ship_to_ids)
  * An address's order lines with 'refunded', the units given back before they
  * were sent, as the shipping writes take them.
  *
- * @param array $items      order_items rows: id
- * @param int   $ship_to_id
+ * @param array      $items      order_items rows of the address: id
+ * @param int        $ship_to_id
+ * @param array|null $units      the order's lines (pg_orders_units_to_send()),
+ *                               for a screen that read them; null reads now
  * @return array
  */
-function pg_pack_items_refunded(array $items, $ship_to_id)
+function pg_pack_items_refunded(array $items, $ship_to_id, $units = null)
 {
-    $lines = pg_pack_addresses_units(array((int) $ship_to_id))[(int) $ship_to_id]['lines'] ?? array();
+    $lines = is_array($units)
+        ? pg_pack_address_units(array_intersect_key($units, array_flip(array_map('intval', array_column($items, 'id')))))['lines']
+        : (pg_pack_addresses_units(array((int) $ship_to_id))[(int) $ship_to_id]['lines'] ?? array());
 
     foreach ($items as $i => $item) {
         $items[$i]['refunded'] = $lines[(int) $item['id']]['refunded'] ?? 0;
@@ -153,11 +157,14 @@ function pg_pack_items_with_units(array $items, array $lines)
  * @param int   $status   PG_PACK_*
  * @param int   $short_at order_packs.short_at
  * @param bool  $sent_off pg_pack_address_units()
+ * @param array $later    product id => units a packed pack left for a further
+ *                        parcel: it wants what it counted, and each line gets
+ *                        'later', those of them still to come
  * @return array lines, refunded (product id => units left out of the pack),
  *               over (product id => refunded units still in the box; none
  *               once the address was sent)
  */
-function pg_pack_lines_after_refunds(array $lines, $status, $short_at, $sent_off)
+function pg_pack_lines_after_refunds(array $lines, $status, $short_at, $sent_off, array $later = array())
 {
     $out = array('lines' => array(), 'refunded' => array(), 'over' => array());
 
@@ -171,7 +178,12 @@ function pg_pack_lines_after_refunds(array $lines, $status, $short_at, $sent_off
         $in_box = (int) $line['in_box'];
         $over = $sent_off ? 0 : min($line['refunded'], max(0, $in_box - $line['to_send'] - $line['sent']));
 
-        if ((int) $status === PG_PACK_PACKED || $sent_off) {
+        if ($later) {
+            $wanted = max(0, $line['quantity'] - $line['refunded']);
+            $quantity = min($wanted, $in_box);
+            $line['later'] = min($later[$id] ?? 0, $wanted - $quantity);
+            $later[$id] = ($later[$id] ?? 0) - $line['later'];
+        } elseif ((int) $status === PG_PACK_PACKED || $sent_off) {
             $quantity = max(0, $line['quantity'] - $line['refunded']);
         } else {
             $quantity = $line['to_send'] + (((int) $short_at > 0) ? min($in_box, $line['sent']) : 0);
@@ -185,7 +197,7 @@ function pg_pack_lines_after_refunds(array $lines, $status, $short_at, $sent_off
             $out['refunded'][$id] = ($out['refunded'][$id] ?? 0) + $line['refunded'] - $over;
         }
 
-        if ($quantity > 0) {
+        if ($quantity > 0 || !empty($line['later'])) {
             $line['quantity'] = $quantity;
             $line['scanned'] = min($quantity, $in_box);
             $line['over'] = $over;

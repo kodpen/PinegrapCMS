@@ -161,7 +161,7 @@ function ws_claude_fill_check($row, $fill)
 
     return array(
         'error' => $checked['error'],
-        'told'  => ws_claude_fill_present(array('fields' => count($checked['fields']), 'not_written' => $checked['refused'], 'unsure' => $checked['unsure'])),
+        'told'  => ws_claude_fill_present(array('fields' => count($checked['fields']), 'written' => ($checked['error'] === '') ? ws_ai_fill_written($look, $checked['fields']) : array(), 'not_written' => $checked['refused'], 'unsure' => $checked['unsure'])),
     );
 }
 
@@ -186,6 +186,7 @@ function ws_claude_fill_present($told)
 
     return array(
         'fields'      => (int) ($told['fields'] ?? 0),
+        'written'     => array_values((array) ($told['written'] ?? array())),
         'not_written' => $list($told['not_written'] ?? array()),
         'unsure'      => $list($told['unsure'] ?? array()),
     );
@@ -196,6 +197,7 @@ function ws_claude_fill_schema()
 {
     return array(
         'fields'      => 'integer',
+        'written'     => array(array('key' => 'string', 'label' => 'string', 'from' => 'string', 'to' => 'string')),
         'not_written' => array(array('key' => 'string', 'why' => 'string')),
         'unsure'      => array(array('key' => 'string', 'why' => 'string')),
     );

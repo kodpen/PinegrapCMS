@@ -24,6 +24,7 @@ require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_module_reads.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/mail_ai.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/report_ai.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_reads.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_drawn_page.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/search_ai.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_job_recipes.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/runs_ai.php');

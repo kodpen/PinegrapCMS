@@ -1521,7 +1521,8 @@ if (pg_privacy_rules_due()) {
     $privacy_rules_changed = 0;
 
     foreach ($privacy_rules as $privacy_rule_counts) {
-        $privacy_rules_changed += (int) $privacy_rule_counts['changed'];
+        // A rule that counts by kind writes its own line when its pass is through.
+        $privacy_rules_changed += empty($privacy_rule_counts['kinds']) ? (int) $privacy_rule_counts['changed'] : 0;
     }
 
     if ($privacy_rules_changed > 0) {
@@ -2341,6 +2342,21 @@ try {
 if (function_exists('waf_ban_shield_refresh')) {
 
     waf_ban_shield_refresh(true);
+
+}
+} catch (Throwable $pg_job_thrown) {
+    pg_job_part_failed($pg_job_thrown);
+}
+
+pg_job_part('waf_upkeep');
+try {
+// The firewall log's period and row cap, and what is kept beside it
+// (waf_upkeep() in waf.php, which init.php has loaded). The firewall's own
+// requests do it only while it is switched on; the period holds either way.
+// A tick with nothing over its period is five indexed queries.
+if (function_exists('waf_upkeep')) {
+
+    waf_upkeep(5);
 
 }
 } catch (Throwable $pg_job_thrown) {

@@ -15,7 +15,7 @@ description: An application reads a record's name in any Workspace answer (tags,
 ## And a decision, which holds names as words?
 - Rows of messages are given through `ws_rows_as_read($viewer, $rows)` (refs.php) right after they are read, before their tags are resolved. It writes the locked decision of a change again without name or value; the stored text is never touched.
 - A proposal's decision is found by its change (`ws_change_told_by()`), others by `ws_change_told_beside()`: a scheduled action's by its run (`ws_scheduled_runs.message_id`, only while the action was not edited since), the record drawer's by its row in `ws_ai_changes` (request 0, same channel, writer and record, in the minute before).
-- One that cannot be traced says "A record was changed." when it holds quotation marks or a second line; a sentence of tags and counts stays. An approval's result and a talk with an assistant stay.
+- One that cannot be traced says "A record was changed." when it holds quotation marks or a second line; a sentence of tags and counts stays. A talk with an assistant stays.
 
 ## And a name that is a field or a choice of its own?
 - Architect (2026-12-25): wherever the name travels the rule is the same. Without the scope an entry is left out of a list and a single field is given empty; the call is not refused.
@@ -33,4 +33,4 @@ description: An application reads a record's name in any Workspace answer (tags,
 - `tests/workspace_app_record_names_test.php`: every tag kind, both kinds of decision, the searches, the readers.
 - `tests/workspace_answers_record_names_test.php`: one table of doors (`…_test_doors()`) that all meet the same rows of readers; a new door gets its line there. A new word field or start filter fails until it is asked whether it names a record.
 
-Related: workspace-change-scopes.md, tags-neutral-in-shared-texts.md, workspace-api-overview.md
+Related: workspace-app-text-names.md, workspace-change-scopes.md, tags-neutral-in-shared-texts.md, workspace-api-overview.md

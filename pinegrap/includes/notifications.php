@@ -329,12 +329,12 @@ function pg_notification_visible($notification, $rights)
 	// or membership found no account to go to (pg_order_access_notify()), or
 	// whose gift cards a person has to send (pg_order_gift_cards_held_notify()),
 	// or a line of which needs a proof (pg_order_proof_notify_staff()).
-	if (($action == 'new_order') || ($action == 'out_stock') || ($action == 'oversold') || ($action == 'order_return') || ($action == 'order_withdrawal') || ($action == 'access_waits') || ($action == 'gift_cards_wait') || ($action == 'order_proof') || ($action == 'subscription_no_card')) {
+	if (($action == 'new_order') || ($action == 'out_stock') || ($action == 'oversold') || ($action == 'order_return') || ($action == 'order_withdrawal') || ($action == 'access_waits') || ($action == 'gift_cards_wait') || ($action == 'customer_quantity') || ($action == 'order_proof') || ($action == 'subscription_no_card')) {
 
 		// An API caller's rights also say whether its scopes hold
 		// orders:read (api_notifications_rights()); the panel's and the
 		// push sender's carry no such key.
-		if ((($action == 'new_order') || ($action == 'order_return') || ($action == 'order_withdrawal') || ($action == 'oversold') || ($action == 'access_waits') || ($action == 'gift_cards_wait') || ($action == 'order_proof') || ($action == 'subscription_no_card'))
+		if ((($action == 'new_order') || ($action == 'order_return') || ($action == 'order_withdrawal') || ($action == 'oversold') || ($action == 'access_waits') || ($action == 'gift_cards_wait') || ($action == 'customer_quantity') || ($action == 'order_proof') || ($action == 'subscription_no_card'))
 			&& isset($rights['orders_read']) && !$rights['orders_read']) {
 			return false;
 		}
@@ -969,6 +969,7 @@ function pg_notification_display($notification, $reader_role = null)
 		'fold'        => '',
 		// A missed call's Call back address (ws_call_notice_back_url()).
 		'call_back'   => '',
+		'button'      => '',
 		// The bell's short title and the channel under it (ws_bell_title());
 		// the push banner keeps the whole sentence in title.
 		'short'       => '',
@@ -1119,6 +1120,19 @@ function pg_notification_display($notification, $reader_role = null)
 		$display['badge']   = 'assets/images/notification-order-badge.png';
 		$display['action']  = $action;
 
+	} elseif ($action == 'customer_quantity') {
+
+		// title is the order number (pg_customer_quantity_paid_notify()).
+		$number = h($notification['title']);
+		$display['title']   = lang('An order went past a product\'s maximum for one customer.');
+		$display['details'] = lang('Order Number') . ': #' . $number;
+		$display['short']   = lang(array('string' => 'Past the maximum #{var:1}', 'vars' => array($number)));
+		$display['brief']   = lang('The order is taken. Its history says which product.');
+		$display['url']     = 'view_order.php?id=' . (int) $notification['order_id'];
+		$display['icon']    = 'assets/images/notification-order.png';
+		$display['badge']   = 'assets/images/notification-order-badge.png';
+		$display['action']  = $action;
+
 	} elseif ($action == 'order_proof') {
 
 		// title is the order number (pg_order_proof_notify_staff()).
@@ -1246,6 +1260,7 @@ function pg_notification_display($notification, $reader_role = null)
 				$display['glyph']       = (string) ($described['icon'] ?? '');
 				$display['join']        = (string) ($described['join'] ?? '');
 				$display['call_back']   = (string) ($described['call_back'] ?? '');
+				$display['button']      = (string) ($described['button'] ?? '');
 				$display['fold']        = (string) ($described['fold'] ?? '');
 				$display['short']       = pg_notification_title_name((string) ($described['short'] ?? ''), (string) ($described['who'] ?? ''));
 				$display['place']       = h((string) ($described['place'] ?? ''));
@@ -2246,7 +2261,7 @@ function pg_notification_module($action)
 {
 	$action = (string) $action;
 
-	if (in_array($action, array('new_order', 'order_return', 'out_stock', 'oversold', 'order_withdrawal', 'access_waits', 'gift_cards_wait', 'order_proof', 'subscription_no_card', 'booking_refused', 'booking_customer', 'whatsapp_message'), true)) {
+	if (in_array($action, array('new_order', 'order_return', 'out_stock', 'oversold', 'order_withdrawal', 'access_waits', 'gift_cards_wait', 'customer_quantity', 'order_proof', 'subscription_no_card', 'booking_refused', 'booking_customer', 'whatsapp_message'), true)) {
 		return 'shop';
 	}
 

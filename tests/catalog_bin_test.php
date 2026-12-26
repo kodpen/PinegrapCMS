@@ -248,7 +248,8 @@ function test_catalog_bin_product_pickers_leave_the_bin_out()
 	$editor = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/offer_editor.js');
 
 	pg_assert_contains('if (selectedId != p.id) { return; }', $editor, 'offers: the list holds the row\'s own product alone');
-	pg_assert_contains("pg_catalog_bin_live_sql('products')", catalog_bin_test_function_body(catalog_bin_test_source('edit_offer_f.php'), '_pg_offer_product_search'), 'offers: the search leaves the bin out');
+	pg_assert_contains("pg_catalog_bin_live_sql('products')", catalog_bin_test_function_body(catalog_bin_test_source('includes/fn/product_choice_search.php'), 'pg_product_choice_ids'), 'offers and short links: the search leaves the bin out');
+	pg_assert_contains('pg_product_choice_ids($q)', catalog_bin_test_function_body(catalog_bin_test_source('edit_offer_f.php'), '_pg_offer_product_search'), 'offers: that search');
 	pg_assert_contains("pg_catalog_bin_live_sql('products')", catalog_bin_test_function_body(catalog_bin_test_source('edit_offer_f.php'), '_pg_offer_first_product_id'), 'offers: a template never starts with a binned product');
 }
 

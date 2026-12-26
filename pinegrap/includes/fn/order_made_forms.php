@@ -208,3 +208,24 @@ function pg_order_made_forms_forget($column, $id)
     db("UPDATE forms INNER JOIN order_items ON order_items.id = forms.made_by_order_item_id SET forms.made_by_order_item_id = 0 WHERE order_items."
         . (($column === 'order_id') ? 'order_id' : 'id') . " = '" . (int) $id . "'");
 }
+
+/**
+ * The records an order made that name no account, for the link that gives
+ * them to the one it opened (form_record_account.php).
+ *
+ * @param int $order_id
+ * @return int[] 0, keyed by forms.id
+ */
+function pg_order_made_forms_unnamed($order_id)
+{
+    if (!pg_order_made_forms_ready()) {
+        return array();
+    }
+
+    $ids = (array) db_values(
+        "SELECT forms.id FROM forms
+        INNER JOIN order_items ON order_items.id = forms.made_by_order_item_id
+        WHERE (order_items.order_id = '" . (int) $order_id . "') AND (forms.user_id = 0)");
+
+    return array_fill_keys(array_map('intval', $ids), 0);
+}

@@ -339,6 +339,13 @@ function pg_order_follow_write(array $first, $kind, array $lines, $now, array $a
             $row['tax_country'] = pg_subscription_renewal_tax_country($order, $ship_to_id, $place[0], (string) pg_erp_store_country(), pg_tax_switched_on(), $date);
         }
 
+        // And why it is charged none, as today's product and address have it.
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_tax_reason.php');
+
+        if (pg_order_tax_reason_ready()) {
+            $row['tax_reason'] = pg_order_tax_reason_renewal($order, (int) $line['product_id'], $ship_to_id, $place, $line['rate'], $date);
+        }
+
         if ((($old_ship_to_id > 0) && ($ship_to_id === 0)) || !pg_order_follow_insert('order_items', $row)) {
             pg_order_follow_remove($order_id);
 
@@ -629,6 +636,8 @@ function pg_order_follow_complete($order_id, array $first, array $amounts, $now)
         'last_modified_timestamp' => (int) $now,
         'transaction_id'          => '',
         'paid_at'                 => (int) $now,
+        'affiliate_code'          => (string) ($amounts['affiliate_code'] ?? ''),
+        'commission'              => (int) ($amounts['commission'] ?? 0),
     );
 
     if (array_key_exists('checkout_page_id', $order)) {
@@ -643,6 +652,7 @@ function pg_order_follow_complete($order_id, array $first, array $amounts, $now)
         'receipt'          => $settings['receipt'],
         'renewal'          => true,
         'legal_acceptance' => array('language' => $first['language']),
+        'affiliate_rate'   => $amounts['affiliate_rate'] ?? null,
         'still_due'        => $due,
         'left_out'         => $left_out,
     ));

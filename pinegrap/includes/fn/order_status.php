@@ -363,6 +363,12 @@ function pg_order_payment_undo_refusal(array $order, $returned = false)
         return lang('This order has no bank transfer recorded as received.');
     }
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_return_paid.php');
+
+    if (pg_order_short_reason($order) === 'exchange') {
+        return lang('This order was exchanged for a return, so its payment cannot be taken back.');
+    }
+
     if ($returned || ((int) ($order['refunded_amount'] ?? 0) > 0) || ((string) ($order['refund_status'] ?? '') !== '')) {
         return lang('This order has a refund or a return, so its payment cannot be taken back.');
     }

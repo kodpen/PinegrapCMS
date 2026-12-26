@@ -1274,6 +1274,7 @@ function api_openapi_objects()
         'DesignView'     => 'api_design_view_schema',
         'DesignOutlineItem' => 'api_design_outline_item_schema',
         'DesignProposal' => 'api_design_proposal_schema',
+        'DesignProposalMade' => 'api_design_proposal_made_schema',
         'DesignSearch'   => 'api_design_search_schema',
         'DesignSearchPlace' => 'api_design_search_place_schema',
         'DesignRevision' => 'api_design_revision_schema',
