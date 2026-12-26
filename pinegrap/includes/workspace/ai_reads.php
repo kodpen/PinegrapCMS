@@ -148,6 +148,7 @@ function ws_ai_reads_tools($tool, $keys)
         return array();
     }
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_money.php');
     $catalogue = ws_ai_reads_catalogue();
     $about = array();
 
@@ -156,7 +157,7 @@ function ws_ai_reads_tools($tool, $keys)
     }
 
     return array(
-        $tool('read_site', 'List the site\'s store and content records, or read one by id, as the Site API answers, within Pinegrap AI\'s permissions and what the person who asked may open: ' . implode('; ', $about) . '. Money is in minor units. Nothing is changed.', array(
+        $tool('read_site', 'List the site\'s store and content records, or read one by id, as the Site API answers, within Pinegrap AI\'s permissions and what the person who asked may open: ' . implode('; ', $about) . '. ' . WS_AI_MONEY_TOLD . '. Nothing is changed.', array(
             'kind'   => array('type' => 'string', 'enum' => array_values($keys)),
             'id'     => array('type' => 'integer', 'description' => 'Optional: one record\'s id; the list is read when left out.'),
             'search' => array('type' => 'string', 'description' => 'Optional, for a list: a word, a name or a code, where the kind says so.'),
@@ -562,8 +563,10 @@ function ws_ai_reads_read($row, $asker, $args)
         $route['path'] = str_replace('{id}', (string) $id, (string) $route['path']);
     }
 
-    $run = function ($query) use ($route, $granted, $owner) {
-        return ws_report_ai_route_run($route, $query, api_effective_scopes($granted, $owner));
+    // The amounts are written before the answer is measured and fitted.
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_money.php');
+    $run = function ($query) use ($route, $granted, $owner, $key) {
+        return ws_ai_money_run(ws_report_ai_route_run($route, $query, api_effective_scopes($granted, $owner)), $key);
     };
     $run = $drafts ? ws_ai_draft_reads_run($run, $key, (array) $args, $asker) : $run;
     $done = ($id > 0) ? call_user_func($run, array()) : ws_ai_reads_run_fit($run, ws_ai_reads_query($kind, (array) $args));

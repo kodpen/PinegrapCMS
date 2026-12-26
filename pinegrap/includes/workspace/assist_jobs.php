@@ -1629,7 +1629,8 @@ function ws_assist_start($row, $asker)
             return array('ok' => false, 'error' => lang('Site Settings do not let this record be sent to an outside assistant.'), 'state' => null);
         }
 
-        $brief .= "\n\n" . ws_assist_record_brief($item, ws_assist_fields_text((array) ($fields['fields'] ?? array())));
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_money.php');
+        $brief .= "\n\n" . ws_assist_record_brief($item, ws_assist_fields_text(ws_ai_money_record((string) $item['record_type'], $fields)['fields'] ?? array()));
         $changes_max = max(0, $changes_max - $proposed);
         ws_assist_log((int) $job['id'], 'record_read', array('record_type' => (string) $item['record_type'], 'record_id' => (int) $item['record_id'], 'title' => (string) $item['title']), (int) $item['id']);
     }
@@ -1713,7 +1714,8 @@ function ws_assist_tool_run($row, &$state, $name, $args)
             }
 
             // A page's or a record's texts, where translations are not off.
-            $present = ws_assist_tr_read(ws_ai_record_present(ws_ai_viewer((int) $job['actor_id']), $type, $id), $job, $type, $id);
+            require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_money.php');
+            $present = ws_assist_tr_read(ws_ai_money_record($type, ws_ai_record_present(ws_ai_viewer((int) $job['actor_id']), $type, $id)), $job, $type, $id);
 
             if (empty($present['error'])) {
                 ws_ai_seen_record($state, $type, $id);
