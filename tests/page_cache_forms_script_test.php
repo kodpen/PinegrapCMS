@@ -302,3 +302,21 @@ function test_page_cache_forms_script_fills_only_its_own_forms()
 
 	pg_assert_same(array('calls' => 0, 'sent' => 4, 'values' => array('T', '', '', '', 'own')), $r);
 }
+
+// A page drawn for its visitor, signed in or with the setting off, has no
+// mark: nothing is asked for and no press is held.
+function test_page_cache_forms_script_leaves_a_page_without_a_mark_alone()
+{
+	$r = page_cache_forms_script_run("
+		var site = form('site', '', '/pinegrap/custom_form.php', false); site.token.value = 'own'; all = [];
+		touch(site); touch(part(site), 'pointerdown'); press(site, part(site));
+		winOn.pageshow({ persisted: true }); docOn.visibilitychange(); touch(site); press(site, part(site)); pass(60000);
+		r.calls = calls.length; r.sent = sent; r.says = says; r.history = history.state;");
+
+	if ($r === null) {
+		return;
+	}
+
+	$own = array('site', 'submit', 'own');
+	pg_assert_same(array('calls' => 0, 'sent' => array($own, $own), 'says' => array(), 'history' => null), $r);
+}

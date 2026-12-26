@@ -469,6 +469,27 @@ function test_page_cache_forms_site_form_sent_again_is_one_record()
 
 	pg_assert_true(pg_form_sent_once_key($post, array()) !== '');
 	pg_assert_same(pg_form_sent_once_key($post, array()), pg_form_sent_once_key($kept, array()));
+	pg_assert_same(pg_form_sent_once_key($kept, array()), pg_form_sent_once_key(array('token' => 'b', 'pg_form_issued' => '2.b') + $kept, array()),
+		'the session ended meanwhile: a new token, the same drawing');
+
+	$tabs = array();
+
+	foreach (array(1, 2) as $tab) {
+		$tabs[] = pg_form_sent_once_key(pg_form_values_given('form:12', 1764400000) + $kept, array());
+	}
+
+	pg_assert_true($tabs[0] !== $tabs[1], 'two tabs are two forms');
+}
+
+// Signed in after the copy was drawn: the open form still gets its values.
+function test_page_cache_forms_site_form_of_a_person_signed_in_since()
+{
+	$answer = page_cache_forms_run(page_cache_forms_request(array(), array('post' => array('forms' => 'form:12'),
+		'session' => array('sessionusername' => 'customer', 'software' => array('token' => page_cache_forms_token())))));
+	$reply = json_decode($answer['body'], true);
+
+	pg_assert_same(page_cache_forms_token(), $reply['token']);
+	pg_assert_true(($reply['forms']['form:12']['pg_form_issued'] !== '') && ($reply['forms']['form:12']['pg_form_drawing'] !== ''));
 }
 
 function test_page_cache_forms_site_form_without_scripts()
