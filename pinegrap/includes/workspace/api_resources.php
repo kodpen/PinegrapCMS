@@ -7990,8 +7990,16 @@ function ws_api_change_present($row, $entry, $people)
         'decision_message_id' => ((int) $row['decision_message_id'] > 0) ? (int) $row['decision_message_id'] : null,
         'can_apply'           => !empty($entry['can_apply']),
         'can_dismiss'         => !empty($entry['can_dismiss']),
+        'chain'               => empty($entry['chain']) ? null : array('id' => (int) $entry['chain']['id'], 'position' => (int) $entry['chain']['position'], 'total' => (int) $entry['chain']['total'], 'state' => (string) $entry['chain']['state']),
         'created_at'          => api_time($row['created_at']),
     );
+}
+
+// Where a change stands in the chain it is a step of (change_chain.php);
+// state: waiting, running, stopped or done.
+function ws_api_change_chain_schema()
+{
+    return array('id' => 'integer', 'position' => 'integer', 'total' => 'integer', 'state' => 'string');
 }
 
 // What ws_api_change_present() returns.
@@ -8018,6 +8026,7 @@ function ws_api_change_schema()
         'decision_message_id' => 'integer?',
         'can_apply'           => 'boolean',
         'can_dismiss'         => 'boolean',
+        'chain'               => 'WorkspaceChangeChain?',
         'created_at'          => 'datetime?',
     );
 }

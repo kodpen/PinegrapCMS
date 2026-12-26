@@ -3812,6 +3812,7 @@
     "Proposals waiting for your approval · {var:1}": "Onayınızı bekleyen öneriler · {var:1}",
     "Propose a redirect for an address not found": "Bulunamayan adrese yönlendirme öner",
     "Propose a talk": "Konuşma önerin",
+    "Propose one chain at a time.": "Bir seferde tek zincir önerin.",
     "Proposed": "Önerilen",
     "Proposed 1 change": "1 değişiklik önerdi",
     "Proposed by {var:1}": "{var:1} önerdi",

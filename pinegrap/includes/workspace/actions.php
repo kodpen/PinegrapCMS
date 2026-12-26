@@ -5471,6 +5471,17 @@ function ws_handle_action($action, $request)
 
             return ws_action_ok(array('decision_id' => $result['decision_id'], 'warnings' => $result['warnings'] ?? array(), 'bookings' => $result['bookings'] ?? null));
 
+        // One press on a chain of changes (change_chain_apply.php): the next
+        // step, the stopped one once more, the one left out, or the rest
+        // left. The answer carries the chain as it stands after it, also
+        // when the step was refused.
+        case 'ws_ai_chain_step':
+            require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_chain_apply.php');
+            $result = ws_change_chain_act($viewer, (int) ($request['chain_id'] ?? 0), (string) ($request['do'] ?? ''), (int) ($request['position'] ?? 0), $request['choices'] ?? array());
+            $said = array('chain' => $result['chain'], 'warnings' => $result['warnings']);
+
+            return $result['ok'] ? ws_action_ok($said) : ws_action_error($result['error']) + $said;
+
         // The next slice of a bulk change being applied (bulk.php): the
         // screen of the person who applied it carries it on.
         case 'ws_ai_bulk_step':

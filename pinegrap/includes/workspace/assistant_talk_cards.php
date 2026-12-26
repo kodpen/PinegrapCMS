@@ -832,8 +832,9 @@ function ws_talk_change_card($change, $icon)
         'flow_link'   => (($status === 'applied') && ($flow_id > 0)) ? lang('Open the flow') : '',
         'no_right'    => !empty($change['no_right']) ? lang('You may not change a record of this kind, so this cannot be applied.') : '',
         // Why an MCP call cannot run yet ("Connect your own account to @x
-        // to run it: the call runs with it.").
-        'blocked'     => (($status === 'pending') && $mcp) ? (string) ($change['blocked'] ?? '') : '',
+        // to run it: the call runs with it."), or that a step of a chain is
+        // applied with the others.
+        'blocked'     => (($status === 'pending') && ($mcp || !empty($change['chain']))) ? (string) ($change['blocked'] ?? '') : '',
         'elsewhere'   => (!$here && !$draft && ($status === 'pending')) ? lang('Decide it in the Workspace.') : '',
         'compare'     => ($here && !$bulk && !$mcp && ($action !== 'create') && !empty($compare) && empty($change['hidden'])) ? $compare : array(),
         // A card of a kind with rows: every row under "Compare".

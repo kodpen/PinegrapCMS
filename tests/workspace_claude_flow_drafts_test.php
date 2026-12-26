@@ -78,7 +78,7 @@ function test_workspace_claude_flow_drafts_instructions()
 function test_workspace_claude_flow_drafts_answer_route()
 {
 	$answer = workspace_claude_flow_drafts_test_code('ws_api_claude_answer');
-	pg_assert_contains("ws_changes_input(\$params['changes'] ?? array(), (int) \$row['requested_by'], (int) \$row['channel_id'], 0, false, true, ws_ai_new_names(array('tasks' => \$drafts)))", $answer, 'the channel answer takes drafts');
+	pg_assert_contains("ws_changes_input(ws_api_proposal_sent(\$params), (int) \$row['requested_by'], (int) \$row['channel_id'], 0, false, true, ws_ai_new_names(array('tasks' => \$drafts)))", $answer, 'the channel answer takes drafts');
 	pg_assert_contains("ws_api_claude_place_changes(\$row, \$params, (int) \$row['task_id'])", $answer, 'so does a task run');
 	pg_assert_contains('ws_api_claude_place_changes($row, $params, 0)', $answer, 'and a note');
 	pg_assert_contains("0, (int) \$task_id, false, true, ws_ai_new_names(array('tasks' => \$drafts)))", workspace_claude_flow_drafts_test_code('ws_api_claude_place_changes'), 'with drafts');

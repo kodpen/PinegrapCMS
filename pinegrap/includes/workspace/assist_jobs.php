@@ -104,9 +104,11 @@ function ws_assist_job_settings($job)
  * @param string|null $area     for a reading that is no kind of record
  *                              ($record_type is ''): the area that holds
  *                              it, '' for none (assist_reading.php)
+ * @param bool     $made        a change of the record an earlier step of the
+ *                              same chain makes: it has no id yet
  * @return string off | read | propose | apply
  */
-function ws_assist_gate($job, $record_type, $action, $record_id, $fields = array(), $area = null)
+function ws_assist_gate($job, $record_type, $action, $record_id, $fields = array(), $area = null, $made = false)
 {
     $actor = ws_ai_viewer((int) ($job['actor_id'] ?? 0));
     $type = strtolower(trim((string) $record_type));
@@ -142,7 +144,7 @@ function ws_assist_gate($job, $record_type, $action, $record_id, $fields = array
 
     $facts = array(
         'may_read'     => ($id <= 0) || ($tag === '') || (ws_assist_record_ref($actor, $tag, $id) !== null),
-        'may_change'   => $makes || ($change && (($id > 0) || ($action === 'create')) && ws_change_allowed($actor, $type, $id)),
+        'may_change'   => $makes || ($change && (($id > 0) || $made || ($action === 'create')) && ws_change_allowed($actor, $type, $id)),
         'never'        => ws_assist_never_has(array_merge((array) $site['never'], $config['never']), $type, $id),
         'kind_level'   => empty($area) ? ws_assist_area_level($config['areas'], $type, 'read') : (string) ($config['areas'][$area] ?? 'read'),
         'action_level' => $makes ? (string) ($config['areas']['makes'] ?? 'off') : ($change ? ws_assist_area_level($config['areas'], $type, $action) : 'read'),
@@ -474,6 +476,7 @@ function ws_assist_tools($types, $changes = null)
             'id'   => array('type' => 'integer'),
         ), array('type', 'id')),
         empty($changes) ? null : $tool('propose_change', 'Propose a new value for one field of a record (' . implode(', ', array_keys($changes)) . '). Call it once per field.', array(
+            'chain'  => array('type' => 'string', 'description' => 'In place of field and value, 2 to 8 changes of one record and what hangs on it that belong together, in order: a JSON list of {type, action, id, fields, reason}.'),
             'type'   => array('type' => 'string', 'enum' => array_keys($changes)),
             'action' => array('type' => 'string', 'enum' => $actions),
             'id'     => array('type' => 'integer', 'description' => 'The record id, as read.'),
@@ -551,7 +554,7 @@ function ws_assist_question_input($question, $choices)
  */
 function ws_assist_change_refusal($changes, $key, $max)
 {
-    if (isset($changes[$key]) || (count((array) $changes) < (int) $max)) {
+    if (isset($changes[$key]) || (ws_ai_changes_count($changes) < (int) $max)) {
         return '';
     }
 
@@ -1676,7 +1679,9 @@ function ws_assist_tool_run($row, &$state, $name, $args)
     }
 
     // A turn of a list works on its record in hand; another is only read.
-    $other = isset($state['record']) && ($state['record'] !== $type . ':' . $id);
+    // A chain names a record in each step (ws_assist_chain_refusal()).
+    $chain = ($name === 'propose_change') && !empty($args['chain']);
+    $other = !$chain && isset($state['record']) && ($state['record'] !== $type . ':' . $id);
 
     if ($other && in_array($name, array('propose_change', 'write_translation', 'ask_question'), true)) {
         ws_assist_log((int) $job['id'], 'refused', array('tool' => $name, 'record_type' => $type, 'action' => 'other', 'record_id' => $id));
@@ -1708,6 +1713,11 @@ function ws_assist_tool_run($row, &$state, $name, $args)
             // A page's or a record's texts, where translations are not off.
             $present = ws_assist_tr_read(ws_ai_record_present(ws_ai_viewer((int) $job['actor_id']), $type, $id), $job, $type, $id);
 
+            if ($type === 'order') {
+                require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_chain_order.php');
+                $present = ws_change_order_now_added($present, ws_ai_viewer((int) $job['actor_id']), $type, $id, (array) (ws_ai_app()['scopes'] ?? array()));
+            }
+
             if (empty($present['error'])) {
                 ws_ai_seen_record($state, $type, $id);
                 // In a list another record read is no item of the job.
@@ -1718,6 +1728,13 @@ function ws_assist_tool_run($row, &$state, $name, $args)
             return $present;
 
         case 'propose_change':
+            if ($chain) {
+                require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_chain.php');
+                $refusal = ws_assist_chain_refusal($job, $state, $args);
+
+                return ($refusal !== '') ? array('error' => $refusal) : ws_ai_propose_chain($row, $state, $args);
+            }
+
             $refusal = function_exists('ws_assist_tr_propose_refusal') ? ws_assist_tr_propose_refusal($type, !empty($state['tr_writing'])) : '';
 
             if ($refusal !== '') {
@@ -1876,8 +1893,12 @@ function ws_assist_tool_run($row, &$state, $name, $args)
 function ws_assist_changes_input($changes, $row)
 {
     $rows = array();
+    $chains = array_filter((array) $changes, function ($change) {
+        return isset($change['chain']);
+    });
 
-    foreach (array_chunk(array_values((array) $changes), WS_CHANGES_PER_ANSWER) as $batch) {
+    // The steps of a chain count, so it is a batch of its own.
+    foreach (array_merge(array_chunk($chains, 1), array_chunk(array_diff_key((array) $changes, $chains), WS_CHANGES_PER_ANSWER)) as $batch) {
         $checked = ws_changes_input($batch, (int) $row['requested_by'], (int) $row['channel_id']);
 
         if (!$checked['ok']) {
@@ -2013,6 +2034,11 @@ function ws_assist_change_fields($change)
  */
 function ws_assist_apply_at_once($job, $actor, $change, $item)
 {
+    // A chain always asks the person.
+    if ((int) ($change['chain_id'] ?? 0) > 0) {
+        return false;
+    }
+
     // A job the second pair of eyes did itself waits for a person
     // (assist_second.php).
     $config = json_decode((string) ($job['config'] ?? ''), true);

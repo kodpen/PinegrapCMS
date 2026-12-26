@@ -92,6 +92,7 @@ function ws_ai_agenda_kinds($bookings = null)
             'tag'        => '',
             'scope'      => $scopes['booking']['read'],
             'table'      => 'bookings',
+            'hangs'      => array('order' => 'order_id'),
             'actions'    => array('create', 'update'),
             'required'   => array('name'),
             'names'      => array('name'),

@@ -259,6 +259,7 @@ function ws_claude_api_routes()
                 array('name' => 'more', 'in' => 'body', 'type' => 'bool', 'description' => 'Only for a request asked in the person\'s talk with the assistant: true when the work asked for is not finished with this answer and more steps follow. The answer then ends with a "Go on" button, whose press asks a new request that carries on; say in the text what the next steps are.'),
                 array('name' => 'tasks', 'in' => 'body', 'type' => 'list', 'of' => array('title' => 'string', 'description' => 'string', 'assignees' => 'integer[]', 'due_date' => 'string', 'priority' => 'string', 'new' => 'string', 'replaces' => 'string'), 'max_items' => 10, 'description' => 'Proposed tasks, as objects of {title, description, assignees (user ids), due_date (YYYY-MM-DD), priority (low, normal, high, urgent), new, replaces}. new names the task for a change of this answer that belongs to it (a task_note with task_id new:<name>); replaces as in changes. A task with steps, labels, a column or fields goes in changes (type task).'),
                 ws_api_changes_param('the person who asked'),
+                ws_api_chain_param(false),
                 array('name' => 'fill', 'in' => 'body', 'type' => 'list', 'of' => array('key' => 'string', 'value' => 'string'), 'max_items' => WS_AI_FILL_MOST, 'description' => 'Values for the open screen\'s form, as objects of {key, value} with keys of the last look; a list as a JSON list, an empty value clears the field. Values by the field\'s type: ' . ws_claude_fill_types_text() . '.'),
             ),
         ),
@@ -1097,11 +1098,13 @@ function ws_api_claude_record_present($read)
         'status' => (string) ($read['status'] ?? ''),
         'fields' => isset($read['fields']) ? (object) $read['fields'] : null,
         'lines'  => isset($read['lines']) ? array_values($read['lines']) : null,
+        'can_now' => isset($read['can_now']) ? (object) $read['can_now'] : null,
     );
 }
 
-// lines is null for every record but an order, the only one read with its
-// lines (ws_ai_record_present()).
+// lines and can_now are null for every record but an order, the only one read
+// with its lines (ws_ai_record_present()) and with what can be done to it now
+// (change_chain_order.php).
 function ws_api_claude_record_schema()
 {
     return array(
@@ -1111,6 +1114,7 @@ function ws_api_claude_record_schema()
         'status' => 'string',
         'fields' => 'object?',
         'lines'  => 'WorkspaceRecordLine[]?',
+        'can_now' => 'object?',
     );
 }
 
@@ -1188,6 +1192,11 @@ function ws_api_claude_record($params)
 
     if (isset($read['error'])) {
         api_fail_not_found(lang('Record'));
+    }
+
+    if ($type === 'order') {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_chain_order.php');
+        $read = ws_change_order_now_added($read, $asker, $type, $record_id, api_has_scope(api_current_scopes(), 'erp:read') ? array('erp:read') : array());
     }
 
     api_ok(ws_api_claude_record_present($read));
@@ -1822,7 +1831,7 @@ function ws_api_claude_answer_input_refusal($origin, $params)
         return array('field' => 'no_answer', 'error' => lang('Only a request asked in a channel, a discussion or the daily summary can be closed without an answer.'));
     }
 
-    foreach (array('text' => ($text !== ''), 'tasks' => !empty($params['tasks']), 'changes' => !empty($params['changes'])) as $field => $sent) {
+    foreach (array('text' => ($text !== ''), 'tasks' => !empty($params['tasks']), 'changes' => !empty($params['changes']), 'chain' => !empty($params['chain'])) as $field => $sent) {
         if ($sent) {
             return array('field' => $field, 'error' => lang('A request closed without an answer takes no text, tasks or changes.'));
         }
@@ -2645,7 +2654,7 @@ function ws_api_claude_answer($params)
     // Checked before anything is written: a change that cannot be made
     // refuses the answer, so it comes back with the change fixed or left out.
     // A flow draft waits under the answer as an application's would.
-    $changes = ws_changes_input($params['changes'] ?? array(), (int) $row['requested_by'], (int) $row['channel_id'], 0, false, true, ws_ai_new_names(array('tasks' => $drafts)));
+    $changes = ws_changes_input(ws_api_proposal_sent($params), (int) $row['requested_by'], (int) $row['channel_id'], 0, false, true, ws_ai_new_names(array('tasks' => $drafts)));
 
     if (!$changes['ok']) {
         api_fail_validation($changes['error'], 'changes');
@@ -2670,7 +2679,7 @@ function ws_api_claude_answer($params)
 
     $text = ws_api_claude_text_with_left_out($text, $drafts);
 
-    if ($summary && (!empty($params['tasks']) || !empty($params['changes']))) {
+    if ($summary && (!empty($params['tasks']) || !empty($params['changes']) || !empty($params['chain']))) {
         api_fail_validation(lang('The daily summary is answered with text only: no tasks, no changes.'), empty($params['tasks']) ? 'changes' : 'tasks');
     }
 
@@ -2813,7 +2822,7 @@ function ws_api_claude_place_changes($row, $params, $task_id)
         api_fail_validation(preg_replace('/^changes\[/', 'tasks[', $tasks['error']), 'tasks');
     }
 
-    $changes = ws_changes_input($params['changes'] ?? array(), (int) $row['requested_by'], 0, (int) $task_id, false, true, ws_ai_new_names(array('tasks' => $drafts)));
+    $changes = ws_changes_input(ws_api_proposal_sent($params), (int) $row['requested_by'], 0, (int) $task_id, false, true, ws_ai_new_names(array('tasks' => $drafts)));
 
     if (!$changes['ok']) {
         api_fail_validation($changes['error'], 'changes');

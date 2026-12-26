@@ -531,6 +531,10 @@ function ws_ai_new_cards($proposals)
  */
 function ws_ai_new_called($change)
 {
+    if (isset($change['chain'])) {
+        return lang(array('string' => '{var:1} steps applied in order', 'vars' => count((array) $change['chain'])));
+    }
+
     $kind = ws_change_types()[(string) $change['type']] ?? array();
     $names = array();
 

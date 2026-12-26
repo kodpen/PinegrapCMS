@@ -601,6 +601,11 @@ function ws_assist_card_change_row($state, $title, $type, $change, $entry, $sees
         $row['line'] .= (($row['line'] !== '') ? ' · ' : '') . (string) $entry['approvals'];
     }
 
+    // A step of a chain is applied with the others, never on its own.
+    if ($pending && !empty($entry['chain'])) {
+        $row['line'] .= (($row['line'] !== '') ? ' · ' : '') . (string) $entry['blocked'];
+    }
+
     // A proposal still pending is decided on the card in every state but
     // working: also on a job its run left (cancelled while it waited).
     // "See the difference" opens its drawer (assist_diff.php).

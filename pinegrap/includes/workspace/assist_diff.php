@@ -1016,6 +1016,12 @@ function ws_assist_change_edit($viewer, $change_id, $name, $value)
     }
 
     $change = $context['change'];
+
+    // A step's values are what the steps after it were checked against.
+    if ((int) ($change['chain_id'] ?? 0) > 0) {
+        return array('ok' => false, 'error' => lang('This is one step of several proposed together. They are applied in order, by the person who asked.'));
+    }
+
     $lines = ws_assist_log_lines((string) $context['job']['log']);
     $refusal = ws_assist_diff_edit_refusal($change, $context['entry'], (string) $name, count(ws_assist_approvals_of($lines, (int) $change['id'])));
 
