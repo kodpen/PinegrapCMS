@@ -279,9 +279,10 @@ function ws_assist_trial_refused($lines)
  * @param array[]  $changes   ws_ai_changes (id, record_type, record_id, fields)
  * @param array[]  $lines     the log's lines (kind, item, values)
  * @param callable $item_type a change's kind => its item's kind
+ * @param array|null $reader  sees, closed: whose words are told; null for all
  * @return array[] title, state, text, change
  */
-function ws_assist_trial_rows($items, $changes, $lines, $item_type)
+function ws_assist_trial_rows($items, $changes, $lines, $item_type, $reader = null)
 {
     $by_record = array();
     $asked = array();
@@ -303,7 +304,9 @@ function ws_assist_trial_rows($items, $changes, $lines, $item_type)
     foreach ((array) $items as $item) {
         $proposals = $by_record[(string) $item['record_type'] . ':' . (int) $item['record_id']] ?? array();
         $status = (string) $item['status'];
-        $note = trim((string) ($item['note'] ?? ''));
+        // What was asked and noted of a record, only where the reader opens it.
+        $told = ($reader === null) || ws_assist_record_open($reader, (string) $item['record_type'], (int) $item['record_id']);
+        $note = $told ? trim((string) ($item['note'] ?? '')) : '';
         $row = array('title' => (string) $item['title'], 'state' => 'skip', 'text' => '', 'change' => 0);
 
         if (!empty($proposals)) {
@@ -311,7 +314,7 @@ function ws_assist_trial_rows($items, $changes, $lines, $item_type)
             $row = array('state' => 'ok', 'change' => $proposals[0][0],
                 'text' => lang(array('string' => 'It would propose {var:1} change{suffix:1}.', 'vars' => $count, 'suffix' => ($count === 1) ? '' : 's'))) + $row;
         } elseif (isset($asked[(int) $item['id']])) {
-            $row = array('state' => 'question', 'text' => lang(array('string' => 'It would ask: "{var:1}"', 'vars' => $asked[(int) $item['id']]))) + $row;
+            $row = array('state' => 'question', 'text' => $told ? lang(array('string' => 'It would ask: "{var:1}"', 'vars' => $asked[(int) $item['id']])) : lang('Has a question')) + $row;
         } elseif ($status === 'failed') {
             $row = array('state' => 'failed', 'text' => trim(lang('It would fail.') . ' ' . $note)) + $row;
         } elseif ($status === 'left') {
@@ -819,7 +822,11 @@ function ws_assist_trial_read($viewer, $flow, $job_id)
     $lines = ws_assist_log_lines((string) $job['log']);
     $open = in_array((string) $job['status'], array('queued', 'running'), true);
     $item_type = function_exists('ws_assist_item_type') ? 'ws_assist_item_type' : 'strval';
-    $rows = ws_assist_trial_rows($items, $changes, $lines, $item_type);
+    // The record names the kinds the reader may read, as the run view does.
+    $reader = ws_assist_record_reader($viewer, $job, true);
+    $reader['sees'] = ws_assist_record_kinds($viewer);
+    $reader['closed'] = ws_assist_card_closed($viewer, $job, array_merge($items, $changes));
+    $rows = ws_assist_trial_rows($items, $changes, $lines, $item_type, $reader);
     $questions = count(array_filter($rows, function ($row) {
         return $row['state'] === 'question';
     }));
@@ -833,11 +840,6 @@ function ws_assist_trial_read($viewer, $flow, $job_id)
         $kind = (string) ($kinds[$send['kind']]['label'] ?? $send['kind']);
         $sends[] = ($send['label'] !== '') ? $kind . ' “' . $send['label'] . '”' : $kind;
     }
-
-    // The record names the kinds the reader may read, as the run view does.
-    $reader = ws_assist_record_reader($viewer, $job, true);
-    $reader['sees'] = ws_assist_record_kinds($viewer);
-    $reader['closed'] = ws_assist_card_closed($viewer, $job, array_merge($items, $changes));
 
     $record = ws_assist_record_data($job, $items, $changes, $reader, time());
 

@@ -2679,7 +2679,10 @@ function ws_flow_box_try($viewer, $flow, $data)
 
         // A box inside a loop reads its last pass in that run, as the run
         // view shows it: the item, its place and fields of that pass.
-        $steps = ws_flow_run_steps($run_id);
+        // The records an assistant box kept the titles of are named as the
+        // person trying may read them now.
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_names.php');
+        $steps = ws_assist_steps_as_read($viewer, ws_flow_run_steps($run_id), ws_flow_run_graph($run));
         $values = function_exists('ws_flow_loop_try_values') ? ws_flow_loop_try_values($graph, (string) $node['id'], $steps) : ws_step_node_values(array_filter($steps, function ($row) {
             return ws_flow_step_settled((string) $row['status']);
         }));
