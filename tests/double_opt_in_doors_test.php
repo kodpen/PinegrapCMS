@@ -183,6 +183,21 @@ function test_double_opt_in_a_later_refusal_wins_over_the_link()
 		pg_assert_same($expected, $seen['refused_since'] ?? $seen, $after . ' seconds after the link');
 	}
 
+	foreach (array(
+		'a guest, on the contact itself' => array(array('own', 'checkout', 0), true),
+		'staff' => array(array('other', 'panel', 0), true),
+		'a mailed link' => array(array('other', 'unsubscribe', 0), true),
+		'the provider' => array(array('other', 'complaint', 0), true),
+		'an account that proved the address' => array(array('other', 'checkout', 8), true),
+		'an account that has not' => array(array('other', 'account_unproven', 9), false),
+		'a sign-up of such an account' => array(array('other', 'signup', 9), false),
+		'a guest' => array(array('other', 'checkout', 0), false),
+		'an account of another address' => array(array('other', 'form', 10), false),
+	) as $who => $case) {
+		$seen = _double_opt_in_door(array('refuse' => 60, 'refuse_by' => $case[0]));
+		pg_assert_same($case[1], $seen['refused_since'] ?? $seen, 'refused by ' . $who);
+	}
+
 	$link = array('s' => str_repeat('a', 64), 't' => 1000);
 	pg_assert_same('expired', pg_fs_link_state($link, $link['s'], 1060, false, true));
 	pg_assert_same('confirm', pg_fs_link_state($link, $link['s'], 1060, false, false));

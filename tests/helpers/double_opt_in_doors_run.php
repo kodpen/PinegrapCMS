@@ -10,7 +10,8 @@
  * Usage: php double_opt_in_doors_run.php <json: door (send, fee or staff),
  * double, group, refused, contact, holds, other, groups,
  * membership, fail, field (the form's opt_in field: asked, value, staff),
- * refuse (a refusal this many seconds after the send), quiz_failed (the form's
+ * refuse (a refusal this many seconds after the send), refuse_by (its contact,
+ * source, account), quiz_failed (the form's
  * quiz was not passed), hold (the address has used up its day),
  * twice (the button is pressed once more, or the payment recorded once more),
  * left (the member left the list), again (the form is sent once more),
@@ -38,7 +39,7 @@ if (!class_exists('PDO') || !in_array('sqlite', PDO::getAvailableDrivers(), true
 	exit;
 }
 
-$pg_dd = json_decode((string) $argv[1], true) + array('door' => 'send', 'double' => 1, 'group' => 6, 'refused' => false, 'contact' => 0, 'groups' => array(), 'membership' => 0, 'fail' => 0, 'other' => false, 'field' => null, 'refuse' => 0, 'quiz_failed' => false, 'hold' => false, 'twice' => 0, 'left' => false, 'again' => 0, 'refused_unpaid' => false);
+$pg_dd = json_decode((string) $argv[1], true) + array('door' => 'send', 'double' => 1, 'group' => 6, 'refused' => false, 'contact' => 0, 'groups' => array(), 'membership' => 0, 'fail' => 0, 'other' => false, 'field' => null, 'refuse' => 0, 'refuse_by' => array('own', 'account', 0), 'quiz_failed' => false, 'hold' => false, 'twice' => 0, 'left' => false, 'again' => 0, 'refused_unpaid' => false);
 $pg_dd_trace = array();
 
 $pg_dd_db = new PDO('sqlite::memory:');
@@ -270,7 +271,8 @@ if (!empty($pg_dd_link)) {
 	$pg_dd_out['press'] = array();
 
 	if ($pg_dd['refuse']) {
-		db("INSERT INTO consent_log (contact_id, channel, purpose, status, created_at) VALUES ('" . $pg_dd_link[0] . "', 'email', 'marketing', 'refused', " . (500 + $pg_dd['refuse']) . ")");
+		list($pg_dd_of, $pg_dd_source_of, $pg_dd_by) = $pg_dd['refuse_by'];
+		db("INSERT INTO consent_log (contact_id, person_token, user_id, source, channel, purpose, status, created_at) VALUES (" . (($pg_dd_of === 'own') ? $pg_dd_link[0] : 70) . ", 'person ada@example.com', " . (int) $pg_dd_by . ", '" . e($pg_dd_source_of) . "', 'email', 'marketing', 'refused', " . (500 + $pg_dd['refuse']) . ")");
 		$pg_dd_out['refused_since'] = pg_fs_refused_since($pg_dd_link[0], $pg_dd_link[1], 'ada@example.com', 500);
 	}
 
