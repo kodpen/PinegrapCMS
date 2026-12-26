@@ -6,7 +6,7 @@ module: units_to_send
 
 ## When does an address count as sent in part?
 - `pg_units_part_sent()` over `pg_units_to_send()`: a unit has left and another is still to send. `pg_ship_to_part_sent($order_id, $ship_to_id)` asks it of one address. The rest refunded by lines before it was sent is not waited for.
-- A shop that types tracking numbers alone, or a delivery date alone, has no address sent in part: nothing changed for it.
+- A shop that types tracking numbers alone has an address sent in part only where a line was short of stock (`parcel-carries-what-is-here.md`); one that types a delivery date alone has none.
 
 ## When is the order announced as delivered?
 - Goods brought without a tracking number: the delivery date of a first part announces nothing (`update_order()` gives `first` false). The delivery date of the last part announces `order.delivered`, with the e-mail, the text message and the survey.
