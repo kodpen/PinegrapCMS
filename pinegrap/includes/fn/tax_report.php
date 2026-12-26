@@ -641,7 +641,8 @@ function pg_tax_report_orders(array $ids)
 }
 
 /**
- * The refunds of these orders, oldest first, with the lines they name, and the cards' part of what each order paid.
+ * The refunds of these orders, oldest first, with the lines they name, and
+ * the part of each order its cards paid.
  *
  * @param int[] $ids
  * @return array  orders id => cards (gift_card_redeemed, gift_card_owed), rows as pg_tax_report_back() takes them,
