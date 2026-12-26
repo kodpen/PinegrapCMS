@@ -107,7 +107,10 @@ function ws_model_http($agent, $method, $path, $payload = null, $timeout = 60)
 	if ($during) { $during(count($payloads)); }
 	if ($fault === 'down') { return array('http' => 500, 'json' => array('error' => array('message' => 'overloaded')), 'body' => '', 'headers' => '', 'errno' => 0, 'error' => ''); }
 
-	$json = model_test_stand_in($payload, $fault);
+	// A model without eyes: its service refuses the picture, or falls over it.
+	if (is_array($fault) && is_array($payload['messages'][1]['content'] ?? null)) { return array('http' => $fault[0], 'json' => array('error' => array('message' => $fault[1])), 'body' => json_encode(array('error' => $fault[1])), 'headers' => '', 'errno' => 0, 'error' => ''); }
+
+	$json = model_test_stand_in($payload, is_array($fault) ? '' : $fault);
 
 	foreach ((array) ($json['choices'][0]['message']['tool_calls'] ?? array()) as $call) { $calls[] = $call['function']['name']; }
 
@@ -119,7 +122,7 @@ require_once(PG_FUNCTIONS_DIR . '/includes/fn/ai_prompts.php');
 // The module's own files, without the functions stood in for above. Their
 // own requires stay out: what the loop needs is named here.
 $files = array(
-	'ai.php', 'assistant_talk_questions.php', 'assistant_talk_leave.php', 'ai_product_pictures.php', 'ai_files.php', 'page_ai.php',
+	'ai.php', 'assistant_talk_questions.php', 'assistant_talk_leave.php', 'ai_product_pictures.php', 'ai_images.php', 'ai_files.php', 'page_ai.php',
 	'canvas_ai.php', 'ai_feedback.php', 'ai_own_plans.php', 'ai_screen_fill.php', 'ai_screen.php', 'ai_channel_tools.php',
 	'assistant_talk_ask.php', 'assistant_permission_card.php', 'message_refs.php', 'agent_activity.php', 'ai_allowance.php',
 	'ai_reads.php', 'ai_module_reads.php', 'assistant_talk_cards.php', 'assistant_talk_canvas.php', 'claude.php', 'ai_list.php',
@@ -200,6 +203,26 @@ $scenarios = array(
 			$out[$key] = told(run());
 		}
 		return $out;
+	},
+	'no_picture' => function () {
+		global $fault, $texts, $agent, $payloads;
+		$out = array();
+		foreach (array('refused' => array(400, 'image input is not supported'), 'unparsed' => array(400, 'the image does not match'), 'fell' => array(500, 'overloaded'), 'busy' => array(429, 'slow down')) as $key => $fault) {
+			$texts = array();
+			$payloads = array();
+			$agent['door_error'] = '';
+			$out[$key] = told(run()) + array('door_error' => $agent['door_error'], 'pictures_sent' => count(array_filter($payloads, function ($one) { return is_array($one['messages'][1]['content'] ?? null); })));
+			$out[$key]['card'] = ws_model_test_card($agent, true);
+		}
+		return $out;
+	},
+	'older' => function () {
+		global $agent, $texts;
+		run();
+		$all = json_decode($texts['ws_model_tests'], true);
+		$all[3] = array('version' => 1, 'pictures' => 0, 'passed' => array_values(array_diff($all[3]['passed'], array('picture')))) + $all[3];
+		$texts['ws_model_tests'] = json_encode($all);
+		return told(array()) + array('card' => ws_model_test_card($agent, true));
 	},
 	'changed' => function () {
 		global $agent, $fault;

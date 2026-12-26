@@ -15,6 +15,7 @@ module: ws_file_groups
 - A tool result carries words only, so a PDF is a `file` part of a user message added after the turn's tool results (`ws_ai_file_parts_flush()`, before `ws_ai_save()`).
 - The saved state keeps the part with `pg_message` (the message id) only; `ws_ai_http()` adds the bytes as `file_data` (`data:application/pdf;base64,…`) on each `/chat/completions` call (`ws_ai_file_parts_expand()`), so `ai_state` stays small. A PDF deleted since is said in words.
 - The gateway turns the `file` part into a document (plan PP7: platform work). Limits: 4 MB a PDF (`WS_AI_FILE_PDF_MAX`), 3 PDFs a request (`WS_AI_FILE_PDFS_MAX`).
+- A model assistant whose provider takes no PDF is told so instead (`ws_ai_file_pdf_taken()`, `model-assistant-pictures.md`).
 - A locked (encrypted) PDF, or a file only named .pdf, is refused in words (`ws_ai_file_pdf_refusal()`): sent as a document, the model's service refuses the whole request.
 
 ## Whose rights?
