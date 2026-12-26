@@ -332,8 +332,8 @@ function _pg_offer_first_product_id()
 }
 
 // What a product list of the editor finds for the typed text
-// (pg_product_choice_ids()). 'text' is the line the list shows; the rest is what the
-// editor keeps of a product it names (_pg_offer_products()).
+// (pg_product_choice_ids()). 'text' is the line the list shows; the rest is
+// what the editor keeps of a product it names (_pg_offer_products()).
 function _pg_offer_product_search($q)
 {
     $ids = pg_product_choice_ids($q);
