@@ -2514,8 +2514,7 @@ JS
 	pg_assert_same($post, $result['post'], 'each thread with its value, the field as filled');
 	pg_assert_same(array(1, str_replace('fl_run_template_show', 'fl_run_template_hide', $post) . ' ' . 'Code {{node.web_check_1.status_code}}: {{node.web_check_1.text}} {{node.constants_1.sign}} {{node.email_1.sent}} {{trigger.who}}'),
 		$result['toggled'], 'the template on request');
-	pg_assert_contains('fl_on_done', $result['email'], 'an outcome in words');
-	pg_assert_same('fl_run_values fl_email_body Check › fl_values_outcome: done fl_run_template_show', $result['email'], 'a skipped box: its values, no filled field');
+	pg_assert_same('fl_run_values fl_email_body Check › fl_values_outcome: fl_on_done fl_run_template_show', $result['email'], 'a skipped box: its values, no filled field');
 	pg_assert_same('fl_run_values fl_title Post › Message: fl_run_value_pending fl_run_template_show', $result['task'], 'a box not reached: no filled field');
 	pg_assert_same(null, $result['nothing'], 'a box that reads nothing lists nothing');
 }
