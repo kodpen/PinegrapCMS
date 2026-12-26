@@ -1,8 +1,11 @@
 ---
 name: legacy-types-step
-description: The move run's types step (LE5b): a moved page's own System region becomes its page type's widget from a starter built in the browser at Convert; the "Page types" dry run row
+description: The move run's types step (LE5b): it converts no page type in 2026.11.0, the list of kinds measured to look the same is empty; the dry run row that says so; how the step works for a listed kind
 module: legacy_to_designer_run, legacy_to_designer_plan
 ---
+
+## Which page types does it convert?
+- None in 2026.11.0: a kind converts only once it is measured to look the same ([[legacy-types-measured]]). Below: what the step does with a listed kind.
 
 ## What does the types step do?
 - Last step of every style, alone and in a set (`pg_ltd_steps()`): `pg_ltd_run_types()` reads each moved page whose tree still holds its own System region (`pg_ltd_tree_has_own_system()`), a set's pages by their `origins`.
