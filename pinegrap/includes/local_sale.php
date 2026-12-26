@@ -576,19 +576,52 @@ function local_sale_stock_units($total, $at_location)
  */
 function local_sale_product_stock($product)
 {
-    $total = (int) ($product['inventory_quantity'] ?? 0);
-    $product_id = array_key_exists('product_id', $product) ? (int) $product['product_id'] : (int) ($product['id'] ?? 0);
-    $at_location = null;
+    return local_sale_products_stock(array($product))[0];
+}
 
-    if (($product_id > 0) && function_exists('pg_stock_quantity_at')) {
-        // A bundle has what its parts there allow; a row read without the
-        // bundle column is looked up.
-        $location_id = pg_stock_default_location();
-        $at_location = ((int) ($product['bundle'] ?? 1) === 1) ? pg_bundle_quantity_at($product_id, $location_id) : null;
-        $at_location = $at_location ?? pg_stock_quantity_at($product_id, $location_id, $total);
+/**
+ * local_sale_product_stock() of several products or cart lines, the stock
+ * read once for all of them.
+ *
+ * @param array $products as local_sale_product_stock() takes one
+ * @return int[] the same keys => units
+ */
+function local_sale_products_stock(array $products)
+{
+    $units = array();
+    $ids = array();
+    $totals = array();
+    $maybe_bundles = array();
+
+    foreach ($products as $key => $product) {
+        $product_id = array_key_exists('product_id', $product) ? (int) $product['product_id'] : (int) ($product['id'] ?? 0);
+        $units[$key] = (int) ($product['inventory_quantity'] ?? 0);
+
+        if ($product_id > 0) {
+            $ids[$key] = $product_id;
+            $totals[$product_id] = $units[$key];
+
+            // A row read without the bundle column is looked up.
+            if ((int) ($product['bundle'] ?? 1) === 1) {
+                $maybe_bundles[] = $product_id;
+            }
+        }
     }
 
-    return local_sale_stock_units($total, $at_location);
+    if (!$ids || !function_exists('pg_stock_quantities_at')) {
+        return $units;
+    }
+
+    // A bundle has what its parts there allow.
+    $location_id = pg_stock_default_location();
+    $at_location = $maybe_bundles ? pg_bundles_quantity_at($maybe_bundles, $location_id) : array();
+    $at_location += pg_stock_quantities_at(array_diff_key($totals, $at_location), $location_id);
+
+    foreach ($ids as $key => $product_id) {
+        $units[$key] = local_sale_stock_units($units[$key], $at_location[$product_id] ?? null);
+    }
+
+    return $units;
 }
 
 /**
@@ -1967,11 +2000,15 @@ function local_sale_render_rows($lines, $line_errors = array(), $flash_id = 0)
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_own_picture.php');
     $lines = pg_product_rows_pictures_shown($lines);
 
-    foreach ($lines as $line) {
+    $stocks = local_sale_products_stock(array_filter($lines, function ($line) {
+        return (int) $line['inventory'] === 1;
+    }));
+
+    foreach ($lines as $key => $line) {
         $number++;
         $id = (int) $line['id'];
         $tracked = ((int) $line['inventory'] === 1);
-        $stock = $tracked ? local_sale_product_stock($line) : 0;
+        $stock = $stocks[$key] ?? 0;
         $at_limit = $tracked && ((int) ($line['backorder'] ?? 0) !== 1) && ((int) $line['quantity'] >= $stock);
         $error = isset($line_errors[$id]) ? (string) $line_errors[$id] : '';
         $label = local_sale_product_label($line);

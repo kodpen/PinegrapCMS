@@ -109,7 +109,10 @@ if ($request === 'search_products') {
     $results = array();
     $exempt = local_sale_tax_exempt();
     $include = pg_prices_include_tax();
-    foreach ((array) $rows as $row) {
+    $stocks = local_sale_products_stock(array_filter((array) $rows, function ($row) {
+        return (int) $row['inventory'] === 1;
+    }));
+    foreach ((array) $rows as $key => $row) {
         $rate = $exempt ? 0.0 : local_sale_line_rate($row);
         $price = pg_price_without_tax(pg_local_order_round($row['price']), pg_local_order_untaxed_rate($row, $exempt, $include), pg_local_order_step());
         $results[] = array(
@@ -118,8 +121,8 @@ if ($request === 'search_products') {
             'short_description' => (string) $row['short_description'],
             'inventory' => (int) $row['inventory'],
             // What the till may sell: the default location's units on a
-            // site with stock locations (local_sale_product_stock()).
-            'inventory_quantity' => ((int) $row['inventory'] === 1) ? local_sale_product_stock($row) : 0,
+            // site with stock locations (local_sale_products_stock()).
+            'inventory_quantity' => $stocks[$key] ?? 0,
             // Sold past its stock (local_sale_stock_error()).
             'backorder' => (int) $row['backorder'],
             'price_text' => local_sale_money_text(pg_local_order_unit_shown($price, $rate, $include, local_sale_prices_net())),
