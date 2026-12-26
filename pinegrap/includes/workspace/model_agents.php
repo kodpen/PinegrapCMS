@@ -1066,22 +1066,24 @@ function ws_model_http($agent, $method, $path, $payload = null, $timeout = 60)
 
     $out = ws_model_http_once($agent, $method, $path, $payload, $options);
 
-    // A reasoning model (OpenAI's o-series and gpt-5) refuses the loop's
-    // temperature with HTTP 400: asked once more without it.
-    if (($method === 'POST') && (isset($payload['temperature']) || isset($payload['top_p'])) && ws_model_sampling_refused($out)) {
+    // Asked again without what the provider refused, each thing once and in
+    // the order the provider names them.
+    while ($method === 'POST') {
         $payload = (array) $payload;
-        unset($payload['temperature'], $payload['top_p']);
-        $out = ws_model_http_once($agent, $method, $path, $payload, $options);
-    }
 
-    // Reasoning of an earlier round that the provider can no longer read:
-    // asked once more with the conversation's words and calls alone.
-    if (($method === 'POST') && (ws_model_api($provider) === 'responses') && ws_model_responses_items_refused($out)) {
-        $plain = ws_model_without_items((array) $payload);
-
-        if ($plain !== (array) $payload) {
-            $out = ws_model_http_once($agent, $method, $path, $plain, $options);
+        if ((isset($payload['temperature']) || isset($payload['top_p'])) && ws_model_sampling_refused($out)) {
+            // A reasoning model (OpenAI's o-series and gpt-5) refuses the
+            // loop's temperature with HTTP 400.
+            unset($payload['temperature'], $payload['top_p']);
+        } elseif ((ws_model_api($provider) === 'responses') && ws_model_responses_items_refused($out) && (ws_model_without_items($payload) !== $payload)) {
+            // Reasoning of an earlier round that the provider can no longer
+            // read: the conversation's words and calls alone.
+            $payload = ws_model_without_items($payload);
+        } else {
+            break;
         }
+
+        $out = ws_model_http_once($agent, $method, $path, $payload, $options);
     }
 
     return $out;

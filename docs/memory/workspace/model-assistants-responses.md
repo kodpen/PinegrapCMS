@@ -18,7 +18,7 @@ description: OpenAI and xAI model assistants are asked through the Responses API
 
 ## How does a reasoning model get its reasoning back?
 - `ws_model_http()` gives `items` (`by`: provider and model, `output`) for an answer with reasoning and calls; `ws_ai_step()` keeps it as `model_items` on the stored turn, in `ws_ai_requests.ai_state`. The next request sends the items as they came, in their order.
-- Another provider or model gets the words and calls alone (`ws_model_without_items()`). Reasoning the provider can not read (HTTP 400 naming `encrypted`) is left out and the call made once more.
+- Another provider or model gets the words and calls alone (`ws_model_without_items()`). Reasoning the provider can not read (HTTP 400 naming `encrypted`) is left out and the call made once more; so is a refused temperature, each once and in the order the provider names them (`ws_model_http()`). The request keeps the old items, so each later round of it is refused once and asked again.
 
 ## What does the card show for a model that is not served there?
 - "{name} answered HTTP 404.", the provider's words, then "Choose a model that the provider serves in its Responses API." (`ws_model_responses_model_refused()`, read from the error).

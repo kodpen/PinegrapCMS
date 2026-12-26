@@ -312,6 +312,44 @@ function test_workspace_model_responses_refused_reasoning_and_sampling()
 	pg_assert_same(array('function_call', 'function_call_output'), array_column($run['sent'][4]['body']['input'], 'type'));
 }
 
+/**
+ * The provider names one fault at a time and in its own order: the reasoning
+ * first, the temperature once that is gone. Each is put right once.
+ */
+function test_workspace_model_responses_refusals_in_either_order()
+{
+	$sampling = array('status' => 400, 'body' => array('error' => array('message' => "Unsupported parameter: 'temperature' is not supported with this model.", 'param' => 'temperature', 'code' => 'unsupported_parameter')));
+	$sealed = array('status' => 400, 'body' => array('code' => 'invalid-argument', 'error' => 'Could not decrypt the provided encrypted_content.'));
+	$calls = array(
+		workspace_model_responses_test_payload(array(array('role' => 'user', 'content' => 'Go.'))),
+		workspace_model_responses_test_payload(array(array('role' => 'tool', 'tool_call_id' => 'c1', 'content' => 'Done'))),
+	);
+	$first = workspace_model_responses_test_answer(array(
+		workspace_model_responses_test_reasoning('rs_1', 'x'),
+		workspace_model_responses_test_call('c1', 'read_record', '{}'),
+	));
+	$last = workspace_model_responses_test_answer(array(workspace_model_responses_test_words('Fine.')));
+
+	foreach (array('reasoning first' => array($sealed, $sampling), 'temperature first' => array($sampling, $sealed)) as $order => $refusals) {
+		$run = workspace_model_responses_test_run($calls, array_merge(array($first), $refusals, array($last)));
+
+		if ($run === null) {
+			return;
+		}
+
+		$sent = $run['sent'];
+
+		pg_assert_same(4, count($sent), $order);
+		pg_assert_same('Fine.', $run['answers'][1]['choices'][0]['message']['content'] ?? null, $order);
+		pg_assert_same(false, strpos($sent[3]['raw'], '"temperature"'), $order);
+		pg_assert_same(false, strpos($sent[3]['raw'], 'encrypted_content'), $order);
+	}
+
+	// The same refusal twice is not asked a third time.
+	$run = workspace_model_responses_test_run($calls, array($first, $sealed, $sealed, $last));
+	pg_assert_same(3, count($run['sent']));
+}
+
 function test_workspace_model_responses_refused_model()
 {
 	$advice = lang('Choose a model that the provider serves in its Responses API.');
