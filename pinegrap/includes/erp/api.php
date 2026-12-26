@@ -294,7 +294,8 @@ function erp_api_routes()
         'tax2_rate' => 'number',
         'withholding_code' => 'string',
         'withholding_rate' => 'number',
-    ), 'description' => 'The lines, in order. unit_price is required: minor units of the document currency, before tax and discount. quantity is a decimal number written with a point (1.5), 1 when left out, and is priced at the four decimal places it is stored with (1.33335 is 1.3334). discount_rate, tax_rate, tax2_rate and withholding_rate are percentages (20 for 20%). product_id ties the line to a product, whose name and tax rate fill description and tax_rate when they are left out; without a product both are required. unit is the UN/ECE unit code, C62 (piece) when left out. withholding_code is the VAT withholding code (601 and the like); a code on the list carries its own share, withholding_rate is read only for one that is not. tax2_rate only where the store names a second tax. Totals cannot be sent: the answer carries them.');
+        'on_behalf' => 'boolean',
+    ), 'description' => 'The lines, in order. unit_price is required: minor units of the document currency, before tax and discount. quantity is a decimal number written with a point (1.5), 1 when left out, and is priced at the four decimal places it is stored with (1.33335 is 1.3334). discount_rate, tax_rate, tax2_rate and withholding_rate are percentages (20 for 20%). product_id ties the line to a product, whose name and tax rate fill description and tax_rate when they are left out; without a product both are required. unit is the UN/ECE unit code, C62 (piece) when left out. withholding_code is the VAT withholding code (601 and the like); a code on the list carries its own share, withholding_rate is read only for one that is not. tax2_rate only where the store names a second tax. on_behalf: a fee, a duty or a charge the store pays for its customer and passes on without earning on it. A sales line so marked carries no tax, and any rate sent with it is taken off and named in warnings; a purchase line keeps the tax its supplier charged, which never counts as deductible. Left out, a line already on the document keeps its mark and a new one takes its product\'s. Totals cannot be sent: the answer carries them.');
 
     // The same lines, tied to a purchase order's lines: an invoice draft made
     // from an order names the order line each of its lines delivers, and an
@@ -1231,7 +1232,7 @@ function erp_api_routes()
             'status' => 201,
             'summary' => 'Record an expense',
             'description' => 'Records one expense the way the panel\'s form does. amount is the receipt\'s total, VAT included unless includes_tax is false; tax_amount, when sent, wins over the VAT worked out from tax_rate. The date cannot be after today or in a locked period. cash_account_id records it as paid from that till in the same call (erp_cash:write scope, the owner\'s ERP cash right, a till in the expense\'s currency); otherwise it is left to pay, with due_date. Paying on the spot is closed to an app connected by sign-in over MCP (403 moves_money_closed). A dry run makes every check.',
-            'details' => 'receipt_base64 at most 10 MB, checked before writing. tax_amount wins provided the rate could give it. A dry run checks the payment of one paid on the spot and the receipt file too, and its detail gives the figures it would write. Send an Idempotency-Key: a receipt posted twice is a cost counted twice.',
+            'details' => 'receipt_base64 at most 10 MB, checked before writing. tax_amount wins provided the rate could give it. A dry run checks the payment of one paid on the spot and the receipt file too, and its detail gives the figures it would write. Send an Idempotency-Key: a receipt posted twice is a cost counted twice. With on_behalf the amounts and the VAT stay as the receipt prints them, and tax_deductible is stored as false whatever was sent; 503 service_unavailable before the database update that adds the field.',
             'params' => array(
                 array('name' => 'date', 'in' => 'body', 'type' => 'datetime', 'required' => true, 'description' => 'The day on the receipt. Not after today.'),
                 array('name' => 'category_id', 'in' => 'body', 'type' => 'int', 'min' => 1, 'required' => true, 'description' => 'An active category, see /erp/expense-categories.'),
@@ -1241,6 +1242,7 @@ function erp_api_routes()
                 array('name' => 'tax_amount', 'in' => 'body', 'type' => 'money', 'min' => 0, 'description' => 'The VAT as printed on the receipt, in minor units. Worked out from the rate when left out.'),
                 array('name' => 'tax_only', 'in' => 'body', 'type' => 'bool', 'description' => 'The whole amount is VAT paid at customs, on a paper with no goods: net 0, tax_rate above 0, includes_tax not read. Not for customs duty, nor for VAT declared on the return (postponed accounting, reverse charge). Off by default.'),
                 array('name' => 'tax_deductible', 'in' => 'body', 'type' => 'bool', 'description' => 'Whether the store takes the VAT back. When left out, the category decides (on unless the category is marked otherwise); off makes the VAT part of the cost and keeps it out of the deductible VAT the accountant gets.'),
+                array('name' => 'on_behalf', 'in' => 'body', 'type' => 'bool', 'description' => 'Paid on the customer\'s behalf: a fee, a duty or a charge the store passes on without earning on it. Left out, the category decides. Its VAT is never deductible.'),
                 array('name' => 'supplier', 'in' => 'body', 'type' => 'string', 'max_length' => 255, 'description' => 'Who the receipt is from.'),
                 array('name' => 'supplier_tax_number', 'in' => 'body', 'type' => 'string', 'max_length' => 32, 'description' => 'The supplier\'s tax or identity number, checked like an account\'s.'),
                 array('name' => 'document_no', 'in' => 'body', 'type' => 'string', 'max_length' => 64, 'description' => 'The receipt or document number.'),
@@ -1265,7 +1267,7 @@ function erp_api_routes()
             'dry_run' => true,
             'returns' => 'ErpExpense',
             'summary' => 'Change an expense',
-            'description' => 'Changes only the fields sent. A paid expense keeps its date and its figures - they are what left the till - so on one only category_id, supplier, supplier_tax_number, document_no, description and tax_deductible can change; sending the others is refused. A cancelled expense, or one dated in a locked period, is not changed. Sending amount alone keeps includes_tax on and works the VAT out again from the rate. A dry run makes every check and its detail names the fields that would change. PATCH is accepted beside POST.',
+            'description' => 'Changes only the fields sent. A paid expense keeps its date and its figures - they are what left the till - so on one only category_id, supplier, supplier_tax_number, document_no, description, tax_deductible and on_behalf can change; sending the others is refused. A cancelled expense, or one dated in a locked period, is not changed. Sending amount alone keeps includes_tax on and works the VAT out again from the rate. A dry run makes every check and its detail names the fields that would change. PATCH is accepted beside POST.',
             'params' => array(
                 array('name' => 'id', 'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true),
                 array('name' => 'date', 'in' => 'body', 'type' => 'datetime'),
@@ -1276,6 +1278,7 @@ function erp_api_routes()
                 array('name' => 'tax_amount', 'in' => 'body', 'type' => 'money', 'min' => 0, 'nullable' => true, 'description' => 'null or an empty value works it out again from the rate.'),
                 array('name' => 'tax_only', 'in' => 'body', 'type' => 'bool', 'description' => 'true makes the whole amount VAT paid at customs, false splits the total by the rate again. Kept as it is when left out; refused on one that repeats.'),
                 array('name' => 'tax_deductible', 'in' => 'body', 'type' => 'bool'),
+                array('name' => 'on_behalf', 'in' => 'body', 'type' => 'bool', 'description' => 'While it is on, tax_deductible is false whatever was sent; switched off, tax_deductible stays false until it is sent.'),
                 array('name' => 'supplier', 'in' => 'body', 'type' => 'string', 'max_length' => 255),
                 array('name' => 'supplier_tax_number', 'in' => 'body', 'type' => 'string', 'max_length' => 32),
                 array('name' => 'document_no', 'in' => 'body', 'type' => 'string', 'max_length' => 64),
@@ -1992,7 +1995,7 @@ function erp_api_routes()
             'returns' => 'ErpVatReport',
             'summary' => 'The VAT report of a period',
             'description' => 'The tax of a period\'s sales less sales returns (calculated), of purchases less returns to suppliers plus the deductible tax on expenses (deductible), and the difference: the panel\'s tax report figures. By document kind, rate, withholding code and month, in the store currency; drafts and cancelled documents count for nothing (cancelled counts them). Name a month, or from and to; the current month when neither is sent; at most two years.',
-            'details' => 'The same figures as the accountant\'s pack. A rates line with at_import true is the VAT of the expenses that are all tax (tax_only), paid at customs; its net is 0.',
+            'details' => 'The same figures as the accountant\'s pack. A rates line with at_import true is the VAT of the expenses that are all tax (tax_only), paid at customs; its net is 0. The tax of purchase lines paid on the customer\'s behalf (on_behalf) is not deductible: it is in no rates line and in neither vat nor tax2, but in on_behalf_tax of its kind, so net, vat, tax2 and on_behalf_tax less withholding make the total.',
             'params' => array(
                 array('name' => 'month', 'in' => 'query', 'type' => 'string', 'max_length' => 7, 'description' => 'YYYY-MM.'),
                 array('name' => 'from', 'in' => 'query', 'type' => 'datetime', 'description' => 'The first day of the period, with to.'),

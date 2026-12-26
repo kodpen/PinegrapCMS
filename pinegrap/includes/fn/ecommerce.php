@@ -13718,6 +13718,12 @@ function pg_product_copy_extra_sql($row, $ai_fields, $now = null)
         $values .= "'" . pg_product_tax_class_parse($row['tax_class']) . "',";
     }
 
+    // Money the store passes on for its customer: a copy is the same charge.
+    if (array_key_exists('on_behalf', $row)) {
+        $columns .= 'on_behalf,';
+        $values .= "'" . (((string) $row['on_behalf'] === '1') ? 1 : 0) . "',";
+    }
+
     // The "Gives tickets" mark (11.0.247): a copy of a ticket product left
     // without it sold places that gave no ticket.
     if (array_key_exists('gives_tickets', $row)) {
@@ -18317,6 +18323,7 @@ function pg_products_import_fixed_column($heading)
         'price' => 'price',
         'taxable' => 'taxable',
         'tax_rate' => 'tax_rate',
+        'on_behalf' => 'on_behalf',
         'selection_type' => 'selection_type',
         'default_quantity' => 'default_quantity',
         'minimum_quantity' => 'minimum_quantity',

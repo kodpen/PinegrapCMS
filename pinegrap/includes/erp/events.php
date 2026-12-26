@@ -24,6 +24,8 @@ if (!defined('PG_ERP_ENTRY')) {
     exit;
 }
 
+require_once(PG_FUNCTIONS_DIR . '/includes/erp/on_behalf.php');
+
 /**
  * Queue one event for the applications subscribed to it.
  *
@@ -265,7 +267,7 @@ function erp_event_expense($expense_id, $event)
 {
     $expense = db_item("SELECT e.id, e.expense_date, e.category_id, c.name AS category_name, e.supplier, e.supplier_tax_number,
             e.document_no, e.description, e.currency, e.net_amount, e.tax_amount, e.total_amount, e.total_base,
-            e.tax_deductible, e.due_date, e.status, e.paid_date, e.cash_account_id, e.cash_id
+            e.tax_deductible," . (erp_on_behalf_ready('erp_expenses') ? ' e.on_behalf,' : '') . " e.due_date, e.status, e.paid_date, e.cash_account_id, e.cash_id
         FROM erp_expenses e
         LEFT JOIN erp_expense_categories c ON c.id = e.category_id
         WHERE e.id = '" . (int) $expense_id . "' LIMIT 1");
@@ -289,6 +291,7 @@ function erp_event_expense($expense_id, $event)
         'total_amount' => (int) $expense['total_amount'],
         'total_base' => (int) $expense['total_base'],
         'tax_deductible' => ((int) $expense['tax_deductible'] === 1),
+        'on_behalf' => erp_on_behalf_marked($expense),
         'due_date' => erp_event_date($expense['due_date']),
         'status' => (string) $expense['status'],
         'paid_date' => erp_event_date($expense['paid_date']),

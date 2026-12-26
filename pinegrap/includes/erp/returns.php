@@ -32,6 +32,8 @@ if (!defined('PG_ERP_ENTRY')) {
     exit;
 }
 
+require_once(PG_FUNCTIONS_DIR . '/includes/erp/on_behalf.php');
+
 /**
  * Returns raised against an invoice, cancelled ones left out.
  *
@@ -381,6 +383,7 @@ function erp_return_build($parent_lines, $quantities, $step = null)
             'withholding_rate' => $withholding_rate,
             'withholding_amount' => 0,
             'line_total' => $line_total,
+            'on_behalf' => erp_on_behalf_marked($parent) ? 1 : 0,
         );
     }
 
@@ -1017,7 +1020,7 @@ function erp_invoice_return($data)
                 withholding_code = '" . escape($line['withholding_code']) . "',
                 withholding_rate = '" . escape(number_format($line['withholding_rate'], 3, '.', '')) . "',"
                 . (erp_invoice_lines_have_withholding() ? "
-                withholding_amount = '" . (int) $line['withholding_amount'] . "'," : "") . "
+                withholding_amount = '" . (int) $line['withholding_amount'] . "'," : "") . erp_on_behalf_sql($line) . "
                 line_total = '" . (int) $line['line_total'] . "'");
 
         if ($ok === false) {

@@ -10,7 +10,6 @@ description: Tables and columns 2026.11.0 adds in one PR (#21213) before the job
 | `erp_settlements.changed_on`, unique `uniq_pair_day` for `uniq_pair` | poll 480 | #20511 |
 | `erp_invoice_items.unit_price_fine`, `erp_account_prices.price_fine`; `erp_product_costs.avg_cost_fine`, `last_cost_fine`, `erp_stock_moves.unit_cost_fine` | polls 512; 513 | #20596 |
 | `erp_cash_accounts.swift_code`, `routing_code` | poll 517 | #20607 |
-| `on_behalf` on `erp_invoice_items`, `products`, `erp_expenses`, `erp_expense_categories` | poll 518 | #20636 |
 | `products.maximum_quantity_scope`, `maximum_quantity_days` | poll 521 | #20642 |
 | table `calendar_event_products`; `calendar_events.reservations_close_minutes` | polls 503, 508 | #20779 |
 | tables `order_withdrawals`, `order_withdrawal_items`; `order_returns.withdrawal_id`; `products.withdrawal_exempt` | poll 492 | #20780 |

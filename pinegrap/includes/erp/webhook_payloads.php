@@ -90,6 +90,7 @@ function erp_webhook_event_payloads()
 		'total_amount'        => array('integer', 'The total.'),
 		'total_base'          => array('integer', 'The total in the base currency.'),
 		'tax_deductible'      => array('boolean', 'Whether its tax is deductible.'),
+		'on_behalf'           => array('boolean', 'Whether it was paid on the customer\'s behalf, to be passed on without earning on it.'),
 		'due_date'            => array('string?', 'The due date, null for none.'),
 		'status'              => array('string', 'unpaid, paid or cancelled.'),
 		'paid_date'           => array('string?', 'The day it was paid, null while unpaid.'),
@@ -98,7 +99,7 @@ function erp_webhook_event_payloads()
 	);
 
 	$expense_sample = function ($status, $paid) {
-		return array('id' => 64, 'date' => '2026-11-15', 'category_id' => 3, 'category_name' => 'Rent', 'supplier' => 'Kadıköy Properties', 'supplier_tax_number' => '1234567890', 'document_no' => 'K-2026-11', 'description' => 'Shop rent, November', 'currency' => 'TRY', 'net_amount' => 2500000, 'tax_amount' => 500000, 'total_amount' => 3000000, 'total_base' => 3000000, 'tax_deductible' => true, 'due_date' => '2026-11-20', 'status' => $status, 'paid_date' => $paid ? '2026-11-17' : null, 'cash_account_id' => $paid ? 2 : 0, 'cash_id' => $paid ? 905 : 0);
+		return array('id' => 64, 'date' => '2026-11-15', 'category_id' => 3, 'category_name' => 'Rent', 'supplier' => 'Kadıköy Properties', 'supplier_tax_number' => '1234567890', 'document_no' => 'K-2026-11', 'description' => 'Shop rent, November', 'currency' => 'TRY', 'net_amount' => 2500000, 'tax_amount' => 500000, 'total_amount' => 3000000, 'total_base' => 3000000, 'tax_deductible' => true, 'on_behalf' => false, 'due_date' => '2026-11-20', 'status' => $status, 'paid_date' => $paid ? '2026-11-17' : null, 'cash_account_id' => $paid ? 2 : 0, 'cash_id' => $paid ? 905 : 0);
 	};
 
 	$quote = array(

@@ -1995,6 +1995,7 @@
     "{var:1} is out; an answer is expected after {var:2}.": "{var:1} dışarıda; yanıt {var:2} sonrasında bekleniyor.",
     "{var:1} is overdue": "{var:1} gecikti",
     "{var:1} is overdue: this copy comes only if it is done before this copy starts.": "{var:1} gecikti: bu kopya ancak o, bu kopyanın başlangıcından önce biterse açılır.",
+    "{var:1} is paid on the customer's behalf and carries no tax, so this was left out: {var:2}.": "{var:1} müşteri adına ödenmiştir ve vergi taşımaz, bu yüzden şu alınmadı: {var:2}.",
     "{var:1} is part of a bundle. Take it out of the bundle before deleting it.": "{var:1} bir paketin parçası. Silmeden önce paketten çıkarın.",
     "{var:1} is plain text already": "{var:1} zaten düz metin",
     "{var:1} is published.": "{var:1} yayınlandı.",

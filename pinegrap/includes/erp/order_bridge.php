@@ -49,6 +49,7 @@ if (!defined('PG_ERP_ENTRY')) {
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_line_title.php');
 
 require_once(PG_FUNCTIONS_DIR . '/includes/erp/books_start.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/erp/on_behalf.php');
 
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/erp_notice_texts.php');
 
@@ -1436,6 +1437,12 @@ function erp_invoice_from_order_locked($order_id, $options = array())
 
     $built = erp_order_lines($order, $items, null, true);
 
+    // A product paid on the customer's behalf makes its line one, unless the
+    // order charged tax on it: the amounts stay what the order charged.
+    if (erp_on_behalf_ready()) {
+        $built['lines'] = erp_on_behalf_order_lines($built['lines'], erp_on_behalf_products(array_column($items, 'product_id')));
+    }
+
     // What the customer was actually charged. A gift card is a means of
     // payment, so it is added back: the invoice states the whole sale, and the
     // gift card settles its share of it once the document exists. A charge
@@ -1566,7 +1573,7 @@ function erp_invoice_from_order_locked($order_id, $options = array())
                 discount_amount = '" . (int) $line['discount_amount'] . "',
                 tax_rate = '" . escape((string) $line['tax_rate']) . "',
                 tax_total = '" . (int) $line['tax_total'] . "',
-                " . erp_india_line_hs_code_sql($line) . "vat_exemption_code = '" . escape(erp_vat_line_exemption_code($line)) . "',
+                " . erp_india_line_hs_code_sql($line) . "vat_exemption_code = '" . escape(erp_vat_line_exemption_code($line)) . "'," . erp_on_behalf_sql($line) . "
                 line_total = '" . (int) $line['line_total'] . "'");
 
         // A bundle line keeps the components the order sold it with; the
