@@ -173,8 +173,7 @@ function pg_payment_provider_keys_stored($key)
 
     // Both iyzico drivers read the store's config.
     if ($definition['settings'] === 'config') {
-        return defined('ECOMMERCE_IYZIPAY_API_KEY') && ((string) ECOMMERCE_IYZIPAY_API_KEY !== '')
-            && defined('ECOMMERCE_IYZIPAY_SECRET_KEY') && ((string) ECOMMERCE_IYZIPAY_SECRET_KEY !== '');
+        return pg_payment_builtin_keys_stored('Pay With Iyzico');
     }
 
     $fields = pg_payment_fields($key);
@@ -459,7 +458,7 @@ function pg_payment_express_totals($kept, $token, $total)
 function pg_payment_express_refusal($recurring, $total, $token, $ecommerce, $methods = null)
 {
     if ($methods === null) {
-        $methods = pg_payment_checkout_methods(array('recurring' => (bool) $recurring));
+        $methods = pg_payment_checkout_methods(array('recurring' => (bool) $recurring, 'returned' => true));
     }
 
     if (!in_array('PayPal Express Checkout', $methods, true)) {

@@ -62,6 +62,8 @@ function workspace_request_steps_run($scenario)
 		'agent_shown.php'  => array('ws_agent_request_parse'),
 		'assistant_talk_told.php' => array('ws_talk_asker_reads'),
 		'ai.php'           => array('ws_ai_step', 'ws_ai_viewer', 'ws_ai_owner', 'ws_ai_save', 'ws_ai_finish_fail', 'ws_ai_turn_order', 'ws_ai_channel_allowed', 'ws_ai_loop_channel_allowed', 'ws_ai_switched_off'),
+		'./access.php'     => array('ws_talk_model_rows', 'ws_talk_model_id', 'ws_talk_closed_reason', 'ws_talk_closed_sentence', 'ws_assistants_off_note'),
+		'model_agents.php' => array('ws_model_running', 'ws_model_run_as', 'ws_model_channel_allowed'),
 		'delegation.php'   => array('ws_task_delegation_told'),
 		'mcp_agent.php'    => array('ws_mcp_agent_context', 'ws_mcp_agent_post', 'ws_mcp_agent_fail'),
 	) as $file => $names) {
@@ -182,6 +184,11 @@ function ws_ai_finish_answer($row, $state, $text, $steps, $content = '', $id = '
 	db("UPDATE ws_ai_requests SET status = 'answered' WHERE id = " . $row['id'] . " AND status = 'running'");
 	return 'done';
 }
+function ws_model_test_passed($assistant, $part = '') { return (int) db_value("SELECT COUNT(*) FROM ws_model_tests" . (($assistant !== '') ? " WHERE assistant = '" . e($assistant) . "'" : '')) > 0; }
+function ws_model_agent_row($id) { return db_item("SELECT * FROM ws_agents WHERE id = " . (int) $id); }
+function ws_model_agent_missing($agent) { return ($agent['status'] === 'active') ? '' : 'off'; }
+function ws_model_channel_verdict($channel, $reach) { return true; }
+function ws_agent_reach_row($channel, $id) { return null; }
 function ws_talk_job_settle($row) {}
 function ws_talk_job_settled($row) {}
 function ws_talk_job_answered($row, $more) {}
@@ -229,11 +236,19 @@ CREATE TABLE ws_note_groups (id INT, user_id INT, locked INT);
 CREATE TABLE ws_tasks (id INT, title TEXT, creator_id INT, channel_id INT, department_id INT DEFAULT 0, deleted_at INT DEFAULT 0);
 INSERT INTO ws_tasks (id, title, creator_id, channel_id) VALUES (30, 'Paint the door', 2, 10);
 CREATE TABLE ws_task_assignees (task_id INT, user_id INT, assigned_at INT DEFAULT 0);
-CREATE TABLE ws_agents (id INT, app_id INT);
+CREATE TABLE ws_agents (id INT, app_id INT, kind TEXT DEFAULT 'model', status TEXT DEFAULT 'active', handle TEXT DEFAULT 'zed', name TEXT DEFAULT 'Zed', avatar TEXT DEFAULT '');
+INSERT INTO ws_agents (id, app_id) VALUES (3, 5);
+CREATE TABLE ws_model_tests (assistant TEXT);
+INSERT INTO ws_model_tests VALUES ('model:3');
+INSERT INTO ws_channels (id, name, kind, created_by, assistant) VALUES (15, 'talk', 'assistant', 1, 'model:3');
+INSERT INTO ws_channel_members VALUES (15, 1);
+INSERT INTO ws_messages (id, channel_id, body) VALUES (65, 15, 'Ask');
 CREATE TABLE ws_mcp_calls (id INT, message_id INT);
 CREATE TABLE ws_ai_requests (id INTEGER PRIMARY KEY, mcp_server_id INT DEFAULT 7, channel_id INT DEFAULT 0, message_id INT DEFAULT 0, note_id INT DEFAULT 0, note_text TEXT DEFAULT '', task_id INT DEFAULT 0, page_id INT DEFAULT 0, requested_by INT DEFAULT 1, status TEXT DEFAULT 'running', agent TEXT DEFAULT 'ai', assist_job_id INT DEFAULT 0, ai_state TEXT, ai_steps INT DEFAULT 0, ai_attempts INT DEFAULT 0, reply_message_id INT DEFAULT 0, error TEXT DEFAULT '', sent_at INT DEFAULT 0, claimed_at INT DEFAULT 0, answered_at INT DEFAULT 0);");
 $places = array('channel' => array('channel_id' => 10, 'message_id' => 60), 'hall' => array('channel_id' => 11, 'message_id' => 61), 'talk' => array('channel_id' => 12, 'message_id' => 62),
 	'note' => array('note_id' => 20, 'note_text' => 'Ask'), 'task' => array('task_id' => 30, 'note_text' => 'Ask'), 'job' => array('channel_id' => 11, 'assist_job_id' => 4), 'digest' => array('channel_id' => 11, 'note_text' => '(daily summary)'));
+// The same places asked of a model assistant.
+foreach (array('talk' => array('channel_id' => 15, 'message_id' => 65), 'note' => $places['note'], 'digest' => $places['digest']) as $name => $values) { $places['model ' . $name] = $values + array('agent' => 'model:3'); }
 // One request run to its end, or to $most model calls; then the database is put back.
 function run($place, $script, $sql = array(), $tool_sql = array(), $most = 20)
 {
@@ -243,6 +258,7 @@ function run($place, $script, $sql = array(), $tool_sql = array(), $most = 20)
 	$pdo->exec("INSERT INTO ws_ai_requests (" . implode(', ', array_keys($values)) . ") VALUES ('" . implode("', '", $values) . "')");
 	$id = (int) $pdo->lastInsertId();
 	$log = array(); $model = $script; $during = $sql; $after_tool = $tool_sql; $calls = 0; $tools = 0; $queries = 0;
+	ws_model_running(ws_talk_model_id($values['agent'] ?? '') ? array('id' => ws_talk_model_id($values['agent'])) : null);
 	for ($i = 0; $i < $most; $i++) {
 		$row = $pdo->query("SELECT * FROM ws_ai_requests WHERE id = $id")->fetch(PDO::FETCH_ASSOC);
 		if ($row['status'] !== 'running') { break; }
@@ -296,6 +312,15 @@ function workspace_request_steps_closings()
 		'a task\'s channel closed to it' => array('task', 'UPDATE ws_channels SET ai_access = 2 WHERE id = 10', 'Pinegrap AI may not be asked in the channel of this task.'),
 		'a job\'s person gone'    => array('job', 'INSERT INTO ws_profiles VALUES (1, 1)', $person),
 		'the digest\'s person gone' => array('digest', 'INSERT INTO ws_profiles VALUES (1, 1)', $person),
+		'a model\'s talk, the right taken' => array('model talk', 'UPDATE user SET use_assistants = 0 WHERE user_id = 1', $channel),
+		'a model\'s talk, out of the team' => array('model talk', 'INSERT INTO ws_profiles VALUES (1, 1)', $person),
+		'a model\'s talk, switched off' => array('model talk', "UPDATE ws_agents SET status = 'paused'", ws_talk_closed_sentence(array('status' => 'paused', 'app_id' => 5))),
+		'a model\'s talk, removed' => array('model talk', 'DELETE FROM ws_agents', ws_talk_closed_sentence(null)),
+		'a model\'s talk, the test lost' => array('model talk', 'DELETE FROM ws_model_tests', ws_talk_closed_sentence(array('status' => 'active', 'app_id' => 5))),
+		'a model\'s note, the right taken' => array('model note', 'UPDATE user SET use_assistants = 0 WHERE user_id = 1', ws_assistants_off_note()),
+		'a model\'s note, the share taken' => array('model note', 'DELETE FROM ws_note_shares', $note),
+		'a model\'s note, the test lost' => array('model note', 'DELETE FROM ws_model_tests', ws_talk_closed_sentence(array('status' => 'active', 'app_id' => 5))),
+		'a model\'s digest, switched off' => array('model digest', "UPDATE ws_agents SET status = 'paused'", ws_talk_closed_sentence(array('status' => 'paused', 'app_id' => 5))),
 	);
 }
 
@@ -304,9 +329,11 @@ function workspace_request_steps_closings()
 function workspace_request_steps_silent($run, $about)
 {
 	$told = (strpos($about, 'a task\'s channel closed to it') === 0);
+	// Who still opens the note is told why it has no answer.
+	$note = (bool) preg_match('/^a model\'s note, the (right taken|test lost)/', $about);
 
 	foreach ($run['log'] as $line) {
-		pg_assert_false((strpos($line, 'line:') === 0) || ($line === 'note told') || ($line === 'answered') || (!$told && (strpos($line, 'task_assistant') === 0)), $about . ': nothing is written, was ' . $line);
+		pg_assert_false((strpos($line, 'line:') === 0) || (!$note && ($line === 'note told')) || ($line === 'answered') || (!$told && (strpos($line, 'task_assistant') === 0)), $about . ': nothing is written, was ' . $line);
 	}
 }
 
@@ -615,6 +642,7 @@ function test_workspace_request_steps_caches_follow_the_round()
 		'ws_wtable_link_table_read' => 'ws_person_key(', 'ws_change_person' => 'ws_person_key(', 'ws_note_lock_has' => 'ws_person_asks', 'ws_thread_row_key' => 'ws_person_asks', 'ws_thread' => 'ws_thread_row_key(', 'ws_threads_hold' => 'ws_thread_row_key(', 'ws_threads_read' => 'ws_person_key(',
 		'ws_talk_assistant_on' => 'ws_person_asks', 'ws_channel_has_staff' => 'ws_person_asks', 'ws_flow_share_cache' => 'ws_person_asks', 'ws_flow_share_owner_kind' => 'ws_person_asks', 'ws_wtable_home_channel' => 'ws_person_asks',
 		'ws_wtable_owner_present' => 'ws_person_asks', 'pg_folder_access_tree' => 'ws_person_asks', 'get_access_control_type' => 'ws_person_asks',
+		'ws_talk_model_rows' => 'ws_person_asks',
 	) as $function => $key) {
 		pg_assert_contains($key, pg_test_function_source($function), $function);
 	}

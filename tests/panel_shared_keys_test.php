@@ -239,6 +239,77 @@ function test_panel_shared_keys_studio_labels_ask_their_own_keys()
 	}
 }
 
+// The ready-made sections' labels with a sense of their own: key => the plain
+// word, its Turkish, and the section files that ask it and how often.
+function panel_shared_keys_section_labels()
+{
+	return array(
+		'Range (of a car)' => array('Range', 'Menzil', array('dealership' => 1)),
+		'Condition (new or used)' => array('Condition', 'Durum', array('dealership' => 1)),
+		'From (a place)' => array('From', 'Nereli', array('music' => 1)),
+		'Release (of a record)' => array('Release', 'Yayın', array('music' => 1)),
+		'Shows (concerts)' => array('Shows', 'Konserler', array('music' => 1)),
+		'Tour Links (of a band)' => array('Tour Links', 'Turne Bağlantıları', array('music' => 1)),
+		'From (a starting price)' => array('From', 'Başlangıç fiyatı', array('locations' => 1)),
+		'Clear (sky)' => array('Clear', 'Açık', array('planetarium' => 1)),
+		'About Link (what it is)' => array('About Link', 'Bilgi Bağlantısı', array('planetarium' => 1)),
+		'Show Facts (of a dome show)' => array('Show Facts', 'Gösteri Bilgileri', array('planetarium' => 1)),
+		'Object Card (in the sky)' => array('Object Card', 'Gök Cismi Kartı', array('planetarium' => 1)),
+		'Object Facts (in the sky)' => array('Object Facts', 'Gök Cismi Bilgileri', array('planetarium' => 1)),
+		'Legend (of signs)' => array('Legend', 'Açıklamalar', array('planetarium' => 1, 'campsite' => 1)),
+		'Wrap (for a gift)' => array('Wrap', 'Paket', array('boutique' => 3)),
+		'Number (in a list)' => array('Number', 'Numara', array('boutique' => 1, 'store' => 1)),
+		'Size Card (of a ring)' => array('Size Card', 'Ölçü Kartı', array('boutique' => 1)),
+		'Sizes Row (of rings)' => array('Sizes Row', 'Ölçüler Satırı', array('boutique' => 1)),
+		'Room (to stay in)' => array('Room', 'Oda', array('hotel' => 1)),
+		'View (from a room)' => array('View', 'Manzara', array('hotel' => 1)),
+		'Work (of art)' => array('Work', 'Eser', array('artgallery' => 1)),
+		'Availability (of a work)' => array('Availability', 'Satış Durumu', array('artgallery' => 1)),
+		'Available (work for sale)' => array('Available', 'Satışta', array('artgallery' => 3)),
+		'Sold (work)' => array('Sold', 'Satıldı', array('artgallery' => 1)),
+		'Rule (a drawn line)' => array('Rule', 'Çizgi', array('artgallery' => 1)),
+		'Chart (of ages)' => array('Chart', 'Yaş Tablosu', array('veterinary' => 1)),
+		'7 years (of age)' => array('7 years', '7 yaş', array('veterinary' => 1)),
+		'Points (in a list)' => array('Points', 'Maddeler', array('market' => 2)),
+		'Pin (on a picture)' => array('Pin', 'İşaret', array('store' => 1)),
+		'Scale (to compare on)' => array('Scale', 'Ölçek', array('campsite' => 1)),
+	);
+}
+
+function test_panel_shared_keys_section_labels_ask_their_own_keys()
+{
+	$maps = array();
+	foreach (array('tr', 'de', 'es', 'fr') as $code) {
+		$maps[$code] = pg_test_language_map($code);
+	}
+
+	foreach (panel_shared_keys_section_labels() as $key => $label) {
+		list($plain, $turkish, $places) = $label;
+
+		pg_assert_same($turkish, $maps['tr'][$key] ?? null, $key);
+		foreach (array('de', 'es', 'fr') as $code) {
+			pg_assert_true(isset($maps[$code][$key]), $key . ' in ' . $code);
+			pg_assert_false(strpos($maps[$code][$key] ?? '', '(') !== false, $key . ' has no bracket in ' . $code);
+		}
+
+		foreach ($places as $name => $count) {
+			$source = panel_shared_keys_source('assets/js/style_designer_blocks_' . $name . '.js');
+			pg_assert_same($count, substr_count($source, "_sdT('" . $key . "', null, '" . $plain . "')"), $key . ' in ' . $name);
+			pg_assert_false(strpos($source, "_sdT('" . $plain . "')") !== false, 'no plain ' . $plain . ' in ' . $name);
+		}
+	}
+
+	// Where German, Spanish and French had the other sense too.
+	$others = array(
+		array('de', 'Scale (to compare on)', 'Skala'), array('de', 'Clear (sky)', 'Klar'), array('de', 'From (a starting price)', 'Ab'),
+		array('es', 'Chart (of ages)', 'Tabla de edades'), array('es', 'Room (to stay in)', 'Habitación'), array('es', 'Clear (sky)', 'Despejado'),
+		array('fr', 'Chart (of ages)', 'Tableau des âges'), array('fr', 'Work (of art)', 'Œuvre'), array('fr', 'Clear (sky)', 'Dégagé'),
+	);
+	foreach ($others as $other) {
+		pg_assert_same($other[2], $maps[$other[0]][$other[1]] ?? null, $other[1] . ' in ' . $other[0]);
+	}
+}
+
 // The words the other screens read stay as they are.
 function test_panel_shared_keys_studio_leaves_the_shared_words()
 {

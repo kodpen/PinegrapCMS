@@ -1,0 +1,31 @@
+---
+name: erp-order-profit-returns
+description: A return invoice lowers the revenue and product cost of the order's Profit card and Profitability; a refund of the same money counts once; the card says which was used (#21061)
+---
+
+## What does a return invoice take off an order's profit?
+- `includes/erp/order_profit_returns.php`. Architect (2026-12-25, message 8766): it lowers the revenue without its tax on the Profit card and in Profitability; a cancelled one stops counting (a draft never counts, as in Profit and loss). Before #21061 only `orders.refunded_amount` came off, so a sale taken back by an invoice alone kept its whole revenue.
+- Its units' cost comes off too, on rows below zero `returned:<order_item_id>`: on an order costed by its invoice at the cost of the return's stock moves (`erp_profit_move_costs()`, the reader of Profit and loss), else the returned part of the line's `item:` row. One unit sold and returned in full reads revenue 0, cost 0, the fees kept.
+- The cost comes off whether or not the goods went back on the shelf: the return's move is written either way, and goods that are lost are a line of their own in Profit and loss.
+- A unit refunded before it was sent (`unsent:`) and then put on a return invoice loses its cost once (`erp_order_profit_returned_units()`).
+
+## How do a refund and a return invoice of the same money count once?
+- `erp_order_profit_given_back()` (pure). A refund that names its lines (`lines:` notes, `erp-order-refund-lines-noted.md`, or "Return request #<id>") is tied to the return invoice by them: units both name count as the return says, the rest of the refund beside them.
+- What nothing ties: the larger of the two sums. They are compared with their tax, as paid, and only the refund's excess loses the order's share of tax. Compared without tax, a refund and a return of the same 5,500.00 differed by 18.43 where shipping has no tax.
+- Every invoice line returned in full: revenue 0, whatever was refunded.
+- The Profit card says in a sentence which was used (`erp_order_profit_given_back_text()`), worked out as the card is drawn; when the order changed since the last pass it says so instead.
+
+## What does a refund take off when a gift card was sold beside goods?
+- `erp_profit_order_lines()` gives a refund that names its lines to those lines: the card's refund leaves the goods' revenue whole, the goods' refund takes the goods alone. One that names none (a typed amount) is shared by what is left of each, and the Profit card says so. Until #21180 every refund was shared: 10,000.00 refunded for the card left 5,000.00 of goods worth 10,000.00.
+- The Profit card, Profitability and Profit and loss (orders without an invoice) read it from there. An order sold with a card and refunded has `gift card refund` in its basis, so older ones are worked out again.
+- `gift_card_revenue` of `erp_order_profit_input()` is what is left of the card after the refund; `gift_card_charged` is the whole.
+
+## When is it worked out again?
+- `erp_order_profit_with_returns()` puts the standing return invoices in the basis (`return <id>=<total>`), so the hourly recheck reworks the order when one is written or cancelled, and older orders that have one after the update. An order without a return invoice keeps its basis.
+
+## What does Profitability show?
+- Units, revenue share and product cost without the returned units (`erp_profitability_orders_sold_lines()`). An order given back whole keeps its lines with 0 units, to carry its fees.
+- It still differs from Profit and loss by money refunded without a return invoice (Profit and loss reads documents only) and by the day: an order counts on the day it was placed, a return invoice on its own date.
+
+## Where is it tested?
+- `tests/erp_order_profit_returns_test.php`.

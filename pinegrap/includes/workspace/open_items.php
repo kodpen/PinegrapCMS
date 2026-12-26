@@ -201,9 +201,16 @@ function ws_channel_open_items($viewer, $channel, $caller = null)
             . (ws_poll_again_ready() ? ' AND p.withdrawn_at = 0' : '') . "
             ORDER BY p.id DESC LIMIT 30");
 
+        // What the questions among them share, read once.
+        $held = array();
+
+        if ($question_ready) {
+            ws_question_departments_hold(array_filter($rows, 'ws_agent_question_is'), $held);
+        }
+
         foreach ($rows as $row) {
             $question = $question_ready && ws_agent_question_is($row);
-            $asked = $question ? ws_question_asked_ids($channel, ws_tokens($row['body'])) : array();
+            $asked = $question ? ws_question_asked_ids($channel, ws_tokens($row['body']), $held) : array();
 
             // An agent question is on the line only of the people it asks.
             if (!ws_open_items_poll_listed($row, $question_ready, $asked, $me)) {
