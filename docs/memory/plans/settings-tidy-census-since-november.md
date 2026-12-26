@@ -11,10 +11,6 @@ description: Second survey of Site Settings: what was added since 2026-11-21 tha
 - Group: Interest score › Advanced › "Keep the journey for" (`settings/privacy.php:298`, `pgset-interest-score`; read by `pg_lead_keep_months()`) is a keep period that "How long we keep data" (`pgset-retention`, `pg_privacy_retention_overview()`) does not show.
 - Look: Interest score's number boxes print the required star inside the field's line, after the unit; "Remember a tracking code for" has it on the label.
 
-## What is open in Ecommerce?
-- Look: Shipping › "Units of measure" (`settings/commerce.php:271`, `pgset-shipping`) is two plain radios with no help line each, where "Recipient mode" above it is a `pg-seg`. Its pane is the owner's choice (`workflow/decisions-made-schema-60.md`).
-- Look: Store › "Legal return period (days)", "Your own return period (days)" (`fn/return_period.php:541`, `pgset-store`) and Proofs › its two reminder numbers (`fn/order_proofs_reminder.php:259`, `pgset-proofs`) are `pg-f-md`, 304 px; a number is `pg-f-xs`, 176 px, with its unit inside (`ui/settings-card-field-widths.md`).
-
 ## What is open in Assistants and agents?
 - Look: Daily digest (`workspace/digest.php:597`, `pgset-ws-digest`): "Written by", the hour and the channel are stacked selects 1071 px wide.
 - Look: Use by person › "Largest context a person may set" (`workspace/assistant_use.php:397`, `pgset-ws-use`) is a number box 1071 px wide, though its class asks for `w-auto`.
