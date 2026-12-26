@@ -75,7 +75,6 @@ function db_q($sql, $params = array())
 $source = str_replace("\r\n", "\n", (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/seo.php'));
 
 foreach (array(
-	'get_product_groups_in_product_group_tree',
 	'pg_tag_cloud_groups',
 	'delete_tag_cloud_keywords_for_search_results_page',
 	'pg_tag_cloud_insert_rows',
@@ -84,6 +83,10 @@ foreach (array(
 	if (preg_match('/^function ' . $function . '\(.*?^}/ms', $source, $found)) {
 		eval(str_replace(array('mysqli_query(db::$con, ', 'mysqli_fetch_assoc('), array('pg_shop_query(', 'pg_shop_fetch('), $found[0]));
 	}
+}
+
+if (preg_match('/^function pg_product_group_covers\(.*?^}/ms', str_replace("\r\n", "\n", (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/content.php')), $found)) {
+	eval($found[0]);
 }
 
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/tag_cloud_products.php');
@@ -98,6 +101,7 @@ define('ECOMMERCE', true);
 
 function db($sql) { return pg_shop_query($sql); }
 function db_items($sql) { return pg_shop_query($sql)->rows; }
+function db_item($sql) { $rows = pg_shop_query($sql)->rows; return $rows ? $rows[0] : null; }
 function db_value($sql) { $rows = pg_shop_query($sql)->rows; return $rows ? reset($rows[0]) : ''; }
 function pg_catalog_bin_live_sql($table) { return ''; }
 function pg_catalog_bin_ready() { return false; }

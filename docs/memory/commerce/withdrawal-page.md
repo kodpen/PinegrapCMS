@@ -22,7 +22,7 @@ module: withdrawal_page, withdrawal_online, withdrawal_receipt, guest_order_look
 
 ## Where is it switched on?
 - Site Settings › E-Commerce › Withdrawal online: `config_text` row `withdrawal_online`, no row is off. Refused while the legal period is 0, by the value the same save leaves. The card has the sentence for the shop's terms (`pg_withdrawal_online_terms()`).
-- `pg_withdrawal_online_on()` is what every link asks. Off, or the shop off: 404 "This page is not available."; `pg_withdrawal_signed_url()` gives ''.
+- `pg_withdrawal_online_on()` is what every link asks ([[withdrawal-links]]). Off, or the shop off: 404 "This page is not available."; `pg_withdrawal_signed_url()` gives ''.
 - System Status has the tile "Withdrawal Online" while a shop in the EU that sells online has it off (`pg_withdrawal_online_wanted()`): a checkout page or an order of its own site; the till alone is none.
 - No API route: none of the E-Commerce card's switches has one.
 

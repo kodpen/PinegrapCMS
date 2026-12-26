@@ -40,7 +40,7 @@ function test_a_widget_family_comes_alone()
 {
 	$families = array_diff_key(widget_load_test_families(), array('template' => true));
 
-	pg_assert_same(11, count($families), 'the families of one file');
+	pg_assert_same(12, count($families), 'the families apart');
 
 	list($exit, $output) = pg_load_run('
 $files = function () { return array_map("basename", get_included_files()); };
@@ -95,11 +95,32 @@ function test_a_drawn_widget_brings_its_family()
 		pg_assert_same('', $answer['kinds'][$kind]['undefined'], $kind . ' finds all it calls');
 	}
 
-	// The second widget of the menu family, in a process where it is the first.
-	$answer = $run(array('menu_sequence_region'));
+	// The second widget of the menu family and the two of the comments, each
+	// in a process where it is the first of its family.
+	$comments = array('widgets_comments.php', 'widgets_comments_recent.php');
 
-	pg_assert_same(array('widgets_menu.php'), $answer['kinds']['menu_sequence_region']['files']);
-	pg_assert_same('', $answer['kinds']['menu_sequence_region']['undefined']);
+	foreach (array('menu_sequence_region' => array('widgets_menu.php'), 'comments' => $comments, 'comments:recent' => $comments) as $kind => $files) {
+		$answer = $run(array($kind));
+
+		pg_assert_same($files, $answer['kinds'][$kind]['files'], $kind . ' brings its family alone');
+		pg_assert_same('', $answer['kinds'][$kind]['undefined'], $kind . ' finds all it calls');
+	}
+}
+
+// The record of the threads the widgets drew is one, wherever its reader and
+// its writer stand: a page's widget keeps the classic block from drawing the
+// thread a second time, and a page without the widget keeps its block.
+function test_the_classic_comments_block_knows_the_drawn_widget()
+{
+	$output = (string) shell_exec(escapeshellarg(PHP_BINARY) . ' -d memory_limit=256M ' . escapeshellarg(__DIR__ . '/helpers/comments_widget_record_run.php') . ' 2>&1');
+	$answer = json_decode(substr($output, (int) strpos($output, 'answer:') + 7), true);
+	$files = array('widgets_comments.php', 'widgets_comments_recent.php');
+
+	pg_assert_same(array(
+		'plain' => array('pages' => array(), 'classic' => false, 'files' => array(), 'left' => array()),
+		'classic' => array('pages' => array(), 'classic' => true, 'files' => $files, 'left' => array()),
+		'widget' => array('pages' => array(12 => true), 'classic' => false, 'files' => $files, 'left' => array()),
+	), $answer, substr($output, 0, 400));
 }
 
 // A caller of one family that loads another, or one it does not write out, is

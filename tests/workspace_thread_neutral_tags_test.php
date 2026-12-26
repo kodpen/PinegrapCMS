@@ -100,7 +100,7 @@ function test_workspace_thread_neutral_tags_excerpt_cuts_the_neutral_line()
 function test_workspace_thread_neutral_tags_every_place_asks_for_them()
 {
 	$places = array(
-		'ws_thread_start'            => array("ws_plain_excerpt(\$viewer, (string) \$message['body'], WS_THREAD_TITLE_MAX, true)", 'a discussion\'s title'),
+		'ws_thread_start'            => array("ws_plain_excerpt(\$viewer, ws_app_text_as_read(\$message['body'], null, null), WS_THREAD_TITLE_MAX, true)", 'a discussion\'s title'),
 		'ws_message_send'            => array('ws_plain_text($viewer, $body, null, false, true)', 'workspace.message.created'),
 		'ws_task_note_add'           => array("ws_plain_text(\$viewer, \$clean['body'], null, false, true)", 'workspace.task.note_added'),
 		'ws_poll_close'              => array("'question'          => ws_plain_line(\$asker, \$question_body, null, false, true)", 'workspace.poll.closed'),

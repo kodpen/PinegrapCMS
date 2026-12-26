@@ -382,7 +382,7 @@ function ws_flow_actions_without_workspace()
         'ws_flow_template_setup', 'ws_flow_quick_setup', 'ws_flow_quick_check',
         'ws_flow_template_save', 'ws_flow_template_update', 'ws_flow_template_bin',
         'ws_flow_run_start', 'ws_flow_run_now', 'ws_flow_runs_list', 'ws_flow_run_get',
-        'ws_flow_run_cancel', 'ws_flow_step_mend', 'ws_flow_runs_again', 'ws_flow_box_try', 'ws_flow_trial', 'ws_flow_assist_preview', 'ws_flow_counts', 'ws_flow_tidy', 'ws_flow_web_address', 'ws_flow_variable_set',
+        'ws_flow_run_cancel', 'ws_flow_step_mend', 'ws_flow_runs_again', 'ws_flow_box_try', 'ws_flow_trial', 'ws_flow_assist_preview', 'ws_flow_counts', 'ws_flow_tidy', 'ws_flow_web_address', 'ws_flow_variable_set', 'ws_flow_approvers',
         'ws_flow_shares', 'ws_flow_share_set', 'ws_flow_share_remove', 'ws_assist_undo_run',
         'ws_flow_assist_trial',
     );
@@ -1345,6 +1345,13 @@ function ws_handle_action($action, $request)
 
             return ws_action_ok(array('run' => ws_action_flow_run_answer($viewer, $result['run_id']), 'started' => (bool) $result['started'],
                 'run_now' => $after ? ws_flow_run_now_offered($after, 'time') : false));
+
+        // Who an approval box may ask in the channel it names (approvals.php).
+        case 'ws_flow_approvers':
+            $people = function_exists('ws_approval_choices')
+                ? ws_approval_choices($viewer, ws_channel((int) ($request['channel_id'] ?? 0))) : null;
+
+            return ($people === null) ? ws_action_error(lang('That channel could not be found.')) : ws_action_ok(array('people' => $people));
 
         case 'ws_flow_runs_list':
             $flow = ws_flow_for($viewer, (int) ($request['flow_id'] ?? 0), 'view');

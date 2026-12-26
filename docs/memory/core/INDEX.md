@@ -306,6 +306,7 @@
 - lang-file-writes.md: Language file writes refuse text that is not UTF-8 instead of emptying a shard
 - lang-files.md: Turkish wording as sorted shards in includes/local/tr/: why, layout, pg_lang_map() the one reader, old tr.json on updated sites, tr_add.php (adding, removing), tr_resolve.php, check_lang.php, speed
 - lang-function-syntax.md: lang() call forms: plain, variables {var:N}, case modifiers |c |u |l, plural suffix, no text concatenated outside lang(), and the lang(['info' => true]) active-language query.
+- lang-key-behind-condition.md: A text that stands behind a condition inside lang() is checked for its Turkish too; what the check cannot see
 - lang-loader.md: Where lang() lives (includes/fn/lang.php), how get_file.php loads it without functions.php, the software language a request outside init.php speaks
 - lang-pack-french-terms-panel.md: The French word for the panel's actions, states, site and content, people and access, data and settings, with the wrong neighbours named
 - lang-pack-french-terms-shop.md: The French word for data and settings, the Workspace, the shop, invoices and ERP; the agreed short forms for column heads, days and months
@@ -507,6 +508,7 @@
 - reader-language.md: The language a text somebody else reads is written in: pg_site_lang() outside the panel, pg_order_mail_lang() for an order's customer, pg_staff_lang() for staff; the 2026-12-23 hunt
 - record-address-change-sender.md: When a form record's e-mail address is changed, staff say whether the account that sent it keeps seeing it; the panel, the API, a bulk edit and an import [decision: here]
 - record-gate-request-id.md: A record screen's access gate checks the id its handlers read ($_POST on a submit, $_GET on the form), never $_REQUEST [decision: decisions-made-product-232.md]
+- record-given-to-an-account.md: A submitted form without an account is given to one by staff (Account card of Edit Submitted Form, give_to_user_id of the API): who may, what goes with it, what stays, the refusals [decision: here]
 - record-import-erasure.md: An erasure of a person's data reaches the files an import of corrected records keeps (data/record_imports): by record id, previews end, restore files keep working for everybody else [decision: here]
 - record-leaves-its-account-whole.md: "This account no longer sees the record": what goes with the record (contact, followers, support request, unpaid fee order, IP address), what stays, the order of the steps, a part that fails [decision: here]
 - records-restored-from-bin-hunt.md: Bug hunt (2026-12-22, #18188) of what a record gets back from a Recycle Bin: rights on a folder, a design restored twice, a drag out, a file's own name; what read clean, what was left [decision: decisions-made-product-292.md]
@@ -653,5 +655,6 @@
 - web-address-rule.md: Short link destination and auto dialog URL share pg_web_address_problem() on save; pg_address_opens_as_web() and its JS twin guard a stored address where it is printed
 - webauthn-parse-hunt.md: Bug hunt area webauthn-parse (2026-12-08): the passkey verifier in includes/webauthn/ read for CBOR, COSE keys, flags, counter, client data, signatures and hostile bytes; no fault found
 - webauthn-verifier.md: WebAuthn (passkey) verifier in includes/webauthn/ (PR #594): API, what it accepts and refuses, error codes, record fields, W3C test vectors, what a caller must do
+- widget-comments-load.md: How the comments widgets' two files are loaded since functions.php no longer names them: who calls pg_widget_load('comments'), what every drawn page asks without them, what it saved
 - widget-families-left.md: The widget families still loaded by functions.php: files, functions, MB each frees, who calls them from outside, the functions to move to the helpers first
 - widget-files-load.md: How the files of a site's widgets are loaded: pg_widget_load() by family, the doors that call it, the helpers in widget_helpers.php that stay in every load, what the core costs a page

@@ -19,7 +19,7 @@ Server config, router, redirects, updates and TLS, system status, images and upl
 - Set an optional cookie with `pg_consent_setcookie()` (keep a session copy), list it in `pg_consent_catalogue()`, hold third-party tags with `pg_consent_hold_scripts()` (`cookie-consent-new-cookies.md`).
 - Use `HOSTNAME` only for answers back to the visitor; links that leave the request (mails, documents, feeds) use `HOSTNAME_SETTING` (`hostname-in-mail-links.md`).
 - Make a front-end renderer whose output depends on the visitor call `pg_page_cache_personal('<why>')`, and register a header callback only through `pg_header_callback_add()` (`page-cache-gate.md`).
-- Make a change to what pages show that is not a signed-in POST, a content `api.php` row, an MCP write or a `pg_announce()` call `pg_page_cache_mark_dirty()`, and sort a new designer, shared component or explorer sub-action into `pg_page_cache_panel_sub_actions()`, or the file cache serves the old page for the TTL (`page-cache-invalidation.md`).
+- Make a change to what pages show that is not a signed-in POST (a customer's cart and checkout count as none, `page-cache-customer-posts.md`), a content `api.php` row, an MCP write or a `pg_announce()` call `pg_page_cache_mark_dirty()`, and sort a new designer, shared component or explorer sub-action into `pg_page_cache_panel_sub_actions()`, or the file cache serves the old page for the TTL (`page-cache-invalidation.md`).
 - Cut a name a person gave (upload, archive entry, link) with `pg_basename()` and take its stem with `pg_file_name_stem()`, never `basename()` or `pathinfo()`: before PHP 8.0 they drop the non-ASCII letters the name starts with (`file-name-last-segment.md`).
 - Send a stored file's name in Content-Disposition only through `pg_http_content_disposition()`: unquoted, a comma in a name stored before 2026.4.1 makes Chrome refuse the answer (`file-name-comma.md`).
 - Ask `pg_dir_writable()` whether a folder takes a file, never `is_writable()`: PHP on Windows reads the folder's read-only attribute, which OneDrive and Explorer set and which stops no write (`windows-folder-is-writable.md`).
@@ -47,7 +47,7 @@ Server config, router, redirects, updates and TLS, system status, images and upl
 - `office-formula-*`: 7 files.
 - `office-pptx-*`: 9 files.
 - `office-sheet-*`: 30 files; start at `office-sheets.md`.
-- `page-cache-*`: 12 files; start at `page-cache-overview.md`.
+- `page-cache-*`: 15 files; start at `page-cache-overview.md`.
 - `problem-report-*`: 10 files; start at `problem-report.md`.
 - `share-card-*`: 6 files; start at `share-card.md`.
 - `sheet-reader-*`: 6 files; start at `sheet-reader.md`.

@@ -83,6 +83,8 @@ foreach (array('ws_mail_ready', 'ws_mail_phone_ready', 'ws_mail_away_ready', 'ws
 function ws_people($ids) { $people = array(); foreach ($ids as $id) { $people[(int) $id] = array('name' => 'Person ' . (int) $id); } return $people; }
 function e($text) { return str_replace("'", "''", (string) $text); }
 function ws_person_name($id) { return 'Person ' . (int) $id; }
+// The titles have a test of their own (workspace_change_title_person_test.php).
+function ws_titles_as_read($viewer, $rows, $field = 'title') { return $rows; }
 function ws_approval_agent_label($agent) { return '@' . $agent; }
 function pg_short_time_text($time) { return (string) $time; }
 function ws_channel($id) { return array('id' => (int) $id); }

@@ -398,10 +398,75 @@ function ws_talk_screen_links_check($text, $allowed, $all, $base, $exists)
 }
 
 /**
+ * An answer's words with the screens they name in bold or in quotes made
+ * links, each where it is named first, so the reader can open it and its
+ * button follows (ws_talk_screen_link_buttons()). The name is the whole of
+ * what is marked. A name of one word ("Orders") is a screen only beside the
+ * word screen; one of more words ("Page Speed") is one by itself. Code, a
+ * link's own words and a screen the answer links already stay as written.
+ * Pure.
+ *
+ * @param string $text
+ * @param array  $screens relative address => label, name, english: the reader's
+ * @param string $base    ws_talk_screens_base()
+ * @return string
+ */
+function ws_talk_screens_named($text, $screens, $base)
+{
+    $text = (string) $text;
+    $names = array();
+
+    foreach ((array) $screens as $url => $screen) {
+        foreach (array($screen['name'] ?? '', $screen['label'] ?? '', $screen['english'] ?? '') as $name) {
+            $name = ws_talk_screens_fold(trim((string) $name));
+
+            if (($name !== '') && !isset($names[$name])) {
+                $names[$name] = (string) $url;
+            }
+        }
+    }
+
+    $linked = array();
+    $pairs = array('**' => '**', '“' => '”', '"' => '"');
+    $word = '(?:screen|ekran|bildschirm|pantalla|[ée]cran)';
+    $pattern = '/(?:```|~~~).*?(?:```|~~~|\z)|`[^`\n]*`|\[[^\]\n]{1,300}\]\([^)\n]*\)|(\*\*|“|")([^*“”"\[\]\n]{2,80})(\*\*|”|")/su';
+    $out = '';
+    $done = 0;
+
+    if (empty($names) || !preg_match_all($pattern, $text, $matches, PREG_SET_ORDER | PREG_OFFSET_CAPTURE)) {
+        return $text;
+    }
+
+    foreach ($matches as $match) {
+        $name = isset($match[2]) ? trim($match[2][0]) : '';
+        $url = ($name !== '') ? ($names[ws_talk_screens_fold($name)] ?? null) : null;
+
+        if (($url === null) || ($pairs[$match[1][0]] !== $match[3][0]) || isset($linked[$url]) || (strpos($text, '](' . $base . $url . ')') !== false)) {
+            continue;
+        }
+
+        $end = $match[0][1] + strlen($match[0][0]);
+
+        if (!preg_match('/\s/u', $name)
+            && !preg_match('/^\**[ \t]*' . $word . '/iu', substr($text, $end))
+            && !preg_match('/' . $word . '\p{L}*[ \t]*:?[ \t]*\**\z/iu', substr($text, 0, $match[0][1]))) {
+            continue;
+        }
+
+        $linked[$url] = true;
+        $out .= substr($text, $done, $match[0][1] - $done) . $match[1][0] . '[' . $name . '](' . $base . $url . ')' . $match[3][0];
+        $done = $end;
+    }
+
+    return $out . substr($text, $done);
+}
+
+/**
  * An answer's words with its links to this site's screens checked for the
- * person who asked (ws_talk_screen_links_check()). Words that name no
- * address under the software folder are given back untouched, with nothing
- * read.
+ * person who asked (ws_talk_screen_links_check()), and the screens it names
+ * without a link linked (ws_talk_screens_named()). Words that hold no
+ * address under the software folder and mark no name are given back
+ * untouched, with nothing read.
  *
  * @param int    $user_id the person who asked
  * @param string $text
@@ -412,18 +477,21 @@ function ws_talk_screen_links_keep($user_id, $text)
     $base = ws_talk_screens_base();
     $path = (string) (parse_url($base, PHP_URL_PATH) ?: '/');
 
-    if (($base === '') || ($path === '/') || (strpos((string) $text, $path) === false) || !function_exists('ws_ai_viewer')) {
+    if (($base === '') || ($path === '/') || !function_exists('ws_ai_viewer')
+        || ((strpos((string) $text, $path) === false) && !preg_match('/\*\*|[“"]/u', (string) $text))) {
         return (string) $text;
     }
 
     $viewer = ws_ai_viewer((int) $user_id);
     $screens = $viewer ? ws_talk_screens_of($viewer) : array('sections' => array(), 'panel' => array());
 
-    $checked = ws_talk_screen_links_check($text, $screens['sections'] + $screens['panel'], ws_talk_screens_all(), $base, function ($file) {
+    $mine = $screens['sections'] + $screens['panel'];
+
+    $checked = ws_talk_screen_links_check($text, $mine, ws_talk_screens_all(), $base, function ($file) {
         return is_file(PG_FUNCTIONS_DIR . '/' . $file);
     });
 
-    return $checked['text'];
+    return ws_talk_screens_named($checked['text'], $mine, $base);
 }
 
 /**

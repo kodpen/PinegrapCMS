@@ -1026,7 +1026,7 @@ function ws_inbox_describe($viewer, $row)
             // An answer from outside names no account; a line that names one
             // is about somebody asked who is gone (gone_work.php).
             if (((string) $row['kind'] === 'approval_answered') && ((int) $row['actor_id'] > 0)) {
-                return ws_gone_approval_describe($row, $base);
+                return ws_gone_approval_describe($viewer, $row, $base);
             }
 
             if (function_exists('ws_approval_inbox_describe')) {
@@ -2306,6 +2306,12 @@ function ws_bell_act($viewer, $row)
     switch (ws_bell_act_kind($kind, is_array($run) ? (string) $run['status'] : '')) {
         case 'approve':
             $approval = ws_approval_of_message((int) ($row['message_id'] ?? 0));
+
+            // A closed request is told apart here: the check would read who
+            // closed it, for words this row does not show.
+            if ($approval && (((int) $approval['closed_at'] > 0) || ws_approval_due($approval, time()))) {
+                return null;
+            }
 
             if (!$approval || !ws_approval_decide_check($viewer, $approval, 'approve', '')['ok']) {
                 return null;

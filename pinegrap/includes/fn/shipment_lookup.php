@@ -489,9 +489,10 @@ function pg_shipment_lookup_home($title, $host, $path, $language_path)
  * @param  string $answer   HTML of the answer, '' before a lookup
  * @param  string $language the page's language code
  * @param  array  $home     pg_shipment_lookup_home()
+ * @param  string $after    HTML under the form, '' for none
  * @return string HTML
  */
-function pg_shipment_lookup_page_html($number, $email, $answer, $language, $home)
+function pg_shipment_lookup_page_html($number, $email, $answer, $language, $home, $after = '')
 {
     $title = lang('Track Your Shipment');
 
@@ -516,6 +517,7 @@ button { margin-top: 1rem; padding: .5rem 1.25rem; font: inherit; color: #fff; b
 .pg-track-head { display: flex; justify-content: space-between; gap: 1rem; }
 .pg-track-status { color: #495057; }
 .pg-track-dates { color: #495057; font-size: .9rem; }
+.pg-track-withdraw { margin: 1.5rem 0 0; }
 </style>
 </head>
 <body>
@@ -531,6 +533,7 @@ button { margin-top: 1rem; padding: .5rem 1.25rem; font: inherit; color: #fff; b
 <input type="email" id="email_address" name="email_address" value="' . h($email) . '" autocomplete="email" required maxlength="100">
 <button type="submit">' . h(lang('Track')) . '</button>
 </form>
+' . $after . '
 </main>
 </body>
 </html>';

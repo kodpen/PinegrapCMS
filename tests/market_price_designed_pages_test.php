@@ -171,6 +171,7 @@ function db_items($sql) {
 function db_value($sql) { $GLOBALS["pg_queries"][] = $sql; return ""; }
 function db_item($sql) { $GLOBALS["pg_queries"][] = $sql; return array(); }
 function pg_schema_has($table, $column = null) { return true; }
+function e($value) { return $value; }
 function h($content) { return htmlspecialchars((string) $content, ENT_QUOTES, "UTF-8"); }
 function get_discounted_product_prices($for_member = true) { return array(5 => 8008.0); }
 function pg_page_offer_prices($for_member = true) { return get_discounted_product_prices($for_member); }
@@ -191,7 +192,7 @@ define("PG_ERP_ENTRY", true);
 eval(' . var_export('?>' . $functions, true) . ');
 ';
 
-	foreach (array('asset_version', 'order_currency', 'markets', 'market_cart', 'market_prices', 'bundles', 'price_history', 'preorder', 'tax_inside', 'tax_note', 'widget_helpers', 'widgets_catalog') as $name) {
+	foreach (array('asset_version', 'config_text', 'order_currency', 'markets', 'market_cart', 'market_prices', 'bundles', 'price_history', 'preorder', 'tax_inside', 'tax_note', 'widget_helpers', 'widgets_catalog') as $name) {
 		if (is_file(PG_FUNCTIONS_DIR . '/includes/fn/' . $name . '.php')) {
 			$script .= 'require_once ' . var_export(PG_FUNCTIONS_DIR . '/includes/fn/' . $name . '.php', true) . ";\n";
 		}

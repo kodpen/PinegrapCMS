@@ -970,9 +970,10 @@ function ws_poll_create($viewer, $channel, $data, $app_id = 0)
         ws_question_ring($channel, (int) $sent['message_id'], ws_tokens($checked['question']));
     }
 
-    // A tag in the question or an option wakes in an agent channel when its
-    // manager asked (ws_message_ask_item()).
-    ws_message_ask_item($viewer, $channel, (int) $sent['message_id'], '', ws_poll_tag_text($checked['question'], $options), ws_message_by_app($app_id));
+    // In an agent channel a tag in the question wakes as a message's does, one
+    // in an option when a manager asked.
+    require_once(dirname(__FILE__) . '/poll_agent_votes.php');
+    ws_poll_ask_tags($viewer, $channel, (int) $sent['message_id'], array(), array('question' => $checked['question'], 'options' => $options), ws_message_by_app($app_id));
 
     return array('ok' => true, 'error' => '', 'field' => '', 'message_id' => (int) $sent['message_id'], 'poll_id' => $poll_id, 'everyone_rung' => (int) ($sent['everyone_rung'] ?? 0),
         'apps_unread' => $sent['apps_unread'] ?? array(), 'apps_untold' => $sent['apps_untold'] ?? array());
@@ -1006,7 +1007,7 @@ function ws_poll_edit($viewer, $poll, $data, $as_app = 0)
     $multiple = $checked['multiple'];
     $anonymous = $checked['anonymous'];
     $closes_at = $checked['closes_at'];
-    $before = ws_poll_tag_text((string) $message['body'], (array) db_values("SELECT label FROM ws_poll_options WHERE poll_id = '" . (int) $poll['id'] . "' ORDER BY sort"));
+    $before = array('question' => (string) $message['body'], 'options' => (array) db_values("SELECT label FROM ws_poll_options WHERE poll_id = '" . (int) $poll['id'] . "' ORDER BY sort"));
 
     // The question is the message: its edit keeps tags, mentions and
     // checklists right and tells whoever it newly mentions.
@@ -1041,7 +1042,8 @@ function ws_poll_edit($viewer, $poll, $data, $as_app = 0)
         WHERE id = '" . (int) $poll['id'] . "'");
 
     // Only the tags the edit adds to the question or the options ask.
-    ws_message_ask_item($viewer, ws_channel($poll['channel_id']), (int) $message['id'], $before, ws_poll_tag_text($question, $options), ws_message_by_app($as_app));
+    require_once(dirname(__FILE__) . '/poll_agent_votes.php');
+    ws_poll_ask_tags($viewer, ws_channel($poll['channel_id']), (int) $message['id'], $before, array('question' => $question, 'options' => $options), ws_message_by_app($as_app));
 
     return array('ok' => true, 'error' => '', 'field' => '');
 }
@@ -1274,10 +1276,13 @@ function ws_polls_map($message_ids, $viewer)
 
     $votes = array();
     $user_ids = array();
+    $agent_votes = array();
+    require_once(dirname(__FILE__) . '/poll_agent_votes.php');
 
     // A guest of the room votes too (guests.php): a user's vote has guest_id
     // 0, a guest's user_id 0. The reader is a guest when $viewer carries
-    // guest_id.
+    // guest_id. An agent's vote has neither, only app_id
+    // (poll_agent_votes.php).
     $guest_votes = function_exists('ws_guest_votes_ready') && ws_guest_votes_ready();
     $guest_reader = (int) ($viewer['guest_id'] ?? 0);
     // The option parts (poll_parts.php): plain labels before the upgrade.
@@ -1296,15 +1301,21 @@ function ws_polls_map($message_ids, $viewer)
     $held = array();
     $polls = ws_agent_questions_hold($polls, $held);
 
-    foreach ((array) db_items("SELECT poll_id, option_id, user_id" . ($guest_votes ? ', guest_id' : ', 0 AS guest_id') . ($parts_ready ? ', other_text' : ", '' AS other_text") . ", created_at FROM ws_poll_votes WHERE poll_id IN (" . implode(',', $poll_ids) . ") ORDER BY created_at") as $row) {
+    foreach ((array) db_items("SELECT poll_id, option_id, user_id" . ($guest_votes ? ', guest_id' : ', 0 AS guest_id') . ($parts_ready ? ', other_text' : ", '' AS other_text") . ws_poll_agent_votes_column() . ", created_at FROM ws_poll_votes WHERE poll_id IN (" . implode(',', $poll_ids) . ") ORDER BY created_at") as $row) {
         $votes[(int) $row['poll_id']][] = $row;
 
-        if (!ws_poll_vote_is_nobodys($row)) {
+        if (ws_poll_vote_is_agents($row)) {
+            $agent_votes[] = $row;
+        } elseif (!ws_poll_vote_is_nobodys($row)) {
             $user_ids[] = (int) $row['user_id'];
         }
     }
 
     $people = ws_people($user_ids);
+    $agents = ws_poll_agent_voters($agent_votes);
+    // An agent reading with its own key: where it may vote, the choice shown
+    // as the reader's is its own, not its owner's.
+    $calling = ws_poll_calling_agent();
     // The application behind each poll in the reader's own name, where
     // nothing above read it: only there does it say whose question it is.
     $asker_apps = ws_message_app_ids(array_map(function ($poll) use ($viewer) {
@@ -1321,6 +1332,9 @@ function ws_polls_map($message_ids, $viewer)
         $mine = array();
         $my_text = '';
         $people_voted = array();
+        $agents_voted = array();
+        $agent_counts = array();
+        $reader_app = ($calling && ws_poll_agent_may_vote($calling, $poll)) ? (int) $calling['app_id'] : 0;
         $words = array();
         // An anonymous poll that takes no more votes reads for everybody as
         // for somebody who did not vote, its voters replaced yet or not.
@@ -1330,7 +1344,12 @@ function ws_polls_map($message_ids, $viewer)
             $option_id = (int) $vote['option_id'];
             $voter_guest = (int) $vote['guest_id'];
             $counts[$option_id] = ($counts[$option_id] ?? 0) + 1;
-            $people_voted[($voter_guest > 0) ? 'g' . $voter_guest : (int) $vote['user_id']] = true;
+            $people_voted[ws_poll_voter_key($vote)] = true;
+
+            if (ws_poll_vote_is_agents($vote)) {
+                $agent_counts[$option_id] = ($agent_counts[$option_id] ?? 0) + 1;
+                $agents_voted[ws_poll_voter_key($vote)] = true;
+            }
 
             // The words on the "Other" row go with the voter's name; an
             // anonymous poll lists them alone (poll_anonymous.php).
@@ -1342,6 +1361,8 @@ function ws_polls_map($message_ids, $viewer)
                 }
             } elseif (ws_poll_vote_is_nobodys($vote)) {
                 // Counted, and nobody's.
+            } elseif (ws_poll_vote_is_agents($vote)) {
+                $voters[$option_id][] = array('text' => $text) + $agents[(int) $vote['app_id']];
             } elseif (($voter_guest > 0) && function_exists('ws_guest_sender')) {
                 $voter = ws_guest_sender($voter_guest);
                 $voters[$option_id][] = array('id' => 0, 'name' => (string) $voter['name'], 'avatar' => (string) $voter['avatar'], 'guest' => true, 'text' => $text);
@@ -1352,7 +1373,8 @@ function ws_polls_map($message_ids, $viewer)
 
             // A replaced voter has both numbers, so it is no reader's vote.
             $is_reader = ($guest_reader > 0) ? (((int) $vote['user_id'] === 0) && ($voter_guest === $guest_reader))
-                : (($voter_guest === 0) && ((int) $vote['user_id'] === (int) $viewer['id']));
+                : (($voter_guest === 0) && (($reader_app > 0) ? ((int) $vote['app_id'] === $reader_app)
+                    : (!ws_poll_vote_is_agents($vote) && ((int) $vote['user_id'] === (int) $viewer['id']))));
 
             if ($is_reader && !$over) {
                 $mine[] = $option_id;
@@ -1374,6 +1396,9 @@ function ws_polls_map($message_ids, $viewer)
                 'id'          => $option_id,
                 'label'       => (string) $option['label'],
                 'count'       => $count,
+                // How many of the count are agents' votes, also where the
+                // poll is anonymous.
+                'agents'      => $agent_counts[$option_id] ?? 0,
                 'mine'        => $is_mine,
                 'leading'     => ($top > 0) && ($count === $top),
                 'voters'      => $voters[$option_id] ?? array(),
@@ -1428,6 +1453,7 @@ function ws_polls_map($message_ids, $viewer)
             'closed_on'  => $closed ? ws_time_label($poll['closed_at']) : '',
             'closed_at'  => (int) $poll['closed_at'],
             'voters'     => count($people_voted),
+            'agent_voters' => count($agents_voted),
             'options'    => $list,
             'voted'      => !empty($mine),
             // Refused past closes_at before anything closes the poll, and in an
@@ -1572,9 +1598,11 @@ function ws_poll_vote_check($viewer, $poll)
  * @param array  $poll
  * @param int[]  $option_ids
  * @param string $other_text the words on the "Other" row
+ * @param int    $app_id     the agent's application voting as itself, whose owner $viewer is; the
+ *                           caller asked ws_poll_agent_may_vote(). 0 for the person
  * @return array ok, error, field
  */
-function ws_poll_vote($viewer, $poll, $option_ids, $other_text = '')
+function ws_poll_vote($viewer, $poll, $option_ids, $other_text = '', $app_id = 0)
 {
     $checked = ws_poll_vote_check($viewer, $poll);
 
@@ -1607,6 +1635,11 @@ function ws_poll_vote($viewer, $poll, $option_ids, $other_text = '')
     // and the asking agent is woken.
     $question = ws_agent_question_is($poll);
 
+    // What an application asked is a person's to answer.
+    if ($question && ((int) $app_id > 0)) {
+        return array('ok' => false, 'error' => lang('Only the people asked can answer this question.'), 'field' => '');
+    }
+
     if ($question) {
         $refusal = ws_agent_question_choice_refusal($chosen);
 
@@ -1620,7 +1653,7 @@ function ws_poll_vote($viewer, $poll, $option_ids, $other_text = '')
     }
 
     require_once(dirname(__FILE__) . '/poll_vote_write.php');
-    $written = ws_poll_vote_write((int) $poll['id'], (int) $viewer['id'], 0, $chosen, $other_id, $text, $question);
+    $written = ws_poll_vote_write((int) $poll['id'], ((int) $app_id > 0) ? 0 : (int) $viewer['id'], 0, $chosen, $other_id, $text, $question, $app_id);
 
     if (!$written['ok']) {
         return $written;
@@ -1747,11 +1780,12 @@ function ws_poll_close($viewer, $poll)
 
     // A vote being written this moment is still counted.
     require_once(dirname(__FILE__) . '/poll_vote_write.php');
+    require_once(dirname(__FILE__) . '/poll_agent_votes.php');
     ws_poll_votes_wait((int) $poll['id']);
 
     // A guest of the room votes with user_id 0 and their own guest_id.
     $guest_votes = function_exists('ws_guest_votes_ready') && ws_guest_votes_ready();
-    $tally = ws_poll_result_tally($labels, (array) db_items("SELECT option_id, user_id" . ($guest_votes ? ', guest_id' : ', 0 AS guest_id') . " FROM ws_poll_votes WHERE poll_id = '" . (int) $poll['id'] . "'"));
+    $tally = ws_poll_result_tally($labels, (array) db_items("SELECT option_id, user_id" . ($guest_votes ? ', guest_id' : ', 0 AS guest_id') . ws_poll_agent_votes_column() . " FROM ws_poll_votes WHERE poll_id = '" . (int) $poll['id'] . "'"));
 
     // Counted: an anonymous poll keeps nothing of who voted from here on.
     if ($over) {
@@ -1762,6 +1796,7 @@ function ws_poll_close($viewer, $poll)
     $voters = $tally['voters'];
     $top = $tally['top'];
     $winners = $tally['winners'];
+    $agents = $tally['agents'];
 
     $asker = ws_viewer((array) pg_load_user_row((int) $poll['created_by']));
     // The result line is posted for every reader of the channel: a message
@@ -1782,6 +1817,12 @@ function ws_poll_close($viewer, $poll)
         // An agent's poll is answered in the agent's name, so the result never
         // reads as a decision of the person the agent acts for.
         $body = lang(array('string' => 'Poll result: **{var:1}** ({var:2} of {var:3} voter{suffix:3}) - {var:4}', 'vars' => array($winners[0], $top, $voters, $question), 'suffix' => array('', '', ((int) $voters === 1) ? '' : 's')));
+        // Where agents voted too, the line tells them from the people.
+        if ($agents > 0) {
+            $body = lang(array('string' => 'Poll result: **{var:1}** ({var:2} of {var:3} voters; people {var:4} of {var:5}, agents {var:6} of {var:7}) - {var:8}', 'vars' => array($winners[0], $top, $voters,
+                $top - $tally['winner_agents'][0], $voters - $agents, $tally['winner_agents'][0], $agents, $question)));
+        }
+
         $app_id = ws_message_app_id($poll['message_id']);
 
         // A disabled account keeps its role and rights, so it is still a
@@ -1795,7 +1836,10 @@ function ws_poll_close($viewer, $poll)
             $result_id = ws_message_system($channel['id'], $body);
         }
     } elseif (count($winners) > 1) {
-        $result_id = ws_message_system($channel['id'], lang(array('string' => 'The poll ended in a tie between {var:1} ({var:2} vote{suffix:2} each) - {var:3}', 'vars' => array(implode(', ', $winners), $top, $question), 'suffix' => array('', ((int) $top === 1) ? '' : 's'))));
+        $tied = array_map(function ($winner, $winner_agents) use ($top, $agents) {
+            return ws_poll_split_text($winner, $top, $winner_agents, $agents > 0);
+        }, $winners, $tally['winner_agents']);
+        $result_id = ws_message_system($channel['id'], lang(array('string' => 'The poll ended in a tie between {var:1} ({var:2} vote{suffix:2} each) - {var:3}', 'vars' => array(implode(', ', $tied), $top, $question), 'suffix' => array('', ((int) $top === 1) ? '' : 's'))));
     } else {
         $result_id = ws_message_system($channel['id'], lang(array('string' => 'The poll closed without a vote - {var:1}', 'vars' => $question)));
     }
@@ -1808,7 +1852,7 @@ function ws_poll_close($viewer, $poll)
         $options = array();
 
         foreach ($labels as $option_id => $label) {
-            $options[] = array('id' => (int) $option_id, 'label' => $label, 'votes' => (int) $counts[$option_id]);
+            $options[] = array('id' => (int) $option_id, 'label' => $label, 'votes' => (int) $counts[$option_id], 'agent_votes' => (int) $tally['agent_counts'][$option_id]);
         }
 
         pg_announce('workspace.poll.closed', array(
@@ -1820,6 +1864,7 @@ function ws_poll_close($viewer, $poll)
             'question'          => ws_plain_line($asker, $question_body, null, false, true),
             'options'           => $options,
             'voters'            => $voters,
+            'agent_voters'      => $agents,
             'winner'            => (count($winners) === 1) ? $winners[0] : null,
             'tie'               => (count($winners) > 1),
             'closed_by'         => ($viewer !== null) ? (int) $viewer['id'] : 0,
@@ -1833,18 +1878,24 @@ function ws_poll_close($viewer, $poll)
 /**
  * A closing poll's count: the votes of each listed option, the people and
  * guests who voted (a guest's vote has user_id 0, so each guest is told apart
- * by guest_id), the most votes and the options that have them, in the
- * options' order. A vote for an option no longer listed counts for nothing.
+ * by guest_id) and the agents among them, the most votes and the options that
+ * have them, in the options' order. A vote for an option no longer listed
+ * counts for nothing.
  * Pure.
  *
  * @param array $labels option id => label, in the options' order
- * @param array $votes  rows of option_id, user_id, guest_id
- * @return array counts (option id => votes), voters, top, winners (labels)
+ * @param array $votes  rows of option_id, user_id, guest_id, app_id
+ * @return array counts (option id => votes), voters, top, winners (labels),
+ *               agent_counts (option id => votes of agents), agents (voters
+ *               that are agents), winner_agents (a winner's votes of agents)
  */
 function ws_poll_result_tally($labels, $votes)
 {
+    require_once(dirname(__FILE__) . '/poll_agent_votes.php');
     $counts = array_fill_keys(array_keys((array) $labels), 0);
+    $agent_counts = $counts;
     $voters = array();
+    $agents = array();
 
     foreach ((array) $votes as $vote) {
         $option_id = (int) $vote['option_id'];
@@ -1854,20 +1905,28 @@ function ws_poll_result_tally($labels, $votes)
         }
 
         $counts[$option_id]++;
-        $guest_id = (int) ($vote['guest_id'] ?? 0);
-        $voters[($guest_id > 0) ? 'g' . $guest_id : 'u' . (int) $vote['user_id']] = true;
+        $voter = ws_poll_voter_key($vote);
+        $voters[$voter] = true;
+
+        if (ws_poll_vote_is_agents($vote)) {
+            $agent_counts[$option_id]++;
+            $agents[$voter] = true;
+        }
     }
 
     $top = empty($counts) ? 0 : max($counts);
     $winners = array();
+    $winner_agents = array();
 
     foreach ($counts as $option_id => $count) {
         if (($top > 0) && ($count === $top)) {
             $winners[] = (string) $labels[$option_id];
+            $winner_agents[] = $agent_counts[$option_id];
         }
     }
 
-    return array('counts' => $counts, 'voters' => count($voters), 'top' => $top, 'winners' => $winners);
+    return array('counts' => $counts, 'voters' => count($voters), 'top' => $top, 'winners' => $winners,
+        'agent_counts' => $agent_counts, 'agents' => count($agents), 'winner_agents' => $winner_agents);
 }
 
 /**
