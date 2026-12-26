@@ -2396,7 +2396,11 @@ function ws_api_claude_canvas_picture($params)
         api_fail(409, 'not_canvas', lang(array('string' => 'This request was not asked from an open canvas: draw or change a design of the talk with POST /workspace/claude/requests/{var:1}/canvas.', 'vars' => (int) $row['id'])));
     }
 
-    $path = (ws_talk_canvas_picture_kept($row) !== null) ? ws_talk_canvas_picture_file($talk['asker'], (int) $row['message_id']) : '';
+    // Inside the talk's answer reach: an application reads no talk beside the
+    // request it works on, which was checked above.
+    $path = (ws_talk_canvas_picture_kept($row) === null) ? '' : ws_talk_answering($talk['channel'], function () use ($talk, $row) {
+        return ws_talk_canvas_picture_file($talk['asker'], (int) $row['message_id']);
+    });
 
     if ($path === '') {
         api_fail(404, 'not_found', lang('No picture of the canvas came with this line: work from the canvas block alone and say that you could not see the photo.'));
