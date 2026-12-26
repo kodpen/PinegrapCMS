@@ -1,6 +1,6 @@
 ---
 name: payment-method-lists
-description: One list of checkout payment methods (pg_payment_checkout_methods(), PR #1743): screens that read it, what a redirect driver still needs by hand, the Pay With Iyzico gaps kept
+description: One list of checkout payment methods (pg_payment_checkout_methods(), PR #1743): screens that read it, what a redirect driver still needs by hand
 ---
 
 ## Where is the list?
@@ -24,8 +24,6 @@ description: One list of checkout payment methods (pg_payment_checkout_methods()
 - The purchase button's words: only PayPal Express and Pay With Iyzico have a label (`checkout-payment-method-script.md`).
 - A site's own custom layout draws a driver's radio only if it loops `$payment_driver_methods`.
 
-## Which Pay With Iyzico gaps stay (owner decision, `workflow/decisions-made-product.md`)?
-- Missing from view_orders.php's filter and view_order_report.php's options; the classic express order page never offers it.
-- get_order_preview.php's block condition and its "no payment method" error leave it out while PayPal Express is switched off (`pg_payment_preview_redirect_open()`). Kept: it would not reach customer sites; old sites get it by hand. The shared list is for forward compatibility.
+- Where Pay with iyzico is offered, and what a page says with no method left: `pay-with-iyzico-pages.md`.
 
 Related: docs/memory/commerce/payment-drivers.md, docs/memory/commerce/payment-driver-iyzico.md, docs/memory/commerce/order-payment-method-normalization.md, docs/memory/commerce/payment-driver-layer-decisions.md
