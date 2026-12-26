@@ -3792,9 +3792,11 @@ function ws_step_change_asked_whole($viewer, $approval)
         return '';
     }
 
-    $step = db_item("SELECT * FROM ws_flow_run_steps
-        WHERE status = 'waiting' AND wait_event = '" . e(WS_FLOW_APPROVAL_WAIT) . "' AND wait_key = '" . e(ws_flow_approval_key((int) $approval['id'])) . "' LIMIT 1");
-    $run = is_array($step) ? ws_flow_run($step['run_id']) : null;
+    $step = ws_approval_waits(array((int) $approval['id']))[(int) $approval['id']][0] ?? null;
+    $waits = is_array($step) ? ws_flow_graph_node(ws_flow_run_graph($step), $step['node_id']) : null;
+
+    // The run and its flow are read for a change box alone.
+    $run = ($waits && ((string) $waits['kind'] === 'change')) ? ws_flow_run($step['run_id']) : null;
     $flow = $run ? ws_flow((int) $run['flow_id']) : null;
 
     if (!$flow || ((int) $flow['owner_id'] !== (int) $viewer['id'])) {
