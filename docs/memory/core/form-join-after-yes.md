@@ -14,7 +14,8 @@ module: form_gives
 
 ## Whose refusal stands?
 - A form that asked the opt-in question and got no yes writes neither `contacts.opt_in` nor the list's `opt_in` row; the contact joins the group and gets only transactional mails.
-- With a fee, a refusal in `consent_log` newer than the send, on the form's contact or on another contact of the same address (`person_token`), keeps the payment from writing a yes (`pg_form_gives_paid()`).
+- With a fee, a refusal in `consent_log` newer than the send, keeps the payment from writing a yes (`pg_form_gives_paid()`): one on the form's contact always, one given elsewhere for the address (`person_token`) only when its address was proven (`pg_email_refused_since()`).
+- Proven is every source but `signup`, `checkout`, `form` and `account_unproven`; those count when the row's account has confirmed this address (`pg_email_address_proven_by()`), so a guest's does not.
 - What staff, the Site API or an assistant types in for a customer, and the payer's signed link, write no yes.
 
 ## Tests?

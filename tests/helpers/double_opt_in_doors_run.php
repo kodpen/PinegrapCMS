@@ -14,7 +14,8 @@
  * quiz was not passed), hold (the address has used up its day),
  * twice (the button is pressed once more, or the payment recorded once more),
  * left (the member left the list), again (the form is sent once more),
- * refused_unpaid (a refusal on another contact of the address before the payment)>
+ * refused_unpaid (a refusal of the address before the payment: contact, source,
+ * account)>
  *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
@@ -48,8 +49,9 @@ $pg_dd_db->exec("CREATE TABLE contacts (id INTEGER PRIMARY KEY, email_address TE
 	INSERT INTO contact_groups (id, name, email_subscription) VALUES (5, 'Guests', 0), (6, 'News', 1);
 	CREATE TABLE contacts_contact_groups_xref (contact_id INTEGER, contact_group_id INTEGER);
 	CREATE TABLE opt_in (contact_id INTEGER, contact_group_id INTEGER, opt_in INTEGER);
-	CREATE TABLE consent_log (id INTEGER PRIMARY KEY, contact_id INTEGER, person_token TEXT DEFAULT '', channel TEXT, purpose TEXT, status TEXT, created_at INTEGER);
-	CREATE TABLE user (user_id INTEGER, user_contact INTEGER, user_home TEXT);
+	CREATE TABLE consent_log (id INTEGER PRIMARY KEY, contact_id INTEGER, person_token TEXT DEFAULT '', user_id INTEGER DEFAULT 0, source TEXT DEFAULT '', channel TEXT, purpose TEXT, status TEXT, created_at INTEGER);
+	CREATE TABLE user (user_id INTEGER, user_contact INTEGER, user_home TEXT, user_email TEXT, user_email_verified_at INTEGER);
+	INSERT INTO user (user_id, user_contact, user_email, user_email_verified_at) VALUES (8, 70, 'ada@example.com', 400), (9, 70, 'ada@example.com', 0), (10, 70, 'else@example.com', 400);
 	CREATE TABLE forms (id INTEGER PRIMARY KEY, contact_id INTEGER DEFAULT 0, gives_waiting TEXT);
 	CREATE TABLE form_fields (id INTEGER, page_id INTEGER, type TEXT, multiple INTEGER, contact_field TEXT, office_use_only INTEGER, sort_order INTEGER);
 	CREATE TABLE form_field_options (form_field_id INTEGER, page_id INTEGER);
@@ -163,7 +165,11 @@ function pg_consent_log_answers($person, $answers, $source)
 require_once(PG_FUNCTIONS_DIR . '/includes/authentication.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/unspaced_text.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/pasted_address.php');
+function pg_user_email_verified_at_column() { return true; }
+
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/contact_unasked.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/email_address_moved.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/email_answers_unproven.php');
 
 // The product's functions, out of the files they are in.
 foreach (array(
@@ -246,7 +252,8 @@ $pg_dd_out = array('sent' => dd_contact($pg_dd_contact));
 
 if ($pg_dd['door'] === 'fee') {
 	if ($pg_dd['refused_unpaid']) {
-		db("INSERT INTO consent_log (contact_id, person_token, channel, purpose, status, created_at) VALUES (70, 'person ada@example.com', 'email', 'marketing', 'refused', " . (time() + 60) . ")");
+		list($pg_dd_of, $pg_dd_source_of, $pg_dd_by) = $pg_dd['refused_unpaid'];
+		db("INSERT INTO consent_log (contact_id, person_token, user_id, source, channel, purpose, status, created_at) VALUES (" . (($pg_dd_of === 'own') ? $pg_dd_contact : 70) . ", 'person ada@example.com', " . (int) $pg_dd_by . ", '" . e($pg_dd_source_of) . "', 'email', 'marketing', 'refused', " . (time() + 60) . ")");
 	}
 
 	do {
