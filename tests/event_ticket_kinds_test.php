@@ -474,7 +474,7 @@ function test_event_ticket_kinds_every_caller_loads_the_file()
 	$home = 'includes/fn/event_ticket_kinds.php';
 	preg_match_all('/^function &?(\w+)\(/m', (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/' . $home), $found);
 	$functions = $found[1];
-	$loads = '~/(fn/event_ticket_kinds|forms/calendar_event_kinds_form|forms/calendar_event_form)\.php~';
+	$loads = '~/(fn/event_ticket_kinds|fn/event_ticket_form|forms/calendar_event_kinds_form|forms/calendar_event_form)\.php~';
 	$load = "require_once(PG_FUNCTIONS_DIR . '/" . $home . "');";
 
 	pg_assert_same(array('pg_event_date_full:1'), event_ticket_kinds_test_unloaded('<?php function a($b) { if ($b) { ' . $load . ' } pg_event_date_full($b); }', $functions, $loads));

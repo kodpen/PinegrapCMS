@@ -377,10 +377,21 @@ function api_return_load_or_fail($id) {
 
 }
 
+// A return with the amount its screen suggests giving back: the goods' worth
+// less the parts of a set the buyer kept. Only while it can be refunded; the
+// plan reads the whole order, so a list of returns does not carry it.
+function api_return_with_suggestion($row) {
+
+	$plan = pg_return_can_refund($row) ? pg_return_refund_plan($row) : null;
+
+	return is_array($plan) ? array('refund_suggested' => (int)$plan['suggested']) + $row : $row;
+
+}
+
 // GET /returns/{id}
 function api_returns_get($params) {
 
-	$row = api_return_load_or_fail($params['id']);
+	$row = api_return_with_suggestion(api_return_load_or_fail($params['id']));
 
 	api_ok(api_order_return_present($row, null, api_order_return_windows(array($row)), api_order_return_payments(array($row))));
 
@@ -866,7 +877,8 @@ function api_returns_update($params) {
 		'action'          => $action,
 		'status'          => in_array($checked['to'], array('stock', 'not_sent'), true) ? (string)$row['status'] : (($checked['to'] === 'without_goods') ? 'approved' : $checked['to']),
 		'previous_status' => (string)$row['status']
-	) + (isset($context['goods']) ? array('stock_moves' => api_return_stock_moves_present($context['goods']['changes'])) : array()));
+	) + (isset($context['goods']) ? array('stock_moves' => api_return_stock_moves_present($context['goods']['changes'])) : array())
+		+ (isset($context['plan']['suggested']) ? array('refund_suggested' => (int)$context['plan']['suggested']) : array()));
 
 	$app = api_current_app();
 
@@ -936,6 +948,8 @@ function api_returns_update($params) {
 		api_fail_server();
 
 	}
+
+	$after = api_return_with_suggestion($after);
 
 	$after['stock_moves'] = isset($done['stock']['done']) ? $done['stock']['done'] : array();
 

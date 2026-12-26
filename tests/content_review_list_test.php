@@ -68,7 +68,7 @@ function test_content_review_list_ids()
 
 function test_content_review_list_all_and_not_set_page_through_the_items()
 {
-	$parts = array('bin' => array(5, 9), 'records' => true, 'traffic' => '', 'views' => 'NULL');
+	$parts = array('bin' => array(5, 9), 'records' => true);
 	$condition = pg_content_review_list_condition('all', '2026-11-16', 1, 0);
 
 	$all = pg_content_review_list_branches('all', $condition, $parts);

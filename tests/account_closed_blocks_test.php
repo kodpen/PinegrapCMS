@@ -68,7 +68,7 @@ function account_blocks_test_run($expr)
 	}
 	$source = account_blocks_test_source();
 	$script = "function esc(s) { if (!s && s !== 0) return ''; return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/\"/g, '&quot;'); }\n"
-		. "function _sdT(s) { return s; }\n"
+		. "function _sdT(s, v, plain) { return plain || s; }\n"
 		. "function createNode(type, props, children) { return { type: type, props: props || {}, children: children || [] }; }\n";
 	foreach (array('_sdPartEl', '_sdPartWhen', '_sdPartSentence', '_sdAccountPart', '_sdAccountOrderHistoryHtml', '_sdAccountBookingsHtml',
 		'_sdAccountSubscriptionsHtml', '_sdAccountSubscriptionActionsHtml', '_sdAccountSubscriptionAddressHtml', '_sdAccountCreditCardsHtml', '_sdAccountStoreCreditHtml',
