@@ -403,7 +403,10 @@ function upgrade_to_2026_11_0() {
 	upgrade_2026_11_0_return_item_parts();      // 11.0.414
 	upgrade_2026_11_0_ws_time_rates();          // 11.0.415
 	upgrade_2026_11_0_list_reader_indexes();    // 11.0.416
-	upgrade_2026_11_0_delivered_told();         // 11.0.NNN
+	upgrade_2026_11_0_opt_in_confirmation();    // 11.0.417
+	upgrade_2026_11_0_contact_binding_text();   // 11.0.418
+	upgrade_2026_11_0_conversation_parts();     // 11.0.419
+	upgrade_2026_11_0_delivered_told();         // 11.0.428
 
 }
 
@@ -14428,7 +14431,167 @@ function upgrade_2026_11_0_list_reader_indexes() {
 
 }
 
-// 11.0.NNN - ship_tos.delivered_told_at: the time an address was announced as delivered,
+// 11.0.417 - With double opt-in on, a contact's opt-in follows its
+// confirmation (includes/fn/opt_in_confirmation.php): the step brings the
+// stored contacts to that rule once, refused where the address had refused,
+// else not asked. Only a contact that the consent log and the audit trail both
+// show is changed, each with one line in the consent log. No schema change;
+// nothing is announced or mailed.
+//
+// The consent log is read by its primary key, 5,000 lines at a time. The
+// config_text row opt_in_confirmation keeps the last line read, so a pass or a
+// request cut short goes on from there, and 'done' at the end. A site that
+// never asked for a confirmation gets no row.
+function upgrade_2026_11_0_opt_in_confirmation() {
+
+	foreach (array('consent_log', 'audit_log', 'contacts', 'config_text') as $table) {
+
+		if (!install_table_exists($table)) {
+
+			install_skipped(lang(array('string' => '{var:1} does not exist, skipped', 'vars' => $table)));
+
+			return;
+
+		}
+
+	}
+
+	$place = (string) db_value("SELECT value FROM config_text WHERE name = 'opt_in_confirmation'");
+	$first = 0;
+
+	if (($place !== 'done') && install_column_exists('contacts', 'opt_in_unasked') && (pg_privacy_person_token('a@example.com') !== '')) {
+
+		$first = (int) db_value("SELECT MIN(id) FROM consent_log WHERE (id > '" . (int) $place . "') AND (channel = 'email') AND (status = 'pending') AND (source = 'form')");
+
+	}
+
+	static $changed = 0;
+
+	if (($first <= 0) && (($place === '') || ($place === 'done'))) {
+
+		install_skipped(lang('Contacts: no opt-in waits for a confirmation'));
+
+		return;
+
+	}
+
+	require_once(PG_FUNCTIONS_DIR . '/includes/fn/opt_in_confirmation.php');
+
+	$keep = function ($value) {
+
+		return db_q("INSERT INTO config_text (name, value) VALUES ('opt_in_confirmation', ?) ON DUPLICATE KEY UPDATE value = VALUES(value)", array((string) $value)) !== false;
+
+	};
+
+	$after = $first - 1;
+	$last = ($first > 0) ? (int) db_value("SELECT MAX(id) FROM consent_log") : 0;
+	$read = false;
+
+	while (($first > 0) && ($after < $last)) {
+
+		if ($read && (install_pass_seconds() >= install_pause_budget())) {
+
+			install_pause(lang(array('string' => 'Contacts: the opt-ins are being matched with their confirmations, line {var:1} of {var:2}', 'vars' => array($after, $last))));
+
+		}
+
+		$to = min($last, $after + 5000);
+		$count = pg_opt_in_confirmation_apply($after, $to);
+
+		if (($count === false) || !$keep($to)) {
+
+			return;
+
+		}
+
+		$changed += $count;
+		$after = $to;
+		$read = true;
+
+	}
+
+	$keep('done');
+
+	if ($changed > 0) {
+
+		install_ran(lang(array('string' => 'Contacts: the opt-in of {var:1} contacts is off until they confirm it', 'vars' => $changed)));
+
+	} else {
+
+		install_skipped(lang('Contacts: no opt-in waits for a confirmation'));
+
+	}
+
+}
+
+// 11.0.418 - The contact binding of a form field is plain text:
+// form_fields.contact_field, VARCHAR(32) DEFAULT NULL. As a list of values it
+// did not hold opt_in_sms and stored it as ''. The bindings are the list of
+// pg_cf_contact_fields(), which every save checks. Stored values and the
+// collation stay. A designed form saved before has its binding in its layout:
+// the rows that lost it get it from there.
+function upgrade_2026_11_0_contact_binding_text() {
+
+	$column = install_table_exists('form_fields') ? db_item("SHOW FULL COLUMNS FROM `form_fields` WHERE Field = 'contact_field'") : null;
+
+	if (!is_array($column) || !$column) {
+
+		install_skipped(lang(array('string' => '{var:1} does not exist, skipped', 'vars' => 'form_fields.contact_field')));
+
+		return;
+
+	}
+
+	if (stripos((string) $column['Type'], 'enum(') !== 0) {
+
+		install_skipped(lang(array('string' => '{var:1} already exists', 'vars' => 'form_fields.contact_field VARCHAR')));
+
+	} else {
+
+		if (install_pass_spent()) {
+
+			install_pause(lang(array('string' => 'The column {var:1} follows in the next pass', 'vars' => 'form_fields.contact_field')));
+
+		}
+
+		$collation = (string) ($column['Collation'] ?? '');
+
+		install_modify_column('form_fields', 'contact_field', "VARCHAR(32)"
+			. ((preg_match('/^\w+$/', $collation) === 1) ? ' COLLATE ' . $collation : '')
+			. " DEFAULT NULL");
+
+	}
+
+	require_once(PG_FUNCTIONS_DIR . '/includes/fn/form_binding_fill.php');
+
+	$filled = pg_form_binding_fill('opt_in_sms');
+
+	if ($filled > 0) {
+
+		install_ran(lang(array('string' => 'Forms: {var:1} question{suffix:1} connected to SMS Opt-In in the design took that connection again. Answers sent before are not recorded as consent.', 'vars' => array($filled), 'suffix' => array(($filled === 1) ? '' : 's'))));
+
+	}
+
+}
+
+// 11.0.419 - A person's conversations with their assistants
+// (includes/workspace/assistant_conversations.php): ws_channel_eras.
+// continues_id is the kept conversation this one goes on from, in any talk
+// of the same person, 0 for none, with an index for "is this one continued";
+// pinned_at is when its person pinned it, 0 for not pinned;
+// ws_channels.era_continues is what the conversation of now goes on from.
+// Every row there stands alone and unpinned, as before: nothing is filled.
+function upgrade_2026_11_0_conversation_parts() {
+
+	install_add_column('ws_channel_eras', 'continues_id', "INT UNSIGNED NOT NULL DEFAULT 0");
+	install_add_column('ws_channel_eras', 'pinned_at', "INT UNSIGNED NOT NULL DEFAULT 0");
+	install_add_index('ws_channel_eras', 'idx_continues', 'INDEX idx_continues (continues_id)');
+
+	install_add_column('ws_channels', 'era_continues', "INT UNSIGNED NOT NULL DEFAULT 0");
+
+}
+
+// 11.0.428 - ship_tos.delivered_told_at: the time an address was announced as delivered,
 // which is when its last goods arrived; 0 while it was not
 // (includes/fn/delivery_told.php). Its return period runs from it, and a spare
 // part sent later neither starts the period again nor is announced.

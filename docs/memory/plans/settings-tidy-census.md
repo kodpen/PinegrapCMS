@@ -13,7 +13,6 @@ description: Survey of the Site Settings categories (owner 2026-11-21: tidy ever
 
 ## Which settings are still spread?
 - Each waits for the architect; no plan takes it yet. The values, their readers and the ways to join them are in the file named.
-- Seller identity, in General › Organization and in Ecommerce › Product feeds: `settings-tidy-census-seller.md`. Recommended: an empty Seller name follows the organization's name, one typed differently stays.
 - The location database's note and button, in Firewall and HTTPS › Countries and in Languages and Translation › Automatic Language Redirect: `settings-tidy-census-open-lines.md`. Recommended: one row in Visitors and privacy, both cards lead to it.
 - Deleting many at once, in Accounts and sign-in, and Bulk changes, in Assistants and agents: `settings-tidy-census-open-lines.md`. Recommended: both switches in one row, each with its own value.
 
@@ -21,4 +20,4 @@ description: Survey of the Site Settings categories (owner 2026-11-21: tidy ever
 - Settled, opened again on 2026-12-25 at 1440 and 390 px. The value bubble always shown over "Free disk space below %" is how a slider says its value (`ui/range-value-bubble.md`). The mini map went with the command's code editor (#11891, `ui/settings-maintenance-cron.md`).
 - "A missing line" named no place. Every closed row has its line of state. In Operations alerts one hairline stands, above Alert recipients, as the shared card style draws it over a field that follows another line; switches get none.
 
-Related: docs/memory/plans/settings-tidy-census-order.md, docs/memory/plans/settings-tidy-census-seller.md, docs/memory/plans/settings-tidy-census-open-lines.md
+Related: docs/memory/plans/settings-tidy-census-order.md, docs/memory/plans/settings-tidy-census-open-lines.md

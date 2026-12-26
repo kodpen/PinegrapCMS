@@ -1022,6 +1022,10 @@ function mp_order_line_drop($account, $order_id, $order_number, $line, $units, $
 
 	}
 
+	require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_made_forms.php');
+
+	pg_order_made_forms_forget('id', $item_id);
+
 	db("DELETE FROM order_items WHERE id = '" . e($item_id) . "'");
 
 	return $units;
