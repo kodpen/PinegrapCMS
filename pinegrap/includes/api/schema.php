@@ -4864,13 +4864,17 @@ function api_schema() {
 			'scope'   => 'users:write',
 			'handler' => 'api_users_delete',
 			'dry_run' => true,
-			'returns' => array('id' => 'integer', 'deleted' => 'boolean', 'running_subscriptions' => 'integer[]', 'shown_records' => 'integer?'),
+			'returns' => array('id' => 'integer', 'deleted' => 'boolean', 'running_subscriptions' => 'integer[]', 'shown_records' => 'integer?', 'tables' => 'UserTable[]'),
 			'summary' => 'Delete a panel user',
 			'description' => 'Closes an account as the users screen does: its sign-in tokens, passkeys, linked identities, access records and address book go with it. It cannot be undone; switch the account off with disabled to keep it. An administrator\'s account and the owner\'s own are refused with 403. Running subscriptions do not stop it: they go on being charged, and running_subscriptions names their ids, in the dry run too; cancel_subscriptions cancels them first.',
-			'details' => 'When a subscription cannot be cancelled the answer is 409 subscription_move_refused and the account stays. The person\'s submitted form records stay on the site: shown_records says how many a visitor can still open, in the dry run too; null when the key has no forms:read or they could not be counted. The second factor, the favourites and the Workspace notes nobody else can open go with the account, for good; the customer record it was linked to stays. Sends user.deleted. POST /users/{id}/delete does the same for servers that refuse DELETE.',
+			'details' => 'When a subscription cannot be cancelled the answer is 409 subscription_move_refused and the account stays. The person\'s submitted form records stay on the site: shown_records says how many a visitor can still open, in the dry run too; null when the key has no forms:read or they could not be counted. The second factor, the favourites and the Workspace notes nobody else can open go with the account, for good; the customer record it was linked to stays. A Data table that belongs to no channel opens only while its owner is on the team, so each has to be in tables_hand_over or tables_delete: while one is in neither, the answer is 422 tables_unanswered, naming them, and nothing is deleted. The dry run lists them in tables (id, name, rows, used_by: who loses it, empty for a private one). Sends user.deleted. POST /users/{id}/delete does the same for servers that refuse DELETE.',
 			'params'  => array(
 				array('name' => 'id', 'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true),
-				array('name' => 'cancel_subscriptions', 'in' => 'query', 'type' => 'bool', 'description' => 'true cancels the running subscriptions before the account is deleted; the key then also needs customers:write. false when not sent.')
+				array('name' => 'cancel_subscriptions', 'in' => 'query', 'type' => 'bool', 'description' => 'true cancels the running subscriptions before the account is deleted; the key then also needs customers:write. false when not sent.'),
+				array('name' => 'tables_hand_over', 'in' => 'query', 'type' => 'string', 'description' => 'The ids of the account\'s Data tables that tables_to gets, separated by commas.'),
+				array('name' => 'tables_delete', 'in' => 'query', 'type' => 'string', 'description' => 'The ids of its Data tables that are deleted for good, separated by commas.'),
+				array('name' => 'tables_delete_used', 'in' => 'query', 'type' => 'bool', 'description' => 'true confirms that tables named in tables_delete which are shared or on the site are deleted too; without it they are refused with 422.'),
+				array('name' => 'tables_to', 'in' => 'query', 'type' => 'int', 'min' => 1, 'description' => 'The new owner: an active member of the team with the role manager or above, the key\'s owner included.')
 			)
 		),
 
@@ -4881,12 +4885,16 @@ function api_schema() {
 			'scope'   => 'users:write',
 			'handler' => 'api_users_delete',
 			'dry_run' => true,
-			'returns' => array('id' => 'integer', 'deleted' => 'boolean', 'running_subscriptions' => 'integer[]', 'shown_records' => 'integer?'),
+			'returns' => array('id' => 'integer', 'deleted' => 'boolean', 'running_subscriptions' => 'integer[]', 'shown_records' => 'integer?', 'tables' => 'UserTable[]'),
 			'summary' => 'Delete a panel user, addressed as a POST',
 			'description' => 'The same deletion as DELETE /users/{id}, for clients and servers that cannot send DELETE.',
 			'params'  => array(
 				array('name' => 'id', 'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true),
-				array('name' => 'cancel_subscriptions', 'in' => 'body', 'type' => 'bool', 'description' => 'true cancels the running subscriptions before the account is deleted; the key then also needs customers:write. false when not sent.')
+				array('name' => 'cancel_subscriptions', 'in' => 'body', 'type' => 'bool', 'description' => 'true cancels the running subscriptions before the account is deleted; the key then also needs customers:write. false when not sent.'),
+				array('name' => 'tables_hand_over', 'in' => 'body', 'type' => 'list', 'of' => 'integer', 'max_items' => 500, 'description' => 'The ids of the account\'s Data tables that tables_to gets.'),
+				array('name' => 'tables_delete', 'in' => 'body', 'type' => 'list', 'of' => 'integer', 'max_items' => 500, 'description' => 'The ids of its Data tables that are deleted for good.'),
+				array('name' => 'tables_delete_used', 'in' => 'body', 'type' => 'bool', 'description' => 'true confirms that tables named in tables_delete which are shared or on the site are deleted too; without it they are refused with 422.'),
+				array('name' => 'tables_to', 'in' => 'body', 'type' => 'int', 'min' => 1, 'description' => 'The new owner: an active member of the team with the role manager or above, the key\'s owner included.')
 			)
 		),
 
@@ -8278,6 +8286,7 @@ function api_error_catalogue() {
 
 		'file_too_large'           => array(413, 'The upload is over the limit reported by /meta.'),
 
+		'tables_unanswered'        => array(422, 'The account has Data tables the call does not hand over or delete, or deletes ones others use without tables_delete_used, or tables_to is nobody who may get them. errors names each table; nothing was deleted.'),
 		'validation_failed'        => array(422, 'A parameter is missing, the wrong type or out of range. The field is named in the answer.'),
 		'booking_staff'            => array(422, 'The booking cannot be with that staff member: they take no bookings, do not give its service, or the caller may not hand it over. GET /bookings/slots with booking lists who it may go to.'),
 		'limit_reached'            => array(422, 'The assistant job has made as many changes as its flow box allows. Propose nothing more.'),

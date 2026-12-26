@@ -6,6 +6,7 @@ module: image_editor
 
 ## What does a version row hold?
 - `file_versions` (step `upgrade_2026_11_0_file_versions()`, 11.0.140; columns in `workflow/decisions-made-schema-7.md`, #4202). Pixels in `data/file_versions/<file>-<no>-<digest>.<ext>` (`pg_file_versions_stored_name()`); `data/` answers no URL, the browser reads them through `image_editor_api.php` action `picture` (bytes; a blob URL on the stage).
+- `artifact` marks a version made in the Artifact Canvas: `image-editor-artifact-mark.md`.
 - A base row has `doc_json = ''`: pixels nobody's document is drawn into. Version 1, the original, is one; later ones are the file as it was changed outside the editor (File Manager rotate, Optimize, an upload over it), or a save whose document could not be kept.
 - A save row keeps the result pixels and the document; `source.base` in it is the version_no of the base row it was drawn on (set by the server, `pg_file_versions_doc_json()`). `pg_image_editor_api()` decodes the body once as objects (`pg_image_editor_arrays()` gives the checks arrays), so the version keeps `{}` as an object (an array decode wrote `[]` and a tool's later field was lost).
 

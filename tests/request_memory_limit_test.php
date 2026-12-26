@@ -58,6 +58,27 @@ function test_request_memory_limit_files_loaded_where_used()
 	foreach (array('bank_number.php', 'form_account_mails.php', 'form_gives.php', 'form_finish.php', 'form_paid_link.php', 'privacy_erase_state.php') as $file) {
 		pg_assert_true(is_file(PG_FUNCTIONS_DIR . '/includes/fn/' . $file) && !in_array($file, $loaded, true), $file . ' is not part of every request');
 	}
+
+	$office = array_filter($loaded, function ($file) {
+		return (strpos($file, 'office') === 0) && ($file !== 'office_load.php');
+	});
+
+	pg_assert_same(array(), array_values($office), 'the office files are not part of every request');
+}
+
+// The one loader brings every office file functions.php leaves out, the second
+// call as well as the first, and after one of them was loaded alone.
+function test_request_memory_limit_the_office_files_come_together()
+{
+	list($exit, $output) = pg_load_run('require_once(PG_FUNCTIONS_DIR . "/functions.php"); require_once(PG_FUNCTIONS_DIR . "/includes/fn/office.php"); pg_office_load(); pg_office_load(); echo "loaded:" . implode(",", array_map("basename", get_included_files()));', '256M');
+
+	pg_assert_true(($exit === 0) && (strpos($output, 'loaded:') !== false), 'the office files are read: ' . substr($output, 0, 300));
+
+	$loaded = explode(',', substr($output, (int) strpos($output, 'loaded:') + 7));
+
+	foreach (array('', '_pptx_design', '_edit', '_formula', '_shift', '_sheets', '_format', '_size', '_docx_format', '_docx_kind', '_docx_paragraphs', '_docx_link', '_docx_table', '_docx_picture', '_new') as $part) {
+		pg_assert_true(in_array('office' . $part . '.php', $loaded, true), 'office' . $part . '.php is loaded');
+	}
 }
 
 function test_request_memory_limit_raise()

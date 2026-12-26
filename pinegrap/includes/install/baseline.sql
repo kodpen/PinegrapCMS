@@ -535,6 +535,30 @@ CREATE TABLE `billing_information_pages` (
   PRIMARY KEY (`id`),
   UNIQUE KEY `page_id` (`page_id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+CREATE TABLE `booking_resource_uses` (
+  `booking_id` int(10) unsigned NOT NULL DEFAULT 0,
+  `resource_id` int(10) unsigned NOT NULL DEFAULT 0,
+  PRIMARY KEY (`booking_id`,`resource_id`),
+  KEY `idx_resource` (`resource_id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+CREATE TABLE `booking_resources` (
+  `id` int(10) unsigned NOT NULL AUTO_INCREMENT,
+  `name` varchar(100) NOT NULL DEFAULT '',
+  `enabled` tinyint(3) unsigned NOT NULL DEFAULT 1,
+  `customer_sees` tinyint(3) unsigned NOT NULL DEFAULT 1,
+  `sort_order` smallint(5) unsigned NOT NULL DEFAULT 0,
+  `exceptions` text DEFAULT NULL,
+  `created_at` int(10) unsigned NOT NULL DEFAULT 0,
+  `updated_at` int(10) unsigned NOT NULL DEFAULT 0,
+  PRIMARY KEY (`id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+CREATE TABLE `booking_service_resources` (
+  `service_id` int(10) unsigned NOT NULL DEFAULT 0,
+  `resource_id` int(10) unsigned NOT NULL DEFAULT 0,
+  `need_group` tinyint(3) unsigned NOT NULL DEFAULT 0,
+  PRIMARY KEY (`service_id`,`resource_id`),
+  KEY `idx_resource` (`resource_id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 CREATE TABLE `booking_services` (
   `id` int(10) unsigned NOT NULL AUTO_INCREMENT,
   `name` varchar(100) NOT NULL DEFAULT '',
@@ -3435,9 +3459,11 @@ CREATE TABLE `file_versions` (
   `user_id` int(10) unsigned NOT NULL DEFAULT 0,
   `source` varchar(16) NOT NULL DEFAULT 'save',
   `created_at` int(10) unsigned NOT NULL DEFAULT 0,
+  `artifact` tinyint(3) unsigned NOT NULL DEFAULT 0,
   PRIMARY KEY (`version_id`),
   UNIQUE KEY `idx_file_version` (`file_id`,`version_no`),
-  KEY `idx_file_created` (`file_id`,`created_at`)
+  KEY `idx_file_created` (`file_id`,`created_at`),
+  KEY `idx_artifact` (`artifact`,`file_id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 CREATE TABLE `files` (
   `id` int(10) unsigned NOT NULL AUTO_INCREMENT,
@@ -7335,11 +7361,14 @@ CREATE TABLE `ws_ai_changes` (
   `created_at` int(10) unsigned NOT NULL DEFAULT 0,
   `task_id` int(10) unsigned NOT NULL DEFAULT 0,
   `assist_job_id` int(10) unsigned NOT NULL DEFAULT 0,
+  `chain_id` int(10) unsigned NOT NULL DEFAULT 0,
+  `chain_position` tinyint(3) unsigned NOT NULL DEFAULT 0,
   PRIMARY KEY (`id`),
   KEY `idx_message` (`message_id`),
   KEY `idx_record` (`record_type`,`record_id`),
   KEY `idx_task` (`task_id`),
-  KEY `idx_assist_job` (`assist_job_id`)
+  KEY `idx_assist_job` (`assist_job_id`),
+  KEY `idx_chain` (`chain_id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 CREATE TABLE `ws_ai_drafts` (
   `id` int(10) unsigned NOT NULL AUTO_INCREMENT,
