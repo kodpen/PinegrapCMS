@@ -343,8 +343,8 @@ if (!$_POST) {
 		        // The File Manager's Zip writes through the same function: names
 		        // with "/" on every server, and the previous archive, which sits
 		        // in the same folder, is never packed into the new one.
-		        if (pg_backup_folder_zip_write($rootPath, $zip_file) === false) {
-		            output_error(lang('ZIP creation failed or resulted in empty archive.'));
+		        if (pg_backup_folder_zip_write($rootPath, $zip_file, $disk_message) === false) {
+		            output_error(h(($disk_message !== '') ? $disk_message : lang('ZIP creation failed or resulted in empty archive.')));
 		        }
 			
 		        // Fallback: check if zip was created and has content
