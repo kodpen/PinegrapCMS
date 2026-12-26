@@ -14,7 +14,8 @@ description: Decisions made, schema part 125 (2026-12-26, owner poll 552): the p
 - A new table `order_return_item_parts`: `id`, `return_item_id` (`order_return_items.id`), `product_id` (the part), `quantity` (the part's units the returned sets held when sold), `kept_quantity` (default 0), `fit_quantity` (NULL = not said, as on the line), unique (`return_item_id`, `product_id`). One step of the open version, idempotent helpers, rerun twice.
 - Rows only for a set's line, written in the transaction that moves the stock; kept plus fit is never above quantity. A plain line has none: `order_return_items.pieces` is the numbers of personalised pieces, not parts.
 - A return received before the step gets no rows and is read from the stock moves; nothing is guessed into the table.
-- The kept unit's share of the set's price comes from the one function the ERP return invoice shares a set's price with: `round()`, the shares add up to the cent, the tax follows, shipping is untouched. An issued return invoice is not rewritten.
+- The return invoice keeps one line for the set with its amount lowered, and the line's text names the kept parts with their units; no function shared a set's price among its parts before this. The share is rounded with `round()`, the tax follows, shipping is untouched. An issued return invoice is not rewritten.
+- By what the share is measured: agent channel poll 553, open on 2026-12-26.
 - Left out: the customer's own return form does not ask which parts are kept; staff say it when the goods arrive.
 
 ## What does a set's product page list? (architect, 2026-12-26)
