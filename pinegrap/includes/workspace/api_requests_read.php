@@ -64,7 +64,8 @@ function ws_api_requests_present($viewer, $rows, $places, $waited = false)
  *               ones left out), groups (head id => its file rows), voice
  *               (file id => transcript), apps (id => name), askers (user id
  *               => viewer of a task's asker, null for a disabled or missing
- *               one), refs and asked (ws_api_requests_refs())
+ *               one), task_refs (ws_api_requests_tasks_ahead()), refs and asked
+ *               (ws_api_requests_refs())
  */
 function ws_api_requests_read($viewer, $rows, $places, $waited = false)
 {
@@ -134,7 +135,85 @@ function ws_api_requests_read($viewer, $rows, $places, $waited = false)
         'asked'   => array(),
     );
 
+    $read['task_refs'] = ws_api_requests_tasks_ahead(array_filter($rows, function ($row) use ($places) {
+        return $places[(int) $row['id']]['ok'];
+    }), $tasks, $read['askers']);
+
     return ws_api_requests_refs($viewer, $texts, $read, array_merge($people, ...array_values($assignees)));
+}
+
+/**
+ * Reads what the open requests on a task tell of it: its latest notes, the
+ * runs before each request, the agents of its channel and the people named.
+ * An ended request tells nothing of its task (ws_task_run_given()).
+ *
+ * @param array[] $rows   ws_ai_requests whose place is open
+ * @param array   $tasks  task id => row, the live ones
+ * @param array   $askers ws_api_requests_askers()
+ * @return array user id => the records tagged in those texts, as the person
+ *               who asked sees them
+ */
+function ws_api_requests_tasks_ahead($rows, $tasks, $askers)
+{
+    $of = array();
+
+    foreach ($rows as $row) {
+        if (isset($tasks[(int) ($row['task_id'] ?? 0)], $askers[(int) $row['requested_by']]) && ws_delegation_status_open($row['status'])) {
+            $of[(int) $row['id']] = $row;
+        }
+    }
+
+    if (empty($of)) {
+        return array();
+    }
+
+    $tasks = array_intersect_key($tasks, array_flip(array_map('intval', array_column($of, 'task_id'))));
+    $channel_ids = ws_rows_ahead_ids(array_column($tasks, 'channel_id'));
+    $notes = array_fill_keys(array_keys($tasks), array());
+    $earlier = array_fill_keys(array_keys($of), array());
+
+    if (function_exists('ws_task_work_ready') && ws_task_work_ready()) {
+        $notes = ws_rows_ahead_last(array_map(function ($task) {
+            return ws_ai_task_notes_sql($task['id']);
+        }, $tasks), array('created_at', 'id'));
+        ws_rows_ahead_keep('task_notes', array_keys($tasks), $notes, array());
+    }
+
+    if (ws_delegation_ready()) {
+        $earlier = ws_rows_ahead_last(array_map(function ($row) {
+            return ws_task_delegation_earlier_sql($row['task_id'], $row['id']);
+        }, $of), array('id'));
+        ws_rows_ahead_keep('earlier_runs', array_keys($of), $earlier, array());
+    }
+
+    if ($channel_ids && ws_agents_ready()) {
+        $agents = array();
+
+        foreach ((array) db_items("SELECT * FROM ws_channel_agents WHERE channel_id IN (" . implode(',', $channel_ids) . ")") as $agent) {
+            $agents[(int) $agent['channel_id']][(int) $agent['agent_id']] = $agent;
+        }
+
+        ws_rows_ahead_keep('channel_agents', $channel_ids, $agents, array());
+    }
+
+    $texts = array();
+    $people = array();
+
+    foreach ($of as $id => $row) {
+        $told = $notes[(int) $row['task_id']];
+        $by = (int) $row['requested_by'];
+        $texts[$by] = array_merge($texts[$by] ?? array(), array((string) $tasks[(int) $row['task_id']]['description']),
+            array_column($told, 'body'), array_column($earlier[$id], 'note_text'), array_column($earlier[$id], 'note_reply'));
+        $people = array_merge($people, array_column($earlier[$id], 'requested_by'), array_column(array_filter($told, function ($note) {
+            return (string) $note['sender_kind'] === 'user';
+        }), 'sender_id'));
+    }
+
+    ws_people($people);
+
+    return array_map(function ($by) use ($texts, $askers) {
+        return ws_api_requests_refs($askers[$by], $texts[$by], array('refs' => array(), 'asked' => array()))['refs'];
+    }, array_combine(array_keys($texts), array_keys($texts)));
 }
 
 /**

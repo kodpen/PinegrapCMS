@@ -6854,6 +6854,20 @@ function ws_ai_tool_run($row, &$state, $name, $args)
 }
 
 /**
+ * The read of a task's latest notes, the latest first.
+ *
+ * @param int $task_id
+ * @return string
+ */
+function ws_ai_task_notes_sql($task_id)
+{
+    return "SELECT id, body, sender_kind, sender_id, created_at FROM ws_task_notes
+        WHERE task_id = '" . (int) $task_id . "' AND deleted_at = 0
+        ORDER BY created_at DESC, id DESC
+        LIMIT 10";
+}
+
+/**
  * A task, as the model reads it.
  *
  * @param array $asker
@@ -6861,6 +6875,22 @@ function ws_ai_tool_run($row, &$state, $name, $args)
  * @return array
  */
 function ws_ai_task_present($asker, $task)
+{
+    return ws_ai_task_words($asker, $task) + ws_ai_task_whole_present($asker, $task);
+}
+
+/**
+ * The words of a task, its people and its latest notes: what
+ * ws_ai_task_present() says without the labels, the stage, the fields and
+ * the rest of ws_ai_task_whole_present().
+ *
+ * @param array      $asker
+ * @param array      $task
+ * @param array|null $refs the tagged records of its texts as the asker sees
+ *                         them, read here when the caller has none
+ * @return array
+ */
+function ws_ai_task_words($asker, $task, $refs = null)
 {
     $people = array();
 
@@ -6871,13 +6901,14 @@ function ws_ai_task_present($asker, $task)
     $notes = array();
 
     if (function_exists('ws_task_work_ready') && ws_task_work_ready()) {
-        $rows = array_reverse((array) db_items("SELECT body, sender_kind, sender_id, created_at FROM ws_task_notes
-            WHERE task_id = '" . (int) $task['id'] . "' AND deleted_at = 0
-            ORDER BY created_at DESC, id DESC
-            LIMIT 10"));
+        $rows = ws_row_ahead('task_notes', $task['id']);
 
-        foreach ($rows as $note) {
-            $notes[] = date('Y-m-d H:i', (int) $note['created_at']) . ' · ' . ws_ai_author($note) . ': ' . ws_ai_text($asker, (string) $note['body'], null, 600);
+        if ($rows === false) {
+            $rows = (array) db_items(ws_ai_task_notes_sql($task['id']));
+        }
+
+        foreach (array_reverse($rows) as $note) {
+            $notes[] = date('Y-m-d H:i', (int) $note['created_at']) . ' · ' . ws_ai_author($note) . ': ' . ws_ai_text($asker, (string) $note['body'], $refs, 600);
         }
     }
 
@@ -6885,7 +6916,7 @@ function ws_ai_task_present($asker, $task)
         'tag'         => '<#task:' . (int) $task['id'] . '>',
         'number'      => ws_task_number($task['id']),
         'title'       => (string) $task['title'],
-        'description' => ws_ai_text($asker, (string) $task['description'], null, 3000),
+        'description' => ws_ai_text($asker, (string) $task['description'], $refs, 3000),
         'status'      => (string) $task['status'],
         'priority'    => (string) $task['priority'],
         'start_date'  => $task['start_date'] ?: null,
@@ -6893,7 +6924,7 @@ function ws_ai_task_present($asker, $task)
         'assignees'   => $people,
         'channel'     => ((int) $task['channel_id'] > 0) ? '<#channel:' . (int) $task['channel_id'] . '>' : null,
         'notes'       => $notes,
-    ) + ws_ai_task_whole_present($asker, $task);
+    );
 }
 
 /**

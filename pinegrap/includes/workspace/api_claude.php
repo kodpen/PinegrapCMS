@@ -752,7 +752,7 @@ function ws_api_claude_request_present($viewer, $row, $place = null, $read = nul
     // it, its latest notes, and what the assistants were asked and answered
     // on it before; message.text is the instruction, "" when the task itself
     // says what to do.
-    $task = ws_api_claude_task_present($place['ok'] ? $row : array(), $read['askers']);
+    $task = ws_api_claude_task_present($place['ok'] ? $row : array(), $read['askers'], $read['task_refs']);
 
     if ($task['id'] > 0) {
         $body = (string) $row['note_text'];
@@ -902,9 +902,11 @@ function ws_api_claude_request_schema()
  * @param array      $row
  * @param array|null $askers the people asked as (ws_api_requests_askers()),
  *                           read here when the caller has none
+ * @param array      $refs   the tagged records each of them sees
+ *                           (ws_api_requests_tasks_ahead())
  * @return array
  */
-function ws_api_claude_task_present($row, $askers = null)
+function ws_api_claude_task_present($row, $askers = null, $refs = array())
 {
     $out = array(
         'id'          => 0,
@@ -932,7 +934,8 @@ function ws_api_claude_task_present($row, $askers = null)
     }
 
     $asker = $askers[(int) $row['requested_by']] ?? null;
-    $context = $asker ? ws_task_run_given($asker, $row)['context'] : null;
+    $refs = $refs[(int) $row['requested_by']] ?? null;
+    $context = $asker ? ws_task_run_given($asker, $row, $refs)['context'] : null;
 
     if (!$context) {
         return $out;
@@ -940,7 +943,7 @@ function ws_api_claude_task_present($row, $askers = null)
 
     $task = $context['task'];
     $channel = ((int) $task['channel_id'] > 0) ? ws_channel($task['channel_id']) : null;
-    $read = ws_ai_task_present($asker, $task);
+    $read = ws_ai_task_words($asker, $task, $refs);
     $earlier = array();
 
     foreach ($context['earlier'] as $item) {
