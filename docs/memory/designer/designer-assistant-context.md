@@ -8,7 +8,7 @@ description: The Studio Assistant tab's Context row (five kinds, Compress, the f
 - Conversation is the talk's told tokens (`ws_talk_context()`) against the window; the other kinds the newest card's, none if asked before the last New conversation (`listContext()`).
 
 ## Where do the figures come from?
-- `pg_design_ai_context_step()` (`includes/designer_ai_context.php`) runs in `ws_ai_save()` each time Pinegrap AI's conversation is kept: it measures `ai_state.messages` by kind and writes `context` (kinds in tokens, window, summarised) into the request's work file (`designer-assistant-work-list.md`). No table or column.
+- `pg_design_ai_context_step()` (`includes/designer_ai_context.php`) runs in `ws_ai_save()` each time Pinegrap AI's conversation is kept: it measures `ai_state.messages` by kind and writes `context` (kinds in tokens, window, summarised) into the request's work file (`designer-assistant-work-list.md`).
 - Four characters a token. Kinds (`pg_design_ai_context_measure()`): the first person message (the brief with the page) and read tools' answers are Pages read, but for the brief's `conversation` block, which is Conversation (`assistant-page-conversation.md`); guide or recipe tools' answers are Recipes.
 - Tools: the definitions a step is sent (`ws_ai_tools_offered()`, `tools_tokens` in the state, counted again when `load_tools` brought more) and the calls' arguments. The system text is Instructions; the rest is Conversation.
 - Windows: Pinegrap AI 131,072, Claude 200,000 tokens. Claude's Context is its brief and the person's words, written when it takes the brief (`pg_design_ai_context_brief()` in `ws_ai_briefing()`); its conversation block counts as Conversation too.

@@ -5,8 +5,8 @@ module: assistant_panel_context
 ---
 
 ## What does the Context row show?
-- Under the head: "Context", a 4 px bar, the percentage, a chevron; amber from 80 %. Opened: Conversation ("812 / 32,768 tokens", of the size at which it is shortened), This screen, Tools and Instructions in tokens, "Read from the cache", "Older turns were shortened" when the talk told turns as lines, and "Compress" and "New conversation" as text buttons.
-- The percentage is what the next step sends of what the assistant can read: `ws_talk_context()` through `pg_assistant_panel_context()` (`includes/fn/assistant_panel_context.php`). This screen: the about line's record label or list source. No talk yet: the empty figure.
+- Under the head: "Context", a 4 px bar, the percentage, a chevron; amber from 80 %. Opened: Conversation ("812 / 32,768 tokens", of the size at which it is shortened), This screen, Tools and Instructions in tokens, "Read from the cache", "Older turns were shortened" when the talk told turns as lines, "Compress" and "New conversation".
+- The percentage is what the next step sends of what the assistant can read: `ws_talk_context()` through `pg_assistant_panel_context()`. This screen: the about line's record label or list source. No talk yet: the empty figure.
 - After New conversation it reads 0 % until the next line (`pg_assistant_panel_context_view()`), tools included.
 
 ## Where does each figure come from?
