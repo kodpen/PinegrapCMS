@@ -9,8 +9,9 @@ module: user_left_behind
 - The switch "Also cancel the running subscriptions (2)", off at the start, posts `cancel_subscriptions=1`; `edit_user.php` and `delete_users.php` then call `pg_user_cancel_subscriptions()` before `pg_user_delete()`: `pg_subscription_store_move()`, the Subscriptions screen's own cancel (status, `operator:` line, mail, card forgotten).
 - A cancel that could not be written (a charge in progress, the row changed meanwhile) keeps the account: the notice names the person, the others go on. A card the payment service did not forget is a warning only.
 - Edit User's Delete: `pg_user_still_has($id)` and `pg_user_still_has_text($has, 'delete')` (`includes/fn/user_left_behind.php`), after what is left behind (`workspace/gone-person-work.md`).
-- The users list's Delete Selected: one selected person by amount, several by how many of them have each (`pg_user_delete_selected_question()`). One's own account and a role the editor may not delete are left out.
-- Architect (2026-12-25): it also says how many of the person's records the site still shows, with a link to them in Submitted Forms; nothing is taken down by itself, no switch (`user-delete-shown-records.md`).
+- The users list's Delete Selected: one selected person by amount, several by how many of them have each (`pg_user_delete_selected_question()`). Own account and roles the editor may not delete: left out.
+- Architect (2026-12-25): it also counts the person's records the site still shows, with a link to them; nothing is taken down, no switch (`user-delete-shown-records.md`).
+- What goes with the account: `account-own-workspace-rows.md`.
 
 ## Where do the numbers come from?
 - Credit `pg_credit_balance()` (base currency), points `pg_credit_account_points()` (0 while the reward program is off): the readers My Account uses. No second formula.
@@ -27,7 +28,7 @@ module: user_left_behind
 ## What does the question before disabling name?
 - Scheduled campaigns, put on hold at their hour (`email-campaign-scheduler-right.md`); before a delete too.
 - `pg_user_disable_question()`: running flows, scheduled messages and applications (Site API) stop until it is enabled again; bookings, customer visits and open tasks stay; other people's flows that name the person; then what the person still has. Nothing to tell: Save asks nothing.
-- Every count is a link: `user-held-records.md`.
+- Counts are links: `user-held-records.md`.
 - `edit_user.php` puts it on the Save button (`data-confirm-content`) only while "Account enabled" is switched off.
 
 ## How does the list know before it asks?

@@ -214,3 +214,45 @@ function test_workspace_change_readers_plan_item_is_the_teams()
 	pg_assert_true(ws_change_sees(array('id' => 5, 'role' => 3, 'member' => true), 'plan_item', '', $row));
 	pg_assert_false(ws_change_sees(array('id' => 5, 'role' => 3, 'member' => false), 'plan_item', '', $row));
 }
+
+// A reader who may not open the record is still a visitor: the decision and
+// the card give them what the site shows, and nothing the panel alone does.
+function test_workspace_change_readers_are_visitors_too()
+{
+	$types = pg_test_ws_change_types() + ws_change_types();
+	$types['product']['fields'] = array('short_description' => array('long', 100, 'Product Name', 'short_description'), 'price' => array('money', 0, 'Price', 'price'), 'cost' => array('money', 0, 'Cost', 'cost'));
+	$types['product'] = array('label' => 'Product', 'tag' => 'product') + $types['product'];
+	$fields = array(array('name' => 'price', 'from' => 1000, 'to' => 1200), array('name' => 'cost', 'from' => 333, 'to' => 444));
+	$site = array(array('name' => 'short_description', 'to' => 'City bike'), array('name' => 'price', 'from' => 1000, 'to' => 1200));
+	$record = array('id' => 5, 'short_description' => 'City bike', 'price' => 1000, 'cost' => 333);
+	ws_change_open_load();
+
+	$told = ws_change_decision_text($types, 'product', 'update', $fields, array('price' => 1200, 'cost' => 444), $record, 5, array('ok' => true), '', false, false, $site)['body'];
+	pg_assert_contains('Product Name: “City bike”', $told);
+	pg_assert_contains('Price: “' . ws_money_out(1000) . '” → “' . ws_money_out(1200) . '”', $told);
+	pg_assert_contains('Cost', $told);
+	pg_assert_same(0, preg_match('/3\.33|4\.44/', $told), 'the cost is not told');
+
+	$plain = ws_change_decision_text($types, 'product', 'update', $fields, array('price' => 1200, 'cost' => 444), $record, 5, array('ok' => true), '', false)['body'];
+	pg_assert_same(0, preg_match('/City bike|1[02]\.00/', $plain), 'not on the site: the kind alone');
+
+	$named = ws_change_decision_text($types, 'product', 'update', $fields, array('price' => 1200, 'cost' => 444), $record, 5, array('ok' => true))['body'];
+	pg_assert_same($named, ws_change_decision_text($types, 'product', 'update', $fields, array('price' => 1200, 'cost' => 444), $record, 5, array('ok' => true), '', true, false, $site)['body'], 'who may open it reads all, as ever');
+}
+
+// Every place that writes a change asks the site before and after it.
+function test_workspace_change_readers_every_write_asks_the_site()
+{
+	foreach (array('ws_change_apply' => 'ws_change_write(', 'ws_agent_change_undo' => 'ws_change_write(', 'ws_quick_edit_save' => 'ws_change_write(') as $function => $write) {
+		$source = pg_test_function_source($function);
+		$before = strpos($source, 'ws_change_site_before(');
+		$after = strpos($source, 'ws_change_site_after(');
+		$written = strpos($source, $write);
+		pg_assert_true(($before !== false) && ($before < $written) && ($written < $after), $function);
+	}
+
+	pg_assert_contains('ws_change_site_after(', pg_test_function_source('ws_quick_create_save'));
+	pg_assert_contains('ws_change_site_bulk_before(', pg_test_function_source('ws_bulk_start'));
+	pg_assert_contains('ws_change_site_bulk_after(', pg_test_function_source('ws_bulk_finish'));
+	pg_assert_contains('return ws_change_cards_told($rows, $out);', pg_test_function_source('ws_changes_map'));
+}

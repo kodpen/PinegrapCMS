@@ -73,71 +73,21 @@ function get_sitemap_info(&$records = null) {
     // what these conditions collapse to when the columns are missing.
     $noindex_ready = pg_page_noindex_ready();
 
-    $sql_page_noindex = ($noindex_ready == TRUE) ? "AND (noindex = '0')" : "";
-    $sql_catalog_detail_noindex = ($noindex_ready == TRUE) ? "catalog_detail_page.noindex" : "'0'";
     $sql_form_item_view_noindex = ($noindex_ready == TRUE) ? "form_item_view_page.noindex" : "'0'";
-    $sql_calendar_event_view_noindex = ($noindex_ready == TRUE) ? "calendar_event_view_page.noindex" : "'0'";
 
-    // A page that names another address as its canonical one
-    // (page.canonical_url) is not listed at its own address; before the
-    // upgrade that adds the column every page keeps the automatic one.
-    $sql_page_canonical = pg_page_seo_extras_ready() ? 'canonical_url' : "''";
+    // The rules this list shares with the other parts that ask what stands on
+    // the site.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/site_records.php');
 
-    // get all non-archived folders in order to determine which are public
-    $query = "SELECT folder_id AS id FROM folder WHERE folder_archived = '0'";
-    $result = mysqli_query(db::$con, $query) or output_error('Query failed.');
-
-    $folders = array();
-
-    // loop through folders in order to add them to array
-    while ($row = mysqli_fetch_assoc($result)) {
-        $folders[] = $row;
-    }
-
-    $public_folder_ids = array();
-
-    // loop through folders in order to add public folder ID's to array
-    foreach ($folders as $folder) {
-        // get access control type for folder
-        $access_control_type = get_access_control_type($folder['id']);
-        
-        // if this folder is public, then add it to the public folder ID's array
-        if ($access_control_type == 'public') {
-            $public_folder_ids[] = $folder['id'];
-        }
-    }
+    $public_folder_ids = pg_site_public_folder_ids();
 
     // get pages that might need to appear in sitemap (sitemap is enabled and page type is valid)
-    $page_types = pg_sitemap_page_types();
-    $query =
-        "SELECT
-            page_id as id,
-            page_name as name,
-            page_folder as folder_id,
-            page_home as home,
-            page_timestamp as last_modified_timestamp,
-            page_type as type,
-            $sql_page_canonical as canonical_url
-        FROM page
-        WHERE
-            (sitemap = '1')
-            $sql_page_noindex
-            AND (page_type IN (" . implode(', ', array_fill(0, count($page_types), '?')) . "))
-        ORDER BY page_timestamp DESC";
-    $result = db_q($query, $page_types) or output_error('Query failed.');
-
-    $pages = array();
-
-    // loop through pages in order to add them to array
-    while ($row = mysqli_fetch_assoc($result)) {
-        $pages[] = $row;
-    }
+    $pages = pg_site_listed_pages(pg_sitemap_page_types());
 
     $output_sitemap_urls = '';
     $home_page_added = FALSE;
     $catalog_pages = array();
     $form_list_view_pages = array();
-    $calendar_view_pages = array();
 
     // While the shop or Calendars is switched off a product, product group or
     // event page draws nothing (pg_sw_feature_off()), so none is listed.
@@ -207,13 +157,6 @@ function get_sitemap_info(&$records = null) {
                 case 'form list view':
                     $form_list_view_pages[] = $page;
                     break;
-                    
-                case 'calendar view':
-                    if ($calendars_open) {
-                        $calendar_view_pages[] = $page;
-                    }
-
-                    break;
             }
         }
     }
@@ -224,48 +167,16 @@ function get_sitemap_info(&$records = null) {
 
     // loop through all catalog pages in order to prepare URL's to catalog items
     foreach ($catalog_pages as $catalog_page) {
-        // get info about this catalog page and the catalog detail page
-        $query =
-            "SELECT
-                catalog_pages.product_group_id,
-                catalog_detail_page.page_folder as catalog_detail_folder_id,
-                catalog_detail_page.page_name as catalog_detail_page_name,
-                catalog_detail_page.sitemap as catalog_detail_sitemap,
-                $sql_catalog_detail_noindex as catalog_detail_noindex
-            FROM catalog_pages
-            LEFT JOIN page AS catalog_detail_page ON catalog_pages.catalog_detail_page_id = catalog_detail_page.page_id
-            WHERE catalog_pages.page_id = ?";
-        $result = db_q($query, array((string) $catalog_page['id'])) or output_error('Query failed.');
-        $row = mysqli_fetch_assoc($result);
-        
-        $product_group_id = $row['product_group_id'];
-        $catalog_detail_folder_id = $row['catalog_detail_folder_id'];
-        $catalog_detail_page_name = $row['catalog_detail_page_name'];
-        $catalog_detail_sitemap = $row['catalog_detail_sitemap'];
-        $catalog_detail_noindex = $row['catalog_detail_noindex'];
-        
-        // if there is no product group selected for this catalog page, then get top-level product group
-        if ($product_group_id == 0) {
-            $query = "SELECT id FROM product_groups WHERE parent_id = '0'";
-            $result = mysqli_query(db::$con, $query) or output_error('Query failed.');
-            $row = mysqli_fetch_assoc($result);
-            $product_group_id = $row['id'];
-        }
+        $catalog = pg_site_classic_catalog($catalog_page['id'], $public_folder_ids);
 
         // If the product group is disabled, then skip this catalog page.
-        if (!db_value("SELECT enabled FROM product_groups WHERE id = '" . e($product_group_id) . "'")) {
+        if (!$catalog) {
             continue;
         }
-        
-        $get_catalog_detail_items = FALSE;
-        
-        // if the catalog detail page is public, sitemap is enabled and it is not marked noindex, then remember that we should add URL's for it to the sitemap
-        if ((in_array($catalog_detail_folder_id, $public_folder_ids) == TRUE) && ($catalog_detail_sitemap == 1) && ($catalog_detail_noindex == 0)) {
-            $get_catalog_detail_items = TRUE;
-        }
-        
-        $catalog_items = get_catalog_items_for_sitemap($product_group_id, $get_catalog_detail_items);
-        
+
+        $catalog_detail_page_name = $catalog['detail_page_name'];
+        $catalog_items = get_catalog_items_for_sitemap($catalog['product_group_id'], ($catalog['detail_page_id'] > 0));
+
         // if there is at least one catalog item, then prepare sitemap URL(s)
         if (count($catalog_items) > 0) {
             // loop through the catalog items in order to prepare sitemap URL's
@@ -628,56 +539,15 @@ function get_sitemap_info(&$records = null) {
     // The standard pages listed above, and every public page that is not
     // marked noindex, by id: the hosts of lists and calendars, and the pages
     // their items may open on.
-    $listed_standard_pages = array();
-
-    foreach ($pages as $page) {
-        if (($page['type'] == 'standard') && in_array($page['folder_id'], $public_folder_ids)) {
-            $listed_standard_pages[(int) $page['id']] = $page;
-        }
-    }
-
-    $indexable_pages = array();
-
-    foreach ((array) db_items("SELECT page_id, page_name, page_folder FROM page WHERE (page_type = 'standard') $sql_page_noindex") as $row) {
-        if (in_array($row['page_folder'], $public_folder_ids)) {
-            $indexable_pages[(int) $row['page_id']] = $row;
-        }
-    }
+    $listed_standard_pages = pg_site_standard_pages($pages, $public_folder_ids);
+    $indexable_pages = pg_site_indexable_pages($public_folder_ids);
 
     // Calendar events: each is listed once under the page it opens on, however
     // many calendars lead there. First the event pages of the classic calendar
     // pages, then those of the calendar widgets on designed pages.
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/sitemap_calendar_events.php');
 
-    $event_targets = array();
-
-    foreach ($calendar_view_pages as $calendar_view_page) {
-        $result = db_q(
-            "SELECT
-                calendar_event_view_page.page_id,
-                calendar_event_view_page.page_folder,
-                calendar_event_view_page.page_name,
-                calendar_event_view_page.sitemap,
-                $sql_calendar_event_view_noindex as noindex
-            FROM calendar_view_pages
-            INNER JOIN page AS calendar_event_view_page ON calendar_view_pages.calendar_event_view_page_id = calendar_event_view_page.page_id
-            WHERE calendar_view_pages.page_id = ?", array((string) $calendar_view_page['id'])) or output_error('Query failed.');
-        $event_page = mysqli_fetch_assoc($result);
-
-        // if the calendar event view page is public, sitemap is enabled and it is not marked noindex, then list the events behind it
-        if ($event_page && in_array($event_page['page_folder'], $public_folder_ids) && ($event_page['sitemap'] == 1) && ($event_page['noindex'] == 0)) {
-            pg_sitemap_event_target_add(
-                $event_targets,
-                $event_page['page_id'],
-                $event_page['page_name'],
-                (array) db_values("SELECT calendar_id FROM calendar_views_calendars_xref WHERE page_id = '" . (int) $calendar_view_page['id'] . "'"),
-                pg_sitemap_event_view_calendars($event_page['page_id']));
-        }
-    }
-
-    if ($calendars_open) {
-        pg_sitemap_designed_calendar_targets($event_targets, $listed_standard_pages, $indexable_pages, $public_folder_ids, $noindex_ready);
-    }
+    $event_targets = $calendars_open ? pg_site_event_targets($pages, $public_folder_ids, $listed_standard_pages, $indexable_pages) : array();
 
     foreach (pg_sitemap_event_entries($event_targets) as $event_entry) {
         $output_sitemap_urls .=
@@ -718,82 +588,14 @@ function get_sitemap_info(&$records = null) {
         // under the oldest page that reaches it; the home page, which shows a
         // group only through ?cat=, lists none, but the products and select
         // groups it opens on its detail page are listed there.
-        $listing_hosts = array();
-
-        foreach ($shop_open ? pg_sw_widget_pages('catalog_listing') : array() as $host) {
-            $host_id = (int) $host['page_id'];
-
-            if (isset($listed_standard_pages[$host_id])) {
-                $listing_hosts[$host_id] = $host;
-            }
-        }
-
-        ksort($listing_hosts);
-
         $listed_groups = array();
 
-        foreach ($listing_hosts as $host_id => $host) {
-            $listing = _pg_find_system_widget_on_page($host_id, 'catalog_listing');
+        foreach (pg_site_widget_catalogs($shop_open ? pg_sw_widget_pages('catalog_listing') : array(), $listed_standard_pages, $indexable_pages) as $catalog) {
+            $output_listing_path = h(PATH . encode_url_path($catalog['page_name']) . '/');
+            $output_detail_path = $catalog['detail_page_id'] ? h(PATH . encode_url_path($catalog['detail_page_name']) . '/') : '';
 
-            if (!$listing) {
-                continue;
-            }
-
-            $product_group_id = (int) $listing['product_group_id'];
-
-            if ($product_group_id == 0) {
-                $product_group_id = (int) db_value("SELECT id FROM product_groups WHERE parent_id = '0' LIMIT 1");
-            }
-
-            if (!db_value("SELECT enabled FROM product_groups WHERE id = '" . e($product_group_id) . "'")) {
-                continue;
-            }
-
-            // The page product links open (pg_sw_catalog_detail_page_name()),
-            // when it is public, not marked noindex and carries a Catalog
-            // Detail widget. Its own group, when it has one, narrows which
-            // products resolve there.
-            $detail_page_name = function_exists('pg_sw_catalog_detail_page_name')
-                ? pg_sw_catalog_detail_page_name(isset($listing['cfg']['detail_page_id']) ? (int) $listing['cfg']['detail_page_id'] : 0)
-                : '';
-            $detail_page_id = 0;
-
-            foreach ($indexable_pages as $candidate_id => $candidate) {
-                if ((string) $candidate['page_name'] === $detail_page_name) {
-                    $detail_page_id = $candidate_id;
-                    break;
-                }
-            }
-
-            $detail = ($detail_page_id > 0) ? _pg_find_system_widget_on_page($detail_page_id, 'catalog_item_view') : null;
-            $detail_products = null;
-
-            if ($detail && ((int) $detail['product_group_id'] > 0)) {
-                $detail_products = array();
-
-                foreach ((array) db_items("SELECT products.address_name FROM products
-                                           INNER JOIN products_groups_xref ON products_groups_xref.product = products.id
-                                           WHERE products_groups_xref.product_group = '" . (int) $detail['product_group_id'] . "'") as $row) {
-                    $detail_products[mb_strtolower((string) $row['address_name'], 'UTF-8')] = true;
-                }
-            }
-
-            $output_listing_path = h(PATH . encode_url_path($host['page_name']) . '/');
-            $output_detail_path = $detail ? h(PATH . encode_url_path($detail_page_name) . '/') : '';
-
-            $host_is_home = ($listed_standard_pages[$host_id]['home'] == 'yes');
-
-            // A home page Catalog widget without a detail page lists nothing.
-            if ($host_is_home && !$detail) {
-                continue;
-            }
-
-            // A group is not opened by its address on the home page, nor
-            // beside a record view that reads the address.
-            $groups_shut = $host_is_home || pg_sw_record_reads_segment(pg_sw_page_widgets($host_id));
-
-            foreach (get_catalog_items_for_sitemap($product_group_id, ($detail != null)) as $catalog_item) {
-                $target = pg_sitemap_widget_catalog_item_target($catalog_item, $groups_shut);
+            foreach (get_catalog_items_for_sitemap($catalog['product_group_id'], ($catalog['detail_page_id'] > 0)) as $catalog_item) {
+                $target = pg_site_widget_catalog_item_target($catalog, $catalog_item);
 
                 if ($target === '') {
                     continue;
@@ -809,11 +611,6 @@ function get_sitemap_info(&$records = null) {
                     $listed_groups[$group_key] = true;
                     $output_path = $output_listing_path;
                 } else {
-                    if (($catalog_item['type'] == 'product') && ($detail_products !== null)
-                        && !isset($detail_products[mb_strtolower((string) $catalog_item['address_name'], 'UTF-8')])) {
-                        continue;
-                    }
-
                     $output_path = $output_detail_path;
                 }
 
@@ -970,47 +767,14 @@ function get_catalog_items_for_sitemap($product_group_id, $get_catalog_detail_it
 
     // if the product groups array is empty, then this is the first time this function has run, so get data for arrays
     if (count($product_groups) == 0) {
-        // get all product groups so we can determine which product groups appear in catalog
-        $query =
-            "SELECT
-                id,
-                parent_id,
-                display_type,
-                address_name,
-                timestamp as last_modified_timestamp
-            FROM product_groups
-            WHERE enabled = '1'
-            ORDER BY timestamp DESC";
-        $result = mysqli_query(db::$con, $query) or output_error('Query failed.');
-        
-        $product_groups = array();
-        
-        // add each product group to an array
-        while ($row = mysqli_fetch_assoc($result)) {
-            $product_groups[] = $row;
-        }
-        
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/site_records.php');
+
+        $product_groups = pg_site_catalog_groups();
+
         // if we should get catalog detail items, then get all relationships between products and product groups
         // so we can determine which products appear in catalog
         if ($get_catalog_detail_items == TRUE) {
-            $query =
-                "SELECT
-                    products_groups_xref.product as product_id,
-                    products_groups_xref.product_group as product_group_id,
-                    products.address_name as product_address_name,
-                    products.timestamp as product_last_modified_timestamp
-                FROM products_groups_xref
-                LEFT JOIN products ON products_groups_xref.product = products.id
-                WHERE products.enabled = '1'
-                ORDER BY products.timestamp DESC";
-            $result = mysqli_query(db::$con, $query) or output_error('Query failed.');
-            
-            $products_product_groups_xrefs = array();
-            
-            // add each relationship to an array
-            while ($row = mysqli_fetch_assoc($result)) {
-                $products_product_groups_xrefs[] = $row;
-            }
+            $products_product_groups_xrefs = pg_site_catalog_products();
         }
     }
     
@@ -1063,6 +827,7 @@ function get_catalog_items_for_sitemap($product_group_id, $get_catalog_detail_it
             if ($products_product_groups_xref['product_group_id'] == $product_group_id) {
                 $catalog_items[] = array(
                     'type' => 'product',
+                    'id' => $products_product_groups_xref['product_id'],
                     'address_name' => $products_product_groups_xref['product_address_name'],
                     'last_modified_timestamp' => $products_product_groups_xref['product_last_modified_timestamp']
                 );

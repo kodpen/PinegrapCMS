@@ -8990,6 +8990,14 @@ body.sd-view-mode .sd-pane-locked > *:not(.sd-page-locked-note) { pointer-events
 .sd-ai-ask .sd-ai-prop-btns { flex-wrap: wrap; align-items: center; margin-top: .6rem; }
 .sd-ai-ask .sd-ai-ask-no { margin-left: auto; }
 .sd-ai-ask small { display: block; margin-top: .45rem; color: var(--sd-text-muted); font-size: 11px; }
+.sd-ai-ask-decided { padding: 0; border: 0; background: none; }
+.sd-ai-ask-decided > small { display: flex; align-items: center; gap: 6px; }
+.sd-ai-ask-decided > small > :not(span) { flex: none; }
+.sd-ai-ask-body { margin-top: .4rem; padding: 10px 12px; border: 1px solid var(--sd-border-strong); border-radius: 14px; background: var(--sd-raised-bg); }
+.sd-ai-ask-body[hidden] { display: none; }
+.sd-ai-ask-arrow { width: 24px; height: 24px; padding: 0; border: 0; border-radius: 6px; background: transparent; color: var(--sd-label); cursor: pointer; }
+.sd-ai-ask-arrow:hover { background: var(--sd-raised-bg-2); color: var(--sd-text); }
+.sd-ai-ask-arrow:focus-visible { outline: 2px solid var(--sd-accent); outline-offset: 1px; }
 .sd-ai-grant { margin: 0 0 .45rem; flex-wrap: wrap; }
 .sd-ai-grant .bi { color: #b9a2ff; }
 /* A proposal of one page (board B3): a head with the count and the page,

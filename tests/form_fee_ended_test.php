@@ -66,6 +66,10 @@ function test_form_fee_ended_api_a_fee_that_stands_has_no_end()
 	pg_assert_same(false, $unpaid['paid']);
 	pg_assert_same(null, $unpaid['fee_ended']);
 
+	$taken_back = form_fee_ended_test_present(1700000000, 'taken_back');
+	pg_assert_same(false, $taken_back['paid'], 'waits for its payment again');
+	pg_assert_same(null, $taken_back['fee_ended'], 'as a fee not yet paid');
+
 	$schema = api_form_submission_schema();
 	pg_assert_same('string?', $schema['fee_ended'], 'declared');
 }

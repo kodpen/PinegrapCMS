@@ -20,6 +20,7 @@ if (!defined('PG_TEST_RUNNER')) {
 
 require_once(PG_FUNCTIONS_DIR . '/get_sitemap_info.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/sitemap_calendar_events.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/site_records.php');
 require_once(__DIR__ . '/helpers/source_reader.php');
 
 class PgTestSitemapEvents
@@ -69,7 +70,8 @@ function sitemap_events_load()
 
 	foreach (array('pg_sitemap_list_widgets', 'get_sitemap_info', '_pg_sw_calendars', '_pg_sw_calendar_event_page_id',
 		'pg_sitemap_event_target_add', 'pg_sitemap_event_view_calendars', 'pg_sitemap_designed_calendar_targets',
-		'pg_sitemap_event_query', 'pg_sitemap_event_entries') as $function) {
+		'pg_sitemap_event_query', 'pg_sitemap_event_entries', 'pg_site_public_folder_ids', 'pg_site_listed_pages',
+		'pg_site_standard_pages', 'pg_site_indexable_pages', 'pg_site_event_targets', 'pg_site_widget_catalogs') as $function) {
 		$source .= "\n" . pg_test_function_source($function);
 	}
 
