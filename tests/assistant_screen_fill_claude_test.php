@@ -174,7 +174,9 @@ function test_assistant_screen_fill_claude_partly_refused()
 
 		pg_assert_same('', $checked['error']);
 		pg_assert_same(2, $checked['told']['fields']);
-		pg_assert_same(array(array('key' => 'pass', 'why' => 'is no field of the last look at the screen'), array('key' => 'opt_in', 'why' => 'takes on or off')), $checked['told']['not_written']);
+		pg_assert_same(array('pass', 'opt_in'), array_column($checked['told']['not_written'], 'key'));
+		pg_assert_contains('is no field of the last look at the screen (the nearest: ', $checked['told']['not_written'][0]['why']);
+		pg_assert_same('takes on or off', $checked['told']['not_written'][1]['why']);
 		pg_assert_same('country', $checked['told']['unsure'][0]['key']);
 		pg_assert_true(empty(ws_talk_work_file($row['id'])['screen_fill']), 'the check writes nothing');
 

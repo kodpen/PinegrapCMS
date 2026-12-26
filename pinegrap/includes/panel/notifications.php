@@ -256,7 +256,7 @@ function pg_panel_get_notifications($request, $action)
             'day' => pg_notification_day((int) $notification['timestamp'], $now, $zone),
             // A Workspace row with nowhere to go (a flow's notice with the
             // Workspace off) is read with Mark as read, not opened.
-            'button' => ((($display['action'] === 'workspace') && ((string) $display['url'] === '')) ? '' : pg_notification_button($display['action'], $display['kind'], $display['join'])),
+            'button' => ((($display['action'] === 'workspace') && ((string) $display['url'] === '')) ? '' : (($display['button'] !== '') ? $display['button'] : pg_notification_button($display['action'], $display['kind'], $display['join']))),
             // The "Asked of me" chip: a mention, a question or an approval.
             'ask' => (pg_notification_asks($display['action'], $display['kind']) ? 1 : 0),
             // What the row's button does in place (approve, try again, a task

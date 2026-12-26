@@ -92,7 +92,7 @@ function test_order_restore_callers_answer_the_refusal()
 	$root = dirname(__DIR__) . '/pinegrap/';
 	foreach (array('view_order.php', 'includes/api/resources/orders.php', 'includes/workspace/changes.php') as $file) {
 		$source = (string) file_get_contents($root . $file);
-		pg_assert_contains('pg_order_restore_refunded_message()', $source, $file . ' answers that the payment was refunded');
+		pg_assert_contains('pg_order_restore_refused_text(', $source, $file . ' answers that the payment was refunded');
 		pg_assert_true(preg_match('/pg_order_restore_cancelled\([^;]*\$restore_refusal\)/', $source) === 1, $file . ' reads the refusal');
 	}
 

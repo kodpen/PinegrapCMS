@@ -288,10 +288,10 @@ function pg_visitor_pages_views($first, $last)
     // memory on a site with many pages.
     $rows = db_items("SELECT first_row.page_name, first_row.item_type, first_row.item_id, ranked.total_views AS views
         FROM (
-            SELECT MIN(id) AS first_id, SUM(views) AS total_views
-            FROM visitor_content_hourly
-            WHERE stat_date >= '" . e($first) . "' AND stat_date <= '" . e($last) . "'
-            GROUP BY " . pg_visitor_name_group_sql() . ", item_type, item_id
+            SELECT MIN(part.first_id) AS first_id, SUM(part.part_views) AS total_views
+            FROM " . pg_visitor_content_parts_sql("stat_date >= '" . e($first) . "' AND stat_date <= '" . e($last) . "'") . " AS part
+            INNER JOIN visitor_content_hourly AS named ON named.id = part.first_id
+            GROUP BY " . pg_visitor_name_group_sql(false, 'named.page_name') . ", named.item_type, named.item_id
             ORDER BY total_views DESC, first_id ASC
             LIMIT " . PG_VISITOR_PAGES_DEPTH . "
         ) AS ranked

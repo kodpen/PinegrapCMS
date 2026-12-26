@@ -87,7 +87,30 @@ function ws_kind_tags_said($text, $types, $names = null, $unknown = false)
 }
 
 /**
- * An assistant's answer with no tag left that would not be drawn. In the
+ * A record's name for one person who may open it; '' for anybody else.
+ *
+ * @param array  $viewer
+ * @param string $type
+ * @param int    $id
+ * @return string
+ */
+function ws_answer_record_name($viewer, $type, $id)
+{
+    $name = ws_change_reader_name($viewer, $type, $id);
+
+    // A kind that function does not name: whoever may change the record
+    // reads its name, never a customer's.
+    if (($name === '') && !ws_change_decision_private($type) && !ws_change_decision_kept($type) && ws_change_allowed($viewer, $type, $id)) {
+        $record = ws_change_record($type, $id);
+        $name = is_array($record) ? ws_change_record_name($type, $record) : '';
+    }
+
+    return $name;
+}
+
+/**
+ * An assistant's answer with no tag left that would not be drawn, and
+ * without what only the assistant works with (answer_inner.php). In the
  * person's own talk a record without a tag is named to them with their
  * rights; an answer others read too says its kind and number.
  *
@@ -98,6 +121,8 @@ function ws_kind_tags_said($text, $types, $names = null, $unknown = false)
  */
 function ws_answer_tags_said($text, $asker_id = 0, $channel_id = 0)
 {
+    $text = ws_answer_inner_said($text, $asker_id, $channel_id);
+
     if (!preg_match('/<[@#][a-z][a-z_]{1,40}:[0-9]{1,10}>/', (string) $text)) {
         return (string) $text;
     }
@@ -107,16 +132,7 @@ function ws_answer_tags_said($text, $asker_id = 0, $channel_id = 0)
     $viewer = ($own && ((int) $asker_id > 0)) ? ws_ai_viewer((int) $asker_id) : null;
 
     $names = !$viewer ? null : function ($type, $id) use ($viewer) {
-        $name = ws_change_reader_name($viewer, $type, $id);
-
-        // A kind that function does not name: whoever may change the record
-        // reads its name, never a customer's.
-        if (($name === '') && !ws_change_decision_private($type) && !ws_change_decision_kept($type) && ws_change_allowed($viewer, $type, $id)) {
-            $record = ws_change_record($type, $id);
-            $name = is_array($record) ? ws_change_record_name($type, $record) : '';
-        }
-
-        return $name;
+        return ws_answer_record_name($viewer, $type, $id);
     };
 
     return ws_kind_tags_said($text, ws_change_types(), $names, true);

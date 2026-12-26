@@ -58,6 +58,7 @@ function ws_ai_permission_tool_register()
             'propose_change'      => $kinds,
             'propose_bulk_change' => array_merge($kinds, array('ws_ai_mk_bulk_refusal')),
             'read_site'           => array('ws_ai_reads_scope_refusal'),
+            'read_page_as_visitor' => array('ws_ai_reads_scope_refusal'),
             'read_module'         => array('ws_ai_module_reads_scope_refusal'),
             'find_post_homes'     => array('ws_ai_posts_scope_refusal'),
             'read_posts'          => array('ws_ai_posts_scope_refusal'),
@@ -81,7 +82,7 @@ function ws_ai_permission_tool_register()
 function ws_ai_permission_page_tools()
 {
     return array('read_page', 'page_set', 'page_replace', 'page_insert', 'page_remove', 'page_css', 'page_rewrite', 'page_details', 'design_details',
-        'replace_text_many', 'find_components', 'place_component', 'find_collections', 'bind_list', 'move_to_variables', 'read_recipe',
+        'replace_text_many', 'find_components', 'place_component', 'find_collections', 'bind_list', 'move_to_variables', 'read_recipe', 'check_design',
         'add_site_part', 'add_folder', 'add_form', 'add_page', 'add_capability', 'place_photo', 'draw_illustration');
 }
 

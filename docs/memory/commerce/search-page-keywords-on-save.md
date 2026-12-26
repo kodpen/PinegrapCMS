@@ -14,7 +14,7 @@ module: seo
 - The keyword rows, their order and their ids are those of the old code: compared after each of more than 10,000 random edits in 225 shops on both servers.
 
 ## Why does a save that changed nothing still rebuild?
-- Other screens lean on it. A new product, or one put in another group on its own screen, gets no rows there: `pg_pb_sync_tag_cloud_keywords()` writes only for a product that is already a member. The next save of any group under the page brings it into the cloud.
+- It mends what is stored wrong: rows an earlier version left out or left behind. A product's own save keeps its rows in step without it (`search-page-cloud-follows-group.md`).
 - A skip would have to compare the rows the rebuild would leave with those stored, not ask whether the form changed.
 
 ## How often is a product a member of one page?
@@ -25,12 +25,9 @@ module: seo
 - `get_product_groups_in_product_group_tree()` repeats what is under the last browse group for each variant set after it on the same level, and `pg_product_group_form_search_results_pages()` lists the page once for each repeat. With ten such sets a save under that group builds 11 times: 4 s at 25,000 products.
 - The tree is left so on purpose: a keyword over 100 letters is cut when stored, so each build writes it again, and fewer builds would change its count in the cloud.
 
-## Which page covers more than its group?
-- A page whose product group is a variant set, or is gone, takes in every product of the shop: with no browse group the read has no condition. Kept as it was.
-
 ## Which callers run in a loop?
-- Import, bulk edit, the API and publishing go product by product through `pg_pb_sync_tag_cloud_keywords()`, which reads one product's rows by index: 1,000 products take 0.6 s on MariaDB and 8 s on MySQL, in step with their number.
-- Paste, bulk group changes, copies and the Workspace rebuild each page once at the end. Emptying the Recycle Bin rebuilds once for each deleted group (`pg_pb_delete_variant_set()`), about a second each at 25,000 products.
+- Import, bulk edit, the API, publishing and the product screens never rebuild a page: they call `pg_tag_cloud_follow_products()` (`search-page-cloud-follows-group.md`).
+- A paste, copies and a change of a group rebuild each page once at the end. Emptying the Recycle Bin rebuilds once for each deleted group (`pg_pb_delete_variant_set()`), about a second each at 25,000 products.
 
 Tests: `tests/search_page_keywords_on_save_test.php`.
 

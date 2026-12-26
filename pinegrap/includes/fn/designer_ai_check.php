@@ -740,11 +740,11 @@ function pg_design_ai_check_present($check)
         $read = array();
 
         if ((int) ($counts['links'] ?? 0) > 0) {
-            $read[] = lang(array('string' => '{var:1} links', 'vars' => array((int) $counts['links'])));
+            $read[] = ((int) $counts['links'] === 1) ? lang('1 link') : lang(array('string' => '{var:1} links', 'vars' => array((int) $counts['links'])));
         }
 
         if ((int) ($counts['files'] ?? 0) > 0) {
-            $read[] = lang(array('string' => '{var:1} files', 'vars' => array((int) $counts['files'])));
+            $read[] = lang(array('string' => '{var:1} file{suffix:1}', 'vars' => array((int) $counts['files']), 'suffix' => ((int) $counts['files'] === 1) ? '' : 's'));
         }
 
         $line = $read ? lang(array('string' => 'Checked on the page · {var:1}, no problems', 'vars' => array(implode(', ', $read)))) : lang('Checked on the page · no problems');
@@ -797,45 +797,4 @@ function pg_design_ai_check_brief($check)
     }
 
     return implode('; ', $lines);
-}
-
-/**
- * The server's check of what a conversation proposes, for each page, as
- * the model reads it before its answer is written: '' a page with none.
- *
- * @param array $row   ws_ai_requests
- * @param array $state the conversation state (proposals.pages)
- * @return string[]
- */
-function pg_design_ai_check_left($row, $state)
-{
-    $out = array();
-
-    foreach ((array) ($state['proposals']['pages'] ?? array()) as $item) {
-        // A shared component is checked on the pages that place it.
-        if ((int) ($item['component_id'] ?? 0) > 0) {
-            continue;
-        }
-
-        $page = pg_design_ai_page((int) ($item['page_id'] ?? 0));
-        $tree = $page ? pg_design_ai_base_tree($row, $page) : null;
-
-        if (!$tree) {
-            continue;
-        }
-
-        $result = pg_design_ai_apply_ops($tree, (array) $item['ops']);
-
-        if (!$result['ok']) {
-            continue;
-        }
-
-        $brief = pg_design_ai_check_brief(pg_design_ai_check($tree, pg_design_ai_photo_filled_tree($result['tree'], $result['place'])));
-
-        if ($brief !== '') {
-            $out[] = 'page ' . (int) $page['page_id'] . ': ' . $brief . '.';
-        }
-    }
-
-    return $out;
 }

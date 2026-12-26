@@ -595,7 +595,7 @@ function ws_step_assist_memory_offered($viewer, $limit = 200)
     }
 
     $rows = (array) db_items("SELECT id, channel_id, title, tags FROM ws_channel_memory
-        WHERE expires_at = 0 OR expires_at > '" . time() . "'
+        WHERE (expires_at = 0 OR expires_at > '" . time() . "') AND " . ws_memory_shared_sql() . "
         ORDER BY (channel_id = 0) DESC, updated_at DESC, id DESC
         LIMIT " . (int) ($limit * 2));
     $out = array();
@@ -692,14 +692,14 @@ function ws_step_assist_check($viewer, $config)
         return $fail(lang('You may not use that assistant here, or it is switched off.'));
     }
 
-    if (($config['memory']['kind'] === 'general') && (!function_exists('ws_memory_general_can') || !ws_memory_general_can($viewer))) {
+    if (($config['memory']['kind'] === 'general') && (!function_exists('ws_memory_can_read') || !ws_memory_can_read($viewer, array('channel_id' => 0)))) {
         return $fail(lang('You may not read the general memory.'));
     }
 
     foreach ($config['memory']['ids'] as $id) {
         $row = function_exists('ws_memory_row') ? ws_memory_row($id) : null;
 
-        if (!$row || !ws_memory_can_read($viewer, $row)) {
+        if (!$row || (ws_memory_kind($row) === 'person') || !ws_memory_can_read($viewer, $row)) {
             return $fail(lang(array('string' => 'The memory entry #{var:1} is gone, or you may not read it.', 'vars' => (int) $id)));
         }
     }

@@ -24,6 +24,7 @@ if (!defined('PG_FUNCTIONS_DIR')) {
     exit;
 }
 
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_line_title.php');
 // Which transfers count as not arrived; the order list reads it too.
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/transfer_payment_known.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_part_payment.php');
@@ -237,9 +238,7 @@ function pg_order_view_contents_fact(array $components, $quantity, $stock = true
 
     foreach ($components as $component) {
         $units = max(0, (int) ($component['quantity'] ?? 0)) * max(0, (int) $quantity);
-        $name = isset($component['catalog_id'])
-            ? pg_bundle_item_label(array('name' => $component['code'] ?? '', 'short_description' => pg_product_title_text($component['short_description'] ?? '')))
-            : lang('A removed product');
+        $name = pg_order_part_name($component['short_description'] ?? '', $component['code'] ?? '', 'both');
         $short = $stock ? pg_order_view_stock_taken_fact($component['stock_taken'] ?? null, $units, $component['stock_tracked'] ?? 0) : '';
         $parts[] = pg_format_number($units, 0) . ' × ' . h($name) . (($short !== '') ? ' (' . $short . ')' : '');
     }
@@ -249,13 +248,13 @@ function pg_order_view_contents_fact(array $components, $quantity, $stock = true
 
 /**
  * What an order screen asks of every line it draws, read once for the whole
- * order: the components of its bundles, how many gift cards and how many
- * product forms each line has.
+ * order: the components of its bundles and how many gift cards each line has.
+ * Its product forms are pg_order_form_parts()'s.
  *
  * @param int $order_id
  * @return array components (order_items.id => pg_pick_pack_bundle_components()
- *               rows), gift_cards and forms (order_items.id => the highest
- *               piece number); a line with none is left out of each
+ *               rows) and gift_cards (order_items.id => the highest piece
+ *               number); a line with none is left out of each
  */
 function pg_order_view_lines_read($order_id)
 {
@@ -263,29 +262,27 @@ function pg_order_view_lines_read($order_id)
 
     return array(
         'components' => pg_pick_pack_bundle_components($ids),
-        'gift_cards' => pg_order_view_line_pieces('order_item_gift_cards', $ids),
-        'forms' => pg_order_view_line_pieces('form_data', $ids),
+        'gift_cards' => pg_order_view_gift_card_pieces($ids),
     );
 }
 
 /**
- * The highest piece number stored for each of these order lines.
+ * The highest gift card piece stored for each of these order lines.
  *
- * @param string $table          order_item_gift_cards or form_data
- * @param int[]  $order_item_ids
+ * @param int[] $order_item_ids
  * @return array order_items.id => quantity_number; a line with no row is
  *               left out
  */
-function pg_order_view_line_pieces($table, array $order_item_ids)
+function pg_order_view_gift_card_pieces(array $order_item_ids)
 {
     $ids = array_filter(array_map('intval', $order_item_ids));
     $pieces = array();
 
-    if (!$ids || !in_array($table, array('order_item_gift_cards', 'form_data'), true)) {
+    if (!$ids) {
         return $pieces;
     }
 
-    foreach ((array) db_items("SELECT order_item_id, MAX(quantity_number) AS pieces FROM " . $table . "
+    foreach ((array) db_items("SELECT order_item_id, MAX(quantity_number) AS pieces FROM order_item_gift_cards
         WHERE order_item_id IN (" . implode(',', $ids) . ") GROUP BY order_item_id") as $row) {
         $pieces[(int) $row['order_item_id']] = $row['pieces'];
     }
@@ -942,7 +939,7 @@ function pg_order_history_next_page_form($page_id)
  * @param string $status         orders.status
  * @param int    $stock_returned the units the cancel put back
  *                               (pg_order_stock_returned_units())
- * @param bool   $refunded       its money went back in full
+ * @param bool|string $refunded  its money went back in full, or why it is refused
  *                               (pg_order_restore_refused())
  * @return string
  */
@@ -955,7 +952,7 @@ function pg_order_view_restore_button($status, $stock_returned = 0, $refunded = 
     // Money that went back in full is not taken again by a restore
     // (pg_order_refunded_in_full()): the button stays, disabled, with why.
     if ($refunded) {
-        $why = pg_order_restore_refunded_message();
+        $why = is_string($refunded) ? $refunded : pg_order_restore_refunded_message();
 
         return '<button type="button" class="btn my-1 btn-solid theme-warning" disabled title="' . h($why) . '"><i class="bi bi-arrow-counterclockwise me-3" aria-hidden="true"></i><span class="pg-btn-label">' . lang('Restore Order') . '</span><span class="visually-hidden"> ' . h($why) . '</span></button>';
     }

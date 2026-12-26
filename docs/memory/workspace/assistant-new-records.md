@@ -19,10 +19,10 @@ description: Several new records in one answer (AA1): the name each has (new), a
 - The card's row reads "New: <name>" until then; the name only for who may see that kind. In the talk all the answer's cards are drawn again after a decision on a named record.
 
 ## How does a corrected proposal take the old one's place?
-- `replaces` with the card's handle (c12, t5 a proposed task, which the told block now names and read_card reads): `ws_change_new_replace()` sets the waiting card aside as "Replaced"; what named it closes with it, so it is proposed again. Only in the person's own talk, their own card, an earlier request; in a channel both cards stay. An application's proposal takes no `replaces`: it never sets a card aside.
+- `replaces` with the card's handle (c12, t5 a proposed task, which the told block now names and read_card reads): `ws_change_new_replace()` sets the waiting card aside as "Replaced"; what named it closes with it, so it is proposed again. Only in the person's own talk, their own card, an earlier request; in a channel this handle does nothing. An application's proposal takes no `replaces`: it never sets a card aside.
 
 ## And two equal ones?
-- API: each item of the list is a record of its own. Pinegrap AI, which may repeat itself: `assistant-answer-counts.md`.
+- API: each item of the list is a record of its own. Pinegrap AI, which may repeat itself: `assistant-answer-counts.md`. Two of different answers, or a card and a bulk card's row: `assistant-one-job-one-card.md`.
 
 ## Tests?
 - `tests/workspace_change_new_test.php`, `tests/workspace_ai_new_records_test.php`.

@@ -24,7 +24,7 @@ module: email_campaign_send, feedback_sends, customer_rhythm_tell
 - Read before by others: comments (`designer/page-comments-hunt.md`), a moved date (`commerce/event-changed-after-sale-hunt.md`), flowers (`commerce/florist-week-hunt.md`), gifts in memory (`commerce/winter-appeal-hunt.md`), private and archived pages' cards (`platform/share-card-hunt.md`).
 
 ## What was left?
-- #20583: Profit and loss counts money paid on for the customer (cemetery, doctor, newspaper) as sales; needs a decision.
+- #20583, done: money paid on for the customer (cemetery, doctor, newspaper) is marked and is no sale (`erp-on-behalf-mark.md`).
 - A newsletter and a back-in-stock notice still go to a disabled account's address: staff take the contact off the lists or erase it.
 - There is no mark that a contact has died: staff disable the account.
 

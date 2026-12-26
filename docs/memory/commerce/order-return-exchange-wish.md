@@ -6,7 +6,7 @@ module: return_exchange
 
 ## What may a buyer wish on a return?
 - Each line of the return form reads "Money back" (chosen first) or "Another size or colour" with a select of the product's other variants that can be bought now and their price difference. The wish is for the quantity returned of that line.
-- It binds nobody: it changes nothing in the order, its invoice, points or stock, and no piece is put aside. Making the exchange order is a later step (`plans/order-exchanges.md`).
+- It binds nobody: it changes nothing in the order, its invoice, points or stock, and no piece is put aside. Staff make the exchange order from it and may change the variant (`order-exchange-press.md`).
 
 ## Which variants are offered?
 - The other products of the line's select product groups (`pg_return_exchange_sets()`), enabled, buyable now (`pg_return_exchange_buyable()`) and with stock left. The line's own product is no wish.

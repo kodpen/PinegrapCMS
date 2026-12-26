@@ -106,6 +106,8 @@ if ($request === 'search_products') {
          ORDER BY " . pg_product_search_order_sql($q) . "short_description, name
          LIMIT 10"
     );
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/event_ticket_only.php');
+    pg_event_ticket_only(array_column((array) $rows, 'id'));
     $results = array();
     $exempt = local_sale_tax_exempt();
     $include = pg_prices_include_tax();
@@ -130,6 +132,8 @@ if ($request === 'search_products') {
             'refusal' => local_sale_product_refusal($row),
             // Why the Bundle card cannot add it, '' when it can.
             'component_refusal' => (($component = pg_bundle_component_problem($row)) !== '') ? lang($component) : '',
+            // What the Bundle card says of a ticket it can add.
+            'component_note' => pg_event_ticket_part_note($row['id']),
         );
     }
     add_order_json(array('results' => $results));
@@ -225,7 +229,7 @@ if ($request === 'recent') {
 // included. One posted as an array counts as not given: (int) read an array
 // id as 1 (the first item, product, contact or order), (string) wrote
 // "Array" with a notice.
-pg_request_single_values(array('action', 'cart_id', 'cart_contact_id', 'cart_account_id', 'cart_tax_exempt', 'cart_separate', 'tax_exempt', 'separate', 'credit_seen', 'item_id', 'barcode', 'product_id', 'quantity', 'contact_id', 'account_id', 'title', 'is_person', 'tax_number', 'email', 'phone', 'pay_method', 'pay_till', 'received', 'pay_parts', 'shown_total', 'order_id'));
+pg_request_single_values(array('action', 'cart_id', 'cart_contact_id', 'cart_account_id', 'cart_tax_exempt', 'cart_separate', 'tax_exempt', 'separate', 'credit_seen', 'limit_seen', 'item_id', 'barcode', 'product_id', 'quantity', 'contact_id', 'account_id', 'title', 'is_person', 'tax_number', 'email', 'phone', 'pay_method', 'pay_till', 'received', 'pay_parts', 'shown_total', 'order_id'));
 
 $action = isset($_POST['action']) ? trim((string) $_POST['action']) : '';
 
@@ -307,6 +311,7 @@ if ($action !== '') {
                 'shown_total' => (string) ($_POST['shown_total'] ?? ''),
                 // A form without the script has no second press to ask for.
                 'credit_seen' => $ajax ? (string) ($_POST['credit_seen'] ?? '') : true,
+                'limit_seen' => $ajax ? (string) ($_POST['limit_seen'] ?? '') : true,
             ));
             break;
 
@@ -389,6 +394,7 @@ $config = array(
     'customer' => local_sale_customer(),
     'taxExempt' => $tax_exempt,
     'credit' => local_sale_credit_note($user, $totals),
+    'limit' => local_sale_limit_note($order_id),
     'total' => (int) $totals['gross'],
     'drawerUrl' => OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/get_erp_drawer.php',
     'methods' => $methods,

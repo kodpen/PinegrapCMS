@@ -36,7 +36,7 @@ function test_catalog_product_open_amount()
 function test_catalog_card_strips_add_to_cart_for_open_amount()
 {
 	$src = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/widgets_catalog.php');
-	pg_assert_contains("if ((!empty(\$out_of_stock) || pg_catalog_product_open_amount(\$p))\n            && strpos(\$rendered, 'data-pg-catalog-atc=\"1\"') !== false)", $src, 'the strip covers both');
+	pg_assert_contains("if ((!empty(\$out_of_stock) || pg_catalog_product_open_amount(\$p) || isset(\$_pg_ticket_only[\$pid]))\n            && strpos(\$rendered, 'data-pg-catalog-atc=\"1\"') !== false)", $src, 'the strip covers them, and a ticket of an event');
 	pg_assert_contains("products.price, products.image_name, products.timestamp,\n                 products.selection_type,", $src, 'the listing reads the selection type');
 }
 

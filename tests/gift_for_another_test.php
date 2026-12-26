@@ -75,7 +75,7 @@ function test_gift_for_another_packing_slip_keeps_answers_of_a_gone_product()
 {
 	$source = gift_for_another_source('print_packing_slip.php');
 
-	pg_assert_contains("pg_order_view_line_pieces('form_data', array_column(\$order_items, 'id'))", $source);
+	pg_assert_contains("\$number_of_answered = \$order_forms[(int) \$order_item['id']]['own'] ?? 0;", $source, 'its answers count, whatever its product says today');
 	pg_assert_contains("get_submitted_product_form_content_without_form_fields(\$order_item['id'], \$quantity_number, 'print')", $source);
 	pg_assert_false(strpos($source, "} elseif (\$order_item['form_quantity_type'] == 'One Form per Product') {") !== false, 'every product form has a number of forms');
 }

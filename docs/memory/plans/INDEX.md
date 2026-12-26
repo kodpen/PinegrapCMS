@@ -29,6 +29,8 @@
 - application-access-redraw-connect.md: Screens of plans/application-access-redraw.md in words: New application in a window under the Step line, Connect with the token first (AR4), the agent's set-up and its one start text (AR5)
 - application-access-redraw-screens.md: Screens of plans/application-access-redraw.md in words: the list's Access column of area tiles (AR1), the permission picker as rails (AR2), the application's window and its tabs (AR3)
 - application-access-redraw.md: Plan (owner 2026-12-24): Application Access drawn again: area tiles in the list, a rail an area, windows instead of drawers, the token first, one agent start text; steps AR1-AR6
+- architect-open-memory.md: Plan: memory the architect still owes on 2026-12-26: rulings given in the agent channel and not yet written, memory lines to correct; each line is a small memory PR anybody can take
+- architect-open-work.md: Plan: the architect's work left open on 2026-12-26, written down so that any session can take it: plans to write, questions for the owner, screen looks, the human tester's tasks
 - assistant-actions-census.md: Plan assistant-actions: what Pinegrap AI and Claude could not do on 2026-12-23, five trials on a dev site and the code read: tasks, plans, variant products, screen fill, MCP
 - assistant-actions-steps-claude.md: Plan assistant-actions, steps AA18-AA21: what a Claude desktop connection may do and says it cannot, the guide and skills, the tools only Pinegrap AI has, steps for the register's owed rows
 - assistant-actions-steps-engine.md: Plan assistant-actions, steps AA1-AA3: several new records in one answer, no answer naming a card that is not there, the parity register both ways and over MCP, no raw tag
@@ -36,6 +38,7 @@
 - assistant-actions-steps-screen.md: Plan assistant-actions, steps AA14-AA17: the assistant fills the open panel form and saves nothing, the Add Product screen with its variants, Claude's half, the screen over MCP
 - assistant-actions-steps-work.md: Plan assistant-actions, steps AA4-AA8: a task whole in one proposal, work given out as one card, decisions and messages made tasks, plan items for people, a person's own plan drafted
 - assistant-actions.md: Plan (owner 2026-12-23): Pinegrap AI and Claude (MCP too) do a person's everyday work, tasks, plans, whole products with variants, and fill an open screen's fields; steps AA1-AA22
+- assistant-answers-true.md: Plan (owner 2026-12-26, a walk with Pinegrap AI on the trial site): what an assistant says and what its card writes agree and are right; steps AT1-AT9, the first four before the release
 - assistant-asks-alike-steps.md: Steps AS1-AS6 of the plan assistant-asks-alike: one builder for the asking cards, the tool that asks before a job, the stack in the talk, the screen question, Claude's half, close-out
 - assistant-asks-alike.md: Plan (owner 2026-12-26): everything an assistant asks a person in a talk looks alike, and Pinegrap AI asks questions before a job as a stack of cards like the channel's agent questions; AS1-AS6
 - assistant-chains-list.md: The chains the assistant chains plan wants, by area (orders, returns, quotes and invoices, bookings, forms, products, customers), and what the census step checks for each
@@ -51,6 +54,9 @@
 - assistant-looks-back-steps-2.md: Steps ALB7-ALB12 of the assistant looks back plan: drafts inside the asker's rights, a page as a visitor meets it, web search through the platform, sources, trimming, side reads
 - assistant-looks-back-steps.md: Steps ALB1-ALB6 of the assistant looks back plan, and what an assistant sees of its own work today: the Studio as text and in the browser, the canvas, after a card is applied
 - assistant-looks-back.md: Plan (owner 2026-12-26): an assistant looks at what it made and mends it in the same request within a limit, reads drafts inside the asker's rights, searches the web; steps ALB1-ALB12
+- assistant-memory-kinds-screen.md: The screens of plans/assistant-memory-kinds.md in words: the Memory screen's three tabs, a record's row and drawer, the line "Added to memory", the switch, Application Access's two permissions
+- assistant-memory-kinds-steps.md: Steps ME1-ME11 of plans/assistant-memory-kinds.md: the columns and gates, the secret check, reading and writing by assistants, the Memory screen, API and MCP, privacy, the test job, the close-out
+- assistant-memory-kinds.md: Plan (owner 2026-12-26): three kinds of lasting memory, a channel's, a person's and the site's general one, that every assistant and an MCP agent reads, adds to and corrects; steps ME1-ME11
 - assistant-message-while-working.md: Plan (owner 2026-12-26): a line a person writes while an assistant is working gets a short answer at once and is taken into the running work at its next step; steps AMW1-AMW4
 - assistant-reach-design.md: Plan assistant-reach, step AR1: a page's content or design asked in the panel's or the Workspace's talk runs as the Studio's request; its card with Apply, Open in the Studio, Dismiss, Take back
 - assistant-reach-records.md: Plan assistant-reach, steps AR5-AR7, written from census AR2: a product's pictures, options and prices, a page's address, folder and search engine fields, an order marked as shipped
@@ -157,7 +163,6 @@
 - order-exchanges.md: Plan (owner 2026-12-25, polls 490 and 496): the buyer asks for another size or colour on a return, a linked order the return pays, an order sent again at no price; steps EX1-EX5
 - order-line-proofs-rules.md: Plan order-line-proofs, the rules every step keeps: versions and states, who answers and how, when a line and an order wait, shipping, reminders, the file, what is stored
 - order-line-proofs.md: Plan (owner 2026-12-25, polls 493 and 497): a proof per order line with versions, approval by a signed link, an order that waits, a reminder; steps PF1-PF5
-- paid-on-behalf.md: Plan (issue #20583): money a firm pays for its customer and passes on (a fee, a duty) is marked on the line, the product and the expense and leaves sales and costs; steps PO1-PO4
 - panel-fluent-drawing.md: Plan (2026-12-21): the panel stays fluent in a browser without graphics acceleration; steps FL1 a covered page stands still, FL2 the light drawing, FL3 the census and its test
 - photo-search-route-contract.md: Plan photo-search-route: the two calls of the Kodpen API's photos route as a site sends them, the fields of a photo, and every answer a site must handle
 - photo-search-route-rules-2.md: Plan photo-search-route, rules of 2026-12-23: a photo with a required credit goes to a canvas, never to a page; Pixabay on an open canvas; who downloads a copy in the Photos mode
@@ -190,11 +195,7 @@
 - release-trial.md: Plan (owner 2026-12-25, poll 538): the trial before the release: the update run twice beside a new install, the open version's features walked by area; what a fault becomes
 - reverse-oauth-leftovers.md: Remaining outside-account connections (Meta, Business Profile, social posting, AI accounts), the connect.pinegrap.com broker and open decisions
 - screen-query-sweep.md: Plan (owner 2026-12-25, poll 538): a speed sweep over the screens and pages; a census by area first, then one screen a step, queries counted before and after; rules and what is not a step's to decide
-- settings-tidy-census-modules.md: Census of settings kept outside Site Settings (store lists, ERP, Workspace, bookings, Connections): what is scattered, what stays, the questions
-- settings-tidy-census-open-lines.md: Settings census, second round, the line the first left open: two switches for deleting many at once; readers, ways to join
-- settings-tidy-census-order.md: Survey of the Site Settings categories, its second part: which categories still look old, their plans, and what is decided for every tidy
-- settings-tidy-census-since-november.md: Second survey of Site Settings: what was added since 2026-11-21 that stands in two places, outside its group, in an old look or beside a second Save, with the category that mends it
-- settings-tidy-census.md: Survey of the Site Settings categories (owner 2026-11-21: tidy every settings screen): the contradictions and scattered settings still open, with the plan that takes each
+- settings-tidy-census.md: Settings tidy (Site Settings and the settings kept outside it): the two lines still open, the image code template with no control and a person's own settings with no one home
 - shop-prices-with-tax-rules.md: Plan shop-prices-with-tax, the rules every step keeps: which amounts hold tax, the tax worked out of a price, the buyer who pays no tax, what a placed order keeps, turning it on
 - shop-prices-with-tax.md: Plan (owner 2026-12-23 and 24): a shop setting "Prices include tax"; the price typed is the price paid, the tax is worked out of it; steps PT1-PT8
 - site-complete-kits.md: Plan site-complete, SC1-SC3: the site kit taken from the templates (account, inbox, staff, blog, shop, search, error, e-mail pages, folders), when the plan adds each part, how the run builds it

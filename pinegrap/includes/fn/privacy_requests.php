@@ -1017,7 +1017,7 @@ function pg_privacy_request_gather_lists($mode, array $raw, $own = 0)
         foreach ((isset($raw['tables']) && is_array($raw['tables'])) ? $raw['tables'] : array() as $key => $table) {
             // A copy of the name the software made and cleaned is no record
             // kept of the person.
-            if (in_array($key, array('site_log', 'product_audit', 'import_reports', 'import_items', 'import_files', 'waiting_imports', 'key_code_notes', 'erp_reconciliation_log', 'order_vat_ids', 'subscription_vat_checks', 'invoice_vat_notes', 'order_line_watchers', 'webhook_queue', 'ws_assist_items', 'ws_assist_jobs', 'ws_ai_changes', 'public_addresses', 'erp_bank_ledger', 'erp_bank_cash'), true)) {
+            if (in_array($key, array('site_log', 'product_audit', 'import_reports', 'import_items', 'import_files', 'waiting_imports', 'key_code_notes', 'erp_reconciliation_log', 'order_vat_ids', 'subscription_vat_checks', 'invoice_vat_notes', 'order_line_watchers', 'webhook_queue', 'ws_events_in_said', 'ws_scheduled_queue_said', 'ws_flow_runs_said', 'ws_assist_items', 'ws_assist_jobs', 'ws_ai_changes', 'public_addresses', 'erp_bank_ledger', 'erp_bank_cash'), true)) {
                 continue;
             }
 

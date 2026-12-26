@@ -8,6 +8,7 @@ module: backup_restore
 - `pg_restore_copy_step()` (phase `copy`, 20 s steps): the backup's files are brought next to the site's, each copy's size checked, and counted (`staged`). An archive was extracted there before. Then the dump is loaded.
 - `pg_restore_swap()`: the note `data/temp/restore_swap` closes the site, then one `RENAME TABLE` moves the site's tables to `pgr_old_` and the loaded ones into place. A rename that fails opens the site again.
 - `pg_restore_place_folder()`: the site's files move to `<stage>.old`, then the backup's into place. `<stage>.moving` says the second half has begun, so a killed request goes on at the right half. A staged file that went missing is copied from the backup folder again.
+- A file cut short or missing in the backup never replaces the site's (`backup-file-list.md`).
 - The files are counted against the backup. Only when both folders are whole the note goes, then the old files and tables.
 
 ## Where do the files wait?

@@ -31,9 +31,13 @@ if (($id < 1) || ((int) db_value("SELECT COUNT(*) FROM orders WHERE id = '" . $i
 include_once('liveform.class.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/calendar_event_changed.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_form_pieces.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/bundle_part_forms.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_fields_printed.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_tax_number.php');
 $liveform = new liveform('view_order');
+
+// What was answered on each line, its own form's and its parts'.
+$order_forms = pg_order_form_parts($id);
 
 // The payment period, number of payments and start date columns only when
 // the order has a recurring line: otherwise they are three empty cells on
@@ -686,7 +690,7 @@ $output_order_details = '';
 // The item heading row of the layout without shipping, kept apart so it
 // prints as a <thead> that repeats on every printed page.
 $output_order_details_heading = '';
-// The bundles' components, the gift cards and the forms of every line.
+// The bundles' components and the gift cards of every line.
 $lines_read = pg_order_view_lines_read($id);
 
 if ($ship_to_exists == true) {
@@ -1133,7 +1137,7 @@ if ($ship_to_exists == true) {
             $output_forms = '';
             
             // get maximum quantity number, so we can determine how many product forms there are for this order item
-            $number_of_forms = $lines_read['forms'][(int) $order_item_id] ?? 0;
+            $number_of_forms = $order_forms[(int) $order_item_id]['own'] ?? 0;
             
             // if there is a form for this order item, then prepare to output form
             if ($number_of_forms > 0) {
@@ -1166,6 +1170,19 @@ if ($ship_to_exists == true) {
                 }
 
                 $output_forms .= pg_product_form_pieces_without_html($order_item['form_quantity_type'], $quantity, $number_of_forms);
+            }
+
+            // The forms of a bundle's products, after the line's own.
+            foreach (pg_order_line_part_forms($order_forms, $order_item_id, true) as $part_form) {
+                $output_forms .=
+                    '<fieldset' . ($output_top_margin ?? '') . '>
+                        <div class="card-header bg-reset border-0 text-uppercase h5 fg-secondary fw-bold">' . h($part_form['legend']) . '</div>
+                        <div style="padding: 0.7em">
+                            <table cellpadding="4" class="order_details table table-bordered w-auto">
+                                ' . get_submitted_product_form_content_without_form_fields($order_item_id, $part_form['piece'], 'print', $part_form['part']) . '
+                            </table>
+                        </div>
+                    </fieldset>' . pg_order_part_without_html($part_form);
             }
             
             $output_form_row = '';
@@ -1502,7 +1519,7 @@ if ($ship_to_exists == true) {
         $output_forms = '';
         
         // get maximum quantity number, so we can determine how many product forms there are for this order item
-        $number_of_forms = $lines_read['forms'][(int) $order_item_id] ?? 0;
+        $number_of_forms = $order_forms[(int) $order_item_id]['own'] ?? 0;
         
         // if there is a form for this order item, then prepare to output form
         if ($number_of_forms > 0) {
@@ -1535,6 +1552,19 @@ if ($ship_to_exists == true) {
             }
 
             $output_forms .= pg_product_form_pieces_without_html($order_item['form_quantity_type'], $quantity, $number_of_forms);
+        }
+
+        // The forms of a bundle's products, after the line's own.
+        foreach (pg_order_line_part_forms($order_forms, $order_item_id, true) as $part_form) {
+            $output_forms .=
+                '<fieldset' . ($output_top_margin ?? '') . '>
+                    <div class="card-header bg-reset border-0 text-uppercase h5 fg-secondary fw-bold">' . h($part_form['legend']) . '</div>
+                    <div style="padding: 0.7em">
+                        <table cellpadding="4" class="order_details table table-bordered w-auto">
+                            ' . get_submitted_product_form_content_without_form_fields($order_item_id, $part_form['piece'], 'print', $part_form['part']) . '
+                        </table>
+                    </div>
+                </fieldset>' . pg_order_part_without_html($part_form);
         }
         
         $output_form_row = '';

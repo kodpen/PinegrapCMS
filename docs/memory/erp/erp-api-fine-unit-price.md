@@ -25,7 +25,7 @@ description: unit_price and unit_price_exact of a line over the Site API, MCP an
 - `ws_change_erp_lines()` reads the price with the same `erp_line_price_sent()` and keeps both fields; the card shows 0,085 as the editor does and the quote is written at it. A change only adds a quote, so `unit_price` alone is a new price there.
 
 ## What gives no line price?
-- The ERP's webhooks: no event carries a document's lines (`webhook_payloads.php`); a receiver reads the document. A stock move's `unit_cost` is a cost, in whole hundredths.
+- The ERP's webhooks: no event carries a document's lines (`webhook_payloads.php`); a receiver reads the document. A stock move has a cost, given as `unit_cost` and `unit_cost_exact` (`erp-fine-stock-cost.md`).
 
 ## Where does the rule stand for a client?
 - One sentence in the description of `lines`, which the MCP tool carries; how lines are matched in the route's `details`, the OpenAPI document alone, since a tool holds at most 4,096 bytes.

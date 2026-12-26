@@ -227,7 +227,8 @@ function ws_ai_parity_writes()
             'workspace.claude.requests.page'  => 'make_live_page',
         ),
         'voice' => array(
-            'workspace.messages.voice' => 'send_voice_message',
+            'workspace.messages.voice'        => 'send_voice_message',
+            'workspace.claude.requests.voice' => 'send_voice_message',
         ),
         'flows' => array(
             'workspace.flows.create'            => 'propose_flow',
@@ -411,6 +412,7 @@ function ws_ai_parity_writes()
             'erp.receipts.cancel'           => 'owed:a receipt or a payment recorded or cancelled',
             'erp.receipts.allocate'         => 'owed:a receipt matched with the invoices it pays, or the match taken off',
             'erp.receipts.unallocate'       => 'owed:a receipt matched with the invoices it pays, or the match taken off',
+            'erp.receipts.email'            => 'owed:the paper of a receipt or a payment sent by e-mail',
             'erp.invoices.free_over_allocated' => 'owed:a receipt matched with the invoices it pays, or the match taken off',
             'erp.cash_transfers.create'     => 'owed:money moved between two tills',
             'erp.waybills.create'           => 'owed:a delivery note written, cancelled or invoiced',

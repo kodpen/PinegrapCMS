@@ -24,30 +24,8 @@ if (!defined('PG_FUNCTIONS_DIR')) {
     exit;
 }
 
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_picture_text.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_view_pictures.php');
-
-/**
- * Whether the pictures have a stored order and an alt text: sort_order is the
- * last column its update step adds.
- *
- * @return bool
- */
-function pg_product_pictures_ready()
-{
-    return pg_schema_has('products_images_xref', 'sort_order');
-}
-
-/**
- * What a picture's alt text is kept under: its name without the case, as the
- * picture readers compare names. Pure.
- *
- * @param string $name
- * @return string
- */
-function pg_product_picture_key($name)
-{
-    return mb_strtolower(trim((string) $name), 'UTF-8');
-}
 
 /**
  * An alt text as it is stored: one line, at most what the column holds. Pure.
@@ -58,27 +36,6 @@ function pg_product_picture_key($name)
 function pg_product_picture_alt_text($text)
 {
     return mb_substr(trim((string) preg_replace('/[\s\p{Cc}]+/u', ' ', (string) $text)), 0, 255, 'UTF-8');
-}
-
-/**
- * The alt texts of some products' pictures.
- *
- * @param int[] $product_ids
- * @return array product id => pg_product_picture_key() => text, those with a
- *               text alone
- */
-function pg_product_image_alts($product_ids)
-{
-    $ids = implode(',', array_filter(array_unique(array_map('intval', (array) $product_ids))));
-    $alts = array();
-
-    foreach ((($ids !== '') && pg_product_pictures_ready()) ? (array) db_items("SELECT id AS product, image_name AS file_name, image_alt AS alt FROM products WHERE (id IN (" . $ids . ")) AND (image_alt != '')
-        UNION ALL SELECT product, file_name, alt FROM products_images_xref WHERE (product IN (" . $ids . ")) AND (alt != '')") : array() as $row) {
-        $alts += array((int) $row['product'] => array());
-        $alts[(int) $row['product']] += array(pg_product_picture_key($row['file_name']) => (string) $row['alt']);
-    }
-
-    return $alts;
 }
 
 /**

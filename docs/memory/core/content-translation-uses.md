@@ -6,7 +6,7 @@ description: translation_uses (where a text of the front-end translation is draw
 ## What is a use?
 - One row of `translation_uses`: a string (`translation_strings`) drawn by an owner.
 - Owner types of pages: `page` (body), `page_seo` (title, description), `page_ref` (string 0; `node_id` = referenced owner type `shared` / `menu` / `form_records`, `field` = its id), `shared` (shared component or system widget), `menu`.
-- Owner types of records: `product`, `product_group`, `attribute`, `offer` (an offer's message, suggestion and button label), `booking_service`, `shipping_method`, `contact_group` (name and description: [[content-translation-named-rows]]), `calendar_event` ([[content-translation-calendar-events]]), `campaign_profile` ([[translation-automatic-mails]]), `form`, `form_records`, `ui` (cookie window).
+- Owner types of records: `product`, `product_picture` (alt texts, [[product-picture-text-shop]]), `product_group`, `attribute`, `offer` (an offer's message, suggestion and button label), `booking_service`, `shipping_method`, `contact_group` (name and description: [[content-translation-named-rows]]), `calendar_event` ([[content-translation-calendar-events]]), `campaign_profile` ([[translation-automatic-mails]]), `form`, `form_records`, `ui` (cookie window).
 - The site counts (`pg_tr_language_stats()`), the pending texts sent to an engine (`pg_tr_pending_string_ids()`), "Approve all" and "Clear translations" all read uses. `pg_tr_map()` only loads translations of strings that still have a use.
 
 ## Who writes them?
@@ -16,7 +16,7 @@ description: translation_uses (where a text of the front-end translation is draw
 - The catalog, services, events, shipping, lists, mails and forms groups replace all uses of their types. `pg_tr_ui_sync()` keeps `ui` to the cookie window.
 
 ## What happens to the texts of a deleted or binned page?
-- `pg_tr_uses_prune($page_ids)` (`includes/translate/extract.php`) deletes the `page` / `page_seo` / `page_ref` rows of every page that is not in `pg_tr_translatable_pages()` (deleted, in the recycle bin, no tree any more), then the `shared` and `menu` rows no remaining `page_ref` row points at, then those of calendar events that are over.
+- `pg_tr_uses_prune($page_ids)` (`includes/translate/extract.php`) deletes the `page` / `page_seo` / `page_ref` rows of every page that is not in `pg_tr_translatable_pages()` (deleted, in the recycle bin, no tree any more), then the `shared` and `menu` rows no remaining `page_ref` row points at, then those of calendar events that are over and of deleted products' pictures.
 - Strings and translations stay: a page restored from the bin gets its texts and translations back on the next extraction.
 - It runs at the end of a whole-site extraction (`pg_tr_extract_all()`, after the last turn, before the pending texts are read) and when the Translations screen opens with a language (like the cookie window sync).
 - With no translatable page at all it removes nothing, so a failed page query cannot empty the store.

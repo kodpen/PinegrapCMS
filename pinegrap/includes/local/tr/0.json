@@ -1,5 +1,6 @@
 {
     "0 for never; at most 7 more tries, 8 in all. The arrow on failed is taken once they are used.": "Hiç denememesi için 0; en fazla 7 yeniden deneme, toplam 8. Denemeler bitince başarısız okuna geçilir.",
+    "0 for never; at most 7 more tries, 8 in all. The arrow on failed is taken once they are used. Work that may have changed something already is not done again.": "Hiç denenmesin istiyorsanız 0 yazın; en çok 7 deneme daha, toplam 8. Başarısız oku, denemeler bitince izlenir. Bir şeyi değiştirmiş olabilecek iş yeniden yapılmaz.",
     "0 for no limit.": "Sınır yoksa 0.",
     "0 for none": "Eklenmemesi için 0 yazınız",
     "0 items": "0 adet",
@@ -234,6 +235,7 @@
     "1 row skipped: this person's data was erased.": "1 satır atlandı: bu kişinin verileri silindi.",
     "1 row was imported.": "1 satır içe aktarıldı.",
     "1 row was refused (the header is row 1):": "1 satır reddedildi (başlık 1. satırdır):",
+    "1 row was updated.": "1 satır güncellendi.",
     "1 rule": "1 kural",
     "1 rule is on": "1 kural açık",
     "1 run failed at “{var:1}” on these days and is tried again.": "Bu günlerde “{var:1}” kutusunda 1 çalıştırma başarısız oldu; tekrar denenir.",
@@ -303,6 +305,7 @@
     "1 variable imported": "1 değişken içe aktarıldı",
     "1 video": "1 video",
     "1 view": "1 görüntüleme",
+    "1 voice message": "1 sesli mesaj",
     "1 waiting change": "1 bekleyen değişiklik",
     "1 warning": "1 uyarı",
     "1 was changed since or cannot be put back, and stays as it is.": "1 yazışma bu arada değişti ya da geri alınamıyor; olduğu gibi kaldı.",

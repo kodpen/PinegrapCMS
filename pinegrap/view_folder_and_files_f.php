@@ -955,6 +955,17 @@ function pg_explorer_file_payload($file, $user)
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/video_frame.php');
     $video = pg_video_list_details($file['name'], $file['id'], $attachment);
 
+    // Made in the Artifact Canvas: its kind and how many versions it keeps.
+    // Read once for all the rows of a list.
+    static $artifacts = null;
+
+    if ($artifacts === null) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/explorer_artifacts.php');
+        $artifacts = pg_artifacts_map();
+    }
+
+    $artifact = $artifacts[(int) $file['id']] ?? array('kind' => '', 'versions' => 0);
+
     return array(
         'kind' => 'file',
         'id' => (int) $file['id'],
@@ -992,6 +1003,8 @@ function pg_explorer_file_payload($file, $user)
         // presentation, under the file window's rule
         // (pg_explorer_office_canvas_door()).
         'pptx_canvas' => ($type === 'pptx') && pg_explorer_office_copy_allowed($file) && !isset(pg_explorer_erp_presentations()[(int) $file['id']]),
+        'artifact' => $artifact['kind'],
+        'artifact_versions' => $artifact['versions'],
         'edit_url' => PATH . SOFTWARE_DIRECTORY . '/view_folders.php?file=' . (int) $file['id'] . '&window=1');
 }
 

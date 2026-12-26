@@ -118,18 +118,16 @@ function test_catalog_paste_cloud_groups()
 	pg_assert_same(array(7), pg_explorer_catalog_paste_cloud_groups($products = array(array('kind' => 'product', 'id' => 9)), 7, 0, 'cut'), 'a cut from All Products');
 }
 
-// Taking a product out of a group rebuilds the search pages that cover the
-// group, as a paste does.
-function test_catalog_membership_remove_rebuilds_search_pages()
+// Taking a product out of a group lets the tag clouds of the search pages
+// follow it.
+function test_catalog_membership_remove_lets_tag_clouds_follow()
 {
 	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/explorer/handle_catalog.php');
 	$start = strpos($source, 'function pg_explorer_handle_catalog_membership_remove(');
 	$body = substr($source, $start, strpos($source, "\n}\n", $start) - $start);
 
-	$pages = strpos($body, 'pg_catalog_search_pages_for_groups(array($group_id))');
-	pg_assert_true($pages !== false, 'the pages are read');
-	pg_assert_true($pages < strpos($body, 'DELETE FROM products_groups_xref'), 'before the listing goes');
-	pg_assert_contains('pg_catalog_rebuild_search_tag_clouds(', $body, 'and rebuilt');
+	$follow = strpos($body, 'pg_tag_cloud_follow_products($product_id);');
+	pg_assert_true(($follow !== false) && ($follow > strpos($body, 'DELETE FROM products_groups_xref')), 'after the listing goes');
 }
 
 // Publish and Unpublish of a product keep the tag cloud in step, as the
@@ -140,8 +138,8 @@ function test_catalog_enable_syncs_tag_cloud_keywords()
 	$start = strpos($source, 'function pg_explorer_handle_catalog_enable(');
 	$body = substr($source, $start, strpos($source, "\n}\n", $start) - $start);
 
-	pg_assert_contains('SELECT id, name, short_description, enabled, keywords FROM products', $body, 'the state and keywords are read first');
-	pg_assert_contains("pg_pb_sync_tag_cloud_keywords(\$item_id, \$product['keywords'], (\$enabled == '1'));", $body, 'the cloud follows');
+	pg_assert_contains('SELECT id, name, short_description, enabled FROM products', $body, 'the state is read first');
+	pg_assert_contains('pg_tag_cloud_follow_products($item_id);', $body, 'the cloud follows');
 	pg_assert_contains("if ((string) \$product['enabled'] !== \$enabled) {", $body, 'only when the state changes');
 }
 

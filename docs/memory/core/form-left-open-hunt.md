@@ -16,7 +16,7 @@ module: form_opened_values
 - Edit Recurring Commission Profile: a profile the cancellation switched off was switched on again, its `disabled_by_cancel` mark lost.
 - Edit Currency: an automatic rate was put back by a new symbol. Untouched rate, base and Keep rate go to `pg_base_move_save()` as kept; a currency made the base still takes its rate of 1.
 - Edit Contact: a member's new address, e-mail, end date or affiliate approval. The untouched boxes take the stored values before the checks (`pg_contact_form_keep_unchanged()`), so what the save sets off follows them; no check refuses an untouched value (`ui/contact-form-untouched-value.md`).
-- Edit Product: tax rate and every other column without a guard of its own (`pg_pb_untouched_columns()`); a pre-order's switch, date, limit and Backorder go together.
+- Edit Product: every column without a guard of its own (`pg_pb_untouched_columns()`); a pre-order's switch, date, limit and Backorder go together. A switch that is off posts '' over a stored 0: no change, but for tax rate and pre-order limit. From #21609 also the address, the image code, zones, options and shelf (`*_was`).
 - Edit Account (ERP): credit limit, status, payment days, tax number, linked contact.
 - Edit Comment: a comment taken off the site was published again. Published, its date and its end are one choice.
 - Edit User: a save leaves the account fields nobody changed on the form as they are stored.

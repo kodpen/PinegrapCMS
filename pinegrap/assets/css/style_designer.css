@@ -183,6 +183,9 @@
     border-radius: 6px;
     box-shadow: 0 8px 24px color-mix(in srgb, var(--sd-shadow) 45%, transparent);
     padding: .3rem;
+    /* In a window too low for every row the menu scrolls. */
+    max-height: calc(100vh - 12px);
+    overflow-y: auto;
 }
 .sd-tab-popmenu-item {
     display: flex;
@@ -1137,7 +1140,7 @@ body.sd-email-design .sd-bp-bar .sd-bp-zsep-mode { display:none; }
 
 /* The View menu: switch rows, on the overlay host under its button. */
 .sd-vb-menu {
-    position:fixed; z-index:1080; min-width:15.5rem; padding:6px;
+    position:fixed; z-index:1080; min-width:15.5rem; padding:6px; overflow-y:auto;
     background:var(--sd-raised-bg); border:1px solid var(--sd-panel-border); border-radius:10px;
     box-shadow:0 12px 32px var(--sd-shadow);
 }
@@ -3274,7 +3277,7 @@ a.sd-vb-btn, a.sd-vb-btn:hover { text-decoration:none; }
 .sd-rcol-narrow .sd-state-lbl { width: auto; min-width: 0; }
 /* A group too wide for the row (four states in Turkish) stands under the
    label; under 300 px its segments go two to a line, never cut. */
-.sd-rcol-narrow .sd-state-grp { flex-wrap: wrap; height: auto; }
+.sd-rcol-narrow .sd-state-grp { flex-wrap: wrap; }
 .sd-rcol-narrow .sd-state-seg { flex: 1 0 calc(50% - 1px); }
 @media (prefers-reduced-motion: reduce) { .sd-state-seg { transition: none; } }
 /* The line under the row, the first-use line. */
@@ -5762,7 +5765,7 @@ body.sd-resizing * { cursor: col-resize !important; }
    remove on one wrapping line; colour swatches with their order. */
 .sd-dv-hint { margin-top: 3px; font-size: .66rem; line-height: 1.35; color: var(--sd-text-muted); }
 /* The Data widget's "Show as": up to four long choices, two a line. */
-.sd-seg-grp.sd-dv-shows { flex-wrap: wrap; height: auto; }
+.sd-seg-grp.sd-dv-shows { flex-wrap: wrap; }
 .sd-seg-grp.sd-dv-shows .sd-seg { flex: 1 1 calc(50% - 2px); }
 .sd-dv-kinds { display: grid; grid-template-columns: repeat(auto-fill, minmax(64px, 1fr)); gap: 4px; }
 .sd-dv-kind {
@@ -5868,7 +5871,9 @@ label.sd-dv-item { justify-content: flex-start; gap: 6px; margin: 0; cursor: poi
     background: rgba(0,0,0,.55);
     z-index: 10050;
     display: flex; align-items: flex-start; justify-content: center;
-    padding-top: 80px;
+    /* In a window too low for the whole box (a phone on its side) it scrolls. */
+    overflow-y: auto;
+    padding: 80px 0 16px;
 }
 .sd-fr-modal {
     background: #1a1f2e;
@@ -8526,11 +8531,13 @@ body.sd-view-mode .sd-pane-locked > *:not(.sd-page-locked-note) { pointer-events
     #sd-preview-menu-btn.sd-preview-btn { width: 32px; padding: 0; order: 1; }
     #sd-preview-menu-btn .sd-preview-caret { display: none; }
 }
-/* A phone's bar is one 48 px row over the canvas bar: no lines around Undo
-   and Redo, 3 px between controls, so the open page's tab keeps its name.
-   The status bar's Help is its icon, the word in its tip. */
+/* A phone's bar: no lines around Undo and Redo, 3 px between controls, so
+   the open page's tab keeps its name. Where one row does not hold them all,
+   the actions go to a second one: past the window's edge Preview and Publish
+   could not be reached. The status bar's Help is its icon, the word in its
+   tip. */
 @media (max-width: 575.98px) {
-    .sd-toolbar.sd-toolbar-tabs { gap: 3px; padding-left: 8px; padding-right: 8px; }
+    .sd-toolbar.sd-toolbar-tabs { gap: 3px; padding-left: 8px; padding-right: 8px; flex-wrap: wrap; }
     .sd-toolbar-actions .sd-bar-line { display: none; }
     #sd-status-shortcuts .sd-status-txt { display: none; }
 }
@@ -8788,10 +8795,30 @@ body.sd-view-mode .sd-pane-locked > *:not(.sd-page-locked-note) { pointer-events
 }
 .sd-ai-ctxo[hidden] { display: none; }
 .sd-ai-ctxo em { font-style: normal; font-weight: 600; color: var(--sd-text); text-align: right; }
-.sd-ai-ctxo-ft { grid-column: 1 / -1; display: flex; align-items: center; gap: 8px; margin-top: 4px; color: var(--sd-text-muted); font-size: 11px; }
+.sd-ai-ctxo-ft { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 4px; color: var(--sd-text-muted); font-size: 11px; }
 .sd-ai-ctxo-ft .sd-ai-btn-ghost { margin-left: auto; padding: .2rem .6rem; font-size: 11.5px; }
 .sd-ai-ctxo-ft > span:first-child { margin-right: auto; }
 .sd-ai-ctxo-ft .sd-ai-link { font-size: 11.5px; white-space: nowrap; }
+/* "Read my plans" under the open Context, and "Reading my plans" with Stop
+   while it is on (pg_assistant_plans.js). */
+.sd-ai-plans { flex: none; border-bottom: 1px solid var(--sd-panel-border); background: var(--sd-input-bg); }
+.sd-ai-plans[hidden], .sd-ai-reading[hidden] { display: none; }
+.sd-ai-plans > button {
+    width: 100%; display: flex; align-items: flex-start; gap: 10px; padding: 8px 12px; border: 0; background: none;
+    color: var(--sd-text); font-size: 11.5px; line-height: 1.45; text-align: left; white-space: normal; cursor: pointer;
+}
+.sd-ai-plans > button:hover { background: var(--sd-raised-bg-2); }
+.sd-ai-plans > button:focus-visible { outline: 0; box-shadow: inset 0 0 0 2px var(--sd-accent); }
+.sd-ai-plans .pg-assistant-plans-text { flex: 1 1 auto; width: auto; min-width: 0; display: flex; flex-direction: column; }
+.sd-ai-plans .menu-item-description { color: var(--sd-text-muted); font-size: 11px; }
+.sd-ai-plans .menu-item-check { flex: none; margin: 0; color: var(--sd-accent); font-size: 14px; visibility: hidden; }
+.sd-ai-plans [aria-checked="true"] .menu-item-check { visibility: visible; }
+.sd-ai-reading { flex: none; padding: 5px 12px; border-bottom: 1px solid var(--sd-panel-border); font-size: 11.5px; }
+.sd-ai-reading .pg-assistant-reading-plans { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 0; }
+.sd-ai-reading .pg-pill { color: var(--sd-text); }
+.sd-ai-reading .pg-button.no-popover { border: 1px solid var(--sd-border-strong); box-shadow: none; text-shadow: none; border-radius: 6px; padding: .2rem .6rem; background: none; color: var(--sd-label); font-size: 11.5px; cursor: pointer; }
+.sd-ai-reading .pg-button.no-popover:hover { color: var(--sd-text); background: var(--sd-raised-bg-2); }
+.sd-ai-reading .pg-button.no-popover:focus-visible { outline: 0; box-shadow: 0 0 0 2px var(--sd-accent); }
 /* "Older steps were summarised", a quiet line over the list it folded into. */
 .sd-ai-sum { display: flex; align-items: center; justify-content: center; gap: 6px; margin-top: .45rem; color: var(--sd-text-muted); font-size: 11px; }
 /* "New conversation · time": the cards above it are no longer told. */

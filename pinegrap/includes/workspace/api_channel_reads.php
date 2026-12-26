@@ -715,7 +715,9 @@ function ws_api_channel_export($params)
     }
 
     $now = time();
-    $head = array('channel' => (string) $channel['name'], 'range' => ws_channel_export_range_label($range), 'by' => ws_person_name((int) $viewer['id']), 'at' => $now);
+    // A discussion goes by the words of its first message.
+    $name = ws_app_text_as_read($channel['name'], ws_change_reader_scopes());
+    $head = array('channel' => $name, 'range' => ws_channel_export_range_label($range), 'by' => ws_person_name((int) $viewer['id']), 'at' => $now);
     $base = (defined('URL_SCHEME') && defined('HOSTNAME_SETTING')) ? URL_SCHEME . HOSTNAME_SETTING : '';
 
     // Written in the audit log as the Export drawer writes it.
@@ -728,7 +730,7 @@ function ws_api_channel_export($params)
 
     api_ok(array(
         'channel_id' => (int) $channel['id'],
-        'file_name'  => ws_channel_export_name($channel['name']) . '.md',
+        'file_name'  => ws_channel_export_name($name) . '.md',
         'from'       => ($range['from_date'] !== '') ? $range['from_date'] : null,
         'to'         => ($range['to_date'] !== '') ? $range['to_date'] : null,
         'messages'   => (int) $export['count'],

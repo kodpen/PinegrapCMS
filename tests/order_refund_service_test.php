@@ -54,6 +54,7 @@ function e($t) { return addslashes((string) $t); }
 function db_item($q) { return $GLOBALS['case']['order']; }
 function db_items($q) { return array(); }
 function db_value($q) { if (strpos($q, 'GET_LOCK') !== false) { return $GLOBALS['case']['locked'] ? 0 : 1; }
+	if (strpos($q, 'FROM orders follower') !== false) { return 0; }
 	return (strpos($q, 'refunded_amount') !== false) ? $GLOBALS['case']['order']['refunded_amount'] + 1000 : ''; }
 function db($q) { $GLOBALS['sql'][] = $q; }
 class db { public static $con = null; }
