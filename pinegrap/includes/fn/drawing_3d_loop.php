@@ -211,6 +211,8 @@ function pg_drawing_3d_loop_lay(stdClass $page, stdClass $layer)
  */
 function pg_drawing_3d_loop_animated($layers)
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/picture_motion.php');
+
     foreach ($layers as $layer) {
         foreach (array('in', 'loop', 'out') as $part) {
             if (!empty($layer['anim'][$part]['kind'])) {

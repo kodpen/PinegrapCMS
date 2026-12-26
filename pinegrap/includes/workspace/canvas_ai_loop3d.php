@@ -630,6 +630,7 @@ function ws_canvas_loop3d_keep($user_id, $piece, $canvas)
     pg_file_versions_prune((int) $piece['file_id']);
 
     if ($pending) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/canvas_draw.php');
         ws_canvas_draw_now($canvas['message']);
         ws_talk_design_pending(array('id' => (int) $piece['request'], 'channel_id' => (int) $piece['channel']), $canvas['message'], (int) $user_id);
     }
