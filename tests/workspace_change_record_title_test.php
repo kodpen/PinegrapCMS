@@ -81,6 +81,7 @@ function e($text) { return str_replace("'", "''", (string) $text); }
 function h($text) { return (string) $text; }
 function lang($text) { return is_array($text) ? $text['string'] : $text; }
 function pg_form_page_sql() { return '1 = 1'; }
+function pg_schema_has() { return true; }
 function pg_row_own_name($name) { return $name; }
 $sees = true;
 function ws_changes_ready() { return true; }
