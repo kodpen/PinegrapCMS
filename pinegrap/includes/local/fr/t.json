@@ -3743,6 +3743,7 @@
     "The changes could not be saved.": "Impossible d’enregistrer les changements.",
     "The changes of {var:1} listing(s) will be sent on the next run.": "Les changements de {var:1} annonce(s) seront envoyés à la prochaine exécution.",
     "The changes on this screen have not been saved. Close anyway?": "Les changements de cet écran n’ont pas été enregistrés. Fermer quand même ?",
+    "The changes on this screen have not been saved. Leave the settings anyway?": "Les changements de cet écran n’ont pas été enregistrés. Quitter quand même les paramètres ?",
     "The changes on this screen have not been saved. Leave this section anyway?": "Les changements de cet écran n’ont pas été enregistrés. Quitter quand même cette section ?",
     "The changes to the design's styles and settings (such as User Styles, theme, fonts, colours, scripts) are on the site now: every page of the design uses them.": "Les modifications des styles et des réglages du design (par exemple Styles utilisateur, thème, polices, couleurs, scripts) sont maintenant sur le site : toutes les pages du design les utilisent.",
     "The changes to this flow could not be saved. Leave them and go on?": "Impossible d’enregistrer les changements de ce scénario. Les abandonner et continuer ?",

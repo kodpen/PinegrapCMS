@@ -3743,6 +3743,7 @@
     "The changes could not be saved.": "No se pudieron guardar los cambios.",
     "The changes of {var:1} listing(s) will be sent on the next run.": "Los cambios de {var:1} anuncio(s) se enviarán en la próxima ejecución.",
     "The changes on this screen have not been saved. Close anyway?": "Los cambios de esta pantalla no se han guardado. ¿Cerrar de todos modos?",
+    "The changes on this screen have not been saved. Leave the settings anyway?": "Los cambios de esta pantalla no se han guardado. ¿Salir de los ajustes de todos modos?",
     "The changes on this screen have not been saved. Leave this section anyway?": "Los cambios de esta pantalla no se han guardado. ¿Salir de esta sección de todos modos?",
     "The changes to the design's styles and settings (such as User Styles, theme, fonts, colours, scripts) are on the site now: every page of the design uses them.": "Los cambios en los estilos y ajustes del diseño (como Estilos del usuario, tema, fuentes, colores, scripts) ya están en el sitio: todas las páginas del diseño los usan.",
     "The changes to this flow could not be saved. Leave them and go on?": "No se pudieron guardar los cambios de este flujo. ¿Dejarlos y continuar?",
