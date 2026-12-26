@@ -361,9 +361,8 @@ function ws_pr_record($row)
         $images[] = trim((string) $row['image_name']);
     }
 
-    // The further pictures as the product screen reads them: the table has
-    // no order column, so they come in the order they were written. A failed
-    // read stops with the query error (pg_db_run()), never as "no pictures".
+    // The further pictures as the product screen reads them. A failed read
+    // stops with the query error (pg_db_run()), never as "no pictures".
     $more = pg_product_more_images(array($id));
 
     foreach ((array) ($more[$id] ?? array()) as $name) {
@@ -644,19 +643,73 @@ function ws_pr_show($field, $value, $limit = 300)
 }
 
 /**
+ * The alt texts a new list of pictures takes off a product. Pure.
+ *
+ * @param array    $alts   pg_product_picture_key() => text, as stored
+ * @param string[] $images the new list
+ * @return array those of the pictures that go
+ */
+function ws_pr_alts_taken($alts, $images)
+{
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_pictures_write.php');
+
+    return array_diff_key($alts, array_flip(array_map('pg_product_picture_key', $images)));
+}
+
+/**
+ * Keeps those texts with the change, beside its pictures, for its Undo.
+ *
+ * @param int   $change_id ws_ai_changes
+ * @param array $fields    the change's items
+ * @param array $alts      ws_pr_alts_taken()
+ */
+function ws_pr_alts_keep($change_id, $fields, $alts)
+{
+    foreach ($fields as $at => $item) {
+        if (($item['name'] ?? '') === 'images') {
+            $fields[$at]['alts_was'] = $alts;
+            db_q("UPDATE ws_ai_changes SET fields = ? WHERE id = ?", array(json_encode($fields, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES), (int) $change_id));
+        }
+    }
+}
+
+/**
+ * The texts the Undo of a change of pictures brings back. Pure.
+ *
+ * @param array $fields the change's items
+ * @return array|null null when the change took none
+ */
+function ws_pr_alts_back($fields)
+{
+    foreach ((array) $fields as $item) {
+        if (is_array($item['alts_was'] ?? null) && $item['alts_was']) {
+            return array_map('strval', array_filter($item['alts_was'], 'is_scalar'));
+        }
+    }
+
+    return null;
+}
+
+/**
  * Writes these fields, after the product's columns.
  *
  * @param array $record the product as it was; of a new one its id alone
- * @param array $values field => new value
+ * @param array $values field => new value; __alts_back, the texts an Undo
+ *                      gives back to the pictures it puts back
+ * @return array the alt texts that went with the pictures taken off
  */
 function ws_pr_write($record, $values)
 {
     ws_pr_load();
 
     $id = (int) $record['id'];
+    $alts_was = array();
 
     if (array_key_exists('images', $values)) {
-        pg_product_images_write($id, (array) $values['images']);
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_pictures_write.php');
+        $alts = pg_product_image_alts(array($id))[$id] ?? array();
+        $alts_was = ws_pr_alts_taken($alts, (array) $values['images']);
+        pg_product_images_write($id, (array) $values['images'], 'db', array(), array_diff_key($values['__alts_back'] ?? array(), $alts));
     }
 
     if (array_key_exists('options', $values)) {
@@ -688,4 +741,6 @@ function ws_pr_write($record, $values)
     if (array_key_exists('zone_ids', $values)) {
         pg_pb_save_zones($id, (array) $values['zone_ids']);
     }
+
+    return $alts_was;
 }

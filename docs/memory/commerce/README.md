@@ -52,7 +52,8 @@ Orders, cart, checkout, shipping, products and variants, express order.
 - `product-bundles-*`: 10 files; start at `product-bundles.md`.
 - `product-feed-*`: 7 files; start at `product-feeds.md`.
 - `product-form-*`: 8 files.
-- `product-group-*`: 7 files.
+- `product-group-*`: 8 files.
+- `product-picture-*`: 6 files.
 - `product-price-*`: 7 files.
 - `product-review-*`: 9 files.
 - `sales-watch-*`: 6 files; start at `sales-watch.md`.

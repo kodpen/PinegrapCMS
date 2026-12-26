@@ -45,7 +45,7 @@ Workspace module: channels, tasks, plan board, rights, Claude in channels.
 - `direct-messages-*`: 9 files; start at `direct-messages.md`.
 - `mail-api-*`: 7 files; start at `mail-api.md`.
 - `mail-phone-*`: 9 files.
-- `model-assistant-*`: 9 files; start at `model-assistants.md`.
+- `model-assistant-*`: 10 files; start at `model-assistants.md`.
 - `person-status-*`: 6 files; start at `person-status.md`.
 - `pinegrap-ai-*`: 14 files; start at `pinegrap-ai-overview.md`.
 - `share-links-*`: 7 files; start at `share-links.md`.
@@ -55,7 +55,7 @@ Workspace module: channels, tasks, plan board, rights, Claude in channels.
 - `workspace-app-*`: 8 files.
 - `workspace-board-*`: 22 files; start at `workspace-board-overview.md`.
 - `workspace-calendar-*`: 9 files.
-- `workspace-change-*`: 15 files; start at `workspace-change-overview.md`.
+- `workspace-change-*`: 16 files; start at `workspace-change-overview.md`.
 - `workspace-channel-*`: 52 files; start at `workspace-channel-overview.md`.
 - `workspace-claude-*`: 6 files.
 - `workspace-command-*`: 18 files; start at `workspace-command-overview.md`.

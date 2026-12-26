@@ -265,6 +265,8 @@ function pg_drawing_3d_turn_store($bytes, $stem, $frames, $folder, $user, $most 
         return null;
     }
 
+    pg_picture_load();
+
     $row = pg_image_editor_record('new', $name, $folder, 'webp', null, $user);
 
     return ($row[0]['status'] === 'success') ? array('id' => (int) $row[0]['id'], 'url' => PATH . encode_url_path($name)) : null;

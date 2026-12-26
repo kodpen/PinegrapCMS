@@ -118,7 +118,7 @@ function pg_agent_guide_recipe_product_fields() {
 			'lines'   => array(
 				'Read it as it is: {tool:products.get}, and {tool:products.sale_settings} for the subscription, gift card, required product, commission, e-mails after the order and product form.',
 				array('module' => 'workspace', 'text' => 'As one card the person applies: {tool:workspace.changes.propose} in a channel they name, with type product and all its fields together, the sale settings too. Send dry_run true first: a field the kind does not take is refused with the list of the ones it takes. The stock of a product that is there is a change of its own: {type stock, id, fields {quantity}}.'),
-				'Or written at once, after a dry run and the person\'s yes: {tool:products.create} or {tool:products.update}, then {tool:products.sale_settings_update}; stock with {tool:inventory.write}, a shelf address with {tool:products.shelf}.',
+				'Or written at once, after a dry run and the person\'s yes: {tool:products.create} or {tool:products.update}, then {tool:products.sale_settings_update}; stock with {tool:inventory.write}, a shelf address with {tool:products.shelf}, what a picture shows with {tool:products.image_details}.',
 				'name is the code (SKU), short_description the name customers see. To rename a product change both where both hold the old name.',
 				'Prices of other markets: market_prices with the ids {tool:store.markets} gives. Options of a single product: ids from {tool:product_attributes.list}.',
 				'images, group_ids, zone_ids and options (attributes on the product tools) are the whole list: send the ones that stay as well.',

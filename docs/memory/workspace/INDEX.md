@@ -198,6 +198,7 @@
 - assistant-product-guide.md: What Pinegrap AI and Claude are told of a product change: Product Name and Product ID / SKU, where pictures come from, the choice offered when none is named, the shapes of its fields (AP1)
 - assistant-prompt-cache-hunt.md: Bug hunt of the assistant prompt cache (cached tokens, stable start, Anthropic's cache marks, use screens), 2026-12-17, #15922: what was fixed and what read clean
 - assistant-prompt-cache-overview.md: Start file of the assistant prompt cache (Context caching): why, what was found, which PR built what, the rules a change keeps, the share read from the cache on the test site [decision: decisions-made-schema-70.md]
+- assistant-question-stack.md: The questions Pinegrap AI asks before a job, as a stack of cards above the field of a talk (AS3): the code shared with the channel, the one Send, answers kept over a reload, the answered line [decision: here]
 - assistant-reach-census-contact-file.md: Census AR2, contact and file: Edit Contact (groups, photo, affiliate) and the file window (rename, design flag, office files, SVG) parts no kind writes
 - assistant-reach-census-order.md: Census AR2, order: View Order buttons no kind has (refund, Mark as paid, ship dates and carriers of every address, delete, ERP and Paraşüt documents) and their functions
 - assistant-reach-census-page.md: Census AR2, page: Edit Page parts no kind writes (address, folder and access, page type, style and layout, home page, canonical, comment texts) and their code
@@ -259,6 +260,7 @@
 - assistant-task-made-cards.md: What an assistant draws on a task (picture, canvas, free photos, video, document, live page): the file joins the task's Files, whose right it needs, the cards under the run, what ends without a file [decision: here]
 - assistant-task-note-proposals.md: What an assistant proposes when asked on a task or in a note: tasks, bulk changes, scheduled actions, flows; where the cards stand, who may press, the line in the note, the card "Permission needed"
 - assistant-task-rest-writes.md: Pinegrap AI proposes the rest of a task (PP5f): note changed or deleted, task restored or copied, checklist item made a task, repeat, hand-over, time and timer; who presses, late cards
+- assistant-that-answers.md: What follows the assistant that answers, a model assistant too: whose permission is asked again, "Think deeply", its duty text, the database after a long answer, the model beside its name
 - assistant-tool-answer-size.md: How long the answers of the reading tools of Pinegrap AI and model assistants are on a full site, and how one over 12,000 characters is cut by its shape, with rest for what was left out
 - assistant-use-by-person.md: "Use by person" in Site Settings › Assistants and agents: who sees it, the periods, the one query and its index, the table, the switch saved at once, figures only [decision: decisions-made-schema-73.md]
 - assistant-use-hunt.md: Bug hunt of "Use by person" in Site Settings › Assistants and agents (2026-12-19): what was read, the four faults fixed, what was found sound, what was left for others
@@ -507,6 +509,7 @@
 - leave-bookings-other-ways.md: What /away, a holiday added in the settings, the API, a Pinegrap AI card and Edit User say when a leave or a switched-off account leaves bookings ahead
 - leave-corrected-and-told.md: Who changes or removes a leave on the Workspace plan, which of the two people concerned hears of it in the inbox, and days in a row read as a range in the warnings [decision: here]
 - leave-names-bookings.md: A leave or day off saved on the Work Calendar, My calendar or the Planning Board over bookings already made: the notice with their number and its link, who gets it, where the count comes from
+- let-people-know-record-tags.md: A "Let people know" line draws the # tags of its text for its reader in the bell, the phone's notice, the Workspace inbox and the API's inbox (notice_words.php, PR #21448)
 - mail-add-sheet.md: Add a mailbox as the three-step sheet (EM5 #11175): Choose, Sign in, Details; the provider buttons on the site's own applications, the return, Test connection before the box is stored, Finish
 - mail-add-waiting.md: After Add a mailbox's Test connection: the answer, Details opened again on the page and in the settings dialog, the "waiting for its last step" row with Continue and Discard (#12696)
 - mail-answer-left.md: When a Workspace e-mail answer counts as an answer (#19034): a cancelled or failed one gives back "waiting" and "Answered", a Send later one counts from when it leaves; the functions
@@ -631,6 +634,7 @@
 - message-reference.md: Message references (<#message:N>): what the owner asked for, the pieces (tag, chip and card, Copy as reference and the paste), what agents are told, where tools and the API name it [decision: here]
 - message-refs-hunt.md: The first bug hunt of the message tag <#message:N> (message_refs.php): what was fixed, what read clean, what was left open
 - message-table-phone.md: A channel message table at phone width (#10816, #11319): natural column widths, 11rem cells, sideways scroll, below 768px as tall as the table up to 90vh; wide screens unchanged
+- model-assistant-add.md: "Add an assistant" in Site Settings, Assistants and agents: provider, connection, model from the provider's own list, the application made with it, and the test after it
 - model-assistant-canvases.md: A model assistant on the open Artifact Canvas, in the Studio, on the dashboard's Assistant card and on the card that starts a flow: what it is given there, what it is refused
 - model-assistant-channel-rule.md: Where a model assistant is asked (its own ws_channel_agents row; a channel closed to Pinegrap AI on purpose keeps it out too) and how the shared loop's failure sentences name it (PR #8413) [decision: decisions-made-workspace-9.md]
 - model-assistant-pictures.md: Pictures and PDFs sent to a model assistant: the form each provider takes, when a picture is shown, what is said in place of one not taken, what the providers' pages say
@@ -640,7 +644,7 @@
 - model-assistants-hunt.md: Bug hunts of the Workspace model assistants (#16174, 2026-12-19): kept error, cancelled requests, running state put back after a throw, key kept out of the error; what read clean
 - model-assistants-responses.md: OpenAI and xAI model assistants are asked through the Responses API: which calls go there, the translation, reasoning handed back, a refused model, what the pages said (2026-12-26)
 - model-assistants.md: Model assistants (ws_agents kind 'model'): providers, the card, how ws_ai_step() answers a model:<id> request with the assistant's address, key, model and application [decision: decisions-made-product-127.md, decisions-made-product-393.md]
-- model-provider-marks.md: The marks of a model provider's row (tools, pictures, PDFs, typed address, API shape, forced and parallel calls), the names people type, the order of the rows
+- model-provider-marks.md: The marks of a model provider's row (tools, pictures, PDFs, typed address, API shape, forced and parallel calls, deep thought), the names people type, the order of the rows
 - model-provider-terms.md: What each model provider does with what is sent to it (training, how long it is kept, where), with the day its page was read
 - my-tasks-agent-switch.md: My Tasks' "Agent channels" switch, on at first and kept in ws-tasks-agents (mode include or out), and the toast with "Open it" for a task just made that the list leaves out (#17868)
 - my-tasks-bar-one-line.md: The widths of My Tasks' bar from 576 px: when its six views turn into a select, why the search has a 6rem basis, when the bar may take a second row (large text)
@@ -979,6 +983,7 @@
 - workspace-change-choices.md: A choice a person makes as they apply a change card: the switch that starts off and the tick a step needs, how a kind declares one, which roads can never set it, where it is kept [decision: decisions-made-product-301.md]
 - workspace-change-event-moved.md: A repeating calendar event moved to another day by a Workspace change: its cancelled dates are cleared, the card says how many, a new clock time keeps them, Undo cancels them again
 - workspace-change-event-reserved.md: The card that deletes or moves a calendar event somebody has reserved: the places it names, the person's switch to tell the people who reserved, what the decision says afterwards
+- workspace-change-form-complete.md: An assistant's or application's change (kind form) that completes a submitted form: a person applies it, the screen's own function, an empty required field, what its card names, no Undo
 - workspace-change-measures.md: A product's weight and sizes in the Workspace's record changes: the unit taken beside the figure ("300 g"), a bare figure stays pounds and inches, cards and drawers in the site's Units
 - workspace-change-moves.md: Change card fields with no stored value (a note's group, a workbook's cells, a checklist tick): which stand alone, pairs Pinegrap AI names one by one, a late approval
 - workspace-change-names.md: What a change card and its decision call their record: a booking's customer left out, a channel, file or note named to its readers only, a bulk change's summary [decision: decisions-made-product-366.md, decisions-made-product-375.md]
@@ -1553,6 +1558,7 @@
 - workspace-saved-replies-team.md: Team saved replies (#8405, step 11.0.179): the manage_workspace_replies right, its own probe, where it is drawn and saved, the users API field [decision: decisions-made-schema-14.md, decisions-made-workspace-10.md]
 - workspace-saved-replies.md: Saved replies (ws_saved_replies, 11.0.114, #3090): the table, personal and team scopes, the store's checks, the /workspace/saved-replies routes and tools
 - workspace-scheduled-actions-api.md: The /workspace/scheduled-actions routes were removed before 2026.11.0 shipped (PR #2107): why, what took their place, what stays (scheduled messages, the draft card) [decision: here]
+- workspace-scheduled-ask.md: A scheduled action whose step completes a submitted form leaves one approval request for the person who set it up; the press does what is due then, "Waits for a person" in the list
 - workspace-scheduled-draft-ai.md: Pinegrap AI's propose_scheduled_action: a sentence drafted in a call of its own, kept under the answer as a flow draft card (C5b leftover), the model's texts and final words, when it is offered
 - workspace-scheduled-draft-proposals.md: A connected app proposes a scheduled action (type scheduled in workspace.changes.propose): body, the save check, kept as a flow draft card since C5b, older scheduled cards, why never on a task
 - workspace-scheduling-one-place.md: Scheduled work set up only on the flow canvas (no Scheduled flow window; channel_message template), Start a flow only where one can start, no new start_action boxes (#8394)

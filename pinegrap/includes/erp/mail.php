@@ -315,6 +315,21 @@ function erp_mail_invoice_official($invoice)
 }
 
 /**
+ * The name the recipient sees on the invoice's own file: the official number
+ * on an official copy, the invoice's otherwise.
+ *
+ * @param array $invoice  From erp_mail_invoice()
+ * @return string
+ */
+function erp_mail_invoice_attachment_name($invoice)
+{
+    $label = (erp_mail_invoice_official($invoice) && ((string) $invoice['gib_number'] !== '')) ? (string) $invoice['gib_number'] : (string) $invoice['full_number'];
+    $name = preg_replace('/[^A-Za-z0-9._-]+/', '_', $label);
+
+    return ((trim($name, '_') !== '') ? $name : ('invoice_' . (int) $invoice['id'])) . '.pdf';
+}
+
+/**
  * The file the e-mail carries: the official copy of an accepted e-document,
  * the store's kept PDF otherwise.
  *
@@ -350,10 +365,8 @@ function erp_mail_invoice_attachment($invoice)
         }
 
         if ($bytes !== '') {
-            $label = ((string) $invoice['gib_number'] !== '') ? (string) $invoice['gib_number'] : (string) $invoice['full_number'];
-
             return array(
-                'name' => preg_replace('/[^A-Za-z0-9._-]+/', '_', $label) . '.pdf',
+                'name' => erp_mail_invoice_attachment_name($invoice),
                 'content' => $bytes,
                 'type' => 'application/pdf',
                 'official' => true,
@@ -379,15 +392,51 @@ function erp_mail_invoice_attachment($invoice)
         return $fail(lang('The PDF could not be made.'));
     }
 
-    $name = preg_replace('/[^A-Za-z0-9._-]+/', '_', (string) $invoice['full_number']);
-
     return array(
-        'name' => ((trim($name, '_') !== '') ? $name : ('invoice_' . $invoice_id)) . '.pdf',
+        'name' => erp_mail_invoice_attachment_name($invoice),
         'content' => $bytes,
         'type' => 'application/pdf',
         'official' => false,
         'error' => '',
     );
+}
+
+/**
+ * Everything an invoice's e-mail carries: its own file, and the list of
+ * hours that goes with it (hours_list.php). The one place that decides it,
+ * for the e-mail and for its rehearsal.
+ *
+ * @param array $invoice   From erp_mail_invoice()
+ * @param bool  $rehearse  Name the files; none is made, kept or asked of the
+ *                         provider, and none is handed out
+ * @return array ['files' => [['name', 'content', 'type'], ...], 'error' => string]
+ *               a rehearsal's files have a name alone
+ */
+function erp_mail_invoice_attachments($invoice, $rehearse = false)
+{
+    require_once(PG_FUNCTIONS_DIR . '/includes/erp/hours_list.php');
+
+    $own = $rehearse ? array('name' => erp_mail_invoice_attachment_name($invoice), 'error' => '') : erp_mail_invoice_attachment($invoice);
+
+    if ($own['error'] !== '') {
+        return array('files' => array(), 'error' => $own['error']);
+    }
+
+    $hours = erp_hours_list_file((int) $invoice['id'], $rehearse);
+
+    if ($hours['error'] !== '') {
+        return array('files' => array(), 'error' => $hours['error']);
+    }
+
+    $files = array($rehearse ? array('name' => $own['name']) : array('name' => $own['name'], 'content' => $own['content'], 'type' => $own['type']));
+
+    if ($hours['file'] !== null) {
+        $name = erp_hours_list_name((string) $invoice['full_number'], (int) $invoice['id']);
+        $files[] = $rehearse ? array('name' => $name)
+            : array('name' => $name, 'content' => (string) @file_get_contents($hours['file']['path']), 'type' => 'application/pdf');
+    }
+
+    return array('files' => $files, 'error' => '');
 }
 
 /**
@@ -517,6 +566,14 @@ function erp_mail_invoice_html($invoice, $message)
         $rows[] = array(lang('GİB Number'), (string) $invoice['gib_number']);
     }
 
+    // As on the attached paper: the part of the total passed on.
+    require_once(PG_FUNCTIONS_DIR . '/includes/erp/on_behalf_paper.php');
+    $on_behalf = erp_on_behalf_invoice_total((int) ($invoice['id'] ?? 0));
+
+    if ($on_behalf !== null) {
+        $rows[] = array(lang('Paid on the customer\'s behalf'), erp_money_out_currency($on_behalf, $currency));
+    }
+
     $rows[] = array(lang('Total'), erp_money_out_currency((int) $invoice['grand_total'], $currency));
 
     if (((string) $invoice['doc_type'] !== 'return') && ($open > 0)) {
@@ -613,8 +670,9 @@ function erp_mail_settle($mail_id, $sent, $attachments, $error)
  * @param int    $user_id
  * @param string $mode      'manual' | 'auto'
  * @param int    $mail_id   A row already recorded (the automatic path), or 0
- * @return array ['success' => bool, 'error' => string, 'field' => string, 'official' => bool]
- *               field: the form field the error belongs to ('mail_to' or '_error')
+ * @return array ['success' => bool, 'error' => string, 'field' => string, 'official' => bool, 'attachments' => string[]]
+ *               field: the form field the error belongs to ('mail_to' or '_error');
+ *               attachments: the names of the files that went, once sent
  */
 function erp_mail_invoice_send($invoice_id, $to, $subject, $message, $user_id = 0, $mode = 'manual', $mail_id = 0)
 {
@@ -658,30 +716,14 @@ function erp_mail_invoice_send($invoice_id, $to, $subject, $message, $user_id = 
         $mail_id = erp_mail_record('invoice', (int) $invoice['id'], $mode, implode(', ', $addresses['addresses']), $subject, $message, $user_id);
     }
 
-    $attachment = erp_mail_invoice_attachment($invoice);
+    $going = erp_mail_invoice_attachments($invoice);
 
-    if ($attachment['error'] !== '') {
-        return $fail($attachment['error']);
+    if ($going['error'] !== '') {
+        return $fail($going['error']);
     }
 
-    $attachments = array(array('name' => $attachment['name'], 'content' => $attachment['content'], 'type' => $attachment['type']));
-
-    // The list of hours that goes with the invoice (hours_list.php).
-    require_once(PG_FUNCTIONS_DIR . '/includes/erp/hours_list.php');
-    $hours = erp_hours_list_file((int) $invoice['id']);
-
-    if ($hours['error'] !== '') {
-        return $fail($hours['error']);
-    }
-
-    if ($hours['file'] !== null) {
-        $attachments[] = array(
-            'name' => erp_hours_list_name((string) $invoice['full_number'], (int) $invoice['id']),
-            'content' => (string) @file_get_contents($hours['file']['path']),
-            'type' => 'application/pdf',
-        );
-    }
-
+    $attachments = $going['files'];
+    $official = erp_mail_invoice_official($invoice);
     $attached = implode(', ', array_column($attachments, 'name'));
     $invoice['held'] = erp_mail_invoice_held($invoice);
     $invoice['held_deposits'] = erp_mail_invoice_deposits($invoice);
@@ -705,7 +747,7 @@ function erp_mail_invoice_send($invoice_id, $to, $subject, $message, $user_id = 
     if (!$sent) {
         $error = pg_mail_failure_sentence(lang('The e-mail could not be sent.'));
         erp_mail_settle($mail_id, false, $attached, $error);
-        return array('success' => false, 'error' => $error, 'field' => '_error', 'official' => $attachment['official']);
+        return array('success' => false, 'error' => $error, 'field' => '_error', 'official' => $official);
     }
 
     erp_mail_settle($mail_id, true, $attached, '');
@@ -715,7 +757,7 @@ function erp_mail_invoice_send($invoice_id, $to, $subject, $message, $user_id = 
         'vars' => array((string) $invoice['full_number'], implode(', ', $addresses['addresses'])),
     )), ($mode === 'auto') ? 'SYSTEM' : (string) ($_SESSION['sessionusername'] ?? ''));
 
-    return array('success' => true, 'error' => '', 'official' => $attachment['official']);
+    return array('success' => true, 'error' => '', 'official' => $official, 'attachments' => array_column($attachments, 'name'));
 }
 
 /**

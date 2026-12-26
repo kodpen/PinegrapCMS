@@ -2806,7 +2806,9 @@
                 var urls = cfg.settingsUrls || {};
                 var url = (whys.length && urls[whys[0].agent]) ? urls[whys[0].agent] : (cfg.settingsUrl || '#');
 
-                html += note([t('none_ready')].concat(whys.map(function (a) { return t('agent_why', { agent: a.label, why: a.problem }); })).join(' '),
+                // A reason that is a label's words, without a full stop, gets
+                // one here, where the next assistant's follows it.
+                html += note([t('none_ready')].concat(whys.map(function (a) { return t('agent_why', { agent: a.label, why: a.problem.replace(/([^.!?…])$/, '$1.') }); })).join(' '),
                     '<a class="sd-ai-link" href="' + esc(url) + '" target="_blank" rel="noopener">' + esc(t('setup')) + '</a>');
             }
 

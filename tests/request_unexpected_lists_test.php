@@ -181,7 +181,8 @@ function test_request_unexpected_lists_record_screens()
 
 	$js = (string) file_get_contents($pinegrap . '/assets/js/backend.src.js');
 	pg_assert_contains('name="selected_images[]"', $js, 'the image picker adds picked images as a list');
-	$drawn = array_values(array_unique(array_merge($drawn, array('selected_images'))));
+	pg_assert_contains('name="picture_alts[]"', pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/product_builder.js'), 'a changed alt text is added as a list');
+	$drawn = array_values(array_unique(array_merge($drawn, array('selected_images', 'picture_alts'))));
 	sort($drawn);
 
 	foreach ($drawn as $name) {

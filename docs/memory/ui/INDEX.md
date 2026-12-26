@@ -114,6 +114,7 @@
 - calendar-event-shared-form.md: add_calendar_event.php and edit_calendar_event.php draw and check the event form through includes/forms/calendar_event_form.php; what differs between the two calls
 - calendar-grid-day-link.md: The panel's calendar (calendars.php, get_calendar()): a day starts Create Event on that day, the unpublished star is named and explained under the grid, the filter row's widths and its two phone rows
 - calendar-grid.md: The server-drawn calendar grid (pg_calendar_grid_html()) of Communication › Sends › Calendar and a Data table's Calendar view: what it draws, what a screen hands in, how a further screen uses it
+- calendar-large-site.md: The site's calendar and every page that carries the calendar widget with thousands of events: what each event cost, how the calendars of the events are read now, the figures on MariaDB and MySQL
 - calendar-location-availability.md: How check_calendar_event_location_availability() finds a room already booked, including recurring, overnight and multi-day events
 - calendar-month-screen.md: The Calendars screen's month on the shared grid: whole weeks, an event on each of its days, chips, "N more", Remove on a chip; what the site and the classic dashboard's table keep
 - calendar-phone-and-card.md: The Calendars screen's month on a phone (one column of the days that hold an event) and the dashboard's Calendars card, an event over several days on each of its days; what the site's rows keep
@@ -224,7 +225,7 @@
 - contact-list-names.md: Contacts list (view_contacts.php): one Website filter, labels on their own field, group counts in the panel's number format, the editor link and Opt-In mark names, silent icon words
 - contact-list-phone-heading.md: Contacts on a phone: the card's heading beside the picture (name, company, e-mail address, phone number, "No name") and the letters of the picture of a contact without a name
 - contact-list-two-tabs.md: Contacts list in two browser tabs: next rows, sort, Excel file and a quick edit's row keep their own tab's filters (list_tab); Submitted Forms and Products too
-- contact-orders-list.md: All Orders for Contact (view_orders_for_contact.php): open carts left out, a Status column with the orders list's status pills, paid_at probed, each total in its order's currency
+- contact-orders-list.md: All Orders for Contact (view_orders_for_contact.php): read 100 rows at a time, who may read a batch, open carts left out, status pills, totals in the order's currency, the search
 - contact-phone-search.md: A contact found by its phone numbers in the panel's Ctrl+K box and the Workspace search: which columns, how many digits, whose contacts, where the file is loaded
 - contact-photo-tile.md: The contact photo on Add Contact and Edit Contact as one picture tile with its menu (PT7): states, what it posts, Remove with Undo, pg_contact_photo.js
 - contact-picture-places.md: Which places draw a contact's picture (file_id first, then contacts.image through pg_contact_image_address()): Edit User, the ERP's card, order view, header, chat, Workspace, account widget
@@ -503,6 +504,7 @@
 - form-list-view-default-results.md: When a classic form list view page (get_form_list_view.php) lists its records, and why a page with browse and search both off always lists
 - form-list-view-field-columns.md: Which order-by and filter fields a form list view can store: the one list in code, plain text columns, what a reader does with another word, the screen's refusal
 - form-list-view-page-order.md: A classic form list view's page order ends on the record id, so records sharing a sort value are neither shown twice nor skipped between pages
+- form-list-view-search-cost.md: What a classic Form List View's search costs on a blog with 30,000 posts: the count and the rows carry the same search, a count of 0 leaves the rows out, why the two are not made one
 - form-list-view-template-texts.md: Form list view built-in layouts print their visitor texts through lang(); the Turkish starter theme's file field label; why their Bootstrap 3 markup stays
 - form-mail-link-variables.md: ^^email_preferences_url^^ and ^^confirm_subscription_url^^ in form e-mails: who gets a link, where and in which order they are filled in, why they are not standard fields (PR #1385)
 - form-mail-reference-titles.md: A form's e-mail and the flow box "Read a record" name the record, product or page an answer points at by its title: who may read it, what is printed when it may not be told, the flow's extra value
@@ -1004,6 +1006,7 @@
 - number-box-paste.md: What a paste does in a panel box with a number mask (decimal, integer, currency): what is selected is replaced, how the figure is read, what leaves the box as it was (#21322)
 - offer-code-key-codes.md: A saved offer's code change moves its key codes to the new code (unless another offer keeps the old one); the editor warns while the code changes; All Key Codes names an orphan
 - offer-editor-dates.md: Offer editor dates (Options → Validity): a day the month does not have is no date, and the server's date message goes when a date or the period is edited
+- offer-editor-products-search.md: Edit Offer's product lists search on the server, the page carries only the products the offer names (#21495); the pgfields:results event; which screens still print every product
 - offer-editor-start.md: Create Offer's first use (OE1): the empty Offer Code named under its field, the template card folded to "Start from another template", a template over rows asks first, Copy for new key codes
 - offer-editor.md: Offer editor (edit_offer.php, offer_editor.js) rules: single JSON save, auto names, copy shared rows, two-sided type registry, write order, currency entity.
 - offers-list-chips.md: Offers list (view_offers.php) Flow chips and status filter chips: gift only when free, both usage limits, optional chips drawn hidden and shown by recount(), the offer-only 'Shipping {var:1}' key
@@ -1012,6 +1015,7 @@
 - one-notice-five-ways-hunt.md: Bug hunt of one piece of news on its five ways to a person (bell, e-mail, push, SMS, daily digest), 2026-12-23: the table of ten kinds, what was fixed, what read clean, what was left
 - one-person-two-tabs-hunt.md: Bug hunt of one person with the site or the panel open in two tabs (2026-12-22): one tab's filters reached the other's export, deletion and next rows; list_tab, the import form's file, what read clean
 - order-filter-names.md: Advanced Filters panel: printed after the toolbar on every list; on Orders, filter_ ids named by labels, Date Type name, no address autofill, phone and e-mail keyboards
+- order-report-rows-in-parts.md: Order Report with its orders listed: every group and sum at once, 100 orders first, the others by a button of their group (ids in the button), "List every order" for a print, times
 - order-report-totals.md: Order Report figures: gift card, card surcharge and installment charge columns so every row adds up to Total; carts read from their active lines in every summarize-by
 - order-screen-destinations.md: Where View Order's Save, Delete and back arrow go (send_to, else All Orders), and how its Paraşüt and label reloads keep send_to
 - order-screen-wide-layout.md: View Order's layout after the redraw (OS1-OS4): the head, the form column's order (shipments, Payment across, ERP documents, later cards two across), the side panel that does not stick, the save bar
@@ -1121,6 +1125,7 @@
 - pg-combobox-server-search.md: data-pg-source combobox (google_product_category) on Bootstrap 6 Combobox with our own server search (#2362): engine, search box, debounce, free text, keys
 - pg-combobox.md: data-pg-combobox on Bootstrap 6 Combobox (B9b, #2243, #2362): toggle and menu after the hidden select, silent fill, native change, empty item instead of clear, server search for data-pg-source
 - pg-date-stores.md: What each hooked date/time field keeps (site text, ISO on native inputs, a 24-hour text time, month/day/year selects), how the box writes it, min/max bounds, fields a script builds
+- pg-date-unreadable.md: A date or time typed in a form the site cannot read refuses the form with the form to write; which stores, the loaders' label, what takes the mark back
 - pg-datepicker-drawer.md: The date calendar in a panel drawer: drawn after the field in a hidden .pg-date-inline wrapper, opened on focus, click or ArrowDown, with the popup's surface inside its column
 - pg-datepicker-first-day.md: The first day a date calendar offers: 1000-01-01 unless the field has a min, because vanilla-calendar-pro's own 1970-01-01 drew every earlier day disabled (a birth date could not be picked)
 - pg-datepicker-popup-keyboard.md: The popup date calendar from the keyboard: Tab on the field moves on, Tab from its last stop goes past the field, Shift+Tab back, ArrowDown, Escape in a dialog, focus leaving
@@ -1186,6 +1191,7 @@
 - record-import-cut-off.md: Correct existing records cut off: Continue, the same file sent again, Give Up, and how a new line is added once and whole (PR #20709)
 - record-import-engine.md: Correcting existing submitted forms and collection records from a second file (includes/fn/record_import.php): preview, write in parts, restore file, what each function takes and gives [decision: here]
 - record-import-screen.md: Import Submitted Forms, "Correct existing records": the choice, the preview, the write in parts, the result, the restore files, which request does what (includes/fn/record_import_screen.php)
+- record-screens-measured-large.md: How fast the screens of one record (page, product, contact, order, ERP account, campaign, channel), the pickers, the Site API and the public pages open on a very large site, on MariaDB and MySQL
 - referral-report-hunt.md: Bug hunt of the Referrals Report (2026-12-06): months, rewards, money, top referrers, time zone, access; top referrers named and linked by contact rights, one issue opened
 - referral-source-shared-form.md: add_referral_source.php and edit_referral_source.php draw the referral source columns and save bar and read its posted values through includes/forms/referral_source_form.php; what each screen keeps
 - region-district-match.md: pg_sales_map_match_place(): a Turkish district (Gebze, Bodrum) placed on its province for the Visitor map and sales map; shared names; who keeps the province-only matcher
@@ -1329,7 +1335,7 @@
 - settings-modal-autofill-lock.md: Settings autofill prevention, dialog and settings_<key>.php pages: readonly latch of text fields in cards and drawers, the stamp over cards and $pg_settings_modals, no fake password field.
 - settings-modal-autofill-restore.md: Settings defence against password-manager fills, dialog and page screens: hold/sweep restore, the gesture rule pgSettingsFill.owns(), patrol polling, the notice naming fields (#13020).
 - settings-modal-card-extras.md: What a Site Settings card hands over beside its markup (PR #8710): its drawer or a hidden Connect form, never a dialog; the extras box and the CSS left from the old dialog path [decision: decisions-made-panel-3.md]
-- settings-modal-dirty-tracking.md: How the settings dialog decides "unsaved changes": two-question criterion, snapshot(), baseline in paint(), hand gesture triggering its own review.
+- settings-modal-dirty-tracking.md: How the settings dialog decides "unsaved changes": two-question criterion, snapshot(), baseline in paint(); the question before a link in it leads to another screen
 - settings-modal-drawer.md: A settings card's drawer: a panel that slides in from the Site Settings dialog's right edge over the pane, never a second dialog; markup, hand-over, Escape, focus, page path (PR #8658).
 - settings-modal-endpoint.md: settings_pane.php rules: always JSON, pg_error_throws, access gate, manual CSRF, remove_form, re-read after save (place kept), reload on a language change, Safe Mode scheme change, a stale page.
 - settings-modal-entry-points.md: How Site Settings opens: header gear button, pgOpenSettings, URL hooks via fromUrl, pg_settings_link, legacy anchors, orphaned settings.php, removed hub.
@@ -1346,9 +1352,10 @@
 - settings-pane-stale-page.md: A settings pane asked by a page left open across an update: the panel script stamp in the dialog's address, the Reload line instead of the cards, the pure compare (#8787)
 - settings-password-hint.md: What the Password hint switch of Accounts and sign-in says and does: only staff can read a hint, on Edit User; off on a new site; turning it off deletes no hint [decision: decisions-made-product-13.md]
 - settings-picker-field.md: The picker field inside Site Settings cards: one 32px line, a 20px thumb, a quiet Browse icon at the end, and placeholders that say what to choose [decision: here]
-- settings-privacy-retention.md: Visitors and privacy › How long we keep data: every retention period set elsewhere as value rows with Change (pg_privacy_retention_overview()), why each stays where set
+- settings-privacy-retention.md: Visitors and privacy › How long we keep data: every keep period as a value row with Change to where it is set (pg_privacy_retention_overview()), when a row is drawn, who gets the link
 - settings-privacy.md: Site Settings › Visitors and privacy as nine folded rows (Visitor tracking, How long we keep data, Interest score, KVKK notice…): what each holds, its line, ids and anchors kept
 - settings-public-image-pickers.md: Site Settings pickers whose picture is shown to everyone (Site Icon, App Icon, Default Share Image, Organization Logo, Fediverse Avatar): search and save keep only files every visitor can open
+- settings-recycle-bin-days.md: Where the Recycle Bin's days are set (Visitors and privacy › How long we keep data › Keep the Recycle Bin for): which bins read them, the limits, who changes them, what a shorter figure does
 - settings-refused-not-clamped.md: Site Settings boxes a save refuses instead of clamping or blanking: firewall and sign-in limits, tracking days, chat images, analytics IDs, merchant fields (pg_whole_number_in_range(), pg_ga_tag_id())
 - settings-revealed-groups.md: Fields a switch opens inside a Site Settings card: no frame, tint or arrow, lined up with the label text, the indent dropped under 576 px; the divider over a nested row's first field and .pg-set-ruled [decision: here]
 - settings-security-cards.md: Accounts and sign-in and Firewall and HTTPS (keys security, firewall): where the encryption key, blocked e-mail addresses and trusted proxies sit and which save writes them. [decision: decisions-made-product-25.md]
@@ -1439,6 +1446,7 @@
 - submitted-forms-export-columns.md: The Forms screen's CSV and Excel export prints each record's field values against one heading list, sort order then id (#11453)
 - submitted-forms-import-date-order.md: The line on Import Submitted Forms that names the date order before the import: when it shows, how the screen asks about the chosen file, why its condition is narrower than the Data tables' one
 - submitted-forms-import-hunt.md: Bug hunt of Import Submitted Forms (2026-12-06, #14004): seven fixes (binned form, references, comma options, numbers, long cells, information blocks, spaced headings), what read clean, what is left
+- submitted-forms-large-site.md: Submitted Forms on a site with very many comments and answers: how "Answered" finds a submission's newest comment, how the search box reads the answers, figures on MariaDB and MySQL
 - submitted-forms-link-search.md: Submitted Forms opened by a link that carries a search (?query=) or reads the dates by submission (?date_type=submitted): the chips that show it and take it off, the empty list's words
 - submitted-forms-option-filter.md: The box of a question in Submitted Forms' advanced filters: when a text names one of the options and finds that option alone, when it is searched inside the answers, the case rules
 - submitted-forms-quick-edit-hunt.md: Bug hunt of the Submitted Forms list's quick edit (includes/fn/submitted_form_list_edit.php), 2026-12-19, #17012: what was fixed, what read clean, what was left [decision: here]

@@ -397,3 +397,113 @@ function test_event_ticket_kinds_step()
 	pg_assert_contains('CREATE TABLE `calendar_event_products`', $baseline);
 	pg_assert_contains('`reservations_close_minutes` int(10) unsigned NOT NULL DEFAULT 0', $baseline);
 }
+
+// The cart of a site with calendars and no reservation line: the file of the
+// kinds has not been loaded, and nothing of it is asked.
+function test_event_ticket_kinds_a_cart_without_a_reservation_is_checked()
+{
+	$check = pg_test_function_source('check_reservations');
+
+	$run = pg_test_php_run(<<<'PHP'
+define('PG_FUNCTIONS_DIR', $pg_dir);
+define('CALENDARS', true);
+mysqli_report(MYSQLI_REPORT_OFF);
+function pg_cart_checks_wait() { return false; }
+function pg_order_item_active_sql() { return ''; }
+function mysqli_no_row($result) { return null; }
+function db_q($sql, $values = array()) { return true; }
+PHP
+		. "\n" . str_replace('mysqli_fetch_assoc(', 'mysqli_no_row(', $check) . "\n"
+		. "check_reservations(null);\necho json_encode('checked');");
+
+	if ($run === null) {
+		return;
+	}
+
+	pg_assert_same('checked', $run);
+}
+
+/**
+ * The calls of a source to some functions that no load of their file stands
+ * before: one in a block still open at the call, or at the top of the file.
+ *
+ * @param string   $source
+ * @param string[] $functions
+ * @param string   $loads     pattern of a path that loads the file
+ * @return string[] "function:line"
+ */
+function event_ticket_kinds_test_unloaded($source, array $functions, $loads)
+{
+	$tokens = array_values(array_filter(token_get_all($source), function ($token) {
+		return !is_array($token) || !in_array($token[0], array(T_WHITESPACE, T_COMMENT, T_DOC_COMMENT), true);
+	}));
+	$open = array(false);
+	$missing = array();
+	$line = 0;
+
+	foreach ($tokens as $i => $token) {
+		$line = is_array($token) ? $token[2] : $line;
+		$text = is_array($token) ? $token[1] : $token;
+
+		if (($text === '{') || (is_array($token) && in_array($token[0], array(T_CURLY_OPEN, T_DOLLAR_OPEN_CURLY_BRACES), true))) {
+			$open[] = false;
+		} elseif ($text === '}') {
+			array_pop($open);
+		} elseif (is_array($token) && in_array($token[0], array(T_REQUIRE_ONCE, T_REQUIRE, T_INCLUDE_ONCE, T_INCLUDE), true)) {
+			for ($path = '', $j = $i + 1; isset($tokens[$j]) && ($tokens[$j] !== ';'); $j++) {
+				$path .= is_array($tokens[$j]) ? $tokens[$j][1] : $tokens[$j];
+			}
+
+			if (preg_match($loads, $path)) {
+				$open[count($open) - 1] = true;
+			}
+		} elseif (is_array($token) && in_array(trim($text, '\'"'), $functions, true) && !in_array(true, $open, true)
+			&& (($token[0] === T_CONSTANT_ENCAPSED_STRING) || (($token[0] === T_STRING) && (($tokens[$i + 1] ?? '') === '(')))) {
+			$missing[] = trim($text, '\'"') . ':' . $line;
+		}
+	}
+
+	return $missing;
+}
+
+// functions.php does not load the file: a load inside an if serves that if
+// alone. check_reservations() loads it for a cart with a reservation line and
+// is run without one above.
+function test_event_ticket_kinds_every_caller_loads_the_file()
+{
+	$home = 'includes/fn/event_ticket_kinds.php';
+	preg_match_all('/^function &?(\w+)\(/m', (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/' . $home), $found);
+	$functions = $found[1];
+	$loads = '~/(fn/event_ticket_kinds|forms/calendar_event_kinds_form|forms/calendar_event_form)\.php~';
+	$load = "require_once(PG_FUNCTIONS_DIR . '/" . $home . "');";
+
+	pg_assert_same(array('pg_event_date_full:1'), event_ticket_kinds_test_unloaded('<?php function a($b) { if ($b) { ' . $load . ' } pg_event_date_full($b); }', $functions, $loads));
+	pg_assert_same(array(), event_ticket_kinds_test_unloaded('<?php function a($b) { ' . $load . ' if ($b) { pg_event_date_full($b); } }', $functions, $loads));
+
+	$missing = array();
+	$calls = 0;
+	$check = pg_test_function_source('check_reservations');
+
+	foreach (new RecursiveIteratorIterator(new RecursiveDirectoryIterator(PG_FUNCTIONS_DIR, FilesystemIterator::SKIP_DOTS)) as $file) {
+		$path = str_replace('\\', '/', substr($file->getPathname(), strlen(PG_FUNCTIONS_DIR) + 1));
+
+		if ((substr($path, -4) !== '.php') || (strpos($path, 'data/') === 0) || ($path === $home)) {
+			continue;
+		}
+
+		$source = str_replace($check, str_repeat("\n", substr_count($check, "\n")), (string) pg_test_read_source($file->getPathname()));
+
+		if (!preg_match('/\b(' . implode('|', $functions) . ')\b/', $source)) {
+			continue;
+		}
+
+		$calls++;
+
+		foreach (event_ticket_kinds_test_unloaded($source, $functions, $loads) as $call) {
+			$missing[] = $path . ' ' . $call;
+		}
+	}
+
+	pg_assert_true($calls > 10, 'the callers are found');
+	pg_assert_same(array(), $missing, 'load includes/fn/event_ticket_kinds.php on every path to the call');
+}

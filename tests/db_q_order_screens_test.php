@@ -143,7 +143,7 @@ function db_q_order_screens_test_files()
 		'includes/forms/product_group_form.php' => 1,
 		// Its form option copy moved to pg_cf_copy_field_choices(), its list to
 		// includes/fn/duplicate_product_list.php.
-		'duplicate_products.php' => 6,
+		'duplicate_products.php' => 5,
 	);
 }
 

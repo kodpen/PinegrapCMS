@@ -137,6 +137,7 @@ function pg_test_form_adorn_settings_fields()
 			'tracking_code_duration' => "lang('day(s)')",
 			'visitor_retention_days' => "lang('day(s)')",
 			'visitor_ip_days' => "lang('day(s)')",
+			'recycle_retention_days' => "lang('day(s)')",
 		),
 	);
 }

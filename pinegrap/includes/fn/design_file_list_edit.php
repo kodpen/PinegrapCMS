@@ -222,6 +222,8 @@ function pg_design_file_list_cells(array $file, array $quick_edit, $optimize_per
         return $more + pg_list_edit_cell_attributes($quick_edit, $field, $id, pg_design_file_quick_value($field, $file));
     };
 
+    pg_picture_load();
+
     if ($is_image && ($file_type !== 'tif')) {
         if (!$file['optimized'] && (extension_loaded('imagick') || extension_loaded('gd'))) {
             $optimize_percent_html = $optimize_percent

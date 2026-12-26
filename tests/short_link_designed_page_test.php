@@ -50,6 +50,7 @@ function db_value($sql)
 	$types = array(1 => 'standard', 2 => 'catalog', 3 => 'catalog detail', 4 => 'standard', 5 => 'standard', 6 => 'standard');
 	return preg_match("/page_id = '(\d+)'/", $sql, $m) ? ($types[(int) $m[1]] ?? null) : null;
 }
+require $pg_dir . '/includes/fn/picture_load.php';
 require $pg_dir . '/includes/fn/picker.php';
 require $pg_dir . '/includes/forms/short_link_form.php';
 PHP

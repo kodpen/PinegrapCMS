@@ -30,7 +30,7 @@ if (!defined('PG_FUNCTIONS_DIR')) {
 
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/importers.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/import/media.php');
-require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_parts.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_pictures_write.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_pictures.php');
 
 // The waiting list's rows in config_text, before the product's id.
@@ -382,9 +382,7 @@ function pg_product_picture_fetch_texts($product_ids)
  */
 function pg_product_picture_names($product_id)
 {
-    return pg_product_picture_list(array_merge(
-        (array) db_values("SELECT image_name FROM products WHERE id = '" . (int) $product_id . "'"),
-        (array) db_values("SELECT file_name FROM products_images_xref WHERE product = '" . (int) $product_id . "'")));
+    return pg_product_picture_list(pg_product_images_stored($product_id));
 }
 
 /**

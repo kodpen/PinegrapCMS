@@ -368,9 +368,8 @@ function pg_design_file_form_save($id, $stored_name, $name, array $post, $user_i
         pg_short_link_file_renamed($id, $stored_name, $name, false, (int) $user_id, get_access_control_type((int) $value('folder')) === 'public');
     }
 
-    if (function_exists('pg_picture_tr_follow')) {
-        pg_picture_tr_follow(array($id));
-    }
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/picture_translation.php');
+    pg_picture_tr_follow(array($id));
 
     // A design file may not stay in the object store: one an earlier fetch
     // left there is read only by path, so it is fetched home now, under the

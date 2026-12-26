@@ -63,7 +63,8 @@ function pg_erp_settlements_sql($where, $undone = false)
 
 /**
  * The days money was put on invoices (amount above 0) and taken off them
- * (below 0), as a derived table: id, invoice_id, account_txn_id, doc_date, amount.
+ * (below 0), as a derived table: id, invoice_id, account_txn_id, doc_date,
+ * amount, amount_base.
  * For a reader that weighs each day by itself. Pure.
  *
  * @param string $where over e
@@ -71,7 +72,7 @@ function pg_erp_settlements_sql($where, $undone = false)
  */
 function pg_erp_settlement_days_sql($where)
 {
-    return "(SELECT e.id, e.invoice_id, e.account_txn_id, e.doc_date, e.amount FROM erp_settlements e WHERE " . $where . ")";
+    return "(SELECT e.id, e.invoice_id, e.account_txn_id, e.doc_date, e.amount, e.amount_base FROM erp_settlements e WHERE " . $where . ")";
 }
 
 /**

@@ -799,10 +799,11 @@ function ws_agent_asker_named($app_id, $tags, $app_name)
 /**
  * The asking application of a request, named, or null when a person asked.
  *
- * @param array $row ws_ai_requests
+ * @param array      $row  ws_ai_requests
+ * @param array|null $apps id => name of the applications, when read for a list
  * @return array|null app_id, handle, name
  */
-function ws_agent_request_asker_app($row)
+function ws_agent_request_asker_app($row, $apps = null)
 {
     $app_id = ((int) ($row['message_id'] ?? 0) > 0) ? ws_agent_asker_app(ws_message($row['message_id'])) : 0;
 
@@ -811,7 +812,7 @@ function ws_agent_request_asker_app($row)
     }
 
     return ws_agent_asker_named($app_id, function_exists('ws_agent_tags') ? ws_agent_tags() : array(),
-        (string) db_value("SELECT name FROM api_apps WHERE id = '" . $app_id . "'"));
+        ($apps === null) ? (string) db_value("SELECT name FROM api_apps WHERE id = '" . $app_id . "'") : (string) ($apps[$app_id] ?? ''));
 }
 
 /**

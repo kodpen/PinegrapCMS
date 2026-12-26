@@ -289,7 +289,7 @@ CREATE TABLE ws_note_groups (id INT, user_id INT, locked INT);
 CREATE TABLE ws_tasks (id INT, title TEXT, creator_id INT, channel_id INT, department_id INT DEFAULT 0, deleted_at INT DEFAULT 0);
 INSERT INTO ws_tasks (id, title, creator_id, channel_id) VALUES (30, 'Paint the door', 2, 10);
 CREATE TABLE ws_task_assignees (task_id INT, user_id INT, assigned_at INT DEFAULT 0);
-CREATE TABLE ws_agents (id INT, app_id INT, kind TEXT DEFAULT 'model', status TEXT DEFAULT 'active', handle TEXT DEFAULT 'zed', name TEXT DEFAULT 'Zed', avatar TEXT DEFAULT '');
+CREATE TABLE ws_agents (id INT, app_id INT, kind TEXT DEFAULT 'model', status TEXT DEFAULT 'active', handle TEXT DEFAULT 'zed', name TEXT DEFAULT 'Zed', avatar TEXT DEFAULT '', provider TEXT DEFAULT 'custom');
 INSERT INTO ws_agents (id, app_id) VALUES (3, 5);
 CREATE TABLE ws_model_tests (assistant TEXT);
 INSERT INTO ws_model_tests VALUES ('model:3');
@@ -362,7 +362,7 @@ function workspace_request_steps_closings()
 		'a note\'s PIN set'       => array('note', "INSERT INTO ws_note_locks VALUES (2, 'hash', 5, 0, 0)", $note),
 		'a note\'s share taken'   => array('note', 'DELETE FROM ws_note_shares', $note),
 		'a task\'s channel left'  => array('task', 'DELETE FROM ws_channel_members WHERE user_id = 1', 'The task could not be found, or the person who asked may no longer see it.'),
-		'a task\'s channel closed to it' => array('task', 'UPDATE ws_channels SET ai_access = 2 WHERE id = 10', 'Pinegrap AI may not be asked in the channel of this task.'),
+		'a task\'s channel closed to it' => array('task', 'UPDATE ws_channels SET ai_access = 2 WHERE id = 10', 'sentence task_channel'),
 		'a job\'s person gone'    => array('job', 'INSERT INTO ws_profiles VALUES (1, 1)', $person),
 		'the digest\'s person gone' => array('digest', 'INSERT INTO ws_profiles VALUES (1, 1)', $person),
 		'a model\'s talk, the right taken' => array('model talk', 'UPDATE user SET use_assistants = 0 WHERE user_id = 1', $channel),

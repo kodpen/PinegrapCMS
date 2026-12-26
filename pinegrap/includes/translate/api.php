@@ -1066,6 +1066,8 @@ function translate_api_status($params)
         }
     }
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/picture_translation.php');
+
     foreach ($hashes as $hash) {
         if (!isset($strings[$hash])) {
             $result['stale'][] = $hash;

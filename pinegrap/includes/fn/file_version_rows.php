@@ -40,6 +40,8 @@ function pg_file_version_artifact($json, $redacted = false)
         return 0;
     }
 
+    pg_picture_load();
+
     if (pg_image_editor_canvas_is_doc($doc) || (isset($doc['animation']) && pg_image_editor_animation_of($json))) {
         return 1;
     }

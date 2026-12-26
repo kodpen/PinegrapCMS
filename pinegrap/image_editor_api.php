@@ -15,6 +15,8 @@
 
 include('init.php');
 
+pg_picture_load();
+
 // Answered in JSON before validate_user(), which sends a signed-out request
 // to the sign-in page.
 if (!defined('USER_LOGGED_IN') || !USER_LOGGED_IN) {

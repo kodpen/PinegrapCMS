@@ -278,6 +278,7 @@ function get_help_url($properties = array())
         'view_order'                         => 'commerce#view-order',
         'edit_order_answers'                 => 'commerce#view-order',
         'edit_order_tax_number'              => 'commerce#view-order',
+        'edit_order_staff_note'              => 'commerce#view-order',
         'order_proof'                        => 'commerce#view-order',
         'print_order'                        => 'commerce#view-order',
         'import_shipments'                   => 'commerce#import-tracking-numbers',

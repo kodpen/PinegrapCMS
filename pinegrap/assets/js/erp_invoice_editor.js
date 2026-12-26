@@ -522,6 +522,7 @@
             return null;
         }
         showWithholding(row, withholdingOn());
+        applyOnBehalf(row);
         describeSearch(row);
         tbody.appendChild(row);
         renumber();
@@ -537,8 +538,13 @@
         // line to type into.
         if (rows().length <= 1) {
             Array.prototype.forEach.call(row.querySelectorAll('input'), function (input) {
-                input.value = (input.getAttribute('type') === 'hidden') ? '0' : '';
+                if (input.type === 'checkbox') {
+                    input.checked = false;
+                } else {
+                    input.value = (input.getAttribute('type') === 'hidden') ? '0' : '';
+                }
             });
+            delete row.erpTaxBefore;
             var unit = field(row, 'unit_code');
             if (unit) {
                 unit.selectedIndex = 0;
@@ -547,6 +553,7 @@
             if (code) {
                 code.value = '';
             }
+            applyOnBehalf(row);
             askReplacement(row, false);
         } else {
             // Focus goes to the next line's product name, else the previous
@@ -622,6 +629,61 @@
         }
         var stored = field(row, 'withholding_rate');
         return stored ? parseDecimal(stored.value) : 0;
+    }
+
+    /* ------------------------------------------ paid on the customer's behalf */
+
+    // A line paid on the customer's behalf (includes/erp/on_behalf.php) has
+    // no tax when it is sold: its tax boxes are emptied and cannot be typed
+    // in, and what they held comes back when the mark is taken off again. A
+    // purchase keeps the tax its supplier charged.
+    function applyOnBehalf(row) {
+        var mark = row.querySelector('[data-erp-on-behalf]');
+        if (!mark) {
+            return;
+        }
+        var names = ['tax_rate', 'tax2_rate', 'withholding_code', 'withholding_rate'];
+        var off = mark.checked && !isPurchase();
+        var was = row.erpTaxOff === true;
+        if (off && !was) {
+            row.erpTaxBefore = {};
+        }
+        names.forEach(function (name) {
+            var box = field(row, name);
+            if (!box) {
+                return;
+            }
+            if (off) {
+                if (!was) {
+                    row.erpTaxBefore[name] = box.value;
+                }
+                box.value = '';
+            } else if (was && row.erpTaxBefore && row.erpTaxBefore[name] !== undefined
+                && (withholdingOn() || name.indexOf('withholding') !== 0)) {
+                box.value = row.erpTaxBefore[name];
+            }
+            if (name !== 'withholding_rate') {
+                box.disabled = off;
+            }
+        });
+        row.erpTaxOff = off;
+        var note = row.querySelector('[data-erp-on-behalf-note]');
+        if (note) {
+            note.classList.toggle('d-none', !off);
+        }
+    }
+
+    // The switch turned by hand. The zone's rate is asked for again when it
+    // comes back: the account may have changed while the box was off.
+    function onBehalfTurned(row) {
+        var note = row.querySelector('[data-erp-on-behalf-note]');
+        applyOnBehalf(row);
+        updateHint(row);
+        if (row.erpTaxOff && note) {
+            announce(note.textContent);
+        } else if (row.dataset.erpZoneRate === '1') {
+            refreshZoneRates();
+        }
     }
 
     function withholdingOn() {
@@ -925,7 +987,7 @@
             parts.push(fill(texts.avgCost, row.dataset.erpAvgCost));
         }
         // Where the VAT rate came from: the product has none of its own.
-        if (row.dataset.erpZoneRate === '1' && texts.zoneRate) {
+        if (row.dataset.erpZoneRate === '1' && texts.zoneRate && !row.erpTaxOff) {
             parts.push(texts.zoneRate);
         }
 
@@ -961,8 +1023,20 @@
             delete row.dataset.erpPickDiscount;
         }
 
+        // The line starts with its product's mark and keeps its own from
+        // then on. The product's rate is what comes back on a marked sale.
+        var mark = row.querySelector('[data-erp-on-behalf]');
+        if (mark && product.on_behalf !== undefined) {
+            mark.checked = !!product.on_behalf;
+            applyOnBehalf(row);
+        }
         if (taxRate && product.tax_rate !== null && product.tax_rate !== undefined) {
-            taxRate.value = trimNumber(Number(product.tax_rate).toFixed(3));
+            var productRate = trimNumber(Number(product.tax_rate).toFixed(3));
+            if (row.erpTaxOff) {
+                row.erpTaxBefore.tax_rate = productRate;
+            } else {
+                taxRate.value = productRate;
+            }
         }
         if (quantity && quantity.value.trim() === '') {
             quantity.value = '1';
@@ -1421,7 +1495,7 @@
     // The lines whose VAT rate is the zone's and not typed over since.
     function zoneRows() {
         return rows().filter(function (row) {
-            return row.dataset.erpZoneRate === '1' && field(row, 'tax_rate');
+            return row.dataset.erpZoneRate === '1' && !row.erpTaxOff && field(row, 'tax_rate');
         });
     }
 
@@ -1718,6 +1792,8 @@
         Array.prototype.forEach.call(root.querySelectorAll('[data-erp-purchase-only]'), function (block) {
             block.classList.toggle('d-none', !isPurchase);
         });
+        // A sale's marked lines have no tax, a purchase's keep theirs.
+        rows().forEach(applyOnBehalf);
     }
 
     /* -------------------------------------------------------------- wiring */
@@ -1799,6 +1875,9 @@
                 var code = event.target.value;
                 stored.value = Object.prototype.hasOwnProperty.call(withholdingRates, code) ? String(withholdingRates[code]) : (code === '' ? '' : stored.value);
             }
+        }
+        if (event.target.matches('[data-erp-on-behalf]')) {
+            onBehalfTurned(event.target.closest('[data-erp-line]'));
         }
         recalc();
     });

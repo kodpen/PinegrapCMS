@@ -132,10 +132,12 @@ $output_aside = empty($aside) ? '' : '
 // By rate: the order means something (kind, tax, rate), so it does not sort.
 // A group shows its document type once; the later rows keep it for screen
 // readers only, so no row reads with an empty Document type cell.
-$output_rates = '';
-$previous_kind = '';
-foreach ($report['rates'] as $item) {
-    $output_rates .= '
+$rate_rows = function ($items) use ($labels, $money) {
+    $output_rates = '';
+    $previous_kind = '';
+
+    foreach ($items as $item) {
+        $output_rates .= '
         <tr' . ((($previous_kind !== '') && ($previous_kind !== $item['key'])) ? ' class="border-top"' : '') . '>
             <td>' . (($previous_kind !== $item['key']) ? h($labels[$item['key']]) : ('<span class="visually-hidden">' . h($labels[$item['key']]) . '</span>')) . '</td>
             <td>' . h(erp_vat_tax_name($item)) . '</td>
@@ -144,10 +146,39 @@ foreach ($report['rates'] as $item) {
             <td class="text-end">' . $money($item['net']) . '</td>
             <td class="text-end fw-semibold">' . $money($item['tax_amount']) . '</td>
         </tr>';
-    $previous_kind = $item['key'];
-}
+        $previous_kind = $item['key'];
+    }
+
+    return $output_rates;
+};
+$output_rates = $rate_rows($report['rates']);
 if ($output_rates === '') {
     $output_rates = pg_table_empty_row(6, lang('No invoices, returns or expenses in this period.'));
+}
+
+// What was paid on the customer's behalf, read as the table By rate.
+$output_on_behalf = '';
+if (!empty($report['on_behalf'])) {
+    $output_on_behalf = '
+        <section class="pg-card pg-report-frame">
+            <div class="pg-report-frame-head"><h3 class="pg-report-frame-title">' . h(lang('Paid on the customer\'s behalf')) . '</h3></div>
+            <div class="pg-report-frame-body">
+                <p class="pg-report-frame-note px-7 py-5 mb-0">' . h(erp_profit_on_behalf_help()) . ' ' . h(lang('Its tax is the customer\'s and is not taken back.')) . '</p>
+                <table class="pg-report-table">
+                    <thead>
+                        <tr>
+                            <th>' . lang('Document type') . '</th>
+                            <th>' . lang('Tax') . '</th>
+                            <th class="text-end">' . lang('Rate') . '</th>
+                            <th class="text-end">' . lang('Number of documents') . '</th>
+                            <th class="text-end">' . lang('Taxable Amount') . '</th>
+                            <th class="text-end">' . lang('Tax amount') . '</th>
+                        </tr>
+                    </thead>
+                    <tbody>' . $rate_rows($report['on_behalf']) . '</tbody>
+                </table>
+            </div>
+        </section>';
 }
 
 // Withholding by code.
@@ -252,6 +283,8 @@ foreach (array_slice($report['documents'], 0, $shown_limit) as $item) {
     $marks = empty($item['import']) ? '' : ' <span class="badge badge-subtle theme-secondary border">' . h(erp_vat_import_label()) . '</span>';
     if ($item['cancelled']) {
         $marks .= ' <span class="badge theme-secondary">' . lang('Cancelled') . '</span>';
+    } elseif (!empty($item['on_behalf'])) {
+        $marks .= ' <span class="badge badge-subtle theme-secondary border"' . (($item['type'] === 'expense') ? '' : ' title="' . h(lang('Has lines paid on the customer\'s behalf')) . '"') . '>' . h(lang('Paid on the customer\'s behalf')) . '</span>';
     } elseif (($item['type'] === 'expense') && !$item['deductible']) {
         $marks .= ' <span class="badge badge-subtle theme-secondary border" title="' . h(lang('Tax on expenses that is not deductible (a cost)')) . '">' . lang('Not deductible') . '</span>';
     }
@@ -445,6 +478,7 @@ pg_page_shell([
 
             ' . erp_vat_names_section($report['names'], $money) . '
             ' . $output_withholding . '
+            ' . $output_on_behalf . '
             ' . $output_months . '
 
             <section class="pg-card pg-report-frame">
