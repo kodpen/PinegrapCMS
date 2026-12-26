@@ -8544,7 +8544,9 @@ const StyleDesigner = (function () {
             // labels + options auto-filled.
             //
             // Render styles (designer choice via Options panel):
-            //   • select        — native <select> dropdown (default)
+            //   • select        — by the attribute's kind: a native <select>
+            //                     for a text, dots, small pictures or
+            //                     buttons for the others (default)
             //   • radio         — vertical list of radio buttons + labels
             //   • button_group  — Bootstrap btn-group radio toggle row
             //   • button_list   — vertical stack of full-width buttons
@@ -8579,7 +8581,7 @@ const StyleDesigner = (function () {
                     // sd-editor-ph: a sample, left out of the canvas audit.
                     s.className = 'sd-editor-ph';
                     s.setAttribute('inert', '');
-                    s.innerHTML = _sdVariantAttrHtml(_sdVariantAttrCfg(p), SD_VARIANT_ATTR_SAMPLE, SD_VARIANT_ATTR_PICKED)
+                    s.innerHTML = _sdVariantAttrStyles() + _sdVariantAttrHtml(_sdVariantAttrCfg(p), SD_VARIANT_ATTR_SAMPLE, SD_VARIANT_ATTR_PICKED, _sdVariantAttrLooks())
                         + '<div class="small text-body-secondary fst-italic">' + esc(_sdT('The backend fills one copy for each attribute (Color, Size, …)')) + '</div>';
                     return s;
                 }
@@ -8588,7 +8590,7 @@ const StyleDesigner = (function () {
                 d.className = 'border border-primary border-dashed rounded p-2 sd-editor-ph ' + (p.cssClass || '');
                 d.style.opacity = '0.85';
                 var styleLabels = {
-                    select:       _sdT('Select dropdown'),
+                    select:       _sdT('By the kind of the attribute'),
                     radio:        _sdT('Radio list'),
                     checkbox:     _sdT('Checkbox row'),
                     button_group: _sdT('Button group (horizontal)'),
@@ -20319,7 +20321,15 @@ const StyleDesigner = (function () {
             return '<div class="pg-sw-filters-offcanvas border rounded">'
                 + _sdCatalogSectionHtml('filters_offcanvas', { price_filter_enabled: true, stock_filter_enabled: true, show_attribute_filters: true }) + '</div>';
         },
+        // The picker in the widget's style, by the attributes' kinds without
+        // one (SD_VARIANT_ATTR_SAMPLE).
         '__variant_picker': function () {
+            var style = (_sysWidgetRenderCfg && _sysWidgetRenderCfg.variant_render_style) || '';
+            var looks = style ? null : _sdVariantAttrLooks();
+            if (looks || (style && style !== 'select')) {
+                return _sdVariantAttrStyles() + '<div class="pg-civ-variant-picker mb-3" inert>'
+                    + _sdVariantAttrHtml(_sdVariantAttrCfg({ renderStyle: style }), SD_VARIANT_ATTR_SAMPLE, SD_VARIANT_ATTR_PICKED, looks) + '</div>';
+            }
             return '<div class="pg-civ-variant-picker mb-3"><label class="form-label">' + esc(_sdT('Size')) + '</label>' +
                    '<select class="form-select" disabled><option>M</option></select></div>';
         },
@@ -47949,12 +47959,14 @@ const StyleDesigner = (function () {
                         // Widget-level renderStyle for the auto-injected
                         // variant picker. When the designer hasn't placed
                         // a variant_attr content type explicitly, the
-                        // backend uses this style. (When variant_attr IS
+                        // backend uses this style, and without one draws
+                        // each attribute by its kind. (When variant_attr IS
                         // placed in the tree, its own renderStyle wins
                         // for THAT placement.)
                         (function () {
-                            var cur = (typeof _cfg.variant_render_style === 'string' && _cfg.variant_render_style) ? _cfg.variant_render_style : 'select';
+                            var cur = (typeof _cfg.variant_render_style === 'string' && _cfg.variant_render_style) ? _cfg.variant_render_style : '';
                             var opts = [
+                                ['',             _sdT('By the kind of the attribute')],
                                 ['select',       _sdT('Select dropdown')],
                                 ['radio',        _sdT('Radio list (vertical)')],
                                 ['button_group', _sdT('Button group (horizontal)')],
@@ -47966,7 +47978,7 @@ const StyleDesigner = (function () {
                                 }).join('') +
                             '</select>';
                         })() +
-                        '<div style="font-size:.66rem;color:#888;margin-top:3px">' + _sdT('The interface shape for the variant attributes (Color, Size, …). If you place a Variant Attribute element on the page, that element\'s own look applies.') + '</div>'
+                        '<div style="font-size:.66rem;color:#888;margin-top:3px">' + _sdT('The interface shape for the variant attributes (Color, Size, …). By the kind: a text is a list, a color a dot, a swatch a small picture, a button a button. If you place a Variant Attribute element on the page, that element\'s own look applies.') + '</div>'
                     )
                 );
             }
@@ -50810,9 +50822,9 @@ const StyleDesigner = (function () {
                 });
             });
         }
-        // Variant attribute render style — widget-level default. When set
-        // to anything other than 'select', the auto-injected variant
-        // picker uses that style (radio / button_group / button_list).
+        // Variant attribute render style — widget-level default. When set,
+        // the auto-injected variant picker uses that style (select / radio /
+        // button_group / button_list); '' draws each attribute by its kind.
         // Per-element variant_attr content types still control their own
         // style for fine-grained mixing.
         var civVarStyleEl = document.getElementById('sd-sw-civ-variant-style');
@@ -55941,15 +55953,54 @@ const StyleDesigner = (function () {
     ];
     var SD_VARIANT_ATTR_PICKED = { 1: 11, 2: 21 };
 
+    // The sample drawn by the kinds the shop's choices have
+    // (pg_product_attribute_canvas_sample()): the colours as dots or small
+    // pictures, the sizes as buttons. null in a shop whose choices are lists.
+    function _sdVariantAttrLooks() {
+        var choice = (typeof sdDesign !== 'undefined' && sdDesign && sdDesign.siteWords && sdDesign.siteWords.attribute_choice) || {};
+        var kinds = choice.kinds || {}, looks = {};
+        var pic = kinds.color ? '' : _sdSamplePictureUri();
+        if (kinds.color || kinds.swatch) {
+            looks[1] = { kind: kinds.color ? 'color' : 'swatch', options: {
+                11: { color: 'dc3545', image: pic }, 12: { color: '0d6efd', image: pic }, 13: { color: '198754', image: pic }
+            } };
+        }
+        if (kinds.button) looks[2] = { kind: 'button', options: {} };
+        return (looks[1] || looks[2]) ? looks : null;
+    }
+
+    // The options' styles, which the site prints with the widget.
+    function _sdVariantAttrStyles() {
+        var choice = (typeof sdDesign !== 'undefined' && sdDesign && sdDesign.siteWords && sdDesign.siteWords.attribute_choice) || {};
+        return choice.styles || '';
+    }
+
+    // One option drawn by its kind (pg_product_attribute_option_label()): a
+    // dot, a small picture, or a button where it lacks the color or picture.
+    /* @pg-site-output */
+    function _sdVariantOptionLabel(kind, label, option, rid, itmCls) {
+        var hex = /^[0-9a-f]{6}$/i, mark = '';
+        if (kind === 'color' && hex.test(option.color || '')) {
+            mark = '<span class="pg-attr-mark" style="background:' + (hex.test(option.color2 || '')
+                ? 'linear-gradient(135deg,#' + option.color + ' 50%,#' + option.color2 + ' 50%)' : '#' + option.color) + '" aria-hidden="true"></span>';
+        } else if (kind === 'swatch' && option.image) {
+            mark = '<img class="pg-attr-mark" src="' + esc(option.image) + '" alt="" width="44" height="44" loading="lazy">';
+        }
+        return '<label class="pg-attr-option pg-attr-' + (mark ? kind : 'button') + (itmCls ? ' ' + esc(itmCls) : '') + '" for="' + esc(rid) + '"'
+            + (mark ? ' title="' + esc(label) + '"' : '') + '>' + mark + '<span class="pg-attr-name">' + esc(label) + '</span></label>';
+    }
+
     // What the site prints for a Variant Attribute node
     // (_civ_expand_variant_attr_markers()): one copy per attribute of
     // `vattrs` ([{ id, label, options: [[id, label], …] }]) in the style and
     // classes of `cfg`, `picked` (attribute id => option id) chosen. The
     // variant script finds the controls by these classes and data
     // attributes, so the site keeps building them: the node opens by its
-    // settings and this drawing, not as a tree.
+    // settings and this drawing, not as a tree. `looks` (attribute id =>
+    // { kind, options: { id: { color, color2, image } } }) are those the
+    // list style draws by their kind.
     /* @pg-site-output */
-    function _sdVariantAttrHtml(cfg, vattrs, picked) {
+    function _sdVariantAttrHtml(cfg, vattrs, picked, looks) {
         var style = cfg.renderStyle || 'select';
         if (style === 'checkbox') style = 'radio';
         if (['select', 'radio', 'button_group', 'button_list'].indexOf(style) === -1) style = 'select';
@@ -55973,8 +56024,24 @@ const StyleDesigner = (function () {
                 });
                 return s + '</select>';
             };
-            out += '<div class="pg-civ-variant-attr-wrap ' + esc(rootCls) + '" data-pg-civ-attr-wrap="' + aid + '">'
-                + '<label class="' + esc(lblCls) + '" ' + (style === 'select' ? 'for="' + name + '"' : 'id="' + name + '_label"') + '>' + esc(String(a.label)) + '</label>';
+            out += '<div class="pg-civ-variant-attr-wrap ' + esc(rootCls) + '" data-pg-civ-attr-wrap="' + aid + '">';
+            // _civ_variant_attr_by_kind()
+            if (style === 'select' && looks && looks[aid]) {
+                var look = looks[aid], chosen = '', items = '';
+                options.forEach(function (o) {
+                    var oid = parseInt(o[0], 10) || 0, rid = name + '_' + oid;
+                    if (oid === sel) chosen = String(o[1]);
+                    items += '<input class="pg-attr-input pg-civ-variant-attr-radio" type="radio" name="attribute_' + aid + '" id="' + esc(rid) + '"'
+                        + ' value="' + oid + '" data-pg-civ-attr-mirror="' + aid + '" autocomplete="off"' + (oid === sel ? ' checked' : '') + '>'
+                        + _sdVariantOptionLabel(look.kind, String(o[1]), (look.options && look.options[oid]) || {}, rid, itmCls);
+                });
+                out += '<label class="' + esc(lblCls) + '" id="' + name + '_label">' + esc(String(a.label)) + '</label>'
+                    + '<span class="pg-attr-chosen' + (/[:：]\s*$/.test(String(a.label)) ? '' : ' pg-attr-colon') + '" data-pg-civ-attr-chosen="' + aid + '" aria-live="polite">' + esc(chosen) + '</span>'
+                    + mirror('pg-civ-variant-attr d-none')
+                    + '<div class="' + esc(('pg-attr-options ' + ctlCls).trim()) + '"' + group + items + '</div></div>';
+                return;
+            }
+            out += '<label class="' + esc(lblCls) + '" ' + (style === 'select' ? 'for="' + name + '"' : 'id="' + name + '_label"') + '>' + esc(String(a.label)) + '</label>';
             if (style === 'radio') {
                 out += '<div class="' + esc(ctlCls) + '"' + group + mirror('pg-civ-variant-attr d-none');
                 options.forEach(function (o) {
@@ -65736,7 +65803,7 @@ const StyleDesigner = (function () {
         // The generic loop below skips all variant_attr keys via `continue`.
         if (ct === 'variant_attr') {
             var _vaStyleOpts = [
-                ['select',       _sdT('Select dropdown')],
+                ['select',       _sdT('By the kind of the attribute')],
                 ['radio',        _sdT('Radio list (vertical)')],
                 ['button_group', _sdT('Button group (horizontal)')],
                 ['button_list',  _sdT('Button list (vertical)')]

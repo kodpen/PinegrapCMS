@@ -3537,6 +3537,7 @@
     "Not available in a shared component": "No disponible en un componente compartido",
     "Not available on this site: the hosting platform runs its CDN.": "No disponible en este sitio: la plataforma de alojamiento gestiona su CDN.",
     "Not available this time": "No disponible esta vez",
+    "Not available with {var:1}": "No disponible con {var:1}",
     "Not available: {why}": "No disponible: {why}",
     "Not before today": "No antes de hoy",
     "Not billable": "No facturable",

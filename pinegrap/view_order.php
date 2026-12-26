@@ -561,6 +561,7 @@ if (!$_POST) {
     $order_outside_note = pg_vat_outside_note(pg_vat_order_outside_countries($id));
 
     $order_tax_exempt_shown = pg_vat_order_tax_exempt_shown($order_vat_row);
+    $order_vat_id = pg_vat_id_shown($order_vat_id);
 
     if ($order_tax_exempt_shown) {
         $tax_exempt = lang('Yes');
@@ -1199,11 +1200,14 @@ if (!$_POST) {
                         // the person who pressed Create Label), is a row
                         // without a number or document: it is shown, never
                         // printed, and Create Label stays.
-                        if ($shipment_label['state'] === 'failed') {
+                        // An asked one says what to do next.
+                        if (in_array($shipment_label['state'], array('failed', 'asked'), true)) {
                             $output_shipment_labels .=
                                 '<li class="d-flex flex-wrap align-items-center gap-3 py-2 border-bottom">
-                                    <span class="badge theme-danger text-wrap">' . (((int) $shipment_label['user_id'] > 0) ? lang('The service did not say whether this label was created') : lang('Automatic label could not be created')) . '</span>
+                                    <span class="badge theme-danger text-wrap text-break">' . ((((int) $shipment_label['user_id'] > 0) || ($shipment_label['state'] === 'asked')) ? lang('The service did not say whether this label was created') : lang('Automatic label could not be created')) . '</span>
                                     <span class="small fg-secondary">' . h(pg_shipment_label_driver_name($shipment_label['driver'])) . ' · ' . get_absolute_time(array('timestamp' => (int) $shipment_label['created_at'], 'type' => 'date')) . '</span>
+                                    ' . ((int) $shipment_label['is_return'] ? '<span class="badge theme-info">' . lang('Return Label') . '</span>' : '')
+                                    . (($shipment_label['state'] === 'asked') ? '<span class="small w-100">' . lang('Check the shipment at the service. If the label is there, use its number; if it is not, create the label again.') . '</span>' : '') . '
                                 </li>';
                             continue;
                         }

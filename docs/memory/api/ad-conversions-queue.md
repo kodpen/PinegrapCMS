@@ -23,7 +23,7 @@ module: ad_conversions
 - `config_text` row `ad_conversions_<service>`, JSON: `connected`, `events` (missing → `purchase`), `person_notice_off` (the box), `without_person` (events sent without the person; Meta's is not read), `lead_forms`, `counter_sales` (missing → off). Written by each service's Connections page; GA4's job also writes refund rows (`ad-conversions-ga4.md`).
 
 ## How is a row sent?
-- `pg_ad_conversion_dispatch(10)` in `job.php`, apart from the webhook queue: sweep once a day (rows over 30 days, any status), then up to 50 due rows, each claimed (`next_attempt_at` moved on), its event built at send (`pg_ad_conversion_event()`: amounts to decimals, e-mail and phone normalised and SHA-256 hashed then, ids only with the person) and handed to `pg_ad_conversion_send_<service>($event, $settings)` (a service without one leaves its rows due).
+- `pg_ad_conversion_dispatch(10)` in `job.php`, apart from the webhook queue: sweep once a day (rows over 30 days, any status), then up to 50 due rows, each claimed (`next_attempt_at` moved on, the attempt counted), its event built at send (`pg_ad_conversion_event()`: amounts to decimals, e-mail and phone normalised and SHA-256 hashed then, ids only with the person) and handed to `pg_ad_conversion_send_<service>($event, $settings)` (a service without one leaves its rows due).
 - Outcome (`pg_ad_conversion_after_attempt()`): sent → 2, `ids` NULL; a refusal the service meant (400) or the last of `api_webhook_max_attempts()` → 3, `ids` NULL; else retried after `api_webhook_backoff()`. A service that did not answer (status 0) has its other rows left for the next pass. A row whose service was disconnected is given up.
 - A sender answers `ok`, `status`, `error` as `api_http_post()` does.
 

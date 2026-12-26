@@ -379,7 +379,7 @@ function pg_subscription_vat_rows_sql()
         LEFT JOIN contacts AS uc ON (uc.id = u.user_contact) AND (u.user_contact > 0)
         LEFT JOIN contacts AS oc ON (oc.id = o.contact_id) AND (o.contact_id > 0)
         WHERE s.status IN ('active', 'past_due') AND (s.next_charge_at > 0) AND (s.next_charge_at <= ?)
-            AND (o.tax_exempt = 1) AND (o.vat_id <> '') AND (p.selection_type <> 'donation')
+            AND (o.tax_exempt = 1) AND (o.vat_id NOT IN ('', '" . PG_VAT_ID_ERASED . "')) AND (p.selection_type <> 'donation')
         ORDER BY s.next_charge_at ASC, s.id ASC";
 }
 

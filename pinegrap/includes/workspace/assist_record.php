@@ -684,7 +684,10 @@ function ws_assist_records_of_run($viewer, $run, $graph)
     $tokens = array();
 
     if (!empty($ids)) {
-        foreach ((array) db_items("SELECT * FROM ws_assist_items WHERE job_id IN (" . implode(',', $ids) . ") ORDER BY job_id, position, id") as $item) {
+        // Named as the reader may read them now, those of every pass together.
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_names.php');
+
+        foreach (ws_assist_api_items_as_read($viewer, (array) db_items("SELECT * FROM ws_assist_items WHERE job_id IN (" . implode(',', $ids) . ") ORDER BY job_id, position, id")) as $item) {
             $items[(int) $item['job_id']][] = $item;
         }
 

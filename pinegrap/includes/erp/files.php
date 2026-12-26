@@ -590,7 +590,7 @@ function erp_files_letter_payload($row)
         'tax_number' => (string) ($row['tax_number'] ?? ''),
         'balance' => (int) $row['balance_base'],
         'balance_label' => erp_files_letter_balance_label((int) $row['balance_base']),
-        'sent_to' => (string) $row['sent_to'],
+        'sent_to' => pg_privacy_shown_address($row['sent_to'], 'words'),
         'cancelled' => false,
         'timestamp' => $timestamp,
         'modified' => ($timestamp > 0) ? get_relative_time(array('timestamp' => $timestamp)) : '',

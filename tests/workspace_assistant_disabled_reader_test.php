@@ -96,7 +96,7 @@ function test_workspace_assistant_disabled_reader_channel()
 function test_workspace_assistant_disabled_reader_task_of_a_run()
 {
 	$script = '$GLOBALS["reader"] = 0;
-		function ws_task_delegation_context($asker, $row) { $GLOBALS["reader"] = $asker["id"]; return null; }
+		function ws_task_run_given($asker, $row) { $GLOBALS["reader"] = $asker["id"]; return array("context" => null, "error" => "gone"); }
 		$task = ws_api_claude_task_present(array("id" => 1, "task_id" => 5, "requested_by" => 9));
 		echo json_encode(array("reader" => $GLOBALS["reader"], "task" => $task["id"]));';
 
@@ -136,7 +136,7 @@ function test_workspace_assistant_disabled_reader_agent_brief()
 		function ws_agent_request_asker_app($row) { return null; }
 		function ws_agent_waited_row($row) { return $row; }
 		function ws_agent_waited_messages($row, $asker) { return array(); }
-		function ws_task_delegation_context($asker, $row) { echo json_encode(array("id" => $asker["id"], "member" => $asker["member"] ?? null)); exit(0); }
+		function ws_task_run_given($asker, $row) { echo json_encode(array("id" => $asker["id"], "member" => $asker["member"] ?? null)); exit(0); }
 		ws_agent_brief(array("id" => 1, "name" => "Helper", "handle" => "helper"), array("id" => 1, "requested_by" => $asked_by, "channel_id" => 0, "task_id" => 5), array());';
 
 	foreach (array(array(array(), 9, true), array(array(9), 9, false), array(array(), 0, false)) as $case) {

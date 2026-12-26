@@ -4,7 +4,7 @@ description: Speed census of the shop's visitor pages (product, catalog, search,
 ---
 
 ## How was it measured?
-- Sandbox, 2026-12-25, development with #20835: every statement counted, median of 5 (a posted step once). Cart, express order: `order-pages-query-count.md`.
+- Sandbox, 2026-12-25, development with #20835: every statement counted, median of 5 (a posted step once). Cart, express order: `order-pages-query-count.md`. The cuts 3 and 5 are done: `checkout-steps-query-count.md` has their figures.
 - Out: signed out; in: a customer; 1 to 45 rows. ms: CPU / time, 45 rows, out.
 
 ## Which pages come first?
@@ -36,9 +36,6 @@ description: Speed census of the shop's visitor pages (product, catalog, search,
 ## What is asked of the architect?
 - `pg_db_keeping()` around `get_page_content()`, tried: designed product 188 to 153 out, 241 to 196 in; search, in, 342 to 249 and 246 to 178; My Account 221 to 171. The HTML was not compared.
 - `ws_mail_conversations` KEY (`user_id`), designed My Account: `EXPLAIN` ALL, 50,000 rows, 5.5 ms; with the key 1 row.
-
-## Which open PRs hold the files?
-- `submit_order.php` #20861, #20642; `order_completion.php` #20836, #20807, #20851; `get_catalog.php` #20865; `ecommerce.php` #20836, #20807, #20876; the table's other files: none.
 
 ## Which traps does a new measure meet?
 - OPcache of 128 MB was full at 828 files: My Account took 55 to 85 ms CPU, not 15: `pg_credit_staff_void_lines()` loads every language even without a card.

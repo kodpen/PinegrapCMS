@@ -6187,6 +6187,7 @@
     "Addresses paid or paid on delivery and not packed yet, oldest ship-by day first, at most 200.": "Ödenmiş veya kapıda ödenecek, henüz paketlenmemiş adresler; gönderim günü en eski olan önce, en çok 200.",
     "Addresses people ask for that are not there, each with Redirect": "İstenen ama olmayan adresler, her biri Yönlendir ile",
     "Addresses ready to be sent and not packed yet, oldest ship-by day first, at most 200.": "Gönderilmeye hazır, henüz paketlenmemiş adresler; gönderim günü en eski olan önce, en çok 200.",
+    "Addresses reconciliation letters were sent to": "Mutabakat mektuplarının gönderildiği adresler",
     "Addresses that get both an acceptance and a refusal: {var:1}": "Hem kabul hem ret e-postası alacak adres sayısı: {var:1}",
     "Addresses that open their papers without signing in": "Belgelerini oturum açmadan açan adresler",
     "Addresses that see the site": "Siteyi görecek adresler",
