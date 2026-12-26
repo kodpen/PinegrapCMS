@@ -1601,6 +1601,7 @@
     "{var:1} files could not be copied into the new backup ({var:2}). The earlier backup was kept. Free some disk space and try again.": "{var:1} dosya yeni yedeğe kopyalanamadı ({var:2}). Önceki yedek korundu. Disk alanı açıp yeniden deneyin.",
     "{var:1} files have been uploaded.": "{var:1} dosya yüklendi.",
     "{var:1} files inside the folders": "klasörlerin içinde {var:1} dosya",
+    "{var:1} files of the backup are cut short or missing: they are not as its own list says. Copy the backup folder to this server again to have them whole.": "Yedeğin {var:1} dosyası yarım ya da eksik: yedeğin kendi listesinde yazdığı gibi değiller. Tam olmaları için yedek klasörünü bu sunucuya yeniden kopyalayın.",
     "{var:1} files were changed: {var:2}.": "{var:1} dosya değiştirildi: {var:2}.",
     "{var:1} files were compressed": "{var:1} dosya sıkıştırıldı",
     "{var:1} files were deleted.": "{var:1} dosya silindi.",
