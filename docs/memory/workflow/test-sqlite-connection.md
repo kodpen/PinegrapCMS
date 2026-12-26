@@ -6,6 +6,7 @@ description: How a test opens an SQLite database with functions of its own (IF, 
 ## How does a test get an SQLite database?
 - `pg_test_sqlite(array('GREATEST' => 'max'))` of `tests/helpers/sqlite.php`: in memory, throwing on a failed query. One more function, or one with a set number of arguments: `pg_test_sqlite_function($pdo, 'IF', $does, 3)`.
 - In a test file: `require_once(__DIR__ . '/helpers/sqlite.php');`. In a script for `pg_test_php_run()`: `require $pg_dir . '/../tests/helpers/sqlite.php';`.
+- Five helpers written with the old method before stand in `deprecated_calls_sqlite_standing()`: that list only shrinks; whoever changes one of them moves it to `sqlite.php` and takes its line out.
 - Older tests that choose the class and the method themselves (`class_exists('Pdo\\Sqlite')`, `createFunction`) are right and stay.
 
 ## Why not `$pdo->sqliteCreateFunction()`?

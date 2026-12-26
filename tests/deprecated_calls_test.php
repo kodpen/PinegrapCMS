@@ -113,6 +113,16 @@ function test_deprecated_calls_sqlite_methods()
 	pg_assert_same(array(), deprecated_calls_scan("<?php\n\$s = 'curl_close() is gone; use unset()';\n\$q = 'SELECT `a`; (double)';\n// \$pdo->sqliteCreateFunction()\n"), 'text, SQL and comments');
 }
 
+// The files let through with SQLite's old method are helpers, and no more of
+// them than there were.
+function test_deprecated_calls_standing_list_only_shrinks()
+{
+	$standing = deprecated_calls_sqlite_standing();
+
+	pg_assert_true(count($standing) <= 5, 'a new file takes tests/helpers/sqlite.php');
+	pg_assert_same($standing, preg_grep('#^tests/helpers/[a-z0-9_]+_run\.php$#', $standing));
+}
+
 function test_deprecated_calls_say_what_to_write()
 {
 	pg_assert_contains('tests/helpers/sqlite.php', deprecated_calls_instead('3: ->sqliteCreateFunction() (8.5)'));

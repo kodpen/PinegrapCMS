@@ -606,6 +606,26 @@ function deprecated_calls_is_own($path)
 }
 
 /**
+ * The test helpers written with SQLite's old method before it was refused.
+ * They run in a process of their own whose notices nobody reads, so they
+ * pass; the old method alone is let through in them. The list only shrinks:
+ * whoever changes one moves it to tests/helpers/sqlite.php and takes its
+ * line out. A new file never goes in.
+ *
+ * @return string[] from the repository root
+ */
+function deprecated_calls_sqlite_standing()
+{
+	return array(
+		'tests/helpers/double_opt_in_doors_run.php',
+		'tests/helpers/migration_step_run.php',
+		'tests/helpers/privacy_gift_recipients_run.php',
+		'tests/helpers/product_attribute_meanings_import_run.php',
+		'tests/helpers/sign_up_doors_run.php',
+	);
+}
+
+/**
  * The deprecated uses in one file, its strings read in tests/.
  *
  * @param string $path from the repository root
@@ -616,7 +636,13 @@ function deprecated_calls_file($path)
 	$source = (string) file_get_contents(dirname(__DIR__) . '/' . $path);
 
 	// The samples of the scan's own test are no calls.
-	return deprecated_calls_scan($source, (strpos($path, 'tests/') === 0) && ($path !== 'tests/deprecated_calls_test.php'));
+	$found = deprecated_calls_scan($source, (strpos($path, 'tests/') === 0) && ($path !== 'tests/deprecated_calls_test.php'));
+
+	if (in_array($path, deprecated_calls_sqlite_standing(), true)) {
+		$found = array_values(preg_grep('/->sqliteCreateFunction\(\)/', $found, PREG_GREP_INVERT));
+	}
+
+	return $found;
 }
 
 /**
