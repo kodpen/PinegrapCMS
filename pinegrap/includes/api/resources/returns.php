@@ -58,7 +58,7 @@ function api_return_action_fields() {
 		'not_sent' => array(),
 		'without_goods' => array('note', 'notify'),
 		'give_back' => array(),
-		'refund'  => array('amount', 'method', 'reference', 'confirm_money_elsewhere', 'notify')
+		'refund'  => array('amount', 'method', 'reference', 'confirm_money_elsewhere', 'notify', 'money_to_buyer')
 	);
 
 }
@@ -397,7 +397,7 @@ function api_return_action_check($row, $params, $context = array()) {
 
 	$fields = api_return_action_fields();
 
-	foreach (array('note', 'carrier', 'carrier_code', 'tracking_number', 'amount', 'method', 'reference', 'confirm_money_elsewhere', 'notify') as $field) {
+	foreach (array('note', 'carrier', 'carrier_code', 'tracking_number', 'amount', 'method', 'reference', 'confirm_money_elsewhere', 'notify', 'money_to_buyer') as $field) {
 
 		if (array_key_exists($field, $params) && !in_array($field, $fields[$action], true)) {
 
@@ -661,6 +661,13 @@ function api_return_action_check($row, $params, $context = array()) {
 				'reference' => ($method === 'manual') && isset($params['reference']) ? (string)$params['reference'] : '',
 				'money_elsewhere' => !empty($params['confirm_money_elsewhere'])
 			);
+
+			// Left out, the write function reads it from where the goods went.
+			if (($method === 'manual') && isset($params['money_to_buyer'])) {
+
+				$options['money_to_buyer'] = (bool)$params['money_to_buyer'];
+
+			}
 
 			break;
 
