@@ -101,6 +101,7 @@ foreach (array('ws_change_moves', 'ws_agent_undo_kinds', 'ws_ai_cn_card_rows', '
 foreach (array('ws_change_points_to', 'ws_ai_tw_warning', 'ws_ai_setting_renamed', 'ws_plain_text', 'ws_assist_up_change_label', 'ws_change_reader_name') as $name) { eval('function ' . $name . '() { return ""; }'); }
 function ws_change_form_complete_warning($action) { return 'warned ' . $action; }
 function ws_change_cards_told($rows, $out) { return $out; }
+function ws_after_look_told($user_id, $rows, $out) { return $out; }
 foreach ($called as $name) { if (!function_exists($name) && !preg_match('/^function ' . $name . '\(/m', $own)) { eval('function ' . $name . '() { return null; }'); } }
 eval($own);
 function card($type, $action, $record_id, $fields)
