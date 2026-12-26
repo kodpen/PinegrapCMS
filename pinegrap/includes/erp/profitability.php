@@ -53,7 +53,8 @@ function erp_profitability_figures()
 /**
  * An order's profit split over its lines. A gift card's line is no sale: it
  * takes no revenue and no goods' cost, and its share of the fees is on a row of
- * no product. Pure.
+ * no product; a line paid on the customer's behalf goes the same way
+ * (erp_profit_mark_on_behalf()). Pure.
  *
  * @param array $profit      erp_order_profit row: order_id, channel, state, revenue, cost_*, net
  * @param array $lines       the order's lines: id, product_id, quantity, weight (the line's gross),
@@ -745,7 +746,8 @@ function erp_profitability_settings_save($post, $user_id)
  * @param string   $channel  '' for all, web or marketplace:<id>
  * @param int|null $unit     what the figures are rounded to, 1 for exact ones;
  *                           the base currency's smallest unit when null
- * @return array ['groups', 'totals', 'orders', 'capped', 'products' => id => [title, sku],
+ * @return array ['groups', 'totals', 'orders', 'on_behalf' => the orders with a line paid on the customer's
+ *                behalf (count) and what they took for such lines (invoiced), 'capped', 'products' => id => [title, sku],
  *                'uncomputed' => finished orders of the period with no profit row yet]
  */
 function erp_profitability_report($from, $to, $channel = '', $unit = null)
@@ -771,6 +773,7 @@ function erp_profitability_report($from, $to, $channel = '', $unit = null)
 
     $rows = array();
     $product_ids = array();
+    $paid_on = array();
     $order_count = 0;
 
     foreach (array_chunk($profits, ERP_PROFITABILITY_CHUNK) as $chunk) {
@@ -785,14 +788,18 @@ function erp_profitability_report($from, $to, $channel = '', $unit = null)
 
         $items = array();
 
-        foreach (erp_profit_mark_costless(erp_profit_mark_gift_cards(db_items("SELECT order_items.id, order_items.order_id, order_items.product_id, order_items.quantity,
+        foreach (erp_profit_mark_costless(erp_profit_mark_on_behalf(erp_profit_mark_gift_cards(db_items("SELECT order_items.id, order_items.order_id, order_items.product_id, order_items.quantity,
                 order_items.price, order_items.tax_total, order_items.recurring_payment_period,
                 order_items.recurring_start_date, products.start AS product_start" . pg_line_include_tax_select_sql() . "
             FROM order_items
             LEFT JOIN products ON products.id = order_items.product_id
             WHERE order_items.order_id IN (" . implode(',', $ids) . ") AND order_items.saved_for_later = 0
-            ORDER BY order_items.id ASC"))) as $item) {
+            ORDER BY order_items.id ASC")), null, true)) as $item) {
             $items[(int) $item['order_id']][] = $item;
+
+            if ($item['on_behalf']) {
+                $paid_on[(int) $item['order_id']] = true;
+            }
         }
 
         $lines = array();
@@ -853,6 +860,8 @@ function erp_profitability_report($from, $to, $channel = '', $unit = null)
             'all' => erp_order_profit_whole($totals['all'], $unit),
         ),
         'orders' => $order_count,
+        'on_behalf' => array('count' => count($paid_on),
+            'invoiced' => erp_order_profit_whole(array('revenue' => $paid_on ? erp_profit_on_behalf_orders(array_keys($paid_on)) : 0), $unit)['revenue']),
         'capped' => $capped,
         'products' => $products,
         'uncomputed' => ($channel === '') ? $uncomputed : 0,
@@ -1210,6 +1219,10 @@ function erp_profitability_workbook($report, $accounts, $path)
     }
 
     $channel_rows[] = array_merge(array(lang('Total'), (float) $report['totals']['all']['units']), $figures($report['totals']['all']));
+
+    if ((int) ($report['on_behalf']['count'] ?? 0) > 0) {
+        $channel_rows[] = array(lang('Paid on the customer\'s behalf') . ' (' . lang('not in net sales') . ')', '', $report['on_behalf']['invoiced']);
+    }
 
     $sheets = array();
     $sheets['channels'] = array('title' => lang('By channel'), 'columns' => array_merge(array(

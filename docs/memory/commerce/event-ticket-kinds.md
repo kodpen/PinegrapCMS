@@ -7,7 +7,7 @@ module: event_ticket_kinds
 ## Which products does an event sell?
 - One function answers: `pg_event_ticket_kinds($event_id)` (`includes/fn/event_ticket_kinds.php`): the rows of `calendar_event_products` in `sort_order` or, with none, the event's own product taking one place. `pg_event_ticket_kinds_prime($ids)` reads all a list of events asks (rows, pieces sold, products offered) in 4 queries, for one event or sixty. Nothing else reads `calendar_events.product_id` for it (a test lists the files that name the column).
 - `product_id` stays the first kind. Every write goes through `pg_event_ticket_kinds_save()`: Edit and Create Event, Duplicate (`pg_event_ticket_kinds_copy()`) and a deleted product (`pg_event_ticket_kinds_forget_product()`: the next kind moves up). The API and the Workspace create events without a product.
-- The file is loaded by `require_once` in each function that calls it, never by `functions.php`.
+- The file is loaded by `require_once` in each function that calls it, never by `functions.php`. A load inside an `if` serves that `if` alone: every call outside it needs its own (the cart without a reservation failed on it; a test reads all callers).
 - An event with one product, one place a piece and no most per date has no row and stays as it was; saving it writes none.
 
 ## How is a date's count shared?

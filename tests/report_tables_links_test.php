@@ -34,8 +34,8 @@ function test_report_tables_have_no_click_only_rows()
 		pg_assert_false(strpos($source, 'window.location.href') !== false, $screen . ': navigation in a script');
 	}
 
-	$source = report_tables_links_source('view_order_report.php');
-	pg_assert_contains("return '<a href=\"' . h(\$url) . '\">' . h(\$order['order_number']) . '</a>';", $source, 'order number is a link');
+	$source = report_tables_links_source('includes/fn/order_report_rows.php');
+	pg_assert_contains("\$number = '<a href=\"' . h(\$url) . '\">' . \$number . '</a>';", $source, 'order number is a link');
 	pg_assert_contains("\$url = 'view_order.php?id=' . (int) \$order['id'] . '&send_to=' . urlencode(", $source, 'order link url');
 
 	$source = report_tables_links_source('view_visitor_report.php');

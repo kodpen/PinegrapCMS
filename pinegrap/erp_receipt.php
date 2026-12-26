@@ -224,8 +224,7 @@ if ($_POST) {
                     ? erp_held_deposit_set_against($cash_id, (int) $invoice_id, $amount, (int) $user['id'])
                     : array('success' => false, 'error' => lang('Access denied'));
             } else {
-                $held = (int) db_value("SELECT COALESCE(SUM(amount), 0) FROM erp_settlements
-                    WHERE account_txn_id = '" . $ledger_id . "' AND invoice_id = '" . (int) $invoice_id . "'");
+                $held = (int) db_value("SELECT " . pg_erp_settled_sql("e.account_txn_id = '" . $ledger_id . "' AND e.invoice_id = '" . (int) $invoice_id . "'"));
 
                 $result = erp_settlement_allocate(array(
                     'invoice_id' => (int) $invoice_id,
@@ -379,8 +378,6 @@ foreach (erp_txn_settlements($ledger_id, true) as $settlement) {
     $invoice_id = (int) $settlement['invoice_id'];
 
     $output_remove = '';
-    // No allocation is held back; the button below still asks.
-    $remove_locked = '';
     if (!$readonly && !$is_cancelled && ((int) $settlement['amount'] !== 0) && ((string) $settlement['invoice_status'] !== 'cancelled')) {
         $remove_orders = trim(h(erp_settlement_closed_note((string) $settlement['doc_date'])) . ' '
             . erp_orders_waiting_text(array_intersect_key($orders_to_wait, array((int) $settlement['id'] => true)), false));
@@ -390,9 +387,7 @@ foreach (erp_txn_settlements($ledger_id, true) as $settlement) {
                                         ' . $send_to_field . '
                                         <input type="hidden" name="erp_action" value="unsettle" />
                                         <input type="hidden" name="settlement_id" value="' . (int) $settlement['id'] . '" />
-                                        <button type="submit" class="pg-button pg-button-danger pg-button-sm" title="' . lang('Remove allocation') . '"' . (($remove_locked !== '')
-                                            ? ' disabled aria-describedby="erp_unsettle_locked"'
-                                            : ' data-confirm-content="' . h(lang('Remove this allocation? The money stays on the account; the invoice will ask for it again.')) . (($remove_orders !== '') ? ' ' . $remove_orders : '') . '"') . '><i class="bi bi-x-circle" aria-hidden="true"></i>' . lang('Remove') . '</button>
+                                        <button type="submit" class="pg-button pg-button-danger pg-button-sm" title="' . lang('Remove allocation') . '" data-confirm-content="' . h(lang('Remove this allocation? The money stays on the account; the invoice will ask for it again.')) . (($remove_orders !== '') ? ' ' . $remove_orders : '') . '"><i class="bi bi-x-circle" aria-hidden="true"></i>' . lang('Remove') . '</button>
                                     </form>';
     }
 

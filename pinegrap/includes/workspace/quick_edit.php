@@ -162,7 +162,7 @@ function ws_quick_edit_short_list($type)
     $lists = array(
         'product'        => array('short_description', 'price', 'enabled', WS_QUICK_EDIT_STOCK_FIELD, 'minimum_quantity', 'maximum_quantity', 'brand', 'keywords'),
         'product_group'  => array('name', 'enabled', 'title'),
-        'order'          => array('status', 'cancellation_reason', 'cancel_booking', 'notes', 'tracking_numbers'),
+        'order'          => array('status', 'cancellation_reason', 'cancel_booking', 'notes', 'staff_note', 'tracking_numbers'),
         'contact'        => array('first_name', 'last_name', 'company', 'email', 'phone'),
         'erp_account'    => array('title', 'email', 'phone', 'payment_days', 'credit_limit', 'status'),
         'offer'          => array('status', 'start_date', 'end_date', 'description'),

@@ -739,6 +739,8 @@ function ws_talk_canvas_drawing_parts($row)
  */
 function ws_talk_canvas_design_parts($row)
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/drawing_3d.php');
+
     if (!pg_drawing_3d_offered()) {
         return array();
     }
@@ -1619,9 +1621,7 @@ function ws_talk_canvas_file_reader($user)
     }
 
     return function ($id) use ($user) {
-        if (!function_exists('pg_image_editor_sticker_where')) {
-            require_once(PG_FUNCTIONS_DIR . '/includes/fn/image_editor.php');
-        }
+        pg_picture_load();
 
         $folders = ((int) $user['role'] === 3) ? get_folders_that_user_has_access_to((int) $user['id']) : null;
         $where = pg_image_editor_sticker_where('', $folders, pg_image_editor_closed_folder_ids());

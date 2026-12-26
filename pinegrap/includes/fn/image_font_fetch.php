@@ -100,6 +100,8 @@ function pg_image_font_fetch($face, $until = 0.0, $options = array())
     };
     $bytes = '';
 
+    pg_picture_load();
+
     foreach (pg_image_editor_font_css_urls($face) as $url) {
         $css = $get($url, $limits['css']);
 
@@ -158,6 +160,8 @@ function pg_image_font_faces($doc, $catalogue)
     foreach ((is_array($doc) && is_array($doc['scenes'] ?? null)) ? $doc['scenes'] : array() as $scene) {
         $lists[] = is_array($scene) ? ($scene['layers'] ?? null) : null;
     }
+
+    pg_picture_load();
 
     foreach ($lists as $layers) {
         foreach (is_array($layers) ? $layers : array() as $layer) {

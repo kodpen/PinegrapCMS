@@ -34,6 +34,8 @@ validate_area_access($user, 'manager');
 
 include_once('liveform.class.php');
 
+pg_picture_load();
+
 $liveform = new liveform('translations');
 
 if (!pg_tr_ready()) {

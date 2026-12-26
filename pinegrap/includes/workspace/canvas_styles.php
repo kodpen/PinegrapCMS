@@ -131,6 +131,8 @@ function ws_canvas_styles_font_pairs($data, $known)
  */
 function ws_canvas_styles_read()
 {
+    pg_picture_load();
+
     $colors = pg_image_editor_action_site_colors(array(), array());
     $words = pg_image_editor_strings_textstyles();
     $labels = array('heading' => $words['textAddHeading'], 'subheading' => $words['textAddSubheading'], 'body' => $words['textAddBody']);

@@ -58,6 +58,8 @@ $version = function ($path) {
     return (string) @filemtime(PG_FUNCTIONS_DIR . $path);
 };
 
+pg_picture_load();
+
 $calls = function_exists('ws_calls_on') && ws_calls_on();
 
 $config = array(

@@ -657,6 +657,7 @@
     "{1} font(s) replaced.": "{1} Schrift(en) ersetzt.",
     "{1} hidden columns": "{1} ausgeblendete Spalten",
     "{1} hidden rows": "{1} ausgeblendete Zeilen",
+    "{1} models. The one you choose is written into Model.": "{1} Modelle. Das gewählte wird in das Feld Modell geschrieben.",
     "{1} of the selected cells hold text that is not a date: this format shows on dates.": "{1} der gewählten Zellen enthalten Text, der kein Datum ist: Dieses Format zeigt sich bei Daten.",
     "{1} of the selected cells hold text that is not a number: this format shows on numbers.": "{1} der gewählten Zellen enthalten Text, der keine Zahl ist: Dieses Format zeigt sich bei Zahlen.",
     "{1} of {2}": "{1} von {2}",

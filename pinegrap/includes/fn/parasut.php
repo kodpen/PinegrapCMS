@@ -483,12 +483,10 @@ function parasut_integration_permission_check($company_id, $token)
 /**
  * Read the buyer's tax or identity number for an order.
  *
- * Which field holds it is an operator setting (PARASUT_TC_IN_FIELD). Two of the
- * three choices are columns on orders; the third, tax_number, is not - it lives
- * on the linked contact, which is where the settings screen sends the operator
- * and what view_order.php checks before offering the button. Reading it off the
- * order row returned nothing, so contacts created from those orders carried no
- * identity number at all and could never be billed by e-invoice.
+ * Which field holds it is an operator setting (PARASUT_TC_IN_FIELD): a custom
+ * field of the order, or tax_number, the number the order goes by
+ * (pg_order_tax(): its own, else the linked contact's), which is what
+ * view_order.php asks for before a shipment.
  *
  * A Turkish buyer's number is read as its digits
  * (parasut_order_identity_number()): Paraşüt answers a filter on a spaced or
@@ -506,11 +504,8 @@ function _parasut_order_identity($order)
     $field = PARASUT_TC_IN_FIELD;
 
     if ($field === 'tax_number') {
-        $contact_id = (int) ($order['contact_id'] ?? 0);
-        if ($contact_id <= 0) {
-            return '';
-        }
-        $value = (string) db_value("SELECT tax_number FROM contacts WHERE id = '" . escape($contact_id) . "' LIMIT 1");
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_tax_number.php');
+        $value = pg_order_tax($order)['tax_number'];
     } else {
         $value = (string) ($order[$field] ?? '');
     }
@@ -576,15 +571,15 @@ function parasut_order_identity_refusal($identity, $country)
  * field, which the shipment's buyer card is opened with; a number on the
  * contact card never reaches Paraşüt then, so it does not count. The refusal
  * names the field as the order screen labels it ("Custom Field #1"). Under
- * "do not use" (the default) and tax_number the linked contact's tax_number
- * is checked.
+ * "do not use" (the default) and tax_number the number the order goes by
+ * (pg_order_tax()) is checked.
  *
  * @param string $field               PARASUT_TC_IN_FIELD
  * @param array  $order               Order row (custom_field_1, custom_field_2)
- * @param string $contact_tax_number  The linked contact's tax_number
+ * @param string $order_tax_number    pg_order_tax()'s tax_number
  * @return string  Empty when the number is there, otherwise the refusal
  */
-function _parasut_shipment_identity_refusal($field, $order, $contact_tax_number)
+function _parasut_shipment_identity_refusal($field, $order, $order_tax_number)
 {
     if (($field === 'custom_field_1') || ($field === 'custom_field_2')) {
         if (trim((string) ($order[$field] ?? '')) !== '') {
@@ -597,11 +592,11 @@ function _parasut_shipment_identity_refusal($field, $order, $contact_tax_number)
         ));
     }
 
-    if (trim((string) $contact_tax_number) !== '') {
+    if (trim((string) $order_tax_number) !== '') {
         return '';
     }
 
-    return lang('VKN/TCKN is missing from the linked contact. Please update the contact record before creating a document.');
+    return lang('The order has no VKN/TCKN and neither does its contact. Add a tax number to the order before creating a document.');
 }
 
 /**
@@ -5421,10 +5416,11 @@ function _parasut_create_shipment_claimed($order_id, &$notices)
 
         // The order screen asks for the buyer's VKN/TCKN only on an order
         // with no shipment id, so this press skipped it there.
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_tax_number.php');
         $identity_refusal = _parasut_shipment_identity_refusal(
             defined('PARASUT_TC_IN_FIELD') ? PARASUT_TC_IN_FIELD : 'do not use',
             $order,
-            (string) db_value("SELECT tax_number FROM contacts WHERE id = '" . escape((int) ($order['contact_id'] ?? 0)) . "'")
+            pg_order_tax($order)['tax_number']
         );
 
         if ($identity_refusal !== '') {

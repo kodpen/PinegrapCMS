@@ -508,19 +508,17 @@ function ws_cp_page_sql($record, $value)
 }
 
 /**
- * Writes the files of a record's upload fields, with the item's revision and
- * a line of the activity log for an upload that is deleted.
+ * Writes the files of a record's upload fields, with a line of the activity
+ * log for an upload that is deleted. The revision is the caller's.
  *
- * @param array $viewer
  * @param array $record the forms row
  * @param array $files  field name => array(id)
  */
-function ws_cp_form_write($viewer, $record, $files)
+function ws_cp_form_write($record, $files)
 {
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/submitted_form_writes.php');
 
     $id = (int) $record['id'];
-    $before = pg_record_revision_before($id);
     $written = array();
 
     foreach ((array) pg_submitted_form_fields((int) $record['page_id']) as $field) {
@@ -537,8 +535,34 @@ function ws_cp_form_write($viewer, $record, $files)
             ws_change_log(lang(array('string' => 'The file ({var:1}) was deleted in the Workspace: the submitted form ({var:2}) no longer holds it.', 'vars' => array($deleted, (string) $record['reference_code']))));
         }
     }
+}
 
-    pg_record_revision_after($id, $before, 'workspace', (int) $viewer['id']);
+/**
+ * The files a change gives, by the id of their upload field, as a check of
+ * the form's required fields reads them.
+ *
+ * @param int   $page_id the form's page
+ * @param array $files   field name => array(id)
+ * @return array field id => file id, '' for a file taken off
+ */
+function ws_cp_form_given($page_id, $files)
+{
+    $given = array();
+    $seen = array();
+
+    foreach ((array) db_items("SELECT id, name FROM form_fields
+        WHERE page_id = '" . (int) $page_id . "' AND type = 'file upload' AND name <> ''
+        ORDER BY sort_order, id") as $field) {
+        $name = (string) $field['name'];
+
+        if (isset($files[$name]) && !isset($seen[$name])) {
+            $given[(string) $field['id']] = ((int) $files[$name]['id'] > 0) ? (string) (int) $files[$name]['id'] : '';
+        }
+
+        $seen[$name] = true;
+    }
+
+    return $given;
 }
 
 /**
