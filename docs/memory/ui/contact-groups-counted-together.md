@@ -1,6 +1,6 @@
 ---
 name: contact-groups-counted-together
-description: Contacts and Create Campaign count the contacts of all their groups in one grouped read: what each count holds, its speed with 60 groups and with 30,000 contacts, what stays a query a group
+description: Contacts and Create Campaign count the contacts of all their groups in one grouped read: what each count holds, its speed with 60 groups and with 30,000 contacts
 module: contact_list, email_campaign_recipients
 ---
 
@@ -35,8 +35,8 @@ module: contact_list, email_campaign_recipients
 | Create Campaign, User, before | 38 / 7 / 12 | 127 / 10 / 51 | 52 / 8 / 1,904 |
 | Create Campaign, User, after | 38 / 7 / 13 | 97 / 8 / 46 | 47 / 7 / 736 |
 
-## What is still a query a group?
-- The rights of a User: `validate_contact_group_access()` (`fn/auth.php`), asked for each group and more than once on Contacts.
+## Is anything still a query a group?
+- No. A User's rights were, also in the table above; they are one read since ([[contact-group-rights-read-once]]): 48 queries on Contacts and 40 on Create Campaign with 60 groups.
 
 ## Tests?
 - `tests/contact_group_counts_test.php`: both reads against the one-group function and a campaign's recipient query, over a group of each kind, and the number of reads with 68 groups.

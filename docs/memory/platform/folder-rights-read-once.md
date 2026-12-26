@@ -13,6 +13,7 @@ description: A user's folder rights and the folders' parents are read once, not 
 
 ## What drops it within the request?
 - `pg_folder_rights_drop()`, told of every statement by `pg_db_run()` and `db_q()` (`fn/core.php`) and `api_query()` (`api/db.php`): a statement that names `folder` or `aclfolder`, a `ROLLBACK`, a `GET_LOCK`.
+- It hands each statement on to the contact groups' reading ([[contact-group-rights-read-once]]).
 - So a new write to these tables goes through those helpers, never through `mysqli_query()`; the test refuses a file that does.
 - After such a write the folders are asked one by one until the two seconds are over: an import that adds a folder and asks after each would read them all each time.
 
