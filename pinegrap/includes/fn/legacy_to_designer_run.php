@@ -931,6 +931,8 @@ function pg_ltd_run_design($state, $row, $user)
     }
     if ($classes !== '' && !$classes_left) db("UPDATE style SET additional_body_classes = '' WHERE style_id = '$style_id' LIMIT 1");
 
+    // The files its code loads, as the editor's Save writes them.
+    db("UPDATE style SET style_custom_css = '" . e($open['css']) . "', style_custom_js = '" . e($open['js']) . "', style_custom_fonts = '" . e($open['fonts']) . "' WHERE style_id = '$style_id' LIMIT 1");
     pg_classic_style_mark_design($style_id, 'legacy', (string)$user['username']);
     return pg_ltd_state_line($state, 'made', lang('The style is now a design.'), 'styles');
 }
@@ -1640,7 +1642,7 @@ function pg_ltd_set_design_assets($style_ids)
         $styles[] = array('id' => $id, 'name' => (string)$row['style_name'], 'pages' => $pages, 'css' => $files['css'], 'js' => $files['js']);
         foreach ((array)$frame['fonts'] as $f) $fonts[] = $f;
     }
-    return array('assets' => pg_ltd_set_assets($styles), 'fonts' => pg_di_dedupe_fonts($fonts));
+    return array('assets' => pg_ltd_set_assets($styles, PATH, SOFTWARE_DIRECTORY), 'fonts' => pg_di_dedupe_fonts($fonts));
 }
 
 /**

@@ -16,7 +16,7 @@ module: legacy_to_designer
 - Its set key; the styles are listed by set, then those that move alone (`legacy-set.md`).
 
 ## How is the state worked out?
-- `pg_ltd_style_state()`: `blocked` when `pg_classic_style_refusal()` names a reason; else `attention` for PHP in the style's code (the style importer has no PHP lift, so `<?php` is not kept), a common region tag with no row, a held page, the style open now; else `ready`.
+- `pg_ltd_style_state()`: `blocked` when `pg_classic_style_refusal()` names a reason; else `attention` for PHP in the style's code (the style importer has no PHP lift, so `<?php` is not kept; PHP that is only cache helper calls in an `href` or `src` does not count), a common region tag with no row, a held page, the style open now; else `ready`. `php_line` names it.
 - Notes never change the state: dynamic regions (stay PHP), custom layouts (keep drawing inside the system region), no page uses the style.
 
 ## What stays classic, and where is it shown?
