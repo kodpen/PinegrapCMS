@@ -356,10 +356,11 @@ function pg_order_follow_write(array $first, $kind, array $lines, $now, array $a
         $rates[$line_id] = array('rate' => $line['rate'], 'place' => $place);
         $taxes[$line_id] = (int) $line['tax_total'];
 
-        db_q(pg_subscription_renewal_answers_sql(),
+        db_q(pg_subscription_renewal_answers_sql(pg_schema_has('form_data', 'part_product_id')),
             pg_subscription_renewal_answers_params(array('id' => (int) $item['id'], 'ship_to_id' => $answers_of), $order_id, $ship_to_id, $line_id));
-        pg_order_follow_pieces_write($order_id, $line_id, (string) ($item['form_quantity_type'] ?? ''),
-            pg_order_follow_pieces($line['pieces'] ?? null, $quantity));
+        $pieces = pg_order_follow_pieces($line['pieces'] ?? null, $quantity);
+        pg_order_follow_pieces_write($order_id, $line_id, (string) ($item['form_quantity_type'] ?? ''), $pieces);
+        pg_order_follow_part_pieces_write($order_id, $line_id, $item, $pieces);
     }
 
     // Once for all lines: it writes the order's parts anew.
@@ -391,6 +392,67 @@ function pg_order_follow_pieces($pieces, $quantity)
 }
 
 /**
+ * The pieces of a product inside a bundle that go along with the bundles
+ * that do: with two cups in each, the second bundle holds cups 3 and 4. Pure.
+ *
+ * @param array $pieces pg_order_follow_pieces()'s, the bundles
+ * @param int   $each   pieces of the product in one bundle
+ * @return array the first line's number of the product's piece => the new one's
+ */
+function pg_order_follow_part_pieces(array $pieces, $each)
+{
+    $each = max(1, (int) $each);
+    $numbers = array();
+
+    foreach ($pieces as $old => $new) {
+        for ($piece = 1; $piece <= $each; $piece++) {
+            $numbers[($old - 1) * $each + $piece] = ($new - 1) * $each + $piece;
+        }
+    }
+
+    return $numbers;
+}
+
+/**
+ * Does for the copied answers about the products inside a bundle what
+ * pg_order_follow_pieces_write() does for the line's own.
+ *
+ * @param int   $order_id
+ * @param int   $line_id a line of the new order
+ * @param array $item    the line of the first order: id, product_id
+ * @param array $pieces  pg_order_follow_pieces()'s
+ * @return void
+ */
+function pg_order_follow_part_pieces_write($order_id, $line_id, array $item, array $pieces)
+{
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/bundle_part_forms.php');
+
+    $parts = !pg_form_data_part_ready() ? array() : (array) db_values(
+        "SELECT DISTINCT part_product_id FROM form_data
+        WHERE (order_id = '" . (int) $order_id . "') AND (order_item_id = '" . (int) $line_id . "') AND (part_product_id > 0)");
+
+    if (!$parts) {
+        return;
+    }
+
+    $contents = array();
+
+    foreach (pg_order_form_part_contents(array((int) $item['id'] => (int) $item['product_id']))[(int) $item['id']] ?? array() as $row) {
+        $part = (int) $row['product_id'];
+        $contents[$part] = array(
+            'each' => ($contents[$part]['each'] ?? 0) + max(1, (int) $row['quantity']),
+            'type' => (string) $row['form_quantity_type']);
+    }
+
+    foreach ($parts as $part) {
+        if (isset($contents[(int) $part])) {
+            pg_order_follow_pieces_write($order_id, $line_id, $contents[(int) $part]['type'],
+                pg_order_follow_part_pieces($pieces, $contents[(int) $part]['each']), (int) $part);
+        }
+    }
+}
+
+/**
  * Keeps the copied form answers of the pieces that go along, under their new
  * numbers. A product with one form for the whole line keeps it.
  *
@@ -398,15 +460,19 @@ function pg_order_follow_pieces($pieces, $quantity)
  * @param int    $line_id       a line of the new order
  * @param string $quantity_type products.form_quantity_type
  * @param array  $pieces        pg_order_follow_pieces()'s
+ * @param int    $part          the product inside a bundle the answers are
+ *                              about, 0 for the line's own form
  * @return void
  */
-function pg_order_follow_pieces_write($order_id, $line_id, $quantity_type, array $pieces)
+function pg_order_follow_pieces_write($order_id, $line_id, $quantity_type, array $pieces, $part = 0)
 {
     if ($quantity_type !== 'One Form per Quantity') {
         return;
     }
 
-    $of_line = "(order_id = '" . (int) $order_id . "') AND (order_item_id = '" . (int) $line_id . "')";
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/bundle_part_forms.php');
+
+    $of_line = "(order_id = '" . (int) $order_id . "') AND (order_item_id = '" . (int) $line_id . "')" . pg_form_data_part_sql($part);
     db("DELETE FROM form_data WHERE " . $of_line . ($pieces ? " AND (quantity_number NOT IN (" . implode(',', array_keys($pieces)) . "))" : ""));
 
     $moved = array_filter($pieces, function ($new, $old) {

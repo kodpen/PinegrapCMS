@@ -76,4 +76,8 @@ function test_product_recall_name_search_reads_bundles()
 		. " INNER JOIN products ON products.id = order_item_components.product_id"
 		. " WHERE (products.name LIKE '%x%') OR (products.short_description LIKE '%x%')))",
 		pg_order_list_bundle_name_sql("'%x%'", true));
+
+	$titled = pg_order_list_bundle_name_sql("'%x%'", true, true);
+	pg_assert_contains(' LEFT JOIN products', $titled, 'a product deleted since the sale is found too');
+	pg_assert_contains("OR (order_item_components.product_title LIKE '%x%')))", $titled, 'by the name it was sold under');
 }

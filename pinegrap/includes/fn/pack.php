@@ -347,8 +347,9 @@ function pg_pack_items($ship_to_id, array $units = array())
 
 /**
  * The product form answers of each pack line: those of every order line
- * summed into it, numbered on; a bundle's answers go to the first of its
- * components, once. Pure.
+ * summed into it, numbered on; a bundle's own answers go to the first of its
+ * components, once, and those about a product inside it to that product's
+ * line. Pure.
  *
  * @param array $lines pg_pack_lines_build()
  * @param array $forms pg_recipient_line_forms()
@@ -357,25 +358,46 @@ function pg_pack_items($ship_to_id, array $units = array())
 function pg_pack_line_forms(array $lines, array $forms)
 {
     $out = array();
+    $add = function ($index, array $given) use (&$out) {
+        if (!isset($out[$index])) {
+            $out[$index] = array('count' => 0, 'forms' => array());
+        }
+
+        foreach ($given['forms'] as $number => $answers) {
+            $out[$index]['forms'][$out[$index]['count'] + $number] = $answers;
+        }
+
+        $out[$index]['count'] += $given['count'];
+    };
 
     foreach ($lines as $index => $line) {
         foreach ($line['items'] as $item_id) {
-            if (!isset($forms[$item_id])) {
-                continue;
+            if (!empty($forms[$item_id]['forms'])) {
+                $add($index, $forms[$item_id]);
+                $forms[$item_id]['forms'] = array();
             }
 
-            if (!isset($out[$index])) {
-                $out[$index] = array('count' => 0, 'forms' => array());
-            }
+            $part = (int) ($line['product_id'] ?? 0);
 
-            foreach ($forms[$item_id]['forms'] as $number => $answers) {
-                $out[$index]['forms'][$out[$index]['count'] + $number] = $answers;
+            if (isset($forms[$item_id]['parts'][$part])) {
+                $add($index, $forms[$item_id]['parts'][$part]);
+                unset($forms[$item_id]['parts'][$part]);
             }
-
-            $out[$index]['count'] += $forms[$item_id]['count'];
-            unset($forms[$item_id]);
         }
     }
+
+    // A product that left the catalog has no line of its own by its id: its
+    // answers are not lost, they stand on the bundle's first line.
+    foreach ($lines as $index => $line) {
+        foreach ($line['items'] as $item_id) {
+            foreach ($forms[$item_id]['parts'] ?? array() as $part => $given) {
+                $add($index, $given);
+                unset($forms[$item_id]['parts'][$part]);
+            }
+        }
+    }
+
+    ksort($out);
 
     return $out;
 }
@@ -1164,7 +1186,8 @@ function pg_pack_finish(array $address, $user_id)
 
 /**
  * Names of products to show beside a short pack's missing units: the name
- * its pack line shows, else the product's short description, else its code.
+ * its pack line shows (a deleted product's too), else the product's short
+ * description, else its code.
  *
  * @param array $ids   product ids
  * @param array $lines the pack's lines (pg_pack_read())
@@ -1185,7 +1208,7 @@ function pg_pack_product_names(array $ids, array $lines = array())
     }
 
     foreach (array_reverse($lines) as $line) {
-        if (isset($out[(int) $line['product_id']]) && ((string) $line['name'] !== '')) {
+        if (in_array((int) $line['product_id'], $ids, true) && ((string) $line['name'] !== '')) {
             $out[(int) $line['product_id']] = (string) $line['name'];
         }
     }

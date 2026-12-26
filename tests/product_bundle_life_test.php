@@ -108,6 +108,7 @@ function test_product_bundle_life_pick_and_pack_name_a_deleted_part()
 {
 	$gone = array('catalog_id' => null, 'code' => null, 'short_description' => null, 'product_name' => '');
 	pg_assert_same(array('name' => lang('A removed product'), 'code' => ''), pg_pick_line_names($gone), 'a deleted component');
+	pg_assert_same(array('name' => 'Tea', 'code' => ''), pg_pick_line_names(array('short_description' => 'Tea') + $gone), 'a deleted component sold with its name');
 	pg_assert_same(array('name' => 'MUG', 'code' => 'MUG'), pg_pick_line_names(array('product_name' => 'MUG') + $gone), 'a deleted plain product: the line\'s own name');
 	pg_assert_same(array('name' => 'Blue mug', 'code' => 'MUG'), pg_pick_line_names(array('catalog_id' => 7, 'code' => 'MUG', 'short_description' => 'Blue mug', 'product_name' => 'OLD')), 'the product today');
 	pg_assert_same(array('name' => 'OLD', 'code' => 'MUG'), pg_pick_line_names(array('catalog_id' => 7, 'code' => 'MUG', 'short_description' => '', 'product_name' => 'OLD')), 'no description');

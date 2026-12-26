@@ -54,7 +54,8 @@ function test_api_order_item_answers_group_by_line_unit_and_field()
 			'size' => 2048,
 			'type' => 'jpg',
 			'url'  => 'https://shop.example/mug1.jpg'
-		)
+		),
+		'part'     => null
 	), $answers[7][0], 'a file answer was not presented');
 
 	pg_assert_same('Gift box, Card', $answers[7][1]['value'], 'a check box group\'s values were not joined');

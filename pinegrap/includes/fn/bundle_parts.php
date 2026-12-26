@@ -289,7 +289,7 @@ function pg_bundle_order_gift_lines($order_id)
     $parts = array();
 
     foreach ((array) db_items(
-        "SELECT order_item_components.order_item_id, products.name, products.short_description" . pg_product_gift_select_sql('products') . "
+        "SELECT order_item_components.order_item_id, products.name, " . pg_order_part_title_sql() . " AS short_description" . pg_product_gift_select_sql('products') . "
         FROM order_item_components
         INNER JOIN products ON products.id = order_item_components.product_id
         WHERE order_item_components.order_id = '" . (int) $order_id . "'
@@ -297,7 +297,7 @@ function pg_bundle_order_gift_lines($order_id)
         $gifts = pg_product_gifts($row);
 
         if ($gifts) {
-            $parts[(int) $row['order_item_id']][] = h(pg_bundle_item_label($row)) . ' (' . h(pg_product_gift_names($gifts)) . ')';
+            $parts[(int) $row['order_item_id']][] = h(pg_order_part_name($row['short_description'], $row['name'], 'both')) . ' (' . h(pg_product_gift_names($gifts)) . ')';
         }
     }
 
@@ -427,9 +427,8 @@ function pg_bundle_contents_words($parts, $quantity)
     $words = array();
 
     foreach ((array) $parts as $part) {
-        $name = pg_product_title_text(pg_product_store_name($part['short_description'] ?? '', $part['name'] ?? ''));
         $words[] = pg_format_number(max(0, (int) $part['quantity']) * max(0, (int) $quantity), 0) . ' × '
-            . (($name !== '') ? pg_tr_data_text($name) : lang('A removed product'));
+            . pg_tr_data_text(pg_order_part_name($part['short_description'] ?? '', $part['name'] ?? ''));
     }
 
     return implode(', ', $words);
@@ -438,8 +437,7 @@ function pg_bundle_contents_words($parts, $quantity)
 /**
  * What the buyer of an order reads under each bundle line: the contents the
  * sale kept (order_item_components), so a later change of the bundle changes
- * no order. The sale keeps the product and its pieces and no name, so a part
- * reads by its product's name, as the line itself does.
+ * no order, each part by the name it was sold under, as the line itself.
  *
  * The receipt e-mail is drawn before the lines are carried out
  * (pg_order_receipt_audience()): a bundle line in it reads the contents the
@@ -462,7 +460,7 @@ function pg_bundle_order_contents($order_id)
     $parts = array();
 
     foreach ((array) db_items(
-        "SELECT order_item_components.order_item_id, order_item_components.quantity, products.name, products.short_description
+        "SELECT order_item_components.order_item_id, order_item_components.quantity, products.name, " . pg_order_part_title_sql() . " AS short_description
         FROM order_item_components
         LEFT JOIN products ON products.id = order_item_components.product_id
         WHERE order_item_components.order_id = '" . $order_id . "'
