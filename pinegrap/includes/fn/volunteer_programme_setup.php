@@ -126,7 +126,7 @@ function pg_volunteer_setup_html(array $values, array $forms, $cancel)
     // 5. Messages: a tab each, its subject and text.
     $tabs = '';
     $panes = '';
-    $message_words = array('welcome' => lang('Welcome'), 'call' => lang('Call'), 'reminder' => lang('Reminder'), 'thanks' => lang('Thank you'));
+    $message_words = array('welcome' => lang(array('string' => 'Welcome (a greeting)', 'if_known' => true)) ?? lang('Welcome'), 'call' => lang('Call'), 'reminder' => lang('Reminder'), 'thanks' => lang('Thank you'));
 
     foreach ($message_words as $kind => $label) {
         $text = $values['texts'][$kind];

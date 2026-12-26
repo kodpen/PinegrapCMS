@@ -48,6 +48,7 @@ class db
 	public static $locks = array();
 	public static $busy = false;
 	public static $meanwhile = null;
+	public static $sent_to = null;
 }
 
 function e($value) { return str_replace("'", "''", (string) $value); }
@@ -86,6 +87,7 @@ function mysqli_insert_id($con) { return (int) $con->lastInsertId(); }
 function pg_schema_has($table, $column = '') { return $column !== 'fit_quantity'; }
 function pg_audit_ready() { return true; }
 function pg_order_charged_ready() { return false; }
+function pg_order_in_move($order) { return $order; }
 function pg_order_mail_address($order_id) { return 'ann@example.test'; }
 function pg_order_mail_lang($language, $write) { return $write(); }
 function pg_person_name($first, $last, $country = '') { return trim($first . ' ' . $last); }
@@ -102,7 +104,7 @@ function pg_return_pieces_lines($lines) { return $lines; }
 function pg_return_tickets_lines($lines, $except = 0, $states = true) { return $lines; }
 function pg_return_order_lines($order_id, $ship_to_id = 0) { return array(); }
 function pg_return_came_back($return) { return false; }
-function pg_return_delivery_state($order_id, $ship_to_id, $today = '') { return null; }
+function pg_return_delivery_state($order_id, $ship_to_id, $today = '') { return db::$sent_to; }
 function pg_shipment_label_labelled_returns($order_id) { return array(1); }
 function pg_shipment_label_customer_offered($status, $has) { return $has && in_array($status, array('approved', 'shipped'), true); }
 function pg_shipment_label_create_for_return($return, $user_id) { throw new \Exception('a label was asked for'); }
@@ -183,11 +185,13 @@ function db_value($sql) { $row = db_item($sql); return $row ? reset($row) : ''; 
 
 // The modules ask function_exists(), which names the global one.
 eval('function pg_announce() {}');
+eval('function pg_transliterate_to_ascii($text) { return $text; }');
+eval('function pg_schema_has($table, $column = "") { return PgReturnsWithoutGoods\\pg_schema_has($table, $column); }');
 // return_payment.php is loaded as it is: with no order read, the payment
 // counts as recorded.
 eval('function pg_order_list_ids($ids) { return array(); }');
 
-foreach (array('returns', 'return_pieces') as $module) {
+foreach (array('returns', 'return_pieces', 'return_mail_tick') as $module) {
 	$source = str_replace("\r\n", "\n", (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/' . $module . '.php'));
 	// The parts that read the whole shop have a stand-in above.
 	$source = preg_replace('/^function (pg_return_(pieces_lines|order_lines|delivery_state|refund_plan|money_text|refund_lock_names|customer_id|order_fully_refunded|came_back))\(/m', 'function shop_$1(', $source);
@@ -205,8 +209,8 @@ function shop(array $return = array(), array $items = array(11 => 2), $status = 
 	db::$keeps = true;
 	db::$meanwhile = null;
 
-	db::$con->exec("CREATE TABLE orders (id INT, order_number TEXT, status TEXT, user_id INT, billing_first_name TEXT, billing_last_name TEXT, billing_country TEXT, total INT, gift_card_discount INT, refunded_amount INT, legal_acceptance TEXT)");
-	db::$con->exec("CREATE TABLE order_items (id INT, order_id INT, product_id INT, product_name TEXT, quantity INT, saved_for_later INT DEFAULT 0)");
+	db::$con->exec("CREATE TABLE orders (id INT, order_number TEXT, status TEXT, user_id INT, billing_first_name TEXT, billing_last_name TEXT, billing_country TEXT, billing_company TEXT, total INT, gift_card_discount INT, refunded_amount INT, legal_acceptance TEXT, order_date INT DEFAULT 0)");
+	db::$con->exec("CREATE TABLE order_items (id INT, order_id INT, product_id INT, product_name TEXT, product_title TEXT DEFAULT '', quantity INT, saved_for_later INT DEFAULT 0)");
 	db::$con->exec("CREATE TABLE products (id INT, short_description TEXT)");
 	db::$con->exec("CREATE TABLE order_refunds (order_id INT, amount_cents INT, refund_type TEXT, transaction_id TEXT, notes TEXT, created_at TEXT)");
 	db::$con->exec("CREATE TABLE audit_log (id INTEGER PRIMARY KEY, created_at INT, user_id INT, username TEXT, entity_type TEXT, entity_id INT, before_json TEXT, after_json TEXT)");
@@ -216,7 +220,7 @@ function shop(array $return = array(), array $items = array(11 => 2), $status = 
 		requested_by INT DEFAULT 7, decided_by INT DEFAULT 0, requested_at INT DEFAULT 0, decided_at INT DEFAULT 0, shipped_at INT DEFAULT 0, received_at INT DEFAULT 0,
 		refunded_at INT DEFAULT 0, closed_at INT DEFAULT 0, updated_at INT DEFAULT 0, refund_amount INT DEFAULT 0, refund_method TEXT DEFAULT '',
 		refund_reference TEXT DEFAULT '', refund_unclear INT DEFAULT 0, refund_due_notified_at INT DEFAULT 0, refund_overdue_notified_at INT DEFAULT 0)");
-	db::$con->exec("INSERT INTO orders VALUES (5, '1042', '" . $status . "', 7, 'Ann', 'Fox', '', 5000, 0, 0, '')");
+	db::$con->exec("INSERT INTO orders VALUES (5, '1042', '" . $status . "', 7, 'Ann', 'Fox', '', 'Acme', 5000, 0, 0, '', 0)");
 	db::$con->exec("INSERT INTO products VALUES (1, 'Tulip bulbs'), (2, 'Mug'), (3, 'Gift set')");
 	db::$con->exec("INSERT INTO order_items (id, order_id, product_id, product_name, quantity) VALUES (11, 5, 1, 'bulbs', 3), (12, 5, 2, 'mug', 2), (13, 5, 3, 'set', 1)");
 
@@ -379,6 +383,21 @@ foreach (array(
 	'nothing' => array('amount' => 0, 'method' => 'manual'),
 ) as $name => $money_back) {
 	$out['tick']['refund_' . $name] = $press($back, function ($tick) use ($money_back) { return pg_return_refund(1, $tick + $money_back, 3); });
+}
+
+// A refund by hand, by whom the goods went to and what the press said of the
+// money: the mail of each.
+$money_back = array('amount' => 2259, 'method' => 'manual', 'reference' => 'TR-551');
+
+foreach (array('buyer' => 'Ann Fox', 'other' => 'Ella Stone') as $who => $name) {
+	db::$sent_to = array('ship_to' => array('name' => $name, 'ship_to_name' => ''));
+
+	foreach (array('left_out' => array(), 'to_buyer' => array('money_to_buyer' => true), 'elsewhere' => array('money_to_buyer' => false)) as $said => $option) {
+		foreach (array('manual', 'driver', 'credit') as $method) {
+			shop($back);
+			$out['whose_money'][$who][$said][$method] = told(pg_return_refund(1, $option + array('method' => $method) + $money_back, 3))['mails'][0];
+		}
+	}
 }
 
 echo '@@RESULT@@' . json_encode($out);

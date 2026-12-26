@@ -28,6 +28,7 @@ if (!defined('PG_INIT_LOADED')) {
 require_once(__DIR__ . '/helpers/php_run.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/api/schema.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/api/openapi.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/api/resources/storefront_account.php');
 
 function _storefront_account_routes()
 {
@@ -229,7 +230,8 @@ function pg_order_customer_state_of($row) { return array('text' => '', 'stage' =
 PHP
 		. $own . <<<'PHP'
 
-require $pg_dir . '/includes/api/resources/storefront_account.php';
+require dirname($pg_dir) . '/tests/helpers/file_alone.php';
+pg_test_file_alone($pg_dir . '/includes/api/resources/storefront_account.php');
 function answer($id, $call, $params) {
 	global $user;
 	$user = $id;

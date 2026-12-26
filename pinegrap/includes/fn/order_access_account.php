@@ -21,6 +21,8 @@ if (!defined('PG_FUNCTIONS_DIR')) {
     exit;
 }
 
+require_once __DIR__ . '/order_line_title.php';
+
 /**
  * The folders the lines grant private access to, each once. A product that
  * grants private access without a folder only sets the buyer's start page and
@@ -146,7 +148,7 @@ function pg_order_access_cart_lines($order_id)
         "SELECT
             order_items.product_id,
             order_items.quantity,
-            products.short_description,
+            " . pg_order_line_title_sql() . " AS short_description,
             products.grant_private_access,
             products.private_folder,
             products.membership_renewal
@@ -925,10 +927,11 @@ function pg_order_access_bought($user_id, $today)
     pg_preorder_visit_open(pg_order_rights_orders_sql($user_id), $today);
 
     $rows = db_items(
-        "SELECT DISTINCT
+        "SELECT
             products.id,
-            products.short_description AS name,
-            aclfolder.expiration_date
+            " . pg_order_line_title_sql() . " AS name,
+            aclfolder.expiration_date,
+            MAX(order_items.id) AS line_id
         FROM orders
         INNER JOIN order_items ON order_items.order_id = orders.id
         INNER JOIN products ON products.id = order_items.product_id
@@ -939,12 +942,34 @@ function pg_order_access_bought($user_id, $today)
             AND (products.grant_private_access = '1')
             AND (products.private_folder > 0)
             AND (aclfolder.aclfolder_rights = 1)" . pg_preorder_access_open_sql() . "
-        ORDER BY products.short_description ASC, products.id ASC");
+        GROUP BY products.id, " . pg_order_line_title_sql() . ", aclfolder.expiration_date
+        ORDER BY name ASC, products.id ASC");
+    $rows = pg_order_access_newest_names(is_array($rows) ? $rows : array());
 
     return array_merge(
-        pg_order_access_bought_rows(is_array($rows) ? $rows : array(), $today),
+        pg_order_access_bought_rows($rows, $today),
         pg_order_paid_access_bought_rows($user_id),
         pg_preorder_bought_rows($user_id, $today));
+}
+
+/**
+ * One row for each product: bought again after it was renamed, it is named as
+ * on the newest line. Pure.
+ *
+ * @param array $rows id, name, line_id
+ * @return array the rows kept, in their order
+ */
+function pg_order_access_newest_names(array $rows)
+{
+    $newest = array();
+
+    foreach ($rows as $row) {
+        $newest[(int) $row['id']] = max($newest[(int) $row['id']] ?? 0, (int) $row['line_id']);
+    }
+
+    return array_values(array_filter($rows, function ($row) use ($newest) {
+        return (int) $row['line_id'] === $newest[(int) $row['id']];
+    }));
 }
 
 /**

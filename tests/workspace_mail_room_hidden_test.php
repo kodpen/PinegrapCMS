@@ -67,6 +67,8 @@ function workspace_mail_room_hidden_test_readers()
 		// Every channel's folder is one, the room's as well.
 		'includes/fn/image.php::pg_image_warmup_fetch'                     => array('key:folder_id'),
 		'includes/fn/privacy_export.php::pg_privacy_export_collect'        => array('key:contact_id'),
+		// Whether the channel a note is shared with is still there.
+		'includes/fn/privacy_own_notes.php::pg_privacy_own_notes_where'    => array('id'),
 		'includes/fn/content_proposals.php::pg_content_proposals_channel_offered' => array('kinds'),
 		// The public channels a survey's low scores may be told in.
 		'includes/fn/feedback_surveys.php::pg_feedback_survey_choices'      => array('kinds'),
@@ -81,7 +83,7 @@ function workspace_mail_room_hidden_test_readers()
 		'includes/workspace/ai.php::ws_ai_latest_requests'                 => array('id'),
 		'includes/workspace/api_resources.php::ws_api_channel_groups_delete' => array('key:group_id'),
 		'includes/workspace/api_resources.php::ws_api_message_threads'     => array('id'),
-		'includes/workspace/api_threads.php::ws_api_threads_list'          => array('kinds', 'id'),
+		'includes/workspace/api_threads.php::ws_api_threads_list'          => array('kinds'),
 		// The channel of a call that may ring, by the call's channel.
 		'includes/workspace/calls.php::ws_call_rings_for'                  => array('id'),
 		'includes/workspace/calendar.php::ws_calendar'                     => array('hidden'),
@@ -95,6 +97,7 @@ function workspace_mail_room_hidden_test_readers()
 		'includes/workspace/channels.php::ws_channel_name_taken'           => array('hidden'),
 		'includes/workspace/channels.php::ws_channel_place'                => array('hidden'),
 		'includes/workspace/channels.php::ws_channels_for'                 => array('hidden'),
+		'includes/workspace/channels.php::ws_channel_ids_for'              => array('hidden'),
 		'includes/workspace/channels.php::ws_contact_channels'             => array('key:contact_id'),
 		'includes/workspace/channels.php::ws_ensure_first_channel'         => array('hidden'),
 		'includes/workspace/channels.php::ws_private_channels_for_audit'   => array('kinds'),

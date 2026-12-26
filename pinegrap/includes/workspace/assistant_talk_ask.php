@@ -37,6 +37,25 @@ if (!defined('WS_TALK_PLACE_MAX')) {
 }
 
 /**
+ * Whether a talk draws the questions its assistant asks before a job
+ * (assistant_talk_questions.php). While it is off the tool is not offered,
+ * no round is read and nothing is sent.
+ */
+if (!defined('WS_TALK_QUESTIONS')) {
+    define('WS_TALK_QUESTIONS', false);
+}
+
+/**
+ * May an assistant ask its person before a job? (WS_TALK_QUESTIONS)
+ *
+ * @return bool
+ */
+function ws_talk_questions_on()
+{
+    return (bool) WS_TALK_QUESTIONS;
+}
+
+/**
  * Which assistant a line of a talk asks: the talk's own, unless the same
  * save asked it already. The line's words are not read: a name of another
  * assistant written in it asks nobody, the talk says who it goes to. Pure.

@@ -20,6 +20,8 @@ if (!defined('PG_FUNCTIONS_DIR')) {
     exit;
 }
 
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_line_title.php');
+
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/counter_sale.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_receipt_notes.php');
 
@@ -224,7 +226,7 @@ function pg_order_paid_mail_memberships(array $order, $to)
         // The product's title, as the receipt names a waiting line; the code
         // it was sold under when it has none.
         $name = (string) db_value(
-            "SELECT IF(products.short_description <> '', products.short_description, order_items.product_name)
+            "SELECT " . pg_order_line_name_sql() . "
             FROM order_items
             INNER JOIN products ON products.id = order_items.product_id
             WHERE order_items.id = '" . (int) $order_item_id . "'");

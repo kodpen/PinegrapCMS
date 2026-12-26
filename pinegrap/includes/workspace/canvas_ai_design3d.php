@@ -57,7 +57,8 @@ if (!defined('WS_CANVAS_DESIGN3D_WAIT')) {
  *
  * @param mixed $field the layer's drawing3d, or items and free alone
  * @return array things (list of id, box, words), more (things not named),
- *               free (side => percent), places_are
+ *               free (side => percent), loop (awaited or made),
+ *               places_are
  */
 function ws_canvas_design3d_told($field)
 {
@@ -87,7 +88,14 @@ function ws_canvas_design3d_told($field)
         return is_numeric($share) && ($share >= WS_CANVAS_AI_ROOM);
     }));
 
-    return array('things' => $things) + ($more ? array('more' => $more) : array()) + ($free ? array('free' => $free) : array())
+    $loop = $field['loop'] ?? null;
+
+    // Of a loop: whether it is made or still to come.
+    if (is_array($loop)) {
+        $loop = (($loop['of'] ?? '') !== ($field['id'] ?? null)) ? null : (isset($loop['want']) ? 'awaited' : (isset($loop['made']) ? 'made' : null));
+    }
+
+    return array('things' => $things) + ($more ? array('more' => $more) : array()) + ($free ? array('free' => $free) : array()) + (is_string($loop) ? array('loop' => $loop) : array())
         + array('places_are' => 'percent of the picture');
 }
 
@@ -110,6 +118,10 @@ function ws_canvas_design3d_line($field)
 
     foreach ($told['free'] ?? array() as $side => $share) {
         $parts[] = 'free ' . $side . ' ' . $share . ' %';
+    }
+
+    if (isset($told['loop'])) {
+        $parts[] = 'loop ' . $told['loop'];
     }
 
     return implode('; ', $parts);
@@ -182,6 +194,12 @@ function ws_canvas_design3d_asked($doc)
         $scene = ws_canvas_design3d_is($layer) ? ws_canvas_design3d_wanted($layer['drawing3d']) : null;
 
         if ($scene !== null) {
+            // The movements chosen by hand are part of what a change starts from.
+            if (!empty($layer['drawing3d']['loop']['move'])) {
+                require_once(PG_FUNCTIONS_DIR . '/includes/fn/drawing_3d_loop.php');
+                $scene = pg_drawing_3d_loop_scene((object) array('scene' => json_encode($scene), 'loop' => (object) array('move' => (object) $layer['drawing3d']['loop']['move'])));
+            }
+
             $asked['drawings'][$id] = array('scene' => json_encode($scene, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE), 'sum' => ws_canvas_design3d_sum($layer['drawing3d']));
 
             foreach (array('items', 'free', 'beside') as $part) {
@@ -712,7 +730,7 @@ function ws_canvas_design3d_redraw($doc, $op, $drawn)
     $field = ws_canvas_design3d_field($drawn['field']);
 
     if (is_array($was['loop'] ?? null)) {
-        $field['loop'] = array_intersect_key($was['loop'], array('move' => 1, 'seconds' => 1));
+        $field['loop'] = (array) ($field['loop'] ?? array()) + array_intersect_key($was['loop'], array('move' => 1, 'seconds' => 1));
     }
 
     if (is_string($was['turn']['item'] ?? null)) {
@@ -748,7 +766,7 @@ function ws_canvas_design3d_turning($was, $field)
     $look = function ($scene) use ($item) {
         foreach ((array) (json_decode((string) $scene, true)['items'] ?? array()) as $one) {
             if (($one['id'] ?? null) === $item) {
-                return array_diff_key($one, array('at' => 1, 'turn' => 1));
+                return array_diff_key($one, array('at' => 1, 'turn' => 1, 'move' => 1));
             }
         }
 

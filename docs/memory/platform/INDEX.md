@@ -44,6 +44,7 @@
 - background-render.md: pg_background_render(): the one in-process page render of the passes that draw many pages; what it catches, restores and lends; which pages each pass covers and as whom (audit_run.php)
 - backup-age-rule.md: When a backup's age is a problem - pg_backup_age_state() (none fail, over a month warn, else pass) and its readers: System Status tile, ops alert, greeting, API, agents [decision: decisions-made-product-39.md]
 - backup-cloud-folder-new-hostname.md: Backups card, cloud destinations: the warning when a new Hostname starts a new backup folder, its two buttons, the kept folder names, the Site Log line [decision: decisions-made-product-287.md]
+- backup-download-disk-full.md: Backup Manager Download and File Manager Zip of a folder backup on a full disk: the page says the disk is full, what is needed and free, and how the cause is told
 - backup-folder-download-zip.md: Backup Manager Download and File Manager Zip of a folder backup: one writer with "/" names; the archive inside the folder is rebuilt when the backup was updated after it.
 - backup-manager-names-and-list.md: Backup Manager: the folder name (no basename, 100 characters), reserved names, starter-dump delete, overwrite question, step errors, list order, incomplete folders (no dump or writer marker) [decision: decisions-made-product-26.md]
 - backup-object-storage.md: The backup destination "S3-compatible storage" (remote type s3): its own card fields mapped onto the shared object storage client, multipart upload, the bucket's retention prune
@@ -162,6 +163,7 @@
 - feedback-answer-test.md: Test mode of the survey answer page (feedback.php?p=): the test e-mail's signed links, 7 days, survey and user named, the page drawn as the real one with a strip, nothing written [decision: here]
 - feedback-answer.md: Satisfaction survey's message and answer page (FD4a): pg_feedback_message_send(), e-mail buttons, SMS kind, feedback.php, the page-side score write, 7-day change, review invitation, Don't ask me again [decision: decisions-made-product-253.md]
 - feedback-escalation.md: The 48-hour escalation of a low survey score's follow-up task: which tasks, to which escalation user, claimed once
+- feedback-extra-answers.md: Where the answers to a survey's Extra questions are read (Survey Results' Comments, its Excel file, the contact card's Scores, the task drawer's Survey answer) and the one function that reads them
 - feedback-followup.md: After a survey answer (FD5): feedback.received per write, a low score's task, channel line and feedback.detractor once, the 48-hour escalation, the outcome asked on closing
 - feedback-loop-hunt.md: Bug hunt of the satisfaction survey loop (sends, answer page, follow-up, escalation, feedback API, 2026-12-11, #15000): four faults fixed, the stop link's 30 days left as #15007, what read clean
 - feedback-loop.md: Satisfaction surveys as a whole (built 2026.11.0, #10808 to #11235): what binds them, which file holds each part, what was left out; start here before a feedback_* change [decision: decisions-made-product-89.md]
@@ -261,6 +263,7 @@
 - import-media.md: Content import pages and media (2026.11.0): page items as draft designer pages, attachments and body pictures fetched into Files, body addresses rewritten, notes in the report
 - import-my-site-hunt.md: Bug hunt of Import My Site (import_design.php), 2026-12-19: three faults fixed (page names, disk room, failed saves), what read clean, what was left
 - import-my-site-scans.md: Import My Site scans kept by id with their folder name; long names cut before the uniqueness check; empty URL parts; meta values read like Import ZIP File; backup of an existing file
+- import-pages-without-design.md: Import from another platform: pages the import will refuse (no design on the site, or a manager's import) are counted as "Will be skipped" in the check and the reason is named
 - import-product-kinds.md: What a shop import keeps of tax, tax class, gift cards, shipping, back order, brand, barcode and search texts, by platform; Shopify's renamed columns; what the report names, what no column carries
 - import-records.md: Content import record and comment writers (2026.11.0): a post as a record of the mapped form, field kinds, categories and tags, author account, late featured image, comment threads, undo paths
 - import-redirects.md: Content import redirects (2026.11.0): which items keep their old address as a 301 short link, destinations, refusals, report line, CSV download, undo [decision: decisions-made-schema-52.md]
@@ -300,6 +303,7 @@
 - install-existing-site-warning.md: The installer on a database that holds a Pinegrap site warns above the first step, not on the run that applies owed last steps (#12655); first card "Language" [decision: decisions-made-product-327.md]
 - install-five-steps.md: The installer in five steps (#12678): Language with a new site or a backup, Database, Administrator, Design, Summary; a backup skips Design; no starter folder shown [decision: decisions-made-product-151.md]
 - install-language-date-format.md: A new site's date order and clock by its language (pg_software_language_catalog(), CLDR); an English site's date order by its country (month_first in countries.php) [decision: decisions-made-product-295.md]
+- install-language-switch.md: Installer: a language chosen in the menu or tiles draws the wizard in it; typed fields return without passwords; requests carry the language; translated notes of database steps
 - install-load-failure.md: The installer when loading the starter site or a backup fails (no CREATE right, full disk): the form returns with the server's reason and statement; the site log line never ends the request
 - install-memory-limit.md: The installer under the default memory_limit of 128 MB: the index of the templates the Design step reads (index.json), who builds it, the measured peaks, the test that warns early
 - install-new-path-hunt.md: Bug hunt of the installer's new path (2026-12-11): the URL scheme a baseline site lacked, what was installed through the screen and read clean, what was left for a decision
@@ -328,6 +332,7 @@
 - install-starter-leftovers.md: ND10: which starter menu items, common regions and folders a template at installation takes after the starter's pages, and what keeps each
 - install-starter-samples-owner.md: Who the classic starter's sample posts, team members and tickets belong to after an installation (the administrator, not counted as sent by visitors), and why its public layouts name no author [decision: decisions-made-data.md]
 - install-starter-turkish-old-name.md: turkish_default left the package (IB7, PR #14979): the command line takes PG_INSTALL_STARTER=turkish_default as an old name, the tests read its dump from tests/fixtures, what still names the folder [decision: decisions-made-product-206.md]
+- install-version-news.md: The upgrade screen's "Added since" list says each version in the reader's language, and its times stand in the person's own time zone, before the database is upgraded
 - install-wizard-hunt.md: Bug hunt of the installer's steps (2026-12-15): administrator field limits, a server refusal shown in the run area, the replaced site's status caches
 - integrity-beta-build-update.md: Integrity check and Security Scan across a beta-to-beta update (PR #17242): reference, refresh, when the result turned to missing_or_tampered_files, the update_replacing mark
 - iys-client.md: İYS client (PR #1895): account in connect_apps iys, dry run, daily push of e-mail consent answers and pull of refusals, contacts.iys_email_status, campaign filter [decision: decisions-made-data.md]
@@ -603,6 +608,7 @@
 - server-config-web-root-rules.md: includes/server_config.php: why web-root web.config/.htaccess rules live in one list, how to add a block, default-must-pass-detect invariant, repair rules.
 - session-lock-light-requests.md: Why toolbar.php, session_state.php and consent_answer.php waited seconds: the session lock, held by a finished request through the performance monitor's insert; the fix (PR #17234)
 - session-per-install.md: An install in a subfolder keeps a session of its own: the cookie name and path, the install mark in the session, and the function every session opener calls
+- session-release-file.md: Which pages load includes/fn/session_release.php themselves (address suggestions at checkout, Map of places search, place coordinates, Site Settings), and the test that runs them (#20972)
 - settings-pane-session-release.md: Site Settings dialog: settings_pane.php reads (a pane, the search index) let go of the session before building, so api.php calls beside them stop waiting; one-shot values written back (SW1)
 - share-card-address.md: The share card (og:image drawn from the title, logo and site name): its address and signature, the order file, the draw under a lock, the 404 cases, the sweep
 - share-card-draw-cost.md: What a get_share_card.php request costs, measured (PR #17302): no session, a served card in milliseconds, a drawing 100-130 ms, a large PNG logo once per logo through its small copy
@@ -706,6 +712,7 @@
 - update-channel-sends-line.md: The line under Update channel that says what license and update checks send Kodpen: its wording, the true list it is written from, why it says what is not sent
 - update-channel-stable-beta.md: Update channel (stable/beta): config key, pg_update_channel() for every caller, a beta site also follows stable, download_assistant stays stable, switching, version format. [decision: decisions-made-product-119.md]
 - update-check-errors.md: How the software update check reports a failed answer (HTTP status, cURL, invalid), the checks-off state, its single Site Log line, and the one "update available" bell row.
+- update-download-slow-line.md: The updater's package download on a slow line: ends when it stands still 30 s, not after 120 s; one hour at most; the session is free meanwhile; the screen's sentences and the way by hand
 - update-member-post-kept.md: A signed-in member's cart, checkout or site form sent between an update's files and its database steps: kept in the session with a 503 notice, never stored; payment returns go on (PR #18391)
 - update-package-extraction.md: How update packages must be downloaded and extracted (pg_extract_archive, pg_looks_like_zip) so a partial install is never reported as success. [decision: decisions-made-product-385.md, decisions-made-product-386.md]
 - update-replace-resumable.md: The replace step of an update, Repair and the rollback in 20 s calls: phases, signed state, who may go on, the claim between calls, a cut call, what a given-up run leaves

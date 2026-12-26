@@ -54,7 +54,7 @@ function test_double_opt_in_yes_is_written_at_the_press_at_every_door()
 		'a member who turned all e-mail off' => array(array('contact' => 71),
 			array('sent' => '0 in ', 'send_trace' => array('link'), 'press' => array(true), 'pressed' => '1 in 6', 'press_trace' => $press)),
 		'a member whose e-mail is on' => array(array('contact' => 71, 'holds' => 1),
-			array('sent' => '1 in ', 'send_trace' => array('link'), 'press' => array(true), 'pressed' => '1 in 6', 'press_trace' => array('joined 6 at 1', 'granted group:6'))),
+			array('sent' => '1 in ', 'send_trace' => array('link'), 'press' => array(true), 'pressed' => '1 in 6', 'press_trace' => array('joined 6 at 1', 'granted group:6'), 'made_up' => null)),
 		'filled in for somebody else' => array(array('other' => true),
 			array('sent' => '0 unasked in ', 'send_trace' => array('created', 'link'), 'press' => array(true), 'pressed' => '1 in 6', 'press_trace' => $press)),
 		'no group and no double opt-in is no yes' => array(array('group' => 0, 'double' => 0),
@@ -85,12 +85,38 @@ function test_double_opt_in_yes_is_written_at_the_press_at_every_door()
 			array('sent' => '0 unasked in 6', 'send_trace' => array('created', 'joined 6 at 0'))),
 		'a press whose opt-in could not be saved' => array(array('fail' => 1),
 			array('sent' => '0 unasked in ', 'send_trace' => array('created', 'link'), 'press' => array(false, true), 'pressed' => '1 in 6', 'press_trace' => array('joined 6 at 0', 'granted marketing', 'granted group:6'))),
+		'a quiz not passed, the question ticked' => array(array('quiz_failed' => true, 'field' => array(true, 1, false)),
+			array('sent' => '0 unasked in ', 'send_trace' => array('created', 'link'), 'press' => array(true), 'made_up' => array(array(0, false)), 'pressed' => '1 in ', 'press_trace' => array('granted marketing'))),
+		'a quiz not passed, the question ticked, refused before' => array(array('quiz_failed' => true, 'field' => array(true, 1, false), 'refused' => true),
+			array('sent' => '0 in ', 'send_trace' => array('created', 'link'), 'press' => array(true), 'pressed' => '1 in ', 'press_trace' => array('granted marketing'), 'other' => '0 in ')),
+		'a quiz not passed, the question ticked, with a fee' => array(array('quiz_failed' => true, 'field' => array(true, 1, false), 'door' => 'fee'),
+			array('sent' => '0 unasked in ', 'paid' => '0 unasked in ', 'send_trace' => array('created', 'link'), 'press' => array(true), 'pressed' => '1 in ', 'press_trace' => array('granted marketing'))),
+		'a quiz not passed that opens an account, the question ticked' => array(array('quiz_failed' => true, 'field' => array(true, 1, false), 'groups' => array(5)),
+			array('sent' => '0 unasked in 5', 'send_trace' => array('created', 'joined 5 at 0', 'link'), 'press' => array(true), 'pressed' => '1 in 5', 'press_trace' => array('granted marketing'))),
+		'a quiz not passed, the question answered no' => array(array('quiz_failed' => true, 'field' => array(true, 0, false)),
+			array('sent' => '0 in ', 'send_trace' => array('refused marketing', 'created'))),
+		'a quiz not passed, no question' => array(array('quiz_failed' => true),
+			array('sent' => '0 unasked in ', 'send_trace' => array('created'))),
+		'a quiz not passed, a field the visitor does not see' => array(array('quiz_failed' => true, 'field' => array(false, 1, false)),
+			array('sent' => '0 unasked in ', 'send_trace' => array('created'))),
+		'a quiz not passed by a member whose e-mail is on' => array(array('quiz_failed' => true, 'field' => array(true, 1, false), 'contact' => 71, 'holds' => 1),
+			array('sent' => '1 in ', 'send_trace' => array())),
+		'an address past its day, the question ticked' => array(array('hold' => true, 'field' => array(true, 1, false)),
+			array('sent' => '0 unasked in ', 'send_trace' => array('created'))),
+		'an address past its day, the question ticked, with a fee' => array(array('hold' => true, 'field' => array(true, 1, false), 'door' => 'fee', 'groups' => array(5)),
+			array('paid' => '0 unasked in 5', 'send_trace' => array('created', 'joined 5 at 0'))),
 		'a group that is no list' => array(array('group' => 5),
 			array('sent' => '0 unasked in ', 'send_trace' => array('created', 'link'), 'press' => array(true), 'pressed' => '1 in 5', 'press_trace' => array('granted marketing', 'joined 5 at 1', 'granted group:5'))),
 		'the account\'s group, no list, is the form\'s' => array(array('group' => 5, 'groups' => array(5)),
 			array('sent' => '0 unasked in 5', 'send_trace' => array('created', 'joined 5 at 0'))),
+		'the button pressed twice' => array(array('twice' => true, 'groups' => array(5)),
+			array('press' => array(true), 'made_up' => array(array(6, true)), 'pressed' => '1 in 5,6', 'press_trace' => array_merge($press, array('again', 'granted group:6')))),
+		'the button of a yes without a group pressed twice' => array(array('twice' => true, 'quiz_failed' => true, 'field' => array(true, 1, false)),
+			array('press' => array(true), 'made_up' => array(array(0, false)), 'pressed' => '1 in ', 'press_trace' => array('granted marketing', 'again'))),
 		'single opt-in' => array(array('double' => 0),
-			array('sent' => '1 in 6', 'send_trace' => array('created', 'joined 6 at 1'))),
+			array('sent' => '1 in 6', 'send_trace' => array('created', 'joined 6 at 1'), 'made_up' => null)),
+		'single opt-in, a form that opens an account' => array(array('double' => 0, 'groups' => array(5)),
+			array('sent' => '1 in 5,6', 'send_trace' => array('created', 'joined 5 at 1', 'joined 6 at 1'), 'made_up' => null)),
 		'single opt-in, refused before' => array(array('double' => 0, 'refused' => true),
 			array('sent' => '1 in 6', 'send_trace' => array('created', 'joined 6 at 1'), 'other' => '0 in ')),
 		'single opt-in with a fee' => array(array('double' => 0, 'door' => 'fee'),
@@ -103,7 +129,7 @@ function test_double_opt_in_yes_is_written_at_the_press_at_every_door()
 			return;
 		}
 
-		pg_assert_same($case[1], isset($seen['output']) ? $seen : array_intersect_key($seen, $case[1]), $door);
+		pg_assert_same($case[1], isset($seen['output']) ? $seen : array_intersect_key($seen + array('made_up' => null), $case[1]), $door);
 		pg_assert_same(isset($case[1]['press']), isset($seen['press']), $door . ': a link is mailed');
 	}
 }

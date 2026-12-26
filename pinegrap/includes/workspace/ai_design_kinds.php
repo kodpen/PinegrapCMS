@@ -645,6 +645,8 @@ function ws_ai_dk_design_rows($viewer, $id, $like, $max)
 
     $params = array('id' => (int) $id, 'limit' => (int) $max);
     $review = ws_ai_setting_call(function () use ($viewer, $params) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/api/resources/design.php');
+
         return array(
             'prototype_comments'  => array_map('api_design_prototype_comment_present', api_design_prototype_review_rows($viewer, $params, 'prototype_comments', pg_proto_comments_ready(), array('resolved_at = 0'))['rows']),
             'prototype_approvals' => api_design_prototype_verdicts_read($viewer, $params)['rows'],

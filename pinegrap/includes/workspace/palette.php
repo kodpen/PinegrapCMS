@@ -382,9 +382,9 @@ function ws_palette_channels($viewer, $query, $limit)
     $base = OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/';
     $out = array();
 
-    $channels = array_merge(ws_channels_for($viewer), array_map(function ($channel) {
+    $channels = array_merge(ws_channels_for($viewer, false, WS_SIDE_UNREAD_CAP), array_map(function ($channel) {
         return array('_archived' => true) + $channel;
-    }, ws_channels_for($viewer, true)));
+    }, ws_channels_for($viewer, true, WS_SIDE_UNREAD_CAP)));
 
     foreach ($channels as $channel) {
         if (!ws_search_holds($channel['name'] . "\n" . $channel['topic'], $query)) {

@@ -4,10 +4,12 @@
  *
  * Reads placed orders over an in-memory SQLite database as a visitor who has
  * picked another currency than the shop's: the currency each order is kept
- * in, an amount of it, its field values and a line's tax. The orders and an
- * open move of the base currency are the first argument, as JSON; one JSON
- * object is printed for tests/order_view_charged_total_test.php. A process of
- * its own, because a visitor's currency is made of constants.
+ * in, an amount of it, its field values and a line's tax; with "pages" also
+ * what the classic order pages and a return's mail and refund write. The
+ * orders and an open move of the base currency are the first argument, as
+ * JSON; one JSON object is printed for tests/order_view_charged_total_test.php
+ * and tests/order_pages_base_move_test.php. A process of its own, because a
+ * visitor's currency is made of constants.
  *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
@@ -52,7 +54,7 @@ function h($value) { return htmlspecialchars((string) $value, ENT_QUOTES, 'UTF-8
 function lang($text) { return is_array($text) ? $text['string'] : $text; }
 function pg_schema_has($table, $column = '') { return ($table === 'orders') && (($column === '') || in_array($column, array_column(db_items('PRAGMA table_info(orders)'), 'name'), true)); }
 function pg_config_text($name) { global $case; return (($name === 'base_currency_move') && isset($case['move'])) ? json_encode($case['move']) : ''; }
-function db_items($sql) { global $pdo; return $pdo->query($sql)->fetchAll(PDO::FETCH_ASSOC); }
+function db_items($sql) { global $pdo, $queries; $queries[] = $sql; return $pdo->query($sql)->fetchAll(PDO::FETCH_ASSOC); }
 function db_item($sql) { return db_items($sql)[0] ?? null; }
 function db_value($sql) { $row = db_item($sql); return $row ? reset($row) : null; }
 function pg_vat_order_columns($order_id) { return array(); }
@@ -60,12 +62,69 @@ function pg_vat_customer_billing($row, $offered) { return array('note' => '', 't
 function pg_order_refund_state_of($order_id) { return ''; }
 function pg_market_pricing() { return false; }
 function pg_visitor_price($amount) { return $amount * 0.02; }
+function get_currency_amount($amount, $rate) { return $amount * $rate; }
 
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_currency.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/ecommerce.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/widgets_entity_fields.php');
 
 $answer = array();
+
+// The order display of the classic View Order, the receipt and its mails: an
+// amount drawn inside it, and the reads of the orders table it takes.
+if (!empty($case['pages'])) {
+	define('EMAIL_ADDRESS', 'shop@example.test');
+	$pdo->exec("CREATE TABLE order_items (id INTEGER, order_id INTEGER, product_id INTEGER, price INTEGER, quantity INTEGER, tax_total INTEGER, saved_for_later INTEGER)");
+	$pdo->exec("CREATE TABLE products (id INTEGER, selection_type TEXT)");
+
+	foreach (array('order_number', 'user_id', 'billing_first_name', 'billing_last_name', 'billing_country', 'total', 'payment_method') as $column) {
+		$pdo->exec('ALTER TABLE orders ADD COLUMN ' . $column . " TEXT DEFAULT '0'");
+	}
+
+	// The three functions alone, in a namespace whose stubs stand for what they
+	// call beside the currency.
+	$source = str_replace("\r\n", "\n", (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/returns.php'));
+	$code = 'namespace OrderPages;
+	function pg_return_load($id) { return array("id" => $id, "order_id" => $id, "items" => array()); }
+	function pg_order_mail_address($order_id) { return "buyer@example.test"; }
+	function pg_return_tickets_lines($lines) { return $lines; }
+	function pg_return_pieces_lines($items) { return $items; }
+	function pg_person_name($first, $last) { return $first; }
+	function pg_return_refund_payment_waiting($order) { return false; }
+	function pg_return_counter_received($order) { return null; }
+	function pg_return_refund_payment_left($total) { return $total; }
+	function pg_order_gift_card_owed($order_id) { return 0; }
+	function pg_order_discount_order_lines($lines) { return $lines; }
+	function pg_order_money_step($order_id) { return 1; }
+	function pg_return_refunded_quantities() { return array(); }
+	function pg_return_refund_estimate() { return 55648; }
+	function pg_payment_provider_without_keys($order) { return ""; }
+	';
+
+	foreach (array('pg_return_money_text', 'pg_return_mail_context', 'pg_return_refund_plan') as $name) {
+		$at = strpos($source, 'function ' . $name . '(');
+		$code .= substr($source, $at, strpos($source, "\n}\n", $at) + 3 - $at);
+	}
+
+	eval($code);
+
+	foreach (array_keys($case['orders']) as $id) {
+		$queries = array();
+		$before = pg_order_display_begin($id);
+		$page = html_entity_decode(prepare_price_for_output(55648, false, '', 'plain_text'), ENT_QUOTES, 'UTF-8');
+		pg_order_display_end($before);
+		$reads = count(preg_grep('/FROM orders/', $queries));
+		$answer[$id] = array(
+			'page'  => $page,
+			'mail'  => OrderPages\pg_return_money_text(55648, OrderPages\pg_return_mail_context($id)['currency']),
+			'plan'  => OrderPages\pg_return_money_text(55648, OrderPages\pg_return_refund_plan(OrderPages\pg_return_load($id))['order']),
+			'reads' => $reads,
+		);
+	}
+
+	echo json_encode($answer);
+	exit;
+}
 
 foreach (array_keys($case['orders']) as $id) {
 	$symbol = (string) ($case['symbol'] ?? '');

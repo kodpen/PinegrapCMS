@@ -69,17 +69,19 @@ define('WS_RECAP_MAIL_AI_BUDGET', 150);
  * @param int $user_id
  * @param int $channel_id
  * @param int $last_read
- * @return array count, first, newest (message ids, 0 for none), by (user id => messages)
+ * @return array count, first, newest (message ids, 0 for none), by (user id => messages),
+ *               rows (sender_kind, sender_id, written: every sender counted)
  */
 function ws_channel_new_since($user_id, $channel_id, $last_read)
 {
-    $out = array('count' => 0, 'first' => 0, 'newest' => 0, 'by' => array());
+    $out = array('count' => 0, 'first' => 0, 'newest' => 0, 'by' => array(), 'rows' => array());
 
     foreach ((array) db_items("SELECT sender_kind, sender_id, COUNT(*) AS written, MIN(id) AS first_id, MAX(id) AS newest_id FROM ws_messages
         WHERE channel_id = '" . (int) $channel_id . "' AND id > '" . (int) $last_read . "' AND deleted_at = 0
         AND kind <> 'system' AND NOT (sender_kind = 'user' AND sender_id = '" . (int) $user_id . "')"
         . ws_file_group_counted_sql() . ws_unread_hidden_sql((int) $user_id) . "
         GROUP BY sender_kind, sender_id") as $row) {
+        $out['rows'][] = array('sender_kind' => $row['sender_kind'], 'sender_id' => $row['sender_id'], 'written' => $row['written']);
         $out['count'] += (int) $row['written'];
         $out['first'] = ($out['first'] === 0) ? (int) $row['first_id'] : min($out['first'], (int) $row['first_id']);
         $out['newest'] = max($out['newest'], (int) $row['newest_id']);
@@ -138,7 +140,7 @@ function ws_channel_briefing($viewer, $channel, $membership)
         || (((int) $membership['joined_at'] > $now - 7 * 86400)
             && ((int) db_value("SELECT COUNT(*) FROM ws_messages WHERE channel_id = '" . $channel_id . "' AND sender_kind = 'user' AND sender_id = '" . $me . "'") === 0));
 
-    $new = $membership ? ws_channel_new_since($me, $channel_id, $last_read) : array('count' => 0, 'first' => 0, 'newest' => 0, 'by' => array());
+    $new = $membership ? ws_channel_new_since($me, $channel_id, $last_read) : array('count' => 0, 'first' => 0, 'newest' => 0, 'by' => array(), 'rows' => array());
     $new_count = $new['count'];
     $new_by = $new['by'];
     // The newest of them: what a closed catch-up line is remembered by
@@ -198,7 +200,7 @@ function ws_channel_briefing($viewer, $channel, $membership)
     // sets the read mark to the channel's newest message, so what came after
     // it is news and Pinegrap AI's summary of it is offered; only the line is
     // left to the welcome on a first visit.
-    $recap = $membership ? ws_recap_channel($viewer, $channel, $last_read) : null;
+    $recap = $membership ? ws_recap_channel($viewer, $channel, $last_read, $new['rows']) : null;
     $recap_line = (!$first_visit && $recap && ws_recap_says_more($recap)) ? ws_recap_sentence($recap) : '';
 
     // ── the readings that are true now ──
@@ -724,14 +726,23 @@ function ws_task_news_from_sql($user_id)
  * @param array $viewer
  * @param array $channel
  * @param int   $since_id the last message the reader saw
+ * @param array|null $counted the rows of ws_channel_new_since() for the same
+ *                            message, when the caller has them; null reads them
  * @return array messages, from (whom most of them came from), guests (name
  *               => messages), decisions, tasks, done, approvals, since
  */
-function ws_recap_channel($viewer, $channel, $since_id)
+function ws_recap_channel($viewer, $channel, $since_id, $counted = null)
 {
     $channel_id = (int) $channel['id'];
     $me = (int) $viewer['id'];
-    $since_id = max((int) $since_id, function_exists('ws_channel_floor') ? (int) ws_channel_floor($channel_id) : 0);
+    $asked_id = (int) $since_id;
+    $since_id = max($asked_id, function_exists('ws_channel_floor') ? (int) ws_channel_floor($channel_id) : 0);
+
+    // A mark before the version of the conversation there is now counts more
+    // than what is missed of it: read again from its start.
+    if ($since_id !== $asked_id) {
+        $counted = null;
+    }
 
     // The time of the last message seen. The row itself may be gone; the
     // newest one before it stands in.
@@ -754,13 +765,17 @@ function ws_recap_channel($viewer, $channel, $since_id)
     // One grouped read gives the count, who wrote most, and the guests.
     $by_user = array();
 
-    foreach ((array) db_items("SELECT sender_kind, sender_id, COUNT(*) AS written FROM ws_messages
+    foreach (is_array($counted) ? $counted : (array) db_items("SELECT sender_kind, sender_id, COUNT(*) AS written FROM ws_messages
         WHERE channel_id = '" . $channel_id . "' AND id > '" . $since_id . "' AND deleted_at = 0
         AND kind <> 'system' AND sender_kind <> 'system' AND NOT (sender_kind = 'user' AND sender_id = '" . $me . "')"
         // A group of files is one message, as the sidebar counts it.
         // One the reader deleted for themselves is not counted there either.
         . ws_file_group_counted_sql() . ws_unread_hidden_sql($me) . "
         GROUP BY sender_kind, sender_id") as $row) {
+        if ($row['sender_kind'] === 'system') {
+            continue;
+        }
+
         $written = (int) $row['written'];
         $out['messages'] += $written;
 

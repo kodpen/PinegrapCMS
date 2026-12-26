@@ -43,9 +43,9 @@ function ws_mentions_typed_channel($text, $channel) { return $text; }
 $source = (string) file_get_contents($pg_dir . "/includes/workspace/messages.php");
 $source = str_replace("\r\n", "\n", $source);
 $code = "define(\"WS_MESSAGE_MAX\", 4000);";
-preg_match_all("/^define\(\x27(WS_MESSAGES_A_MINUTE|WS_MESSAGE_UNATTENDED)\x27.*$/m", $source, $defines);
+preg_match_all("/^define\(\x27(WS_MESSAGES_A_MINUTE|WS_MESSAGES_LOOK_BACK|WS_MESSAGE_UNATTENDED)\x27.*$/m", $source, $defines);
 $code .= implode("\n", $defines[0]);
-foreach (array("ws_message_unattended_ready", "ws_messages_typed_lately", "ws_rate_limited", "ws_message_send_check") as $name) {
+foreach (array("ws_message_unattended_ready", "ws_messages_floor", "ws_messages_typed_lately", "ws_rate_limited", "ws_message_send_check") as $name) {
 	if (preg_match("/^function " . $name . "\(.*?^\}/ms", $source, $found)) { $code .= "\n" . $found[0]; }
 }
 eval($code);

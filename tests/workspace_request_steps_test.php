@@ -29,10 +29,12 @@ require_once(__DIR__ . '/helpers/source_reader.php');
  * assistant's application, 3 is a colleague; all of the user role with the
  * team's right. Channel 10 is private (1 and 2 in it), 11 public, 12 the
  * talk of 1 with Pinegrap AI. Task 30 is of channel 10. Note 20 is shared
- * with 1.
+ * with 1. 4 and 5 are staff, and channel 13 is private with 3 in it alone.
+ * Flow 40 and table 50 are of 4 and shared with 1.
  *
  * $model is the script of the model: for each call the tools it asks for
- * ("read" reads channel 10 and note 20 as the tools do), or words. $during
+ * ("read" reads channel 10 and note 20 as the tools do, "look" channel 13,
+ * "shared" flow 40 and table 50), or words. $during
  * holds SQL run while call n is under way, $after_tool the same for tool n.
  *
  * @param string $scenario
@@ -47,7 +49,10 @@ function workspace_request_steps_run($scenario)
 	$sources = '';
 
 	foreach (array(
-		'access.php'       => array('ws_person_key', 'ws_person_ask_again', 'ws_rights', 'ws_rights_is_member', 'ws_rights_team_replies', 'ws_lead_task_departments', 'ws_can_read_channel', 'ws_channel', 'ws_rows_ahead_store', 'ws_row_ahead', 'ws_channel_rows_held', 'ws_channels_by_ids', 'ws_channels_hold', 'ws_channel_membership', 'ws_channel_membership_rows', 'ws_channel_membership_forget', 'ws_channels_can_read_ahead', 'ws_can_see_task', 'ws_task_assignee_ids', 'ws_channel_is_assistant_talk', 'ws_talk_assistant_on', 'ws_user_may_use_assistants', 'ws_assistants_right_verdict', 'ws_talk_read_verdict'),
+		'access.php'       => array('ws_person_key', 'ws_person_ask_again', 'ws_request_carry', 'ws_request_carried', 'ws_request_sharer_off', 'ws_audit_open', 'ws_channel_has_staff', 'ws_members_among', 'ws_rights', 'ws_rights_is_member', 'ws_rights_team_replies', 'ws_lead_task_departments', 'ws_can_read_channel', 'ws_channel', 'ws_rows_ahead_store', 'ws_row_ahead', 'ws_channel_rows_held', 'ws_channels_by_ids', 'ws_channels_hold', 'ws_channel_membership', 'ws_channel_membership_rows', 'ws_channel_membership_forget', 'ws_channels_can_read_ahead', 'ws_can_see_task', 'ws_task_assignee_ids', 'ws_channel_is_assistant_talk', 'ws_talk_assistant_on', 'ws_user_may_use_assistants', 'ws_assistants_right_verdict', 'ws_talk_read_verdict'),
+		'flow_shares.php'  => array('ws_flow_share_reach_holds', 'ws_flow_share_cache', 'ws_flow_share_rows_prime', 'ws_flow_share_rows', 'ws_flow_share_owner_kind', 'ws_flow_share_reach'),
+		'flow_member.php'  => array('ws_flow_builder_kind', 'ws_flow_owner_builder_kind'),
+		'wtables.php'      => array('ws_wtable_owner_present'),
 		'frame.php'        => array('ws_viewer', 'ws_viewer_rights'),
 		'notes.php'        => array('ws_note', 'ws_note_access', 'ws_note_access_of', 'ws_note_shares_map', 'ws_note_channel_of'),
 		'note_lock.php'    => array('ws_note_lock_row', 'ws_note_lock_has', 'ws_note_behind_lock', 'ws_note_locked_by_owner'),
@@ -111,7 +116,8 @@ function ws_notes_ready() { return true; }
 function ws_note_channel_owner_ready() { return true; }
 function ws_note_lock_ready() { return true; }
 function ws_team_replies_column() { return false; }
-function ws_audit_open($id) { return false; }
+function ws_flow_shares_ready() { return true; }
+function ws_change_viewer_for_id($id) { $row = pg_load_user_row($id); return $row ? ws_viewer($row) : null; }
 function ws_can_post_channel($viewer, $channel) { return ws_can_read_channel($viewer, $channel); }
 function ws_talk_can_read($rights, $channel) { return ws_talk_asker_reads($rights, $channel); }
 function ws_task_live_sql() { return 'deleted_at = 0'; }
@@ -150,6 +156,19 @@ function ws_ai_tool_message($id, $data, $note = '', $most = 12000) { return arra
 function ws_ai_permission_tool_run($row, &$state, $name, $args)
 {
 	$n = ++$GLOBALS['tools'];
+	if ($name === 'look') {
+		// Once as the tools are given the person, once read by the id alone.
+		$looked = ws_can_read_channel(ws_ai_viewer((int) $row['requested_by']), ws_channel(13)) || ws_can_read_channel(ws_change_viewer_for_id((int) $row['requested_by']), ws_channel(13));
+		$GLOBALS['log'][] = 'look ' . $n . ':' . ($looked ? ' channel' : '');
+		outside($GLOBALS['after_tool'][$n] ?? '');
+		return array('look' => $n);
+	}
+	if ($name === 'shared') {
+		$reach = ws_flow_share_reach(ws_ai_viewer((int) $row['requested_by']), array('id' => 40, 'owner_id' => 4));
+		$GLOBALS['log'][] = 'shared ' . $n . ':' . $reach['person'] . (ws_wtable_owner_present(4) ? ' table' : '');
+		outside($GLOBALS['after_tool'][$n] ?? '');
+		return array('shared' => $n);
+	}
 	$asker = ws_ai_viewer((int) $row['requested_by']);
 	$note = ws_note(20);
 	$GLOBALS['log'][] = $name . ' ' . $n . ':' . ($asker ? 'person' : '') . (($asker && ws_can_read_channel($asker, ws_channel(10))) ? ' channel' : '')
@@ -187,15 +206,17 @@ function ws_task_number($id) { return 'T' . $id; }
 function log_activity($text, $user = '') {}
 function ws_notify($user, $kind, $data) { $GLOBALS['log'][] = $kind . ' to ' . $user; }
 $pdo->exec("CREATE TABLE user (user_id INT, user_role INT, manage_workspace INT, user_disabled_at INT DEFAULT 0, use_assistants INT DEFAULT 1, user_username TEXT DEFAULT '');
-INSERT INTO user (user_id, user_role, manage_workspace, user_disabled_at, use_assistants) VALUES (1, 3, 1, 0, 1), (2, 3, 1, 0, 1), (3, 3, 1, 0, 1);
+INSERT INTO user (user_id, user_role, manage_workspace, user_disabled_at, use_assistants) VALUES (1, 3, 1, 0, 1), (2, 3, 1, 0, 1), (3, 3, 1, 0, 1), (4, 1, 0, 0, 1), (5, 2, 0, 0, 1);
+CREATE TABLE ws_flow_shares (id INTEGER PRIMARY KEY, flow_id INT, target_type TEXT, target_id INT, level TEXT);
+INSERT INTO ws_flow_shares (flow_id, target_type, target_id, level) VALUES (40, 'user', 1, 'run');
 CREATE TABLE config (ws_ai_enabled INT, ws_claude_enabled INT, ws_ai_app_id INT);
 INSERT INTO config VALUES (1, 1, 5);
 CREATE TABLE ws_profiles (user_id INT, excluded INT);
 CREATE TABLE ws_department_members (department_id INT, user_id INT, is_lead INT);
 CREATE TABLE ws_channels (id INT, name TEXT, kind TEXT, created_by INT DEFAULT 0, assistant TEXT DEFAULT '', ai_access INT DEFAULT 0, archived_at INT DEFAULT 0);
-INSERT INTO ws_channels (id, name, kind, created_by, assistant, ai_access) VALUES (10, 'plans', 'private', 2, '', 1), (11, 'hall', 'public', 2, '', 0), (12, 'talk', 'assistant', 1, 'ai', 0);
+INSERT INTO ws_channels (id, name, kind, created_by, assistant, ai_access) VALUES (10, 'plans', 'private', 2, '', 1), (11, 'hall', 'public', 2, '', 0), (12, 'talk', 'assistant', 1, 'ai', 0), (13, 'closed', 'private', 3, '', 0);
 CREATE TABLE ws_channel_members (channel_id INT, user_id INT);
-INSERT INTO ws_channel_members VALUES (10, 1), (10, 2), (12, 1);
+INSERT INTO ws_channel_members VALUES (10, 1), (10, 2), (12, 1), (13, 3);
 CREATE TABLE ws_messages (id INT, channel_id INT, body TEXT, deleted_at INT DEFAULT 0, locked INT DEFAULT 0);
 INSERT INTO ws_messages (id, channel_id, body, deleted_at) VALUES (60, 10, 'Ask', 0), (61, 11, 'Ask', 0), (62, 12, 'Ask', 0);
 CREATE TABLE ws_notes (id INT, user_id INT, title TEXT, body TEXT, owner_channel_id INT DEFAULT 0, locked INT DEFAULT 0);
@@ -225,13 +246,13 @@ function run($place, $script, $sql = array(), $tool_sql = array(), $most = 20)
 	for ($i = 0; $i < $most; $i++) {
 		$row = $pdo->query("SELECT * FROM ws_ai_requests WHERE id = $id")->fetch(PDO::FETCH_ASSOC);
 		if ($row['status'] !== 'running') { break; }
-		if (ws_ai_step($row) === 'done') { break; }
+		if (ws_request_carry(function () use ($row) { return ws_ai_step($row); }) === 'done') { break; }
 	}
 	$row = $pdo->query("SELECT * FROM ws_ai_requests WHERE id = $id")->fetch(PDO::FETCH_ASSOC);
 	$out = array('log' => $log, 'status' => $row['status'], 'error' => $row['error'], 'attempts' => (int) $row['ai_attempts'], 'queries' => $queries);
 	$pdo->rollBack();
 	// The next run starts as a request of its own does.
-	foreach (array(1, 2, 3) as $person) { ws_person_ask_again($person); }
+	foreach (array(1, 2, 3, 4, 5) as $person) { ws_person_ask_again($person); }
 	return $out;
 }
 PHP;
@@ -399,6 +420,108 @@ PHP
 	pg_assert_true(in_array('read 1:person channel', $run['locked elsewhere']['log'], true), 'a tool reads another note by its lock of the moment');
 }
 
+// An inspection is its own person's, in a page: the browser of one member of
+// staff carries a colleague's request and its own person's.
+function test_workspace_request_steps_have_no_inspection()
+{
+	$run = workspace_request_steps_run(<<<'PHP'
+$places['of 4'] = $places['hall'] + array('requested_by' => 4);
+$places['of 5'] = $places['hall'] + array('requested_by' => 5);
+$_SESSION = array('sessionuserid' => 4, 'software' => array('ws_audit' => array(13 => 1)));
+$page = function () { return array_map(function ($id) { return ws_can_read_channel(ws_change_viewer_for_id($id), ws_channel(13)); }, array(4, 5, 1)); };
+$script = array(array('look', 'look'), array('answer'));
+$out = array('page' => $page(), 'viewer' => ws_can_read_channel(ws_ai_viewer(4), ws_channel(13)), 'of 4' => run('of 4', $script), 'of 5' => run('of 5', $script), 'after' => $page());
+outside('INSERT INTO ws_channel_members VALUES (13, 5)');
+ws_channel_membership_forget();
+$out['staff in it'] = $page();
+$out['a member'] = run('of 5', $script);
+echo json_encode($out);
+PHP
+	);
+
+	if ($run === null) {
+		return;
+	}
+
+	pg_assert_same(array(true, false, false), $run['page'], 'the page of who opened it, nobody else');
+	pg_assert_same(false, $run['viewer'], 'a request\'s viewer outside the loop');
+
+	foreach (array('of 4', 'of 5') as $name) {
+		pg_assert_same('answered', $run[$name]['status'], $name);
+		pg_assert_same(array('model 1', 'look 1:', 'look 2:', 'model 2', 'answered'), $run[$name]['log'], $name . ': no tool reads it');
+	}
+
+	pg_assert_same(array(true, false, false), $run['after'], 'the page keeps it after the run');
+	pg_assert_same(array(false, true, false), $run['staff in it'], 'staff in the channel close it to the others');
+	pg_assert_same(array('model 1', 'look 1: channel', 'look 2: channel', 'model 2', 'answered'), $run['a member']['log'], 'a member of the channel reads it in a request');
+}
+
+// Whoever shared a flow or a table is asked anew with the person.
+function test_workspace_request_steps_ask_the_sharer_anew()
+{
+	$run = workspace_request_steps_run(<<<'PHP'
+$lowered = 'UPDATE user SET user_role = 3, manage_workspace = 1 WHERE user_id = 4';
+$disabled = 'UPDATE user SET user_disabled_at = 5 WHERE user_id = 4';
+$script = array(array('shared', 'shared'), array('shared'), array('answer'));
+$out = array('open' => run('hall', $script));
+foreach (array('lowered' => $lowered, 'disabled' => $disabled) as $name => $sql) {
+	$out[$name . ', the next call'] = run('hall', $script, array(), array(1 => $sql));
+	$out[$name . ', the next round'] = run('hall', $script, array(2 => $sql));
+}
+outside($disabled);
+$out['page'] = array(ws_flow_share_reach(ws_change_viewer_for_id(1), array('id' => 40, 'owner_id' => 4))['person'], ws_wtable_owner_present(4));
+echo json_encode($out);
+PHP
+	);
+
+	if ($run === null) {
+		return;
+	}
+
+	$shared = function ($done) {
+		return array_values(preg_grep('/^shared /', $done['log']));
+	};
+
+	pg_assert_same(array('shared 1:run table', 'shared 2:run table', 'shared 3:run table'), $shared($run['open']), 'open');
+	pg_assert_same(array('shared 1:run table', 'shared 2: table', 'shared 3: table'), $shared($run['lowered, the next call']), 'a flow of somebody no longer on the staff; a table is any member\'s to share');
+	pg_assert_same(array('shared 1:run table', 'shared 2:run table', 'shared 3: table'), $shared($run['lowered, the next round']));
+	pg_assert_same(array('shared 1:run table', 'shared 2:', 'shared 3:'), $shared($run['disabled, the next call']));
+	pg_assert_same(array('shared 1:run table', 'shared 2:run table', 'shared 3:'), $shared($run['disabled, the next round']));
+	pg_assert_same(array('run', true), $run['page'], 'a person\'s own page is answered by the share');
+}
+
+// A request that ended, or that was taken again on new words, runs no
+// further tool, calls no model and writes no reason.
+function test_workspace_request_steps_stop_with_a_cancelled_request()
+{
+	$run = workspace_request_steps_run(<<<'PHP'
+$out = array();
+foreach (array('cancelled' => "status = 'cancelled'", 'failed' => "status = 'failed'", 'answered' => "status = 'answered'", 'queued again' => "status = 'queued', claimed_at = 0", 'taken again' => 'claimed_at = 9') as $name => $set) {
+	$sql = 'UPDATE ws_ai_requests SET ' . $set;
+	$out[$name] = array(
+		run('channel', array(array('read', 'read', 'read'), array('answer')), array(), array(1 => $sql), 1)['log'],
+		run('channel', array(array('read'), array('answer')), array(1 => $sql), array(), 1)['log'],
+	);
+}
+$cancelled = run('channel', array(array('read', 'read'), array('answer')), array(), array(1 => "UPDATE ws_ai_requests SET status = 'cancelled', error = 'Stopped.'"));
+$out['row'] = array($cancelled['status'], $cancelled['error']);
+echo json_encode($out);
+PHP
+	);
+
+	if ($run === null) {
+		return;
+	}
+
+	pg_assert_same(array('cancelled', 'Stopped.'), $run['row'], 'the request stays as it was ended');
+	unset($run['row']);
+
+	foreach ($run as $name => $logs) {
+		pg_assert_same(array('model 1', 'read 1:person channel note'), $logs[0], $name . ' while a tool ran: that tool ends, no other follows');
+		pg_assert_same(array('model 1'), $logs[1], $name . ' while the model wrote: no tool runs');
+	}
+}
+
 // Switched off, the assistant takes no further step and its request waits.
 function test_workspace_request_steps_wait_for_a_switched_off_assistant()
 {
@@ -489,8 +612,8 @@ function test_workspace_request_steps_caches_follow_the_round()
 		'ws_channels_hold' => 'ws_person_key(', 'ws_channels_can_read_ahead' => 'ws_person_key(', 'ws_user_may_use_assistants' => 'ws_person_key(', 'ws_mail_list_channels' => 'ws_person_key(',
 		'ws_mail_list_box_rows' => 'ws_person_key(', 'ws_mail_blocked_box_ids' => 'ws_person_key(', 'ws_flows_nav_visible' => 'ws_person_key(', 'ws_talk_screens_of' => 'ws_person_key(',
 		'ws_library_granted' => 'ws_person_key(', 'ws_library_open' => 'ws_person_key(', 'ws_memory_general_can' => 'ws_person_key(', 'ws_flow_channel_readable' => 'ws_person_key(',
-		'ws_wtable_link_table_read' => 'ws_person_key(', 'ws_change_person' => 'ws_person_key(', 'ws_note_lock_has' => 'ws_person_asks', 'ws_thread' => 'ws_person_asks',
-		'ws_talk_assistant_on' => 'ws_person_asks', 'ws_channel_has_staff' => 'ws_person_asks', 'ws_flow_share_cache' => 'ws_person_asks', 'ws_wtable_home_channel' => 'ws_person_asks',
+		'ws_wtable_link_table_read' => 'ws_person_key(', 'ws_change_person' => 'ws_person_key(', 'ws_note_lock_has' => 'ws_person_asks', 'ws_thread_row_key' => 'ws_person_asks', 'ws_thread' => 'ws_thread_row_key(', 'ws_threads_hold' => 'ws_thread_row_key(', 'ws_threads_read' => 'ws_person_key(',
+		'ws_talk_assistant_on' => 'ws_person_asks', 'ws_channel_has_staff' => 'ws_person_asks', 'ws_flow_share_cache' => 'ws_person_asks', 'ws_flow_share_owner_kind' => 'ws_person_asks', 'ws_wtable_home_channel' => 'ws_person_asks',
 		'ws_wtable_owner_present' => 'ws_person_asks', 'pg_folder_access_tree' => 'ws_person_asks', 'get_access_control_type' => 'ws_person_asks',
 	) as $function => $key) {
 		pg_assert_contains($key, pg_test_function_source($function), $function);

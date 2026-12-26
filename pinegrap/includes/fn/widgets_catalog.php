@@ -6932,6 +6932,10 @@ function _render_system_widget_catalog_item_view($product_group_id, $tree_json, 
     // run, and the detail page then showed every message the session carried
     // rather than its own.
     _pg_inject_messages_node($tree_decoded, 'catalog_detail');
+    // How often a subscription is charged, above Add to Cart of a layout
+    // that says it nowhere.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/renewal_words.php');
+    pg_renewal_place_product($tree_decoded);
     // A layout's currency choice (a currency_id control): the visitor's
     // currencies, by their own form after the widget's.
     $_civ_currencies = array();
@@ -7043,7 +7047,8 @@ function _render_system_widget_catalog_item_view($product_group_id, $tree_json, 
     // The AI marks of the product's texts (^^__ai_generated^^), read only
     // where the upgrade added the column.
     $_civ_ai_col = pg_ai_fields_ready('product') ? ', products.ai_fields' : '';
-    $_civ_preorder_cols = pg_preorder_select_sql('products', pg_product_preorder_ready());
+    // The pre-order's columns and the payment schedule's.
+    $_civ_preorder_cols = pg_preorder_select_sql('products', pg_product_preorder_ready()) . pg_renewal_product_select_sql('products');
 
     $p = null;
     if ($product_address_name !== '') {
@@ -7427,7 +7432,11 @@ function _render_system_widget_catalog_item_view($product_group_id, $tree_json, 
                         'preorder_product_id' => $_vr['preorder_product_id'] ?? 0,
                         'inventory'          => $_p_inv,
                         'inventory_quantity' => $_p_inv_qty,
-                    ), $_civ_preorder_today);
+                    ), $_civ_preorder_today) + array(
+                        // How often this variant is charged; empty for one
+                        // sold once.
+                        'renewal_words'      => pg_renewal_product_words(array('price' => $_vr['product_price_cents']) + $_vr),
+                    );
                 }
                 $_aid = isset($_vr['attr_id']) ? (int)$_vr['attr_id'] : 0;
                 $_oid = isset($_vr['option_id']) ? (int)$_vr['option_id'] : 0;
@@ -7729,6 +7738,7 @@ function _render_system_widget_catalog_item_view($product_group_id, $tree_json, 
             '__preorder'             => '0',
             '__preorder_date'        => '',
             '__preorder_label'       => '',
+            '__renewal_words'        => '',
             '__sku'                  => '',
             '__mpn'                  => '',
             '__gtin'                 => '',
@@ -8049,6 +8059,7 @@ function _render_system_widget_catalog_item_view($product_group_id, $tree_json, 
             '__out_of_stock_message' => pg_civ_stock_note($oos_notice, $p['out_of_stock_message'], $oos_label),
             // __preorder, __preorder_date, __preorder_label (includes/fn/preorder.php).
         ) + pg_preorder_tokens($p, pg_preorder_today()) + array(
+            '__renewal_words'        => h(pg_renewal_product_words($p)),
 
             // Identity
             '__sku'                  => isset($p['mpn']) ? (string)$p['mpn'] : '',  // alias

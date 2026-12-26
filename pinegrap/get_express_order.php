@@ -2463,11 +2463,15 @@ function get_express_order_content($properties) {
                     // update the grand total
                     $grand_total = $grand_total - $gift_card_discount;
                     
-                    $output_gift_card_discount =
-                        '<tr class="gift_card_discount">
-                            <td class="mobile_left" colspan="4" style="text-align: right">' . h((count($applied_gift_cards) > 1) ? lang('Gift Cards') : lang('Gift Card')) . ':</td>
-                            <td class="mobile_right" style="text-align: right">-' . prepare_price_for_output($gift_card_discount * 100, FALSE, $discounted_price = '', 'html') . '</td>
-                        </tr>';
+                    require_once(PG_FUNCTIONS_DIR . '/includes/fn/credit_in_totals.php');
+
+                    foreach (pg_credit_order_totals_lines((int) ($_SESSION['ecommerce']['order_id'] ?? 0), $gift_card_discount * 100) as $totals_line) {
+                        $output_gift_card_discount .=
+                            '<tr class="gift_card_discount">
+                                <td class="mobile_left" colspan="4" style="text-align: right">' . h($totals_line['label']) . ':</td>
+                                <td class="mobile_right" style="text-align: right">-' . prepare_price_for_output($totals_line['amount'], FALSE, $discounted_price = '', 'html') . '</td>
+                            </tr>';
+                    }
                 }
             }
             
@@ -3061,7 +3065,7 @@ function get_express_order_content($properties) {
             if ((ECOMMERCE_GIFT_CARD == true) && (count($applied_gift_cards) > 0)) {
                 $output_applied_gift_cards =
                     '<div class="applied_gift_cards" style="margin-bottom: 1em">
-                        <div class="heading">' . h(lang('Applied Gift Cards')) . '</div>
+                        <div class="heading">' . h(pg_credit_applied_heading(pg_credit_applied_cards((int) ($_SESSION['ecommerce']['order_id'] ?? 0)))) . '</div>
                         <div class="data">
                         <ul style="margin-top: 0em">';
                 
@@ -6109,6 +6113,10 @@ function get_express_order_content($properties) {
         // the order.
         $card_saved_message = ($card_saved_text !== '') ? pg_subscription_card_saved_page_message($card_saved_text, $page_id, $number_of_payment_methods > 1) : '';
 
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/credit_in_totals.php');
+        $gift_card_fields = pg_credit_layout_fields((int) ($_SESSION['ecommerce']['order_id'] ?? 0), (float) $gift_card_discount * 100,
+            function ($minor) { return prepare_price_for_output($minor, false, $discounted_price = '', 'html'); });
+
         $content = render_layout(array(
             'page_id' => $page_id,
             'messages' => $form->get_messages() . $access_account_line . $card_saved_message,
@@ -6142,6 +6150,11 @@ function get_express_order_content($properties) {
             'number_of_applied_gift_cards' => count($applied_gift_cards),
             'gift_card_discount' => $gift_card_discount,
             'gift_card_discount_info' => $gift_card_discount_info,
+            // Its two parts by name: the customer's store credit and the plain cards.
+            'store_credit_info' => $gift_card_fields['store_credit_info'],
+            'plain_gift_card_info' => $gift_card_fields['plain_gift_card_info'],
+            'gift_card_label' => $gift_card_fields['gift_card_label'],
+            'applied_gift_cards_label' => $gift_card_fields['applied_gift_cards_label'],
             'show_surcharge' => $show_surcharge,
             'surcharge' => $surcharge,
             'surcharge_info' => $surcharge_info,

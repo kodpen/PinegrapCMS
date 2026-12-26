@@ -1049,6 +1049,10 @@
             main.appendChild(this.dataStillLine());
         }
 
+        if (this.framesEmptyLine && this.framesEmptyLine()) {
+            main.appendChild(this.framesEmptyLine());
+        }
+
         this.animEls.limit = el('div', { class: 'pgie-anim-limit', 'aria-live': 'polite' });
         main.appendChild(this.animEls.limit);
 

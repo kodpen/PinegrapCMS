@@ -28,6 +28,8 @@ if (!defined('PG_FUNCTIONS_DIR')) {
     exit;
 }
 
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_line_title.php');
+
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_proofs.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/encryption_key.php');
 
@@ -281,7 +283,7 @@ function pg_order_proof_buyer_rows($order_id, $owner, $line_id = 0)
     $products = array();
 
     foreach ((array) db_items(
-        "SELECT order_items.id, order_items.product_name, products.short_description
+        "SELECT order_items.id, order_items.product_name, " . pg_order_line_title_sql() . " AS short_description
         FROM order_items
         LEFT JOIN products ON products.id = order_items.product_id
         WHERE order_items.id IN (" . implode(',', array_map('intval', array_keys($lines))) . ")") as $row) {

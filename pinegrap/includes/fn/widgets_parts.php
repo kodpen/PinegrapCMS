@@ -881,7 +881,7 @@ function pg_sw_cart_schedule_restore(&$loop, $rules)
 // gateway asks for one.
 function pg_sw_part_cart_schedule_field($value)
 {
-    $labels = array('schedule_period' => lang('Frequency'), 'schedule_payments' => lang('Number of Payments'),
+    $labels = array('schedule_period' => (lang(array('string' => 'Frequency (of payments)', 'if_known' => true)) ?? lang('Frequency')), 'schedule_payments' => lang('Number of Payments'),
                     'schedule_start' => lang('Start Date'));
     $label  = isset($labels[$value]) ? $labels[$value] : '';
     $star   = ($value === 'schedule_payments') ? pg_sw_part_when('__schedule_payments_required', 'not_empty') : array();

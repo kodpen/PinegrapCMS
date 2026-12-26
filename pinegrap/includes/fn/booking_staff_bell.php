@@ -52,6 +52,8 @@ function pg_booking_staff_bell_by_customer($source)
  */
 function pg_booking_staff_bell_target($account, $takes, $actors)
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/booking_agenda.php');
+
     $user_id = (int) ($account['user_id'] ?? 0);
 
     if (($user_id > 0) && in_array($user_id, $actors, true)) {
