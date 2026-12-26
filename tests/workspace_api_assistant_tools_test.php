@@ -376,6 +376,30 @@ function test_ws_api_task_note_of_a_connection()
 	pg_assert_same('WorkspaceMessageVia?', ws_api_task_note_schema()['via']);
 }
 
+// Whoever may not write in the task, as they do not see it any more, changes
+// and deletes no note there, a connection's own neither: the task is not
+// found, before the note is looked at.
+function test_ws_api_task_note_needs_its_task()
+{
+	$gone = array('id' => 4, 'role' => 3, 'member' => true, 'board' => false, 'assign' => false);
+	ws_rows_ahead_keep('task_people', array(2), array(2 => array(9)));
+	pg_assert_false(ws_can_see_task($gone, array('id' => 2, 'creator_id' => 9, 'channel_id' => 0, 'department_id' => 0)), 'somebody else\'s task');
+	pg_assert_true(ws_can_see_task($gone, array('id' => 2, 'creator_id' => 4, 'channel_id' => 0, 'department_id' => 0)), 'their own');
+	ws_rows_ahead_forget();
+
+	pg_assert_contains('!ws_can_see_task($viewer, $task)', workspace_api_assistant_tools_test_source('ws_api_task_or_404'));
+
+	foreach (array('ws_api_task_notes_update', 'ws_api_task_notes_delete') as $handler) {
+		$source = workspace_api_assistant_tools_test_source($handler);
+		$asked = array(strpos($source, 'ws_api_task_or_404('), strpos($source, 'ws_api_task_note_or_404('), strpos($source, 'ws_api_task_note_own_words('), strpos($source, 'api_dry_run_stop('));
+		$sorted = $asked;
+		sort($sorted);
+
+		pg_assert_false(in_array(false, $asked, true), $handler);
+		pg_assert_same($sorted, $asked, $handler . ': the task, the note, its writer, then the rehearsal');
+	}
+}
+
 // The upgrade step adds the column by the idempotent helper and a new site is
 // born with it, in the same place.
 function test_ws_task_note_connection_column()
