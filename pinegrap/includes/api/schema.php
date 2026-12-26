@@ -67,6 +67,8 @@ function api_version() {
 //             is refused rather than rounded, because rounding someone's price
 //             silently is worse than telling them the format is wrong
 //   list      array of objects, for the bulk endpoints
+//
+// 'mcp' => false on a parameter keeps it out of the route's MCP tool.
 function api_schema() {
 
 	$routes = array(
@@ -6369,20 +6371,88 @@ function api_schema() {
 			'scope'   => 'files:write',
 			'handler' => 'api_file_drawings_create',
 			'dry_run' => true,
-			'returns' => array('file' => 'File', 'texts' => 'integer', 'texts_left' => array(array('text' => 'string', 'reason' => 'string')), 'pictures_left' => array(array('picture' => 'string', 'reason' => 'string')), 'pending' => 'boolean', 'layers_kept' => 'boolean', 'layers_why' => 'string'),
+			'returns' => array('file' => 'File', 'texts' => 'integer', 'texts_left' => array(array('text' => 'string', 'reason' => 'string')), 'pictures_left' => array(array('picture' => 'string', 'reason' => 'string')), 'drawing' => 'string', 'pending' => 'boolean', 'layers_kept' => 'boolean', 'layers_why' => 'string'),
 			'status'  => 201,
 			'summary' => 'Draw a picture with words into Files',
 			'description' => 'A new file in the applications\' folder whose words stay text layers, so another language shows it translated. Send svg, or layers (texts and shapes); file lays a picture of the site under them. The answer gives texts (words that became layers) and texts_left with reasons; pending is true while an open panel page still has to draw it.',
-			'details' => 'The file opens in the Artifact Canvas with its layers. The application\'s owner has to be allowed to edit the folder (403 forbidden). texts_left gives a reason word: filter, mask, clip, blend, path, slant, font, part, line, fill, stroke, style, rtl, long, covered or reused; pictures_left the same for the SVG\'s pictures, file for one that is not a public file of the site. Words and shapes over file alone keep that file\'s format (JPEG, PNG, WebP or AVIF); any other drawing is a PNG. layers_kept is false when the picture was saved but its layers were not, and layers_why says why. A rehearsal answers name, width, height, texts, texts_left and pictures_left and writes nothing.',
+			'details' => 'The file opens in the Artifact Canvas with its layers. The application\'s owner has to be allowed to edit the folder (403 forbidden). texts_left gives a reason word: filter, mask, clip, blend, path, slant, font, part, line, fill, stroke, style, rtl, long, covered or reused; pictures_left the same for the SVG\'s pictures, file for one that is not a public file of the site. Words and shapes over file alone keep that file\'s format (JPEG, PNG, WebP or AVIF); any other drawing is a PNG. layers_kept is false when the picture was saved but its layers were not, and layers_why says why. With drawing, the 3D drawing\'s full size is waited for at most 15 seconds and kept as a file of its own beside the picture; drawing in the answer is full, or draft when it was not there in time (the Artifact Canvas puts it in when the file is opened), and empty without one; 403 drawing_off while the site makes no 3D drawings. A rehearsal answers name, width, height, texts, texts_left and pictures_left and writes nothing.',
 			'params'  => array(
 				array('name' => 'name',        'in' => 'body', 'type' => 'string', 'max_length' => 80, 'description' => 'File name; the extension is set by the picture. A name already in use gets a [1] suffix.'),
 				array('name' => 'description', 'in' => 'body', 'type' => 'string', 'max_length' => 500, 'description' => 'What the picture shows: the site uses it as the image\'s alternative text.'),
 				array('name' => 'svg',         'in' => 'body', 'type' => 'string', 'max_length' => 1048576, 'description' => 'The drawing as SVG, at most 1 MB. Its texts, at any depth, become text layers; its pictures are public files of the site, named by their address. Send this or layers.'),
 				array('name' => 'layers',      'in' => 'body', 'type' => 'list', 'of' => array('type' => 'string', 'text' => 'string', 'preset' => 'string', 'shape' => 'string', 'x' => 'number', 'y' => 'number', 'w' => 'number', 'h' => 'number', 'x1' => 'number', 'y1' => 'number', 'x2' => 'number', 'y2' => 'number', 'size' => 'number', 'weight' => 'number', 'align' => 'string', 'font' => 'string', 'color' => 'string', 'fill' => 'string', 'opacity' => 'number'), 'max_items' => 12, 'description' => 'Texts and shapes from back to front: type text (text; preset heading, subheading or body; font, size, weight, align, color) or shape (shape rectangle or ellipse with w and h, or line with x1, y1, x2, y2; color, fill solid or none), x and y the top left corner in pixels of the board, centred when left out; opacity 0 to 1. Send this or svg.'),
 				array('name' => 'file',        'in' => 'body', 'type' => 'string', 'max_length' => 2000, 'description' => 'A picture of the site under the drawing, by its id or address, filling the board and cut to it. One that GET /files lists.'),
+				array('name' => 'drawing',     'in' => 'body', 'type' => 'string', 'max_length' => 64, 'mcp' => false, 'description' => 'Instead of file: the id of a finished 3D draft of this application (POST /files/drawings/3d-drafts), filling the board; width and height left out are its board\'s.'),
 				array('name' => 'width',       'in' => 'body', 'type' => 'int', 'min' => 16, 'max' => 4000, 'description' => 'Pixels. Left out: the SVG\'s own, else the file\'s, else 1200. An SVG is fitted into the size asked for.'),
 				array('name' => 'height',      'in' => 'body', 'type' => 'int', 'min' => 16, 'max' => 4000, 'description' => 'Pixels. Left out: the SVG\'s own, else the file\'s, else 600.'),
 				array('name' => 'background',  'in' => 'body', 'type' => 'string', 'max_length' => 20, 'description' => '#rrggbb or transparent; white when left out.')
+			)
+		),
+
+		// The 3D drawings (includes/api/resources/file_drawings_3d.php). They are
+		// no tools of the MCP server, which would offer them also on a site that
+		// makes none.
+		array(
+			'id'      => 'files.drawings.3d_guide',
+			'method'  => 'GET',
+			'path'    => '/files/drawings/3d-guide',
+			'scope'   => 'files:read',
+			'handler' => 'api_file_drawing_3d_guide',
+			'mcp'     => false,
+			'returns' => array('text' => 'string', 'note' => 'string'),
+			'summary' => 'Read how a 3D drawing is described',
+			'description' => 'How the recipe of a picture with the look of a 3D render is written: in text the guide, the list of ready things and the recipes of the two finished examples nearest to for; in note how the drawing is made and used. English, about 20,000 characters; read it once, before the first POST /files/drawings/3d-drafts. 403 drawing_off while the site makes no 3D drawings, 503 when the guide cannot be had.',
+			'params'  => array(
+				array('name' => 'for', 'in' => 'query', 'type' => 'string', 'max_length' => 500, 'description' => 'What the picture is for, in any language, such as "a cover about coffee, title on the left": it picks the examples.')
+			)
+		),
+
+		array(
+			'id'      => 'files.drawings.3d_drafts.create',
+			'method'  => 'POST',
+			'path'    => '/files/drawings/3d-drafts',
+			'scope'   => 'files:write',
+			'handler' => 'api_file_drawing_3d_draft',
+			'mcp'     => false,
+			'dry_run' => true,
+			'returns' => array('id' => 'string', 'state' => 'string', 'size' => 'integer[]', 'items' => 'object', 'free' => 'object', 'beside' => 'object', 'places_are' => 'string', 'room' => 'object?', 'board' => 'integer[]', 'notes' => 'string[]', 'picture' => 'string', 'note' => 'string'),
+			'summary' => 'Draw a 3D draft',
+			'description' => 'Draws a picture with the look of a 3D render from a recipe, as a draft, and waits up to 20 seconds for it. Send scene, or from with change. The answer gives its id, its things with their boxes and the places words fit on (items), the free share of each side (free, beside), board, the size in pixels of a picture made of it, room, the empty space beside the things in the pixels of board (null when no side is free enough, or for a cut-out), notes on what to look at, and picture, the address of its look. No file is made: POST /files/drawings with drawing lays it under your words.',
+			'details' => 'state running: it is still being drawn, ask GET /files/drawings/3d-drafts/{id} again. A draft is kept for two days and is this application\'s alone; the same recipe is the same draft and counts once. A recipe the drawing service refuses is 422 with its reason, to mend that place alone, and does not count. 403 drawing_off while the site makes no 3D drawings; 429 quota_exceeded when the day\'s drafts of the licence or the site are used up (Retry-After says when they start again); 429 rate_limited past 30 orders a minute of one application; 503 when the drawing service is away. A rehearsal checks the call and the form of the recipe; it draws nothing and asks the drawing service nothing.',
+			'params'  => array(
+				array('name' => 'scene',  'in' => 'body', 'type' => 'string', 'max_length' => 60000, 'description' => 'The whole recipe: a JSON object written as a text, as GET /files/drawings/3d-guide describes it. Send this or from.'),
+				array('name' => 'from',   'in' => 'body', 'type' => 'string', 'max_length' => 64, 'description' => 'The id of a draft of this application to change. Send this or scene.'),
+				array('name' => 'change', 'in' => 'body', 'type' => 'string', 'max_length' => 60000, 'description' => 'With from: only what changes, a JSON object written as a text, such as {"light":"warm","items":{"box":{"turn":20},"star":null}}. Left out, the draft itself is asked for again.')
+			)
+		),
+
+		array(
+			'id'      => 'files.drawings.3d_drafts.get',
+			'method'  => 'GET',
+			'path'    => '/files/drawings/3d-drafts/{id}',
+			'scope'   => 'files:read',
+			'handler' => 'api_file_drawing_3d_get',
+			'mcp'     => false,
+			'returns' => array('id' => 'string', 'state' => 'string', 'size' => 'integer[]', 'items' => 'object', 'free' => 'object', 'beside' => 'object', 'places_are' => 'string', 'room' => 'object?', 'board' => 'integer[]', 'notes' => 'string[]', 'picture' => 'string', 'note' => 'string', 'reason' => 'string', 'scene' => 'string'),
+			'summary' => 'One 3D draft',
+			'description' => 'How far a draft of POST /files/drawings/3d-drafts is, waited for up to 20 seconds while it runs: state is running, done, refused or failed, with reason for the last two. A finished one has the fields of that answer and scene, its whole recipe as drawn. 404 not_found for a draft this application did not make or that is no longer kept (two days). 403 drawing_off while the site makes no 3D drawings.',
+			'params'  => array(
+				array('name' => 'id', 'in' => 'path', 'type' => 'string', 'max_length' => 64, 'required' => true)
+			)
+		),
+
+		array(
+			'id'      => 'files.drawings.3d_drafts.picture',
+			'method'  => 'GET',
+			'path'    => '/files/drawings/3d-drafts/{id}/picture',
+			'scope'   => 'files:read',
+			'handler' => 'api_file_drawing_3d_picture',
+			'mcp'     => false,
+			'binary'  => true,
+			'summary' => 'The picture of a 3D draft',
+			'description' => 'A finished draft as a JPEG of at most 1024 px on its long side, its own bytes rather than JSON: look at it before you use the draft. 404 not_found for a draft that is not finished, that this application did not make or that is no longer kept (two days). 403 drawing_off while the site makes no 3D drawings.',
+			'params'  => array(
+				array('name' => 'id', 'in' => 'path', 'type' => 'string', 'max_length' => 64, 'required' => true)
 			)
 		),
 
@@ -8154,6 +8224,7 @@ function api_error_catalogue() {
 		'job_token_invalid'        => array(403, 'X-Pinegrap-Job (MCP argument job) holds no token made for this assistant job and this application.'),
 		'job_ended'                => array(403, 'The assistant job the token was given for has ended; its token ended with it.'),
 		'outside_permission'       => array(403, 'The call is beyond what the assistant job may do: the flow box\'s permission, the site\'s settings or the rights of the person the flow runs for. Leave that record and go on.'),
+		'drawing_off'              => array(403, 'The site makes no 3D drawings now: no licence with them, or they are switched off on Connections. Do not ask again until a person has changed that.'),
 		'application_disabled'     => array(403, 'The application was switched off in the panel.'),
 		'application_expired'      => array(403, 'The application reached the date it was set to stop working.'),
 		'owner_unavailable'        => array(403, 'The account that owns the application is gone or cannot be used.'),

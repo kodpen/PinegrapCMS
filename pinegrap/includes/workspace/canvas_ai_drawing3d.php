@@ -104,6 +104,25 @@ function ws_canvas_ai_drawing_closed(array $context = array())
 }
 
 /**
+ * The refusal of a drawing that cannot be made on this site now, for an
+ * assistant's tool and for the API.
+ *
+ * @param array $context
+ * @return array|null error, code (off or used), wait; null when one can
+ */
+function ws_canvas_ai_drawing_shut(array $context = array())
+{
+    $closed = ws_canvas_ai_drawing_closed($context);
+
+    if ($closed === '') {
+        return null;
+    }
+
+    return array('error' => 'No 3D drawing can be made now: ' . $closed . '.')
+        + (pg_drawing_3d_offered($context) ? array('code' => 'used', 'wait' => ws_canvas_ai_drawing_used_wait($context)) : array('code' => 'off'));
+}
+
+/**
  * In how many seconds the day's drafts start again; 0 when it is not known.
  *
  * @param array $context
@@ -192,6 +211,12 @@ function ws_canvas_ai_drawing_run($row, &$state, $name, $args, array $context = 
 {
     $told = ws_canvas_ai_drawing_answer($row, $state, $name, $args, $context);
 
+    // A request with a page is the Studio's, a note's aside.
+    if (isset($told['error']) && ((int) ($row['page_id'] ?? 0) > 0) && ((int) ($row['note_id'] ?? 0) === 0)) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/picture_drawing_3d.php');
+        $told['error'] = pg_picture_drawing_3d_said($told['error']);
+    }
+
     return is_array($told) ? array_diff_key($told, array('code' => 1, 'field' => 1, 'wait' => 1)) : $told;
 }
 
@@ -233,11 +258,10 @@ function ws_canvas_ai_drawing_answer($row, &$state, $name, $args, array $context
         $state['tools_loaded'] = array_values(array_unique(array_merge((array) ($state['tools_loaded'] ?? array()), array('canvas', 'drawing3d'))));
     }
 
-    $closed = ws_canvas_ai_drawing_closed($context);
+    $shut = ws_canvas_ai_drawing_shut($context);
 
-    if ($closed !== '') {
-        return array('error' => 'No 3D drawing can be made now: ' . $closed . '. Tell the person so in a plain sentence. A draft you have already can still be placed.')
-            + (pg_drawing_3d_offered($context) ? array('code' => 'used', 'wait' => ws_canvas_ai_drawing_used_wait($context)) : array('code' => 'off'));
+    if ($shut !== null) {
+        return array('error' => $shut['error'] . ' Tell the person so in a plain sentence. A draft you have already can still be placed.') + $shut;
     }
 
     // Nothing here holds the session while the address is waited for.
@@ -628,6 +652,68 @@ function ws_canvas_ai_drawing_room($result, $board)
 }
 
 /**
+ * The refusal of a recipe or a change that is no JSON object. Pure.
+ *
+ * @param string $field scene or change
+ * @return array error, code, field
+ */
+function ws_canvas_ai_drawing_unread($field)
+{
+    return array('error' => $field . ' is one JSON object of at most ' . PG_DRAWING_3D_SCENE_BYTES . ' bytes, written as a text: it could not be read. Nothing was drawn.', 'code' => 'invalid', 'field' => $field);
+}
+
+/**
+ * A draft ordered and waited for, within its orderer's number of a minute.
+ *
+ * @param stdClass $scene
+ * @param array    $more    change
+ * @param string   $who     whose orders are counted: a person's id, or what
+ *                          stands for an application
+ * @param string   $field   the field a refused recipe is told of
+ * @param array    $context rate: the limit's counter, waf_rate_exceeded()
+ * @return array ws_canvas_ai_drawing_waited()'s; minute: true for the
+ *               refusal of too many orders
+ */
+function ws_canvas_ai_drawing_order(stdClass $scene, array $more, $who, $field, array $context)
+{
+    $rate = $context['rate'] ?? 'waf_rate_exceeded';
+
+    if (is_callable($rate) && call_user_func($rate, 'drawing_3d|' . $who, 'drawing_3d', PG_DRAWING_3D_PER_MINUTE, 60)) {
+        return array('error' => 'Too many 3D drawings were asked for in a minute.', 'code' => 'busy', 'wait' => 60, 'minute' => true);
+    }
+
+    return ws_canvas_ai_drawing_waited(pg_drawing_3d_order('draft', $scene, $more, 10, $context), $field, $context);
+}
+
+/**
+ * An order's answer, waited for once more while the drawing runs.
+ *
+ * @param array  $read    pg_drawing_3d_order()'s or _read()'s
+ * @param string $field
+ * @param array  $context
+ * @return array told (pg_drawing_3d_told()'s, done or running), result; or
+ *               error, code, wait, field
+ */
+function ws_canvas_ai_drawing_waited(array $read, $field, array $context)
+{
+    if ($read['result'] === 'running') {
+        $read = pg_drawing_3d_read($read['id'], 10, $context);
+    }
+
+    $told = pg_drawing_3d_told($read, $context);
+
+    if ($told['state'] === 'refused') {
+        return array('error' => 'The recipe was refused: ' . (($told['details'] !== '') ? $told['details'] : 'it cannot be drawn') . '. Mend that place alone and send it again.', 'code' => 'refused', 'field' => $field);
+    }
+
+    if (!in_array($told['state'], array('done', 'running'), true)) {
+        return array('error' => 'Not drawn: ' . $told['message'], 'code' => in_array($told['state'], array('off', 'used', 'busy', 'failed'), true) ? $told['state'] : 'away', 'wait' => $told['wait']);
+    }
+
+    return array('told' => $told, 'result' => $read['body']->result ?? null);
+}
+
+/**
  * draw_3d: the recipe checked for its form alone, ordered as a draft and
  * waited for, 10 seconds twice.
  *
@@ -659,7 +745,7 @@ function ws_canvas_ai_drawing_draw($row, &$state, $args, $file, array $context)
     if ($again) {
         $as = $drafts[$from]['as'];
         $sum = (string) ($drafts[$from]['sum'] ?? '');
-        $read = pg_drawing_3d_read($drafts[$from]['id'], 10, $context);
+        $made = ws_canvas_ai_drawing_waited(pg_drawing_3d_read($drafts[$from]['id'], 10, $context), 'change', $context);
     } else {
         if (count($drafts) >= WS_CANVAS_AI_DRAFTS) {
             return ws_canvas_ai_drawing_full();
@@ -686,7 +772,7 @@ function ws_canvas_ai_drawing_draw($row, &$state, $args, $file, array $context)
         $change = $given['change'] ? ws_canvas_ai_drawing_json($args['change']) : new stdClass();
 
         if (!($scene instanceof stdClass) || ($change === null)) {
-            return array('error' => ($change === null ? 'change' : 'scene') . ' is one JSON object of at most ' . PG_DRAWING_3D_SCENE_BYTES . ' bytes, written as a text: it could not be read. Nothing was drawn.', 'code' => 'invalid', 'field' => ($change === null) ? 'change' : 'scene');
+            return ws_canvas_ai_drawing_unread(($change === null) ? 'change' : 'scene');
         }
 
         if ($turning && ($as === 'ground')) {
@@ -706,29 +792,18 @@ function ws_canvas_ai_drawing_draw($row, &$state, $args, $file, array $context)
         }
 
         // The same number a person's own orders on the canvas count under.
-        $rate = $context['rate'] ?? 'waf_rate_exceeded';
-
-        if (is_callable($rate) && call_user_func($rate, 'drawing_3d|' . (int) ($row['requested_by'] ?? 0), 'drawing_3d', PG_DRAWING_3D_PER_MINUTE, 60)) {
-            return array('error' => 'Too many 3D drawings were asked for in a minute. Place what you have, or tell the person to ask again in a minute.', 'code' => 'busy', 'wait' => 60);
-        }
-
-        $read = pg_drawing_3d_order('draft', $scene, $more, 10, $context);
+        $made = ws_canvas_ai_drawing_order($scene, $more, (string) (int) ($row['requested_by'] ?? 0), ($from !== '') ? 'change' : 'scene', $context);
     }
 
-    if ($read['result'] === 'running') {
-        $read = pg_drawing_3d_read($read['id'], 10, $context);
+    if (isset($made['error'])) {
+        $minute = !empty($made['minute']);
+        unset($made['minute']);
+
+        return ($made['code'] === 'refused') ? $made : array('error' => $made['error'] . ($minute ? ' Place what you have, or tell the person to ask again in a minute.'
+            : ' Tell the person so in a plain sentence and do not try again in this answer.' . ($drafts ? ' A draft you have already can still be placed.' : ''))) + $made;
     }
 
-    $told = pg_drawing_3d_told($read, $context);
-
-    if ($told['state'] === 'refused') {
-        return array('error' => 'The recipe was refused: ' . (($told['details'] !== '') ? $told['details'] : 'it cannot be drawn') . '. Mend that place alone and send it again.', 'code' => 'refused', 'field' => ($from !== '') ? 'change' : 'scene');
-    }
-
-    if (!in_array($told['state'], array('done', 'running'), true)) {
-        return array('error' => 'Not drawn: ' . $told['message'] . ' Tell the person so in a plain sentence and do not try again in this answer.' . ($drafts ? ' A draft you have already can still be placed.' : ''),
-            'code' => in_array($told['state'], array('off', 'used', 'busy', 'failed'), true) ? $told['state'] : 'away', 'wait' => $told['wait']);
-    }
+    $told = $made['told'];
 
     $name = ws_canvas_ai_drawing_keep((int) $row['id'], $told['id'], $as, $turning);
 
@@ -748,7 +823,7 @@ function ws_canvas_ai_drawing_draw($row, &$state, $args, $file, array $context)
         return array('drawing' => $name, 'state' => 'running', 'note' => 'It is still being drawn. Ask for it once more with from "' . $name . '" and no change, then place it; if it is not there then, say so.');
     }
 
-    $result = $read['body']->result;
+    $result = $made['result'];
     // A new canvas takes the drawing's shape (draw_canvas).
     $new = ($asked === array()) ? ws_canvas_design3d_board($result) : null;
     $board = $new ?? $asked['size'] ?? null;
@@ -845,6 +920,22 @@ function ws_canvas_ai_drawing_look($id, $result, array $context)
 function ws_canvas_ai_drawing_look_path($id, array $context = array())
 {
     return (preg_match('/\A[0-9a-f]{32}\z/', (string) $id) === 1) ? pg_drawing_3d_folder($context) . '/' . $id . '.jpg' : '';
+}
+
+/**
+ * The kept look of a drawing, asked for once more when it is not here.
+ *
+ * @param string $id
+ * @param array  $context
+ * @return string its path, '' for none
+ */
+function ws_canvas_ai_drawing_look_kept($id, array $context = array())
+{
+    if (ws_canvas_ai_drawing_look_url($id, $context) === '') {
+        ws_canvas_ai_drawing_look($id, pg_drawing_3d_kept($id, $context)->answer->result ?? null, array('sees' => true) + $context);
+    }
+
+    return (ws_canvas_ai_drawing_look_url($id, $context) !== '') ? ws_canvas_ai_drawing_look_path($id, $context) : '';
 }
 
 /**

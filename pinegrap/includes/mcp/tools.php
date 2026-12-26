@@ -238,6 +238,14 @@ function pg_mcp_tool_from_route($route) {
 
 	foreach ((isset($route['params']) ? $route['params'] : array()) as $param) {
 
+		// A field only the API takes: what it names is had by routes that are
+		// no tools.
+		if (isset($param['mcp']) && ($param['mcp'] === false)) {
+
+			continue;
+
+		}
+
 		$properties[$param['name']] = pg_mcp_param_schema($param);
 
 		if (isset($route['mcp_brief'])) {
