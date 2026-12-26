@@ -70,6 +70,8 @@ function pg_form_opened_kinds($table)
  */
 function pg_form_opened_digest($value, $kind)
 {
+    // A field posted as a list compares by all of it.
+    $value = is_array($value) ? json_encode($value) : $value;
     $value = is_bool($value) ? ($value ? '1' : '0') : trim(str_replace(array("\r\n", "\r"), "\n", (string) $value));
 
     if (($kind === 'number') || (($kind === 'number_null') && ($value !== ''))) {
