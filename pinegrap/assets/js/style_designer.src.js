@@ -50888,6 +50888,36 @@ const StyleDesigner = (function () {
             });
         }
 
+        // ── Select-type group settings ────────────────────────────────────
+        var attrDisplayEl = document.getElementById('sd-sw-attr-display');
+        if (attrDisplayEl) {
+            attrDisplayEl.addEventListener('change', function () {
+                var sid = parseInt(this.dataset.swId, 10);
+                if (!sid) return;
+                var v = (this.value === 'dropdown') ? 'dropdown' : 'buttons';
+                _patchSysCfg(sid, function (cfg) { cfg.attribute_display = v; });
+            });
+        }
+        var showCartEl = document.getElementById('sd-sw-show-cart');
+        if (showCartEl) {
+            showCartEl.addEventListener('change', function () {
+                var sid = parseInt(this.dataset.swId, 10);
+                if (!sid) return;
+                var on = !!this.checked;
+                _patchSysCfg(sid, function (cfg) { cfg.show_add_to_cart = on; });
+            });
+        }
+        var oosEl = document.getElementById('sd-sw-oos-behavior');
+        if (oosEl) {
+            oosEl.addEventListener('change', function () {
+                var sid = parseInt(this.dataset.swId, 10);
+                if (!sid) return;
+                var v = this.value;
+                if (['disable','hide','show'].indexOf(v) === -1) v = 'disable';
+                _patchSysCfg(sid, function (cfg) { cfg.out_of_stock_behavior = v; });
+            });
+        }
+
         // ── catalog "Add to Cart" per-card settings ─────────────────────
         // The label / CSS-class handlers were removed with their inputs — the
         // caption and styling belong to the button the designer places, not to
