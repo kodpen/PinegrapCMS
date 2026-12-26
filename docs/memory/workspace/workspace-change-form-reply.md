@@ -1,6 +1,6 @@
 ---
 name: workspace-change-form-reply
-description: An assistant's reply to a form submission and a contact tied to a stored one (form kind, actions reply and contact, fields message, contact, chosen): checks, card, chain, two contacts on one address, a failed mail
+description: An assistant's reply to a form submission and a contact tied to a stored one (form kind, actions reply and contact): checks, card, chain, two contacts on one address, a failed mail
 ---
 
 ## What do the two actions do?
