@@ -151,7 +151,7 @@ function ws_inbox_rows_ahead($viewer, $rows, $describe = false)
 /**
  * Reads what the sentences of these lines need beside the records they name:
  * the people, the approval of a message, the words and the run kept beside a
- * line.
+ * line, and what bell_words_ahead.php reads for the other kinds.
  *
  * @param array[]  $rows ws_inbox rows
  * @param callable $of   the rows of some kinds
@@ -167,13 +167,28 @@ function ws_inbox_words_ahead($rows, $of)
         ws_rows_ahead_read('approval', "SELECT * FROM ws_approvals", 'message_id', array_column($asked, 'message_id'), '', 'message_id');
     }
 
+    $channel_ids = ws_inbox_notices_ahead($of);
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bell_words_ahead.php');
+
+    return array_merge($channel_ids, ws_bell_words_ahead($of));
+}
+
+/**
+ * Reads the words that stand beside these lines and the runs they tell of.
+ *
+ * @param callable $of the rows of some kinds
+ * @return int[] the channels those words point at
+ */
+function ws_inbox_notices_ahead($of)
+{
     if (!function_exists('ws_scheduled_chains_ready') || !ws_scheduled_chains_ready()) {
         return array();
     }
 
     // The kinds whose words stand beside the line.
     $noted = array_column($of(array_merge(ws_leave_kinds(),
-        array('scheduled_notice', 'flow_finished', 'flow_shared', 'flows_stopped', 'flow_taken_over', 'wtable_shared', 'note_group_shared', 'mail_app_limit', 'task_taken'))), 'id');
+        array('scheduled_notice', 'flow_finished', 'flow_shared', 'flows_stopped', 'flow_taken_over', 'wtable_shared', 'wtable_taken', 'note_group_shared', 'mail_app_limit', 'task_taken', 'work_handed'))), 'id');
     $notices = ws_rows_ahead_read('notice', "SELECT n.inbox_id, n.action_id, n.text, a.name, a.channel_id, a.message_id
         FROM ws_scheduled_notices n
         LEFT JOIN ws_scheduled_actions a ON a.id = n.action_id", 'n.inbox_id', $noted, '', 'inbox_id');

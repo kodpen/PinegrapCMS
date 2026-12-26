@@ -37,7 +37,7 @@ function order_refund_service_test_send($case)
 {
 	$case += array('order' => array(), 'answer' => array(), 'log' => array(), 'locked' => false);
 	$case['order'] += array('id' => 9, 'order_number' => '1009', 'status' => 'complete', 'total' => 10000, 'refunded_amount' => 2500, 'transaction_id' => 'pi_1');
-	$case['ask'] += array('cents' => null, 'quantities' => null, 'refunded_was' => 2500, 'money_elsewhere' => false, 'unclear_looked' => false);
+	$case['ask'] += array('cents' => null, 'quantities' => null, 'refunded_was' => 2500, 'money_elsewhere' => false);
 	$case['answer'] += array('success' => false, 'unclear' => false, 'error' => '', 'refund_reference' => '', 'log' => array());
 
 	return pg_test_php_run('$case = json_decode(' . var_export(json_encode($case), true) . ', true);' . <<<'PHP'
@@ -50,17 +50,16 @@ define('BASE_CURRENCY_CODE', 'USD');
 function pg_order_amount_currency($order, $base) { return ($order['charged_currency'] ?? '') ?: $base; }
 function pg_money_fraction_refusal($label, $minor, $code, $stored = null) { return (($code === 'JPY') && ($minor % 100) && ($minor !== $stored)) ? 'fraction' : ''; }
 function e($t) { return addslashes((string) $t); }
-function db_item($q) {
-	if (!preg_match("/log_description LIKE '(.*)'\\)/", $q, $m)) { return $GLOBALS['case']['order']; }
-	foreach ($GLOBALS['lines'] as $line) { if (preg_match('/^' . str_replace('%', '.*', preg_quote(stripslashes($m[1]), '/')) . '$/', $line)) { return array('log_id' => 1, 'log_timestamp' => time(), 'log_description' => $line); } }
-	return null; }
+// The table of refund attempts is not there: tests/order_refund_attempts_test.php.
+function db_item($q) { return $GLOBALS['case']['order']; }
 function db_items($q) { return array(); }
 function db_value($q) { if (strpos($q, 'GET_LOCK') !== false) { return $GLOBALS['case']['locked'] ? 0 : 1; }
 	return (strpos($q, 'refunded_amount') !== false) ? $GLOBALS['case']['order']['refunded_amount'] + 1000 : ''; }
 function db($q) { $GLOBALS['sql'][] = $q; }
+class db { public static $con = null; }
 function log_activity($line, $user = '') { $GLOBALS['lines'][] = $line; }
 function waf_table_has_column($t, $c) { return true; }
-function pg_schema_has($t, $c) { return true; }
+function pg_schema_has($t, $c) { return $t !== 'order_refund_attempts'; }
 function pg_payment_refund_driver($order) { return 'stripe'; }
 function pg_payment_provider_label($key) { return 'Stripe'; }
 function pg_payment_log_name($key) { return 'Stripe'; }
@@ -90,8 +89,9 @@ function test_order_refund_service_books_what_the_service_paid()
 	pg_assert_same(true, $run['ok'] ?? json_encode($run));
 	pg_assert_same(array(1000), $run['calls'], 'asked once');
 	pg_assert_same('re_7', $run['reference']);
-	pg_assert_contains('refunded_amount = COALESCE(refunded_amount, 0) + 1000', $run['sql'][0]);
-	pg_assert_contains("'1000', 'refund', 're_7'", $run['sql'][1]);
+	pg_assert_contains('refunded_amount = COALESCE(refunded_amount, 0) + 1000', $run['sql'][1]);
+	pg_assert_contains("'1000', 'refund', 're_7'", $run['sql'][2]);
+	pg_assert_same(array('START TRANSACTION', 'COMMIT'), array($run['sql'][0], $run['sql'][3]), 'as one write');
 	pg_assert_same('released', end($run['sql']), 'the lock is let go last');
 }
 
@@ -142,28 +142,13 @@ function test_order_refund_service_refusal_books_nothing()
 	pg_assert_same(array(), $run['lines'], 'and leaves no trace that holds back the next one');
 }
 
-// Nobody knows whether the money went: nothing is booked, the Site Log keeps
-// the trace, and the next call is held back until somebody has looked.
-function test_order_refund_service_no_clear_answer_holds_back_the_next()
+function test_order_refund_service_no_clear_answer_books_nothing()
 {
-	$first = order_refund_service_test_send(array('ask' => array('cents' => 1000), 'answer' => array('unclear' => true, 'error' => 'Not reached.')));
+	$run = order_refund_service_test_send(array('ask' => array('cents' => 1000), 'answer' => array('unclear' => true, 'error' => 'Not reached.')));
 
-	pg_assert_same('unclear', $first['code'] ?? json_encode($first));
-	pg_assert_same(true, $first['unclear']);
-	pg_assert_same(array('released'), $first['sql'], 'nothing is booked');
-	pg_assert_same(1, count($first['lines']));
-
-	$paid = array('success' => true, 'refund_reference' => 're_8');
-	$again = order_refund_service_test_send(array('ask' => array('cents' => 1000), 'answer' => $paid, 'log' => $first['lines']));
-	pg_assert_same('refund_unclear', $again['code']);
-	pg_assert_same(array(), $again['calls'], 'the service is not asked again');
-	pg_assert_contains('Stripe', $again['error'], 'it says where to look');
-
-	$looked = order_refund_service_test_send(array('ask' => array('cents' => 1000, 'unclear_looked' => true), 'answer' => $paid, 'log' => $first['lines']));
-	pg_assert_same(true, $looked['ok']);
-
-	$other = order_refund_service_test_send(array('ask' => array('cents' => 1000), 'answer' => $paid, 'log' => $first['lines'], 'order' => array('order_number' => '100')));
-	pg_assert_same(true, $other['ok'], 'order 100 is not held back by order 1009');
+	pg_assert_same('unclear', $run['code'] ?? json_encode($run));
+	pg_assert_same(true, $run['unclear']);
+	pg_assert_same(array('released'), $run['sql'], 'nothing is booked');
 }
 
 function order_refund_service_test_source()
@@ -223,7 +208,7 @@ function test_order_refund_service_no_clear_answer_keeps_the_key()
 	pg_assert_contains("if (!\$done['ok'] && !\$done['unclear']) {", $route);
 	pg_assert_same(false, strpos($unclear, 'api_fail('), 'no error once the money may have moved');
 	pg_assert_true(strpos($route, 'api_dry_run_stop(') < strpos($route, 'pg_order_refund_send('), 'a dry run sends nothing');
-	pg_assert_contains("'unclear_looked'  => !empty(\$params['confirm_unclear'])", $route);
+	pg_assert_contains("'source'          => 'api'", $route, 'the attempt says which door sent it');
 }
 
 // Runs pg_order_refund_follow() with a stand-in for the cancellation and
@@ -274,8 +259,9 @@ function test_order_refund_service_hands_the_booking_answer_on()
 	pg_assert_true(array_key_exists('given', $part) && ($part['given'] === null), 'a part refund cancels neither');
 
 	$screen = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/view_order.php');
-	$handler = substr($screen, (int) strpos($screen, '$refund_followed = pg_order_refund_follow('), 2600);
-	pg_assert_contains("pg_order_cancel_stock_asked(\$liveform->get_field_value('cancel_booking_shown'), \$liveform->get_field_value('cancel_booking')));", $handler, 'the refund window\'s switch');
+	$handler = substr($screen, (int) strpos($screen, '$refund_done = pg_order_refund_send('), 4800);
+	pg_assert_contains("'cancel_booking'  => pg_order_cancel_stock_asked(\$liveform->get_field_value('cancel_booking_shown'), \$liveform->get_field_value('cancel_booking')),", $screen, 'the refund window\'s switch');
+	pg_assert_contains("\$refund_ask['cancel_booking']);", $handler);
 	pg_assert_contains("pg_booking_deposit_cancel_notices_for(\$response['booking'] ?? null, \$user)", $handler, 'its notice');
 
 	$route = pg_test_function_source('api_orders_refund_service');

@@ -81,8 +81,8 @@ function pg_refund_elsewhere_part($paid, $given, $elsewhere, $amount)
  * @return array amount, currency, invoices (rows with id, full_number, amount:
  *               what stands there), takes (the allocations the amount comes
  *               off: settlement, id, full_number, amount, currency, in the
- *               receipt's currency; pg_refund_elsewhere_read() adds locked,
- *               doc_date, exchange_rate and amount_base)
+ *               receipt's currency; pg_refund_elsewhere_read() adds doc_date,
+ *               exchange_rate, payment_method and amount_base)
  */
 function pg_refund_elsewhere_count(array $receipts, array $order, array $payouts, array $refund)
 {
@@ -262,32 +262,6 @@ function pg_refund_elsewhere_gone($order_id, $made = false)
 }
 
 /**
- * The allocations a yes may lower: one dated in the closed period stays as it
- * was filed. Pure.
- *
- * @param array $found pg_refund_elsewhere()
- * @return array of its takes
- */
-function pg_refund_elsewhere_open(array $found)
-{
-    return array_values(array_filter($found['takes'], function ($take) {
-        return ($take['locked'] ?? '') === '';
-    }));
-}
-
-/**
- * Why some of it stays where it is: the period lock's sentence, '' when all
- * of it can be taken off. Pure.
- *
- * @param array $found pg_refund_elsewhere()
- * @return string
- */
-function pg_refund_elsewhere_locked(array $found)
-{
-    return (string) (array_values(array_filter(array_column($found['takes'], 'locked')))[0] ?? '');
-}
-
-/**
  * Nothing stands elsewhere.
  *
  * @return array pg_refund_elsewhere()
@@ -309,6 +283,8 @@ function pg_refund_elsewhere_nothing()
  */
 function pg_refund_elsewhere_read($order_id, $amount, array $payout, $gone = '')
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/erp_settled.php');
+
     $nothing = pg_refund_elsewhere_nothing();
 
     if (!defined('ERP_ENABLED') || !ERP_ENABLED || ($order_id <= 0)) {
@@ -332,7 +308,7 @@ function pg_refund_elsewhere_read($order_id, $amount, array $payout, $gone = '')
     $ties = array();
 
     if (!empty($own)) {
-        $ties[] = "t.id IN (SELECT s.account_txn_id FROM erp_settlements s WHERE s.invoice_id IN (" . implode(',', $own) . "))";
+        $ties[] = "t.id IN (SELECT s.account_txn_id FROM " . pg_erp_settlements_sql("e.invoice_id IN (" . implode(',', $own) . ")") . " s)";
     }
 
     if ($linked) {
@@ -342,7 +318,7 @@ function pg_refund_elsewhere_read($order_id, $amount, array $payout, $gone = '')
     $receipts = array();
 
     foreach ($ties as $tie) {
-        foreach ((array) db_items("SELECT t.id AS txn_id, c.amount, c.amount_base, c.currency, c.exchange_rate, " . ($linked ? 'c.order_id' : '0 AS order_id') . "
+        foreach ((array) db_items("SELECT t.id AS txn_id, c.amount, c.amount_base, c.currency, c.exchange_rate, c.payment_method, " . ($linked ? 'c.order_id' : '0 AS order_id') . "
             FROM erp_cash_transactions c
             INNER JOIN erp_account_transactions t ON t.doc_type = 'collection' AND t.doc_id = c.id
             WHERE c.direction = 'in' AND c.doc_type = 'collection' AND " . $not_reversed . " AND " . $tie) as $row) {
@@ -351,6 +327,7 @@ function pg_refund_elsewhere_read($order_id, $amount, array $payout, $gone = '')
                 'amount' => (int) $row['amount'],
                 'amount_base' => (int) $row['amount_base'],
                 'exchange_rate' => (float) $row['exchange_rate'],
+                'payment_method' => (string) $row['payment_method'],
                 'own' => 0,
                 'foreign' => !in_array((int) $row['order_id'], array(0, $order_id), true),
                 'others' => array(),
@@ -365,9 +342,8 @@ function pg_refund_elsewhere_read($order_id, $amount, array $payout, $gone = '')
     $dates = array();
 
     foreach ((array) db_items("SELECT s.id, s.account_txn_id, s.invoice_id, s.amount, s.doc_date, i.full_number
-        FROM erp_settlements s
+        FROM " . pg_erp_settlements_sql("e.account_txn_id IN (" . implode(',', array_keys($receipts)) . ")") . " s
         INNER JOIN erp_invoices i ON i.id = s.invoice_id
-        WHERE s.account_txn_id IN (" . implode(',', array_keys($receipts)) . ")
         ORDER BY s.id DESC") as $row) {
         if (in_array((int) $row['invoice_id'], $own, true)) {
             $receipts[(int) $row['account_txn_id']]['own'] += (int) $row['amount'];
@@ -407,9 +383,9 @@ function pg_refund_elsewhere_read($order_id, $amount, array $payout, $gone = '')
         list($date, $txn_id) = $dates[$take['settlement']];
         $receipt = $receipts[$txn_id];
         $found['takes'][$key] += array(
-            'locked' => erp_lock_refusal($date),
             'doc_date' => $date,
             'exchange_rate' => $receipt['exchange_rate'],
+            'payment_method' => $receipt['payment_method'],
             'amount_base' => ($receipt['amount'] > 0) ? (int) round($receipt['amount_base'] * $take['amount'] / $receipt['amount']) : 0,
         );
     }
@@ -510,12 +486,7 @@ function pg_refund_elsewhere_text(array $found, $frees = null)
     $one = (count($found['invoices']) === 1);
     $frees = ($frees === null) ? pg_refund_elsewhere_may_free() : $frees;
 
-    $locked = pg_refund_elsewhere_locked($found);
-    $frees = $frees && (pg_refund_elsewhere_open($found) !== array());
-
-    if ($frees && ($locked !== '')) {
-        $then = lang('Once you confirm, only what is dated in the open period is taken off; the rest still counts as paid.');
-    } elseif ($frees) {
+    if ($frees) {
         $then = $one
             ? lang('Once you confirm, it is taken off that invoice, and it asks for that much again.')
             : lang('Once you confirm, it is taken off those invoices, and they ask for that much again.');
@@ -530,7 +501,7 @@ function pg_refund_elsewhere_text(array $found, $frees = null)
             ? '{var:1} of the money to be given back already pays another invoice: {var:2}.'
             : '{var:1} of the money to be given back already pays other invoices: {var:2}.',
         'vars' => array(pg_refund_elsewhere_money((int) $found['amount'], $found['currency']), pg_refund_elsewhere_names($found)),
-    )) . ' ' . $then . (($locked !== '') ? ' ' . $locked : '');
+    )) . ' ' . $then;
 }
 
 /**
@@ -544,7 +515,7 @@ function pg_refund_elsewhere_label(array $found)
 {
     $invoices = array();
 
-    foreach (pg_refund_elsewhere_open($found) as $take) {
+    foreach ($found['takes'] as $take) {
         $invoices[$take['id']] = array('amount' => ($invoices[$take['id']]['amount'] ?? 0) + $take['amount']) + $take;
     }
 
@@ -651,7 +622,7 @@ function pg_refund_elsewhere_log($order_number, array $found, $log_user = '', $f
         ));
     }), $log_user);
 
-    $takes = pg_refund_elsewhere_open($found);
+    $takes = $found['takes'];
 
     if (!$free || ($takes === array()) || !pg_refund_elsewhere_chosen($_POST) || !pg_refund_elsewhere_may_free()) {
         return;
@@ -688,7 +659,7 @@ function pg_refund_elsewhere_log($order_number, array $found, $log_user = '', $f
 function pg_refund_elsewhere_keep($screen, $id, array $post, array $found, array $ask)
 {
     unset($post['token'], $post['confirm_money_elsewhere'], $post['money_elsewhere_stays']);
-    $may_free = pg_refund_elsewhere_may_free() && (pg_refund_elsewhere_open($found) !== array());
+    $may_free = pg_refund_elsewhere_may_free();
 
     $_SESSION['software']['refund_money_elsewhere'] = array(
         'screen' => (string) $screen,
