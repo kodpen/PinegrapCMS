@@ -13,7 +13,7 @@ description: Claude asks the person one to four questions before a job in their 
 - Not a channel, a task, a note, the Studio or a flow's job.
 
 ## How do the answers come back?
-- One Send makes one new request of the same job on the same line and wakes Claude once. The text of `GET …/{id}/brief` of that request carries each question with its answer, or that it was passed over (`ws_talk_questions_brief_lines()`), as for Pinegrap AI.
+- One Send makes one new request of the same job on the same line and wakes Claude once. The text of `GET …/{id}/brief` of that request carries each question with its answer, or that it was passed over (`ws_talk_questions_brief_lines()`), as for Pinegrap AI. Tried on a sandbox with a stand-in application, over the API and MCP. (2026-12-26)
 
 ## What is refused, and with which code?
 - 403 another application, a missing scope; 404 an unknown request; 422 on `questions` says which question is not whole.
@@ -24,6 +24,6 @@ description: Claude asks the person one to four questions before a job in their 
 - `workspace_claude_requests_questions`: the row carries `'mcp' => 'claude'`, the only route of Claude's queues that is a tool, and only for that application's own key (`api/mcp-agent-own-tools.md`).
 
 ## Why is its file loaded in the handler?
-- A Site API call has a memory ceiling on PHP 7.1 (`tests/request_memory_limit_test.php`): `assistant_talk_questions.php` is read by this route alone. `includes/api/route_files.php` lists core routes only, so it has no line there. MEASURED
+- A Site API call has a memory ceiling on PHP 7.1 (`tests/request_memory_limit_test.php`): `assistant_talk_questions.php` is read by this route alone. `includes/api/route_files.php` lists core routes only, so it has no line there. It costs 0.17 MB there and nothing in any other call; the bare load of a Site API call stayed at 137.3 MB of its 145. (measured 2026-12-26, PHP 8.3 and 8.6; no 7.1 at hand)
 
 Tests: `tests/claude_job_questions_test.php`.

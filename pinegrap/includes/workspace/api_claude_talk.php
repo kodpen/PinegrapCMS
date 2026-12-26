@@ -345,11 +345,9 @@ function ws_api_claude_questions($params)
     $talk = ws_api_claude_talk_request($viewer, $params['id'], lang('Questions are asked this way only for a request of a person\'s own talk with Claude.'));
     $row = $talk['row'];
 
-    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_screen_fill_claude.php');
-
     // Only the run that claimed the request asks for it.
     if ((string) $row['status'] !== 'running') {
-        api_fail(409, 'not_claimed', ws_claude_fill_refusal('not_claimed'));
+        api_fail(409, 'not_claimed', lang('Claim the request first: only the run that claimed it asks its questions.'));
     }
 
     // The words the questions are about may be changing (edit_hold.php).
