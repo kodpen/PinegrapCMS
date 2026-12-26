@@ -216,7 +216,7 @@ function erp_event_account($account_id)
         'title' => (string) $account['title'],
         'tax_number' => (string) $account['tax_number'],
         'contact_id' => (int) $account['contact_id'],
-        'currency' => (string) $account['currency'],
+        'currency' => erp_account_own_currency($account['currency']),
     ));
 }
 

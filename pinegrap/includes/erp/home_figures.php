@@ -296,7 +296,7 @@ function erp_home_receipt_base($invoice_id, $account_id, $currency, $amount, $ra
         return erp_home_allocation_read($invoice_id, $open, $rate)['base'] + erp_home_value((int) $amount - $open, $rate);
     }
 
-    $own = strtoupper(trim((string) db_value("SELECT currency FROM erp_accounts WHERE id = '" . (int) $account_id . "' LIMIT 1")));
+    $own = erp_account_own_currency(db_value("SELECT currency FROM erp_accounts WHERE id = '" . (int) $account_id . "' LIMIT 1"));
 
     return erp_home_on_account(erp_fx_square_position($account_id, $currency, array(), $own === erp_base_currency()), $amount, $rate, $direction);
 }

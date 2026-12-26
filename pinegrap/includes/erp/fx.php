@@ -245,6 +245,20 @@ function erp_fx_currency_allowed($code)
 }
 
 /**
+ * The currency an account is kept in: its stored code, or the base currency
+ * for an account with none, as the export and a base currency move read it.
+ *
+ * @param string|null $stored  erp_accounts.currency
+ * @return string
+ */
+function erp_account_own_currency($stored)
+{
+    $code = strtoupper(trim((string) $stored));
+
+    return ($code !== '') ? $code : erp_base_currency();
+}
+
+/**
  * The currency a new document, receipt or payment of an account starts in:
  * the one the account is kept in, while the ERP offers it; the home currency
  * otherwise. Started in the home one, an order to a maker kept in dollars
@@ -1099,7 +1113,7 @@ function erp_fx_square_position($account_id, $currency, array $without = array()
  */
 function erp_fx_square_left($account, $currency = '')
 {
-    $own = strtoupper(trim((string) ($account['currency'] ?? '')));
+    $own = erp_account_own_currency($account['currency'] ?? '');
     $home = ($own === erp_base_currency());
     $currency = ($currency === '') ? $own : $currency;
 
@@ -1415,7 +1429,7 @@ function erp_fx_square_settle()
 {
     foreach ((array) $GLOBALS['_erp_tx_moves'] as $account_id => $moves) {
         $account = db_item("SELECT id, currency FROM erp_accounts WHERE id = '" . (int) $account_id . "' LIMIT 1");
-        $own = strtoupper(trim((string) ($account['currency'] ?? '')));
+        $own = erp_account_own_currency($account['currency'] ?? '');
 
         foreach (erp_fx_square_currencies((int) $account_id, $own, $moves) as $currency) {
             if (!erp_fx_square_settle_currency((int) $account_id, $currency, $moves, $own === erp_base_currency())) {
@@ -1495,7 +1509,7 @@ function erp_fx_square_settle_currency($account_id, $currency, $moves, $home)
  */
 function erp_fx_square_lines($account)
 {
-    $own = strtoupper(trim((string) ($account['currency'] ?? '')));
+    $own = erp_account_own_currency($account['currency'] ?? '');
     $home = ($own === erp_base_currency());
     $found = array('lines' => array(), 'open' => array());
 
@@ -1580,7 +1594,7 @@ function erp_fx_square_post($account_id, $created_by = 0, $currency = '')
     }
 
     $account = db_item("SELECT id, currency, balance_fc FROM erp_accounts WHERE id = '" . (int) $account_id . "' LIMIT 1");
-    $own = is_array($account) ? strtoupper(trim((string) $account['currency'])) : '';
+    $own = is_array($account) ? erp_account_own_currency($account['currency']) : '';
     $currency = strtoupper(trim((string) $currency));
     $currency = ($currency === '') ? $own : $currency;
 

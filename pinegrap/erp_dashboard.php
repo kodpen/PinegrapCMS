@@ -215,7 +215,7 @@ foreach ($buckets as $key => $label) {
 
 // ---------------------------------------------------------- top overdue accounts
 $output_top = '';
-foreach ($receivables['top'] as $account) {
+foreach (erp_aging_labelled($receivables['top']) as $account) {
     // Under the name, as the amount's column is too narrow for a line of words.
     $held = '';
     foreach (array('Unallocated: {var:1}' => (int) $account['unallocated'], 'Deposit held: {var:1}' => (int) $account['held_deposit']) as $words => $amount) {
@@ -224,7 +224,7 @@ foreach ($receivables['top'] as $account) {
 
     $output_top .= '
                         <tr>
-                            <th scope="row" class="text-wrap text-break"><a href="edit_erp_account.php?id=' . (int) $account['id'] . '" class="pg-link-body-emphasis">' . h($account['title']) . '</a>' . $held . '</th>
+                            <th scope="row" class="text-wrap text-break"><a href="edit_erp_account.php?id=' . (int) $account['id'] . '" class="pg-link-body-emphasis">' . h($account['label']) . '</a>' . $held . '</th>
                             <td class="text-end text-nowrap fg-secondary" data-sort="' . (int) $account['oldest_days'] . '">' . h(lang(array('string' => '{var:1} day{suffix:1}', 'vars' => (int) $account['oldest_days'], 'suffix' => ((int) $account['oldest_days'] == 1) ? '' : 's'))) . '</td>
                             <td class="text-end text-nowrap" data-sort="' . (int) $account['total'] . '"><a href="erp_invoices.php?filter=overdue&amp;direction=sales&amp;account_id=' . (int) $account['id'] . '" class="pg-link-body-emphasis">' . h(erp_money_out((int) $account['total'])) . '</a></td>
                         </tr>';

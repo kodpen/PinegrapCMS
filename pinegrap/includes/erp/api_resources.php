@@ -252,7 +252,7 @@ function erp_api_account_present($row)
             'postcode' => (string) $row['postcode'],
             'country' => (string) $row['country_code'],
         ),
-        'currency' => (string) $row['currency'],
+        'currency' => erp_account_own_currency($row['currency']),
         'balance' => api_money($row['balance']),
         'balance_fc' => api_money(erp_api_account_balance_fc($row, erp_base_currency())),
         'held_deposits' => $row['held_deposits'] ?? (erp_api_accounts_deposits(array((int) $row['id']))[(int) $row['id']] ?? array()),
