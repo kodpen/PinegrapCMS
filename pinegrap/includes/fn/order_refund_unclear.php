@@ -144,6 +144,8 @@ function pg_order_refund_unclear_marker($id)
  */
 function pg_order_refund_record($order_id, array $ask, array $unclear, $log_user = '')
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_refund.php');
+
     return pg_order_refund_send($order_id, array('record' => array('id' => (int) ($unclear['id'] ?? 0))) + $ask, $log_user);
 }
 
