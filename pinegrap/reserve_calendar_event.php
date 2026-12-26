@@ -188,6 +188,7 @@ if (check_view_access($folder_id) == false) {
     output_error(lang('You do not have access to reserve this calendar event.') . ' <a href="javascript:history.go(-1);">' . lang('Go back') . '</a>.');
 }
 
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/event_ticket_kinds.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/event_ticket_form.php');
 
 // The sale of the date closed before its start: neither a reservation nor a

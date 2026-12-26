@@ -12436,6 +12436,8 @@ function pg_sw_calendar_event_closed_message($event)
 //   has_reservation_message, has_back_url.
 function _render_system_widget_calendar_event_view($tree_json, $widget_id, $cfg = array())
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/event_ticket_kinds.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/event_ticket_form.php');
     $widget_id = (int)$widget_id;
     if ($tree_json === '' || $tree_json === null) return '';
     if (!is_array($cfg)) $cfg = array();
@@ -12506,7 +12508,6 @@ function _render_system_widget_calendar_event_view($tree_json, $widget_id, $cfg 
         // Reservation — the same gates the legacy page applies.
         if ((int)$event['reservations'] === 1 && (string)$event['product_id'] !== ''
             && (int)$event['product_enabled'] === 1 && $end_ts >= time()) {
-            require_once(PG_FUNCTIONS_DIR . '/includes/fn/event_ticket_form.php');
             $has_spots = empty($event['sale_closed']) && !pg_event_date_full($event);
             $in_stock  = ((int)$event['inventory'] === 0 || (int)$event['inventory_quantity'] > 0 || (int)$event['backorder'] === 1);
             if ($has_spots && $in_stock) {
