@@ -29,9 +29,10 @@ if (!class_exists('PDO') || !in_array('sqlite', PDO::getAvailableDrivers(), true
 	exit;
 }
 
-$pg_unproven_db = new PDO('sqlite::memory:');
-$pg_unproven_db->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
-$pg_unproven_db->sqliteCreateFunction('UNIX_TIMESTAMP', function () { return 500; }, 0);
+require __DIR__ . '/sqlite.php';
+
+$pg_unproven_db = pg_test_sqlite();
+pg_test_sqlite_function($pg_unproven_db, 'UNIX_TIMESTAMP', function () { return 500; }, 0);
 $pg_unproven_db->exec('CREATE TABLE contacts (id INTEGER PRIMARY KEY, email_address TEXT, opt_in INT, opt_in_unasked INT DEFAULT 0, timestamp INT)');
 $pg_unproven_db->exec('CREATE TABLE user (user_id INT, user_contact INT, user_email TEXT, user_email_verified_at INT)');
 $pg_unproven_db->exec("CREATE TABLE contact_groups (id INT, email_subscription INT, email_subscription_type TEXT)");
