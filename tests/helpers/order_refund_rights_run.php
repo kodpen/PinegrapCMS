@@ -73,7 +73,7 @@ function log_activity($text, $user = '')
 function pg_order_log_money($cents) { return number_format($cents / 100, 2); }
 function mysqli_affected_rows($con) { return db::$changed; }
 function waf_table_has_column($table, $column) { return true; }
-function pg_schema_has($table, $column = '') { return $column !== 'email_campaign_id'; }
+function pg_schema_has($table, $column = '') { return !in_array($column, array('email_campaign_id', 'return_paid'), true); }
 function pg_returns_ready() { return true; }
 function pg_credit_ready() { return true; }
 function pg_audience_ready() { return false; }
@@ -201,7 +201,7 @@ function pg_preorder_access_ready() { return false; }
 function pg_order_paid_access_ready() { return false; }
 function pg_preorder_access_day($line) { return date('Y-m-d', (int) $line['order_date']); }
 
-foreach (array('order_membership_back', 'order_refund_rights', 'order_refund_unclear', 'order_refund') as $module) {
+foreach (array('order_membership_back', 'order_refund_rights', 'order_refund_unclear', 'order_return_paid', 'order_refund') as $module) {
 	$source = str_replace("\r\n", "\n", (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/' . $module . '.php'));
 	$source = preg_replace(array('/^<\?php/', '/^require_once\(.*$/m', '/^function pg_order_refund_source\(/m'), array('', '', 'function shop_refund_source('), $source);
 	eval('namespace PgRefundRights; ' . $source);

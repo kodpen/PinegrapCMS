@@ -16182,7 +16182,23 @@ function pg_order_restore_refused($order_id)
          WHERE id = '" . $order_id . "' AND status = 'cancelled'
          LIMIT 1");
 
-    return is_array($row) && pg_order_refunded_in_full($row);
+    if (is_array($row) && pg_order_refunded_in_full($row)) {
+        return true;
+    }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_return_paid.php');
+
+    return pg_order_return_paid_spent($order_id);
+}
+
+// Why pg_order_restore_refused() refuses order $order_id, plain text.
+function pg_order_restore_refused_text($order_id)
+{
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_return_paid.php');
+
+    return pg_order_return_paid_spent($order_id)
+        ? lang('The return that paid this order was refunded or exchanged again, so this order cannot be restored.')
+        : pg_order_restore_refunded_message();
 }
 
 // What Restore answers on a cancelled order refunded in full, on the order

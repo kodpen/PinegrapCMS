@@ -114,7 +114,8 @@ function pg_tr_data_text($text) { return $text; }
 function pg_return_refund_plan($return)
 {
 	return array('order' => array('id' => 5, 'order_number' => '1042', 'status' => db_value("SELECT status FROM orders WHERE id = 5"), 'payment_method' => 'Card', 'charged_currency' => ''),
-		'refunded' => 0, 'remaining' => 5000, 'payment_waiting' => false, 'gift_card_owed' => 0, 'credit_remaining' => 5000, 'driver' => 'bank', 'driver_label' => 'Bank', 'erp' => array());
+		'refunded' => 0, 'remaining' => 5000, 'payment_waiting' => false, 'gift_card_owed' => 0, 'credit_remaining' => 5000, 'driver' => 'bank', 'driver_label' => 'Bank', 'erp' => array(),
+		'given' => 0, 'exchanged' => 0, 'rest' => 5000);
 }
 function pg_return_money_text($cents, $order = null) { return number_format($cents / 100, 2); }
 function pg_payment_refund_locks_take($names, $wait) { return true; }

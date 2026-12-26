@@ -55,7 +55,7 @@ function pg_order_return_paid_row(array $order)
 
     $row = db_item("SELECT return_paid, follows_kind, gift_card_short FROM orders WHERE id = '" . $order_id . "'");
 
-    return (is_array($row) && $row) ? $row : $none;
+    return (is_array($row) ? $row : array()) + $none;
 }
 
 /**
@@ -171,6 +171,22 @@ function pg_order_return_paid_now($order_id)
     }
 
     return max(0, (int) db_value('SELECT ' . pg_order_return_paid_now_sql('follower') . " FROM orders follower WHERE (follower.id = '" . (int) $order_id . "') AND (follower.follows_kind = 'exchange')"));
+}
+
+/**
+ * Whether what a return paid of a cancelled exchange order was used since:
+ * no return names the order any more, for it was refunded or exchanged again.
+ *
+ * @param int $order_id the exchange order
+ * @return bool
+ */
+function pg_order_return_paid_spent($order_id)
+{
+    $order_id = (int) $order_id;
+
+    return pg_order_return_paid_ready() && pg_schema_has('order_returns', 'exchange_order_id')
+        && ((int) db_value("SELECT COUNT(*) FROM orders WHERE (id = '" . $order_id . "') AND (follows_kind = 'exchange') AND (return_paid > 0)") > 0)
+        && ((int) db_value("SELECT COUNT(*) FROM order_returns WHERE exchange_order_id = '" . $order_id . "'") === 0);
 }
 
 /**

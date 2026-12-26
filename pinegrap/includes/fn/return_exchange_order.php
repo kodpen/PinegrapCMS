@@ -174,10 +174,11 @@ function pg_return_exchange_order_read($return, $now)
 {
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/return_exchange.php');
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_follow.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_return_paid.php');
 
     $order_id = (int) $return['order_id'];
 
-    if (!pg_schema_has('order_returns', 'exchange_order_id') || !pg_order_follow_ready() || !pg_return_exchange_open($order_id)) {
+    if (!pg_order_return_paid_ready() || !pg_schema_has('order_returns', 'exchange_order_id') || !pg_order_follow_ready() || !pg_return_exchange_open($order_id)) {
         return null;
     }
 
@@ -426,7 +427,7 @@ function pg_return_exchange_order_select($line, $chosen, $order)
             . h($exchange['label'] . (($difference !== '') ? ' (' . $difference . ')' : '')) . '</option>';
     }
 
-    return '<select class="form-control" id="' . h($name) . '" name="' . h($name) . '" autocomplete="off">' . $html . '</select>';
+    return '<select class="form-control" id="' . h($name) . '" name="' . h($name) . '" autocomplete="off" onchange="this.form.querySelector(\'[value=exchange_sums]\').click()">' . $html . '</select>';
 }
 
 /**
