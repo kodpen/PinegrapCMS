@@ -43,6 +43,9 @@ function ws_assistant_windows()
         'channel'   => array('place' => '', 'request' => 'channel'),
         'task'      => array('place' => '', 'request' => 'task'),
         'note'      => array('place' => '', 'request' => 'note'),
+        // The "Complete with an assistant" box of a flow: nobody asks there,
+        // its job is held against the same list.
+        'flow_job'  => array('place' => '', 'request' => 'job'),
     );
 }
 
@@ -63,7 +66,9 @@ function ws_assistant_abilities()
 
     return array(
         'answer'       => array('answer', 'fail', 'load_tools'),
-        'records'      => array('read_task', 'search_records', 'read_record', 'read_file'),
+        'records'      => array('search_records', 'read_record'),
+        'task_read'    => array('read_task'),
+        'files'        => array('read_file'),
         'look_picture' => array('view_image'),
         'channel_read' => array('read_channel'),
         'channel_work' => ws_ai_channel_tool_names(),
@@ -72,13 +77,16 @@ function ws_assistant_abilities()
         'bulk'         => array('propose_bulk_change', 'match_product_pictures'),
         'task'         => array('propose_task', 'add_task_note'),
         'schedule'     => array('propose_scheduled_action'),
-        'flow'         => array('propose_flow', 'read_flow'),
-        'runs'         => array('read_flow_runs', 'list_waiting'),
+        'flow'         => array('propose_flow'),
+        'flow_read'    => array('read_flow'),
+        'runs'         => array('read_flow_runs'),
+        'waiting'      => array('list_waiting'),
         'mail'         => array('list_mail', 'read_mail_conversation'),
         'module'       => array('read_module'),
         'report'       => array('read_report'),
         'site'         => array('read_site'),
-        'post'         => array('find_post_homes', 'read_posts', 'draft_post'),
+        'post_read'    => array('find_post_homes', 'read_posts'),
+        'post_draft'   => array('draft_post'),
         'messages'     => array('search_messages'),
         'allowance'    => ws_ai_allowance_tool_names(),
         'screen'       => array('find_screen'),
@@ -102,6 +110,10 @@ function ws_assistant_abilities()
         'picture'      => array('draw_picture'),
         'video'        => array('make_video'),
         'document'     => array('write_document'),
+        'job_work'     => array(
+            'ask_question', 'write_translation', 'propose_page_text', 'read_outside_source', 'note_for_next_time', 'propose_form', 'propose_record',
+            'mark_checks', 'propose_page',
+        ),
     );
 }
 
@@ -114,6 +126,7 @@ function ws_assistant_abilities()
 function ws_assistant_window_kinds()
 {
     $studio = array('studio' => 'left_out: the Studio\'s Console and its search over a whole design stand in the Studio alone');
+    $job = array('job_work' => 'left_out: the tools of a flow\'s box, bound to its permissions; a window has propose_change and the page tools');
     $canvas = array('open_canvas' => 'left_out: no open canvas stands behind the window');
     $drawing = array('drawing3d' => 'owed: a 3D drawing is made for a canvas of a talk or a channel alone');
     $talk = array(
@@ -126,7 +139,7 @@ function ws_assistant_window_kinds()
         $talk['ask'] = 'owed: the talk does not draw questions before a job yet';
     }
 
-    $others = $studio + $canvas + array(
+    $others = $studio + $canvas + $job + array(
         'screen_look'  => 'left_out: no screen of the panel stands behind the window',
         'own_plans'    => 'left_out: a person\'s own plans are read in their own talk alone, as others read this answer',
         'feedback'     => 'left_out: a message to Kodpen is drafted in the person\'s own talk, where they alone send it',
@@ -141,9 +154,9 @@ function ws_assistant_window_kinds()
     );
 
     return array(
-        'talk'    => $talk + $studio + $canvas,
-        'canvas'  => $talk + $studio,
-        'studio'  => $talk + $canvas + array(
+        'talk'    => $talk + $studio + $canvas + $job,
+        'canvas'  => $talk + $studio + $job,
+        'studio'  => $talk + $canvas + $job + array(
             'screen_look'  => 'left_out: the page being designed is read with read_page and the Console',
             'own_plans'    => 'owed: the person\'s own plans cannot be read from here: their switch and its sign stand in the talk\'s other windows',
             'allowance'    => 'left_out: the tab\'s Context row shows the allowance (workspace-ai-allowance-left)',
@@ -166,11 +179,42 @@ function ws_assistant_window_kinds()
             'channel_read' => 'left_out: a note stands in no channel',
             'look_picture' => 'left_out: a note stands in no channel whose older pictures could be looked at',
         ),
+        // A flow's assistant job (assist_jobs.php): it reads what a window
+        // reads, inside its box's areas (assist_reading.php).
+        'job'     => $studio + $canvas + array(
+            'task_read'    => 'left_out: no task stands behind a job; a task is a record it reads with read_record',
+            'channel_read' => 'left_out: no channel stands behind a job; it finds messages with search_messages',
+            'channel_work' => 'left_out: a channel\'s pins, emoji, summary and topic are asked for by the people in it',
+            'talk_read'    => 'left_out: a talk is private to the person who holds it, and a job works in the site\'s name',
+            'bulk'         => 'owed: a job cannot propose one change over many records yet',
+            'task'         => 'owed: a job cannot propose a task with its parts or write into a task\'s talk yet',
+            'schedule'     => 'owed: a job cannot propose a scheduled action yet',
+            'flow'         => 'left_out: a flow is drafted for a person who opens it on the canvas; a job stands in one',
+            'waiting'      => 'left_out: what waits for a person is told to that person, in their own window',
+            'post_draft'   => 'owed: a job cannot write a post\'s draft yet',
+            'allowance'    => 'left_out: the licence\'s figure is told in a talk or a channel (workspace-ai-allowance-left)',
+            'screen'       => 'left_out: nobody stands behind a job to follow the link to a screen',
+            'screen_look'  => 'left_out: no person\'s tab stands behind a job',
+            'own_plans'    => 'left_out: a person\'s own plans are read in their own talk alone',
+            'feedback'     => 'left_out: a message to Kodpen is drafted in the person\'s own talk, where they alone send it',
+            'ask'          => 'left_out: a job asks about a record with ask_question, answered on its card',
+            'voice'        => 'left_out: a voice message is a message of a channel or a talk',
+            'page_start'   => 'owed: a job cannot start a page\'s design yet',
+            'design'       => 'owed: a job cannot work on a page\'s design yet',
+            'live_page'    => 'owed: a job cannot make or change a live page yet',
+            'canvas'       => 'owed: a job cannot draw or change a canvas yet',
+            'photos'       => 'owed: a job cannot look for photos yet',
+            'drawing3d'    => 'owed: a job cannot make a 3D drawing yet',
+            'picture'      => 'owed: a job cannot draw a picture yet',
+            'video'        => 'left_out: a video is drawn in a person\'s open tab, and none stands behind a job',
+            'document'     => 'owed: a job cannot write a document yet',
+        ),
     );
 }
 
 /**
- * The functions that start a request, each with the kinds it starts, or why
+ * The functions that start a request, by themselves or through another of
+ * the list, each with the kinds it starts, or why
  * nobody asks it in a window: such a request has a list of its own. Pure.
  *
  * @return array function => kinds, or the reason
@@ -199,6 +243,7 @@ function ws_assistant_window_starters()
         'ws_digest_ai_queue_for'         => 'the daily digest is written on a schedule with its own tools',
         'ws_assist_request_add'          => 'a flow\'s assistant job has the tools its box allows (ws_assist_job_tools())',
         'ws_assist_followup_add'         => 'a flow\'s assistant job has the tools its box allows (ws_assist_job_tools())',
+        'ws_assist_job_begin'            => array('job'),
         'ws_assist_second_ask'           => 'the second reading of a flow\'s job only reads (ws_assist_second_tools())',
         'ws_proposal_store'              => 'an application posts a finished proposal; nothing is asked of an assistant',
     );
@@ -249,8 +294,12 @@ function ws_assistant_claude_routes()
  */
 function ws_assistant_window_kind($row, $channel, $studio, $canvas)
 {
-    if (((int) ($row['assist_job_id'] ?? 0) > 0) || ((int) ($row['mcp_server_id'] ?? 0) > 0)) {
+    if ((int) ($row['mcp_server_id'] ?? 0) > 0) {
         return '';
+    }
+
+    if ((int) ($row['assist_job_id'] ?? 0) > 0) {
+        return 'job';
     }
 
     if ($studio) {
