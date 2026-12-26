@@ -88,6 +88,7 @@ function workspace_mail_room_hidden_test_readers()
 		'includes/workspace/calls.php::ws_call_rings_for'                  => array('id'),
 		'includes/workspace/calendar.php::ws_calendar'                     => array('hidden'),
 		'includes/workspace/channel_memory.php::ws_memory_sweep'           => array('id'),
+		'includes/workspace/poll_anonymous.php::ws_polls_anonymous_sweep'  => array('id'),
 		// A gone person's channels: the deleted one's by their memberships
 		// (the room's membership goes too, with no line); the owned ones
 		// that pass on leave the room, direct messages and talks out.
@@ -128,6 +129,9 @@ function workspace_mail_room_hidden_test_readers()
 		// The Workspace list's group "Assistants": the person's own talks,
 		// by the kind.
 		'includes/workspace/assistant_talk_side.php::ws_talk_side_talks'   => array('talk'),
+		// The Assistant column's picker: when each of the person's own talks
+		// had its last line, by the kind.
+		'includes/fn/assistant_panel.php::pg_assistant_panel_lasts'        => array('talk'),
 		// A picture drawn in the person's own talk: its folder, by the kind
 		// (assistant_talk_picture.php); the File Manager's send from it.
 		'includes/workspace/assistant_talk_picture.php::ws_talk_picture_named' => array('talk'),
@@ -186,6 +190,9 @@ function workspace_mail_room_hidden_test_readers()
 		// The channels of the counted tasks, each asked ws_can_read_channel().
 		'includes/workspace/my_tasks_over_limit.php::ws_my_tasks_visible_sql'               => array('id'),
 		'includes/workspace/tasks.php::ws_tasks_view_counts'               => array('id'),
+		// The rooms, direct messages and talks with a task in them that the
+		// flow's owner is a member of, for the tasks a box finds.
+		'includes/workspace/flow_records_find.php::ws_step_records_find_task_reach' => array('by:each asked ws_can_read_channel(), only the tasks of it are read'),
 		// The agent channels whose posters keep the general memory.
 		'includes/workspace/channel_memory.php::ws_memory_general_can'     => array('kinds'),
 		// The memory note: the entry's channel's last message by id, and the

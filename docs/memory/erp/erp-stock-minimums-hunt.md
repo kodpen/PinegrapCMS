@@ -8,7 +8,7 @@ description: Bug hunt of ERP Minimum stock (erp_stock_minimums.php, 2026-12-06, 
 
 ## What was fixed?
 - Products in the catalogue's Recycle Bin were listed on Minimum stock and their minimum could be changed in place. `erp_stock_minimum_rows()` and `erp_stock_minimum_quick_save()` now add `pg_catalog_bin_live_sql('p')`; a quick edit naming a binned product answers "Product not found.".
-- The stock cell drew the red Low badge on a product off sale, while the Low filter and its counter leave it out (#5656). `erp_stock_minimum_cells()` marks Low only when `enabled` is '1' (a row without the key counts as on sale); the quick save reads `p.enabled` for the redrawn cell.
+- The stock cell drew the red Low badge on a product off sale, while the Low filter and its counter leave it out (#5656). `erp_stock_minimum_cells()` marks a product off sale Low only when a set on sale still needs it (`commerce/product-set-shown-whole.md`; a row without the key counts as on sale); the quick save reads `p.enabled` for the redrawn cell.
 
 ## What was left as an issue?
 - `GET /erp/stock-levels`: `low=1` and the `low` flag ignore `enabled` and list binned products (#14008). The flag is API contract, so its meaning waits for the architect.

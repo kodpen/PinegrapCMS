@@ -1,6 +1,6 @@
 ---
 name: assistant-panel-flow-draft-card
-description: A flow draft's card under an answer of the panel's Assistant and the Workspace talk: Open as a flow, Dismiss, the opened line with Open the flow (#17206)
+description: A flow draft's card under an answer of the panel's Assistant: Open as a flow, Dismiss, the opened line with Open the flow (#17206)
 module: assistant_panel
 ---
 

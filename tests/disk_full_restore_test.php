@@ -58,9 +58,53 @@ function test_disk_full_restore_names_the_disk_not_the_database()
 	$start = (int) strpos($source, '$install_restore_failed = function (');
 	$block = substr($source, $start, strpos($source, '};', $start) - $start);
 	$own = strpos($block, '} else if ($statement == \'\') {');
+	$disk = strpos($block, 'if (pg_restore_disk_error($message) == true) {');
+	$other = strpos($block, 'Please contact the software provider');
 
 	pg_assert_true($own !== false, 'a text of the restore itself has its own branch');
-	pg_assert_true($own < strpos($block, 'MySQL error'), 'before the one of the database');
+	pg_assert_true(($disk < $own) && ($own < $other), 'before the one of the database');
+	pg_assert_contains('pg_restore_tables(pg_restore_prefix_new())', $block, 'what could not be removed is said');
+}
+
+// What MySQL and MariaDB answered on a full disk, and errors that are not.
+function test_disk_full_restore_knows_the_servers_words()
+{
+	foreach (array(
+		"Error writing file './ddl_recovery.log' (Errcode: 28 \"No space left on device\")",
+		"The table 'pgr_new_form_data' is full",
+		"Create table/tablespace 'pgr_new_accounting_sync' failed, as disk is full",
+		"Failed to set SDI 'pg.config' in tablespace 'pg/config'.",
+		"Error on rename of './pg/calendars' to './pg/pgr_old_calendars' (errno: 168 - Unknown (generic) error from engine)",
+		"Disk got full writing 'information_schema.(temporary)' (Errcode: 28 \"No space left on device\")",
+	) as $error) {
+		pg_assert_true(pg_restore_disk_error($error), $error);
+	}
+
+	foreach (array('', "Table 'pgr_new_page' already exists", "Unknown column 'full' in 'field list'", 'Lock wait timeout exceeded; try restarting transaction', "Can't create table (errno: 280)") as $error) {
+		pg_assert_false(pg_restore_disk_error($error), $error);
+	}
+}
+
+// Once the tables are swapped the restore has to go on, so its record is
+// written into the room it has; before the swap it stops instead.
+function test_disk_full_restore_records_the_swap()
+{
+	$source = pg_test_function_source('pg_restore_state_write');
+	pg_assert_contains("array('swapped', 'upgrade'), true) && is_file(\$path) && pg_file_write_in_place(\$path, \$text)", $source, 'only after the swap');
+}
+
+// "Try again" posts the form over the message that stopped it: the old errors
+// have to go first, or the post is sent back with them and nothing is tried.
+function test_disk_full_try_again_is_judged_on_its_own()
+{
+	$source = pg_test_read_source(PG_FUNCTIONS_DIR . '/install/index.php');
+	$last = 0;
+
+	foreach (array("\$_POST['design_template'] = \$_REQUEST['design_template'] = 'later';", '$liveform->unmark_errors();', '$liveform->clear_notices();', '$liveform->add_fields_to_session();') as $part) {
+		$at = strpos($source, $part, $last);
+		pg_assert_true($at !== false, $part . ' in its place');
+		$last = (int) $at;
+	}
 }
 
 // A restore that cannot record its progress stops before it loads or extracts
@@ -77,6 +121,9 @@ function test_disk_full_restore_stops_without_its_record()
 
 	$extract = pg_test_function_source('pg_restore_extract_step');
 	pg_assert_true(strpos($extract, 'if (!pg_restore_state_write($state)) {') < strpos($extract, '@mkdir('), 'before the first folder is made');
+
+	$copy = pg_test_function_source('pg_restore_copy_step');
+	pg_assert_true(strpos($copy, 'if (!pg_restore_state_write($state)) {') < strpos($copy, '@mkdir('), 'the copy of a folder too');
 
 	$swap = pg_test_function_source('pg_restore_swap');
 	pg_assert_true(strpos($swap, 'if (!pg_restore_state_write($state)) {') < strpos($swap, "'RENAME TABLE '"), 'and before the tables are swapped');

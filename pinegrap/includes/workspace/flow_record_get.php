@@ -3,11 +3,12 @@
  * Pinegrap - Enterprise Website Platform
  *
  * Workspace - the box of a flow that reads one record of the site (kind
- * record_get): an order, product, contact, booking, task, submitted form or
- * cart quote named by its id or by one value of the run, read with the flow
+ * record_get): an order, product, contact, booking, task, submitted form,
+ * cart quote or ERP invoice named by its id or by one value of the run, read with the flow
  * owner's rights as they stand when the box runs. The kind is checked as the
  * change box checks it (ws_change_allowed()), a booking by the agenda's own
- * rule, a cart quote by the ecommerce right of its screens; each record
+ * rule, a cart quote by the ecommerce right of its screens, an ERP invoice by
+ * the right to read the ERP, the accountant's read-only one too; each record
  * again as it is read. It gives the boxes after it the record's
  * id, whether it was found (1 or 0) and the record's fields as values. A
  * record that is not there, or one out of the owner's reach, is no failure:
@@ -147,7 +148,68 @@ function ws_flow_record_get_fields()
             'last_name'   => array('text', '__last_name', lang('Last name')),
             'company'     => array('text', '__company', lang('Company')),
         )),
+        // Sales and purchases, invoices and returns are kept in one table:
+        // which of them it is stands beside the amounts, so a list or a sum
+        // can keep them apart.
+        'erp_invoice' => array('label' => lang('ERP invoice'), 'fields' => array(
+            'number'      => array('text', 'full_number', lang('Invoice number')),
+            'account'     => array('text', 'account_title', lang('Account')),
+            'account_id'  => array('number', 'account_id', lang('Account id')),
+            'direction'   => array('text', 'direction', lang('Direction')),
+            'document'    => array('text', 'doc_type', lang('Document type')),
+            'status'      => array('text', 'status', lang('Status')),
+            'issue_date'  => array('day', 'issue_date', lang('Issue date')),
+            'due_date'    => array('day', 'due_date', lang('Due date')),
+            'total'       => array('money', 'grand_total', lang('Total')),
+            'open_amount' => array('money', '__open', lang('Open amount')),
+            'currency'    => array('text', 'currency', lang('Currency')),
+        )),
     );
+}
+
+/**
+ * The words of an ERP invoice's fixed fields. Pure but for lang().
+ *
+ * @param string $field direction, document or status
+ * @return string[] stored value => label
+ */
+function ws_flow_record_get_invoice_words($field)
+{
+    if ($field === 'direction') {
+        return array('sales' => lang('Sales'), 'purchase' => lang('Purchase'));
+    }
+
+    if ($field === 'document') {
+        return array('invoice' => lang('Invoice'), 'return' => lang('Return'), 'proforma' => lang('Proforma'));
+    }
+
+    if (!defined('PG_ERP_ENTRY')) {
+        define('PG_ERP_ENTRY', true);
+    }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/erp/settlement.php');
+
+    return erp_invoice_status_labels();
+}
+
+/**
+ * What is still open on an ERP invoice (alias i) today, as SQL: its total
+ * less what was paid and what its live returns gave back, each dated up to
+ * today, as the overdue reminder reads it (pg_erp_overdue_where_sql(),
+ * erp_aging_invoices()). A cheque dated ahead leaves it open until its day.
+ * Nothing is open on a draft, a cancelled invoice, a return and a proforma.
+ *
+ * @param string $today Y-m-d
+ * @return string
+ */
+function ws_flow_record_get_invoice_open_sql($today)
+{
+    $today = pg_erp_overdue_day($today);
+
+    return "(CASE WHEN i.doc_type <> 'invoice' OR i.status IN ('draft', 'cancelled') THEN 0 ELSE GREATEST(0, i.grand_total"
+        . " - (SELECT COALESCE(SUM(paid.amount), 0) FROM erp_settlements AS paid WHERE paid.invoice_id = i.id AND paid.doc_date <= '" . $today . "')"
+        . " - (SELECT COALESCE(SUM(back.grand_total), 0) FROM erp_invoices AS back WHERE back.parent_invoice_id = i.id"
+        . " AND back.doc_type = 'return' AND back.status <> 'cancelled' AND back.issue_date <= '" . $today . "')) END)";
 }
 
 /**
@@ -295,6 +357,12 @@ function ws_step_record_get_kind_allowed($viewer, $kind)
             && function_exists('pg_cart_quotes_ready') && pg_cart_quotes_ready();
     }
 
+    // Reading, so the accountant's read-only right is enough, as on the
+    // ERP's own screens.
+    if ($kind === 'erp_invoice') {
+        return !empty($viewer['erp']) && defined('ERP_ENABLED') && ERP_ENABLED;
+    }
+
     return ws_change_allowed($viewer, $kind);
 }
 
@@ -387,6 +455,20 @@ function ws_step_record_get_read($owner, $kind, $id)
             LIMIT 1");
 
         return is_array($row) ? ws_step_record_get_cart_quote_row($row, time()) : null;
+    }
+
+    if ($kind === 'erp_invoice') {
+        if (!ws_step_record_get_kind_allowed($owner, $kind)) {
+            return null;
+        }
+
+        $row = db_item("SELECT i.id, i.full_number, i.account_title, i.account_id, i.direction, i.doc_type, i.status, i.issue_date, i.due_date,
+                i.grand_total, i.currency, " . ws_flow_record_get_invoice_open_sql(date('Y-m-d')) . " AS __open
+            FROM erp_invoices AS i
+            WHERE i.id = '" . (int) $id . "'
+            LIMIT 1");
+
+        return is_array($row) ? $row : null;
     }
 
     if (!ws_change_allowed($owner, $kind, (int) $id)) {

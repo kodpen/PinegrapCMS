@@ -237,6 +237,11 @@ function ws_poll_withdraw_write($poll, $by)
     $done = (mysqli_affected_rows(db::$con) > 0);
 
     if ($done) {
+        // Taken back is closed for good: an anonymous poll lets its voters go.
+        if (ws_poll_anonymous_over(array('withdrawn_at' => $now) + $poll)) {
+            ws_poll_anonymise((int) $poll['id']);
+        }
+
         ws_message_touch($poll['message_id']);
     }
 

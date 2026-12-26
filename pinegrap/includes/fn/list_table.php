@@ -649,6 +649,11 @@ function pg_list_table_order_sql(array $source, $id = null)
  * NULL cursor value going up when it has any value, and nothing is after it
  * going down but a further level.
  *
+ * NULL is asked with <=>, never with IS NULL: in a WHERE, MariaDB (and MySQL
+ * outside an OR) answers IS NULL with true for a NOT NULL date column that
+ * holds 0000-00-00, so the rows with an empty date came again in every
+ * batch. <=> is true for a real NULL only and uses the same index.
+ *
  * @param array $source pg_list_table_source()
  * @param array $cursor pg_list_table_cursor_decode()'s answer
  * @return array array('sql', 'params')
@@ -666,7 +671,7 @@ function pg_list_table_keyset_where(array $source, array $cursor)
         );
     }
 
-    // The id is never NULL: no IS NULL alternative for it.
+    // The id is never NULL: no NULL alternative for it.
     $levels[] = array('expr' => $source['id'], 'order' => $source['id_order'], 'value' => $cursor['id'], 'nullable' => false);
 
     $alternatives = array();
@@ -688,7 +693,7 @@ function pg_list_table_keyset_where(array $source, array $cursor)
                 $after_params[] = $value;
             }
         } elseif ($value !== null) {
-            $after = $level['nullable'] ? '(' . $expr . ' < ? OR ' . $expr . ' IS NULL)' : $expr . ' < ?';
+            $after = $level['nullable'] ? '(' . $expr . ' < ? OR ' . $expr . ' <=> NULL)' : $expr . ' < ?';
             $after_params[] = $value;
         }
 
@@ -698,7 +703,7 @@ function pg_list_table_keyset_where(array $source, array $cursor)
         }
 
         if ($value === null) {
-            $equal_sql[] = $expr . ' IS NULL';
+            $equal_sql[] = $expr . ' <=> NULL';
         } else {
             $equal_sql[] = $expr . ' = ?';
             $equal_params[] = $value;
