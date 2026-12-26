@@ -2165,7 +2165,7 @@ function local_sale_render_customer($user)
         $sub = array(lang('Ledger account'));
         if ($account) {
             $sub[] = trim((string) $account['city']);
-            $sub[] = trim((string) (($account['phone'] !== '') ? $account['phone'] : $account['email']));
+            $sub[] = trim((string) (($account['phone'] !== '') ? $account['phone'] : pg_privacy_shown_address($account['email'], 'words')));
         }
     }
 

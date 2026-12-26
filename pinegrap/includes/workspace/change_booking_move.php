@@ -110,6 +110,7 @@ function ws_booking_move_fill($action, $list)
  */
 function ws_booking_move_choice($record, $values)
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_kind_files.php');
     $start = array_key_exists('start_at', (array) $values) ? ws_ai_agenda_start((string) $values['start_at']) : (int) $record['start_at'];
 
     return array(
@@ -259,6 +260,7 @@ function ws_booking_move_times_told($body)
 function ws_booking_move_laid($viewer, $record, $values)
 {
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/booking_move.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_kind_files.php');
     $scope = ws_ai_agenda_booking_scope($viewer);
 
     return array(
@@ -335,6 +337,7 @@ function ws_booking_move_show($name, $value, $record_id = 0)
         return null;
     }
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_kind_files.php');
     ws_ai_agenda_load();
 
     if ($name !== 'start_at') {

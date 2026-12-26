@@ -2141,7 +2141,7 @@ function pg_require_owed_install_run($row)
     $state = pg_restore_state_read();
 
     if (!is_array($state) || !isset($state['phase'], $state['owed']) || ($state['phase'] !== 'upgrade')
-        || !pg_install_owed_outstanding($state['owed'], is_file(pg_install_owed_design_note_path()), time())) {
+        || !pg_install_owed_outstanding($state['owed'], pg_install_design_waits(pg_install_owed_design_note_path()), time())) {
         return;
     }
 
@@ -2304,8 +2304,8 @@ function pg_user_email_verified_at_column()
     return $has;
 }
 
-// Records that the account's address was proven now. Nothing before the
-// upgrade added the column.
+// Records that the account's address was proven now; its support requests
+// follow it. Nothing before the upgrade added the column.
 function pg_user_email_verified_stamp($user_id)
 {
     if (((int) $user_id <= 0) || !pg_user_email_verified_at_column()) {
@@ -2313,6 +2313,9 @@ function pg_user_email_verified_stamp($user_id)
     }
 
     db("UPDATE user SET user_email_verified_at = UNIX_TIMESTAMP() WHERE user_id = '" . (int) $user_id . "'");
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/support_request_address.php');
+    pg_support_requests_follow_account((int) $user_id);
 }
 
 // The columns the sign-in queries read, with or without the algo column, so
@@ -3230,27 +3233,23 @@ function validate_contact_access($user, $contact_id)
         return true;
         // else user does not have a role greater than user role, so do further checks to see if user has access
     } else {
-        // get all contact groups that contact is in
-        $query = "SELECT contact_group_id as id
+        // the contact is in one of the contact groups the user was given
+        $query = "SELECT contacts_contact_groups_xref.contact_group_id
 
             FROM contacts_contact_groups_xref
 
-            WHERE contact_id = ?";
-        $result = db_q($query, array((string) $contact_id)) or output_error(lang('Query failed.'));
-        $contact_groups = array();
-        // loop through all contact groups in order to add them to array
-        while ($row = mysqli_fetch_assoc($result)) {
-            $contact_groups[] = $row;
-        }
-        // loop through all contact groups in order to determine if user has access to contact group
-        foreach ($contact_groups as $contact_group) {
-            // if user has access to contact group, then user has access to contact, so return true
-            if (validate_contact_group_access($user, $contact_group['id'])) {
-                return true;
-            }
-        }
-        // we have not returned true by now, so user does not have access to contact, so return false
-        return false;
+            INNER JOIN users_contact_groups_xref ON users_contact_groups_xref.contact_group_id = contacts_contact_groups_xref.contact_group_id
+
+            WHERE
+
+                (contacts_contact_groups_xref.contact_id = ?)
+
+                AND (users_contact_groups_xref.user_id = ?)
+
+            LIMIT 1";
+        $result = db_q($query, array((string) $contact_id, (string) $user['id'])) or output_error(lang('Query failed.'));
+
+        return mysqli_num_rows($result) > 0;
     }
 }
 function validate_contacts_access($user, $only_return = false)

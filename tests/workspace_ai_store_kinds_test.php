@@ -26,6 +26,7 @@ if (!defined('PG_API_PANEL')) {
 
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bootstrap.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/api/scopes.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/record_ai_site.php');
 require_once(__DIR__ . '/helpers/source_reader.php');
 
 // The two kinds as ws_ai_store_kinds() makes them, without the tables'

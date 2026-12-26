@@ -29,6 +29,7 @@ require_once(PG_FUNCTIONS_DIR . '/includes/api/resources/contact_groups.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/translate/glossary.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/translate/jobs.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/translate/api.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_kind_files.php');
 require_once(__DIR__ . '/helpers/source_reader.php');
 
 // The catalogue with this file's kinds, whichever tables a test run lacks.

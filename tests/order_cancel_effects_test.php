@@ -129,32 +129,38 @@ function test_order_cancel_effects_name_the_bought_labels()
 	pg_assert_contains("id=\"shipment-labels-' . (int) \$ship_to_id", $source, 'the link has its target');
 }
 
-// The cancel box's "Put the stock back" switch: shown only when the cancel
-// would put units back, on unless a parcel of the order left.
-function test_order_cancel_stock_switch_shown_and_default()
+// The cancel box's stock switches: the units that have not left, on, and the
+// sent ones, off; one with no units is not drawn.
+function test_order_cancel_stock_switches()
 {
-	pg_assert_same(null, pg_order_cancel_stock_switch(0, false, false), 'nothing to put back: no switch');
-	pg_assert_same(null, pg_order_cancel_stock_switch(-2, false, false), 'never a negative count');
+	pg_assert_same(array(), pg_order_cancel_stock_switches(array('here' => 0, 'sent' => 0), false), 'nothing to put back: no switch');
+	pg_assert_same(array(), pg_order_cancel_stock_switches(array('here' => -2, 'sent' => 0), false), 'never a negative count');
 
-	$switch = pg_order_cancel_stock_switch(3, false, false);
-	pg_assert_same(true, $switch['on'], 'nothing left: on');
-	pg_assert_same(3, $switch['units'], 'the units');
-	pg_assert_same('{var:1} units go back to the stock.', $switch['line']['string'], 'the count line');
-	pg_assert_same(array(3), $switch['line']['vars'], 'the count');
-	pg_assert_same(null, $switch['counter'], 'not a counter sale: no counter line');
+	$switches = pg_order_cancel_stock_switches(array('here' => 3, 'sent' => 0), false);
+	pg_assert_same(array('put_stock_back'), array_column($switches, 'name'), 'nothing sent: one switch');
+	pg_assert_same(true, $switches[0]['on'], 'on');
+	pg_assert_same(array(array('string' => '{var:1} units go back to the stock.', 'vars' => array(3))), $switches[0]['lines'], 'the count line alone');
 
-	$switch = pg_order_cancel_stock_switch(3, true, false);
-	pg_assert_same(false, $switch['on'], 'a parcel left: off');
+	$switches = pg_order_cancel_stock_switches(array('here' => 1, 'sent' => 0), false);
+	pg_assert_same('1 unit goes back to the stock.', $switches[0]['lines'][0]['string'], 'one unit');
 
-	$switch = pg_order_cancel_stock_switch(1, false, false);
-	pg_assert_same('1 unit goes back to the stock.', $switch['line']['string'], 'one unit');
+	$switches = pg_order_cancel_stock_switches(array('here' => 3, 'sent' => 1), false);
+	pg_assert_same(array('put_stock_back' => true, 'put_sent_stock_back' => false), array_column($switches, 'on', 'name'), 'part sent: the second is off');
+	pg_assert_same(array(3, 1), array_column($switches, 'units'), 'each its own number');
+	pg_assert_same(array('string' => '{var:1} units have not left and go back to the stock.', 'vars' => array(3)), $switches[0]['lines'][0]);
+	pg_assert_same('1 unit was sent. Turn this on only when the goods came back.', $switches[1]['lines'][0]['string']);
+
+	$switches = pg_order_cancel_stock_switches(array('here' => 0, 'sent' => 4), false);
+	pg_assert_same(array('put_sent_stock_back'), array_column($switches, 'name'), 'all sent: the second alone');
+	pg_assert_same(false, $switches[0]['on'], 'off');
+	pg_assert_same(array(4), $switches[0]['lines'][0]['vars']);
 }
 
-function test_order_cancel_stock_switch_counter_sale()
+function test_order_cancel_stock_switches_counter_sale()
 {
-	$switch = pg_order_cancel_stock_switch(2, false, true);
-	pg_assert_same(true, $switch['on'], 'a counter sale has no parcel: on');
-	pg_assert_same('The goods are expected back at the counter.', $switch['counter']['string'], 'the counter line');
+	$switches = pg_order_cancel_stock_switches(array('here' => 2, 'sent' => 0), true);
+	pg_assert_same(true, $switches[0]['on'], 'a counter sale has no parcel: on');
+	pg_assert_same('The goods are expected back at the counter.', $switches[0]['lines'][1]['string'], 'the counter line');
 }
 
 // What the posted box hands process_order_cancellation(): the default when

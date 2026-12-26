@@ -1800,6 +1800,45 @@ function ws_flow_run_channel_readable($viewer, $run)
 }
 
 /**
+ * The person who started a run, 0 when nobody did: an event, a time, a web
+ * address, another flow's box or another action's chain began it. What the
+ * runs list, a run's panel, the API and the webhooks say. The column
+ * started_by holds the flow's owner for such a run, and the rights that rest
+ * on the starter (ws_flow_run_access(), ws_step_starter_refusal(), a task
+ * box's "creator") read the column. Pure.
+ *
+ * @param array $run ws_flow_runs row: started_by, start_key, context
+ * @return int
+ */
+function ws_flow_run_starter($run)
+{
+    $context = ws_flow_run_context($run);
+
+    // Run now, on the canvas or on a converted action's card.
+    if ((int) ($context['by_hand'] ?? 0) > 0) {
+        return (int) $context['by_hand'];
+    }
+
+    $by_hand = (((string) ($context['trigger'] ?? 'manual') === 'manual') && ((string) ($context['source'] ?? '') === ''))
+        || (strpos((string) ($run['start_key'] ?? ''), 'manual:') === 0);
+
+    return $by_hand ? (int) ($run['started_by'] ?? 0) : 0;
+}
+
+/**
+ * What the start box says of who started its run (ws_flow_run_starter()).
+ *
+ * @param array $run ws_flow_runs row
+ * @return string
+ */
+function ws_flow_run_starter_said($run)
+{
+    $starter = ws_flow_run_starter($run);
+
+    return ($starter > 0) ? lang(array('string' => 'Started by {var:1}.', 'vars' => ws_person_name($starter))) : lang('Started on its own.');
+}
+
+/**
  * What the person may do with a run (ws_flow_run_access_from()). Nobody
  * reaches the runs of a deleted flow.
  *
@@ -2926,7 +2965,7 @@ function ws_flow_runs_heal($run_id = 0)
 
             db("INSERT IGNORE INTO ws_flow_run_steps (run_id, node_id, pass, status, outcome, attempt, ready_at, claimed_at, finished_at, result)
                 VALUES ('" . (int) $run['id'] . "', '" . e((string) $trigger['id']) . "', 0, 'done', 'next', 1, '" . $now . "', '" . $now . "', '" . $now . "',
-                    '" . e(ws_flow_result_pack(lang(array('string' => 'Started by {var:1}.', 'vars' => ws_person_name($run['started_by']))))) . "')");
+                    '" . e(ws_flow_result_pack(ws_flow_run_starter_said($run))) . "')");
         }
 
         ws_flow_run_refresh((int) $run['id']);

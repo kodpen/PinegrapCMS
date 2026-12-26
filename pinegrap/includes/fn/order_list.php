@@ -1091,6 +1091,15 @@ function pg_order_list_row_states(array $rows, $paid_known, $today)
     $parts = $paid_known ? pg_order_part_payments($rows) : array();
     // A counter sale has no payment method: its receipts say what was paid.
     $received = pg_counter_sale_received($ids);
+    // A cancelled one's are asked for by themselves: they may be off its
+    // invoice. A page without such a sale asks nothing.
+    $cancelled = array();
+    foreach ($rows as $row) {
+        if (((string) $row['status'] === 'cancelled') && isset($received[(int) $row['id']]) && ((int) ($row['paid_at'] ?? 0) === 0)) {
+            $cancelled[] = (int) $row['id'];
+        }
+    }
+    $cancel_received = $paid_known ? pg_counter_sale_cancel_received($cancelled) : array();
     $states = array();
 
     foreach ($rows as $row) {
@@ -1103,6 +1112,7 @@ function pg_order_list_row_states(array $rows, $paid_known, $today)
         }
 
         $row['part_payment'] = $parts[$id] ?? null;
+        $row['counter_received'] = $cancel_received[$id] ?? null;
         $pills = pg_order_view_states($row, $addresses[$id] ?? array(), $today);
         $owed = (isset($received[$id]) && ((string) $row['status'] !== 'incomplete'))
             ? pg_counter_sale_payment_pill($received[$id], (int) $row['total'], (string) $row['status'], (int) ($row['paid_at'] ?? 0) > 0)
@@ -1395,6 +1405,10 @@ function pg_order_payment_waits_sql($cod_on, $on_account_known)
  * 'unshipped' is the shipping half of To ship, 'sent' keeps the orders whose
  * every address is shipped, returned or delivered.
  *
+ * 'to_ship_line' is To ship asked of a line: the order_items row a joined to
+ * its orders row. An order is to ship when one of its lines is, so a query
+ * over the whole history starts at the lines (pg_order_to_ship_menu_sql()).
+ *
  * @param string $quick        a code of pg_order_list_quick_filters()
  * @param string $today        Y-m-d; To ship reads the pre-orders that wait by it
  * @param bool   $paid_known   orders.paid_at exists
@@ -1435,21 +1449,25 @@ function pg_order_list_quick_sql($quick, $today, $paid_known, $status_ready, $sh
         // read only for a line that is not sent in full. A unit refunded by
         // lines that also came back as a return had been sent, as far as so
         // many were; of a line given back whole either way nothing is left.
+        // The refunds stand first in a comparison: their SQL is deep, and
+        // SQLite's parser, which the tests read it with, holds a limited stack.
         $back = $returns_known ? pg_order_line_returned_sql($line) : '0';
         $refunded = pg_order_line_refunded_sql($line);
 
         return $line . ".quantity > " . $line . ".shipped_quantity" . ($notes_known
-            ? " AND " . $line . ".quantity > " . $refunded
+            ? " AND " . $refunded . " < " . $line . ".quantity"
                 . ($returns_known ? " AND " . $line . ".quantity > " . $back : '')
-                . " AND " . $line . ".quantity + " . $back . " > " . $line . ".shipped_quantity + " . $refunded
+                . " AND " . $refunded . " + " . $line . ".shipped_quantity < " . $line . ".quantity + " . $back
             : '');
     };
     $gone = pg_shipment_left_shop_sql('p', (bool) $status_ready);
     // The addresses a parcel left for are read once as a set, not once a line.
     // An address with nothing gone and nothing left to send (every unit
     // refunded first) is on neither side: the others speak for the order.
-    $waits = "(a.quantity > a.shipped_quantity AND (a.order_id, a.ship_to_id) NOT IN (SELECT p.order_id, p.ship_to_id FROM shipping_tracking_numbers AS p WHERE " . $gone . ")"
-        . " AND " . $left('a') . ")";
+    // CASE keeps the order of the questions: joined by AND, the server asked
+    // the refunds and the pre-orders of every line before its parcels.
+    $unsent = "a.quantity > a.shipped_quantity AND CASE WHEN (a.order_id, a.ship_to_id) IN (SELECT p.order_id, p.ship_to_id FROM shipping_tracking_numbers AS p WHERE " . $gone . ") THEN 0 ";
+    $waits = $unsent . "WHEN " . $left('a') . " THEN 1 ELSE 0 END = 1";
     $unshipped = "EXISTS (SELECT 1 " . $address . " AND " . $waits . ")";
 
     switch ((string) $quick) {
@@ -1462,12 +1480,19 @@ function pg_order_list_quick_sql($quick, $today, $paid_known, $status_ready, $sh
             return $awaiting_sql(pg_order_payment_waits_sql(false, false));
 
         case 'to_ship':
+        case 'to_ship_line':
             $cod_on = ($cod_on === null) ? pg_cod_event_on() : (bool) $cod_on;
             $on_account_known = ($on_account_known === null) ? pg_schema_has('orders', 'erp_on_account') : (bool) $on_account_known;
             $preorder_known = ($preorder_known === null) ? pg_preorder_address_ready() : (bool) $preorder_known;
             $advance = $preorder_known ? ' AND NOT ' . pg_preorder_address_waits_sql($today, pg_order_item_active_sql('order_items'), 'a.ship_to_id') : '';
 
-            return "((orders.status IN ('complete', 'exported')) AND NOT " . $awaiting_sql(pg_order_payment_waits_sql($cod_on, $on_account_known)) . " AND EXISTS (SELECT 1 " . $address . " AND " . $waits . $advance . "))";
+            $placed = "(orders.status IN ('complete', 'exported')) AND NOT " . $awaiting_sql(pg_order_payment_waits_sql($cod_on, $on_account_known));
+
+            if ((string) $quick === 'to_ship_line') {
+                return "(a.ship_to_id > 0 AND " . $unsent . "ELSE 1 END = 1 AND CASE WHEN " . $placed . " THEN " . $left('a') . $advance . " ELSE 0 END = 1)";
+            }
+
+            return "(" . $placed . " AND EXISTS (SELECT 1 " . $address . " AND " . $unsent . "WHEN " . $left('a') . $advance . " THEN 1 ELSE 0 END = 1))";
 
         case 'unshipped':
             return "(" . $unshipped . ")";
@@ -1684,6 +1709,10 @@ function pg_order_list_quick_counts_sql($base_sql, $today, $paid_known, $status_
  * "To ship" keeps over every period and every other filter, with the order
  * date of the oldest of them (n, oldest).
  *
+ * It starts at the lines, not at the orders: few lines of an old shop are
+ * unsent, and only their orders are read. The LEFT JOIN keeps that order; a
+ * line without its order counts nothing.
+ *
  * @param string $today        Y-m-d
  * @param bool   $paid_known   whether orders.paid_at exists
  * @param bool   $status_ready whether the parcel status column exists
@@ -1692,9 +1721,10 @@ function pg_order_list_quick_counts_sql($base_sql, $today, $paid_known, $status_
  */
 function pg_order_to_ship_menu_sql($today, $paid_known, $status_ready, $refunds_known = null)
 {
-    return "SELECT COUNT(*) AS n, MIN(orders.order_date) AS oldest
-        FROM orders
-        WHERE " . pg_order_list_quick_sql('to_ship', $today, $paid_known, $status_ready, null, null, null, $refunds_known);
+    return "SELECT COUNT(DISTINCT orders.id) AS n, MIN(orders.order_date) AS oldest
+        FROM order_items AS a
+        LEFT JOIN orders ON orders.id = a.order_id
+        WHERE " . pg_order_list_quick_sql('to_ship_line', $today, $paid_known, $status_ready, null, null, null, $refunds_known);
 }
 
 /**
@@ -1771,7 +1801,7 @@ function pg_order_to_ship_menu_url($oldest, $now)
 /**
  * The main menu's Orders count: the orders to ship and the date of the
  * oldest, read once a page and kept in the session for a minute, since the
- * count reads every complete order and the menu is drawn on every panel page.
+ * count reads every order line and the menu is drawn on every panel page.
  *
  * @return array array('count' => int, 'oldest' => int Unix time or 0)
  */

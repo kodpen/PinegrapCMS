@@ -173,7 +173,7 @@ function pg_order_ship_mail_address($order)
     $contact_id = (int) ($order['contact_id'] ?? 0);
     $address = ($contact_id > 0) ? (string) db_value("SELECT email_address FROM contacts WHERE id = '" . $contact_id . "'") : '';
 
-    return ($address !== '') ? $address : (string) ($order['billing_email_address'] ?? '');
+    return ($address !== '') ? $address : pg_privacy_shown_address($order['billing_email_address'] ?? '');
 }
 
 /**

@@ -38,6 +38,7 @@ define('ENCRYPTION_KEY', 'a key of the test');
 
 class db
 {
+	public static $told = array();
 	public static $con = null;
 	public static $changed = 0;
 	public static $language = 'site';
@@ -58,6 +59,7 @@ function lang($value)
 
 	return is_array($value) ? $value['string'] : $value;
 }
+function pg_privacy_order_erased($order) { return strlen((string) ($order['billing_email_address'] ?? '')) === 64; }
 function h($text) { return htmlspecialchars((string) $text, ENT_QUOTES, 'UTF-8'); }
 function pg_schema_has($table, $column = '') { return true; }
 function pg_order_item_active_sql($table = 'order_items') { return ' AND (' . $table . '.saved_for_later = 0)'; }
@@ -83,6 +85,7 @@ function pg_shipment_rows_ready() { return false; }
 function pg_shipment_left_shop_sql($alias, $ready = null) { return "(TRIM(" . $alias . ".number) <> '')"; }
 function pg_order_line_refunded_sql($line) { return ''; }
 function pg_returns_ready() { return false; }
+function pg_announce($event, $data) { db::$told[] = array($event, $data); }
 function pg_order_touch_sql() { return 'last_modified_timestamp = 1'; }
 function pg_encryption_key_own() { return db::$key; }
 function pg_config_text($name) { return db::$texts[$name] ?? ''; }

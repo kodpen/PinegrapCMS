@@ -31,9 +31,9 @@ require_once(PG_FUNCTIONS_DIR . '/includes/api/resources/product_attributes.php'
 // what a gasket fits; 1 is Color and 2 Size.
 function product_attribute_several_test_marked($ids, $work)
 {
-	$state = &pg_product_attribute_several_state();
+	$state = &pg_product_attribute_settings_state();
 	$before = $state;
-	$state = $ids;
+	$state = array_fill_keys($ids, pg_product_attribute_settings_of(array('several' => 1)));
 
 	try {
 		return $work();
@@ -44,7 +44,7 @@ function product_attribute_several_test_marked($ids, $work)
 
 function test_product_attribute_several_site_without_the_column()
 {
-	$state = &pg_product_attribute_several_state();
+	$state = &pg_product_attribute_settings_state();
 	$state = null;
 
 	pg_assert_false(pg_product_attribute_several_ready(), 'no database, no column');
@@ -284,8 +284,16 @@ function test_product_attribute_several_every_reader_asks_the_one_function()
 		pg_assert_contains('pg_product_attribute_several_axis_refusal(', $source($file), $file);
 	}
 
-	foreach (array('add_product_attribute.php', 'edit_product_attribute.php', 'includes/fn/product_attribute_write.php',
-		'includes/api/resources/product_attributes.php', 'includes/workspace/ai_store_kinds.php') as $file) {
-		pg_assert_contains('pg_product_attribute_several_save(', $source($file), $file);
+	// Every writer of the mark goes through the one that checks it again under the lock.
+	foreach (array('add_product_attribute.php' => 'pg_product_attribute_several_save(', 'edit_product_attribute.php' => 'pg_product_attribute_settings_write(',
+		'includes/fn/product_attribute_several.php' => 'pg_product_attribute_settings_save(', 'includes/fn/product_attribute_write.php' => 'pg_product_attribute_settings_save(',
+		'includes/api/resources/product_attributes.php' => 'pg_product_attribute_update(', 'includes/workspace/ai_store_kinds.php' => 'pg_product_attribute_update(') as $file => $call) {
+		pg_assert_contains($call, $source($file), $file);
 	}
+
+	$edit = $source('edit_product_attribute.php');
+	$lock = strpos($edit, 'pg_product_attribute_several_lock()');
+	$write = strpos($edit, 'pg_product_attribute_settings_write(');
+	pg_assert_true(($lock !== false) && ($lock < $write) && ($write < strpos($edit, 'UPDATE product_attributes'))
+		&& (strrpos($edit, 'pg_product_attribute_several_unlock()') > strpos($edit, 'DELETE FROM product_attribute_options WHERE (id IN')), 'the screen holds it until its options are written');
 }

@@ -105,6 +105,12 @@ function ws_approval_of_message($message_id)
         return null;
     }
 
+    $ahead = ws_row_ahead('approval', $message_id);
+
+    if ($ahead !== false) {
+        return $ahead;
+    }
+
     $row = db_item("SELECT * FROM ws_approvals WHERE message_id = '" . (int) $message_id . "'");
 
     return is_array($row) ? $row : null;
@@ -253,10 +259,11 @@ function ws_approval_people($approval_id)
  *                      form, or the API in the person's own session)
  * @param int   $app_id an application asking for its owner (0 = the person)
  * @param bool  $strict false drops the people who may not be asked rather than refusing (a scheduled action)
+ * @param bool  $unattended a flow or a scheduled action asks (ws_message_send())
  * @return array ok, error, field, message_id, approval_id, unsent (the names of
  *               the people outside the team no link went to)
  */
-function ws_approval_create($viewer, $channel, $data, $app_id = 0, $strict = true)
+function ws_approval_create($viewer, $channel, $data, $app_id = 0, $strict = true, $unattended = false)
 {
     $fail = function ($error, $field = '') {
         return array('ok' => false, 'error' => $error, 'field' => $field, 'message_id' => 0, 'approval_id' => 0);
@@ -276,7 +283,7 @@ function ws_approval_create($viewer, $channel, $data, $app_id = 0, $strict = tru
         return $fail(lang(array('string' => 'A message can be at most {var:1} characters long.', 'vars' => WS_MESSAGE_MAX)), 'text');
     }
 
-    $sent = ws_message_send($viewer, $channel, $body, array('app_id' => (int) $app_id));
+    $sent = ws_message_send($viewer, $channel, $body, array('app_id' => (int) $app_id, 'unattended' => (bool) $unattended));
 
     if (!$sent['ok']) {
         return $fail($sent['error'], 'text');
@@ -656,7 +663,7 @@ function ws_approvals_map($message_ids, $viewer)
                 'avatar_kind' => 'contact',
                 'initials'    => function_exists('pg_initials') ? pg_initials((string) $answer['name'], '') : '?',
                 'tone'        => function_exists('pg_avatar_tone') ? pg_avatar_tone('', 'approval-guest' . (int) $answer['id']) : 0,
-                'email'       => $staff ? (string) $answer['email'] : '',
+                'email'       => $staff ? pg_privacy_shown_address($answer['email'], 'words') : '',
                 'audit'       => $audit,
                 'decision'    => $decision,
                 'note'        => (string) $answer['note'],
@@ -1188,13 +1195,14 @@ function ws_approval_settle($approval, $outcome, $actor_id = 0)
         // Written in the asker's name: the decision answers their request.
         // A request an agent made is answered in the agent's name, so the
         // outcome never reads as a decision of the person it acts for.
+        // The asker typed none of it, however many requests end together.
         $asker = ws_viewer((array) pg_load_user_row((int) $approval['created_by']));
         $app_id = ws_message_app_id($approval['message_id']);
 
         // A disabled account keeps its role and rights, so it is still a
         // member here; nothing is written in its name.
         if ($asker['member'] && !pg_user_id_is_disabled((int) $approval['created_by']) && ws_can_post_channel($asker, $channel)) {
-            $sent = ws_message_send($asker, $channel, $body, array('kind' => 'decision', 'parent_id' => (int) $approval['message_id'], 'app_id' => $app_id));
+            $sent = ws_message_send($asker, $channel, $body, array('kind' => 'decision', 'parent_id' => (int) $approval['message_id'], 'app_id' => $app_id, 'unattended' => true));
             $result_id = $sent['ok'] ? (int) $sent['message_id'] : 0;
 
             // Nobody edits it; staff alone may delete it or take its mark off.
@@ -1520,13 +1528,120 @@ function ws_approvals_waiting($viewer, $limit = 5)
 }
 
 /**
- * An inbox row about a request, as a sentence (notify.php).
+ * Everybody a request was put to and what each answered, named as the
+ * channel's decision names them: the team, people outside it, agents. One
+ * read, as the inbox and the bell ask it for each of their lines.
+ *
+ * @param int $approval_id
+ * @return array[] user_id (0 for nobody of the team), name, decision
+ */
+function ws_approval_answers($approval_id)
+{
+    $of = " WHERE approval_id = '" . (int) $approval_id . "'";
+    $reads = array("SELECT 'user' AS who, user_id, '' AS name, decision, decided_at FROM ws_approval_people" . $of);
+
+    if (ws_approval_guests_ready()) {
+        $reads[] = "SELECT 'guest', 0, name, decision, decided_at FROM ws_approval_guests" . $of;
+    }
+
+    if (ws_approval_agents_ready()) {
+        $reads[] = "SELECT 'agent', 0, agent, decision, decided_at FROM ws_approval_agents" . $of;
+    }
+
+    $rows = (array) db_items(implode(' UNION ALL ', $reads) . ' ORDER BY decided_at, user_id, name');
+    $people = ws_people(array_column($rows, 'user_id'));
+    $out = array();
+
+    foreach ($rows as $row) {
+        $user_id = (int) $row['user_id'];
+        $name = (string) $row['name'];
+
+        if ($user_id > 0) {
+            $name = (string) ($people[$user_id]['name'] ?? '');
+        } elseif ((string) $row['who'] === 'guest') {
+            $name = lang(array('string' => '{var:1} (customer)', 'vars' => $name));
+        } else {
+            $name = ws_approval_agent_label($name);
+        }
+
+        $out[] = array('user_id' => $user_id, 'name' => $name, 'decision' => (string) $row['decision']);
+    }
+
+    return $out;
+}
+
+/**
+ * Who decided a closed request, in a sentence that holds for its rule: the
+ * one whose answer settled it, everybody where all had to approve, the
+ * deadline, or whoever closed it. Never '', and never whoever asked unless
+ * they answered or closed it themselves. Pure.
+ *
+ * @param array  $approval  outcome, created_by, closed_by
+ * @param array  $answers   ws_approval_answers()
+ * @param int    $reader_id who reads it: their own answer is "you"
+ * @param string $closer    the name of closed_by
+ * @return string
+ */
+function ws_approval_ended_said($approval, $answers, $reader_id, $closer = '')
+{
+    $outcome = (string) $approval['outcome'];
+    $closed_by = (int) ($approval['closed_by'] ?? 0);
+
+    if ($outcome === 'expired') {
+        return lang('The deadline passed before it was decided.');
+    }
+
+    if ($outcome === 'withdrawn') {
+        $back = ($closed_by === (int) ($approval['created_by'] ?? 0));
+
+        if (($closed_by > 0) && ($closed_by === (int) $reader_id)) {
+            return $back ? lang('You took it back.') : lang('You closed it.');
+        }
+
+        if (($closed_by <= 0) || ((string) $closer === '')) {
+            return lang('It was closed before it was decided.');
+        }
+
+        return lang(array('string' => $back ? '{var:1} took it back.' : '{var:1} closed it.', 'vars' => $closer));
+    }
+
+    $decided = array_values(array_filter((array) $answers, function ($row) use ($outcome) {
+        return (string) $row['decision'] === $outcome;
+    }));
+
+    if (count($decided) === 1) {
+        $mine = ((int) $decided[0]['user_id'] > 0) && ((int) $decided[0]['user_id'] === (int) $reader_id);
+
+        if ($outcome === 'rejected') {
+            return $mine ? lang('You rejected it.') : lang(array('string' => '{var:1} rejected it.', 'vars' => $decided[0]['name']));
+        }
+
+        return $mine ? lang('You approved it.') : lang(array('string' => '{var:1} approved it.', 'vars' => $decided[0]['name']));
+    }
+
+    if (empty($decided)) {
+        return lang('Open it to see who decided.');
+    }
+
+    $names = implode(', ', array_column($decided, 'name'));
+
+    if (($outcome === 'approved') && (count($decided) === count($answers))) {
+        return lang(array('string' => 'Everybody asked approved it: {var:1}', 'vars' => $names));
+    }
+
+    return lang(array('string' => ($outcome === 'approved') ? 'Approved by: {var:1}' : 'Rejected by: {var:1}', 'vars' => $names));
+}
+
+/**
+ * An inbox row about a request, as a sentence (notify.php). settled: it asks
+ * its reader for nothing, as the request is closed or they answered already;
+ * the bell draws no "Approve" for it.
  *
  * @param array  $viewer
  * @param array  $row
  * @param string $actor
  * @param string $base
- * @return array title, body, url, icon
+ * @return array title, body, url, icon, settled
  */
 function ws_approval_inbox_describe($viewer, $row, $actor, $base)
 {
@@ -1536,11 +1651,34 @@ function ws_approval_inbox_describe($viewer, $row, $actor, $base)
 
     // Settled meanwhile: a request or its reminder says how it ended, below,
     // and the bell offers no "Approve" for it (ws_bell_describe()).
-    $settled = $approval && ((int) $approval['closed_at'] > 0) && in_array((string) $row['kind'], array('approval_requested', 'approval_reminder'), true);
+    $asked = in_array((string) $row['kind'], array('approval_requested', 'approval_reminder'), true);
+    $settled = $asked && $approval && ((int) $approval['closed_at'] > 0);
+    $answers = ($approval && ($asked || ((string) $row['kind'] === 'approval_decided'))) ? ws_approval_answers((int) $approval['id']) : array();
+
+    // Answered by the reader while others are still asked: the line says what
+    // they answered and who is waited for.
+    if ($asked && $approval && !$settled) {
+        $own = array_search((int) $viewer['id'], array_column($answers, 'user_id'), true);
+        $answer = ($own !== false) ? $answers[$own]['decision'] : 'pending';
+
+        if ($answer !== 'pending') {
+            $waiting = array_column(array_filter($answers, function ($item) {
+                return $item['decision'] === 'pending';
+            }), 'name');
+
+            return array(
+                'title'   => lang(array('string' => ($answer === 'approved') ? 'You approved: {var:1}' : 'You rejected: {var:1}', 'vars' => $title)),
+                'body'    => $waiting ? lang(array('string' => 'Still waiting for: {var:1}', 'vars' => implode(', ', $waiting))) : lang('The others still have to answer.'),
+                'url'     => $url,
+                'icon'    => ($answer === 'approved') ? 'bi-patch-check' : 'bi-patch-exclamation',
+                'settled' => true,
+            );
+        }
+    }
 
     // The change a flow of the person asks them to approve, whole: this line
     // is theirs alone (steps.php).
-    $change = (!$settled && in_array((string) $row['kind'], array('approval_requested', 'approval_reminder'), true) && function_exists('ws_step_change_asked_whole'))
+    $change = (!$settled && $asked && function_exists('ws_step_change_asked_whole'))
         ? ws_step_change_asked_whole($viewer, $approval) : '';
     $asks = ($change !== '') ? ((mb_strlen($change) > 300) ? rtrim(mb_substr($change, 0, 299)) . '…' : $change) : $title;
 
@@ -1598,8 +1736,10 @@ function ws_approval_inbox_describe($viewer, $row, $actor, $base)
 
     return array(
         'title' => isset($sentences[$outcome]) ? lang(array('string' => $sentences[$outcome], 'vars' => $title)) : lang('Approval request'),
-        // A request's actor is whoever asked, not whoever settled it.
-        'body'  => (((int) $row['actor_id'] > 0) && !$settled) ? $actor : '',
+        // A request's actor is whoever asked and an outcome's whoever answered
+        // last: the answers themselves say who decided.
+        'body'  => ($approval && ((int) $approval['closed_at'] > 0))
+            ? ws_approval_ended_said($approval, $answers, (int) $viewer['id'], ((int) ($approval['closed_by'] ?? 0) > 0) ? ws_person_name($approval['closed_by']) : '') : '',
         'url'   => $url,
         'icon'  => ($outcome === 'approved') ? 'bi-patch-check' : 'bi-patch-exclamation',
         'settled' => $settled,

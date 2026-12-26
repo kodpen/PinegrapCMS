@@ -60,7 +60,7 @@ function test_variant_set_off_sale_lists_catalog_widget_asks_it()
 	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/widgets_catalog.php');
 
 	pg_assert_same(3, preg_match_all('/db_items\(pg_catalog_child_groups_sql\(/', $source), 'tree, search, browsing');
-	pg_assert_same(1, preg_match_all('/WHERE (product_groups\.)?parent_id = /', $source), 'the shared query alone');
+	pg_assert_same(1, preg_match_all('/WHERE (product_groups\.)?parent_id (= |" \. )/', $source), 'the shared query alone');
 }
 
 function test_variant_set_off_sale_lists_stored_keywords()

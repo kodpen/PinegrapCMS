@@ -748,8 +748,11 @@ function pg_list_search_text_sql($column, $query, $charset = null)
  *                       expression, 'term' => callable): the callable turns
  *                       the word into what the column holds (a shown amount
  *                       into stored digits), or answers '' when the word
- *                       cannot be in that column. A product code column is
- *                       written by pg_product_search_columns()
+ *                       cannot be in that column. A column of another table
+ *                       is array('expr' => its SQL, 'in' => 'id IN (SELECT …
+ *                       WHERE …'), the open subquery its condition is added
+ *                       to, read once instead of for each row. A product
+ *                       code column is written by pg_product_search_columns()
  * @param array $labels  list of array('expr' => SQL expression,
  *                       'labels' => stored value => shown label)
  * @param string|null $turkish the connection charset ('utf8mb4' or 'utf8')
@@ -779,6 +782,14 @@ function pg_list_search_where($terms, $columns, $labels = array(), $turkish = nu
         $address = pg_email_search_spelling($term);
 
         foreach ($columns as $column) {
+            if (is_array($column) && isset($column['in']) && !isset($column['code'])) {
+                $in_where = pg_list_search_where(array($term), array($column['expr']), array(), $turkish);
+                $alternatives[] = $column['in'] . ' AND ' . $in_where['sql'] . ')';
+                $params = array_merge($params, $in_where['params']);
+
+                continue;
+            }
+
             if (is_array($column) && !isset($column['term'])) {
                 $code_where = pg_product_search_column_where($term, $column, $turkish);
 

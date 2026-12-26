@@ -49,6 +49,7 @@ class db { public static $con = null; }
 function e($text) { return addslashes((string) $text); }
 function lang($text) { return is_array($text) ? $text["string"] : $text; }
 function pg_schema_has($table, $column = "") { return ($column !== "repeat_frequency") && ($table !== "ws_personal_plan_skips"); }
+function ws_row_ahead($kind, $id) { return false; }
 function db_item($sql) { global $plan; return $plan; }
 function db_items($sql) { return array(); }
 function db_values($sql) { return array(); }

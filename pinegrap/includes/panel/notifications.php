@@ -56,7 +56,7 @@ function pg_panel_check_unread_notifications($request, $action)
     // person's to see.
     $number_of_unread = 0;
 
-    foreach (pg_notification_unread_rows($user['id']) as $notification) {
+    foreach (pg_notification_rows_ahead(pg_notification_unread_rows($user['id']), $user['id']) as $notification) {
         if (pg_notification_visible_to($notification, $user)) {
             $number_of_unread++;
         }
@@ -136,7 +136,7 @@ function pg_panel_edit_notifications($request, $action)
 
     if ($do_action === 'mark_all_read') {
         $rows = db_items("SELECT " . pg_notification_ladder_columns() . " FROM notifications");
-        pg_notification_mark_read(pg_notification_readable_ids($rows, $sees), $user['id']);
+        pg_notification_mark_read(pg_notification_readable_ids(pg_notification_rows_ahead($rows, $user['id']), $sees), $user['id']);
         // The main menu's Forms count is kept for a minute; the next page
         // counts it again.
         require_once(PG_FUNCTIONS_DIR . '/includes/fn/form_unread.php');
@@ -215,7 +215,7 @@ function pg_panel_get_notifications($request, $action)
     // and the short time read the same clock, '' being the site's.
     $zone = pg_time_uses_user_zone(array()) ? pg_timezone_canonical(USER_TIMEZONE) : '';
 
-    foreach ($notifications as $notification) {
+    foreach (pg_notification_rows_ahead($notifications, $user['id'], true) as $notification) {
 
         if (!pg_notification_visible_to($notification, $user)) {
             continue;
@@ -299,7 +299,7 @@ function pg_panel_remove_notifications($request, $action)
     $notifications = db_items("SELECT " . pg_notification_ladder_columns() . " FROM notifications ORDER BY timestamp DESC");
     $ids = array();
 
-    foreach ($notifications as $notification) {
+    foreach (pg_notification_rows_ahead($notifications, $user['id']) as $notification) {
 
         if (pg_notification_visible_to($notification, $user)) {
             $ids[] = (int) $notification['id'];
@@ -579,7 +579,9 @@ function pg_panel_push_pending($request, $action)
     $overdue_push = defined('ERP_OVERDUE_NOTIFY_PUSH') && ERP_OVERDUE_NOTIFY_PUSH;
 
     // The rows that only carry a banner first: no bell shows them.
-    foreach (array_merge(pg_notification_banner_only_rows($user['id']), (array) pg_notification_unread_rows($user['id'], true)) as $notification) {
+    $rows = array_merge(pg_notification_banner_only_rows($user['id']), (array) pg_notification_unread_rows($user['id'], true));
+
+    foreach (pg_notification_rows_ahead($rows, $user['id'], true) as $notification) {
 
         if (!pg_notification_visible_to($notification, $user) || pg_panel_push_held($notification, $quiet)
             || pg_panel_push_switched_off($notification, $ops_push, $overdue_push)) {

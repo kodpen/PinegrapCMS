@@ -10,7 +10,7 @@ module: software_languages
 - Before (bug hunt of the site date control, 2026-12-08) every code outside the shipped list started on Sunday: a French or Spanish visitor's calendar too.
 
 ## Where is it used?
-- `get_date_picker_format()` and `get_date_time_picker_format()` write `firstDay: N` for any day but Sunday (a Saturday start was dropped before); `pg_fields.js` and `pg_booking.js` read it (`firstWeekday()`), Turkish alone being Monday where a page has no options.
+- `get_date_picker_format()` and `get_date_time_picker_format()` write `firstDay: N` for any day but Sunday (a Saturday start was dropped before); `pg_booking.js` reads it (`firstWeekday()`), Turkish alone being Monday where a page has no options. `pg_fields.js` reads the day from the control's own tag first (`ui/date-field-site-order.md`).
 - `pg_list_period_week_first_day()`: list screens and `get_calendar()` grids.
 - The booking widget's month took Monday in Turkish only; it now reads the picker options the site loader prints.
 

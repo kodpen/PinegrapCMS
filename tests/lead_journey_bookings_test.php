@@ -104,6 +104,10 @@ function db_q($sql, $params = array())
 
 function db_items($sql)
 {
+	if (strpos($sql, 'user.user_contact') !== false) {
+		return array(array('user_id' => '5', 'user_role' => '3', 'edits_folder' => '0'));
+	}
+
 	if (strpos($sql, 'FROM lead_visits') !== false) {
 		return array(array('id' => '1', 'started_at' => (string) (time() - 86400), 'channel' => 'direct', 'campaign' => '', 'landing_page' => '/', 'pages' => '[]'));
 	}
