@@ -5,7 +5,7 @@ description: Steps SK0-SK18 of plans/site-keeper.md: what each builds, what it w
 
 ## What comes first?
 - Owner (2026-12-27): the plan and its open points are settled; a step is given out when what it waits for has landed.
-- Waits for: the security test (XM steps), a job's tools (FJ steps), web search and the look back (ALB steps), the memory kinds (ME steps). SK1 to SK4 can start beside them.
+- Order: SK0's first part before anything, SK1 to SK4 after it. The keeper cannot act alone until the guards of `site-keeper-review.md` landed; what each step waits for: `site-keeper-before-start.md`.
 - Schema, Owner (2026-12-27): a duty is a flow marked as the keeper's with one assistant box; one table for the single wakes; the keeper's own row (assistant, permission, share, report). No second job or journal table.
 
 ## Which steps?

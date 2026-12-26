@@ -31,4 +31,4 @@ description: Site keeper, what other products give such an agent (web research, 
 - https://www.siteground.com/academy/ai-store-manager and https://www.bluehost.com/blog/how-to-manage-ai-built-online-store/
 - https://pushary.com/de/blog/is-it-safe-to-run-an-ai-agent-unattended, https://dev.to/dcyfr/kill-switches-for-autonomous-agents-1b6i, https://www.icaew.com/insights/viewpoints-on-the-news/2026/jul-2026/setting-up-an-ai-agent-correctly-part-2-six-safeguards, https://builtin.com/articles/ai-agent-kill-switch
 - https://ahrefs.com/blog/automated-seo/ and https://www.siteimprove.com/blog/how-to-automate-website-maintenance/
-- Not found by these searches: the OWASP list for agents, abandoned carts, replies to reviews.
+- Not found by these searches: abandoned carts, replies to reviews. The OWASP list for agents is read at SK0 (`site-keeper-review.md`).

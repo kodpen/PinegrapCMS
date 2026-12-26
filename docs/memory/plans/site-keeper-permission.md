@@ -29,5 +29,5 @@ description: Site keeper, the one permission: the keeper reads its duties, lists
 - A new recipient: it mails the report addresses and, where a duty says so, the customer of the record in hand by the site's own templates; it adds no address by itself.
 
 ## What guards against text that gives orders?
-- A run that read text from outside or from a visitor (a search result, a web page, a comment, a form, an order note, a mail) is marked. A marked run sends nothing to an address outside the permission and makes no tier 3 change that the text named; its line says so.
+- A run that read text from outside or from a visitor (a search result, a web page, a comment, a form, an order note, a mail) is marked, and so is what it writes. A marked run sends nothing to an address outside the permission and makes only the changes the permission lists for it (`site-keeper-review.md`).
 - The duty's text comes from the stored permission at every run, never from the notebook or from what the run read.

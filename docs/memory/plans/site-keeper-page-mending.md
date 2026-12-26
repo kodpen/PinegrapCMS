@@ -15,13 +15,13 @@ description: Site keeper, the duty that mends pages: rage clicks, dead clicks an
 - They follow the switch and the rules of `visitors/page-clicks-scope.md`: off until a person turns it on, counts only, kept as long as the clicks. The keeper cannot turn the switch on; it stands in the permission as a source.
 
 ## How does the duty work?
-- At its wake it reads the counts of the week: pages over a floor of visits (a setting) whose element stands out against the page's own earlier weeks, not a single day's peak.
+- At its wake it reads the counts of the week: pages over a floor of distinct visits (a setting; the counts come from visitors' browsers and can be forged) whose element stands out against the page's own earlier weeks, not a single day's peak.
 - It opens the page as a visitor meets it, at the device's width where the signal came from, and names a cause it can see: a picture or a heading that looks like a link, a button under another layer, a target too small for a finger, a field that refuses without a message, a link to a missing address. No cause it can see: "Not verified", a line in the report, no change.
 - It mends in the Studio through the design's own change kinds, inside the permission's level for page design: a restore point first, the second check, one page a run by default.
 - The run's line shows before and after as two pictures and the element's count.
 
 ## How is it known that the mend worked?
-- A single wake a week later reads the same count. Lower: a line in the summary. Not lower or worse: the change is undone by itself, the lesson goes to the notebook, and the page is handed over as a task.
+- A single wake on day 5 reads the same count (Undo closes after 7 days). Lower: a line in the summary. Not lower or worse: the site puts the page's version back, the lesson goes to the notebook, and the page is handed over as a task.
 - A page's design mended twice without result is left to a person.
 
 ## What is never mended this way?

@@ -17,7 +17,7 @@ description: Site keeper, its wakes (repeating by permission, single ones by its
 - A duty that would not fit the day is said in the plan before it is allowed, with the keeper's own estimate.
 
 ## What stops it?
-- "Pause" on the screen, and a link in every mail that opens the screen after sign-in.
+- "Pause" on the screen, and a link in every mail that opens the screen after sign-in. A stop is read before each tool call and each write.
 - A duty that failed three runs in a row pauses and is reported; the other duties go on.
 - A daily count of tier 3 changes (default 10) and of mails to customers; the box's hourly and depth brakes hold.
 - A failed security test, a changed model with no passed test, an ended licence or allowance: no run, one mail.

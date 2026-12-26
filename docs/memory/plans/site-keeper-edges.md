@@ -16,6 +16,7 @@ description: Site keeper, the edges: who may give it an order, the whole site do
 
 ## What does it never touch by default?
 - The box's "Do not touch" list comes filled: legal pages (privacy, terms, consent texts), checkout and payment settings, prices and tax, the home page's design. A person may take a line off for a duty; the keeper never does.
+- A lock a person set (a locked layer of a canvas, a locked record, a page held for approval) is never opened by the keeper: the run says "Not done: locked". In a talk with a person an assistant may unlock, change and lock again (`workspace/assistant-talk-canvas-locked.md`); alone it may not.
 
 ## Is an act done once?
 - Every outward act (a publish, a mail, an order's move) is written to the journal with its key before the next step. A run that was cut and goes on reads the journal and repeats nothing it holds.

@@ -16,7 +16,7 @@ description: Site keeper, its habits: a lesson from an Undo, hand-over as a task
 ## When does it keep quiet, and how does it speak?
 - Quiet hours (a setting, by the site's clock): no mail to a customer and no publishing inside them; the work waits for the first wake after. A report of the unusual to the owner is never held.
 - "Voice and limits": one text of the site (tone, words to avoid, subjects it never writes about, what it never promises a customer). It stands in the permission, is read by every run that writes for visitors or customers, and is the person's to change.
-- A text it publishes is marked as written with an assistant where the site's setting says so.
+- A text it publishes is marked as written with an assistant by default; the site's setting may change it.
 
 ## How little customer data reaches the model?
 - A run gets the fields its duty needs and no more: an order by number, state, sums and lines; a name, an address, a phone and a mail only where the duty writes to that customer, and then through the template's fields.
