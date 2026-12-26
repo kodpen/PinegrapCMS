@@ -42,6 +42,10 @@ function pg_log_lang($text) { return vsprintf(preg_replace('/\{var:\d\}/', '%s',
 function log_activity($text) {}
 function pg_audit($action, $type, $id, $before, $after, $label) { S::$audit[] = array($before, $after, $label); }
 
+function pg_stock_web_sql($table = 'products', $asker = 'visitor') { return $table . '.inventory_quantity'; }
+function e($text) { return $text; }
+
+require PG_FUNCTIONS_DIR . '/includes/fn/preorder.php';
 require PG_FUNCTIONS_DIR . '/includes/fn/units_left.php';
 
 // Order 1 to address 2: line 7 of 60 with $taken from the stock, line 8 of 3
@@ -53,13 +57,13 @@ function fresh($taken = 36, $order = array())
 	$order += array('type' => 'online', 'status' => 'complete', 'payment_method' => 'Credit Card', 'tracked' => 1, 'part' => 6);
 
 	foreach (array(
-		'CREATE TABLE products (id INT, inventory INT)',
+		'CREATE TABLE products (id INT, inventory INT, inventory_quantity INT DEFAULT 0, preorder INT DEFAULT 0, preorder_date TEXT)',
 		'CREATE TABLE orders (id INT, order_number TEXT, status TEXT, type TEXT, order_date INT, payment_method TEXT, erp_on_account INT)',
 		'CREATE TABLE ship_tos (id INT, order_id INT)',
 		'CREATE TABLE order_items (id INT, order_id INT, ship_to_id INT, product_id INT, product_name TEXT, quantity INT, shipped_quantity INT DEFAULT 0, show_shipped_quantity INT DEFAULT 0, stock_taken INT, preorder_date TEXT)',
 		'CREATE TABLE order_item_components (id INT, order_item_id INT, product_id INT, quantity INT, stock_taken INT)',
 		'CREATE TABLE shipping_tracking_numbers (id INT, order_id INT, ship_to_id INT, number TEXT, source TEXT, status TEXT, shipped_at INT, delivered_at INT, created_at INT)',
-		'INSERT INTO products VALUES (4, ' . (int) $order['tracked'] . '), (5, 1), (6, 1), (9, 1)',
+		'INSERT INTO products (id, inventory) VALUES (4, ' . (int) $order['tracked'] . '), (5, 1), (6, 1), (9, 1)',
 		"INSERT INTO orders VALUES (1, '100', '" . $order['status'] . "', '" . $order['type'] . "', " . (time() - 86400) . ", '" . $order['payment_method'] . "', 0)",
 		'INSERT INTO ship_tos VALUES (2, 1)',
 		"INSERT INTO order_items (id, order_id, ship_to_id, product_id, product_name, quantity, stock_taken) VALUES
@@ -103,6 +107,32 @@ S::$pdo->exec('UPDATE order_items SET shipped_quantity = 60, show_shipped_quanti
 move();
 pg_units_left_record(1, 2);
 $out['typed'] = lines()[7];
+
+// Four lines on one address: 36 of 60 in the shop, a pre-order of 10 with
+// nothing in, a back order of 4 with nothing in, and all of 3. $day: the
+// pre-order's day.
+function mixed($day)
+{
+	fresh(36, array('part' => 10));
+	S::$pdo->exec("INSERT INTO products (id, inventory, preorder, preorder_date) VALUES (20, 1, 1, '" . $day . "'), (21, 1, 0, NULL)");
+	S::$pdo->exec("INSERT INTO order_items (id, order_id, ship_to_id, product_id, product_name, quantity, stock_taken, preorder_date) VALUES
+		(10, 1, 2, 20, 'Book', 10, 0, '" . $day . "'), (11, 1, 2, 21, 'Lamp', 4, 0, NULL)");
+}
+
+mixed(date('Y-m-d', time() + 30 * 86400));
+$out['mixed label'] = pg_units_parcel_short(2);
+move();
+$out['mixed written'] = pg_units_left_record(1, 2);
+$out['mixed lines'] = lines();
+$out['mixed units'] = units();
+S::$pdo->exec('UPDATE order_items SET stock_taken = 60 WHERE id = 7');
+S::$pdo->exec("UPDATE products SET preorder_date = '2020-01-01' WHERE id = 20");
+$out['mixed next label'] = pg_units_parcel_short(2);
+
+// The day has come and nothing came in: a back order like any other.
+mixed(date('Y-m-d', time() - 86400));
+move();
+$out['mixed after the day'] = pg_units_left_record(1, 2);
 
 foreach (array(
 	'marketplace' => array(36, array('type' => 'marketplace')),

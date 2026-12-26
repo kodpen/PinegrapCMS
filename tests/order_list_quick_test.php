@@ -166,15 +166,16 @@ function _order_list_quick_by_rule(array $orders, $today, $status_ready)
 
 		$addresses = pg_order_addresses_units($addresses, _order_list_quick_refunded($order));
 		$waits = false;
+		$owed = false;
 
-		// An address still here with a unit of its own left to send.
+		// An address with a unit of its own left to send. These lines keep no
+		// record of the stock they took: beside a parcel nobody knows whether
+		// the rest is in the shop.
 		foreach ($addresses as $address) {
-			if (!in_array(pg_order_view_address_shipping($address), array('none', 'partial'), true)) {
-				continue;
-			}
-			foreach (pg_units_to_send(array(), $address['lines'], 0, 0) as $units) {
-				$waits = $waits || ($units['ordered'] > $units['sent'] + $units['refunded']);
-			}
+			$gone = (array_diff($address['parcels'], array('label')) !== array());
+			$left = pg_order_view_address_units($address, $gone)[1];
+			$owed = $owed || $left;
+			$waits = $waits || ($left && !$gone);
 		}
 
 		$pills = pg_order_view_states($order, $addresses, $today);
@@ -187,7 +188,7 @@ function _order_list_quick_by_rule(array $orders, $today, $status_ready)
 		if (in_array($order['status'], array('complete', 'exported'), true) && !$awaiting && $waits) {
 			$codes[] = 'to_ship';
 		}
-		if (($pills['shipping'] !== null) && in_array($pills['shipping'][0], array(lang('Shipped'), lang('Returned to sender')), true)) {
+		if (!$owed && ($pills['shipping'] !== null) && in_array($pills['shipping'][0], array(lang('Shipped'), lang('Returned to sender')), true)) {
 			$codes[] = 'shipped';
 		}
 		if (($pills['shipping'] !== null) && ($pills['shipping'][0] === lang('Delivered'))) {
@@ -346,16 +347,16 @@ function test_order_list_quick_sql_keeps_what_the_pills_say()
 	pg_assert_same(array('to_ship'), $by_rule[26], 'an order placed today with today\'s estimates: to ship');
 	pg_assert_same(array('awaiting_payment'), $by_rule[27], 'the same by bank transfer awaits payment only');
 	pg_assert_same(array('to_ship'), $by_rule[9], 'a line with nothing typed has still to leave');
-	pg_assert_same(array('shipped'), $by_rule[28], 'the parcel arrived, a unit is left to ship: not delivered');
+	pg_assert_same(array(), $by_rule[28], 'the parcel arrived, a unit is left to ship: neither shipped nor delivered');
 	pg_assert_same(array('shipped'), $by_rule[29], 'every line shipped in full, no parcel');
 	pg_assert_same(array('delivered'), $by_rule[30], 'every parcel arrived, nothing left');
 	pg_assert_same(array('delivered'), $by_rule[32], 'the unit left was refunded: delivered');
 	pg_assert_same(array(), $by_rule[33], 'every unit refunded before it was sent: nothing to ship');
 	pg_assert_same(array('shipped'), $by_rule[34], 'one line sent, the other refunded: shipped');
-	pg_assert_same(array('shipped'), $by_rule[36], 'the refunded unit had been sent: one is left');
-	pg_assert_same(array('shipped'), $by_rule[37], 'a stored quantity counts without its mark');
+	pg_assert_same(array(), $by_rule[36], 'the refunded unit had been sent: one is left');
+	pg_assert_same(array(), $by_rule[37], 'a stored quantity counts without its mark');
 	pg_assert_same(array('to_ship'), $by_rule[35], 'an invoice line or another line of the note is not this one');
-	pg_assert_same(array('shipped'), $by_rule[5], 'one address delivered, one shipped: shipped');
+	pg_assert_same(array(), $by_rule[5], 'one address delivered, a typed 0 beside the other\'s parcel: not shipped');
 	pg_assert_same(array('to_ship'), $by_rule[6], 'one address of two sent: the other waits');
 	pg_assert_same(array('delivered'), $by_rule[8], 'every parcel delivered');
 	pg_assert_same(array('to_ship'), $by_rule[10], 'some quantity shipped, no address shipped: still to ship');
@@ -368,7 +369,7 @@ function test_order_list_quick_sql_keeps_what_the_pills_say()
 	pg_assert_same(array('awaiting_payment', 'shipped'), $by_rule[23], 'a parcel that came back is not delivered, whatever the estimate said');
 	pg_assert_same(array('shipped'), $by_rule[24], 'one address returned, one delivered: not delivered');
 	pg_assert_same(array('shipped'), $by_rule[25], 'a parcel sent again after one came back');
-	pg_assert_same(array('shipped'), $by_rule[18], 'an unknown parcel status reads as created: shipped');
+	pg_assert_same(array('shipped'), $by_rule[39], 'nothing typed: the line went with the parcel');
 }
 
 // The words the search box finds in the Shipping column are the pills' own.
@@ -454,7 +455,7 @@ function test_order_line_shipped_units_agree_with_the_address()
 			} elseif ($state === 'none') {
 				pg_assert_same(0, $shipped, 'address ' . $ship_to_id . ': no unit left');
 			} elseif ($state === 'partial') {
-				pg_assert_true(($shipped > 0) && ($shipped < $all), 'address ' . $ship_to_id . ': some units left');
+				pg_assert_true((($shipped > 0) || $gone) && ($shipped < $all), 'address ' . $ship_to_id . ': some units left');
 			}
 		}
 	}
@@ -800,7 +801,8 @@ function _order_list_quick_states()
 }
 
 // A paid order with an address is to ship, or has gone, or was refunded
-// whole: with two addresses too it is never on no list.
+// whole, or waits for the rest of its goods: with two addresses too no other
+// one is on no list.
 function test_order_list_quick_never_loses_an_order()
 {
 	list($orders, $names) = _order_list_quick_states();
@@ -814,7 +816,8 @@ function test_order_list_quick_never_loses_an_order()
 
 		if (array_intersect($pair, $waits)) {
 			$expected = array('to_ship');
-		} elseif (!array_diff($pair, array('refunded whole'))) {
+		} elseif (!array_diff($pair, array('refunded whole')) || in_array('number, some typed', $pair, true)) {
+			// Partially shipped, and nothing says that the rest is in the shop.
 			$expected = array();
 		} elseif (!array_diff($pair, array('refunded whole', 'delivered'))) {
 			$expected = array('delivered');
@@ -936,9 +939,10 @@ function _order_list_goods_former_sql($code, $status_ready, $refunds_known)
 		return $status_ready ? "(EXISTS (SELECT 1 " . $parcel . ") AND NOT EXISTS (SELECT 1 " . $parcel . " AND p.status <> '" . $status . "'))" : '(1 = 0)';
 	};
 	$delivered = "(" . $all_are('delivered') . " AND NOT EXISTS (SELECT 1 " . $line . " AND (l.show_shipped_quantity <> 0 OR l.shipped_quantity > 0) AND " . $left . "))";
-	$shipped = "(EXISTS (SELECT 1 " . $parcel . " AND " . pg_shipment_left_shop_sql('p', (bool) $status_ready) . ")"
-		. " OR (EXISTS (SELECT 1 " . $line . " AND l.shipped_quantity > 0) AND NOT EXISTS (SELECT 1 " . $line . " AND " . $left . ")))";
-	$waits = "(NOT " . $shipped . " AND EXISTS (SELECT 1 " . $line . " AND " . $left . "))";
+	$gone = "EXISTS (SELECT 1 " . $parcel . " AND " . pg_shipment_left_shop_sql('p', (bool) $status_ready) . ")";
+	$shipped = "(" . $gone . " OR (EXISTS (SELECT 1 " . $line . " AND l.shipped_quantity > 0) AND NOT EXISTS (SELECT 1 " . $line . " AND " . $left . ")))";
+	// A quantity typed below the line's own waits whatever parcel went.
+	$waits = "EXISTS (SELECT 1 " . $line . " AND (l.show_shipped_quantity <> 0 OR l.shipped_quantity > 0 OR NOT " . $gone . ") AND " . $left . ")";
 	$unshipped = "EXISTS (SELECT 1 " . $address . " AND " . $waits . ")";
 	$sent = "(EXISTS (SELECT 1 " . $address . " AND " . $shipped . ") AND NOT " . $unshipped . ")";
 	$every = function ($state) use ($address, $waits, $shipped) {
@@ -947,6 +951,7 @@ function _order_list_goods_former_sql($code, $status_ready, $refunds_known)
 	};
 	$filters = array(
 		'unshipped' => $unshipped,
+		'to_ship' => "EXISTS (SELECT 1 " . $address . " AND " . $waits . " AND NOT " . $gone . ")",
 		'sent' => $sent,
 		'shipped' => $sent . " AND EXISTS (SELECT 1 " . $address . " AND " . $shipped . " AND NOT " . $delivered . ")",
 		'delivered' => $every($delivered),
@@ -1075,7 +1080,7 @@ function test_order_list_to_ship_by_line_is_the_same_rule()
 				};
 				$case = 'set ' . $set . ($status_ready ? '' : ', no parcel status') . ($refunds_known ? '' : ', no refunds');
 				$kept = $ids("SELECT orders.id FROM orders WHERE orders.status IN ('complete', 'exported') AND NOT " . $quick('awaiting_payment')
-					. ' AND ' . _order_list_goods_former_sql('unshipped', $status_ready, $refunds_known) . ' ORDER BY orders.id');
+					. ' AND ' . _order_list_goods_former_sql('to_ship', $status_ready, $refunds_known) . ' ORDER BY orders.id');
 
 				pg_assert_same($kept, $ids('SELECT orders.id FROM orders WHERE ' . $quick('to_ship') . ' ORDER BY orders.id'), $case . ': the list');
 				pg_assert_same($kept, $ids('SELECT DISTINCT orders.id FROM order_items AS a LEFT JOIN orders ON orders.id = a.order_id WHERE ' . $quick('to_ship_line') . ' ORDER BY orders.id'), $case . ': by its lines');
@@ -1101,7 +1106,7 @@ function test_order_to_ship_asks_the_dear_questions_last()
 	pg_assert_contains('FROM order_items AS a', $menu, 'it starts at the lines');
 	pg_assert_contains('LEFT JOIN orders ON', $menu, 'which the server may not turn round');
 
-	$inside = 'a.quantity > a.shipped_quantity AND CASE WHEN (a.order_id, a.ship_to_id) IN (';
+	$inside = 'a.quantity > a.shipped_quantity AND CASE WHEN a.show_shipped_quantity = 0 AND a.shipped_quantity = 0 AND (a.order_id, a.ship_to_id) IN (';
 	$at = function ($sql, $part) {
 		$found = strpos($sql, $part);
 		pg_assert_true($found !== false, $part . ' is asked');

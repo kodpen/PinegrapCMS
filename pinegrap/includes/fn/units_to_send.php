@@ -243,6 +243,40 @@ function pg_shipment_left_time_sql($alias)
 }
 
 /**
+ * Whether a unit of a line's rest is in the shop, of a line sent in part, in
+ * SQL: the line took more from the stock than it sent (a bundle: every
+ * component does), or its product tracks no stock and is out. A line with no
+ * stock record, one from before the units taken were kept, says no: nobody
+ * knows of its rest, and it may be years old. pg_units_parcel_carries() reads
+ * the same of one line. For MySQL and SQLite both.
+ *
+ * @param string    $line     the order_items row's alias in the query
+ * @param string    $today    Y-m-d
+ * @param bool|null $taken    the lines and the bundles' components keep the
+ *                            units they took; null asks the schema
+ * @param bool|null $preorder pg_preorder_address_ready(), read when null
+ * @return string
+ */
+function pg_units_rest_here_sql($line, $today, $taken = null, $preorder = null)
+{
+    if (!(($taken === null) ? pg_schema_has('order_items', 'stock_taken') : $taken)) {
+        return '(1 = 0)';
+    }
+
+    $parts = ($taken === null) ? pg_schema_has('order_item_components', 'stock_taken') : (bool) $taken;
+    $out = (($preorder === null) ? pg_preorder_address_ready() : $preorder) ? 'NOT ' . pg_preorder_line_waits_sql($today, false, true) : '1';
+
+    return "EXISTS (SELECT 1 FROM order_items LEFT JOIN products ON products.id = order_items.product_id WHERE order_items.id = " . $line . ".id AND CASE"
+        . ($parts ? " WHEN EXISTS (SELECT 1 FROM order_item_components AS part WHERE part.order_item_id = order_items.id)"
+            . " THEN NOT EXISTS (SELECT 1 FROM order_item_components AS part LEFT JOIN products AS part_product ON part_product.id = part.product_id"
+            . " WHERE part.order_item_id = order_items.id AND (part.stock_taken IS NULL"
+            . " OR (part_product.inventory = 1 AND part.stock_taken < part.quantity * (order_items.shipped_quantity + 1))))" : '')
+        . " WHEN order_items.stock_taken IS NULL THEN 0"
+        . " WHEN products.inventory = 1 THEN order_items.stock_taken > order_items.shipped_quantity"
+        . " ELSE " . $out . " END)";
+}
+
+/**
  * Whether some of these lines' units have left the shop while others are
  * still to send. Pure.
  *
