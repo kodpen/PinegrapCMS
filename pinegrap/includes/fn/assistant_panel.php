@@ -262,7 +262,7 @@ function pg_assistant_panel_screen($script)
 
 /**
  * The place a line is sent from: the dashboard's Assistant card, the
- * Workspace's talk (which names no screen or record) and the Artifact
+ * column on the Workspace (which names no screen or record) and the Artifact
  * Canvas's Assistant tab (which names its file by place_id) say so; every
  * other sender is the column on a panel screen. Pure.
  *
@@ -277,10 +277,13 @@ function pg_assistant_panel_place($asked)
 /**
  * The column's frame, printed by output_header() after the top bar: the
  * head (a back arrow on a phone, the title, "Watch my screen" pressed as
- * the session keeps it, "Open in Workspace", the place of "More", Close),
+ * the session keeps it, the place of "More", Close),
  * the Context row, the about line, the talk with its reading line until
  * assistant_talk_open answers, the place of a card that came from outside
  * the talk (ai_screen_outside.php), and the foot the writing box is drawn in.
+ * On the Workspace screen its lines carry the place "Workspace", which names
+ * no screen, and "Watch my screen" is left out: such a line is never sent
+ * with the screen's text (ws_talk_screen_view_of_request()).
  *
  * @param bool   $open   open for this session
  * @param string $screen pg_assistant_panel_screen()
@@ -290,18 +293,18 @@ function pg_assistant_panel_column($open, $screen)
 {
     $close = h(lang('Close'));
     $back = h(lang('Back'));
-    $workspace = h(lang('Open in Workspace'));
+    $place = ($screen === 'workspace.php') ? 'workspace' : '';
     $watch = h(lang('Watch my screen'));
     $watching = pg_assistant_panel_watching();
+    $watch_button = ($place !== '') ? '' : '
+                <button type="button" class="pg-icon-button pg-icon-button-sm pg-assistant-watch no-popover" data-pg-assistant-watch aria-pressed="' . ($watching ? 'true' : 'false') . '" aria-label="' . $watch . '" title="' . $watch . '"><i class="bi ' . ($watching ? 'bi-eye-fill' : 'bi-eye') . '" aria-hidden="true"></i></button>
+                ' . pg_assistant_panel_watch_menu();
 
     return '
-        <aside class="pg-assistant pg-print-none" id="assistant_panel" aria-labelledby="pg_assistant_title" data-pg-assistant-screen="' . h($screen) . '" data-pg-assistant-list-words="' . h(encode_json(array('sort' => lang('Sort'), 'rows' => lang('Rows shown')))) . '" data-pg-assistant-watch-words="' . h(encode_json(array('on' => lang('Watching this screen'), 'stop' => lang('Stop'), 'secret' => lang('This screen is marked secret: nothing on it is read.'), 'picture_on' => lang('As a picture'), 'picture_none' => lang('This browser cannot share the screen.'), 'picture_tab' => lang('Share this tab only: a window or the whole screen is not taken.')))) . '" data-pg-ref-words="' . h(encode_json(array('as_drop' => lang('Drop to talk about it')))) . '" data-pg-assistant-failed="' . h(lang('An error occurred.')) . '"' . ($open ? '' : ' hidden') . '>
+        <aside class="pg-assistant pg-print-none" id="assistant_panel" aria-labelledby="pg_assistant_title" data-pg-assistant-screen="' . h($screen) . '" data-pg-assistant-place="' . $place . '" data-pg-assistant-list-words="' . h(encode_json(array('sort' => lang('Sort'), 'rows' => lang('Rows shown')))) . '" data-pg-assistant-watch-words="' . h(encode_json(array('on' => lang('Watching this screen'), 'stop' => lang('Stop'), 'secret' => lang('This screen is marked secret: nothing on it is read.'), 'picture_on' => lang('As a picture'), 'picture_none' => lang('This browser cannot share the screen.'), 'picture_tab' => lang('Share this tab only: a window or the whole screen is not taken.')))) . '" data-pg-ref-words="' . h(encode_json(array('as_drop' => lang('Drop to talk about it')))) . '" data-pg-assistant-failed="' . h(lang('An error occurred.')) . '"' . ($open ? '' : ' hidden') . '>
             <div class="pg-assistant-head">
                 <button type="button" class="pg-icon-button pg-icon-button-sm pg-assistant-back no-popover" aria-label="' . $back . '" title="' . $back . '"><i class="bi bi-arrow-left" aria-hidden="true"></i></button>
-                <h2 class="pg-title-status pg-assistant-title" id="pg_assistant_title">' . h(lang('Assistant')) . '</h2>
-                <button type="button" class="pg-icon-button pg-icon-button-sm pg-assistant-watch no-popover" data-pg-assistant-watch aria-pressed="' . ($watching ? 'true' : 'false') . '" aria-label="' . $watch . '" title="' . $watch . '"><i class="bi ' . ($watching ? 'bi-eye-fill' : 'bi-eye') . '" aria-hidden="true"></i></button>
-                ' . pg_assistant_panel_watch_menu() . '
-                <a class="pg-icon-button pg-icon-button-sm no-popover" href="workspace.php?assistant=" data-pg-assistant-workspace aria-label="' . $workspace . '" title="' . $workspace . '"><i class="bi bi-box-arrow-up-right" aria-hidden="true"></i></a>
+                <h2 class="pg-title-status pg-assistant-title" id="pg_assistant_title">' . h(lang('Assistant')) . '</h2>' . $watch_button . '
                 <span class="pg-assistant-more"></span>
                 <button type="button" class="pg-icon-button pg-icon-button-sm pg-assistant-close no-popover" aria-label="' . $close . '" title="' . $close . '"><i class="bi bi-x-lg" aria-hidden="true"></i></button>
             </div>
@@ -328,29 +331,6 @@ function pg_assistant_panel_watch_menu()
     $more = h(lang('Watch my screen: more'));
 
     return '<span class="pg-menu-wrap pg-assistant-watch-wrap"><button type="button" class="pg-icon-button pg-icon-button-sm pg-assistant-watch-more no-popover" data-bs-toggle="menu" data-bs-placement="bottom-end" aria-expanded="false" aria-label="' . $more . '" title="' . $more . '"><i class="bi bi-chevron-down" aria-hidden="true"></i></button><ul class="menu"><li><button type="button" class="menu-item" role="menuitemcheckbox" aria-checked="false" data-pg-assistant-picture><i class="bi bi-camera-video me-3" aria-hidden="true"></i>' . h(lang('Also as a picture')) . '</button></li></ul></span>';
-}
-
-/**
- * The top bar's button on the Workspace screen, where no column is drawn:
- * it opens the person's talk with the first assistant as a conversation
- * there (workspace.php?assistant=, assistant_talk_side.php); the screen's
- * script answers its click in place.
- *
- * @return string HTML
- */
-function pg_assistant_panel_workspace_button()
-{
-    $label = h(lang('Ask the assistant'));
-
-    return '
-                <ul class="navbar-nav pg-assistant-nav">
-                    <li class="nav-item no-popover" title="' . $label . '">
-                        <a id="assistant_toggle" class="nav-link nav-link-sm no-popover" href="workspace.php?assistant=" data-pg-assistant-workspace>
-                            <span class="visually-hidden">' . $label . '</span>
-                            <span class="bi bi-stars" aria-hidden="true"></span>
-                        </a>
-                    </li>
-                </ul>';
 }
 
 /**
@@ -621,9 +601,6 @@ function pg_assistant_talk_open($user, $request)
     $page = $talk ? ws_talk_page($viewer, $talk, max(0, (int) ($request['before_id'] ?? 0))) : array('lines' => array(), 'earlier' => false);
 
     $data['assistant'] = $key;
-    // The talk's row, 0 before its first line: the Workspace's head menu
-    // asks New conversation of it.
-    $data['channel_id'] = $talk ? (int) $talk['id'] : 0;
     $data['lines'] = $page['lines'];
     $data['earlier'] = $page['earlier'];
     $open = $talk ? ws_talk_open_requests($viewer, $talk) : array();

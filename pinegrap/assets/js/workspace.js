@@ -950,6 +950,9 @@
     // choice in this browser wins; without one it starts folded on a phone
     // (under 576 px) and open wider. Pure: `kept` is what the browser holds.
     var THREAD_SOURCE_KEY = 'ws-thread-source';
+    // The least width of the channel between the Workspace's own panel and the
+    // docked Assistant column, in pixels (bindColumn()).
+    var CENTER_LEAST = 400;
 
     function threadSourceFolded(kept, narrow) {
         if ((kept === 'folded') || (kept === 'open')) {
@@ -5775,30 +5778,30 @@
         return items;
     }
 
-    // "Ask the assistant" of a record's menu: the Workspace talk opens with
-    // the record's tag in its field (workspace_ref_drag.js) where the
-    // Workspace screen is drawn and the reader may ask an assistant; on
-    // another panel screen the Assistant column does (pgAssistantPanel.ask(),
+    // Does the Assistant column lie over the page rather than beside it? Only
+    // while a panel of the Workspace's own (a discussion, Channel info)
+    // stands open and the docked column would leave the centre under its
+    // least width. left: the screen's left edge, after the main menu; all in
+    // pixels. Pure.
+    function columnOver(width, left, column, panel, least) {
+        return (panel > 0) && ((width - left - column - panel) < least);
+    }
+
+    // "Ask the assistant" of a record's menu: the Assistant column opens
+    // with the record's tag in its field (pgAssistantPanel.ask(),
     // pg_assistant_panel.js), once the drawer the menu stood in has closed;
-    // null where neither is. fields: the entry's place in its menu (group,
-    // rank).
+    // null where no column is drawn. fields: the entry's place in its menu
+    // (group, rank).
     function refAskItem(kind, id, label, iconName, fields) {
         var tag = window.PGWsRefDrag ? window.PGWsRefDrag.pure.token(kind, id) : '';
-        var talkHere = !!(app.center && BOOT.assistants && (BOOT.assistants.rows || []).length);
-        var column = !app.center && window.pgAssistantPanel && window.pgAssistantPanel.ask;
         var item = null;
 
-        if (!tag || (!talkHere && !column)) {
+        if (!tag || !window.pgAssistantPanel) {
             return null;
         }
 
         item = { icon: 'bi-stars', label: t('as_ask'), action: function () {
             var ref = { token: tag, label: String(label || ''), icon: iconName || '' };
-
-            if (talkHere) {
-                app.showAssistant(app.assistantKey || '', ref);
-                return;
-            }
 
             // A Bootstrap 6 drawer keeps the page inert till it has closed.
             Promise.all(Array.prototype.map.call(document.querySelectorAll('dialog.drawer[open]'), function (node) {
@@ -14025,6 +14028,7 @@
             root.appendChild(self.center);
             self.bindDrop();
             self.bindFit();
+            self.bindColumn();
 
             // From here the list answers in place: a channel, a discussion,
             // the overview open on this screen.
@@ -14048,10 +14052,19 @@
                 }
             }
 
+            // A talk with an assistant asked for, by its tag (?assistant=ai)
+            // or by its channel's id (an old link): the screen is drawn as it
+            // is without it, the talk opens in the Assistant column.
+            var talk = CFG.assistant_talk || self.talkWith(target);
+
+            if (self.talkWith(target)) {
+                target = 0;
+            }
+
             // Straight into the first pinned channel; without one, or when it
             // is asked for, the overview. A talk of the chat's asked for
             // (?chat=N) takes the channel view's place instead.
-            if (!target && !CFG.chat_talk && !CFG.assistant_talk && query.view !== 'home' && query.view !== 'scheduled') {
+            if (!target && !CFG.chat_talk && query.view !== 'home' && query.view !== 'scheduled') {
                 var pinned = BOOT.channels.filter(function (channel) { return channel.joined && channel.pinned; });
                 target = pinned.length ? pinned[0].id : 0;
             }
@@ -14073,19 +14086,23 @@
                 self.pendingThread = { id: parseInt(query.thread, 10), message: 0, join: query.join === '1' };
             }
 
-            // The top bar's button: the talk with an assistant, opened here.
-            self.bindAssistantButton();
-
             if (CFG.chat_talk && !target) {
                 self.showChat(CFG.chat_talk);
-            } else if (CFG.assistant_talk && !target) {
-                self.showAssistant(CFG.assistant_talk);
             } else if (target) {
                 self.open(target, parseInt(query.message || 0, 10), parseInt(query.era || 0, 10));
             } else if ((query.view === 'scheduled') && (CFG.scheduled || CFG.scheduled_messages)) {
                 self.showScheduled(false, (query.part === 'messages') ? 'messages' : '');
             } else {
                 self.showHome(false);
+            }
+
+            if (talk) {
+                // Taken out of the address: a reload does not open it again.
+                if (window.history && window.history.replaceState) {
+                    window.history.replaceState(null, '', CFG.urls.workspace + (target ? '?channel=' + target : (CFG.talks ? '' : '?view=home')));
+                }
+
+                self.openAssistant(talk);
             }
 
             // What the list in the main menu leaves for from a page without
@@ -14236,7 +14253,7 @@
                     BOOT.notices = count;
                 },
                 current: function () {
-                    return { view: self.view || '', channel: self.channel ? self.channel.id : 0, thread: self.openThreadId(), assistant: self.assistantKey || '' };
+                    return { view: self.view || '', channel: self.channel ? self.channel.id : 0, thread: self.openThreadId() };
                 },
                 manage: manage,
                 nav: {
@@ -14249,8 +14266,6 @@
                 // The list asked for again after Mark all as read.
                 reload: function () { self.reloadChannels(0); },
                 openChannel: function (id) { self.open(id, 0); },
-                // A row of "Assistants": the person's talk with it.
-                openAssistant: function (key) { self.showAssistant(key); },
                 // A row the list adds for a notice of a discussion the
                 // reader is not in (mine false) joins it first.
                 openThread: function (thread) { self.threadGo({ id: thread.id, channel_id: thread.channel_id, mine: thread.mine !== false, can_join: !!thread.can_join }); },
@@ -16600,189 +16615,51 @@
             });
         },
 
-        // The person's talk with an assistant in the conversation's place
-        // (includes/workspace/assistant_talk_side.php): a head with the
-        // assistant's picture and name over the lock and "Only you see
-        // this", and a menu with New conversation; no members, Channel
-        // info, call, pin or discussion. The body is the talk the panel's
-        // Assistant draws (pgAssistantTalk.mount(), pg_assistant_talk.js),
-        // read through the same api.php actions; its lines carry the place
-        // "Workspace". Not the screen's composer, commands or mention list.
-        // ref ({token, label, icon}): a record's tag put in the field once
-        // the talk is drawn ("Ask the assistant" of a row's menu). guide
-        // ({text, examples}): what the talk opens with (New flow's card).
-        showAssistant: function (key, ref, guide) {
-            var self = this;
-            var rows = (BOOT.assistants && BOOT.assistants.rows) || [];
-            var row = null;
+        // The person's talk with an assistant opens in the panel's Assistant
+        // column (pg_assistant_panel.js); what the centre shows stays. Asked
+        // while the page loads, once the column's script has set it up.
+        openAssistant: function (key) {
+            window.setTimeout(function () {
+                var column = window.pgAssistantPanel;
 
-            rows.forEach(function (one) {
-                if (one.key === key) {
-                    row = one;
+                if (column) {
+                    column.open(null, false, key);
                 }
-            });
-
-            if (!row && rows.length) {
-                row = rows[0];
-            }
-
-            self.stop();
-            self.closeThread();
-            self.closeInfo();
-            self.channel = null;
-            self.view = 'assistant';
-            self.assistantKey = row ? row.key : '';
-
-            if (self.assistantTalk) {
-                self.assistantTalk.pause();
-                self.assistantTalk = null;
-            }
-
-            // Opened, an answer waiting is read: the row's dot goes.
-            if (row) {
-                row.unread = false;
-            }
-
-            self.drawSide();
-            screenHeading('channel');
-
-            if (row && window.history && window.history.replaceState) {
-                window.history.replaceState(null, '', CFG.urls.workspace + '?assistant=' + encodeURIComponent(row.key));
-            }
-
-            var center = clear(self.center);
-
-            if (!row || !window.pgAssistantTalk) {
-                center.appendChild(emptyState('inbox', CFG.talk_empty || '', 'ws-talk-none'));
-                return;
-            }
-
-            var card = el('div', 'ws-channel-card ws-assistant-card');
-            var head = el('div', 'ws-head ws-head-channel ws-head-assistant');
-            var title = el('div', 'ws-head-title ws-head-row');
-            var heading = el('h2', 'ws-assistant-heading');
-            var face = el('img', 'ws-assistant-head-face');
-            var names = el('span', 'ws-direct-names');
-            var sub = el('span', 'ws-direct-seen ws-assistant-private');
-            var actions = el('div', 'ws-head-actions');
-            var holder = el('div', 'ws-assistant-talk');
-            var channelId = 0;
-
-            head.appendChild(channelsToggle());
-            face.src = row.avatar || '';
-            face.alt = '';
-            heading.appendChild(face);
-            names.appendChild(el('span', 'ws-head-name', row.name));
-            sub.appendChild(icon('bi-lock'));
-            sub.appendChild(document.createTextNode(t('as_private')));
-            names.appendChild(sub);
-            heading.appendChild(names);
-            title.appendChild(heading);
-            head.appendChild(title);
-
-            // "…": New conversation, once the talk has a line.
-            var wrap = el('div', 'pg-menu-wrap');
-            var toggle = button('pg-icon-button pg-icon-button-sm', '', 'bi-three-dots-vertical', t('more'));
-            var menu = el('ul', 'menu pg-menu-end ws-head-menu');
-            var fresh = button('menu-item pg-link-body-emphasis', t('as_new'), 'bi-plus-circle');
-            var freshItem = el('li');
-
-            toggle.setAttribute('data-bs-toggle', 'menu');
-            toggle.setAttribute('data-bs-placement', 'bottom-end');
-            toggle.disabled = true;
-            fresh.addEventListener('click', function () {
-                if (!channelId) {
-                    return;
-                }
-
-                api('ws_talk_new', { channel_id: channelId }).then(function () {
-                    self.showAssistant(row.key);
-                }).catch(fail);
-            });
-            freshItem.appendChild(fresh);
-            menu.appendChild(freshItem);
-            wrap.appendChild(toggle);
-            wrap.appendChild(menu);
-            actions.appendChild(wrap);
-            head.appendChild(actions);
-            card.appendChild(head);
-            center.appendChild(card);
-
-            // The parts pgAssistantTalk.mount() draws into.
-            var about = el('div', 'pg-assistant-about');
-            var talk = el('div', 'pg-assistant-talk');
-            var foot = el('div', 'pg-assistant-foot');
-
-            about.hidden = true;
-            foot.hidden = true;
-            talk.appendChild(el('p', 'pg-text-meta pg-assistant-loading', t('loading')));
-            holder.appendChild(about);
-            holder.appendChild(talk);
-            holder.appendChild(foot);
-            center.appendChild(holder);
-
-            window.pgAssistantTalk.send({ action: 'assistant_talk_open', assistant: row.key }).done(function (answer) {
-                // Gone meanwhile: another view or talk took the place.
-                if ((self.view !== 'assistant') || (self.assistantKey !== row.key) || !holder.parentNode) {
-                    return;
-                }
-
-                var data = (answer && (answer.status === 'success')) ? answer.data : null;
-
-                if (!data) {
-                    clear(talk).appendChild(el('p', 'pg-text-2', (answer && answer.message) || t('error_generic')));
-                    return;
-                }
-
-                channelId = parseInt(data.channel_id || 0, 10) || 0;
-                toggle.disabled = !channelId;
-                // No screen is behind the question here: no about line.
-                delete data.about;
-                // The writing box's picker opens the other assistant's talk
-                // in place, as its row in the sidebar does.
-                self.assistantTalk = window.pgAssistantTalk.mount(holder, data, {
-                    id: 'ws_assistant',
-                    place: 'workspace',
-                    onPick: function (key) {
-                        self.showAssistant(key);
-                    }
-                });
-
-                if (self.assistantTalk) {
-                    if (guide) {
-                        self.assistantTalk.guide(guide);
-                    }
-
-                    self.assistantTalk.focus();
-                }
-
-                // "Ask the assistant" of a record's menu: its tag in the field.
-                if (ref && window.PGWsRefDrag) {
-                    window.PGWsRefDrag.intoTalk(document.getElementById('ws_assistant_field'), ref);
-                }
-            }).fail(function () {
-                clear(talk).appendChild(el('p', 'pg-text-2', t('error_generic')));
-            });
+            }, 0);
         },
 
-        // The top bar's "Ask the assistant" on this screen is a link to the
-        // talk (pg_assistant_panel_workspace_button()): answered in place.
-        bindAssistantButton: function () {
+        // Keeps body.pg-assistant-over, which lays the docked Assistant
+        // column over the page (backend.src.css), as columnOver() says. The
+        // answer does not depend on where the column stands now, so laying
+        // it over and docking it never take turns.
+        bindColumn: function () {
             var self = this;
-            var link = document.querySelector('a[data-pg-assistant-workspace]');
+            var column = document.getElementById('assistant_panel');
 
-            if (!link || !BOOT.assistants || !(BOOT.assistants.rows || []).length) {
+            if (!column || !window.ResizeObserver) {
                 return;
             }
 
-            link.addEventListener('click', function (event) {
-                if (event.button !== 0 || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) {
-                    return;
-                }
+            function fitColumn() {
+                var open = self.root.classList.contains('ws-thread-open') || self.root.classList.contains('ws-info-open');
+                var panel = open ? self.root.querySelector(self.root.classList.contains('ws-info-open') ? '.ws-info-panel' : '.ws-thread-panel') : null;
 
-                event.preventDefault();
-                self.showAssistant(self.assistantKey || BOOT.assistants.rows[0].key);
-            });
+                document.body.classList.toggle('pg-assistant-over', columnOver(document.documentElement.clientWidth, self.root.getBoundingClientRect().left,
+                    column.offsetWidth, panel ? panel.offsetWidth : 0, CENTER_LEAST));
+            }
+
+            // The centre changes its width with the window, the menu, a panel
+            // and the column alike.
+            (new window.ResizeObserver(fitColumn)).observe(self.center);
+        },
+
+        // The assistant whose talk has this channel id, '' for a channel.
+        talkWith: function (channelId) {
+            var row = ((BOOT.assistants && BOOT.assistants.rows) || []).filter(function (one) {
+                return !!channelId && (one.channel === channelId);
+            })[0];
+
+            return row ? row.key : '';
         },
 
         showHome: function (asked) {
@@ -17631,6 +17508,13 @@
         open: function (channelId, messageId, eraId) {
             var self = this;
 
+            // A talk with an assistant is no channel to draw: the channel on
+            // the screen stays as it is.
+            if (self.talkWith(channelId)) {
+                self.openAssistant(self.talkWith(channelId));
+                return;
+            }
+
             self.stop();
 
             // A live page runs only while its channel is open.
@@ -17671,6 +17555,19 @@
                 if (data.thread_of) {
                     self.pendingThread = { id: data.thread_of.thread_id, message: data.thread_of.message_id };
                     self.open(data.thread_of.channel_id, 0);
+                    return;
+                }
+
+                // A talk the list does not hold yet (begun since the page
+                // was loaded): the column too, the screen as it was.
+                if (data.channel.assistant_talk) {
+                    self.openAssistant(data.channel.assistant_talk);
+
+                    if (self.channel) {
+                        self.schedule();
+                    } else if (!self.view) {
+                        self.showHome(false);
+                    }
                     return;
                 }
 
@@ -18248,11 +18145,11 @@
 
         // "Mark as unread" is offered on any message but a system line, to
         // a person in the channel (a reader who has not joined keeps no
-        // mark), never in an earlier version or a talk with an assistant.
+        // mark), never in an earlier version.
         unreadOffered: function (message) {
             var self = this;
 
-            return !!(self.channel && self.channel.joined && !self.channel.assistant_talk && !self.era
+            return !!(self.channel && self.channel.joined && !self.era
                 && !message.past && !message.deleted && (message.kind !== 'system') && (message.sender_kind !== 'system'));
         },
 
@@ -18291,13 +18188,6 @@
         drawCenter: function () {
             var self = this;
             var channel = self.channel;
-
-            // A talk with an assistant is drawn as the Workspace shows it,
-            // whatever address led to it.
-            if (channel.assistant_talk) {
-                self.showAssistant(channel.assistant_talk);
-                return;
-            }
 
             // A direct message has a head of its own and messages only.
             if (channel.direct) {
@@ -34071,13 +33961,16 @@
                     row.appendChild(head);
                     row.appendChild(el('small', '', self.plain(message.html)));
                     row.addEventListener('click', function () {
-                        hideOffcanvas(node);
-
+                        // The drawer keeps the page inert till it has closed.
                         if (message.assistant) {
-                            self.showAssistant(message.assistant);
-                        } else {
-                            self.open(message.channel_id, message.id);
+                            hideOffcanvas(node, function () {
+                                self.openAssistant(message.assistant);
+                            });
+                            return;
                         }
+
+                        hideOffcanvas(node);
+                        self.open(message.channel_id, message.id);
                     });
                     body.appendChild(row);
                 }
@@ -45249,12 +45142,13 @@
         open.layer.appendChild(open.body);
 
         // Escape is the editor's first: a box selected lets go, a field or
-        // a dialog keeps it; then it closes the layer.
+        // a dialog keeps it, and the Assistant column has its own; then it
+        // closes the layer.
         open.layer.addEventListener('keydown', function (event) {
             var target = event.target;
 
             if ((event.key !== 'Escape') || event.defaultPrevented || askUp || document.querySelector('dialog[open]')
-                || (target && target.closest && target.closest('input, textarea, select, [contenteditable="true"], [role="menu"], [role="listbox"]'))) {
+                || (target && target.closest && target.closest('input, textarea, select, [contenteditable="true"], [role="menu"], [role="listbox"], #assistant_panel'))) {
                 return;
             }
 
@@ -45274,6 +45168,13 @@
         document.body.appendChild(open.layer);
         document.documentElement.classList.add('ws-flow-layer-on');
         flowLayerOpen = open;
+
+        // The Assistant column stands in the layer while it is open, as in
+        // a modal window: the page beneath is inert.
+        if (window.pgAssistantPanel) {
+            window.pgAssistantPanel.place();
+        }
+
         close.focus({ preventScroll: true });
 
         Promise.all([flowScripts(), flowEditorConfig()]).then(function (done) {
@@ -45310,15 +45211,6 @@
                     if (!flowId) {
                         open.link.href = flowScreenAddress(flow.id);
                     }
-                },
-                // New flow's card asks for the assistant: the talk stands on
-                // the screen beneath, so the layer closes first.
-                onAssistant: function (guide) {
-                    flowLayerClose().then(function (gone) {
-                        if (gone) {
-                            app.showAssistant(app.assistantKey || '', null, guide);
-                        }
-                    });
                 },
                 onClose: function () {
                     flowLayerEnd(open);
@@ -45378,6 +45270,12 @@
             node.inert = false;
         });
         document.documentElement.classList.remove('ws-flow-layer-on');
+
+        // Out of the layer before it is taken away.
+        open.layer.classList.add('hiding');
+        if (window.pgAssistantPanel) {
+            window.pgAssistantPanel.place();
+        }
 
         if (open.layer.parentNode) {
             open.layer.parentNode.removeChild(open.layer);

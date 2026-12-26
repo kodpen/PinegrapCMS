@@ -665,5 +665,5 @@ function test_dashboard_v2_ai_talk_opens_the_asked_talk()
 	pg_assert_contains('openTalk(input, true, part.assistant);', $card, 'after Send');
 	pg_assert_contains('openTalk(open, false, part.assistant);', $card, 'and Open the talk');
 	pg_assert_contains('open: function (from, fresh, key) {', $panel, 'the column takes it');
-	pg_assert_contains('if (key && (key !== drawn)) {', $panel, 'another talk than the drawn one is read afresh');
+	pg_assert_contains('var other = !!key && (key !== ((state === "loading") ? chosen : drawn));', $panel, 'another talk than the drawn one, or the one being read, is read afresh');
 }

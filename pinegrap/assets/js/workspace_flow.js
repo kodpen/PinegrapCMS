@@ -1236,9 +1236,6 @@
     //            its name is changed (the layer's title)
     //   home     with single and no flow: the channel a new flow is made
     //            with as its home (Add › Flow in a channel's composer)
-    //   onAssistant  called with { text, examples } by New flow's card that
-    //            opens the assistant: the screen beneath the layer opens
-    //            the talk with that guide
     // Returns { destroy(), flush() }, null without the Workspace kit:
     // destroy() stops the run's looks and the timers, saves what is unsaved
     // and empties root, giving the save's promise; flush() saves what is
@@ -1289,7 +1286,7 @@
         });
         mountState();
         state.screen = true;
-        state.mounted = { root: root, single: !!options.single, onClose: (typeof options.onClose === 'function') ? options.onClose : null, onShow: (typeof options.onShow === 'function') ? options.onShow : null, onAssistant: (typeof options.onAssistant === 'function') ? options.onAssistant : null, home: options.single ? (parseInt(options.home, 10) || 0) : 0, instance: instance, ready: !!FL.ready };
+        state.mounted = { root: root, single: !!options.single, onClose: (typeof options.onClose === 'function') ? options.onClose : null, onShow: (typeof options.onShow === 'function') ? options.onShow : null, home: options.single ? (parseInt(options.home, 10) || 0) : 0, instance: instance, ready: !!FL.ready };
         K.clear(root);
 
         if (!FL.ready) {
@@ -2683,10 +2680,9 @@
     }
 
     // The card that opens the assistant: its talk gets the guide of a new
-    // flow and three examples that fill its field (pgAssistantPanel.guide());
-    // in a layer over a channel the screen beneath opens the talk
-    // (mount()'s onAssistant). Whoever may not ask an assistant, and a site
-    // with none, see the card dimmed with the reason in place of the button.
+    // flow and three examples that fill its field (pgAssistantPanel.guide()),
+    // in a layer over a channel too: the column stands in the layer. Whoever
+    // may not ask an assistant, and a site with none, see the card dimmed with the reason in place of the button.
     // The card holds no field: a flow is asked for in one place.
     function aiStartCard() {
         var start = FL.ai_start;
@@ -2713,12 +2709,8 @@
 
         go.setAttribute('data-refocus', 'tpl-ai');
         go.addEventListener('click', function () {
-            var guide = { text: t('fl_ai_start_guide'), examples: start.examples || [] };
-
-            if (state.mounted && state.mounted.onAssistant) {
-                state.mounted.onAssistant(guide);
-            } else if (window.pgAssistantPanel) {
-                window.pgAssistantPanel.guide(guide, go);
+            if (window.pgAssistantPanel) {
+                window.pgAssistantPanel.guide({ text: t('fl_ai_start_guide'), examples: start.examples || [] }, go);
             }
         });
         card.appendChild(go);

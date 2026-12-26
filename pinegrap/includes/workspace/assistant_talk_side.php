@@ -127,7 +127,7 @@ function ws_talk_side_time($timestamp, $now)
  * @param array[] $assistants ws_talk_side_assistants()
  * @param array   $talks      ws_talk_side_talks()
  * @param int     $now
- * @return array|null rows (key, name, avatar, unread, time), url
+ * @return array|null rows (key, name, avatar, channel: the talk's id, unread, time)
  */
 function ws_talk_side($assistants, $talks, $now)
 {
@@ -142,11 +142,12 @@ function ws_talk_side($assistants, $talks, $now)
         $has_line = $talk && ($talk['last_message_id'] > 0);
 
         $rows[] = array(
-            'key'    => (string) $assistant['key'],
-            'name'   => (string) $assistant['name'],
-            'avatar' => (string) $assistant['avatar'],
-            'unread' => $has_line && ($talk['unread'] > 0),
-            'time'   => $has_line ? ws_talk_side_time($talk['last_message_at'], $now) : '',
+            'key'     => (string) $assistant['key'],
+            'name'    => (string) $assistant['name'],
+            'avatar'  => (string) $assistant['avatar'],
+            'channel' => $talk ? (int) $talk['id'] : 0,
+            'unread'  => $has_line && ($talk['unread'] > 0),
+            'time'    => $has_line ? ws_talk_side_time($talk['last_message_at'], $now) : '',
         );
     }
 
@@ -195,7 +196,7 @@ function ws_talk_side_asked($query, $assistants)
 
 /**
  * The person has read their talk up to its newest line: a screen that
- * shows the talk (the panel's Assistant, the Workspace) read it. The unread
+ * shows the talk (the panel's Assistant column) read it. The unread
  * dot goes.
  *
  * @param array $viewer  ws_viewer()
@@ -229,20 +230,18 @@ function ws_talk_side_search_hit($hit, $channel)
 }
 
 /**
- * The words of the talk in the Workspace's channel view (workspace.js); the
- * talk's own parts bring theirs from assistant_talk_open.
+ * The words of the talks in the Workspace's screen (workspace.js); the talk
+ * itself, in the Assistant column, brings its own from assistant_talk_open.
  *
  * @return array key => text
  */
 function ws_talk_side_js_strings()
 {
     return array(
-        'as_title'   => lang('Assistants'),
-        'as_private' => lang('Only you see this'),
-        'as_new'     => lang('New conversation'),
+        'as_title' => lang('Assistants'),
         // A record dragged into a writing box, and a row menu's way to the
         // talk with the record's tag (assets/js/workspace_ref_drag.js).
-        'as_ask'     => lang('Ask the assistant'),
-        'as_drop'    => lang('Drop to talk about it'),
+        'as_ask'   => lang('Ask the assistant'),
+        'as_drop'  => lang('Drop to talk about it'),
     );
 }

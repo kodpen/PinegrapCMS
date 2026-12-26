@@ -3305,12 +3305,10 @@ function output_header($properties = false)
     // open or shut as the session keeps it, with its script (the
     // pg_assistant bundle). Not in the toolbar over a site page, nor where
     // the bar's controls stand in the main menu's drawer: that is the Page
-    // Design Studio, which has an Assistant of its own; nor on the
-    // Workspace screen, where the talk is a conversation of its own and the
-    // button leads to it. Read from the rights, the config row and the user
-    // row the header already holds, the person's "May use assistants" once
-    // the talk's schema step has run; a registered agent is asked once a
-    // session in a while
+    // Design Studio, which has an Assistant of its own. Read from the
+    // rights, the config row and the user row the header already holds, the
+    // person's "May use assistants" once the talk's schema step has run; a
+    // registered agent is asked once a session in a while
     // (pg_assistant_panel_agents()).
     $output_ask_button = '';
     $output_ask_drawer = '';
@@ -3324,16 +3322,8 @@ function output_header($properties = false)
         // The person's right first, read off the row validate_user()
         // loaded: the button's own question then finds the answer kept
         // and asks no query.
-        $output_ask_allowed = pg_assistant_panel_shown(true, $user)
+        $output_ask_shown = pg_assistant_panel_shown(true, $user)
             && (pg_assistant_panel_offered($output_workspace_rights, $output_ask_config, false) || pg_assistant_panel_agents());
-        $output_ask_shown = $output_ask_allowed && ($output_assistant_screen !== 'workspace.php');
-
-        // On the Workspace screen the button opens the talk there, a row
-        // of its list, and the talk is drawn by the same script.
-        if ($output_ask_allowed && !$output_ask_shown) {
-            $output_ask_button = pg_assistant_panel_workspace_button();
-            $output_ask_script = pg_js_bundle_tags_once('assets/js/pg_assistant.min.js');
-        }
     }
     if ($output_ask_shown) {
         $output_assistant_open = pg_assistant_panel_is_open();
