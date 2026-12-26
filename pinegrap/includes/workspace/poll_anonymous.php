@@ -278,7 +278,7 @@ function ws_poll_anonymise($poll_id)
         }
 
         // guest_id first: MySQL gives a later assignment the new value.
-        db("UPDATE ws_poll_votes SET guest_id = CASE" . $cases . " ELSE guest_id END, user_id = '" . WS_POLL_NOBODY . "', created_at = 0" . ($agents ? ", app_id = CASE WHEN app_id > 0 THEN " . WS_POLL_NOBODY . " ELSE 0 END, app_name = ''" : '') . "
+        db("UPDATE ws_poll_votes SET guest_id = CASE" . $cases . " ELSE guest_id END, user_id = '" . WS_POLL_NOBODY . "', created_at = 0" . ($agents ? ", app_id = CASE WHEN app_id > 0 THEN " . WS_POLL_NOBODY . " ELSE 0 END" : '') . "
             WHERE poll_id = '" . $poll_id . "' AND (" . implode(' OR ', $pairs) . ")");
     }
 

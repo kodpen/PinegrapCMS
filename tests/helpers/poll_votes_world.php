@@ -74,7 +74,7 @@ function ws_person_name($id) { return 'Person ' . $id; }
 function ws_message_app_id($id) { return 0; }
 function ws_message_app_ids($ids) { return array(); }
 function ws_message_in_past($id, $channel = null) { return false; }
-function ws_can_post_channel($viewer, $channel) { return true; }
+function ws_can_post_channel($viewer, $channel) { return empty($viewer['reads_only']); }
 function ws_can_manage_channel($viewer, $channel) { return false; }
 // The channels that are no plain one: id => what is different in them.
 $rooms = array();
@@ -92,7 +92,7 @@ $pdo->exec("CREATE TABLE ws_channels (id INTEGER PRIMARY KEY, era_floor INT DEFA
 CREATE TABLE ws_messages (id INTEGER PRIMARY KEY, channel_id INT, sender_kind TEXT DEFAULT 'user', sender_id INT DEFAULT 4, body TEXT DEFAULT 'Q', deleted_at INT DEFAULT 0, touched_at INT DEFAULT 0);
 CREATE TABLE ws_polls (id INTEGER PRIMARY KEY, channel_id INT, message_id INT, multiple INT DEFAULT 0, anonymous INT DEFAULT 0, agent_question INT DEFAULT 0, closed_at INT DEFAULT 0, closed_by INT DEFAULT 0, closes_at INT DEFAULT 0, withdrawn_at INT DEFAULT 0, withdrawn_by INT DEFAULT 0, again_of INT DEFAULT 0, created_by INT DEFAULT 4, result_message_id INT DEFAULT 0);
 CREATE TABLE ws_poll_options (id INTEGER PRIMARY KEY, poll_id INT, label TEXT, sort INT, description TEXT DEFAULT '', file_id INT DEFAULT 0, links TEXT DEFAULT '', recommended INT DEFAULT 0, other INT DEFAULT 0);
-CREATE TABLE ws_poll_votes (poll_id INT, option_id INT, user_id INT, guest_id INT DEFAULT 0, app_id INT DEFAULT 0, app_name TEXT DEFAULT '', created_at INT, other_text TEXT DEFAULT '', PRIMARY KEY (poll_id, option_id, user_id, guest_id, app_id));
+CREATE TABLE ws_poll_votes (poll_id INT, option_id INT, user_id INT, guest_id INT DEFAULT 0, app_id INT DEFAULT 0, created_at INT, other_text TEXT DEFAULT '', PRIMARY KEY (poll_id, option_id, user_id, guest_id, app_id));
 CREATE TABLE api_apps (id INTEGER PRIMARY KEY, name TEXT);
 CREATE TABLE ws_agents (id INTEGER PRIMARY KEY, kind TEXT DEFAULT 'app', app_id INT, handle TEXT, name TEXT, status TEXT DEFAULT 'active');
 CREATE TABLE ws_channel_agents (channel_id INT, agent_id INT, allowed INT DEFAULT 1, wake_rule TEXT DEFAULT 'mention', wake_prefix TEXT DEFAULT '', tier INT DEFAULT 1, loop_guard INT DEFAULT 1);

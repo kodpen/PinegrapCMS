@@ -1301,7 +1301,7 @@ function ws_polls_map($message_ids, $viewer)
     $held = array();
     $polls = ws_agent_questions_hold($polls, $held);
 
-    foreach ((array) db_items("SELECT poll_id, option_id, user_id" . ($guest_votes ? ', guest_id' : ', 0 AS guest_id') . ($parts_ready ? ', other_text' : ", '' AS other_text") . ws_poll_agent_votes_columns() . ", created_at FROM ws_poll_votes WHERE poll_id IN (" . implode(',', $poll_ids) . ") ORDER BY created_at") as $row) {
+    foreach ((array) db_items("SELECT poll_id, option_id, user_id" . ($guest_votes ? ', guest_id' : ', 0 AS guest_id') . ($parts_ready ? ', other_text' : ", '' AS other_text") . ws_poll_agent_votes_column() . ", created_at FROM ws_poll_votes WHERE poll_id IN (" . implode(',', $poll_ids) . ") ORDER BY created_at") as $row) {
         $votes[(int) $row['poll_id']][] = $row;
 
         if (ws_poll_vote_is_agents($row)) {
@@ -1598,11 +1598,11 @@ function ws_poll_vote_check($viewer, $poll)
  * @param array  $poll
  * @param int[]  $option_ids
  * @param string $other_text the words on the "Other" row
- * @param array|null $app    the agent's application voting as itself (ws_poll_agent_app()), whose owner
- *                           $viewer is; the caller asked ws_poll_agent_may_vote()
+ * @param int    $app_id     the agent's application voting as itself, whose owner $viewer is; the
+ *                           caller asked ws_poll_agent_may_vote(). 0 for the person
  * @return array ok, error, field
  */
-function ws_poll_vote($viewer, $poll, $option_ids, $other_text = '', $app = null)
+function ws_poll_vote($viewer, $poll, $option_ids, $other_text = '', $app_id = 0)
 {
     $checked = ws_poll_vote_check($viewer, $poll);
 
@@ -1636,7 +1636,7 @@ function ws_poll_vote($viewer, $poll, $option_ids, $other_text = '', $app = null
     $question = ws_agent_question_is($poll);
 
     // What an application asked is a person's to answer.
-    if ($question && $app) {
+    if ($question && ((int) $app_id > 0)) {
         return array('ok' => false, 'error' => lang('Only the people asked can answer this question.'), 'field' => '');
     }
 
@@ -1653,7 +1653,7 @@ function ws_poll_vote($viewer, $poll, $option_ids, $other_text = '', $app = null
     }
 
     require_once(dirname(__FILE__) . '/poll_vote_write.php');
-    $written = ws_poll_vote_write((int) $poll['id'], $app ? 0 : (int) $viewer['id'], 0, $chosen, $other_id, $text, $question, $app);
+    $written = ws_poll_vote_write((int) $poll['id'], ((int) $app_id > 0) ? 0 : (int) $viewer['id'], 0, $chosen, $other_id, $text, $question, $app_id);
 
     if (!$written['ok']) {
         return $written;
@@ -1785,7 +1785,7 @@ function ws_poll_close($viewer, $poll)
 
     // A guest of the room votes with user_id 0 and their own guest_id.
     $guest_votes = function_exists('ws_guest_votes_ready') && ws_guest_votes_ready();
-    $tally = ws_poll_result_tally($labels, (array) db_items("SELECT option_id, user_id" . ($guest_votes ? ', guest_id' : ', 0 AS guest_id') . ws_poll_agent_votes_columns() . " FROM ws_poll_votes WHERE poll_id = '" . (int) $poll['id'] . "'"));
+    $tally = ws_poll_result_tally($labels, (array) db_items("SELECT option_id, user_id" . ($guest_votes ? ', guest_id' : ', 0 AS guest_id') . ws_poll_agent_votes_column() . " FROM ws_poll_votes WHERE poll_id = '" . (int) $poll['id'] . "'"));
 
     // Counted: an anonymous poll keeps nothing of who voted from here on.
     if ($over) {

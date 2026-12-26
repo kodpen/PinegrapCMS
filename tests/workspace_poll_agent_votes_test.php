@@ -77,7 +77,7 @@ $call = function ($app, $poll, $options, $device = null) {
 	return 'ok';
 };
 $rows = function ($poll) {
-	return array_map(function ($row) { return implode(':', $row); }, db_items('SELECT option_id, user_id, guest_id, app_id, app_name FROM ws_poll_votes WHERE poll_id = ' . (int) $poll . ' ORDER BY option_id, user_id, app_id'));
+	return array_map(function ($row) { return implode(':', $row); }, db_items('SELECT option_id, user_id, guest_id, app_id FROM ws_poll_votes WHERE poll_id = ' . (int) $poll . ' ORDER BY option_id, user_id, app_id'));
 };
 
 PHP;
@@ -139,7 +139,7 @@ PHP
 	pg_assert_contains('403 ', $run['connection_question'], 'a connection answers no question an application asked');
 	pg_assert_same(array('ok', 'ok'), array($run['person'], $run['connection']), 'a device and a connection stay their person');
 	pg_assert_same('422 The poll is closed.', $run['closed']);
-	pg_assert_same(array(array('21:0:0:70:Merger', '21:4:0:0:'), array('51:0:0:70:Merger'), array(), array('91:4:0:0:'), array()), $run['rows'],
+	pg_assert_same(array(array('21:0:0:70', '21:4:0:0'), array('51:0:0:70'), array(), array('91:4:0:0'), array()), $run['rows'],
 		'the agent\'s vote is its own, beside its owner\'s; a refused call leaves a vote cast before');
 }
 
@@ -163,8 +163,8 @@ PHP
 	}
 
 	pg_assert_same(array('ok', 6), $run['two'], 'several options of one agent');
-	pg_assert_same(array('ok', array('11:0:6:0:', '11:0:0:71:Scout', '11:4:0:0:', '12:4:0:0:', '13:0:0:70:Merger')), $run['changed'], 'only its own rows are replaced');
-	pg_assert_same(array('ok', array('11:0:6:0:', '11:0:0:71:Scout', '11:4:0:0:', '12:4:0:0:')), $run['back']);
+	pg_assert_same(array('ok', array('11:0:6:0', '11:0:0:71', '11:4:0:0', '12:4:0:0', '13:0:0:70')), $run['changed'], 'only its own rows are replaced');
+	pg_assert_same(array('ok', array('11:0:6:0', '11:0:0:71', '11:4:0:0', '12:4:0:0')), $run['back']);
 	pg_assert_same('422 Only one option can be chosen in this poll.', $run['one_answer']);
 }
 
@@ -191,6 +191,8 @@ db('DELETE FROM ws_agents WHERE id = 1');
 $GLOBALS['session'] = array('app' => 0, 'device' => null);
 $gone = array_values(array_filter($map(2, 4)['options'][0]['voters'], function ($voter) { return $voter['id'] === 0; }))[0];
 $out['gone'] = array($gone['name'], $gone['id'], $gone['app_id'], $gone['agent']);
+db('DELETE FROM api_apps');
+$out['both_gone'] = $see(4);
 echo json_encode($out);
 PHP
 	);
@@ -204,13 +206,15 @@ PHP
 	pg_assert_same(array(3, 2, array(2, 1), array(1, 1), true, array(true, false)), $run['agent'], 'to the agent\'s key its own choice is the reader\'s');
 	pg_assert_false($run['guest'], 'a guest does not read an agent\'s vote as theirs');
 	pg_assert_same(array(5), $run['asked'], 'no person is looked for behind an agent\'s row');
-	pg_assert_same(array('Merger (application)', 0, 70, true), $run['gone'], 'the name it had stays with the vote');
+	pg_assert_same(array('Application (application)', 0, 70, true), $run['gone'], 'a deleted application reads as in its messages');
+	pg_assert_same($run['owner'], $run['both_gone'], 'two deleted applications stay two voters');
 }
 
 function test_ws_poll_agent_votes_of_an_anonymous_poll()
 {
 	$run = workspace_poll_agent_votes_test_run(<<<'PHP'
 ws_poll_vote_write(1, 4, 0, array(11));
+ws_poll_vote_write(1, 5, 0, array(11));
 ws_poll_vote_write(1, 0, 6, array(11));
 $call(70, 1, array(11, 12));
 $call(71, 1, array(11));
@@ -224,7 +228,7 @@ db('UPDATE ws_polls SET closed_at = 50 WHERE id = 1');
 $out['voters'] = ws_poll_anonymise(1)['voters'];
 $out['closed'] = $see();
 $out['apps'] = array_map('intval', db_values('SELECT DISTINCT app_id FROM ws_poll_votes ORDER BY app_id'));
-$out['left'] = array_map('intval', array(db_value("SELECT COUNT(*) FROM ws_poll_votes WHERE app_name <> '' OR created_at > 0 OR user_id <> 2147483647"), db_value('SELECT COUNT(DISTINCT guest_id) FROM ws_poll_votes')));
+$out['left'] = array_map('intval', array(db_value("SELECT COUNT(*) FROM ws_poll_votes WHERE created_at > 0 OR user_id <> 2147483647"), db_value('SELECT COUNT(DISTINCT guest_id) FROM ws_poll_votes')));
 echo json_encode($out);
 PHP
 	);
@@ -233,11 +237,11 @@ PHP
 		return;
 	}
 
-	pg_assert_same(array(4, 2, array(4, 1, 0), array(2, 1, 0), array()), $run['open'], 'the agents are counted and nobody is named');
-	pg_assert_same(4, $run['voters']);
+	pg_assert_same(array(5, 2, array(5, 1, 0), array(2, 1, 0), array()), $run['open'], 'the agents are counted and nobody is named');
+	pg_assert_same(5, $run['voters']);
 	pg_assert_same($run['open'], $run['closed'], 'the same figures once no vote names its voter');
 	pg_assert_same(array(0, WS_POLL_NOBODY), $run['apps'], 'that it was an agent, not which one');
-	pg_assert_same(array(0, 4), $run['left']);
+	pg_assert_same(array(0, 5), $run['left'], 'each voter, the two agents too, has a number of its own');
 }
 
 function test_ws_poll_result_tells_agents_apart()
@@ -311,6 +315,9 @@ foreach (array(array(3, false, false), array(5, false, false), array(9, false, f
 	$manages = $case[1];
 	ws_poll_ask_tags(array('id' => 5), ws_channel($case[0]), 102, array(), $new, $case[2]);
 }
+$manages = false;
+ws_poll_ask_tags(array('id' => 0, 'guest_id' => 6), ws_channel(3), 102, array(), $new, false);
+ws_poll_ask_tags(array('id' => 7, 'reads_only' => true), ws_channel(3), 102, array(), $new, false);
 $request = function ($message, $agent = 'agent:1', $status = 'queued') { return array('agent' => $agent, 'message_id' => $message, 'status' => $status); };
 db("UPDATE ws_poll_options SET description = 'the first' WHERE id = 21");
 $given = ws_poll_agent_requests(array($request(102), $request(110), $request(109), $request(101, 'agent:1', 'answered'), $request(108, 'agent:9'), $request(102, 'claude')));
@@ -325,8 +332,9 @@ PHP
 
 	$whole = "@merger which?\n@scout\nB";
 
-	pg_assert_same(array(array('@merger which?', true), array('@merger which?', true), array($whole, false), array($whole, false), array($whole, false)), $run['asked'],
-		'in an agent channel and its discussion the question asks for whoever wrote it; elsewhere, for a manager and for an application as before');
+	pg_assert_same(array(array('@merger which?', true), array('@merger which?', true), array($whole, false), array($whole, false), array($whole, false), array($whole, false), array($whole, false)), $run['asked'],
+		'in an agent channel and its discussion the question asks for whoever wrote it; elsewhere, for a manager, for an application, for a guest and for whoever only reads there, through the manager\'s check as before');
+	pg_assert_contains("!\$as_message && !ws_message_item_tags_writer(", pg_test_function_text('includes/workspace/messages.php', 'ws_message_ask_item'), 'that check asks nobody for them');
 	pg_assert_same(array('agent:1', 'agent:9'), array_keys($run['given']));
 	pg_assert_same(array(102), array_keys($run['given']['agent:1']), 'no question an application asked, no ordinary channel, no closed request');
 	pg_assert_same(array(), $run['given']['agent:9'], 'an agent that is gone');

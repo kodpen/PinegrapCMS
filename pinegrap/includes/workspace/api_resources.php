@@ -4658,9 +4658,9 @@ function ws_api_polls_vote($params)
     // person's own answer.
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/poll_agent_votes.php');
     $agent = ws_poll_calling_agent();
-    $app = ws_poll_agent_may_vote($agent, $poll) ? ws_poll_agent_app($agent) : null;
+    $app_id = ws_poll_agent_may_vote($agent, $poll) ? (int) $agent['app_id'] : 0;
 
-    if ($app === null) {
+    if ($app_id === 0) {
         ws_api_person_only();
     }
 
@@ -4723,7 +4723,7 @@ function ws_api_polls_vote($params)
 
     api_dry_run_stop('voted', 'workspace_poll', array('id' => (int) $poll['id'], 'message_id' => (int) $poll['message_id'], 'option_ids' => $chosen));
 
-    $result = ws_poll_vote($viewer, $poll, $chosen, $other_text, $app);
+    $result = ws_poll_vote($viewer, $poll, $chosen, $other_text, $app_id);
 
     if (!$result['ok']) {
         ws_api_poll_refused($result['error'], (string) ($result['field'] ?? ''));

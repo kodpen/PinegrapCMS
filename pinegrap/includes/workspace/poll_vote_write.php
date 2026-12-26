@@ -73,11 +73,11 @@ function ws_poll_vote_late($poll, $now)
  * @param string $text     the voter's words on it
  * @param bool   $settled  an agent question: settled by this one answer, so
  *                         closed already and with no other vote to wait for
- * @param array|null $app  the application that votes as itself: id, name
- *                         (ws_poll_agent_app()), with user_id and guest_id 0
+ * @param int    $app_id   the application that votes as itself, with user_id
+ *                         and guest_id 0; 0 for a person and a guest
  * @return array ok, error, field
  */
-function ws_poll_vote_write($poll_id, $user_id, $guest_id, array $chosen, $other_id = 0, $text = '', $settled = false, $app = null)
+function ws_poll_vote_write($poll_id, $user_id, $guest_id, array $chosen, $other_id = 0, $text = '', $settled = false, $app_id = 0)
 {
     require_once(dirname(__FILE__) . '/poll_agent_votes.php');
     $poll_id = (int) $poll_id;
@@ -101,8 +101,8 @@ function ws_poll_vote_write($poll_id, $user_id, $guest_id, array $chosen, $other
 
         // Every voter's rows carry the application, 0 for a person and a guest.
         $ready = ws_poll_agent_votes_ready();
-        $app_id = $ready ? (int) ($app['id'] ?? 0) : 0;
-        $by_app = $ready ? ", app_id = '" . $app_id . "', app_name = '" . e((string) ($app['name'] ?? '')) . "'" : '';
+        $app_id = (int) $app_id;
+        $by_app = $ready ? ", app_id = '" . $app_id . "'" : '';
 
         db("DELETE FROM ws_poll_votes WHERE poll_id = '" . $poll_id . "' AND user_id = '" . $user_id . "'" . ($guest ? " AND guest_id = '" . $guest_id . "'" : '') . ($ready ? " AND app_id = '" . $app_id . "'" : ''));
 

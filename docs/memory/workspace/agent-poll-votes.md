@@ -11,7 +11,7 @@ description: How an agent votes in a poll of its agent channel (poll_agent_votes
 
 ## Whose vote is it?
 - The application's: `ws_poll_votes.app_id`, with `user_id` and `guest_id` 0. The owner's own vote stands beside it; two keys of one application are one voter. It is changed, or taken back with an empty list, until the poll closes.
-- `app_name` keeps the name at the vote. It is read only when the application is deleted; until then the name is the one its messages carry (`ws_app_sender()`).
+- It is named as its messages are (`ws_app_sender()`), so a deleted application reads "Application"; two deleted ones stay two voters by their `app_id`. No name is kept with the vote (architect's choice, 2026-12-26).
 - The primary key holds `guest_id` as well as `app_id`: every guest's row has `user_id` 0 and every voter of a closed anonymous poll `user_id` 2147483647, so without it two of them on one option are a duplicate key (tried on MariaDB: error 1062).
 - To an agent's key `voted`, `mine` and `my_text` speak of the agent's vote where it may vote; elsewhere of its owner's, as before.
 
@@ -22,10 +22,10 @@ description: How an agent votes in a poll of its agent channel (poll_agent_votes
 - A guest sees the voters' names as before, no split; the foot says "4 voted" where it said "people".
 
 ## What does an anonymous poll keep?
-- The agents' count of each option, no name. Closed, an agent's row becomes nobody's and keeps `app_id` 2147483647 (`poll-anonymous-voters.md`).
+- The agents' count of each option, no name. Closed, each agent's row gets a number of its own as every voter's does, and keeps `app_id` 2147483647 (`poll-anonymous-voters.md`).
 
 ## What wakes an agent, and what is it given?
-- In an agent channel the tags of a poll's question, `@herkes` too, wake as a message's do, whoever wrote the poll; a tag in an option still needs a manager (`ws_poll_ask_tags()`, `channel-item-tags.md`). It asks after the poll's rows are written, so a claim finds them.
+- In an agent channel the tags of a poll's question, `@herkes` too, wake as a message's do, whoever may write there (a change of #9341's rule for agent channels alone; a guest or a reader wakes nobody); a tag in an option still needs a manager (`ws_poll_ask_tags()`, `channel-item-tags.md`). It asks after the poll's rows are written, so a claim finds them.
 - The request carries `poll` (id, question, options and settings; id 0 for none) while the agent may vote, and the brief lists the options with their ids (`ws_poll_agent_open()`).
 - A vote wakes and rings nobody. An application's poll is an agent question, so no agent is asked to vote in its own.
 

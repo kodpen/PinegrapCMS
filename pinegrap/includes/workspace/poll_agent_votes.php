@@ -6,8 +6,7 @@
  *
  * An application votes as itself, never for its owner: its rows in
  * ws_poll_votes have user_id 0, guest_id 0 and app_id, so the owner and the
- * application can both vote in one poll. app_name keeps the name it had, for
- * when the application is deleted.
+ * application can both vote in one poll.
  *
  * Only an ordinary poll, only in an agent channel or a discussion of one, only
  * an active agent that channel lets answer, and only with its own key. A
@@ -40,18 +39,18 @@ if (!defined('PG_FUNCTIONS_DIR')) {
  */
 function ws_poll_agent_votes_ready()
 {
-    return function_exists('pg_schema_has') && pg_schema_has('ws_poll_votes', 'app_id') && pg_schema_has('ws_poll_votes', 'app_name');
+    return function_exists('pg_schema_has') && pg_schema_has('ws_poll_votes', 'app_id');
 }
 
 /**
- * The columns a reader of the votes adds to its SELECT: the application's,
- * empty before the upgrade.
+ * The column a reader of the votes adds to its SELECT: the application's, 0
+ * before the upgrade.
  *
  * @return string SQL
  */
-function ws_poll_agent_votes_columns()
+function ws_poll_agent_votes_column()
 {
-    return ws_poll_agent_votes_ready() ? ', app_id, app_name' : ", 0 AS app_id, '' AS app_name";
+    return ws_poll_agent_votes_ready() ? ', app_id' : ', 0 AS app_id';
 }
 
 /**
@@ -133,53 +132,22 @@ function ws_poll_calling_agent()
 }
 
 /**
- * The application a vote is written for, from its agent.
- *
- * @param array $agent ws_agents row
- * @return array id, name
- */
-function ws_poll_agent_app($agent)
-{
-    $app_id = (int) $agent['app_id'];
-    $name = trim((string) db_value("SELECT name FROM api_apps WHERE id = '" . $app_id . "'"));
-
-    return array('id' => $app_id, 'name' => mb_substr(($name !== '') ? $name : (string) $agent['name'], 0, 100));
-}
-
-/**
  * The agents among some votes as a poll's box shows them: as they sign their
- * messages (ws_app_sender()), and by the name kept with the vote where the
- * application is deleted.
+ * messages (ws_app_sender()), a deleted application by the general word there.
  *
  * @param array[] $votes ws_poll_votes rows
  * @return array application id => voter: id 0, name, avatar and its marks, app_id, agent
  */
 function ws_poll_agent_voters($votes)
 {
-    $kept = array();
-
-    foreach ((array) $votes as $vote) {
-        if (ws_poll_vote_is_agents($vote) && !ws_poll_vote_is_nobodys($vote)) {
-            $kept[(int) $vote['app_id']] = trim((string) ($vote['app_name'] ?? ''));
-        }
-    }
-
-    if (empty($kept)) {
-        return array();
-    }
-
-    $alive = array_map('intval', (array) db_values("SELECT id FROM api_apps WHERE id IN (" . implode(',', array_keys($kept)) . ")"));
     $out = array();
 
-    foreach ($kept as $app_id => $name) {
-        $voter = ws_app_sender($app_id);
+    foreach ((array) $votes as $vote) {
+        $app_id = (int) ($vote['app_id'] ?? 0);
 
-        if (($name !== '') && !in_array($app_id, $alive, true)) {
-            $voter['name'] = lang(array('string' => '{var:1} (application)', 'vars' => $name));
-            $voter['initials'] = pg_initials($name, '');
+        if (($app_id > 0) && !isset($out[$app_id]) && !ws_poll_vote_is_nobodys($vote)) {
+            $out[$app_id] = array('id' => 0, 'app_id' => $app_id, 'agent' => true) + ws_app_sender($app_id);
         }
-
-        $out[$app_id] = array('id' => 0, 'app_id' => $app_id, 'agent' => true) + $voter;
     }
 
     return $out;
@@ -209,7 +177,8 @@ function ws_poll_split_text($text, $count, $agents, $always = false)
  * After a poll was asked or changed: its new tags ask. A channel's owner or
  * manager asks with the question and the options, as with any item
  * (ws_message_ask_item()). In an agent channel the question is a message like
- * any other: whoever wrote it wakes the agents it names, or all with @herkes.
+ * any other: whoever may write there wakes the agents it names, or all with
+ * @herkes; whoever may not, a guest above all, wakes nobody.
  *
  * @param array  $viewer
  * @param array  $channel
@@ -221,7 +190,8 @@ function ws_poll_split_text($text, $count, $agents, $always = false)
  */
 function ws_poll_ask_tags($viewer, $channel, $message_id, $before, $after, $by_app)
 {
-    $whole = $by_app || ws_message_item_tags_writer($viewer, $channel) || !ws_poll_in_agent_channel($channel);
+    $whole = $by_app || ws_message_item_tags_writer($viewer, $channel) || !ws_poll_in_agent_channel($channel)
+        || ((int) ($viewer['id'] ?? 0) <= 0) || !ws_can_post_channel($viewer, $channel);
     $text = function ($poll) use ($whole) {
         return ws_poll_tag_text((string) ($poll['question'] ?? ''), $whole ? (array) ($poll['options'] ?? array()) : array());
     };

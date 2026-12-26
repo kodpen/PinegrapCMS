@@ -15555,8 +15555,7 @@ function upgrade_2026_11_0_order_document_source() {
 
 // 11.0.439 - An agent of an agent channel votes in its polls as itself
 // (includes/workspace/poll_agent_votes.php): ws_poll_votes.app_id, 0 for a
-// person's and a guest's vote, and app_name, the name the application had. An
-// agent's row has user_id and guest_id 0, so both keys take app_id in; the
+// person's and a guest's vote. An agent's row has user_id and guest_id 0, so both keys take app_id in; the
 // primary key keeps guest_id, which alone tells the guests' votes apart. No
 // vote is changed.
 function upgrade_2026_11_0_ws_poll_agent_votes() {
@@ -15570,7 +15569,6 @@ function upgrade_2026_11_0_ws_poll_agent_votes() {
 	}
 
 	install_add_column('ws_poll_votes', 'app_id', "INT UNSIGNED NOT NULL DEFAULT 0 AFTER guest_id");
-	install_add_column('ws_poll_votes', 'app_name', "VARCHAR(100) NOT NULL DEFAULT '' AFTER app_id");
 
 	foreach (array('PRIMARY' => array('PRIMARY KEY', 'poll_id, option_id, user_id, guest_id, app_id'), 'idx_voter' => array('INDEX idx_voter', 'poll_id, user_id, app_id')) as $name => $key) {
 
