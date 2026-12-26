@@ -16,12 +16,12 @@ module: order_staff_note
 ## Who reads and writes it?
 - View Order: the "Staff note" card, saved by `edit_order_staff_note.php` with a form of its own; empty, it is one quiet "Add a note". Whoever opens the screen has commerce access and may edit: there is no read-only View Order. The card is not printed with the screen.
 - The API's order (`staff_note`): read with `orders:read`, written with `orders:write`; over 2,000 letters is refused with 422, an empty text removes it. MCP answers the same.
-- A Workspace change of an order (`ws_change_types()`), asked of the person like its other fields.
+- A Workspace change of an order (`ws_change_types()`), asked of the person like its other fields. A channel a customer may read along in is not told that the note changed (`ws_change_decision_left_out()`).
 - The orders export: `staff_note`, the last column, only when an order of the file has one.
 - A person's data export (every column of the order) and the erasure (`includes/fn/privacy.php`).
 
 ## Where must it never be?
-- Anything a buyer reaches: My Account, the order view widget, the classic order view, receipt, printed order, packing slip, invoice, e-mails, the storefront API, feeds, page data; also webhooks and flow events.
+- Anything a buyer reaches: My Account, the order view widget, the classic order view, receipt, printed order, packing slip, invoice, e-mails, the storefront API, feeds, page data; also webhooks, flow events and the fields a flow reads (`ws_scheduled_record_types()`), since a run may write to the buyer. No flow or scheduled action writes it either: it would replace people's words unread.
 - `tests/order_staff_note_test.php` lists the only files that may name the column: a new reader is red there until it is added on purpose. A reader of the whole `orders` row names its fields one by one; it never walks the row into an answer.
 - Not copied to an order made again, combined, renewed or imported. Not searched, sorts nothing.
 

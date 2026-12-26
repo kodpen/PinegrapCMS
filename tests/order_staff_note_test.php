@@ -128,7 +128,7 @@ function test_order_staff_note_is_named_only_by_what_the_staff_read()
 		'includes/api/resources/orders.php', 'includes/api/schema.php',
 		'includes/fn/order_export.php', 'includes/fn/order_staff_note.php', 'includes/fn/output.php', 'includes/fn/privacy.php',
 		'includes/migrations/2026.11.0.php',
-		'includes/workspace/changes.php', 'includes/workspace/claude.php', 'includes/workspace/quick_edit.php',
+		'includes/workspace/change_names.php', 'includes/workspace/changes.php', 'includes/workspace/claude.php', 'includes/workspace/quick_edit.php', 'includes/workspace/scheduled.php',
 	);
 	$found = array();
 	$files = new RecursiveIteratorIterator(new RecursiveCallbackFilterIterator(
@@ -188,4 +188,19 @@ function test_order_staff_note_is_not_copied_to_another_order()
 		pg_assert_same(0, preg_match('/INSERT INTO orders\b[^;]{0,60}SELECT\s+(orders\.)?\*/s', $source), $path);
 		pg_assert_true(strpos($source, 'staff_note') === false, $path);
 	}
+}
+
+// A run's messages may reach the buyer, and a customer may read along in a
+// channel: no flow reads the note, and such a channel does not hear of it.
+function test_order_staff_note_is_in_no_flow_and_unnamed_before_a_customer()
+{
+	pg_assert_contains("!in_array(\$field[3] ?? '', array('staff_note'), true)", pg_test_function_source('ws_scheduled_record_types'));
+
+	pg_assert_contains("unset(\$allowed['remove_sender'], \$allowed['staff_note'])", pg_test_function_source('ws_scheduled_action_input'), 'nor writes over it');
+
+	require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_names.php');
+
+	pg_assert_same('', ws_change_decision_says('order', 'staff_note', 'update', false), 'a reader outside the team');
+	pg_assert_same('label', ws_change_decision_says('order', 'notes', 'update', false));
+	pg_assert_same('value', ws_change_decision_says('order', 'staff_note', 'update', true), 'the staff alone');
 }
