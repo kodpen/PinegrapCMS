@@ -39046,6 +39046,13 @@ html.ws-flow-layer-on body {
   align-items: center;
   margin-bottom: var(--ws-space-1);
 }
+/* A condition: the field's name has the line, the comparison goes under it. */
+.wsf-constant.wsf-where {
+  grid-template-columns: minmax(0, 1fr) auto;
+}
+.wsf-where > :last-child {
+  grid-column: 1 / -1;
+}
 .wsf-readonly .pgc-node {
   cursor: pointer;
 }
@@ -40000,6 +40007,8 @@ html[data-bs-theme="dark"] .wsf-tone-text-2 { --wsf-tone: #f0c060; }
 .wsf-outline-reads {
   margin: var(--ws-space-1) 0 var(--ws-space-2);
   color: var(--pg-fg-2);
+  /* A list a box gave is one long word. */
+  overflow-wrap: anywhere;
 }
 .wsf-outline-read-icon {
   margin-right: var(--ws-space-1);
