@@ -1044,13 +1044,25 @@ function erp_invoice_pdf($html)
     }
 
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/pdf_options.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/pdf_long_table.php');
 
-    $dompdf = new \Dompdf\Dompdf(pg_pdf_options($html, $hold));
     $html = erp_invoice_pdf_prepare_html((string) $html);
-    pg_pdf_rtl_prepare($dompdf, $html);
-    $dompdf->loadHtml($html, 'UTF-8');
-    $dompdf->setPaper(erp_paper_size(), 'portrait');
-    $dompdf->render();
+
+    // Its rows are given to a page as it needs them; a table that does not
+    // take it is drawn a second time, laid out whole at each page.
+    foreach (array(true, false) as $by_page) {
+        $hold = null;
+        $dompdf = new \Dompdf\Dompdf(pg_pdf_options($html, $hold));
+        pg_pdf_rtl_prepare($dompdf, $html);
+        $rows = $by_page ? pg_pdf_long_table_prepare($dompdf) : null;
+        $dompdf->loadHtml($html, 'UTF-8');
+        $dompdf->setPaper(erp_paper_size(), 'portrait');
+        $dompdf->render();
+
+        if (($rows === null) || !pg_pdf_long_table_failed($rows)) {
+            break;
+        }
+    }
 
     return $dompdf->output();
 }

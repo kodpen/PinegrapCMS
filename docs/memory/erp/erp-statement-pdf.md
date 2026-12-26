@@ -23,7 +23,7 @@ description: An account's statement for a period as a PDF: function and file, th
 - Is there such money on the account, the closing sentence tells the whole in the store's currency first and the own-currency part after it, in the reconciliation letter's words.
 
 ## How many movements are listed?
-- 400 (`ERP_STATEMENT_PDF_MAX_ROWS`); earlier ones are folded into the opening balance and the sheet says how many. The renderer's cost grows faster than the rows: 400 rows took 1.9 s and 75 MB more memory, 1000 took 9.5 s and 285 MB (PHP 8.6, measured 2026-12-26).
+- 400 (`ERP_STATEMENT_PDF_MAX_ROWS`); earlier ones are folded into the opening balance and the sheet says how many. Drawing 400 rows takes 1.2 s and 44 MB more memory, 1000 take 3.2 s and 116 MB (PHP 8.6 with OPcache, 2026-12-26; `pdf-long-table-speed`).
 
 ## How does an assistant hand it over?
 - The account in `GET /erp/accounts` and `/erp/accounts/{id}` carries `statement_url`, the door's full address; `&from=` and `&to=` (YYYY-MM-DD) may be added. Pinegrap AI and Claude read the account through the same routes.
