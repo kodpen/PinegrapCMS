@@ -15,7 +15,7 @@ module: product_several_options
 
 ## What do feeds and papers print?
 - `pg_product_option_values()` (feeds: title => options in one value) and `pg_product_option_texts()` (pack screen, pick list, pack and pick API, the assistant's facts: "Fits: A, B, C" once), both over `pg_product_several_rows()` and `pg_product_several_fold_rows()`: plain attributes first, a marked one's options in the attribute's own order, "No Thanks" left out.
-- A feed carries options only for a product of a variant set, as before.
+- A feed carries options only for a product of a variant set, as before; the Google feeds name what an option means for every product (`product-attribute-meaning-goes-out.md`).
 - The assistant's facts take 20 attributes, no longer 20 options.
 
 ## What does a marketplace get?

@@ -55,7 +55,7 @@ if (!$_POST) {
             </div>
         </div>
     
-</main>' .
+</main>' . (pg_product_attribute_kinds_ready() ? pg_picker_script() : '') .
     output_footer();
     
     $liveform->remove_form();
@@ -96,10 +96,10 @@ if (!$_POST) {
 
     $id = mysqli_insert_id(db::$con);
 
-    // Nothing uses a new attribute yet, so its mark meets no refusal.
-    if (pg_product_attribute_form_several_posted($liveform) !== null) {
-        pg_product_attribute_several_save($id, pg_product_attribute_form_several_posted($liveform));
-    }
+    // Nothing uses a new attribute yet, so its settings, checked above, meet
+    // no refusal but another change being saved at this moment.
+    $settings = pg_product_attribute_form_settings_posted($liveform);
+    $settings_problem = $settings ? pg_product_attribute_settings_save($id, $settings, array()) : null;
 
     $sort_order = 0;
 
@@ -125,6 +125,10 @@ if (!$_POST) {
     
     $liveform_view_product_attributes = new liveform('view_product_attributes');
     $liveform_view_product_attributes->add_notice(lang('The product attribute has been created.'));
+
+    if ($settings_problem !== null) {
+        $liveform_view_product_attributes->add_warning(h(lang('What the attribute is for and its kind were not saved. Open it and choose them again.') . ' ' . $settings_problem['text']));
+    }
 
     $liveform->remove_form();
 

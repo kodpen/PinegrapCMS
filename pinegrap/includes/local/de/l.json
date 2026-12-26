@@ -817,6 +817,8 @@
     "Left automatic: the renderer pairs this label with the single control in the same wrapper.": "Automatisch belassen: Der Renderer ordnet diese Bezeichnung dem einzigen Steuerelement im selben Wrapper zu.",
     "Left back": "Linker Verteidiger",
     "Left behind": "Zurückgeblieben",
+    "Left blank, it is the {var:1} of General: {var:2}.": "Leer gelassen gilt „{var:1}“ aus Allgemein: {var:2}.",
+    "Left blank, nothing is told until the {var:1} in General names a country.": "Leer gelassen wird nichts mitgeteilt, bis „{var:1}“ in Allgemein ein Land nennt.",
     "Left carts": "Verlassene Warenkörbe",
     "Left carts the messages brought back, by channel": "Durch die Nachrichten zurückgeholte verlassene Warenkörbe, nach Kanal",
     "Left empty or at 0, it comes back with the goods in proportion.": "Leer oder 0, kommt anteilig mit den Waren zurück.",

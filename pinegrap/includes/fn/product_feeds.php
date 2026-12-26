@@ -90,7 +90,7 @@ function pg_product_feed_columns($format)
         return array(
             'id', 'title', 'description', 'link', 'image_link', 'additional_image_link',
             'availability', 'availability_date', 'price', 'sale_price', 'sale_price_effective_date', 'brand', 'gtin', 'mpn', 'identifier_exists',
-            'condition', 'item_group_id', 'product_type', 'google_product_category',
+            'condition', 'item_group_id', 'color', 'size', 'material', 'pattern', 'gender', 'age_group', 'product_type', 'google_product_category',
         );
     }
 
@@ -479,7 +479,7 @@ function pg_product_feed_row_skip($product)
 //
 // $extra: 'category_path', 'group_id' (variant chooser group, 0 for none),
 // 'gallery' (file names after the main image), 'choices' (attribute label =>
-// option label), 'sale_price' (offer price in base minor units or null),
+// option label), 'meanings' (pg_product_meanings_google()), 'sale_price' (offer price in base minor units or null),
 // 'sale_end' (the last day of the offer that gives it, Y-m-d), and in a
 // market 'fixed_price' (the product's fixed price there, or null) and
 // 'offers' (the product's rows of pg_market_visitor_offers()).
@@ -583,6 +583,7 @@ function pg_product_feed_item($product, $extra, $site)
         // specification requires of a variant family id.
         'group_id'                => ($group_id > 0) ? 'G' . $group_id : '',
         'choices'                 => ($group_id > 0) ? $choices : array(),
+        'meanings'                => $extra['meanings'] ?? array(),
     );
 }
 
@@ -899,6 +900,10 @@ function pg_product_feed_google_row($item, &$reason = null)
     if ($item['group_id'] !== '') {
         $row['item_group_id'] = $item['group_id'];
     }
+
+    // Of a product outside a variant set too: Google asks for a color or a
+    // size of the product, not only of what tells two variants apart.
+    $row += $item['meanings'] ?? array();
 
     if ($item['category_path'] !== '') {
         $row['product_type'] = $item['category_path'];
@@ -1327,6 +1332,7 @@ function pg_product_feed_products($options = array(), $each = null)
     }
 
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_pictures.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_attribute_meanings.php');
 
     $market = pg_product_feed_market(isset($options['market_id']) ? $options['market_id'] : 0);
 
@@ -1417,7 +1423,8 @@ function pg_product_feed_products($options = array(), $each = null)
 
         // The choices each variant stands for (Size: Large), by the label the
         // shop shows; the "nothing selected" option is no choice.
-        $choices = array_map('pg_product_option_values', pg_product_several_rows(array_column($products, 'id')));
+        $options = pg_product_several_rows(array_column($products, 'id'));
+        $choices = array_map('pg_product_option_values', $options);
 
         // The fixed prices of the feed's market (market_prices).
         $fixed = array();
@@ -1457,6 +1464,7 @@ function pg_product_feed_products($options = array(), $each = null)
                 'group_id'      => $placement['group_id'],
                 'gallery'       => array_slice($pictures, 1),
                 'choices'       => isset($choices[$id]) ? $choices[$id] : array(),
+                'meanings'      => pg_product_meanings_google(pg_product_meanings_of($options[$id] ?? array())),
                 'sale_price'    => isset($sale_prices[$id]) ? $sale_prices[$id] : null,
                 'sale_end'      => isset($sale_ends[$id]) ? $sale_ends[$id] : '',
                 'fixed_price'   => isset($fixed[$id]) ? $fixed[$id] : null,
@@ -1472,7 +1480,7 @@ function pg_product_feed_products($options = array(), $each = null)
             }
         }
 
-        unset($items, $groups, $gallery, $choices, $fixed);
+        unset($items, $groups, $gallery, $options, $choices, $fixed);
     } while (count($products) === PG_PRODUCT_FEED_CHUNK);
 
     return $result;

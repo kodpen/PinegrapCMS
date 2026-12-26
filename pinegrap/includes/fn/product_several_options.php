@@ -319,9 +319,11 @@ function pg_product_several_join($labels, $language = null)
  * back as they are.
  *
  * @param array $rows each attribute_id, name, label, option_id, option_label, option_sort, no_value, sort_order
+ * @param array $marks option id => HTML that stands before the option's word: the
+ *                     quality's row then has option_html beside option_label
  * @return array
  */
-function pg_product_several_fold_rows($rows)
+function pg_product_several_fold_rows($rows, $marks = array())
 {
     $marked = pg_product_attribute_role_ids(PG_ATTRIBUTE_ROLE_QUALITY);
     $views = pg_product_attribute_role_ids(PG_ATTRIBUTE_ROLE_VIEW);
@@ -347,9 +349,19 @@ function pg_product_several_fold_rows($rows)
 
         $row = reset($options);
         $row['label'] = pg_tr_data_text(pg_product_attribute_title($row['label'], $row['name']), 'text', 'option');
-        $row['option_label'] = pg_product_several_join(array_map(function ($option) {
+        $words = array_map(function ($option) {
             return pg_tr_data_text(trim((string) $option['option_label']), 'text', 'option');
-        }, $options));
+        }, $options);
+        $row['option_label'] = pg_product_several_join($words);
+
+        if (array_intersect_key($marks, $words)) {
+            foreach ($words as $id => $word) {
+                $words[$id] = ($marks[$id] ?? '') . h($word);
+            }
+
+            $row['option_html'] = pg_product_several_join($words);
+        }
+
         $row['sort_order'] = PHP_INT_MAX;
         $plain[] = $row;
     }

@@ -6655,6 +6655,12 @@ function init_product_attribute_options(properties) {
     var options = properties.options;
     var label = properties.labels;
     var option_products = properties.products || {};
+    // What the kinds and uses ask of the form
+    // (pg_product_attribute_form_script()), null on a site without them.
+    var kinds = properties.kinds || null;
+    var form = $('.product_attribute_form');
+    // The rows are drawn first, then what depends on all of them once.
+    var drawn = false;
 
     var current_id = 0;
 
@@ -6664,6 +6670,207 @@ function init_product_attribute_options(properties) {
         add_option(option);
     });
 
+    if (kinds) {
+        form.on('change', 'input[name="role"]', function () { choose_role(); apply_kinds(); });
+        form.on('change', 'input[name="kind"]', apply_kinds);
+        form.on('change', '#view_in_lists', function () { $('#view_list_row').prop('hidden', !this.checked); });
+        form.on('input change', update_sample);
+        form.on('input', '.pg-color-box', function () {
+            $(this).siblings('.pg-color-hex').val(this.value.toUpperCase()).removeAttr('aria-invalid').trigger('change');
+        });
+        form.on('input change', '.pg-color-hex', function (event) { color_typed($(this), event.type === 'change'); });
+        form.on('click', '.option_second_add', function () { show_second($(this).closest('.option'), true).find('.pg-color-hex').focus(); });
+        form.on('click', '.option_second_remove', function () {
+            var row = $(this).closest('.option');
+            color_typed($('.option_color2', row).val(''), true);
+            show_second(row, false);
+            $('.option_second_add', row).focus();
+            update_sample();
+        });
+
+        // The cards after this one are printed after the script that calls
+        // this function.
+        $(function () {
+            drawn = true;
+            apply_kinds();
+        });
+    }
+
+    // The six hex digits of a typed color, '' while it is none.
+    function hex_of(text) {
+        var found = /^#?([0-9a-f]{6})$/i.exec($.trim(text || ''));
+        return found ? found[1].toUpperCase() : '';
+    }
+
+    // The browser's box follows the typed color; white stands for none, as
+    // the box cannot be empty. Only a finished text is marked as wrong.
+    function color_typed(field, finished) {
+        var hex = hex_of(field.val());
+        var wrong = (hex === '') && ($.trim(field.val()) !== '');
+        field.siblings('.pg-color-box').val('#' + (hex || 'ffffff').toLowerCase());
+        if (!wrong) {
+            field.removeAttr('aria-invalid');
+        } else if (finished) {
+            field.attr('aria-invalid', 'true');
+        }
+    }
+
+    function show_second(row, on) {
+        $('.option_second_add', row).prop('hidden', on);
+        return $('.option_second', row).prop('hidden', !on);
+    }
+
+    function chosen(name) {
+        return $('input[name="' + name + '"]:checked', form).val() || '';
+    }
+
+    function listed(element, attribute, value) {
+        var list = element.getAttribute(attribute);
+        return (list === null) || (list.split(' ').indexOf(value) !== -1);
+    }
+
+    // A use may allow fewer kinds: a kind it has not gives way to the first
+    // it has, and comes back with the use it belonged to.
+    var left_kind = null;
+
+    function choose_role() {
+        var role = chosen('role');
+        var cards = $('input[name="kind"]', form);
+        var allowed = cards.filter(function () { return listed(this.closest('.form-field-card'), 'data-pg-attr-roles', role); });
+
+        if (!allowed.filter(':checked').length) {
+            left_kind = chosen('kind');
+            allowed.first().prop('checked', true);
+        } else if ((left_kind !== null) && allowed.filter('[value="' + left_kind + '"]').length) {
+            allowed.filter('[value="' + left_kind + '"]').prop('checked', true);
+            left_kind = null;
+        }
+    }
+
+    // Shows what belongs to the chosen use and kind and hides the rest. The
+    // card of a kind already chosen stays, whatever its use allows.
+    function apply_kinds() {
+        var role = chosen('role');
+        var kind = chosen('kind');
+
+        $('[data-pg-attr-roles], [data-pg-attr-kinds]', form).each(function () {
+            this.hidden = !(listed(this, 'data-pg-attr-roles', role) && listed(this, 'data-pg-attr-kinds', kind))
+                && !$('input[name="kind"]:checked', this).length;
+        });
+
+        $('.option_label', form).attr('inputmode', kinds.drawn[kind].number ? 'decimal' : 'text');
+        update_first();
+        update_sample();
+    }
+
+    function update_first() {
+        $('.option_first', form).each(function () {
+            this.hidden = !listed(this, 'data-pg-attr-roles', chosen('role')) || !$(this).closest('.option').is(':first-child');
+        });
+    }
+
+    // One option as pg_product_attribute_sample() draws it.
+    function sample(kind, option, unit) {
+        var fields = kinds.drawn[kind].fields;
+        var as = (fields.length && !option[fields[0]]) ? kinds.drawn[kind].bare : kind;
+        var node = $('<span>');
+
+        if (!kinds.drawn[as].thing) {
+            return node.text(option.label + ((kinds.drawn[as].number && unit) ? ' ' + unit : ''));
+        }
+
+        node.addClass('pg-option-sample pg-option-sample-' + as);
+
+        if (fields.length && (as === kind)) {
+            node.attr('title', option.label);
+
+            if (option.picture) {
+                node.append($('<img alt="" width="24" height="24">').attr('src', option.picture));
+            } else if (option.color) {
+                node[0].style.setProperty('--pg-option-1', '#' + option.color);
+                if (option.color2) {
+                    node[0].style.setProperty('--pg-option-2', '#' + option.color2);
+                }
+            }
+
+            return node.append($('<span class="visually-hidden">').text(option.label));
+        }
+
+        return node.text(option.label);
+    }
+
+    // The options as they are typed, drawn as the site draws them.
+    function update_sample() {
+        if (!drawn) {
+            return;
+        }
+
+        var kind = chosen('kind');
+        var unit = $.trim($('#unit').val() || '');
+        var title = $.trim($('#label').val()) || $.trim($('#name').val());
+        var box = $('#product_attribute_sample').empty();
+
+        if (title) {
+            box.append($('<strong>').text(title + ':'));
+        }
+
+        $('.option', form).each(function () {
+            var option = read_option($(this));
+            option.label = $.trim(option.label);
+            option.color = hex_of(option.color);
+            option.color2 = hex_of(option.color2);
+            option.picture = $('.pg-pfield-box > .pg-pfield-thumb img', this).attr('src') || '';
+            option.image_name = option.picture;
+
+            if (option.label) {
+                box.append(sample(kind, option, unit));
+            }
+        });
+
+        // Nothing typed yet, nothing to show.
+        box.closest('.card').prop('hidden', !box.children().not('strong').length);
+    }
+
+    // What a row beside its label holds for the kinds and uses.
+    function add_parts(row, option) {
+        var number = current_id;
+        var template = document.getElementById('product_attribute_row_parts');
+        var counts = kinds.pictured;
+        var second = !!option.color2;
+
+        $('.option_label', row).after(template.innerHTML.replace(/__row__/g, number));
+        $('.option_no_value', row).closest('.option_no_thanks').attr('data-pg-attr-roles', kinds.no_value_roles);
+
+        if (option.image_name && kinds.pictures[option.image_name]) {
+            $('.option_picture', row).html(kinds.pictures[option.image_name].replace(/__row__/g, number));
+        }
+
+        $.each(['color', 'color2'], function (index, column) {
+            var field = $('.option_' + column, row).val(option[column] ? (hex_of(option[column]) ? '#' + hex_of(option[column]) : option[column]) : '');
+            color_typed(field, true);
+        });
+
+        show_second(row, second);
+        $('.option_pictured', row).text(counts[option.id] || counts['']);
+    }
+
+    function read_option(row) {
+        var option = {
+            id: $('.option_id', row).val(),
+            label: $('.option_label', row).val(),
+            no_value: $('.option_no_value', row).is(':checked') ? '1' : ''
+        };
+
+        // Sent as typed whatever the kind: the server reads what the posted
+        // kind shows, and a refused form gives the rest back.
+        if (kinds) {
+            option.color = $('.option_color', row).val();
+            option.color2 = $('.option_color2', row).val();
+            option.image_name = $('input[name="option_image"]', row).val();
+        }
+
+        return option;
+    }
 
     function update_move_buttons() {
         $('.option').each(function () {
@@ -6683,6 +6890,19 @@ function init_product_attribute_options(properties) {
                 move_down.prop('disabled', true);
             }
         });
+
+        if (drawn) {
+            update_first();
+            update_sample();
+        }
+    }
+
+    // A row at the end of the list has no more way to go in one direction:
+    // the focus goes to the other arrow, not to the page.
+    function keep_focus(button) {
+        if (button.disabled) {
+            $(button).siblings('.move').focus();
+        }
     }
 
     function add_option(option) {
@@ -6700,15 +6920,15 @@ function init_product_attribute_options(properties) {
         $('.option_list').append(
             '<div class="option option_' + current_id + ' d-flex flex-wrap align-items-center gap-3 p-3 border rounded-4" role="listitem">\
                 <input type="hidden" name="option_id" value="' + id + '" class="option_id">\
-                <input type="text" name="option_label" maxlength="255" class="option_label form-control flex-grow-1 w-auto" style="flex-basis:14rem; min-width:0;" aria-label="' + h(label['Option']) + '" placeholder="' + h(label['Option']) + '">\
-                <div class="form-field mb-0">\
-                    <div class="switch"><input class="option_no_value" type="checkbox" id="option_no_value_' + current_id + '" name="option_no_value" value="1"></div>\
-                    <label class="" for="option_no_value_' + current_id + '">' + label['\u0027No Thanks\u0027 Option'] + '</label>\
+                <input type="text" name="option_label" maxlength="255" class="option_label pg-input flex-grow-1 w-auto" style="flex-basis:14rem; min-width:0;" aria-label="' + h(label['Option']) + '" placeholder="' + h(label['Option']) + '">\
+                <div class="option_no_thanks d-flex align-items-center gap-3">\
+                    <input class="option_no_value pg-switch" type="checkbox" id="option_no_value_' + current_id + '" name="option_no_value" value="1">\
+                    <label class="pg-text-2" for="option_no_value_' + current_id + '">' + label['\u0027No Thanks\u0027 Option'] + '</label>\
                 </div>\
-                <div class="btn-group ms-auto">\
-                    <button type="button" class="move move_up btn btn-outline theme-secondary no-popover" aria-label="' + h(label['Move Up']) + '"><span class="material-icons" aria-hidden="true">north</span></button>\
-                    <button type="button" class="move move_down btn btn-outline theme-secondary no-popover" aria-label="' + h(label['Move Down']) + '"><span class="material-icons" aria-hidden="true">south</span></button>\
-                    <button type="button" class="remove btn btn-outline theme-danger no-popover" aria-label="' + h(label['Remove']) + '"><span class="material-icons" aria-hidden="true">delete</span></button>\
+                <div class="d-flex gap-2 ms-auto">\
+                    <button type="button" class="move move_up pg-icon-button no-popover" aria-label="' + h(label['Move Up']) + '"><i class="bi bi-arrow-up" aria-hidden="true"></i></button>\
+                    <button type="button" class="move move_down pg-icon-button no-popover" aria-label="' + h(label['Move Down']) + '"><i class="bi bi-arrow-down" aria-hidden="true"></i></button>\
+                    <button type="button" class="remove pg-icon-button no-popover" aria-label="' + h(label['Remove']) + '"><i class="bi bi-trash3" aria-hidden="true"></i></button>\
                 </div>\
             </div>');
 
@@ -6718,6 +6938,10 @@ function init_product_attribute_options(properties) {
             if (option.no_value == 1) {
                 $('.option_' + current_id + ' .option_no_value').prop('checked', true);
             }
+        }
+
+        if (kinds) {
+            add_parts($('.option_' + current_id), option);
         }
 
         // If the add option button was clicked, then set focus to field that was just added.
@@ -6731,6 +6955,7 @@ function init_product_attribute_options(properties) {
             option.after(option.prev());
 
             update_move_buttons();
+            keep_focus(this);
         });
 
         $('.option_' + current_id + ' .move_down').click(function () {
@@ -6739,19 +6964,30 @@ function init_product_attribute_options(properties) {
             option.before(option.next());
 
             update_move_buttons();
+            keep_focus(this);
         });
 
         $('.option_' + current_id + ' .remove').click(function () {
-            $(this).closest('.option').remove();
+            var row = $(this).closest('.option');
+            var near = row.next().add(row.prev()).first();
+
+            row.remove();
 
             update_move_buttons();
             update_summary();
+
+            // The focus stays by the options, not at the top of the page.
+            (near.length ? $('.remove', near) : $('.add_option')).focus();
         });
 
         $('.option_' + current_id + ' .option_label').on('input', update_summary);
 
         update_move_buttons();
         update_summary();
+
+        if (drawn) {
+            apply_kinds();
+        }
     }
 
     // The Summary counts the options that have a label, as the save does.
@@ -6800,20 +7036,7 @@ function init_product_attribute_options(properties) {
         var options = [];
 
         $('.option').each(function () {
-            var option_id = $('.option_id', this).val();
-            var label = $('.option_label', this).val();
-
-            var no_value = '';
-
-            if ($('.option_no_value', this).is(':checked')) {
-                no_value = '1';
-            }
-
-            options.push({
-                id: option_id,
-                label: label,
-                no_value: no_value
-            });
+            options.push(read_option($(this)));
         });
 
         // Add a hidden field to the form with a JSON value that contains the options.
@@ -15636,7 +15859,11 @@ var pgSettingsModal = (function () {
             // place to scroll to.
             window.pgSettingsFoldReveal(card);
 
-            form.scrollTop += card.getBoundingClientRect().top - form.getBoundingClientRect().top - 8;
+            // A field named by its own id comes with its label, which stands
+            // above it on a phone.
+            var head = (card.matches('input, select, textarea') && card.closest('[class*="pg-f-"], [class*="col-"]')) || card;
+
+            form.scrollTop += head.getBoundingClientRect().top - form.getBoundingClientRect().top - 8;
 
             // A search hit that named a field: the field, out of a shut
             // sub-fold, scrolled to and marked, as a long card would leave
@@ -16664,6 +16891,16 @@ window.pgCodeEditorReady = function (markup, done) {
         if (shift) {
             key = shift[0];
             section = section || shift[1] || '';
+        }
+
+        // A field that moved to another category: an address naming the old
+        // one opens the new. A card's own id is left alone, its old category
+        // may still hold a row that leads on.
+        var went = (key && section && !/^(?:pg(?:set|sub)|ws)-/.test(String(section)) && anchors[String(section)])
+            ? String(anchors[String(section)]).split('|') : null;
+
+        if (went && known(went[0])) {
+            key = went[0];
         }
 
         // A card that moved to another category opens there, for a reader who
