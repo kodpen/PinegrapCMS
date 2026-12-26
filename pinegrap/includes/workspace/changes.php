@@ -5201,6 +5201,12 @@ function ws_changes_map($viewer, $ids, $by = 'message_id')
                     : lang('This deletes the record for good. What it held stays on this card.'));
         }
 
+        // The places others hold on an event it deletes or moves.
+        if ($sees && $pending && ($type === 'calendar_event') && ($action !== 'create')) {
+            require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_event_reserved.php');
+            $warning = ws_change_event_reserved_said($warning, ws_change_event_reserved_places($action, (int) $row['record_id'], $values));
+        }
+
         $record_html = '';
 
         // Applied at once within the tier the channel allows the agent, or
