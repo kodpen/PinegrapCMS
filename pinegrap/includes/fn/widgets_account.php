@@ -1072,8 +1072,9 @@ function _render_system_widget_email_preferences($tree_json, $widget_id, $cfg = 
     }
     $lists = array();
     if (!$viewer['sample'] || !$signed_in) {
-        $opt_in = (int)pg_email_opt_in_shown($contact_id, $email, $proven);
-        $lists  = pg_email_lists_drawn(pg_email_lists_shown($contact_id, $email, $proven), $opt_in);
+        $answers_where = pg_email_answers_where($signed_in ? $viewer['id'] : 0, $contact_id, $email, $proven);
+        $opt_in = (int)pg_email_opt_in_shown($answers_where);
+        $lists  = pg_email_lists_drawn(pg_email_lists_shown($answers_where), $opt_in);
     }
 
     // The lists the person may see, and whether they are on each.

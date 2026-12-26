@@ -2520,6 +2520,8 @@ function pg_contact_quick_save($user_id, $first_name, $last_name, $mobile_phone 
             return array('ok' => false, 'error' => lang('Your name could not be saved.'));
         }
 
+        pg_audit_site_record('create', 'contacts', $contact_id);
+
         // The group new accounts are put in, as the profile screen does; a
         // group filled by rules (pg_audience_hand_sql()) is skipped.
         if (defined('REGISTRATION_CONTACT_GROUP_ID')) {

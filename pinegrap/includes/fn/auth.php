@@ -677,16 +677,9 @@ function pg_member_register($form, $opts = array())
     db("INSERT INTO contacts (" . implode(', ', $sql_columns) . ") VALUES (" . implode(', ', $sql_values) . ")");
     $contact_id = (int) mysqli_insert_id(db::$con);
 
-    // Every contact with this address carries the answer the screen asked
-    // for. Without the box the contacts already there keep theirs.
+    // The address is not confirmed yet: the other contacts that have it keep
+    // their own answers.
     pg_audit_site_record('create', 'contacts', $contact_id);
-    $same_address_opt_in = pg_contact_opt_in_sql(!empty($opts['opt_in_asked']), false, $opt_in);
-    if ($same_address_opt_in !== '') {
-        $audit_same_address = pg_audit_fetch_by('contacts', 'email_address', $email);
-        unset($audit_same_address[$contact_id]);
-        db("UPDATE contacts SET " . $same_address_opt_in . " WHERE " . pg_email_address_sql('email_address', $email) . " AND id <> '" . (int) $contact_id . "'");
-        pg_audit_site_record_many('update', 'contacts', $audit_same_address);
-    }
 
     $group_id = (isset($opts['contact_group_id']) && (int) $opts['contact_group_id'] > 0)
         ? (int) $opts['contact_group_id']
@@ -974,7 +967,12 @@ function pg_member_activate_write($form, array $opts, $contact_id, $email)
         pg_audit_site_record('update', 'contacts', $contact_id, $audit_before);
     }
 
-    if ($contact_opt_in !== '') {
+    // The others that have the address follow only when it is confirmed: by
+    // the link mailed to it, or by the provider that vouched for it.
+    $address_proven = !empty($opts['email_proven'])
+        || (is_array($opts['provider'] ?? null) && pg_email_address_matches((string) ($opts['provider']['email'] ?? ''), $email));
+
+    if ($address_proven && ($contact_opt_in !== '')) {
         $audit_same_address = pg_audit_fetch_by('contacts', 'email_address', $email);
         unset($audit_same_address[$contact_id]);
         db("UPDATE contacts SET " . $contact_opt_in . " WHERE " . pg_email_address_sql('email_address', $email) . " AND id <> '" . (int) $contact_id . "'");

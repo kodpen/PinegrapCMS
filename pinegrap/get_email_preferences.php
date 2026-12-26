@@ -86,8 +86,9 @@ function get_email_preferences($properties = array()) {
 
     // A user without a contact record (an administrator created in the control
     // panel) starts with the boxes unticked.
-    $opt_in = pg_email_opt_in_shown((int) $contact_id, $email_address, $address_proven);
-    $lists_shown = pg_email_lists_drawn(pg_email_lists_shown((int) $contact_id, $email_address, $address_proven), $opt_in);
+    $answers_where = pg_email_answers_where(pg_session_signed_in() ? pg_session_user_id($_SESSION) : 0, (int) $contact_id, $email_address, $address_proven);
+    $opt_in = pg_email_opt_in_shown($answers_where);
+    $lists_shown = pg_email_lists_drawn(pg_email_lists_shown($answers_where), $opt_in);
 
     // The SMS box beside the opt-in, while SMS is on and the contact has a
     // mobile number. Its answer lives in the consent log, so it starts from
