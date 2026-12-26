@@ -223,3 +223,17 @@ function test_email_unproven_note_stands_inside_the_widgets_form()
 	pg_assert_same('NOTE', $tree['children'][0]['props']['html']);
 	pg_assert_same('row', $tree['children'][1]['props']['cssClass']);
 }
+
+function test_email_unproven_yes_of_somebody_else_ends_no_waiting_answer()
+{
+	$row = function ($id, $user_id, $status, $source) {
+		return array('id' => $id, 'created_at' => 100 + $id, 'user_id' => $user_id, 'channel' => 'email', 'purpose' => 'marketing', 'status' => $status, 'source' => $source);
+	};
+	$no = $row(1, 5, 'refused', 'account_unproven');
+
+	pg_assert_same(array('marketing' => false), pg_email_answers_kept(array($no, $row(2, 6, 'granted', 'signup')), 5), 'another account signed up');
+	pg_assert_same(array('marketing' => false), pg_email_answers_kept(array($no, $row(2, 0, 'granted', 'checkout')), 5), 'a guest bought');
+	pg_assert_same(array(), pg_email_answers_kept(array($no, $row(2, 5, 'granted', 'checkout')), 5), 'the account bought itself');
+	pg_assert_same(array(), pg_email_answers_kept(array($no, $row(2, 6, 'granted', 'account')), 5), 'a proven account of the address');
+	pg_assert_same(array(), pg_email_answers_kept(array($row(1, 5, 'pending', 'account_unproven'), $row(2, 0, 'refused', 'checkout')), 5), 'a refusal always counts');
+}

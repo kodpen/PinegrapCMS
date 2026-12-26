@@ -111,6 +111,11 @@ function pg_email_answers_kept(array $rows, $user_id)
             continue;
         }
 
+        // Nor is a yes somebody else typed the address in for.
+        if (($row['status'] === 'granted') && in_array($row['source'], array('signup', 'checkout'), true) && ((int) $row['user_id'] !== (int) $user_id)) {
+            continue;
+        }
+
         $held = $kept[$row['purpose']] ?? null;
         $order = array((int) $row['created_at'], (int) $row['id']);
 
