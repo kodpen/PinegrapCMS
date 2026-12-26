@@ -931,7 +931,6 @@
     "Empty button/link": "Botón/enlace vacío",
     "Empty canvas": "Lienzo vacío",
     "Empty cart message": "Mensaje de carrito vacío",
-    "Empty for any kind.": "Vacío para cualquier tipo.",
     "Empty for every linked row; else a JSON list of conditions on the other table's columns, as the tables API takes them.": "Vacío para todas las filas enlazadas; si no, una lista JSON de condiciones sobre las columnas de la otra tabla, tal como las acepta la API de tablas.",
     "Empty for no deadline; at most 720 hours (30 days). A request with no decision by then expires.": "Vacío para no tener plazo; 720 horas (30 días) como máximo. Una solicitud sin decisión para entonces caduca.",
     "Empty for no last day.": "Vacío para no tener último día.",

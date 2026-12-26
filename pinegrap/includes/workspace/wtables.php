@@ -1138,6 +1138,15 @@ function ws_wtable_column_input_check($input, $old = null)
             }
         }
 
+        if ($type === 'link') {
+            require_once(PG_FUNCTIONS_DIR . '/includes/workspace/wtable_kinds.php');
+            $refused = ws_wtable_kinds_refusal($given, $old, ws_wtable_site_kinds());
+
+            if ($refused !== null) {
+                return $refused;
+            }
+        }
+
         $options = ws_wtable_column_options_check($type, $given);
 
         if (!$options['ok']) {
