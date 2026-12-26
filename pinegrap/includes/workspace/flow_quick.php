@@ -14,7 +14,7 @@
  * the event start's catalogue (ws_events_catalog()) and the start boxes of
  * their own, a step group lists kinds of ws_flow_kinds(), and a kind or an
  * event the site does not have is not offered. A recipe is data: steps in
- * the shape the dialog sends, never code.
+ * the shape the dialog sends, never code (flow_recipes.php).
  *
  * The choices the dialog sends:
  *   start      the key of a start of the catalogue: event:<event> or the
@@ -267,86 +267,164 @@ function ws_flow_quick_line_repeats($title, $line)
 }
 
 /**
- * The ready recipes: steps that fit a start, in the shape the dialog sends
- * them, which the person changes like steps chosen one by one. fits lists
- * the starts' keys a recipe fits, or record for every start whose run is
- * about a record (its texts name it through {{record_title}}). Only boxes
- * that serve every scenario; a recipe the person cannot build (a kind not
- * open to them) is left out by ws_flow_quick_catalogue(). Pure.
+ * The ready setups (recipes): steps that fit a start, in the shape the
+ * dialog sends them, which the person changes like steps chosen one by one.
+ * They stand one file an area in flow_recipes/ (flow_recipes.php says how
+ * one is written) and come in the areas' order, each with the area it is
+ * listed under. What a setup writes to somebody outside the shop is in the
+ * site's own language (ws_flow_site_worded()). Pure.
  *
  * @param array $fill me (the person's id: the recipes' tasks and notices
- *                    are theirs until changed)
+ *                    are theirs until changed), today (YYYY-MM-DD),
+ *                    site_language ('' for pg_tr_source_language())
  * @return array[] key, title, help (when it writes, '' for none), icon,
- *                 fits, steps
+ *                 fits, steps, config, only_when, area
  */
 function ws_flow_quick_recipes($fill)
 {
-    $me = (int) ($fill['me'] ?? 0);
-    $mail = function ($subject, $body, $purpose = 'info') {
-        return array('kind' => 'email', 'config' => array('to' => '', 'recipient' => 'record_person', 'purpose' => $purpose, 'page_id' => 0,
-            'subject' => $subject, 'body' => $body));
-    };
-    $task = function ($title, $due_in, $priority) use ($me) {
-        return array('kind' => 'task_open', 'config' => array('title' => $title, 'description' => '{{record}}' . "\n" . '{{record_link}}',
-            'assignees' => array($me), 'due_in' => $due_in, 'priority' => $priority));
-    };
-    $tell = function ($text) use ($me) {
-        return array('kind' => 'notify', 'config' => array('user_ids' => array($me), 'text' => $text));
-    };
-    $wait = function ($days) {
-        return array('kind' => 'delay', 'config' => array('mode' => 'for', 'amount' => $days, 'unit' => 'days'));
-    };
-    $recipe = function ($key, $title, $icon, $fits, $steps, $help = '') {
-        return array('key' => $key, 'title' => $title, 'help' => $help, 'icon' => $icon, 'fits' => $fits, 'steps' => $steps);
-    };
+    require_once(__DIR__ . '/flow_recipes.php');
+    require_once(__DIR__ . '/flow_site_words.php');
 
-    return array(
-        $recipe('thank_order', lang('Thank for the order'), 'bi-envelope-heart', array('event:order.created'), array(
-            $mail(lang('Thank you for your order'), lang('Hello {{customer}},') . "\n\n" . lang('Thank you for your order {{trigger.order_number}}. We will let you know when it is on its way.')),
-        ), lang('Goes out as soon as the order is placed.')),
-        // Asking for a review is commercial mail: it goes only to a customer
-        // who agreed to it (ws_flow_mail_marketing_refusal()), and once an
-        // order (ws_flow_mail_delivery_refusal()).
-        $recipe('ask_review', lang('Ask for a review'), 'bi-star', array('event:order.delivered'), array(
-            $wait(7),
-            $mail(lang('How was your order?'), lang('Hello {{customer}},') . "\n\n" . lang('We hope you are happy with your order {{trigger.order_number}}. We would be glad if you told others about it in a review.'), 'marketing'),
-        ), lang('Waits until the order is marked as delivered, then seven days. An order nobody marks as delivered, such as a download or a ticket, is not asked about.')),
-        $recipe('task_and_tell', lang('Open a task, let me know'), 'bi-check2-square', array('record'), array(
-            $task(lang('Handle {{record_title}}'), 1, 'normal'),
-            $tell('{{event}}: {{record}}'),
-        )),
-        // The approval needs a channel to be asked in and the change the
-        // order's new status; the dialog asks both with the steps' own
-        // settings. The change box changes the order that started the run.
-        $recipe('approve_order', lang('Ask for approval on a big order'), 'bi-person-check', array('event:order.created'), array(
-            array('kind' => 'approval', 'config' => array('channel_id' => 0, 'title' => lang('Go ahead with {{record_title}}?'), 'text' => '{{record}}',
-                'approvers' => array($me), 'rule' => 'any', 'closes_in' => 48)),
-            array('kind' => 'change', 'config' => array('record' => 'order', 'action' => 'update', 'id' => '{{trigger.record_id}}',
-                'fields' => array('status' => ''))),
-            $mail(lang('Your order is approved'), lang('Hello {{customer}},') . "\n\n" . lang('We have checked your order {{trigger.order_number}} and are preparing it now.')),
-        )),
-        $recipe('form_reply', lang('Confirm to the sender, open a task'), 'bi-ui-checks', array('event:form.submitted'), array(
-            $mail(lang('We received your message'), lang('Hello,') . "\n\n" . lang('Thank you for writing to us. We received your message and will answer soon.')),
-            $task(lang('Answer {{record_title}}'), 1, 'normal'),
-        )),
-        $recipe('booking_tell', lang('Confirm to the guest, let me know'), 'bi-calendar-check', array('event:booking.created', 'event:booking.confirmed'), array(
-            $mail(lang('Your booking'), lang('Hello,') . "\n\n" . lang('Thank you for your booking {{record_title}}. We look forward to seeing you.')),
-            $tell(lang('New booking: {{record}}')),
-        )),
-        $recipe('welcome_contact', lang('Welcome, then get in touch'), 'bi-person-plus', array('event:customer.created'), array(
-            $mail(lang('Welcome'), lang('Hello {{customer}},') . "\n\n" . lang('Thank you for your interest. We are glad to have you with us.')),
-            $wait(3),
-            $task(lang('Get in touch with {{record_title}}'), 2, 'normal'),
-        )),
-        $recipe('restock', lang('Restock, let me know'), 'bi-box-seam', array('event:stock.low'), array(
-            $task(lang('Restock {{record_title}}'), 2, 'high'),
-            $tell(lang('Running low: {{record}}')),
-        )),
-        $recipe('win_back', lang('Ask the customer back'), 'bi-person-heart', array('no_order'), array(
-            $mail(lang('We miss you'), lang('Hello {{trigger.name}},') . "\n\n" . lang('It has been a while since your last order. Have a look at what is new with us.'), 'marketing'),
-            $tell(lang('{{trigger.name}} was asked back after {{trigger.days_since}} days without an order.')),
-        )),
-    );
+    return ws_flow_site_worded(function () use ($fill) {
+        $make = new WsFlowRecipeParts($fill);
+        $out = array();
+
+        foreach (array_keys(ws_flow_quick_areas()) as $area) {
+            $file = __DIR__ . '/flow_recipes/' . $area . '.php';
+
+            if (!is_file($file)) {
+                continue;
+            }
+
+            require_once($file);
+
+            foreach (call_user_func('ws_flow_recipes_' . $area, $make) as $recipe) {
+                $out[] = $recipe + array('area' => $area);
+            }
+        }
+
+        return $out;
+    }, (string) ($fill['site_language'] ?? ''));
+}
+
+/**
+ * The recipes "Ready setups" lists first, the most used ones, in order;
+ * one the site cannot run is left to its area there. Pure.
+ *
+ * @return string[] recipe keys
+ */
+function ws_flow_quick_recipes_first()
+{
+    return array('thank_order', 'form_reply', 'booking_tell', 'welcome_contact', 'ask_review', 'restock');
+}
+
+/**
+ * Whether a recipe can be used here, read as a gallery template is
+ * (ws_flow_template_usable()): ok with the start it opens on ('' for one
+ * that fits any start about a record); hidden when a box or every start it
+ * fits is one the person may not have; off when the site lacks what it
+ * needs, with the code and the one sentence on what to turn on. Beside what
+ * the templates' reader knows, a way for e-mail to leave, SMS, WhatsApp and,
+ * for a post, Pinegrap AI. Pure.
+ *
+ * @param array $recipe ws_flow_quick_recipes() entry
+ * @param array $starts the catalogue's starts, by key
+ * @param array $fill   ws_flow_quick_catalogue()'s
+ * @return array state (ok | hidden | off), start, code, reason
+ */
+function ws_flow_quick_recipe_usable($recipe, $starts, $fill)
+{
+    $hidden = array('state' => 'hidden', 'start' => '', 'code' => '', 'reason' => '');
+    $theirs = array_key_exists('person_kinds', $fill) ? $fill['person_kinds'] : ($fill['kinds'] ?? null);
+    $offered = array();
+    $nodes = array();
+
+    foreach (ws_flow_quick_groups() as $group) {
+        $offered = array_merge($offered, array_diff($group['kinds'], ws_flow_kinds_not_offered()));
+    }
+
+    $offered = is_array($theirs) ? array_intersect($offered, $theirs) : $offered;
+    $lay = function ($steps) use (&$lay, &$nodes) {
+        foreach ($steps as $step) {
+            $nodes[] = array('id' => 'step' . (count($nodes) + 1), 'kind' => $step['kind'], 'config' => $step['config'] ?? array());
+            $lay($step['steps'] ?? array());
+        }
+    };
+    $lay($recipe['steps']);
+
+    $kinds = array_column($nodes, 'kind');
+
+    if (array_diff($kinds, $offered)) {
+        return $hidden;
+    }
+
+    $events = array_keys((array) ($fill['events'] ?? array()));
+    $site = (array) ($fill['site'] ?? array()) + array('events' => $events, 'join' => true, 'recap_ai' => true, 'mail' => true, 'sms' => true, 'whatsapp' => true)
+        // Which list, group, form or table such a box takes is asked in the
+        // step's own setting.
+        + array('records_mail' => true, 'form_rows' => true);
+    $extra = '';
+
+    foreach (array('email' => 'mail', 'sms' => 'sms', 'whatsapp' => 'whatsapp', 'write_post' => 'recap_ai') as $kind => $need) {
+        if (($extra === '') && in_array($kind, $kinds, true) && empty($site[$need])) {
+            $extra = ($need === 'recap_ai') ? 'ai' : $need;
+        }
+    }
+
+    $first_off = null;
+
+    foreach ($recipe['fits'] as $fit) {
+        $any = ($fit === 'record');
+        $event = (strpos($fit, 'event:') === 0) ? substr($fit, 6) : '';
+        $start = $any ? array() : array(array('id' => 'start', 'kind' => ($event !== '') ? 'event' : $fit, 'config' => array('event' => $event)));
+        $read = ws_flow_template_usable(array('graph' => array('nodes' => array_merge($start, $nodes), 'edges' => array())), $site);
+        $there = $any ? (bool) array_filter(array_column($starts, 'record'), 'strlen') : isset($starts[$fit]);
+        $code = ($read['state'] === 'off') ? $read['code'] : '';
+
+        // The start on a customer who stopped ordering is the store's.
+        if (($code === '') && ($fit === 'no_order') && array_key_exists('store', (array) ($site['modules'] ?? array())) && empty($site['modules']['store'])) {
+            $code = 'store';
+        }
+
+        if (($read['state'] === 'hidden') || (($code === '') && !$there)) {
+            continue;
+        }
+
+        $code = ($code !== '') ? $code : $extra;
+
+        if ($code === '') {
+            return array('state' => 'ok', 'start' => $any ? '' : $fit, 'code' => '', 'reason' => '');
+        }
+
+        if ($first_off === null) {
+            $first_off = array('state' => 'off', 'start' => '', 'code' => $code,
+                'reason' => ($code === $read['code']) ? $read['reason'] : ws_flow_quick_unusable_reason($code));
+        }
+    }
+
+    return ($first_off !== null) ? $first_off : $hidden;
+}
+
+/**
+ * The one sentence a recipe that cannot be used on this site shows: its own
+ * for the ways a message leaves, else the templates'
+ * (ws_flow_template_unusable_reason()).
+ *
+ * @param string $code mail | sms | whatsapp | a code of the templates' reader
+ * @return string
+ */
+function ws_flow_quick_unusable_reason($code)
+{
+    switch ((string) $code) {
+        case 'mail':
+            return lang('Set up how e-mail leaves the site to use this template.');
+        case 'sms':
+            return lang('Set up SMS to use this template.');
+        case 'whatsapp':
+            return lang('Set up WhatsApp to use this template.');
+    }
+
+    return ws_flow_template_unusable_reason($code);
 }
 
 /**
@@ -482,15 +560,23 @@ function ws_flow_quick_overlaps($recipes, $flows, $graphs)
 /**
  * What the quick setup offers a person (pure): the areas with the starts
  * they may use, each start (ws_flow_quick_start()), the step groups with
- * the kinds they may add, the recipes made only of those kinds, and the
- * limits. The dialog also leaves out what the canvas palette leaves out
- * (a box with nothing to work on, such as an MCP box with no server).
+ * the kinds they may add, the recipes made only of kinds open to them, one
+ * the site cannot run marked with its sentence
+ * (ws_flow_quick_recipe_usable()), and the limits. The dialog also leaves
+ * out what the canvas palette leaves out (a box with nothing to work on,
+ * such as an MCP box with no server).
  *
  * @param array $fill me, events (event => label, when, record: those the
  *                    person may wait for), starts (the kinds of start box
  *                    offered beside the event start), kinds (the kinds of
- *                    box the person may add, null for every kind)
- * @return array areas, starts, groups, recipes, limits
+ *                    box the person may add here, null for every kind),
+ *                    person_kinds (the same without what the site lacks;
+ *                    kinds when not given), site (what the site has:
+ *                    ws_flow_quick_site_fill(); all of it when not given),
+ *                    today, site_language (ws_flow_quick_recipes())
+ * @return array areas, starts, groups, recipes (each also start, usable,
+ *               unusable_code, unusable_reason), first (the recipes listed
+ *               first), recipe_areas (key, label), limits
  */
 function ws_flow_quick_catalogue($fill)
 {
@@ -543,16 +629,21 @@ function ws_flow_quick_catalogue($fill)
     $recipes = array();
 
     foreach (ws_flow_quick_recipes($fill) as $recipe) {
-        $used = array();
+        $usable = ws_flow_quick_recipe_usable($recipe, $starts, $fill);
 
-        array_walk_recursive($recipe['steps'], function ($value, $key) use (&$used) {
-            if ($key === 'kind') {
-                $used[] = $value;
-            }
-        });
+        if ($usable['state'] !== 'hidden') {
+            $recipes[] = $recipe + array('start' => $usable['start'], 'usable' => ($usable['state'] === 'ok'),
+                'unusable_code' => $usable['code'], 'unusable_reason' => $usable['reason']);
+        }
+    }
 
-        if (empty(array_diff($used, $steps))) {
-            $recipes[] = $recipe;
+    // The areas the recipes are listed under, those among them whose starts
+    // the site has none of included.
+    $listed = array();
+
+    foreach (ws_flow_quick_areas() as $key => $area) {
+        if (in_array($key, array_column($recipes, 'area'), true)) {
+            $listed[] = array('key' => $key, 'label' => $area['label']);
         }
     }
 
@@ -561,13 +652,16 @@ function ws_flow_quick_catalogue($fill)
         'starts'  => $starts,
         'groups'  => $groups,
         'recipes' => $recipes,
+        'first'   => ws_flow_quick_recipes_first(),
+        'recipe_areas' => $listed,
         'limits'  => array('boxes' => WS_FLOW_QUICK_BOXES_MAX, 'only_when' => WS_FLOW_QUICK_ONLY_WHEN_MAX, 'depth' => WS_FLOW_QUICK_DEPTH_MAX),
     );
 }
 
 /**
- * The recipes that fit a start of the catalogue: those that name it, and
- * those for any start about a record when its run is about one. Pure.
+ * The recipes that fit a start of the catalogue and can be used here: those
+ * that name it, and those for any start about a record when its run is
+ * about one. Pure.
  *
  * @param array  $catalogue ws_flow_quick_catalogue()
  * @param string $key       the start's key
@@ -582,7 +676,7 @@ function ws_flow_quick_recipes_for($catalogue, $key)
     }
 
     return array_values(array_filter($catalogue['recipes'], function ($recipe) use ($start) {
-        return in_array($start['key'], $recipe['fits'], true) || (in_array('record', $recipe['fits'], true) && ($start['record'] !== ''));
+        return $recipe['usable'] && (in_array($start['key'], $recipe['fits'], true) || (in_array('record', $recipe['fits'], true) && ($start['record'] !== '')));
     }));
 }
 
@@ -972,6 +1066,7 @@ function ws_flow_quick_fill($viewer, $scheduled = null, $lists = null)
 
     $member = (ws_flow_builder_kind($viewer) === 'member');
     $kinds = $member ? ws_flow_member_kinds() : null;
+    $person_kinds = $kinds;
 
     // With the Workspace off the boxes and starts that need it are left out.
     if (!ws_enabled()) {
@@ -979,12 +1074,15 @@ function ws_flow_quick_fill($viewer, $scheduled = null, $lists = null)
     }
 
     // The SMS box only where the site can send SMS (ws_step_sms_check()).
-    if (!function_exists('pg_sms_ready') || !pg_sms_ready()) {
+    $sms = function_exists('pg_sms_ready') && pg_sms_ready();
+    $whatsapp = ws_step_whatsapp_ready();
+
+    if (!$sms) {
         $kinds = array_values(array_diff(($kinds === null) ? array_keys(ws_flow_kinds()) : $kinds, array('sms')));
     }
 
     // The WhatsApp box only where WhatsApp is set up (ws_step_whatsapp_check()).
-    if (!ws_step_whatsapp_ready()) {
+    if (!$whatsapp) {
         $kinds = array_values(array_diff(($kinds === null) ? array_keys(ws_flow_kinds()) : $kinds, array('whatsapp')));
     }
 
@@ -993,6 +1091,43 @@ function ws_flow_quick_fill($viewer, $scheduled = null, $lists = null)
         'events' => $events,
         'starts' => $starts,
         'kinds'  => $kinds,
+        'person_kinds' => $person_kinds,
+        'site'   => ws_flow_quick_site_fill($scheduled, array_keys($catalog)) + array('sms' => $sms, 'whatsapp' => $whatsapp),
+    );
+}
+
+/**
+ * What the site has, for the recipes it cannot run
+ * (ws_flow_quick_recipe_usable()): what the templates' reader is filled
+ * with (ws_flow_templates_for()) and whether e-mail leaves; the caller adds
+ * sms and whatsapp, which it has asked already.
+ *
+ * @param array    $scheduled ws_scheduled_js_config($viewer, true)
+ * @param string[] $catalog   the keys of ws_events_catalog(), which the
+ *                            caller has read
+ * @return array
+ */
+function ws_flow_quick_site_fill($scheduled, $catalog)
+{
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/mail_settings.php');
+
+    return array(
+        'events'       => array_keys((array) ($scheduled['events']['list'] ?? array())),
+        // None while the site's events are not set up.
+        'site_events'  => is_array($scheduled['events'] ?? null) ? $catalog : array(),
+        'metrics'      => array_keys((array) ($scheduled['metrics'] ?? array())),
+        'site_metrics' => function_exists('ws_scheduled_metrics') ? array_keys(ws_scheduled_metrics()) : array(),
+        // The starts the site offers and never raises, where it knows them.
+        'starts_off'   => function_exists('ws_flow_starts_off_here') ? ws_flow_starts_off_here() : array(),
+        'join'         => !empty($scheduled['join']),
+        'recap_ai'     => !empty($scheduled['recap_ai']),
+        'modules'      => array(
+            'store' => defined('ECOMMERCE') && (ECOMMERCE === true),
+            'erp'   => defined('ERP_ENABLED') && ERP_ENABLED,
+        ),
+        'workspace'    => ws_enabled(),
+        // Without a server, account or service e-mail leaves by PHP's mail().
+        'mail'         => pg_mail_settings_ready() || function_exists('mail'),
     );
 }
 
@@ -1115,7 +1250,9 @@ function ws_flow_quick_for($viewer, $scheduled = null, $lists = null)
 
     // Only live flows write to anybody; a person without the e-mail box has
     // neither recipe to be warned about.
-    if (array_intersect(array('thank_order', 'ask_review'), array_column($catalogue['recipes'], 'key'))) {
+    if (array_intersect(array('thank_order', 'ask_review'), array_column(array_filter($catalogue['recipes'], function ($recipe) {
+        return $recipe['usable'];
+    }), 'key'))) {
         $flows = array_values(array_filter(ws_flows_with_converted($viewer, ws_flows_list($viewer)), function ($flow) {
             return (string) $flow['status'] === 'live';
         }));

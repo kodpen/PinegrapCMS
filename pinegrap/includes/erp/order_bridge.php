@@ -46,6 +46,8 @@ if (!defined('PG_ERP_ENTRY')) {
     exit;
 }
 
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_line_title.php');
+
 require_once(PG_FUNCTIONS_DIR . '/includes/erp/books_start.php');
 
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/erp_notice_texts.php');
@@ -950,6 +952,8 @@ function erp_order_shipment_recipients($order_id, $ship_to_id = 0)
  */
 function erp_order_shipment_day($ship_date, $order_type, $shipping, array $parcels, $today)
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/units_to_send.php');
+
     $day = '';
 
     foreach ($parcels as $parcel) {
@@ -1394,7 +1398,7 @@ function erp_invoice_from_order_locked($order_id, $options = array())
             : erp_notice_key('order_incomplete'));
     }
 
-    $items = (array) db_items("SELECT order_items.*, products.short_description,
+    $items = (array) db_items("SELECT order_items.*, " . pg_order_line_title_sql() . " AS short_description,
             products.tax_rate AS product_tax_rate, products.start AS product_start, products.selection_type AS product_selection_type
         FROM order_items
         LEFT JOIN products ON order_items.product_id = products.id

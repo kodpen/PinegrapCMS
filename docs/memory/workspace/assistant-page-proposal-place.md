@@ -11,6 +11,7 @@ description: A page change asked for on a task or in a note: the page tools run 
 - In the asker's own talk with that assistant, for a task too: a task's record changes stand on the task (`assistant-task-note-proposals.md`), a page's never. Its card is the talk's (`../designer/assistant-talk-page-design.md`), under "Asked on the task ..." or "Asked in the note ...".
 - `design_proposals.channel_id` and `message_id` are that talk and line; a task's request keeps no `reply_message_id`, its line is found by the proposals (`ws_ai_pages_places()`).
 - The run on the task and the note end with one line, "Proposals in the talk of ... with ...: 1". On a task only the asker gets it as a link. Neither names the page: who reads them may not read it, and both assistants are told to name none in the answer.
+- The Studio's Assistant tab shows them too, read only, as waiting cards of their line, for the asker alone (`pg_design_ai_tab_extras()`); before #21142 it showed only those of a page's own request.
 - A change of a page's record (its title) and of its design in one answer are two cards, each pressed on its own; "Apply all" leaves design cards out.
 
 ## Whose right is it, and when is it asked?

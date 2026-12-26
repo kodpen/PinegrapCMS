@@ -3843,16 +3843,12 @@ function submit_order($type) {
             // password link goes by e-mail (pg_form_account_kiosk_mail()).
             if (!$ghost && !$registration['account']['kiosk']) {
 
-                pg_session_sign_in($registration['user_id'], $registration['username']);
+                pg_session_sign_in($registration['user_id'], $registration['username'], 'order');
 
                 // Bind this fresh session to a device token while the device
                 // limit is on, so it counts toward the limit and can be signed
                 // out from another device. No-op when the limit is off.
                 pg_login_set_device_cookie((int) $_SESSION['sessionuserid'], false);
-
-                log_activity(
-                    pg_log_lang(array('string' => 'user was auto-logged in by order auto-registration')),
-                    $_SESSION['sessionusername'] ?? '');
             }
         }
     }

@@ -373,7 +373,7 @@ function pg_sw_list_order_sources()
             ),
         ),
         // The member's subscriptions (pg_subscription_customer_view_rows()),
-        // newest first; the action forms are the section's own, with the
+        // those that can still charge first; the action forms are the section's own, with the
         // form token.
         'account.subscriptions' => array(
             'family'       => 'account',

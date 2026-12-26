@@ -4623,7 +4623,8 @@ function pg_install_time_formats($config, $language)
 /**
  * pg_short_time_text() for the installer and the upgrade screen, which run
  * without init.php: DATE_FORMAT and TIME_FORMAT are not defined there, and a
- * new server has no config table or no database connection yet.
+ * new server has no config table or no database connection yet. The zone is
+ * the person's own, else the site's, else the server's (pg_install_zone()).
  *
  * @param int    $timestamp
  * @param string $parts     as pg_short_time_text()
@@ -4649,7 +4650,16 @@ function pg_install_short_time_text($timestamp, $parts = 'date_and_time')
 
     list($date_format, $time_format) = pg_install_time_formats($config, defined('SOFTWARE_LANGUAGE') ? SOFTWARE_LANGUAGE : 'en');
 
-    return pg_short_time_text($timestamp, $parts, $date_format, $time_format);
+    $zone = function_exists('pg_install_zone') ? pg_install_zone() : '';
+
+    if ($zone === '') {
+        return pg_short_time_text($timestamp, $parts, $date_format, $time_format);
+    }
+
+    $moment = new DateTime('@' . (int) $timestamp);
+    $moment->setTimezone(pg_timezone_object($zone));
+
+    return $moment->format(pg_short_time_pattern($parts, $date_format, $time_format));
 }
 // The help text that shows how a time is typed on the site's clock:
 // 'HH:mm' with the 24-hour clock, 'h:mm AM/PM' otherwise.

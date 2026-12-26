@@ -88,7 +88,7 @@ function erp_api_account_price_present($row, $account_rate, $currency)
         'list_price' => api_money($row['list_price']),
         'price' => ((int) $row['price'] > 0) ? api_money($row['price']) : null,
         'discount_rate' => (float) $row['discount_rate'],
-        'net_price' => api_money(erp_account_price_net($row, $account_rate)),
+        'net_price' => api_money(erp_account_price_net($row, $account_rate, pg_currency_minor_step($currency))),
         'updated_at' => api_time($row['updated_at']),
     );
 }

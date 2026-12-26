@@ -828,6 +828,8 @@ function ws_assist_up_page_name($page_id)
  */
 function ws_assist_up_sources($actor, $folders)
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/form_reply.php');
+
     ws_assist_up_load();
     $in = ws_assist_up_folders_sql('page_folder', $folders);
     $group = lang('Site upkeep');

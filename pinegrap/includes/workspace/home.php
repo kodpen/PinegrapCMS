@@ -420,7 +420,7 @@ function ws_home_calendar($viewer, $today)
  * @param int     $start today's first second
  * @param int     $end   today's last second
  * @param int     $now
- * @return array[] id, title, kind, all_day, time, until, now, past, meeting_url, layer, url
+ * @return array[] id, title, kind, all_day, time, until, time_zone, until_zone, now, past, meeting_url, layer, url
  */
 function ws_home_calendar_rows($items, $start, $end, $now)
 {
@@ -439,6 +439,7 @@ function ws_home_calendar_rows($items, $start, $end, $now)
         $all_day = !empty($event['all_day']);
         $from = max((int) $start, (int) $event['starts_at']);
         $to = min((int) $end + 1, (int) $event['ends_at']);
+        $zones = ((string) ($event['kind'] ?? '') === 'booking') ? ws_booking_calendar_zones($event, $start, (int) $end + 1) : array('', '');
 
         $rows[] = array(
             'id'          => (int) ($event['id'] ?? 0),
@@ -448,6 +449,8 @@ function ws_home_calendar_rows($items, $start, $end, $now)
             'time'        => $all_day ? '' : date('H:i', $from),
             // "24:00" when it runs on past the day, as the calendars say.
             'until'       => ws_calendar_until($event, (int) $end + 1),
+            'time_zone'   => $zones[0],
+            'until_zone'  => $zones[1],
             'now'         => !$all_day && ($from <= $now) && ($now < $to),
             'past'        => !$all_day && ($to <= $now),
             'meeting_url' => (string) ($event['meeting_url'] ?? ''),

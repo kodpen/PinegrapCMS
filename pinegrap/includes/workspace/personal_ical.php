@@ -101,6 +101,8 @@ function ws_personal_ical_address($url)
 
     $host = strtolower(trim((string) $parts['host'], '[]'));
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/api/outbound/http.php');
+
     if (($host === 'localhost') || preg_match('/\.(localhost|local|internal|lan|home|intranet)$/', $host)
         || ((filter_var($host, FILTER_VALIDATE_IP) !== false) && !api_http_address_is_allowed($host))) {
         return $refuse(lang('That address is inside this network and is not called.'));

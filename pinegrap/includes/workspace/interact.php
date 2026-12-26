@@ -419,6 +419,13 @@ function ws_question_owner_ids($channel_id, &$held)
 
     if (!isset($held['owners'][$channel_id])) {
         $channel = ws_question_place($channel_id, $held);
+
+        // A talk's questions are asked of its one person, who is a member of
+        // it and no owner.
+        if ($channel && ws_channel_is_assistant_talk($channel)) {
+            return $held['owners'][$channel_id] = array((int) $channel['created_by']);
+        }
+
         $place = (function_exists('ws_thread_parent_channel') ? ws_thread_parent_channel($channel) : null) ?: $channel;
         $held['owners'][$channel_id] = $place ? array_map('intval', (array) db_values("SELECT user_id FROM ws_channel_members
             WHERE channel_id = '" . (int) $place['id'] . "' AND role = 'owner'")) : array();
@@ -490,6 +497,12 @@ function ws_question_asked_ids($channel, $tokens, &$held = array())
 function ws_question_ring($channel, $message_id, $tokens)
 {
     $rung = array();
+
+    // A talk is on its person's screen, with a mark of its own for what is
+    // unread: a round of four questions does not ring four times.
+    if (ws_channel_is_assistant_talk($channel)) {
+        return $rung;
+    }
 
     foreach (ws_question_asked_ids($channel, $tokens) as $user_id) {
         $mention = (int) db_value("SELECT id FROM ws_inbox
@@ -1490,8 +1503,16 @@ function ws_poll_vote_check($viewer, $poll)
         return array('ok' => false, 'error' => lang('That poll could not be found.'), 'field' => 'message_id', 'expired' => false);
     }
 
-    if (!ws_can_post_channel($viewer, ws_channel($poll['channel_id']))) {
+    $channel = ws_channel($poll['channel_id']);
+
+    if (!ws_can_post_channel($viewer, $channel)) {
         return array('ok' => false, 'error' => lang('You cannot post in that channel.'), 'field' => '', 'expired' => false);
+    }
+
+    // The questions before a job are answered together
+    // (ws_talk_questions_send()): one answer alone would wake the assistant.
+    if (ws_agent_question_is($poll) && ws_channel_is_assistant_talk($channel)) {
+        return array('ok' => false, 'error' => lang('Answer the assistant\'s questions in its talk, all together.'), 'field' => '', 'expired' => false);
     }
 
     // Only the people an agent question asks answer it.

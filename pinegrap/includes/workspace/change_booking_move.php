@@ -152,6 +152,8 @@ function ws_booking_move_fields_refusal($values)
  */
 function ws_booking_move_answer_text($answer)
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/booking_move.php');
+
     return ((string) $answer === 'staff')
         ? lang('The booking cannot be with this staff member: they take no bookings, do not give its service, or you may not hand it over.')
         : pg_booking_move_answer_text($answer);
@@ -170,6 +172,8 @@ function ws_booking_move_answer_text($answer)
  */
 function ws_booking_move_refusal_text($record, $service, $targets, $choice, $starts, $now)
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/booking_move.php');
+
     if (pg_booking_move_open($record, $service, $now)
         && ($choice['staff_id'] === (int) $record['staff_id']) && ($choice['start_at'] === (int) $record['start_at'])) {
         return lang('The booking is already with this staff member at this time.');

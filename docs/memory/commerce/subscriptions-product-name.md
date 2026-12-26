@@ -5,7 +5,7 @@ module: subscriptions_operator
 ---
 
 ## Which name is shown?
-- `pg_subscription_product_name_sql()` (`includes/fn/subscriptions_operator.php`): `products.short_description`, else `order_items.product_name` (the code, also of a deleted product), else `products.name`, else `''`. The orders list and the receipt read it the same way.
+- `pg_subscription_product_name_sql()` (`includes/fn/subscriptions_operator.php`): the title the first order's line keeps (`order-line-product-title.md`), else `products.short_description`, else `order_items.product_name` (the code, also of a deleted product), else `products.name`, else `''`. The orders list and the receipt read it the same way.
 - The Subscriptions screen (list and row page), My Account and the subscription e-mails (`^^subscription_product^^`, `pg_subscription_mail_send()`) use it. A new place that shows a subscription's product uses it too, never a COALESCE of its own.
 - Symptom before (#19219): "D10" where the order screen said "Recurring Donation".
 

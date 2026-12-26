@@ -24,6 +24,8 @@ if (!defined('PG_FUNCTIONS_DIR')) {
     exit;
 }
 
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_line_title.php');
+
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_proofs.php');
 
 // The longest reason, in characters.
@@ -52,7 +54,7 @@ function pg_order_proof_ship_lines($order_id, $ship_to_id = 0)
             order_items.product_name,
             order_items.shipped_quantity,
             order_items.show_shipped_quantity,
-            products.short_description
+            " . pg_order_line_title_sql() . " AS short_description
         FROM order_items
         INNER JOIN orders ON orders.id = order_items.order_id
         LEFT JOIN products ON products.id = order_items.product_id
@@ -138,6 +140,8 @@ function pg_order_proof_ship_sends(array $lines, array $request, array $stored, 
  */
 function pg_order_proof_ship_check($order_id, $recipients)
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/units_to_send.php');
+
     $waiting = array();
 
     foreach (pg_order_proof_ship_lines($order_id) as $id => $line) {

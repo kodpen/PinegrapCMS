@@ -112,7 +112,7 @@ function ws_report_ai_offered($row, $asker)
     $keys = $app ? ws_report_ai_keys_for((array) ($app['scopes'] ?? array()), ws_report_ai_erp_on()) : array();
 
     // A request of the Studio reads its page's figures alone.
-    if (((int) ($row['page_id'] ?? 0) > 0) && function_exists('pg_design_ai_is_design_request') && pg_design_ai_is_design_request($row)) {
+    if (((int) ($row['page_id'] ?? 0) > 0) && ws_design_ai() && pg_design_ai_is_design_request($row)) {
         $keys = array_values(array_intersect($keys, array('page')));
     }
 
@@ -626,6 +626,7 @@ function ws_report_ai_route_run($route, $query, $scopes)
             api_fail(403, 'insufficient_scope', 'The person who asked may not open this report.');
         }
 
+        api_route_load($route);
         call_user_func($route['handler'], api_validate_input($route, $query));
         api_fail_server();
     } catch (ApiAnswerCaptured $answer) {

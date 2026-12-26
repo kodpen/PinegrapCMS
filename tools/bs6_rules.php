@@ -796,6 +796,7 @@ function bs6_site_functions()
 	return array(
 		'includes/fn/booking_deposit_pay.php' => array('pg_booking_pay_html'),
 		'includes/fn/completed_order_line.php' => array('pg_completed_order_line_html'),
+		'includes/fn/course_blocks.php' => array('pg_course_standard_done', 'pg_course_standard_lessons', 'pg_course_standard_progress'),
 		'includes/fn/customer_order_cancel.php' => array('pg_customer_order_cancel_block', 'pg_customer_order_cancel_html'),
 		'includes/fn/confirm_address.php' => array('pg_confirm_address_block'),
 		'includes/fn/custom_form.php' => array('pg_cf_validation_script', 'pg_cf_article_suggest_script'),
@@ -809,6 +810,7 @@ function bs6_site_functions()
 		'includes/fn/passkeys.php' => array('pg_passkey_account_section', 'pg_passkey_add_form_script'),
 		'includes/fn/payments.php' => array('pg_payment_box'),
 		'includes/fn/privacy.php' => array('pg_consent_sms_checkout_row'),
+		'includes/fn/renewal_words.php' => array('_pg_renewal_put', 'pg_renewal_notice_html', 'pg_renewal_place_product'),
 		'includes/fn/return_pieces.php' => array('pg_return_pieces_site_classes'),
 		'includes/fn/returns.php' => array('pg_return_actions_html', 'pg_return_badge_class', 'pg_return_form_html', 'pg_returns_list_html'),
 		'includes/fn/site_push_order.php' => array('pg_site_push_order_button_html'),

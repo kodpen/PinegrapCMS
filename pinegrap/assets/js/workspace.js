@@ -12027,6 +12027,23 @@
                 wrap.appendChild(el('blockquote', 'small fg-secondary mt-1 mb-0 text-break', part.comment));
             }
 
+            // The extra questions answered with it.
+            if (part.answers && part.answers.length) {
+                var given = el('div', 'pg-gather mt-2 mb-3');
+
+                part.answers.forEach(function (answer) {
+                    var line = el('div', 'pg-gather-line flex-wrap row-gap-0');
+
+                    if (answer.question) {
+                        line.appendChild(el('b', '', answer.question));
+                    }
+
+                    line.appendChild(el('span', '', answer.answer));
+                    given.appendChild(line);
+                });
+                wrap.appendChild(given);
+            }
+
             wrap.appendChild(el('div', 'small fg-secondary mt-3 mb-1', part.label));
 
             var seg = this.outcomeSeg(part, part.outcome, function (value) {
@@ -17293,7 +17310,7 @@
 
                 // The time box is the start alone; under a timed title the
                 // span says it in full, so only "all day" is read from the box.
-                var when = el('span', 'ws-today-event-time' + (item.all_day ? ' is-all-day' : ''), item.all_day ? t('home_all_day') : window.PGWsDates.clock(item.time));
+                var when = el('span', 'ws-today-event-time' + (item.all_day ? ' is-all-day' : ''), item.all_day ? t('home_all_day') : window.PGWsDates.clock(item.time, item.time_zone));
 
                 if (!item.all_day) {
                     when.setAttribute('aria-hidden', 'true');
@@ -17312,7 +17329,7 @@
                 title.title = item.title;
                 main.appendChild(title);
 
-                var note = [item.all_day ? '' : window.PGWsDates.clock(item.time) + '–' + window.PGWsDates.clock(item.until), item.layer].filter(Boolean).join(' · ');
+                var note = [item.all_day ? '' : window.PGWsDates.clock(item.time, item.time_zone) + '–' + window.PGWsDates.clock(item.until, item.until_zone), item.layer].filter(Boolean).join(' · ');
 
                 if (note) {
                     main.appendChild(el('span', 'pg-dash-item-note', note));
@@ -19962,13 +19979,6 @@
                 pane.appendChild(older);
             }
 
-            if (!self.messages.length) {
-                var empty = el('div', 'ws-empty');
-                empty.appendChild(icon('bi-chat-dots'));
-                empty.appendChild(document.createTextNode((self.channel && self.channel.direct) ? t('dm_start', self.channel.direct.person.name) : t('no_messages')));
-                pane.appendChild(empty);
-            }
-
             var previous = null;
             var fresh = self.era ? null : newLineAt(self.messages, self.readMark, self.readMarkUpto, !self.hasMore, self.readNew);
 
@@ -19991,6 +20001,7 @@
                 previous = message;
             });
 
+            self.drawEmptyLine();
             self.foldAppLines();
             self.drawAppAnswers();
 
@@ -20002,6 +20013,53 @@
             }
 
             self.drawJump();
+        },
+
+        // Whether nobody has written in the conversation yet: no message is
+        // on the screen and none waits beyond it. In a discussion the
+        // system's own lines (who joined) are not writing.
+        nothingWritten: function () {
+            var self = this;
+
+            return !self.hasMore && !self.hasNewer && !self.messages.some(function (message) {
+                return (!message.deleted || message.trace) && !self.drawnInHead(message)
+                    && (!self.isThread || (message.kind !== 'system'));
+            });
+        },
+
+        // The line of a conversation nobody has written in, under whatever
+        // system lines it has. The one place that draws it and takes it
+        // away: called after a message is added to the pane or taken off it.
+        drawEmptyLine: function () {
+            var self = this;
+
+            // Another tab's list is in the pane: a message can be deleted
+            // from it, and the conversation is drawn anew when it is opened.
+            if (self.tab !== 'messages') {
+                return;
+            }
+
+            var line = self.pane.querySelector('[data-ws-nothing-written]');
+
+            if (line) {
+                line.remove();
+            }
+
+            if (!self.nothingWritten()) {
+                return;
+            }
+
+            line = el('div', self.isThread ? 'ws-empty small' : 'ws-empty');
+            line.setAttribute('data-ws-nothing-written', '');
+
+            if (self.isThread) {
+                line.textContent = t('th_empty');
+            } else {
+                line.appendChild(icon('bi-chat-dots'));
+                line.appendChild(document.createTextNode((self.channel && self.channel.direct) ? t('dm_start', self.channel.direct.person.name) : t('no_messages')));
+            }
+
+            self.pane.insertBefore(line, self.pane.querySelector('.ws-ephemeral'));
         },
 
         // ── Application lines (a run of an application's one-line messages) ──
@@ -20188,6 +20246,8 @@
             if (before && before.classList.contains('ws-day') && (!after || after.classList.contains('ws-day'))) {
                 before.remove();
             }
+
+            this.drawEmptyLine();
 
             for (i = 0; i < this.messages.length; i++) {
                 if (this.messages[i].id === messageId) {
@@ -34224,12 +34284,6 @@
                 var arrived = 0;
 
                 if (self.tab === 'messages' && data.messages.length) {
-                    var empty = self.pane.querySelector('.ws-empty');
-
-                    if (empty) {
-                        empty.remove();
-                    }
-
                     var heads = {};
                     var heard = [];
 
@@ -34284,6 +34338,8 @@
                     Object.keys(heads).forEach(function (id) {
                         self.redrawMessage(parseInt(id, 10));
                     });
+
+                    self.drawEmptyLine();
 
                     // A line that arrives joins its run on the screen.
                     if (grew) {
@@ -35073,10 +35129,6 @@
             self.watchEnd(pane);
 
             self.drawMessages();
-
-            if (!self.messages.filter(function (message) { return message.kind !== 'system'; }).length) {
-                pane.appendChild(el('div', 'ws-empty small', t('th_empty')));
-            }
 
             if (channel.can_post) {
                 center.appendChild(self.composer());
@@ -37662,7 +37714,7 @@
                     var box = asCell(el('div', 'ws-board-cell' + (day.weekend ? ' ws-weekend' : '') + (away ? ' ws-cell-away' : '')), 'cell');
 
                     cell.events.forEach(function (event) {
-                        var item = button('ws-board-item ' + ((event.kind === 'leave' || event.kind === 'holiday') ? 'ws-item-leave' : 'ws-item-event'), (event.time ? window.PGWsDates.clock(event.time) + ' ' : '') + event.title);
+                        var item = button('ws-board-item ' + ((event.kind === 'leave' || event.kind === 'holiday') ? 'ws-item-leave' : 'ws-item-event'), (event.time ? window.PGWsDates.clock(event.time, event.time_zone) + ' ' : '') + event.title);
                         item.title = event.title;
 
                         if (event.meeting_url) {
@@ -38231,7 +38283,7 @@
         // An event's hour on a day; none on the later days of one that began
         // before, where event.time is only the day's midnight.
         function eventTime(event) {
-            return event.continues ? '' : window.PGWsDates.clock(event.time);
+            return event.continues ? '' : window.PGWsDates.clock(event.time, event.time_zone);
         }
 
         // The days an event covers, '' for one day.

@@ -193,6 +193,7 @@
 - api-returns-goods.md: POST /returns/{id} with items (receive, stock): fit units, locations, parts of a set, stock_moves in the answer and the rehearsal, 409 stock_refused; the Workspace assistant's goods field
 - api-returns.md: GET /returns, GET /returns/{id} and POST /returns/{id}, the moves and the refund of a return through the return screen's write functions: the action check, codes, events [decision: decisions-made-schema-9.md]
 - api-reviews-and-wishlist.md: Reviews and favourites in the external API: verified and store_reply on Comment, GET /products/{id}/reviews, rating on Product, GET /customers/{id}/wishlist, product.review.created [decision: here]
+- api-route-files-load.md: Which files a Site API call loads: every route's rows, a handler's file only when its route is called; how a caller gets a handler, how a route is added, what it saved
 - api-sale-credit-hunt.md: Bug hunt of POST /orders (counter sale) and the customer store credit routes: a completion refusal named an order_items row id as the product, an order number not taken answered 422; what read clean
 - api-sales-report-group-by.md: GET /reports/sales with group_by: sales by offer, payment method, country, currency, status or source on the Order Report's levels; one row a currency, the rest row, read_report's by [decision: here]
 - api-sales-report-periods.md: GET /reports/sales: periods are site days and months by site.timezone's rules across clock changes; only periods with orders come back, at most 400; more is refused with 422 instead of being cut
@@ -244,6 +245,7 @@
 - app-key-mail-hunt.md: Bug hunt of Application Access's Advanced e-mail row (2026-12-02): two faults fixed, a finding left to #12896, what read clean, the screens on a sandbox
 - app-mail-send-screen.md: Application Access, the Advanced section under the permission picker, "Send e-mail without approval": the confirm, what the save writes, the Site Log lines, a removed mailbox [decision: decisions-made-product-130.md]
 - application-access-agent-tab.md: Application Access's AI agent tab and the Agent in a channel starting point: an agent and its channel rows made through the Agents card's functions; who, refusals, a second save
+- application-access-assistant-apps.md: Steps per assistant app in the MCP with sign-in guide (ChatGPT, Claude, Gemini, Grok, Mistral Vibe, Perplexity): who can add the site, the help page read, why Copilot is absent
 - application-access-automation.md: Application Access for automation platforms: the "Automation platform" starting point, its note in step 3, New subscription and Send a sample, one create check with POST /webhooks [decision: here]
 - application-access-connect-step.md: Step 3, Connect, of New application and of a new secret: the one token first, what each starting point shows, an agent's set-up with its sketch and start text, the tick that frees Close
 - application-access-console-guide.md: The Claude Console guide of api_app_guides() (#11203): a Claude Managed Agents agent working its channel requests over MCP as the application; its intro, steps and notes [decision: decisions-made-workspace-43.md]

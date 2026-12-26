@@ -693,11 +693,14 @@ function pg_backup_zip_entry_name($root, $path)
  *
  * @param string $folder   the backup folder
  * @param string $zip_path where to write the archive; replaced if it exists
+ * @param string $disk_message set to the sentence for the person when the
+ *                             disk was full, '' otherwise
  * @return int|false how many files went in; false when the folder cannot be
  *                   read or the archive cannot be written
  */
-function pg_backup_folder_zip_write($folder, $zip_path)
+function pg_backup_folder_zip_write($folder, $zip_path, &$disk_message = '')
 {
+    $disk_message = '';
     $root = realpath($folder);
 
     if (($root === false) || !is_dir($root) || !class_exists('ZipArchive')) {
@@ -723,6 +726,7 @@ function pg_backup_folder_zip_write($folder, $zip_path)
     }
 
     $added = 0;
+    $bytes = 0;
 
     try {
         $iterator = new RecursiveIteratorIterator(
@@ -747,6 +751,7 @@ function pg_backup_folder_zip_write($folder, $zip_path)
                 $zip->addEmptyDir($name);
             } elseif ($item->isFile() && is_readable($item_path)) {
                 $zip->addFile($item_path, $name);
+                $bytes += (float) $item->getSize();
                 $added++;
             }
         }
@@ -755,12 +760,73 @@ function pg_backup_folder_zip_write($folder, $zip_path)
         return false;
     }
 
-    // A failed close() also raises a warning; the return value is what counts.
-    if (!@$zip->close() || !is_file($zip_path)) {
+    // Everything is written at close(). A failed one raises a warning, the
+    // only place where the system's reason stands.
+    $warning = '';
+
+    set_error_handler(function ($level, $text) use (&$warning) {
+        $warning = (string) $text;
+        return true;
+    });
+
+    try {
+        $closed = $zip->close();
+    } finally {
+        restore_error_handler();
+    }
+
+    if (!$closed || !is_file($zip_path)) {
+        // Without a reason from the system the failure is not called a full disk.
+        $disk_message = ($warning !== '') ? pg_disk_full_message($zip_path, $bytes, $warning) : '';
+
+        if ($disk_message !== '') {
+            $disk_message = lang('The archive could not be made; the backup itself is unchanged.') . ' ' . $disk_message;
+        }
+
         return false;
     }
 
     return $added;
+}
+
+
+/**
+ * What the person is told when something could not be written because the
+ * disk, or the account's share of it, is full; '' when that is not why. The
+ * caller adds what it was doing. Ask before a half-made file is removed: its
+ * space is free again afterwards.
+ *
+ * @param string               $path   the file or folder that was written to
+ * @param int|float            $needed bytes it may need at most
+ * @param string               $reason what the system said (a warning's text);
+ *                                     '' to tell by the free space alone
+ * @param int|float|false|null $free   bytes free, false when unknown, null to
+ *                                     measure it here
+ * @return string plain text
+ */
+function pg_disk_full_message($path, $needed, $reason = '', $free = null)
+{
+    if ($free === null) {
+        $folder = is_dir($path) ? $path : dirname($path);
+        $free = function_exists('disk_free_space') ? @disk_free_space($folder) : false;
+    }
+
+    $short = ($free !== false) && ((float) $free < (float) $needed);
+
+    if (((string) $reason !== '') ? !preg_match('/no space left|quota exceeded/i', (string) $reason) : !$short) {
+        return '';
+    }
+
+    // More free than needed: a quota is full, and the disk's figures would
+    // only puzzle.
+    if (!$short) {
+        return lang('The server\'s disk is full. Free some disk space and try again.');
+    }
+
+    return lang(array(
+        'string' => 'The server\'s disk is full: up to {var:1} may be needed, and {var:2} is free. Free some disk space and try again.',
+        'vars' => array(convert_bytes_to_string($needed, 'auto'), convert_bytes_to_string($free, 'floor')),
+    ));
 }
 
 

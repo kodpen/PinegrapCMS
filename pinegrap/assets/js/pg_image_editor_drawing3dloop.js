@@ -378,6 +378,12 @@
         });
     }
 
+    // Whether a loop can be kept: in Files, beside the open file or in the
+    // folder of a canvas not saved yet. A canvas of the Workspace has neither.
+    Editor.prototype.drawing3dLoopKeeps = function () {
+        return !!this.importApi && this.importApi() && !!(this.opts.fileId || (this.opts.save && this.opts.save.folderId));
+    };
+
     // Before the layers are drawn: what has come is laid, what is awaited
     // and not asked for yet is, what nobody awaits any more is stopped.
     Editor.prototype.drawing3dLoops = function () {
@@ -395,7 +401,7 @@
             X.drawing3d.pause(0).then(function () { self.drawing3dShow(); });
         }
 
-        if (!this.drawing3dOffered() || !this.importApi || !this.importApi()) {
+        if (!this.drawing3dOffered() || !this.drawing3dLoopKeeps()) {
             return;
         }
 
@@ -540,7 +546,7 @@
 
     // What keeps the loop from being ordered, '' for nothing.
     function kept(self, l, moves) {
-        if (!self.importApi || !self.importApi()) {
+        if (!self.drawing3dLoopKeeps()) {
             return t('drawing3dLoopNoFiles');
         }
 

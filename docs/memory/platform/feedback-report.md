@@ -17,14 +17,14 @@ module: feedback_report
 - Staff member: only offered to role <= 2 (`pg_feedback_report_groupings()`); a row under 5 answers (`PG_FEEDBACK_STAFF_MIN`) reads "Fewer than 5 answers", in Excel too.
 
 ## Comments and Frequent words?
-- "Comments": up to 50 newest answered comments as list rows: score pill (rose low, amber middle, teal high), survey, date, the comment, "Open the record" for a booking, order or form submission (`pg_feedback_report_record_url()`). Filter All, Low, Middle, High (`band`).
-- "Frequent words" (`pg_feedback_words()`, no AI): over up to 2,000 comments of the same filter, each word counted once a comment, under three letters, numbers and the stop words of the site's first language left out (lists for en and tr, else en); Turkish folds İ to i and I to ı. Top 20.
+- "Comments": up to 50 newest answers with words, as list rows: score pill, survey, date, comment, extra answers (`feedback-extra-answers.md`), "Open the record" for a booking, order or form submission (`pg_feedback_report_record_url()`). Filter All, Low, Middle, High (`band`).
+- "Frequent words" (`pg_feedback_words()`, no AI): over the comments of up to 2,000 answers of the same filter, each word counted once a comment, under three letters, numbers and the stop words of the site's first language left out (lists for en and tr, else en); Turkish folds İ to i and I to ı. Top 20.
 
 ## What does Excel give?
-- `?export=xlsx` through `pg_xlsx_write_book()`: sheet Results (the table as shown, Total last) and sheet Comments (answered time, survey, score, comment, the band filter applied). Typed cells by `pg_feedback_report_sheet()`, text never a formula.
+- `?export=xlsx` through `pg_xlsx_write_book()`: sheet Results (the table, Total last) and sheet Comments (the band filter applied); the extra answers in both: `feedback-extra-answers.md`. Typed cells by `pg_feedback_report_sheet()`, text never a formula.
 
 ## The contact card?
-- `edit_contact.php` card "Scores" (`pg_feedback_contact_card()`) after Order rhythm: date, survey and kind, score pill, 50 newest answers, found by `contact_id` or the hash of the contact's e-mail or mobile (`pg_feedback_person_hashes()`). No answer, no card.
+- `edit_contact.php` card "Scores" (`pg_feedback_contact_card()`) after Order rhythm: date, survey and kind, score pill, extra answers, 50 newest, found by `contact_id` or the hash of the contact's e-mail or mobile (`pg_feedback_person_hashes()`).
 
 ## The contact group rules?
 - `pg_audience_conditions()` family Surveys: `feedback_band` "Last survey score" is / is not Low, Middle, High (value kind `band`, the band of the contact's latest `answered_at`; is not also takes a contact who never answered, as "Rhythm stage") and `feedback_answered` "Answered a survey" in / not in the last N days. Both read rows with `contact_id` only (`core/audiences-rules.md`).

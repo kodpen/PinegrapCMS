@@ -190,7 +190,8 @@ function pg_messages_send_recipes($recipes, $starts)
     $out = array();
 
     foreach ((array) $recipes as $recipe) {
-        if (!is_array($recipe) || !pg_messages_steps_send($recipe['steps'] ?? array())) {
+        // One the site cannot run has its sentence in the quick setup alone.
+        if (!is_array($recipe) || (($recipe['usable'] ?? true) === false) || !pg_messages_steps_send($recipe['steps'] ?? array())) {
             continue;
         }
 

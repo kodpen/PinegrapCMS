@@ -31,9 +31,9 @@ if (!class_exists('PDO') || !in_array('sqlite', PDO::getAvailableDrivers(), true
 $pg_doors = json_decode((string) $argv[1], true) + array('author' => 0, 'scopes' => array('forms:write', 'customers:read'), 'dry' => false, 'complete' => true, 'merged' => array());
 $pg_doors_events = $pg_doors_mails = $pg_doors_asked = array();
 
-$pg_doors_db = new PDO('sqlite::memory:');
-$pg_doors_db->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
-$pg_doors_db->sqliteCreateFunction('UNIX_TIMESTAMP', function () { return 500; }, 0);
+require_once(__DIR__ . '/sqlite.php');
+$pg_doors_db = pg_test_sqlite();
+pg_test_sqlite_function($pg_doors_db, 'UNIX_TIMESTAMP', function () { return 500; }, 0);
 $pg_doors_db->exec("CREATE TABLE user (user_id INTEGER, user_username TEXT, user_role INTEGER, user_manage_forms TEXT, user_contact INTEGER);
 	CREATE TABLE contacts (id INTEGER PRIMARY KEY, email_address TEXT, first_name TEXT, last_name TEXT, company TEXT, business_country TEXT, mobile_phone TEXT, home_phone TEXT, business_phone TEXT, home_city TEXT, business_city TEXT, opt_in INTEGER DEFAULT 1);
 	CREATE TABLE contacts_contact_groups_xref (contact_id INTEGER, contact_group_id INTEGER);

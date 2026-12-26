@@ -949,14 +949,17 @@ function erp_invoice_issue_party_row($invoice)
  * Refused when the row is not a draft, the account is passive or is not the
  * one of the delivery note the draft was opened from, there are no lines, or
  * a foreign-currency document has no rate and none is recorded for its issue
- * date.
+ * date. Lines that come to 0 are named in a refusal of their own
+ * ('zero_price') until the caller says they were seen (zero_price.php).
  *
- * @param int $invoice_id
- * @param int $created_by
+ * @param int  $invoice_id
+ * @param int  $created_by
+ * @param bool $zero_price_ok  The lines at 0 were seen: issue them as they are
  * @return array ['success' => bool, 'invoice_id' => int, 'full_number' => string, 'error' => string,
+ *               'zero_price' => bool (on a refusal: the lines at 0 are what it asks about),
  *               'written_back' => array (erp_waybill_write_back(), on success)]
  */
-function erp_invoice_issue($invoice_id, $created_by = 0)
+function erp_invoice_issue($invoice_id, $created_by = 0, $zero_price_ok = false)
 {
     $invoice_id = (int) $invoice_id;
     $created_by = (int) $created_by;
@@ -1112,6 +1115,13 @@ function erp_invoice_issue($invoice_id, $created_by = 0)
     }
 
     $grand_total_base = ($currency === $base) ? $totals['grand_total'] : erp_home_value($totals['grand_total'], $exchange_rate);
+
+    // Asked last but for the credit limit: whatever else is wrong is said
+    // before the question, so a yes is not met by another refusal.
+    if (!$zero_price_ok && (($refusal = erp_zero_price_refusal($built['lines'], $currency, $direction)) !== '')) {
+        erp_tx_rollback();
+        return array_merge($fail($refusal), array('zero_price' => true));
+    }
 
     $numbered = erp_next_number($series, ($direction === 'sales') ? 'sales_invoice' : 'purchase_invoice', $issue_date);
 
@@ -1326,8 +1336,10 @@ function erp_invoice_draft_delete($invoice_id)
  * A foreign-currency document needs a rate above zero.
  *
  * @param array $data  See erp_invoice_draft_save(); lines each carry
- *                     description, quantity, unit_price in kurus, tax_rate
- * @return array ['success' => bool, 'invoice_id' => int, 'full_number' => string, 'error' => string]
+ *                     description, quantity, unit_price in kurus, tax_rate;
+ *                     zero_price_ok (bool) as erp_invoice_issue() takes it
+ * @return array ['success' => bool, 'invoice_id' => int, 'full_number' => string, 'error' => string,
+ *               'zero_price' => bool (on a refusal, see erp_invoice_issue())]
  */
 function erp_invoice_create_manual($data)
 {
@@ -1353,11 +1365,11 @@ function erp_invoice_create_manual($data)
         return $fail($saved['error'], $saved['field'] ?? '_error');
     }
 
-    $issued = erp_invoice_issue($saved['invoice_id'], (int) ($data['created_by'] ?? 0));
+    $issued = erp_invoice_issue($saved['invoice_id'], (int) ($data['created_by'] ?? 0), !empty($data['zero_price_ok']));
 
     if (!$issued['success']) {
         erp_tx_rollback();
-        return $fail($issued['error']);
+        return array_merge($fail($issued['error']), array('zero_price' => !empty($issued['zero_price'])));
     }
 
     if (!erp_tx_commit()) {

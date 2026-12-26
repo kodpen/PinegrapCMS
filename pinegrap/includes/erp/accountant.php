@@ -849,6 +849,7 @@ function erp_accountant_collect($from, $to, $options = array())
             $worth = erp_stock_worth($product);
             $stock_value += $worth['total'];
             $stock_closed += $worth['closed'];
+            $worth = erp_stock_worth_whole($worth, erp_home_unit());
 
             // Not the shop's goods: on a sheet of their own, in no value.
             if (!empty($product['supplier_held'])) {
@@ -872,6 +873,10 @@ function erp_accountant_collect($from, $to, $options = array())
                 array_push($stock_rows[count($stock_rows) - 1], $tracked ? $worth['closed_units'] : '', $tracked ? $worth['sale'] : '', $tracked ? $worth['closed'] : '');
             }
         }
+
+        $worth = erp_stock_worth_whole(array('total' => $stock_value, 'closed' => $stock_closed), erp_home_unit());
+        $stock_value = $worth['total'];
+        $stock_closed = $worth['closed'];
 
         $sheets['stock'] = array('title' => lang('Stock value'), 'columns' => array(
             array('label' => lang('Product'), 'type' => 'text', 'width' => 34),

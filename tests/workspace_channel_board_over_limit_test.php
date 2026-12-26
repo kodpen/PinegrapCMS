@@ -72,14 +72,14 @@ function pg_schema_has($table, $column = '')
 	return in_array($table, array('ws_labels', 'ws_task_labels', 'ws_channel_task_fields'), true) || (($table === 'ws_tasks') && in_array($column, array('deleted_at', 'stage_id', 'board_position', 'fields'), true));
 }
 
-$pdo = new PDO('sqlite::memory:');
-$pdo->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
-$pdo->sqliteCreateFunction('FIELD', function ($value) {
+require PG_FUNCTIONS_DIR . '/../tests/helpers/sqlite.php';
+$pdo = pg_test_sqlite();
+pg_test_sqlite_function($pdo, 'FIELD', function ($value) {
 	$at = array_search($value, array_slice(func_get_args(), 1), true);
 
 	return ($at === false) ? 0 : $at + 1;
 }, -1);
-$pdo->sqliteCreateFunction('SUBSTRING_INDEX', function ($text, $mark, $count) {
+pg_test_sqlite_function($pdo, 'SUBSTRING_INDEX', function ($text, $mark, $count) {
 	return ($text === null) ? null : implode($mark, array_slice(explode($mark, $text), min(0, $count), abs($count)));
 }, 3);
 $pdo->exec("CREATE TABLE ws_tasks (id INTEGER PRIMARY KEY, title TEXT, status TEXT, priority TEXT, start_date TEXT, due_date TEXT, estimate_minutes INTEGER DEFAULT 0,

@@ -7,7 +7,7 @@ module: drawing_3d_loop
 ## How does a person make a 3D drawing move? (#20806)
 - The fold "Movement" of a drawing's panel, over "Scene": a select for each thing (None, Floating, Spin, Sway, Swing, Pulse, Hop), "Length" 2 to 8 seconds, "Make the loop". "Set by the assistant": a list, numbers or keys of an assistant's recipe.
 - `assets/js/pg_image_editor_drawing3dloop.js` (part `drawing3dloop`), `includes/fn/drawing_3d_loop.php`, both loaded only with the editor.
-- An assistant cannot order a loop yet: `seconds` of `draw_3d` and the background way `address` come after a talk's design can hold a drawing. They order through `pg_drawing_3d_loop_fields()` and read `pg_drawing_3d_loop_told()`; `M.drawing3dLoopTake()` lays a loop from `loop.want`.
+- An assistant orders one with `seconds` of `draw_3d`: `workspace/assistant-3d-loops.md`.
 
 ## What does the drawing keep?
 - `drawing3d.loop` { `move` {thing: movement, '' for none}, `seconds`, `of` (the drawing it is made of), `want` (the loop awaited), `made` {id, clear, seconds, width, height, fileId, name, url} }.
@@ -26,7 +26,7 @@ module: drawing_3d_loop
 - Refused, failed or the day used up: `want` goes, the sentence stands, the button is ready again. Nobody drawing for two minutes: `want` stays for the next opening.
 - The file is kept two days in the cache (the address keeps it one), with the Files row it became for each folder, so two windows leave one file.
 - "Largest file" of the canvas's settings bounds an MP4; PHP's upload limit does not, since no browser sends it.
-- A Workspace canvas has no Files: the button says so.
+- A Workspace canvas has no Files: the button says so (`Editor.drawing3dLoopKeeps()`).
 
 ## What does a page do?
 - The names' rule stands in `includes/fn/turning_object.php`. `pg_picture_loop_page()` (`picture_loop.php`), over the finished page: an `<img>` of a `-loop.webp` whose still exists gets `data-pg-still`, and one script shows the still under `prefers-reduced-motion`, live. No `<picture>`: it would break ratio boxes, rows and `> img` rules. Not in an e-mail.

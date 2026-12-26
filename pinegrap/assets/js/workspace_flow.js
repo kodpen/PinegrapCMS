@@ -2234,9 +2234,10 @@
 
     // One flow of the table: its name (the row's header, a button that
     // opens it), how it starts, its state, its last run and its home
-    // channel. A click anywhere on the row opens it too. The stopped flow of
-    // a deleted account that the person does not reach (no access) is a row
-    // only: its name and state, and Delete.
+    // channel. A click anywhere on the row opens it too. The flow of an owner
+    // who is gone that the person does not reach (no access) is a row only:
+    // its name and state, Take over, and Delete once the owner's account was
+    // deleted.
     function flowRow(flow) {
         var opens = !!flow.access;
         var row = el('tr', opens ? 'wsf-flow-row' : '');
@@ -2279,9 +2280,21 @@
             name.appendChild(el('span', 'wsf-list-level', t(LEVELS[flow.access])));
         }
 
-        // Nobody else runs a flow whose owner is gone.
+        // Nobody runs a flow whose owner is gone: who may take it over does so
+        // here, anybody else reads who may.
         if (flow.owner_gone) {
-            name.appendChild(el('span', 'wsf-list-level', t('fl_owner_gone')));
+            name.appendChild(el('span', 'wsf-list-level', t((flow.owner_state === 'deleted') ? 'fl_owner_gone' : 'fl_owner_left')));
+
+            if (flow.take) {
+                var take = K.lookButton('pg-button pg-button-quiet pg-button-sm wsf-flow-take', t('fl_take'), 'bi-person-check');
+
+                take.setAttribute('aria-label', t('fl_take') + ': ' + flow.name);
+                take.setAttribute('data-refocus', 'take-' + flow.id);
+                take.addEventListener('click', function () { takeOver(flow, take); });
+                name.appendChild(take);
+            } else if (flow.status !== 'draft') {
+                name.appendChild(el('span', 'wsf-list-level', t('fl_take_who')));
+            }
         }
 
         if (START_BOXES[flow.start]) {
@@ -2344,6 +2357,37 @@
         });
 
         return row;
+    }
+
+    // The flow of an owner who is gone, taken over from its row: the person's
+    // own and paused, it opens on the canvas to be looked through and
+    // published.
+    function takeOver(flow, button) {
+        K.ask(t('fl_take_ask', flow.name), t('fl_take')).then(function (yes) {
+            if (!yes) {
+                return null;
+            }
+
+            button.disabled = true;
+
+            return K.api('ws_flow_take', { flow_id: flow.id }).then(function (data) {
+                keepEntry(data.flow);
+
+                return openFromList(data.flow);
+            }).then(function (opened) {
+                if (opened) {
+                    K.toast(t('fl_taken'), 'success');
+                    // The closing question gives the focus back last.
+                    whenDialogsClosed(function () {
+                        state.refocus = 'name';
+                        refocus();
+                    });
+                }
+            });
+        }).catch(function (error) {
+            button.disabled = false;
+            K.fail(error);
+        });
     }
 
     // The stopped flow of a deleted account, deleted from its row.
@@ -2440,7 +2484,7 @@
     // gives the list's start words and home channel name too); what an answer
     // does not carry stays as the list had it.
     function keepEntry(flow) {
-        var brief = { id: flow.id, name: flow.name, status: flow.status, access: flow.access, mine: flow.mine, channel_id: flow.channel_id, draft_rev: flow.draft_rev, version: flow.version, start: flow.start, start_text: flow.start_text, channel_name: flow.channel_name, no_run: flow.no_run, start_gone: flow.start_gone, last_run: null };
+        var brief = { id: flow.id, name: flow.name, status: flow.status, access: flow.access, mine: flow.mine, channel_id: flow.channel_id, draft_rev: flow.draft_rev, version: flow.version, start: flow.start, start_text: flow.start_text, channel_name: flow.channel_name, no_run: flow.no_run, start_gone: flow.start_gone, owner_gone: flow.owner_gone, owner_state: flow.owner_state, take: flow.take, gone_bin: flow.gone_bin, last_run: null };
         var found = false;
 
         state.flows = state.flows.map(function (item) {
@@ -2448,7 +2492,7 @@
                 found = true;
                 // The flow's own answer carries no runs: its last one stays.
                 brief.last_run = item.last_run || null;
-                ['start_text', 'channel_name', 'owner_gone', 'no_run', 'start_gone'].forEach(function (key) {
+                ['start_text', 'channel_name', 'owner_gone', 'owner_state', 'take', 'gone_bin', 'no_run', 'start_gone'].forEach(function (key) {
                     if (brief[key] === undefined) {
                         brief[key] = item[key];
                     }
@@ -2729,47 +2773,61 @@
         });
     }
 
-    function templateCard(template, into) {
+    // A ready-made flow as a card: the signs of its boxes (marks), its title
+    // and line, how it starts, and Use, which it gives back; the quick
+    // setup's ready setups are drawn by it too (PGWsFlow.offerCard()). One
+    // this site cannot run (offer.usable false, ws_flow_template_usable())
+    // is drawn dimmed, with the sentence on what to turn on in place of Use.
+    // badge is a node over the title, or none.
+    function offerCard(offer, marks, start, counts, badge) {
         var card = el('div', 'wsf-tpl-card');
         var icons = el('div', 'wsf-tpl-icons');
-        var start = KINDS[template.start];
         var meta = el('div', 'wsf-tpl-meta');
-        var use = K.lookButton('pg-button pg-button-quiet pg-button-sm', t('fl_tpl_use'), 'bi-plus-lg');
+        var use = null;
 
         icons.setAttribute('aria-hidden', 'true');
-        template.graph.nodes.forEach(function (node) {
-            icons.appendChild(K.flowIcon(node.kind));
+        marks.forEach(function (mark) {
+            icons.appendChild(mark);
         });
-
         card.appendChild(icons);
 
-        if (template.saved) {
-            card.appendChild(savedMark(template));
+        if (badge) {
+            card.appendChild(badge);
         }
 
-        card.appendChild(el('h4', 'wsf-tpl-name', template.title));
-        card.appendChild(el('p', 'wsf-tpl-help', template.help));
-        meta.appendChild(el('span', 'wsf-tpl-start', start ? t(start.name) : ''));
-        meta.appendChild(el('span', '', t('fl_tpl_boxes', template.boxes)));
+        card.appendChild(el('h4', 'wsf-tpl-name', offer.title));
 
-        if (template.threads) {
-            meta.appendChild(el('span', '', t('fl_tpl_threads', template.threads)));
-        }
+        [offer.help, offer.note].filter(Boolean).forEach(function (line) {
+            card.appendChild(el('p', 'wsf-tpl-help', line));
+        });
 
+        [start].concat(counts || []).filter(Boolean).forEach(function (text, index) {
+            meta.appendChild(el('span', (index === 0) ? 'wsf-tpl-start' : '', text));
+        });
         card.appendChild(meta);
 
-        // One this site cannot run (ws_flow_template_usable()): drawn dimmed,
-        // with the sentence on what to turn on in place of Use.
-        if (template.usable === false) {
+        if (offer.usable === false) {
             var off = el('p', 'wsf-tpl-off');
 
             card.classList.add('is-off');
             card.setAttribute('aria-disabled', 'true');
             off.appendChild(K.icon('bi-lock'));
-            off.appendChild(document.createTextNode(' ' + template.unusable_reason));
+            off.appendChild(document.createTextNode(' ' + offer.unusable_reason));
             card.appendChild(off);
-            use = null;
+        } else {
+            use = K.lookButton('pg-button pg-button-quiet pg-button-sm', t('fl_tpl_use'), 'bi-plus-lg');
+            use.setAttribute('aria-label', t('fl_tpl_use') + ': ' + offer.title);
         }
+
+        return { card: card, use: use };
+    }
+
+    function templateCard(template, into) {
+        var start = KINDS[template.start];
+        var drawn = offerCard(template, template.graph.nodes.map(function (node) { return K.flowIcon(node.kind); }), start ? t(start.name) : '',
+            [t('fl_tpl_boxes', template.boxes)].concat(template.threads ? [t('fl_tpl_threads', template.threads)] : []), template.saved ? savedMark(template) : null);
+        var card = drawn.card;
+        var use = drawn.use;
 
         if (!use) {
             if (template.saved && template.saved.edit) {
@@ -2780,7 +2838,6 @@
         }
 
         use.setAttribute('data-refocus', 'tpl-' + template.key);
-        use.setAttribute('aria-label', t('fl_tpl_use') + ': ' + template.title);
         use.addEventListener('click', function () {
             use.disabled = true;
             useTemplate(template, into).then(function () {
@@ -4430,9 +4487,10 @@
 
             pause.addEventListener('click', function () { act('ws_flow_pause', pause, t('fl_paused')); });
             menu.appendChild(el('li')).appendChild(pause);
-        } else if (state.edit && (flow.status === 'paused') && flow.manage) {
+        } else if (state.edit && (flow.status === 'paused') && flow.manage && (flow.resumes !== false)) {
             // Live again on the version it was paused at; Publish would make
-            // the same draft a new version.
+            // the same draft a new version. Not on one an earlier owner
+            // published: that flow is published anew.
             var resume = K.button('menu-item pg-link-body-emphasis', t('fl_resume'), 'bi-play-circle');
 
             resume.addEventListener('click', function () { act('ws_flow_resume', resume, t('fl_resumed')); });
@@ -22225,5 +22283,5 @@
         });
     }
 
-    window.PGWsFlow = { start: start, mount: mount, showAction: showAction, runFlag: runFlag, embed: embed, boxForm: boxForm, boxKind: boxKind, boxConfig: boxConfig, boxOffered: boxOffered, boxMeta: boxMeta, drafts: { here: draftHere, free: draftFree, leave: draftLeave, show: draftShow } };
+    window.PGWsFlow = { start: start, mount: mount, showAction: showAction, runFlag: runFlag, embed: embed, boxForm: boxForm, boxKind: boxKind, boxConfig: boxConfig, boxOffered: boxOffered, boxMeta: boxMeta, offerCard: offerCard, drafts: { here: draftHere, free: draftFree, leave: draftLeave, show: draftShow } };
 })();
