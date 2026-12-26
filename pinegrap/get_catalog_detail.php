@@ -146,6 +146,9 @@ function get_catalog_detail($properties) {
     
     // if item is a product, then set product properties
     if ($item['type'] == 'product') {
+        // A ticket of an event has no add button but the link to its dates.
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/event_ticket_only.php');
+        $row = pg_event_ticket_only_rows(array(array('id' => $item['id']) + $row))[0];
         $item['price'] = $row['price'];
         $item['selection_type'] = $row['selection_type'];
         $item['inventory'] = $row['inventory'];

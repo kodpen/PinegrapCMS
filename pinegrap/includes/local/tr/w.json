@@ -963,6 +963,7 @@
     "We're sorry, {var:1} has been removed from your order because the availabilty of the item is currently limited.": "Üzgünüz, öğenin stok durumu şu anda sınırlı olduğundan {var:1} siparişinizden kaldırıldı.",
     "We're sorry, {var:1} has been removed from your order. It can be collected at {var:2} from {var:3}.": "Üzgünüz, {var:1} siparişinizden çıkarıldı. Ürünü {var:3} gününden itibaren {var:2} konumundan teslim alabilirsiniz.",
     "We're sorry, {var:1} has been removed from your order: it can only be reserved together with another ticket for the same date.": "Üzgünüz, {var:1} siparişinizden çıkarıldı: yalnızca aynı tarih için başka bir biletle birlikte ayrılabilir.",
+    "We're sorry, {var:1} has been removed from your order: it is a ticket of the event {var:2}, so choose its date on the event's page.": "Üzgünüz, {var:1} siparişinizden çıkarıldı: {var:2} etkinliğinin biletidir, tarihini etkinliğin sayfasında seçin.",
     "We're sorry, {var:1} is limited, so we were not able to add your requested quantity.": "Maalesef {var:1} sınırlı, bu nedenle istediğiniz miktarı ekleyemedik.",
     "We're sorry. New comments are no longer being accepted.": "Üzgünüz. Artık yeni yorum kabul edilmiyor.",
     "We're sorry. The item you have selected cannot be shipped to the destination you selected. You will need to remove the item to complete your order.": "Üzgünüz. Bu ürün seçtiğiniz hedefe gönderilemez. Siparişinizi tamamlamak için ürünü kaldırmanız gerekir.",

@@ -54,15 +54,16 @@ function pg_wishlist_widget_in_stock($row)
  * Whether a saved product can go to the cart from the list with one press,
  * the rule that takes the button off a catalog card: in stock, and not a
  * donation whose amount the visitor types (pg_catalog_product_open_amount()),
- * which is given on the product page.
+ * which is given on the product page, nor only an event's ticket
+ * (pg_event_ticket_only()), whose date is chosen on the event's page.
  *
  * @param array $row products.inventory, inventory_quantity, backorder,
- *                   selection_type, price
+ *                   selection_type, price, and ticket_only
  * @return bool
  */
 function pg_wishlist_widget_can_add($row)
 {
-    return pg_wishlist_widget_in_stock($row) && !pg_catalog_product_open_amount($row);
+    return pg_wishlist_widget_in_stock($row) && !pg_catalog_product_open_amount($row) && empty($row['ticket_only']);
 }
 
 /**
@@ -562,6 +563,13 @@ function _render_system_widget_wishlist($tree_json, $widget_id, $cfg = array(), 
 
             // No picture whose file was deleted, asked once for the list.
             $rows = is_array($rows) ? pg_shop_rows_pictures($rows) : array();
+
+            require_once(PG_FUNCTIONS_DIR . '/includes/fn/event_ticket_only.php');
+            $ticket_only = pg_event_ticket_only(array_column($rows, 'id'));
+
+            foreach ($rows as $key => $row) {
+                $rows[$key]['ticket_only'] = isset($ticket_only[(int)$row['id']]);
+            }
         }
     }
 

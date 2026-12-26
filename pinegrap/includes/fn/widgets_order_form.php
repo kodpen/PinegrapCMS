@@ -728,7 +728,9 @@ function _render_system_widget_order_form($tree_json, $widget_id, $cfg = array()
     $lf = new liveform('order_form');
     $prefill = $lf->is_empty();
     // preorder_label: "Pre-order, ships from <date>", '' when none runs.
-    $products = pg_preorder_label_rows(_pg_of_products($setting('product_group_id')));
+    // A ticket of an event has no box here but the link to its dates.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/event_ticket_only.php');
+    $products = pg_preorder_label_rows(pg_event_ticket_only_rows(_pg_of_products($setting('product_group_id')), $layout === 'list'));
     $discounted = $products ? get_discounted_product_prices() : array();
     $shippable = false;
     foreach ($products as $i => $p) {

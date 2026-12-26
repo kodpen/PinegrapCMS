@@ -205,7 +205,7 @@ function pg_cart_quote_lines_clean($given)
  *                        gift_card, inventory, inventory_quantity, backorder,
  *                        minimum_quantity, maximum_quantity)
  * @return array add (list of product_id, quantity), skipped (list of
- *               product_id, reason: missing | unavailable | stock)
+ *               product_id, reason: missing | unavailable | date | stock)
  */
 function pg_cart_quote_plan(array $lines, array $products)
 {
@@ -224,6 +224,12 @@ function pg_cart_quote_plan(array $lines, array $products)
 
         if (((string) ($product['enabled'] ?? '0') !== '1') || ((string) ($product['selection_type'] ?? '') === 'donation')) {
             $skipped[] = array('product_id' => $id, 'reason' => 'unavailable');
+            continue;
+        }
+
+        // A ticket of an event is sold with its date alone.
+        if (!empty($product['needs_date'])) {
+            $skipped[] = array('product_id' => $id, 'reason' => 'date');
             continue;
         }
 
@@ -264,6 +270,27 @@ function pg_cart_quote_plan(array $lines, array $products)
     }
 
     return array('add' => $add, 'skipped' => $skipped);
+}
+
+/**
+ * What the link's page says of the products a plan left out because they are
+ * tickets of an event: a paragraph each, with the link to the event's page.
+ *
+ * @param array $skipped pg_cart_quote_plan()['skipped']
+ * @return string HTML, '' for none
+ */
+function pg_cart_quote_dates_html(array $skipped)
+{
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/event_ticket_only.php');
+    $html = '';
+
+    foreach ($skipped as $line) {
+        if ($line['reason'] === 'date') {
+            $html .= '<p>' . pg_event_ticket_only_html(pg_event_ticket_only_refusal($line['product_id'])) . '</p>';
+        }
+    }
+
+    return $html;
 }
 
 /**
@@ -378,6 +405,11 @@ function pg_cart_quote_create_refusal($contact_id, $contact_found, array $clean,
             return array('code' => 'product_unavailable', 'field' => 'lines', 'error' => lang(array(
                 'string' => 'Product {var:1} cannot go into a cart quote: it is not in the catalogue, is switched off or is a donation.',
                 'vars'   => (int) $line['product_id'])));
+        }
+
+        // A ticket of an event is sold with its date alone.
+        if ((string) ($product['date_refusal'] ?? '') !== '') {
+            return array('code' => 'product_unavailable', 'field' => 'lines', 'error' => $product['date_refusal']);
         }
 
         // A smaller limit of the product cuts the line in the cart, which
@@ -496,6 +528,12 @@ function pg_cart_quote_create_check($contact_id, $lines, $valid_until, $now = nu
 
         foreach ((array) db_items("SELECT id, name, short_description, enabled, selection_type, gift_card, form, form_quantity_type, inventory, " . pg_stock_web_sql('products') . " AS inventory_quantity, backorder, maximum_quantity FROM products WHERE id IN (" . implode(',', $ids) . ")" . pg_catalog_bin_live_sql('products')) as $row) {
             $products[(int) $row['id']] = $row;
+        }
+
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/event_ticket_only.php');
+
+        foreach (array_keys(pg_event_ticket_only(array_keys($products))) as $id) {
+            $products[$id]['date_refusal'] = pg_event_ticket_only_refusal($id);
         }
     }
 
@@ -668,6 +706,12 @@ function pg_cart_quote_products(array $lines)
         $products[(int) $row['id']] = $row;
     }
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/event_ticket_only.php');
+
+    foreach (array_keys(pg_event_ticket_only(array_keys($products))) as $id) {
+        $products[$id]['needs_date'] = true;
+    }
+
     return $products;
 }
 
@@ -689,7 +733,8 @@ function pg_cart_quote_cart_products($order_id)
  *
  * @param string $token
  * @return array state (open | ordered | expired | cancelled | invalid),
- *               lines (list of name, quantity), skipped (count), valid_until
+ *               lines (list of name, quantity), skipped (count), valid_until,
+ *               dates of an open one (pg_cart_quote_dates_html())
  */
 function pg_cart_quote_view($token)
 {
@@ -721,6 +766,7 @@ function pg_cart_quote_view($token)
     }
 
     $view['skipped'] = count($plan['skipped']);
+    $view['dates'] = pg_cart_quote_dates_html($plan['skipped']);
 
     return $view;
 }

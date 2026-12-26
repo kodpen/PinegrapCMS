@@ -329,7 +329,7 @@ if (!empty($_POST['quick_add'])) {
                     $quantity_refusal = pg_line_quantity_refusal_take();
                     if ($quantity_refusal !== '') {
                         $order_item_added = false;
-                        $liveform->mark_error('quick_add_quantity', h($quantity_refusal));
+                        $liveform->mark_error('quick_add_quantity', pg_line_quantity_refusal_html($quantity_refusal));
                     }
 
                     // If a quick add order item was added, then offers for this order need to be refreshed,

@@ -97,6 +97,8 @@ if (!empty($_GET['added'])) {
     $ro_body .= '<p>' . h(lang('The products are in your cart.')) . '</p>';
 }
 
+$ro_body .= pg_cart_quote_dates_html($ro_plan['skipped']);
+
 if ($ro_plan['add']) {
     $ro_body .= '<table class="table"><thead><tr><th scope="col">' . h(lang('Product')) . '</th><th scope="col" class="text-end">' . h(lang('Quantity')) . '</th></tr></thead><tbody>';
 

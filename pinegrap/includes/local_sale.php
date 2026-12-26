@@ -653,7 +653,10 @@ function local_sale_product_refusal($product)
         return lang('A donation without a price cannot be sold at the counter: its amount is entered on the site.');
     }
 
-    return '';
+    // A ticket of an event needs its date (a cart line's id is not the product's).
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/event_ticket_only.php');
+
+    return pg_event_ticket_only_reason($product['product_id'] ?? $product['id'] ?? 0);
 }
 
 /**

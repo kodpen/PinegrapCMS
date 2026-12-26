@@ -6556,6 +6556,7 @@
     "The last column of a status cannot be deleted.": "Bir durumun son sütunu silinemez.",
     "The last column of a status stays": "Bir durumun son sütunu kalır",
     "The last complete read of {var:1} did not find this card.": "{var:1} listesinin son tam okumasında bu kart yoktu.",
+    "The last date of the event {var:1} is over, so it is sold without a date again.": "{var:1} etkinliğinin son tarihi geçti, bu yüzden yeniden tarihsiz satılıyor.",
     "The last day before you started here. Leave an account empty when nothing was owed.": "Burada başlamadan önceki son gün. Borç yoksa cari hesabı boş bırakın.",
     "The last day cannot be before the first day.": "Son gün ilk günden önce olamaz.",
     "The last day cannot be before the first.": "Son gün ilk günden önce olamaz.",
