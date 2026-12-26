@@ -1,7 +1,7 @@
 ---
 name: event-ticket-kinds-site
 description: How the site sells an event's kinds of ticket: the reserve form with a quantity a kind, cart, checkout, order, mails and tickets that name the kind, the waiting list by kind
-module: event_ticket_form
+module: event_ticket_kinds
 ---
 
 ## How does the site sell an event's kinds of ticket?
