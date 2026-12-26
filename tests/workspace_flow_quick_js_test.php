@@ -601,33 +601,3 @@ function test_workspace_flow_quick_js_start_form()
 	pg_assert_false(isset($out[1][1]['page_id']));
 	pg_assert_same(array('event' => 'order.created'), $out[2][0]);
 }
-
-// An assistant's job keeps the key of the ready setup that brought it, so
-// the server takes its settings from there; no other step has one.
-function test_workspace_flow_quick_js_assistant_preset_is_sent()
-{
-	$out = workspace_flow_quick_js_test_run('var steps = Q.fromRecipe({ steps: [{ kind: "assist", preset: "assist_daily", config: { instruction: "" } }, { kind: "notify", config: {} }] }, []);
-		return [steps, Q.sentSteps(steps)];');
-
-	if ($out === null) {
-		return;
-	}
-
-	foreach ($out as $steps) {
-		pg_assert_same('assist_daily', $steps[0]['preset'] ?? null);
-		pg_assert_false(isset($steps[1]['preset']));
-	}
-}
-
-// A flow of a ready setup is named after it; one chosen step by step takes
-// its start's sentence.
-function test_workspace_flow_quick_js_named_after_the_setup()
-{
-	$out = workspace_flow_quick_js_test_run('return [Q.fresh("manual", { title: "Give the assistant a daily job", steps: [] }).name, Q.fresh("manual").name];');
-
-	if ($out === null) {
-		return;
-	}
-
-	pg_assert_same(array('Give the assistant a daily job', ''), $out);
-}

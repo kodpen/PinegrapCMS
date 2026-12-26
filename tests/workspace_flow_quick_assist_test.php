@@ -20,6 +20,7 @@ if (!defined('PG_TEST_RUNNER')) {
 }
 
 require_once(__DIR__ . '/workspace_flow_quick_test.php');
+require_once(__DIR__ . '/workspace_flow_quick_js_test.php');
 
 // The setups with an assistant's job.
 function workspace_flow_quick_assist_test_keys()
@@ -223,4 +224,34 @@ function test_workspace_flow_quick_assist_post_and_answer_stay_inside()
 	pg_assert_same('record_get', ws_flow_quick_test_node($built['graph'], 'read')['kind'], 'the message is read');
 	pg_assert_contains('{{node.step1.answer}}', ws_flow_quick_test_node($built['graph'], 'step2')['config']['description']);
 	pg_assert_same(array(), ws_flow_problems($built['graph']));
+}
+
+// An assistant's job keeps the key of the ready setup that brought it, so
+// the server takes its settings from there; no other step has one.
+function test_workspace_flow_quick_js_assistant_preset_is_sent()
+{
+	$out = workspace_flow_quick_js_test_run('var steps = Q.fromRecipe({ steps: [{ kind: "assist", preset: "assist_daily", config: { instruction: "" } }, { kind: "notify", config: {} }] }, []);
+		return [steps, Q.sentSteps(steps)];');
+
+	if ($out === null) {
+		return;
+	}
+
+	foreach ($out as $steps) {
+		pg_assert_same('assist_daily', $steps[0]['preset'] ?? null);
+		pg_assert_false(isset($steps[1]['preset']));
+	}
+}
+
+// A flow of a ready setup is named after it; one chosen step by step takes
+// its start's sentence.
+function test_workspace_flow_quick_js_named_after_the_setup()
+{
+	$out = workspace_flow_quick_js_test_run('return [Q.fresh("manual", { title: "Give the assistant a daily job", steps: [] }).name, Q.fresh("manual").name];');
+
+	if ($out === null) {
+		return;
+	}
+
+	pg_assert_same(array('Give the assistant a daily job', ''), $out);
 }

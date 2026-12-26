@@ -9,7 +9,7 @@ description: How a ready setup (recipe) of Flows quick setup is written: one fil
 
 ## How is one written?
 - `$make->recipe(key, title, icon, fits, steps, help, extra)`. `fits`: start keys (`event:order.created`, `schedule`, `no_order`), the first one the person has is taken; or `record`, any start about a record: the dialog then asks for the start.
-- Steps by the parts of `WsFlowRecipeParts` (`flow_recipes.php`): `mail()`, `sms()` (to the record's person), `task()`, `tell()`, `wait()`, `assist()` ([[workspace-flows-recipe-assistant]]); any other box is `array('kind' => …, 'config' => …)`, a condition or loop with `steps` of its own.
+- Steps by the parts of `WsFlowRecipeParts` (`flow_recipes.php`): `mail()`, `sms()` (to the record's person), `task()`, `tell()`, `wait()`; any other box is `array('kind' => …, 'config' => …)`, a condition or loop with `steps` of its own.
 - `extra`: `config`, the start box's settings (`$make->daily('09:00')`, `weekly('09:00', 1)`, `monthly('09:00')` for a `schedule` start), and `only_when`, rows of field, op and value; a row with value '' is asked on the first stage, and Next waits for it.
 - Texts in `lang()` with a literal, Turkish by `tools/tr_add.php`.
 
@@ -25,4 +25,4 @@ description: How a ready setup (recipe) of Flows quick setup is written: one fil
 
 Tests: `tests/workspace_flow_recipes_test.php`, `tests/workspace_flow_site_words_test.php`.
 
-Related: docs/memory/workspace/workspace-flows-quick-setup.md, docs/memory/workspace/workspace-flows-quick-setup-dialog.md
+Related: docs/memory/workspace/workspace-flows-recipe-assistant.md (the part `assist()`), docs/memory/workspace/workspace-flows-quick-setup.md, docs/memory/workspace/workspace-flows-quick-setup-dialog.md
