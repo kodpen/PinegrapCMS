@@ -81,49 +81,159 @@ function pg_visitors_content_window($from_ts, $to_ts)
  * item is one row per item, whichever page showed it. The pages list holds
  * the records (form items) too, each one row ranked by its views.
  *
+ * The views are added up by numbers alone and the names read for the rows
+ * that made the list: a recorded name in the grouping made a temporary table
+ * too wide for memory, ten times as slow on a site with many pages.
+ *
  * @param string $kind   a key of pg_visitors_content_kinds()
  * @param array  $window pg_visitors_content_window()
  * @param int    $limit
+ * @param bool   $names  false for rows that are only looked up by
+ *                       pg_visitors_content_key(): page_name is then ''
+ *                       where the row has an id
  * @return array list of array('page_id', 'page_name', 'item_type', 'item_id', 'views')
  */
-function pg_visitors_content_read($kind, array $window, $limit)
+function pg_visitors_content_read($kind, array $window, $limit, $names = true)
 {
     if (!function_exists('pg_visitor_rollup_ready') || !pg_visitor_rollup_ready()) {
         return array();
     }
 
+    $limit = max(1, (int) $limit);
+    $dates = "stat_date >= ? AND (stat_date < ? OR (stat_date = ? AND stat_hour <= ?))";
+    $values = array((string) $window['first'], (string) $window['last'], (string) $window['last'], (int) $window['last_hour']);
+
     if ($kind === 'page') {
-        $where = "(item_type = '' OR (item_type = 'form' AND item_id > 0))";
-        // The table's columns: the select list names its MAX() results
-        // page_id and page_name too, so bare names here are ambiguous. A
-        // record is one row by its id, a page by its id or its name.
-        $group = "visitor_content_hourly.item_type, CASE WHEN visitor_content_hourly.item_type = 'form' THEN visitor_content_hourly.item_id ELSE visitor_content_hourly.page_id END, CASE WHEN visitor_content_hourly.item_type = '' AND visitor_content_hourly.page_id = 0 THEN visitor_content_hourly.page_name ELSE '' END";
-        $item = "visitor_content_hourly.item_type, MAX(CASE WHEN visitor_content_hourly.item_type = 'form' THEN visitor_content_hourly.item_id ELSE 0 END) AS item_id";
+        $where = "((item_type = '' AND page_id > 0) OR (item_type = 'form' AND item_id > 0))";
+        $record = "CASE WHEN item_type = 'form' THEN 1 ELSE 0 END";
+        $number = "CASE WHEN item_type = 'form' THEN item_id ELSE page_id END";
     } else {
         $where = "item_type = '" . e($kind) . "' AND item_id > 0";
-        $group = "item_id";
-        $item = "'" . e($kind) . "' AS item_type, item_id";
+        $record = "1";
+        $number = "item_id";
     }
 
     $result = db_q(
-        "SELECT MAX(page_id) AS page_id, MAX(page_name) AS page_name, " . $item . ", SUM(views) AS views
+        "SELECT " . $record . " AS is_item, " . $number . " AS number, MAX(page_id) AS top_page_id, SUM(views) AS total_views
          FROM visitor_content_hourly
-         WHERE " . $where . "
-           AND stat_date >= ?
-           AND (stat_date < ? OR (stat_date = ? AND stat_hour <= ?))
-         GROUP BY " . $group . "
-         ORDER BY views DESC, page_id ASC, item_id ASC
+         WHERE " . $where . " AND " . $dates . "
+         GROUP BY " . (($kind === 'page') ? "is_item, " : '') . "number
+         ORDER BY total_views DESC, top_page_id ASC, is_item ASC, number ASC
          LIMIT ?",
-        array((string) $window['first'], (string) $window['last'], (string) $window['last'], (int) $window['last_hour'], max(1, (int) $limit))
+        array_merge($values, array($limit))
     );
 
     $rows = array();
 
-    if ($result) {
-        while ($row = @mysqli_fetch_assoc($result)) {
-            $row['views'] = (int) $row['views'];
-            $rows[] = $row;
+    while ($result && ($row = @mysqli_fetch_assoc($result))) {
+        $item = ((int) $row['is_item'] === 1);
+
+        $rows[] = array(
+            'page_id'   => (int) $row['top_page_id'],
+            'page_name' => '',
+            'item_type' => $item ? (($kind === 'page') ? 'form' : (string) $kind) : '',
+            'item_id'   => $item ? (int) $row['number'] : 0,
+            'views'     => (int) $row['total_views'],
+        );
+    }
+
+    if ($names) {
+        $rows = pg_visitors_content_names($rows, $dates, $values);
+    }
+
+    // Pages without an id, one row a name: an hour holds one such bucket, so
+    // they are few and the index on the page id finds them.
+    if ($kind === 'page') {
+        $result = db_q(
+            "SELECT MAX(page_name) AS top_name, SUM(views) AS total_views
+             FROM visitor_content_hourly
+             WHERE item_type = '' AND page_id = 0 AND " . $dates . "
+             GROUP BY page_name
+             ORDER BY total_views DESC, top_name ASC
+             LIMIT ?",
+            array_merge($values, array($limit))
+        );
+
+        while ($result && ($row = @mysqli_fetch_assoc($result))) {
+            $rows[] = array('page_id' => 0, 'page_name' => (string) $row['top_name'], 'item_type' => '', 'item_id' => 0, 'views' => (int) $row['total_views']);
         }
+
+        $rows = pg_visitors_content_rank($rows, $limit);
+    }
+
+    return $rows;
+}
+
+/**
+ * Content rows by views, largest first, then by page and item, cut to a
+ * limit; equal rows keep their order. Pure.
+ *
+ * @param array $rows
+ * @param int   $limit
+ * @return array
+ */
+function pg_visitors_content_rank(array $rows, $limit)
+{
+    $rows = array_values($rows);
+    $order = array();
+
+    // The place in the list breaks a tie: PHP 7 does not sort stably.
+    foreach ($rows as $place => $row) {
+        $order[] = array(-(int) $row['views'], (int) $row['page_id'], (int) $row['item_id'], $place);
+    }
+
+    sort($order);
+
+    $out = array();
+
+    foreach (array_slice($order, 0, max(1, (int) $limit)) as $key) {
+        $out[] = $rows[$key[3]];
+    }
+
+    return $out;
+}
+
+/**
+ * Content rows with the name each was recorded under in the window, the last
+ * by the alphabet where a page was renamed or an item shown under several.
+ *
+ * @param array  $rows   pg_visitors_content_read() rows with an id
+ * @param string $dates  the window's condition
+ * @param array  $values its values
+ * @return array
+ */
+function pg_visitors_content_names(array $rows, $dates, array $values)
+{
+    $ids = array();
+
+    foreach ($rows as $row) {
+        $type = (string) $row['item_type'];
+        $ids[$type][] = (int) (($type === '') ? $row['page_id'] : $row['item_id']);
+    }
+
+    $found = array();
+
+    foreach ($ids as $type => $numbers) {
+        $type = (string) $type;
+        $column = ($type === '') ? 'page_id' : 'item_id';
+
+        $result = db_q(
+            "SELECT " . $column . " AS number, MAX(page_name) AS top_name
+             FROM visitor_content_hourly
+             WHERE item_type = ? AND " . $column . " IN (" . implode(', ', array_fill(0, count($numbers), '?')) . ") AND " . $dates . "
+             GROUP BY " . $column,
+            array_merge(array($type), $numbers, $values)
+        );
+
+        while ($result && ($row = @mysqli_fetch_assoc($result))) {
+            $found[$type][(int) $row['number']] = (string) $row['top_name'];
+        }
+    }
+
+    foreach ($rows as $index => $row) {
+        $type = (string) $row['item_type'];
+        $number = (int) (($type === '') ? $row['page_id'] : $row['item_id']);
+        $rows[$index]['page_name'] = $found[$type][$number] ?? '';
     }
 
     return $rows;
@@ -536,7 +646,7 @@ function pg_visitors_section_content(array $period, array $user)
 
         $rows = pg_visitors_content_rows(
             $rows,
-            $compare ? pg_visitors_content_read($kind, $previous, PG_VISITORS_CONTENT_DEPTH) : null,
+            $compare ? pg_visitors_content_read($kind, $previous, PG_VISITORS_CONTENT_DEPTH, false) : null,
             PG_VISITORS_CONTENT_TOP
         );
 

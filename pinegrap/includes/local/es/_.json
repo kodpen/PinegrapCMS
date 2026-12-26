@@ -963,6 +963,7 @@
     "{var:1} already here": "{var:1} ya están aquí",
     "{var:1} already matches the sketch: no section had to change.": "{var:1} ya coincide con el boceto: no hubo que cambiar ninguna sección.",
     "{var:1} already waits for {var:2}, so {var:2} cannot wait for it.": "{var:1} ya espera a {var:2}, así que {var:2} no puede esperarla.",
+    "{var:1} already withdrawn from, returned or refunded": "{var:1} ya desistido, devuelto o reembolsado",
     "{var:1} always allowed": "{var:1} siempre permitidos",
     "{var:1} amount": "Importe de {var:1}",
     "{var:1} an hour for one e-mail domain": "{var:1} por hora para un dominio de correo",

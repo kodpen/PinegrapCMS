@@ -33,6 +33,7 @@ require_once(PG_FUNCTIONS_DIR . '/includes/api/resources/guide.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/api/resources/file_drawings.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/api/resources/file_drawings_3d.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/picture_drawing_3d.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/api_canvas_drawing3d.php');
 
 const API_DRAWING_3D_SCENE = '{"size":[1600,900],"stage":"#e6dcff","items":[{"id":"cup","object":"sneaker","at":[0.7,0],"colors":{}}]}';
 
@@ -474,6 +475,134 @@ function test_picture_drawing_3d_ground()
 	pg_assert_same(null, pg_picture_drawing_3d_ground(api_drawing_3d_test_doc(1600, 900), $ground, 1, 1, array('keep' => function () {
 		return null;
 	}) + $context), 'not kept');
+}
+
+// ── On a thing of the drawing ────────────────────────────────────────────────
+
+const API_DRAWING_3D_TAG = '{"size":[1600,800],"stage":"lilac","items":[{"id":"cup","object":"sneaker"},{"id":"tag","object":"price-tag","blank":true,"colors":{}}]}';
+
+// The price on the tag, as an operation of POST /files/drawings.
+function api_drawing_3d_test_price($id, array $on = array(), array $more = array())
+{
+	return $more + array('op' => 'add', 'type' => 'text', 'text' => '-20 %', 'on' => $on + array('drawing' => $id, 'item' => 'tag'));
+}
+
+// Lays operations over a picture with one text, on a draft of this
+// application: api_file_drawing_3d_laid()'s answer.
+function api_drawing_3d_test_laid($id, array $operations, array $context)
+{
+	return api_file_drawing_3d_laid(api_drawing_3d_test_doc(1600, 800), $id, $operations, api_drawing_3d_test_app(), function ($op) {
+		return (($op['file_id'] ?? 0) === 9) ? array('id' => 9, 'url' => '/logo.png', 'width' => 200, 'height' => 100, 'name' => 'logo.png') : null;
+	}, array('layout' => 'drawing_3d_words_test_layout') + $context);
+}
+
+function test_api_drawing_3d_price_on_a_thing()
+{
+	$context = api_drawing_3d_test_context($asked);
+	$told = api_drawing_3d_test_draw(array('scene' => API_DRAWING_3D_TAG), api_drawing_3d_test_app(), $context);
+	$asked = 0;
+	$made = api_drawing_3d_test_laid($told['id'], array(api_drawing_3d_test_price($told['id']), array('op' => 'add', 'type' => 'picture', 'file_id' => 9, 'on' => array('drawing' => $told['id'], 'item' => 'tag'))), $context);
+
+	pg_assert_same('', $made['error'] ?? '');
+	pg_assert_same(0, $asked, 'a rehearsal asks the drawing service nothing');
+
+	list($ground, $words, $price, $logo) = $made['doc']->layers;
+	pg_assert_same(array('image', 'Kahve', 'text', 'image'), array($ground->type, $words->text, $price->type, $logo->type), 'the drawing beneath, its things written on above');
+	pg_assert_same(array($ground->id, $ground->id, 'tag', true), array($price->att, $price->on->layer, $price->on->item, $price->on->fit), 'it goes with the thing when the drawing is changed');
+
+	$place = pg_drawing_3d_place(json_decode(json_encode($ground), true), 'tag');
+	list($first, $second) = $made['laid'];
+	pg_assert_same(array('tag', 0, 'text', '-20 %', ''), array($first['item'], $first['n'], $first['type'], $first['text'], $first['file']));
+	pg_assert_same(array('picture', '', '9'), array($second['type'], $second['text'], $second['file']));
+
+	foreach ($made['laid'] as $one) {
+		pg_assert_true((abs($one['x'] + $one['w'] / 2 - $place['x'] - $place['w'] / 2) < 0.1) && ($one['w'] <= $place['w'] + 0.01) && ($one['h'] <= $place['h'] + 0.01), $one['type'] . ' is told inside its place');
+	}
+
+	pg_assert_same(array(true, true), array_column($made['laid'], 'inside'));
+
+	// A board of another shape cuts the drawing, and what stands on it.
+	$cut = api_file_drawing_3d_laid(api_drawing_3d_test_doc(300, 800), $told['id'], array(api_drawing_3d_test_price($told['id'])), api_drawing_3d_test_app(), null, array('layout' => 'drawing_3d_words_test_layout') + $context);
+	$box = $cut['laid'][0];
+	pg_assert_same(($box['x'] >= 0) && ($box['x'] + $box['w'] <= 300), $box['inside'], 'told whether it is seen whole');
+
+	// Its full size comes in as for a drawing without operations.
+	$laid = pg_picture_drawing_3d_ground($made['doc'], array('op' => null), 1, 1, array('keep' => function () {
+		return array('id' => 71, 'url' => '/cover.png');
+	}) + $context);
+	pg_assert_same(array(4, '/cover.png', 'final'), array(count($laid['doc']->layers), $laid['doc']->layers[0]->src, $laid['doc']->layers[0]->drawing3d->kind), 'laid once');
+	pg_assert_same('tag', $laid['doc']->layers[2]->on->item);
+}
+
+// Each refusal is the sentence a channel's canvas gives for the same call.
+function test_api_drawing_3d_on_refused_as_on_a_canvas()
+{
+	$context = api_drawing_3d_test_context($asked);
+	$app = api_drawing_3d_test_app();
+	$told = api_drawing_3d_test_draw(array('scene' => API_DRAWING_3D_TAG), $app, $context);
+	$id = $told['id'];
+	$other = api_drawing_3d_test_draw(array('scene' => API_DRAWING_3D_SCENE), $app, $context)['id'];
+	$canvas = function (array $operations) use ($id, $app, $context) {
+		$drafts = ws_api_canvas_drawing_drafts(ws_api_canvas_drawing_names($id, $operations), $id, $app, $context);
+
+		return $drafts['error'] ?? ws_api_canvas_drawing_said(ws_canvas_design3d_made(array('drawing' => $id, 'operations' => $operations), $drafts + array('placed' => 0, 'layout' => 'drawing_3d_words_test_layout'))['error'], 0);
+	};
+
+	foreach (array(
+		'an unknown thing'           => array(api_drawing_3d_test_price($id, array('item' => 'box')), array('Operation 0: ', '"box"', 'they have on tag.')),
+		'a place it does not have'   => array(api_drawing_3d_test_price($id, array('n' => 4)), array('no place 4 on "tag"')),
+		'a place beside on'          => array(api_drawing_3d_test_price($id, array(), array('x' => 5)), array('x, y, w and h')),
+		'on of another shape'        => array(api_drawing_3d_test_price($id, array('thing' => 'tag')), array('on is {')),
+		'a kind that takes no on'    => array(api_drawing_3d_test_price($id, array(), array('type' => 'shape', 'shape' => 'ellipse')), array('on is for a text or a picture')),
+		'a draft not in the picture' => array(api_drawing_3d_test_price($other), array('is not on the canvas')),
+		'a draft nobody drew'        => array(api_drawing_3d_test_price(str_repeat('0', 64)), array(api_file_drawing_3d_unknown())),
+		'a field no text takes'      => array(api_drawing_3d_test_price($id, array(), array('colour' => 'red')), array('colour')),
+	) as $what => $case) {
+		$made = api_drawing_3d_test_laid($id, array($case[0]), $context);
+		pg_assert_same($canvas(array($case[0])), $made['error'] ?? null, $what);
+		pg_assert_same('operations', $made['field'], $what);
+
+		foreach ($case[1] as $part) {
+			pg_assert_contains($part, $made['error'], $what);
+		}
+	}
+
+	pg_assert_contains('Operation 1: ', api_drawing_3d_test_laid($id, array(api_drawing_3d_test_price($id), api_drawing_3d_test_price($id, array('item' => 'box'))), $context)['error'], 'the caller\'s own numbers');
+
+	// A thing without a place is no thing to write on, whatever is in it.
+	pg_assert_contains('none of its things has one', api_drawing_3d_test_laid($other, array(api_drawing_3d_test_price($other, array('item' => 'cup'))), $context)['error']);
+
+	// Only what stands on a thing: the rest of a canvas's operations is not
+	// for a file, whose free texts are layers.
+	foreach (array(array('op' => 'add', 'type' => 'text', 'text' => 'Free'), array('op' => 'remove', 'layer' => 'l1'), array('op' => 'redraw', 'layer' => 'l1', 'drawing' => $id), 'text') as $op) {
+		$made = api_drawing_3d_test_laid($id, array(api_drawing_3d_test_price($id), $op), $context);
+		pg_assert_contains('1', $made['error'], json_encode($op));
+		pg_assert_same('operations', $made['field'], json_encode($op));
+	}
+}
+
+function test_api_drawing_3d_on_in_the_route()
+{
+	$route = array_column(api_schema(), null, 'id')['files.drawings.create'];
+	$params = array_column($route['params'], null, 'name');
+
+	pg_assert_same('drawing_3d', $params['operations']['needs'] ?? '');
+	pg_assert_contains('"on":{', $params['operations']['description']);
+	pg_assert_contains('operations', $route['details']);
+	pg_assert_true(isset($route['returns']['laid']));
+
+	// Checked and told before the rehearsal ends.
+	$create = pg_test_function_source('api_file_drawings_create');
+	$stop = strpos($create, 'api_dry_run_stop(');
+	pg_assert_true(strpos($create, 'api_file_drawing_read(') < $stop);
+	pg_assert_contains("'laid' => \$read['laid']", substr($create, $stop, 300));
+
+	$text = pg_agent_guide_topic_text(pg_agent_guide_registry(), '3d', array('drawing_3d'));
+	pg_assert_contains('"on":{"drawing"', $text, 'a site without the Workspace is told it too');
+
+	foreach (array('ws_canvas_design3d_made', 'api_file_drawing_3d_laid') as $one) {
+		pg_assert_contains('ws_canvas_design3d_over(', pg_test_function_source($one), $one . ' has no reading of its own');
+	}
 }
 
 function test_api_drawing_3d_ground_is_the_applications()

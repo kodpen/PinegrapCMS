@@ -2701,6 +2701,7 @@ function ws_flow_run_start($viewer, $flow, $data = array())
     // that application's (ws_tasks.app_id), whenever the box runs.
     if (($app_id = ws_task_request_app()) > 0) {
         $context['app_id'] = $app_id;
+        $context['agent'] = ws_flow_run_agent_app($app_id);
     }
 
     $context = json_encode($context, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
@@ -5186,6 +5187,7 @@ function ws_flow_chain_start($run, $step, $node, $owner)
     // A run an application started passes its mark on to the runs it starts.
     if ((int) ($source_context['app_id'] ?? 0) > 0) {
         $context['app_id'] = (int) $source_context['app_id'];
+        $context['agent'] = ws_flow_run_by_agent($source_context);
     }
 
     $context = json_encode($context, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
