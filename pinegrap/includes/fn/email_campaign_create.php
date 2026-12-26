@@ -498,7 +498,7 @@ function pg_email_campaign_page_body($page_id)
 {
     require_once(PG_FUNCTIONS_DIR . '/get_page_content.php');
 
-    $body = (string) get_page_content($page_id, '', '', 'preview', true);
+    $body = (string) get_page_content($page_id, '', '', 'preview', true, array('email_sent' => true));
 
     return pg_email_campaign_without_token($body, (string) ($_SESSION['software']['token'] ?? ''));
 }

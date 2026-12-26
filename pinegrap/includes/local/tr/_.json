@@ -3607,6 +3607,8 @@
     "{var:1}, ended on {var:2}": "{var:1}, {var:2} tarihinde bitti",
     "{var:1}, founder": "{var:1}, kurucu",
     "{var:1}, founder of the boutique": "{var:1}, butiğin kurucusu",
+    "{var:1}, in a region on {var:2}": "{var:1} (bölgenin yeri: {var:2})",
+    "{var:1}, in a region on {var:2} and {var:3} more": "{var:1} (bölgenin yeri: {var:2} ve {var:3} sayfa daha)",
     "{var:1}, in {var:2}": "{var:1}, {var:2} kanalında",
     "{var:1}, next charge on {var:2}.": "{var:1}, sonraki tahsilat {var:2}.",
     "{var:1}, on Claude's proposal": "{var:1}, Claude'un önerisiyle",

@@ -155,7 +155,8 @@ function pg_cart_link_ids($html)
 
 /**
  * Whether one of the content's System Regions draws the classic shopping
- * cart or express order. An unnamed region is the page's own.
+ * cart or express order. An unnamed region is the page's own; a named page
+ * asks its right to view (pg_region_page_shown()).
  *
  * @param string $html
  * @param string $page_type the drawn page's type
@@ -181,7 +182,19 @@ function pg_cart_region_page_drawn($html, $page_type)
         }
     }
 
-    return $names && ((int) db_value("SELECT COUNT(*) FROM page WHERE page_name IN (" . implode(',', $names) . ") AND page_type IN ('" . implode("','", $cart_types) . "')") > 0);
+    if (!$names) {
+        return false;
+    }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/page_answer.php');
+
+    foreach ((array) db_items("SELECT page_folder FROM page WHERE page_name IN (" . implode(',', $names) . ") AND page_type IN ('" . implode("','", $cart_types) . "')") as $row) {
+        if (pg_region_page_shown($row['page_folder'])) {
+            return true;
+        }
+    }
+
+    return false;
 }
 
 /**

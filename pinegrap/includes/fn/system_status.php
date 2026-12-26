@@ -2449,6 +2449,7 @@ function get_system_status_checks()
         'WebP At Own Address'      => 'WebP',
         'Object Storage'           => 'Storage',
         'Detail Date Filters'      => 'Date filters',
+        'Regions of Closed Pages'  => 'Closed pages',
         'Canvas Drawing'           => 'Canvas',
         'Unlisted Proxy'           => 'Proxy',
         'Payment Mode'             => 'Payments',
@@ -2504,6 +2505,7 @@ function get_system_status_checks()
         'e-Fatura Threshold',
         'Object Storage',
         'Detail Date Filters',
+        'Regions of Closed Pages',
         'Unlisted Proxy',
         'Payment Mode',
         'Tax Zone',
@@ -5495,6 +5497,28 @@ function get_system_status_checks()
             ($detail_dates['count'] === 1) ? lang('1 widget') : lang(array('string' => '{var:1} widgets', 'vars' => pg_format_number($detail_dates['count'], 0))),
             '',
             $detail_dates['rows']
+        );
+    }
+
+    // System regions that name a page not open to everybody
+    // (includes/fn/region_right_status.php)
+    //
+    // A grey tile, not scored: the region keeps to the named page's folder,
+    // and only the site knows whether everybody was to see it. Its rows lead
+    // to the named pages; nothing here changes who may see them.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/region_right_status.php');
+
+    $closed_regions = pg_region_right_status();
+
+    if ($closed_regions !== null) {
+        $output .= $makeIcon(
+            'bi-eye-slash',
+            'fg-secondary',
+            'Regions of Closed Pages',
+            'A System region that shows another page is empty for a visitor who may not open that page. These pages are not open to everyone, so a visitor who is not signed in sees nothing in their regions. A page everyone should see belongs in a public folder.',
+            ($closed_regions['count'] === 1) ? lang('1 page') : lang(array('string' => '{var:1} pages', 'vars' => pg_format_number($closed_regions['count'], 0))),
+            '',
+            $closed_regions['rows']
         );
     }
 

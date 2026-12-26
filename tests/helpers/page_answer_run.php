@@ -79,6 +79,11 @@ function db_items($sql)
 			? array(array('aclfolder_folder' => '3', 'rights' => '1', 'expiration_date' => '0000-00-00')) : array();
 	}
 
+	// pg_cart_region_page_drawn(): the cart page is named after its folder.
+	if (preg_match("/^SELECT page_folder FROM page WHERE page_name IN \('cart-(\d+)'\)/", $sql, $match)) {
+		return array(array('page_folder' => $match[1]));
+	}
+
 	if (strpos($sql, 'folder_parent') === false) {
 		return array();
 	}
@@ -147,6 +152,7 @@ define('PG_FUNCTIONS_DIR', dirname(dirname(__DIR__)) . '/pinegrap');
 require_once(PG_FUNCTIONS_DIR . '/includes/authentication.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/page_answer.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/classic_catalog.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/cart_header_late.php');
 
 $result = array('pages' => array(), 'gone' => array());
 
@@ -186,5 +192,11 @@ $result['shop off'] = pg_catalog_address_gone('catalog', 11);
 $GLOBALS['run_shop_off'] = false;
 $GLOBALS['run_seo'] = true;
 $result['seo'] = pg_catalog_address_gone('catalog', 11);
+
+foreach (array_keys($GLOBALS['run_folders']) as $folder) {
+	$result['region'][$folder] = pg_region_page_shown($folder);
+	$result['region sent'][$folder] = pg_region_page_shown($folder, true);
+	$result['cart region'][$folder] = pg_cart_region_page_drawn('<main><system>cart-' . $folder . '</system></main>', 'standard');
+}
 
 echo '@@RESULT@@' . json_encode($result);
