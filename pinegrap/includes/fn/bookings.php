@@ -295,10 +295,12 @@ function pg_booking_day_ranges($staff, $day, $policy)
  * included (pg_booking_end_at()), fits before the range's end (one at
  * midnight goes on into a next day open from midnight), the start is no
  * earlier than now plus the lead time and
- * no later than now plus the horizon, and the slot with its buffers meets no
- * busy range.
+ * no later than now plus the horizon, the slot with its buffers meets no
+ * busy range, and each need of the service has a resource free then.
  *
- * @param array  $service array with length_minutes, buffer_before, buffer_after
+ * @param array  $service array with length_minutes, buffer_before,
+ *                        buffer_after; needs and needs_busy for a service
+ *                        that needs a room or device (pg_booking_service_at())
  * @param array  $staff   array with hours and exceptions (JSON text or arrays)
  * @param string $day     'YYYY-MM-DD' in the site's zone
  * @param array  $busy    list of array(start, end) unix ranges that are taken
@@ -373,7 +375,14 @@ function pg_booking_slots($service, $staff, $day, $busy, $now, $policy)
                 continue;
             }
 
-            if (!pg_booking_overlaps($start, $service, $busy, $zone)) {
+            $free = !pg_booking_overlaps($start, $service, $busy, $zone);
+
+            if ($free && !empty($service['needs'])) {
+                require_once(PG_FUNCTIONS_DIR . '/includes/fn/booking_resources.php');
+                $free = pg_booking_needs_met($service['needs'], $service['needs_busy'], $start, $service, $zone);
+            }
+
+            if ($free) {
                 $slots[] = $start;
             }
 
@@ -889,6 +898,42 @@ function pg_booking_lock_name($staff_id)
 }
 
 /**
+ * Whether a booking of a service takes rooms or devices. The service's row
+ * says it (pg_booking_service_needs_sql()); one read without that column is
+ * looked up by what is loaded here.
+ *
+ * @param array $service
+ * @return bool
+ */
+function pg_booking_takes_resources($service)
+{
+    if (isset($service['needs_resources']) && ((int) $service['needs_resources'] === 0)) {
+        return false;
+    }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/booking_resource_take.php');
+
+    return pg_booking_resources_ready();
+}
+
+/**
+ * A service as pg_booking_slots() needs it for the days between two times:
+ * with its rooms' and devices' busy times where it needs any.
+ *
+ * @param array $service booking_services row
+ * @param int   $from
+ * @param int   $until
+ * @param int   $now
+ * @param int   $except  a booking whose own resources are not busy: the one
+ *                       being moved
+ * @return array
+ */
+function pg_booking_service_at($service, $from, $until, $now, $except = 0)
+{
+    return pg_booking_takes_resources($service) ? pg_booking_service_with_needs($service, $from, $until, $now, $except) : $service;
+}
+
+/**
  * The customer columns of a booking from the caller's data, cut to their
  * column widths.
  *
@@ -929,7 +974,8 @@ function pg_booking_clear_expired_hold($staff_id, $start, $now)
             array((int) $now, (int) $staff_id, (int) $start, (int) $now));
     }
 
-    db_q("DELETE FROM bookings WHERE staff_id = ? AND start_at = ? AND status = 'held' AND hold_until < ?", array((int) $staff_id, (int) $start, (int) $now));
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/booking_resources.php');
+    db_q(pg_booking_delete_sql("staff_id = ? AND start_at = ? AND status = 'held' AND hold_until < ?"), array((int) $staff_id, (int) $start, (int) $now));
 }
 
 /**
@@ -967,7 +1013,9 @@ function pg_booking_rows_near($staff_id, $start, $end, $service, $except)
  * Writes one booking row under the staff member's lock: an expired hold on
  * the same start is removed first, a live booking that overlaps the slot with
  * the service's buffers refuses it, and the INSERT itself is refused by the
- * unique key (staff_id, slot_at) when another live row sits on the start.
+ * unique key (staff_id, slot_at) when another live row sits on the start. A
+ * service that needs a room or device takes one of each need in the same
+ * lock, and is refused as the slot is when one has none free.
  *
  * @param array  $booking service (array, as in pg_booking_slots()), service_id,
  *                        staff_id, start_at and the customer columns
@@ -1002,6 +1050,13 @@ function pg_booking_insert($booking, $status, $hold_until, $source, $now)
         return array('answer' => 'taken', 'id' => 0);
     }
 
+    $claim = pg_booking_takes_resources($service) ? pg_booking_resource_claim($booking['service_id'], $service, $start, 0, $now) : null;
+
+    if (($claim !== null) && ($claim['answer'] !== 'ok')) {
+        db_value("SELECT RELEASE_LOCK('" . e($lock) . "')");
+        return array('answer' => $claim['answer'], 'id' => 0);
+    }
+
     $customer = pg_booking_customer($booking);
 
     $result = db_q(
@@ -1013,6 +1068,11 @@ function pg_booking_insert($booking, $status, $hold_until, $source, $now)
 
     $answer = pg_booking_insert_answer($result, mysqli_errno(db::$con));
     $id = ($answer === 'ok') ? (int) mysqli_insert_id(db::$con) : 0;
+
+    if (($claim !== null) && !pg_booking_resource_settle($claim, $answer === 'ok', $id)) {
+        $answer = 'error';
+        $id = 0;
+    }
 
     db_value("SELECT RELEASE_LOCK('" . e($lock) . "')");
 
@@ -1037,7 +1097,8 @@ function pg_booking_hold($booking, $hold_minutes, $now, $source = 'site')
 /**
  * Confirms a booking. With an id it turns that hold into a request or a
  * confirmed booking while the hold lives ('expired' once it has run out or
- * is gone); without an id it books the slot at once (a staff-made booking)
+ * is gone, 'taken' when a room or device it needs is somebody else's);
+ * without an id it books the slot at once (a staff-made booking)
  * through the same INSERT, 'taken' when another row has it. The manage
  * token's hash is stored and the raw token returned for the link.
  *
@@ -1058,18 +1119,22 @@ function pg_booking_confirm($booking, $status, $now, $source = 'site')
 
     if ($id > 0) {
 
-        $result = db_q(
-            "UPDATE bookings
-            SET status = ?, hold_until = 0, user_id = ?, name = ?, email = ?, phone = ?, notes = ?, updated_at = ?
-            WHERE id = ? AND status = 'held' AND hold_until >= ?",
-            array($status, $customer['user_id'], $customer['name'], $customer['email'], $customer['phone'], $customer['notes'], (int) $now, $id, (int) $now));
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/booking_resources.php');
 
-        if (!$result) {
-            return array('answer' => 'error', 'id' => 0, 'token' => '');
-        }
+        $answer = pg_booking_row_write($id, function ($and) use ($status, $customer, $now, $id) {
+            $result = db_q(
+                "UPDATE bookings
+                SET status = ?, hold_until = 0, user_id = ?, name = ?, email = ?, phone = ?, notes = ?, updated_at = ?
+                WHERE id = ? AND status = 'held' AND hold_until >= ?" . $and,
+                array($status, $customer['user_id'], $customer['name'], $customer['email'], $customer['phone'], $customer['notes'], (int) $now, $id, (int) $now));
 
-        if (mysqli_affected_rows(db::$con) !== 1) {
-            return array('answer' => 'expired', 'id' => 0, 'token' => '');
+            return $result ? ((mysqli_affected_rows(db::$con) === 1) ? 'ok' : 'changed') : 'error';
+        }, function ($write) use ($id, $now) {
+            return pg_booking_resource_own_write($id, $now, true, $write);
+        });
+
+        if ($answer !== 'ok') {
+            return array('answer' => ($answer === 'changed') ? 'expired' : $answer, 'id' => 0, 'token' => '');
         }
 
     } else {

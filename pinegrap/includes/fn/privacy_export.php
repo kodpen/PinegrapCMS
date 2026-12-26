@@ -1411,6 +1411,11 @@ function pg_privacy_export_collect(array $found, $operator_id = 0)
             array(),
             array('manage_token', 'slot_at', 'hold_until')
         );
+
+        // The rooms and devices a booking took, by the names its customer is
+        // told; one kept from customers is not named.
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/booking_resources.php');
+        $sections['bookings']['rows'] = pg_booking_rows_with_resources($sections['bookings']['rows']);
     }
 
     // The person's own mobile numbers, as the erasure takes them: not an

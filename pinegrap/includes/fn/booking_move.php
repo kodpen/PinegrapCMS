@@ -214,7 +214,9 @@ function pg_booking_move_lock_order($from, $to)
  * Writes the move under the locks of both staff members: the overlap check
  * without the booking's own row, then one UPDATE that names the status, the
  * start and the member it was read with. The customer's link is not touched:
- * it opens the booking until its new end.
+ * it opens the booking until its new end. The booking keeps its room or
+ * device where that is free at the new time, else another of the same need is
+ * taken; with none free the move is refused, as an overlap is.
  *
  * @param array $booking  the bookings row read before
  * @param array $service  its booking_services row
@@ -252,17 +254,20 @@ function pg_booking_move_write($booking, $service, $staff_id, $start, $now)
     }
 
     if ($answer === '') {
-        $result = db_q(
-            "UPDATE bookings SET staff_id = ?, start_at = ?, end_at = ?, slot_at = ?, updated_at = ?
-            WHERE id = ? AND status = ? AND start_at = ? AND staff_id = ?",
-            array($staff_id, $start, $end, $start, (int) $now,
-                $id, (string) $booking['status'], (int) $booking['start_at'], (int) $booking['staff_id']));
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/booking_resources.php');
 
-        $answer = pg_booking_insert_answer($result, mysqli_errno(db::$con));
+        $answer = pg_booking_row_write($id, function ($and) use ($booking, $staff_id, $id, $start, $end, $now) {
+            $result = db_q(
+                "UPDATE bookings SET staff_id = ?, start_at = ?, end_at = ?, slot_at = ?, updated_at = ?
+                WHERE id = ? AND status = ? AND start_at = ? AND staff_id = ?" . $and,
+                array($staff_id, $start, $end, $start, (int) $now,
+                    $id, (string) $booking['status'], (int) $booking['start_at'], (int) $booking['staff_id']));
+            $answer = pg_booking_insert_answer($result, mysqli_errno(db::$con));
 
-        if (($answer === 'ok') && (mysqli_affected_rows(db::$con) !== 1)) {
-            $answer = 'changed';
-        }
+            return (($answer === 'ok') && (mysqli_affected_rows(db::$con) !== 1)) ? 'changed' : $answer;
+        }, function ($write) use ($booking, $service, $start, $id, $now) {
+            return pg_booking_resource_write(pg_booking_resource_claim($booking['service_id'], $service, $start, $id, $now), $write);
+        });
     }
 
     foreach (array_reverse($held) as $lock) {

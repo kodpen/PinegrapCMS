@@ -260,7 +260,9 @@ function pg_booking_pay_pending_forget()
  * that ran out counts as free there, so without the lock another visitor's
  * hold on an overlapping time could be written between the check and the
  * write, and both would stand. The write must change the row: a hold removed
- * or cancelled meanwhile (pg_booking_clear_expired_hold()) is not kept.
+ * or cancelled meanwhile (pg_booking_clear_expired_hold()) is not kept. The
+ * room or device the service needs is held on with it, or taken again for a
+ * hold that ran out.
  *
  * @param int $booking_id
  * @param int $now
@@ -288,12 +290,19 @@ function pg_booking_pay_keep_hold($booking_id, $now)
         && (((int) $row['hold_until'] >= (int) $now)
             || pg_booking_widget_still_offered((int) $row['service_id'], (int) $row['staff_id'], (int) $row['start_at'], $now, $policy))) {
         $until = (int) $now + (max(1, (int) $policy['hold_minutes']) * 60);
-        $result = db_q("UPDATE bookings SET hold_until = ?, updated_at = ? WHERE id = ? AND status = 'held'",
-            array($until, (int) $now, (int) $booking_id));
-        // A repeat in the same second changes no value, so MySQL counts no
-        // changed row: the row is read back then.
-        $kept = $result && ((mysqli_affected_rows(db::$con) === 1)
-            || ((int) db_value("SELECT COUNT(*) FROM bookings WHERE id = '" . (int) $booking_id . "' AND status = 'held' AND hold_until = '" . $until . "'") === 1));
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/booking_resources.php');
+
+        $kept = pg_booking_row_write($booking_id, function ($and) use ($booking_id, $until, $now) {
+            $result = db_q("UPDATE bookings SET hold_until = ?, updated_at = ? WHERE id = ? AND status = 'held'" . $and,
+                array($until, (int) $now, (int) $booking_id));
+
+            // A repeat in the same second changes no value, so MySQL counts no
+            // changed row: the row is read back then.
+            return ($result && ((mysqli_affected_rows(db::$con) === 1)
+                || ((int) db_value("SELECT COUNT(*) FROM bookings WHERE id = '" . (int) $booking_id . "' AND status = 'held' AND hold_until = '" . $until . "'") === 1))) ? 'ok' : 'changed';
+        }, function ($write) use ($booking_id, $row, $now) {
+            return pg_booking_resource_write(pg_booking_resource_claim_own($booking_id, $now, (int) $row['hold_until'] >= (int) $now), $write);
+        }) === 'ok';
     }
 
     db_value("SELECT RELEASE_LOCK('" . e($lock) . "')");
