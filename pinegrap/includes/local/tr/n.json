@@ -1459,6 +1459,7 @@
     "No Web Browser Title property found for {var:1}": "{var:1} için Web Tarayıcı Başlığı özelliği bulunamadı",
     "No WebP": "WebP yok",
     "No WhatsApp message is sent from a demonstration site.": "Tanıtım sitesinden WhatsApp mesajı gönderilmez.",
+    "No WhatsApp template is ready for the queue's messages.": "Sıra mesajları için hazır bir WhatsApp şablonu yok.",
     "No Wrap": "Satır Kaydırma Yok",
     "No Xero organisation is chosen.": "Bir Xero kuruluşu seçilmedi.",
     "No Xero organisation was read. Connect Xero again under Status and allow the organisation the site's sales go to.": "Hiçbir Xero kuruluşu okunamadı. Xero'yu Durum altında yeniden bağlayın ve sitenin satışlarının gideceği kuruluşa izin verin.",

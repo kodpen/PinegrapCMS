@@ -133,6 +133,7 @@
     "E-mail, 600 px wide": "E-posta, 600 px genişlik",
     "E-mail, phone or text message": "E-posta, telefon veya kısa mesaj",
     "E-mail, phone, address, tax number and tax office left empty are filled in from the contact when the account is created.": "Boş bırakılan e-posta, telefon, adres, vergi numarası ve vergi dairesi, hesap oluşturulurken kişiden doldurulur.",
+    "E-mail, when no message can go to a phone": "E-posta, telefona mesaj gidemediğinde",
     "E-mail, when only an e-mail is given": "E-posta, yalnızca e-posta verildiğinde",
     "E-mail: Button": "E-posta: Düğme",
     "E-mail: Divider": "E-posta: Ayırıcı",

@@ -18,11 +18,15 @@ module: walk_in_queue_tickets
 - Service messages (owner, poll 207): kind `queue` is not commercial in `pg_sms_kinds()`, no marketing consent is asked; the queue events refuse a MARKETING template (`service` in `pg_whatsapp_message_events()`, a log line, then SMS) and expire in 2 hours.
 
 ## What if the phone cannot get the message?
-- The phone comes first, but a message refused before it is handed over, for any reason (no provider, a number refused), falls to the next road in the same `pg_waiting_notify()` call: WhatsApp, then SMS, then the e-mail address when one was given and the place's e-mail notice is on.
-- The bit is claimed once for the whole call, so it still stands for one message. One handed to the provider that fails later sends no second message. The same for a number staff add at the desk.
-- Symptom fixed (#20983): on a site with no SMS provider a person who gave a phone number got no notice at all, though an e-mail address was typed beside it.
+- A message refused before it is handed over, for any reason, falls to the next road in the same `pg_waiting_notify()` call (`pg_waiting_notice_roads()`): WhatsApp, SMS, then the e-mail address when one was given and the place's e-mail notice is on. The same for a number staff add.
+- The bit is claimed once for the call: one message. One handed over that fails later sends no second.
+- `pg_sms_enqueue()` queues a number the provider does not text, so `pg_sms_reachable()` is asked first.
+- Symptom fixed (#20983): with no SMS provider a person who gave a phone got no notice, though an e-mail address stood beside it.
+
+## What do the screens promise?
+- The number page and the kiosk ask for a phone or an e-mail address, whichever the site can use, or print no line (`pg_waiting_notice_promise()`). Set-up says beside SMS and WhatsApp why they cannot send, with a link to the settings, and leaves them out of the row's line (`pg_sms_site_refusal()`, `pg_waiting_whatsapp_refusal()`).
 
 ## How was it checked?
-- `tests/walk_in_queue_tickets_test.php` (texts, channels, bits, the kind and the WhatsApp events); `tests/walk_in_queue_desk_test.php` (a second called message after a move back or a transfer, none on Call again, one for two clicks). No database, SMS provider or Meta account in the cloud session: no notice was sent.
+- `tests/walk_in_queue_notice_roads_test.php` (each road, the claim), `walk_in_queue_tickets_test.php`, `walk_in_queue_desk_test.php`. On a sandbox with no provider a number with phone and e-mail queued one mail. No SMS provider or Meta account was tried.
 
 Related: docs/memory/commerce/walk-in-queue-number-page.md, docs/memory/platform/whatsapp-order-messages.md, docs/memory/platform/sms-outbox-queue.md
