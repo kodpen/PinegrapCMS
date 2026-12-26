@@ -403,7 +403,7 @@ function upgrade_to_2026_11_0() {
 	upgrade_2026_11_0_return_item_parts();      // 11.0.414
 	upgrade_2026_11_0_ws_time_rates();          // 11.0.415
 	upgrade_2026_11_0_list_reader_indexes();    // 11.0.416
-	upgrade_2026_11_0_booking_resources();      // 11.0.901
+	upgrade_2026_11_0_booking_resources();      // 11.0.425
 
 }
 
@@ -14466,7 +14466,7 @@ function upgrade_2026_11_0_list_reader_indexes() {
 
 }
 
-// 11.0.901 - The rooms and devices of bookings
+// 11.0.425 - The rooms and devices of bookings
 // (includes/fn/booking_resources.php). booking_resources: one row a room or
 // device; customer_sees 1 names it in the messages to the customer, exceptions
 // are its days out of use in the shape of booking_staff.exceptions.
