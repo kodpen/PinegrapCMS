@@ -122,6 +122,7 @@ function test_what_names_a_resources_function_loads_it_first()
 		'includes/api/schema.php api_schema()',
 		'includes/api/storefront.php api_storefront_routes()',
 		'includes/api/openapi.php api_openapi_objects()',
+		'includes/workspace/api_agent_requests.php ws_agent_request_api_routes()',
 		// Loaded under the same condition, further up.
 		'get_page_content.php get_page_content()',
 		'includes/workspace/ai_design_part_kinds.php ws_ai_dp_prepare()',
