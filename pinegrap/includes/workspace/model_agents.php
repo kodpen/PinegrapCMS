@@ -581,7 +581,7 @@ function ws_model_anthropic_request($payload)
  *
  * A mark goes only where the request's start up to it is long enough to be
  * cached (WS_MODEL_ANTHROPIC_CACHE_MIN, guessed from its characters), so a
- * short request, like the card's Try, goes out unmarked. The system text
+ * short request, like a call for one word, goes out unmarked. The system text
  * becomes one text block when it is marked, as a mark sits on a block.
  * Pure.
  *

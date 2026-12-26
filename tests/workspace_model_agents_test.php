@@ -307,7 +307,7 @@ function test_workspace_model_anthropic_request_final()
 	pg_assert_contains('Order 5: paid', $out['messages'][2]['content'][0]['text']);
 	pg_assert_same('Write your final answer now.', end($out['messages'][2]['content'])['text']);
 
-	// The card's Try: one user line.
+	// A short call: one user line.
 	$try = ws_model_payload('anthropic', 'model-a', array('messages' => array(array('role' => 'user', 'content' => 'Reply with the single word: OK')), 'max_tokens' => 200, 'stream' => false));
 	pg_assert_same(array('model' => 'model-a', 'max_tokens' => 200, 'messages' => array(array('role' => 'user', 'content' => array(array('type' => 'text', 'text' => 'Reply with the single word: OK'))))), $try);
 
@@ -777,7 +777,7 @@ function test_workspace_model_http_error_reads_a_listed_error()
 	pg_assert_true(strpos(ws_model_http_error($agent, $listed), 'API key not valid') !== false, 'the reason is told');
 }
 
-// An answer clears the error the card shows, also one the card's Try left
+// An answer clears the error the card shows, also one the ability test left
 // without counting a failure: it stayed under the assistant after its
 // requests were answered again.
 function test_workspace_model_answer_clears_a_try_error()

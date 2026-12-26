@@ -10,7 +10,7 @@ module: assistant_panel
 - `ws_talk_assistants_own()` is Pinegrap AI and Claude alone: the click features, the Artifact Canvas's and the Studio's tab, the dashboard's Assistant card, the card that starts a flow, "Think deeply", the permission asked again, a channel's "Remember" card.
 
 ## Who says a test was passed?
-- `ws_model_test_passed($assistant, $part = '')` (`includes/workspace/model_test.php`), the one function asked. It answers no for everybody until the test itself is built, so no model assistant is offered yet.
+- `ws_model_test_passed($assistant, $part = '')` (`includes/workspace/model_test.php`), the one function asked. It reads the kept result of the ability test (`model-assistant-test.md`) and says no for one never tested.
 - An empty `$assistant` asks "has any passed?". It is asked first on every panel page, so it must be cheap and must never run the test. Part `pictures`: whether it is shown pictures and the screen.
 
 ## What holds for a model assistant's talk?
