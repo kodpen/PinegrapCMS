@@ -432,6 +432,7 @@ function ws_message_payloads($viewer, $rows, $options = array())
         }
     }
 
+    $extra += ws_message_files_read($rows);
     $out = array();
 
     foreach ($rows as $row) {
@@ -439,6 +440,55 @@ function ws_message_payloads($viewer, $rows, $options = array())
     }
 
     return $out;
+}
+
+/**
+ * What the file cards of a page of messages are drawn from, one query a
+ * kind: the files' names as they are stored, the newest version of the
+ * pictures that are canvases, the messages whose canvas has parts, and the
+ * recordings. ws_message_payload() reads for itself what it is not given.
+ *
+ * @param array[] $rows ws_messages rows
+ * @return array file_names (file id => name, none for a file that is gone),
+ *               canvas_states, canvas_parts (by message id), voices
+ */
+function ws_message_files_read($rows)
+{
+    $files = array();
+    $pictures = array();
+    $recordings = array();
+
+    foreach ($rows as $row) {
+        $file_id = (int) $row['file_id'];
+
+        if (((int) $row['deleted_at'] > 0) || ($file_id <= 0)) {
+            continue;
+        }
+
+        $files[(int) $row['id']] = $file_id;
+        $kind = ws_file_kind($row['file_name']);
+
+        if (($kind === 'image') && (strtolower((string) pathinfo((string) $row['file_name'], PATHINFO_EXTENSION)) === 'png')) {
+            $pictures[] = $file_id;
+        } elseif ($kind === 'audio') {
+            $recordings[] = $file_id;
+        }
+    }
+
+    $names = array();
+
+    if ($files) {
+        foreach ((array) db_items("SELECT id, name FROM files WHERE id IN (" . implode(',', array_unique($files)) . ")") as $file) {
+            $names[(int) $file['id']] = (string) $file['name'];
+        }
+    }
+
+    return array(
+        'file_names'    => $names,
+        'canvas_states' => function_exists('ws_canvas_card_states') ? ws_canvas_card_states($pictures) : array(),
+        'canvas_parts'  => function_exists('ws_canvas_part_rows_map') ? ws_canvas_part_rows_map(array_keys($files)) : array(),
+        'voices'        => function_exists('ws_voice_panels_present') ? ws_voice_panels_present($recordings) : array(),
+    );
 }
 
 /**
@@ -682,7 +732,8 @@ function ws_message_payload($viewer, $row, $refs, $people, $tasks, $assignees, $
 
     if (!$deleted && ((int) $row['file_id'] > 0) && empty($extra['words'])) {
         $extension = strtolower((string) pathinfo((string) $row['file_name'], PATHINFO_EXTENSION));
-        $stored = (string) db_value("SELECT name FROM files WHERE id = '" . (int) $row['file_id'] . "'");
+        $stored = isset($extra['file_names']) ? (string) ($extra['file_names'][(int) $row['file_id']] ?? '')
+            : (string) db_value("SELECT name FROM files WHERE id = '" . (int) $row['file_id'] . "'");
 
         if ($stored === '') {
             $payload['file_gone'] = array('name' => (string) $row['file_name']);
@@ -693,7 +744,17 @@ function ws_message_payload($viewer, $row, $refs, $people, $tasks, $assignees, $
             // drawn here by a member who may write while an agent's version
             // waits for it, or has only the server's picture
             // (assets/js/workspace_canvas_picture.js).
-            $canvas = (($kind === 'image') && ($extension === 'png') && function_exists('ws_canvas_message_state')) ? ws_canvas_message_state((int) $row['file_id']) : null;
+            $canvas = null;
+
+            if (($kind === 'image') && ($extension === 'png') && function_exists('ws_canvas_message_state')) {
+                $canvas = isset($extra['canvas_states']) ? ($extra['canvas_states'][(int) $row['file_id']] ?? null) : ws_canvas_message_state((int) $row['file_id']);
+            }
+
+            $voice = null;
+
+            if (($kind === 'audio') && function_exists('ws_voice_panel_present')) {
+                $voice = isset($extra['voices']) ? ($extra['voices'][(int) $row['file_id']] ?? null) : ws_voice_panel_present((int) $row['file_id']);
+            }
 
             $payload['file'] = array(
                 // The file's own id: a poll option's picture names it.
@@ -728,7 +789,7 @@ function ws_message_payload($viewer, $row, $refs, $people, $tasks, $assignees, $
                     ? ws_page_card($id, (int) $row['file_id'], $can_post, $viewer) : null,
                 // A canvas with a drawing and a page (canvas_card.php): the
                 // joined card instead of either part's own; null otherwise.
-                'joined'   => function_exists('ws_canvas_joined_card') ? ws_canvas_joined_card($row, $can_post, $viewer) : null,
+                'joined'   => (function_exists('ws_canvas_joined_card') && (!isset($extra['canvas_parts']) || !empty($extra['canvas_parts'][$id]))) ? ws_canvas_joined_card($row, $can_post, $viewer) : null,
                 'image'    => ($kind === 'image'),
                 'kind'     => $kind,
                 'ext'      => $extension,
@@ -742,7 +803,7 @@ function ws_message_payload($viewer, $row, $refs, $people, $tasks, $assignees, $
                 'message_id' => (int) $id,
                 'versions' => (int) ($extra['versions'][$id] ?? 0),
                 // A recording's length, waveform and transcript (voice.php).
-                'voice'    => (($kind === 'audio') && function_exists('ws_voice_panel_present')) ? ws_voice_panel_present((int) $row['file_id']) : null,
+                'voice'    => $voice,
                 // In an agent channel: the open link to it (its mark, Stop
                 // sharing) and can_make (Share by link...); null elsewhere.
                 'share'    => (($extra['share_links'][$id]['kind'] ?? '') === 'file') ? $extra['share_links'][$id] : null,
@@ -3705,7 +3766,38 @@ function ws_message_app_id($message_id)
 {
     $row = db_item("SELECT sender_kind, sender_id FROM ws_messages WHERE id = '" . (int) $message_id . "'");
 
+    return ws_message_row_app_id($row);
+}
+
+/**
+ * The application a ws_messages row was written by, 0 for none. Pure.
+ *
+ * @param array|null $row sender_kind, sender_id
+ * @return int
+ */
+function ws_message_row_app_id($row)
+{
     return (is_array($row) && (($row['sender_kind'] ?? '') === 'app')) ? (int) $row['sender_id'] : 0;
+}
+
+/**
+ * ws_message_app_id() for several messages, in one query.
+ *
+ * @param int[] $message_ids
+ * @return array message id => application id; a message that is not there is left out
+ */
+function ws_message_app_ids($message_ids)
+{
+    $ids = array_filter(array_map('intval', (array) $message_ids));
+    $out = array();
+
+    if ($ids) {
+        foreach ((array) db_items("SELECT id, sender_kind, sender_id FROM ws_messages WHERE id IN (" . implode(',', $ids) . ")") as $row) {
+            $out[(int) $row['id']] = ws_message_row_app_id($row);
+        }
+    }
+
+    return $out;
 }
 
 /**

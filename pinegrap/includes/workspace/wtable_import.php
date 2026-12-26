@@ -486,6 +486,11 @@ function ws_wtable_import_cell($column, $text, $people = array())
             return (abs($minor) >= 1e15) ? (($minor < 0) ? -1e15 : 1e15) : (int) $minor;
 
         case 'date':
+            // Zeros only are how other systems write "no date".
+            if (pg_date_input_zero($text)) {
+                return null;
+            }
+
             $date = ws_wtable_import_date($text);
 
             if ($date === null) {

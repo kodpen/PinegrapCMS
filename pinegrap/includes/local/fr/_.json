@@ -1539,7 +1539,6 @@
     "{var:1} files": "{var:1} fichiers",
     "{var:1} files could not be copied into the backup ({var:2}), so it was removed. Free some disk space and try again.": "{var:1} fichiers n’ont pas pu être copiés dans la sauvegarde ({var:2}), qui a donc été supprimée. Libérez de l’espace disque et réessayez.",
     "{var:1} files could not be copied into the new backup ({var:2}). The earlier backup was kept. Free some disk space and try again.": "{var:1} fichiers n’ont pas pu être copiés dans la nouvelle sauvegarde ({var:2}). La sauvegarde précédente a été conservée. Libérez de l’espace disque et réessayez.",
-    "{var:1} files could not be copied: {var:2}": "{var:1} fichiers n’ont pas pu être copiés : {var:2}",
     "{var:1} files have been uploaded.": "{var:1} fichiers ont été téléversés.",
     "{var:1} files inside the folders": "{var:1} fichiers dans les dossiers",
     "{var:1} files were changed: {var:2}.": "{var:1} fichiers ont été modifiés : {var:2}.",

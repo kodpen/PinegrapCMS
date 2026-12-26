@@ -10,7 +10,7 @@ description: ERP bell and device notices (4.91): money in, low stock, quotes run
 - `erp_invoice_repeat`, `erp_expense_repeat`, `erp_quote_signed` (no switch): erp-repeat-and-signature-notices.md.
 - Switches on Site Settings › Accounting: collections and low stock off by default, the quote notice on (8.58, days ahead 1-30).
 - Sales quote follow-up (#1826, off by default): the checkbox under the quote notice (`config.erp_quote_expiry_followup`, #3717) or `define('ERP_QUOTE_EXPIRY_FOLLOWUP', true);` in config.php (`erp_quote_expiry_followup_on()`). Each quote the bell announces opens a Workspace task through `erp_quote_expiry_followups()`; the bell must be on, it supplies the days and the once-stamp. 
-- Low stock is a job, not a hook: stock drops in too many places. A planned product is told "runs out in X days, order by Y" (erp-stock-plan-bell-api.md); one without history, once per drop below its minimum (`erp_stock_minimums.notified_at`). A quote is told once (`erp_quotes.expiry_notified_at`, cleared when it is opened again or its date changes).
+- Low stock is a job, not a hook: stock drops in too many places. A planned product is told "runs out in X days, order by Y" (erp-stock-plan-bell-api.md); one without history, once per drop below its minimum, or its sets' need (`erp_stock_minimums.notified_at`). A quote is told once (`erp_quotes.expiry_notified_at`, cleared when it is opened again or its date changes).
 
 ## How is a notice delivered?
 - No channel of its own: `erp_alert_create()` writes the bell row with `create_notification()` and queues device banners with `pg_push_enqueue_notification()` (the overdue reminders use the same pair).

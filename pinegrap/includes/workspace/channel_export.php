@@ -167,7 +167,7 @@ function ws_channel_export_sender($message)
 
 /**
  * A poll as one line: its question, each answer with its votes (the words
- * of "Other" beside it unless the poll is anonymous), and whether it is
+ * of "Other" beside it), and whether it is
  * closed or taken back. An agent question has no counts: its answer and who
  * gave it, or whom it waits for.
  *
@@ -204,7 +204,10 @@ function ws_channel_export_poll_line($question, $poll)
 
     foreach ((array) ($poll['options'] ?? array()) as $option) {
         $line = trim((string) $option['label']) . ' ' . (int) $option['count'];
-        $words = array();
+        // An anonymous poll's words come alone, a named one's with the voters.
+        $words = array_map(function ($text) {
+            return trim((string) preg_replace('/\s+/u', ' ', (string) $text));
+        }, array_values((array) ($option['words'] ?? array())));
 
         foreach ((array) ($option['voters'] ?? array()) as $voter) {
             if (trim((string) ($voter['text'] ?? '')) !== '') {

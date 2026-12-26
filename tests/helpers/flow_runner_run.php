@@ -156,6 +156,7 @@ $read('flows');
 $read('flow_failure_reason');
 $read('flow_run_chain_notice', array('ws_flow_run_failure'));
 $read('steps');
+$read('flow_records_find', array('ws_step_records_find_outputs'));
 $read('flow_loops');
 $read('flow_message_ceiling');
 $read('flow_runs');

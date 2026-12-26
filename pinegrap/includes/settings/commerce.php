@@ -564,6 +564,11 @@ $commerce_parts['rewards'] = array('html' => '
 // line then asks for the first such one to be connected.
 $commerce_methods = array();
 
+// What the checkout asks before it offers either (pg_payment_builtin_offered()):
+// a stored secret this site's key cannot open is no key to it.
+$commerce_paypal_express_readable = pg_payment_builtin_keys_stored('PayPal Express Checkout');
+$commerce_iyzico_readable = pg_payment_builtin_keys_stored('Pay With Iyzico');
+
 if ($ecommerce_credit_debit_card == 1) {
     $commerce_gateway_page = pg_payment_gateway_connection_for($ecommerce_payment_gateway);
     $commerce_gateway_driver = pg_payment_driver_for_gateway($ecommerce_payment_gateway);
@@ -585,14 +590,14 @@ if ($ecommerce_credit_debit_card == 1) {
 
 if ($ecommerce_paypal_express_checkout == 1) {
     $commerce_method_definitions = pg_payment_method_connections();
-    $commerce_methods[] = array('PayPal Express Checkout', pg_payment_gateway_connected($commerce_method_definitions['paypal_express'], $ecommerce_method_connection_stored));
+    $commerce_methods[] = array('PayPal Express Checkout', $commerce_paypal_express_readable && pg_payment_gateway_connected($commerce_method_definitions['paypal_express'], $ecommerce_method_connection_stored));
 }
 
 // Pay with iyzico charges with the keys on iyzico's page, the card
 // gateway's.
 if ($ecommerce_pay_with_iyzico == 1) {
     $commerce_iyzico_definitions = pg_payment_gateway_connections();
-    $commerce_methods[] = array(lang('Pay with iyzico'), pg_payment_gateway_connected($commerce_iyzico_definitions['iyzico'], pg_payment_gateway_connection_stored()));
+    $commerce_methods[] = array(lang('Pay with iyzico'), $commerce_iyzico_readable && pg_payment_gateway_connected($commerce_iyzico_definitions['iyzico'], $ecommerce_gateway_connection_stored));
 }
 
 foreach (pg_payment_drivers() as $commerce_driver_key => $commerce_driver) {
@@ -684,6 +689,7 @@ $commerce_parts['payments'] = array('html' => '
                         </div>
                     </div>' . pg_payment_settings_card_rows($ecommerce_payment_gateway, ($ecommerce_credit_debit_card == 1))
                     . pg_commerce_settings_group_switch('ecommerce_pay_with_iyzico', $ecommerce_pay_with_iyzico_checked !== '', lang('Pay with iyzico'))
+                    . pg_payment_pay_with_iyzico_connection_html($ecommerce_gateway_connection_stored, $ecommerce_pay_with_iyzico == 1, $commerce_iyzico_readable)
                     . pg_commerce_settings_group_switch('ecommerce_paypal_express_checkout', $ecommerce_paypal_express_checkout_checked !== '', 'PayPal Express Checkout') . '
                     <div class="col-12">' . pg_commerce_settings_seg(lang('Transaction type'), 'ecommerce_paypal_express_checkout_transaction_type', $commerce_seg_options('ecommerce_paypal_express_checkout_transaction_type', array(
                         array('Authorize', 'authorize', lang('Authorize'), $ecommerce_paypal_express_checkout_transaction_type_authorize),
@@ -694,7 +700,7 @@ $commerce_parts['payments'] = array('html' => '
                         array('sandbox', 'sandbox', lang('Sandbox'), $ecommerce_paypal_express_checkout_mode_sandbox),
                         array('live', 'live', lang('Live'), $ecommerce_paypal_express_checkout_mode_live),
                     ))) . '
-                    </div>' . pg_payment_method_connection_html('paypal_express', $ecommerce_method_connection_stored)
+                    </div>' . pg_payment_method_connection_html('paypal_express', $ecommerce_method_connection_stored + array('ecommerce_paypal_express_checkout' => $ecommerce_paypal_express_checkout), $commerce_paypal_express_readable)
                     . pg_payment_settings_redirect_rows()
                     . pg_commerce_settings_group_switch('ecommerce_offline_payment', $ecommerce_offline_payment_checked !== '', lang('Offline payments'))
                     . pg_commerce_settings_switch('ecommerce_offline_payment_only_specific_orders', $ecommerce_offline_payment_only_specific_orders_checked !== '', lang('Only on specific orders'), '',

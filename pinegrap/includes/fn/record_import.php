@@ -464,6 +464,12 @@ function pg_record_import_cell($cell, $field, $stored, $empty, $code_of = null)
     $text = $plain(pg_csv_formula_unguard((string) $cell));
     $shown = $plain(implode(', ', $stored));
 
+    // A date of zeros only is an empty cell: it clears the field only where
+    // an empty one does.
+    if (in_array((string) ($field['type'] ?? ''), array('date', 'date and time'), true) && ($text !== $shown) && pg_date_input_zero($text)) {
+        $text = '';
+    }
+
     // The export guards a formula with an apostrophe, but not a text that
     // begins with one itself: such a cell is compared as it stands too.
     if (($text === $shown) || ($plain($cell) === $shown) || (($text === '') && !$empty)) {
