@@ -61,8 +61,6 @@ function db_values($sql) { return db($sql)->fetchAll(PDO::FETCH_COLUMN); }
 function db_value($sql) { $rows = db_values($sql); return $rows ? $rows[0] : ''; }
 function get_token_query_string_field() { return '&amp;token=t'; }
 function pg_catalog_bin_live_sql($table) { return ' AND (' . $table . ".recycled = '0')"; }
-function pg_catalog_search_pages_for_groups($groups) { return array(); }
-function pg_catalog_rebuild_search_tag_clouds($pages) {}
 function pg_product_groups_changed($groups, $user_id) { global $told; $told[] = array('groups', $groups, $user_id); }
 function pg_marketplace_products_changed($products) { global $told; $told[] = array('marketplaces', $products); }
 function pg_announce($event, $data) { global $told; $told[] = array($event, $data['id']); }
@@ -70,6 +68,7 @@ function pg_announce($event, $data) { global $told; $told[] = array($event, $dat
 $pdo->exec("CREATE TABLE products (id INTEGER PRIMARY KEY, name TEXT, enabled TEXT, recycled TEXT DEFAULT '0')");
 $pdo->exec("CREATE TABLE product_groups (id INTEGER PRIMARY KEY, name TEXT, parent_id TEXT, enabled TEXT, display_type TEXT, recycled TEXT DEFAULT '0')");
 $pdo->exec('CREATE TABLE products_groups_xref (product INTEGER, product_group INTEGER, sort_order INTEGER DEFAULT 0)');
+$pdo->exec('CREATE TABLE search_results_pages (page_id INTEGER, search_catalog_items INTEGER, product_group_id INTEGER)');
 
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/product_picture_line.php');
 

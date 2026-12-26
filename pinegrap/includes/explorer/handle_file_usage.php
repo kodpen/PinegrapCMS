@@ -979,6 +979,8 @@ function pg_explorer_handle_file_usage($type, $request, $user, $folders_that_use
     // page's folder when none is chosen (pg_gal_widget_pages_showing()).
     // A page in the Recycle Bin shows nothing, and no gallery shows a file
     // in the bin. A form or comment attachment is shown by no gallery.
+    pg_widget_load('photo_gallery');
+
     if (pg_gal_file_is_photo($usage_file)) {
         $usage_gallery_folders = pg_gal_folders_showing($usage_file['folder'], function ($folder_id) {
             return (int) db_value("SELECT folder_parent FROM folder WHERE folder_id = '" . (int) $folder_id . "'");
@@ -1028,6 +1030,8 @@ function pg_explorer_handle_file_usage($type, $request, $user, $folders_that_use
     // A folder view page lists the files of its folder and of those below it,
     // chosen by folder as a gallery's photos are.
     $usage_listing_items = array();
+
+    pg_widget_load('folder_view');
 
     foreach (pg_fv_pages_listing_file($usage_file) as $usage_row) {
         $usage_listing_items[] = array(

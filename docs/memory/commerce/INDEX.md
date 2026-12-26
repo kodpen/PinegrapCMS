@@ -346,6 +346,7 @@
 - customer-cancel-refund-sentence.md: When the customer's cancel form, the cancellation e-mail and the staff notice speak of a refund by hand: payment money by what the cancel decides, card money by its own sentence
 - customer-other-language-after-order-hunt.md: Bug hunt (2026-12-23, #19306): the language of the texts, line mails, tickets, invoice mail and password reset a customer who reads another language gets after the order; what was left
 - customer-quantity-limit.md: Max. Quantity of a product may count the customer's earlier orders, all time or the last N days (products.maximum_quantity_scope): what counts, and the one function every door asks [decision: here]
+- customer-quantity-screens.md: Where a product's maximum for one customer is set and shown: Edit Product, product page, cart, checkout, Create Order's warning, the bell, the subscription page and the designer value
 - customer-report-hunt.md: Bug hunt of the Customers Report screen and All Orders for Contact (2026-12-18): the fault fixed, what read clean, what was left as it is
 - customer-rhythm-curve-change.md: A stage the store's curve alone changed (architect, 2026-12-18, #16219): the stored stage follows the same night with no event, stage_at kept; why no event, what that leaves out [decision: decisions-made-product-374.md]
 - customer-rhythm-events.md: Customer rhythm events (customer_rhythm_tell.php): stage changed, reorder due, the 7-day brake, when a product stops being named, comparison share, settings row, payload, flow stage filter
@@ -1174,6 +1175,7 @@
 - salon-chain-hunt.md: Bug hunt of a hair salon chain with three branches over two months: twelve stylists, bookings, an ill stylist, a package of blow-dries, shampoo sold at the counter, deposits, the manager's figures [decision: decisions-made-product-19.md]
 - saved-lines-reorder-hunt.md: Bug hunt of lines saved for later, retrieved carts, Reorder and the cart at sign-in (#17589, 2026-12-22): what was fixed, what read clean, what was left
 - school-season-hunt.md: Bug hunt of a small bookshop's school season (2026-12-25, PR #20480): scans of a GTIN, search by publisher, a class list as an order form, a counter order on account; fixed, read clean, left
+- search-page-cloud-follows-group.md: A search page's tag cloud holds only what its product group covers, and a product saved into or out of a covered group enters or leaves it at once
 - search-page-keywords-on-save.md: Saving a product group when a search results page covers a large shop: what the tag cloud rebuild costs, why an unchanged save still rebuilds, one membership row a product, which callers run in a loop
 - seasonal-shop-hunt.md: Bug hunt of a shop that is closed all winter (2026-12-25, PR #20701): what rings while it sleeps, its figures, the last orders' mails, the reopening; fixed, read clean, left [decision: decisions-made-product-373.md, decisions-made-product-374.md]
 - second-hand-shop-hunt.md: Bug hunt (2026-12-24, #20276) of a second-hand shop whose products exist once: put on sale, bought in, two buyers, a quote, the counter, a return, the month's end; what was fixed, what read clean

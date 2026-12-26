@@ -20,6 +20,7 @@ include('init.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/contact_of_person.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/email_address_moved.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/account_address_changed.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/account_address_link.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/email_preference_lists.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/email_answers_unproven.php');
 
@@ -199,12 +200,21 @@ if (!$_POST) {
     // opt-in of 0 is then nobody's answer.
     $contact_unasked = false;
 
-    // Set by a visitor not signed in who typed a new address: what the page
-    // says about the link mailed to it.
+    // What the page says about the link mailed to a new address: typed by a
+    // visitor not signed in, or by a member on a site that does not say
+    // whether an address has an account.
     $address_proof_notice = '';
 
     // if user is logged in
     if ($signed_in_user_id > 0) {
+        // There the address changes from its link alone; the other
+        // preferences are saved for the one the account has.
+        if (!$address_kept && pg_account_address_waits($stored_address, $liveform->get_field_value('email_address'))) {
+            $address_proof_notice = pg_account_address_ask($signed_in_user_id, $stored_address, $liveform->get_field_value('email_address'));
+            $liveform->assign_field_value('email_address', $stored_address);
+            $address_kept = true;
+        }
+
         // check to see if e-mail address is already in use
         $query =
             "SELECT user_id
