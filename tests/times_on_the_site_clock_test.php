@@ -257,7 +257,7 @@ function test_times_on_the_site_clock_no_new_fixed_pattern()
 		// A file that is read or written.
 		'edit_orders.php' => 2,
 		'excel_reader2.php' => 3,
-		'messages_survey_results.php' => 1,
+		'includes/fn/feedback_report.php' => 1,
 		'includes/erp/accountant.php' => 1,
 		'includes/erp/bank_import.php' => 1,
 		'includes/fn/office.php' => 1,
