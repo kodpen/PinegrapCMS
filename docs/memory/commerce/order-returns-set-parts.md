@@ -30,7 +30,7 @@ module: returns_stock, returns_stock_form, bundles
 ## What is `order_item_components.unit_price`?
 - The part's own selling price at the sale: the price "sum of the parts" adds up in `pg_bundle_price()`, with or without tax as the shop keeps its prices, the same kind for every part of a set. It is not a share of what the set was sold for.
 - In the order's currency, as the line. 0 is "not kept": an order from before the column, or a sale made while a move of the base currency waits for the catalogue.
-- `unit_cost` is in the base currency and is converted when the base moves; `unit_price` and `kept_amount` are the order's and stay ([[base-currency-amounts-past-shop]]).
+- `unit_cost` is in the base currency and is converted when the base moves; `unit_price` and `kept_amount` are the order's and stay ([[base-currency-amounts-past-shop]]). Added to figures in today's base they go through `pg_order_base_sql()`, as `refund_amount` does.
 - Written by `pg_bundle_take_stock()` alone, which every sale of a set passes: `pg_order_complete()` (checkout, payment returns, form payments, renewals), `pg_local_order_complete()` (counter sale, `POST /orders`), `mp_order_take_stock()` (marketplaces). No screen adds a line to a completed order.
 
 Tests: `tests/returns_stock_part_rows_test.php`, `tests/returns_stock_kept_parts_test.php`, `tests/returns_stock_boxes_test.php`, `tests/bundles_test.php`.
