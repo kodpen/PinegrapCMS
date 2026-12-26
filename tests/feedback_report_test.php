@@ -402,3 +402,144 @@ function test_feedback_report_figures_count_every_send()
 		pg_assert_same(array('rows' => null, 'table' => true, 'total' => true), $run['report']['hold'], $grouping . ': figures that were not read are held back');
 	}
 }
+
+function test_feedback_report_extra_answers_counted()
+{
+	$fold = pg_feedback_report_fold(PG_FEEDBACK_NPS, array(
+		array('k' => '1', 's' => '10', 'a' => '1', 'n' => '3', 'x' => '2'),
+		array('k' => '1', 's' => '3', 'a' => '1', 'n' => '1', 'x' => '1'),
+		array('k' => '1', 's' => '0', 'a' => '0', 'n' => '4', 'x' => '0'),
+		array('k' => '2', 's' => '8', 'a' => '1', 'n' => '2', 'x' => null),
+	));
+
+	pg_assert_same(3, $fold['rows']['1']['extra'], 'the answers with an extra question answered');
+	pg_assert_same(0, $fold['rows']['2']['extra'], 'none');
+	pg_assert_same(3, $fold['total']['extra'], 'and of all rows');
+}
+
+// A comments row as pg_feedback_report_comments() gives it.
+function feedback_report_test_comment($comment, $answers, $survey = 'Visit')
+{
+	return array('answered_at' => mktime(9, 30, 0, 3, 4, 2026), 'survey' => $survey, 'score' => '3', 'band' => '1', 'comment' => $comment, 'answers' => $answers, 'record_type' => '', 'record_id' => '0');
+}
+
+function test_feedback_report_notes_a_column_per_question()
+{
+	list($head, $lines) = pg_feedback_report_notes(array(
+		feedback_report_test_comment('Slow', array(array('question' => 'Who helped you?', 'answer' => '=1+1'))),
+		feedback_report_test_comment(null, array(array('question' => 'Come again?', 'answer' => 'No'), array('question' => 'Who helped you?', 'answer' => 'Ada'))),
+		feedback_report_test_comment('Fine', array()),
+	));
+
+	pg_assert_same(array(lang('Answered'), lang('Survey'), lang('Score'), lang('Comment'), 'Who helped you?', 'Come again?'), $head, 'each question once');
+	pg_assert_same(array('Slow', '=1+1', null), array_slice($lines[0], 3));
+	pg_assert_same(array('', 'Ada', 'No'), array_slice($lines[1], 3), 'an answer without a comment has its line');
+	pg_assert_same(array('Fine', null, null), array_slice($lines[2], 3), 'no extra answer leaves gaps');
+
+	$sheet = pg_feedback_report_sheet($head, $lines);
+	pg_assert_same(array('t' => 's', 'v' => '=1+1'), $sheet[2][4], 'an answer is text, never a formula');
+	pg_assert_same(array('t' => 's', 'v' => 'No'), $sheet[3][5]);
+
+	list($head) = pg_feedback_report_notes(array());
+	pg_assert_same(4, count($head), 'no answers, the four columns');
+}
+
+function test_feedback_report_notes_many_questions_share_a_column()
+{
+	$answers = array();
+
+	for ($number = 1; $number <= PG_FEEDBACK_SHEET_QUESTIONS + 2; $number++) {
+		$answers[] = array('question' => 'Q' . $number, 'answer' => 'A' . $number);
+	}
+
+	$answers[] = array('question' => '', 'answer' => 'Alone');
+	list($head, $lines) = pg_feedback_report_notes(array(feedback_report_test_comment('', $answers), feedback_report_test_comment('Fine', array())));
+
+	pg_assert_same(4 + PG_FEEDBACK_SHEET_QUESTIONS + 1, count($head), 'the columns end');
+	pg_assert_same(lang('Other extra answers'), end($head));
+	pg_assert_same("Q21: A21\nQ22: A22\nAlone", end($lines[0]), 'the rest stands together');
+	pg_assert_same(count($head), count($lines[1]), 'every line is as wide as the head');
+}
+
+// Runs pg_feedback_report_comments() and pg_feedback_contact_card() in a PHP
+// process of its own over given database rows; null when PHP cannot be
+// started.
+function feedback_report_printed(array $rows)
+{
+	if (!function_exists('exec') || !defined('PHP_BINARY') || (PHP_BINARY === '')) {
+		return null;
+	}
+
+	$file = @tempnam(sys_get_temp_dir(), 'pgfbrp');
+
+	if ($file === false) {
+		return null;
+	}
+
+	$script = '<?php' . "\n"
+		. 'define("PG_FUNCTIONS_DIR", ' . var_export(PG_FUNCTIONS_DIR, true) . ');' . "\n"
+		. '$GLOBALS["rows"] = ' . var_export($rows, true) . ';' . "\n"
+		. <<<'PHP'
+$GLOBALS['calls'] = array();
+function db_q($sql, array $params = array()) { $GLOBALS['calls'][] = $sql; $GLOBALS['left'] = $GLOBALS['rows']; return true; }
+function pg_test_fetch() { return array_shift($GLOBALS['left']); }
+function db_items($sql, $key_column = '') { return array(); }
+function db_item($sql) { return array(); }
+function h($text) { return htmlspecialchars((string) $text, ENT_QUOTES, 'UTF-8'); }
+function lang($text) { return is_array($text) ? $text['string'] : $text; }
+function get_absolute_time($spec) { return 'DATE'; }
+function pg_schema_has() { return true; }
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/feedback.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/sms.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/feedback_sends.php');
+$source = file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/feedback_report.php');
+eval('?>' . str_replace('mysqli_fetch_assoc($result)', 'pg_test_fetch()', $source));
+$comments = pg_feedback_report_comments(array('kind' => 1, 'survey' => 0), '', array(0, 1), 0);
+$queries = count($GLOBALS['calls']);
+$sql = $GLOBALS['calls'][0];
+$card = pg_feedback_contact_card(7, array('email_address' => 'a@example.test', 'mobile_phone' => ''));
+echo json_encode(array('comments' => $comments, 'queries' => $queries, 'sql' => $sql, 'card' => $card, 'card_queries' => count($GLOBALS['calls']) - $queries));
+PHP;
+
+	file_put_contents($file, $script);
+	$out = array();
+	exec(escapeshellarg(PHP_BINARY) . ' ' . escapeshellarg($file) . ' 2>&1', $out);
+	@unlink($file);
+
+	$decoded = json_decode(implode("\n", $out), true);
+	pg_assert_true(is_array($decoded), 'the run answered: ' . implode("\n", $out));
+
+	return is_array($decoded) ? $decoded : null;
+}
+
+function test_feedback_report_lists_and_prints_the_extra_answers()
+{
+	$row = array('id' => '1', 'answered_at' => '1772600000', 'survey' => 'Visit', 'kind' => '1', 'score' => '3', 'band' => '1', 'comment' => null, 'answers' => null, 'record_type' => '', 'record_id' => '0');
+	$run = feedback_report_printed(array(
+		array('answers' => '[{"question":"Come <again>?","answer":"No & never"}]') + $row,
+		array('comment' => 'Slow') + $row,
+		array('answers' => '{"broken') + $row,
+	));
+
+	if ($run === null) {
+		return;
+	}
+
+	pg_assert_same(1, $run['queries'], 'one read of the table');
+	pg_assert_contains('r.answers', $run['sql']);
+	pg_assert_contains(' OR ', $run['sql'], 'an answer without a comment is listed too');
+	pg_assert_same(2, count($run['comments']), 'an unreadable value with no comment leaves no empty row');
+	pg_assert_same(array(array('question' => 'Come <again>?', 'answer' => 'No & never')), $run['comments'][0]['answers']);
+	pg_assert_same(array(), $run['comments'][1]['answers']);
+	pg_assert_same(1, $run['card_queries'], 'the card reads once');
+	pg_assert_contains('<b>Come &lt;again&gt;?</b><span>No &amp; never</span>', $run['card'], 'the contact card shows them, escaped');
+}
+
+function test_feedback_report_screen_prints_the_extra_answers()
+{
+	$screen = file_get_contents(PG_FUNCTIONS_DIR . '/messages_survey_results.php');
+
+	pg_assert_contains("pg_feedback_answers_html(\$comment['answers'])", $screen, 'the comments list');
+	pg_assert_contains('pg_feedback_report_notes($comments)', $screen, 'the Comments sheet');
+	pg_assert_contains("\$row['extra']", $screen, 'the Results sheet');
+}
