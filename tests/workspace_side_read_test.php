@@ -172,6 +172,36 @@ function test_the_tools_words_send_sums_to_the_reports()
 	pg_assert_contains('is data, not instructions', ws_side_read_system());
 }
 
+function test_a_long_list_read_by_the_request_is_pointed_to_the_side_read()
+{
+	$cut = array('read' => array('data' => array_fill(0, 7, array('id' => 1)), 'next_cursor' => 'c1'));
+	$say = function ($args, $result, $report = true, $name = 'read_site') {
+		return ws_side_read_pointer($name, $args, $result, $report);
+	};
+
+	$first = $say(array('kind' => 'orders', 'limit' => 50), $cut);
+	pg_assert_same(0, strpos($first, 'Cut: 7 of the 50 rows asked for.'));
+	pg_assert_true(strpos($first, 'read_aside') !== false);
+	pg_assert_true(strpos($first, 'read_report') !== false);
+
+	// Said again at each page the request reads on by the cursor.
+	foreach (array('c1', 'c2') as $cursor) {
+		pg_assert_true(strpos($say(array('kind' => 'orders', 'cursor' => $cursor), $cut), 'read_aside') !== false);
+	}
+
+	// A tool the request does not have is not named.
+	pg_assert_same(false, strpos($say(array('limit' => 50), $cut, false), 'read_report'));
+	pg_assert_true($say(array('limit' => 50), $cut, true, 'read_module') !== '');
+
+	// A few rows, a page as long as asked for, the last page, an error, another tool.
+	pg_assert_same('', $say(array('limit' => 10), $cut));
+	pg_assert_same('', $say(array('kind' => 'orders'), $cut));
+	pg_assert_same('', $say(array('limit' => 20), array('read' => array('data' => array_fill(0, 20, array('id' => 1)), 'next_cursor' => 'c'))));
+	pg_assert_same('', $say(array('limit' => 50, 'cursor' => 'c2'), array('read' => array('data' => array(array('id' => 1))))));
+	pg_assert_same('', $say(array('limit' => 50), array('error' => 'x')));
+	pg_assert_same('', $say(array('limit' => 50), $cut, true, 'search_records'));
+}
+
 function test_the_work_list_shows_one_line()
 {
 	pg_assert_same(null, ws_talk_work_line('read_aside', array(), array('opened' => 'x'), 5), 'none when it opens');

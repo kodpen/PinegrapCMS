@@ -11,6 +11,10 @@ description: A side read of Pinegrap AI and model assistants (read_aside): many 
 - `ws_side_read_tool_names()`, held word for word by `tests/workspace_side_read_test.php`. A tool joins after its whole run is read and found to write, propose, send, ask and start nothing. `read_file` and pictures are left out, and in the Studio its own tools (`ws_ai_studio_own_names()`, `read_report` among them).
 - Each call asks the request's tools again (`ws_ai_request_tools()`) and runs through `ws_ai_permission_tool_run()`; a permission's card is told to the request.
 
+## Who points a request to it?
+- The site, in the tool's answer (`ws_side_read_hint()`), not in the system text: `read_site` or `read_module` asked for 15 rows or more and cut, and every page a request reads by `next_cursor` (#21775: 279,000 tokens for 50 orders). It loads `read_aside` and `read_report` and names them; a sum goes to the report.
+- The site never opens the read itself: the reader needs a question complete in itself, which only the model can write, and rows asked for to be shown look the same as rows to be judged.
+
 ## How many calls does it take, and who pays?
 - Every call of the model is a step of the same request, charged to its person and assistant, held and stopped as its own calls. They come on top of its number of steps: `aside_turns` in `ws_ai_request_turns()`, at most 12 a request (`WS_SIDE_READ_TURNS`), and a new one needs 3 left. The last writes the summary.
 - Two tries failed or cut, a call too large or an unreadable one end the side read alone: the request is told so in words and goes on.
