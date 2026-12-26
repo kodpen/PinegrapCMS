@@ -6,7 +6,8 @@
  * row posts them, what a service needs as its drawer posts it, their lines of
  * state, and the writes of both. The rules of what is free are in
  * booking_resources.php; this file is loaded, after that one, by the Bookings
- * pane and its save alone.
+ * pane and its save, the Site API's writes of both and an assistant's
+ * proposals.
  *
  * What the screen posts:
  *   booking_resource[<id>|new][name], [enabled], [customer_sees], and the days
@@ -209,6 +210,49 @@ function pg_booking_resources_checked($posted, $stored, $today, $adding = false)
     }
 
     return $answer;
+}
+
+/**
+ * What a refused room or device is told, for the screen, the Site API and a
+ * proposed change alike.
+ *
+ * @param string $reason of pg_booking_resources_checked()
+ * @return string plain text
+ */
+function pg_booking_resource_refusal_text($reason)
+{
+    $texts = array(
+        'name'    => lang('Type a name for the room or device.'),
+        'twice'   => lang('Another room or device has this name: give each its own.'),
+        'unknown' => lang('This room or device is no longer there. Open Bookings again.'),
+        'days'    => lang('A row of the days out of use is not right: the first day must be a date, the last day not before it, and the hours must end after they start.'),
+        'long'    => lang('A row of the days out of use covers a year at most. Split a longer time into rows of up to a year, or switch off Can be booked.'),
+    );
+
+    return $texts[$reason];
+}
+
+/**
+ * What a refused need is told, as pg_booking_resource_refusal_text().
+ *
+ * @param string $reason of pg_booking_needs_checked()
+ * @param string $name   the resource it is about
+ * @return string plain text
+ */
+function pg_booking_need_refusal_text($reason, $name = '')
+{
+    switch ($reason) {
+        case 'empty':
+            return lang('Choose at least one room or device, or remove this need.');
+
+        case 'twice':
+            return lang(array('string' => '{var:1} stands in two needs of this service: leave it in one.', 'vars' => $name));
+
+        case 'many':
+            return lang(array('string' => 'A service has {var:1} needs at most.', 'vars' => PG_BOOKING_NEEDS_MAX));
+    }
+
+    return pg_booking_resource_refusal_text('unknown');
 }
 
 /**
