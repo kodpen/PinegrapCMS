@@ -1802,8 +1802,9 @@ function pg_order_to_ship_menu_url($oldest, $now)
 
 /**
  * The main menu's Orders count: the orders to ship and the date of the
- * oldest, read once a page and kept in the session for a minute, since the
- * count reads every order line and the menu is drawn on every panel page.
+ * oldest. The count reads every order line and the menu is drawn on every
+ * panel page, so one request a minute works it out for the whole site
+ * (pg_menu_count_kept()).
  *
  * @return array array('count' => int, 'oldest' => int Unix time or 0)
  */
@@ -1811,22 +1812,14 @@ function pg_order_to_ship_menu_count()
 {
     static $result = null;
 
-    if ($result !== null) {
-        return $result;
-    }
+    if ($result === null) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/menu_counts.php');
 
-    $kept = $_SESSION['software']['menu_counts']['to_ship'] ?? null;
+        $result = pg_menu_count_kept('to_ship', function () {
+            $row = pg_menu_count_row(pg_order_to_ship_menu_sql(date('Y-m-d'), pg_schema_has('orders', 'paid_at'), pg_shipment_rows_ready()));
 
-    if (is_array($kept) && (($kept['at'] ?? 0) > (time() - 60)) && (($kept['at'] ?? 0) <= time())) {
-        $result = array('count' => (int) ($kept['count'] ?? 0), 'oldest' => (int) ($kept['oldest'] ?? 0));
-        return $result;
-    }
-
-    $row = db_item(pg_order_to_ship_menu_sql(date('Y-m-d'), pg_schema_has('orders', 'paid_at'), pg_shipment_rows_ready()));
-    $result = array('count' => (int) ($row['n'] ?? 0), 'oldest' => (int) ($row['oldest'] ?? 0));
-
-    if (isset($_SESSION)) {
-        $_SESSION['software']['menu_counts']['to_ship'] = $result + array('at' => time());
+            return ($row === null) ? null : array('count' => (int) $row['n'], 'oldest' => (int) $row['oldest']);
+        });
     }
 
     return $result;

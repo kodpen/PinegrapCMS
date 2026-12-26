@@ -1720,14 +1720,14 @@ function pg_product_modify_dialog($form_id, $warning = '')
  */
 function pg_product_out_of_stock_menu_sql($catalog_bin)
 {
-    return 'SELECT COUNT(products.id) FROM products WHERE ' . pg_product_out_of_stock_where()
+    return 'SELECT COUNT(products.id) AS n FROM products WHERE ' . pg_product_out_of_stock_where()
         . ($catalog_bin ? " AND (products.recycled = '0')" : '');
 }
 
 /**
- * The main menu's Products count: the products out of stock, read once a
- * page and kept in the session for a minute, as the Orders count is, since
- * the menu is drawn on every panel page.
+ * The main menu's Products count: the products out of stock, the same number
+ * for everybody the Products screen lets in, worked out once a minute for the
+ * whole site as the Orders count is (pg_menu_count_kept()).
  *
  * @return int
  */
@@ -1735,21 +1735,14 @@ function pg_product_out_of_stock_menu_count()
 {
     static $result = null;
 
-    if ($result !== null) {
-        return $result;
-    }
+    if ($result === null) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/menu_counts.php');
 
-    $kept = $_SESSION['software']['menu_counts']['out_of_stock'] ?? null;
+        $result = pg_menu_count_kept('out_of_stock', function () {
+            $row = pg_menu_count_row(pg_product_out_of_stock_menu_sql(pg_catalog_bin_ready()));
 
-    if (is_array($kept) && (($kept['at'] ?? 0) > (time() - 60)) && (($kept['at'] ?? 0) <= time())) {
-        $result = (int) ($kept['count'] ?? 0);
-        return $result;
-    }
-
-    $result = (int) db_value(pg_product_out_of_stock_menu_sql(pg_catalog_bin_ready()));
-
-    if (isset($_SESSION)) {
-        $_SESSION['software']['menu_counts']['out_of_stock'] = array('count' => $result, 'at' => time());
+            return ($row === null) ? null : array('count' => (int) $row['n']);
+        })['count'];
     }
 
     return $result;

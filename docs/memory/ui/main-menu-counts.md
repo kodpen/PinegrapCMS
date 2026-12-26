@@ -23,7 +23,7 @@ module: output
 - The entry that opens the filtered list carries the same pill or count and shows only while the count is above zero; Out of stock and Incoming e-mail always show (`main-menu-badge-on-inner-row.md`).
 
 ## When is a count read?
-- Once a page, only inside the row's own gate, so a person sees a count only for a list they may open. Orders, Forms and Products keep theirs in the session for 60 seconds (`menu_counts.*`); the others are counted on each page, all with one `COUNT`, never a query over a whole large table (`visitors/`).
+- Once a page, only inside the row's own gate, so a person sees a count only for a list they may open. Orders and Products are counted once a minute for the whole site (`main-menu-counts-kept.md`), Forms once a minute for each session (`menu_counts.forms_unread`); the others are counted on each page, all with one `COUNT`, never a query over a whole large table (`visitors/`).
 - A count calls only functions of files `functions.php` loads, or `require_once`s its file first (`main-menu-products-out-of-stock.md`).
 - A count asks the rule of the list its entry opens, never a looser copy. The ERP count (`pg_erp_overdue_badge_sql()`) counts what Invoices › Overdue shows (`erp_aging_invoices()`): issued by today, past due, and still owed after payments and live returns. Before #12484 an invoice returned in full, which stays issued (`erp_invoice_refresh_paid()`), was counted and not listed.
 
@@ -31,6 +31,6 @@ module: output
 - Forms: `main-menu-forms-unread.md`. Orders: `commerce/orders-list-quick-filters.md`. Products: `main-menu-products-out-of-stock.md`. E-mail: `main-menu-mail-row.md`. Workspace: `workspace/workspace-notice-places.md`, `notifications-one-inbox.md`. Flows: `main-menu-automation-flows-row.md`.
 
 ## How was the menu checked at the close?
-- 2026-11-28 (#12355), on a `setup_sandbox.sh` instance with five products out of stock: All Orders and Products with the menu expanded and mini at 1440 and 1024 px and the drawer at 390 px, light and dark, by Playwright. The open row's filled tile (`main-menu-open-row.md`) and the Products quiet count read in both themes; no script error. No order to ship, so no red pill seen.
+- 2026-11-28 (#12355), on a `setup_sandbox.sh` instance with five products out of stock: All Orders and Products with the menu expanded and mini at 1440 and 1024 px and the drawer at 390 px, light and dark, by Playwright. No script error; no order to ship, so no red pill seen.
 
 Related: docs/memory/ui/main-menu-overview.md, docs/memory/ui/main-menu-open-row.md, docs/memory/workflow/decisions-made-panel-20.md
