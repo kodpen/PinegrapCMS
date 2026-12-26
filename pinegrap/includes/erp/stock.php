@@ -316,7 +316,7 @@ function erp_stock_standing_purchases($product_id)
  *
  * @param array $move  as erp_stock_record() takes it
  * @param bool  $in
- * @return array|null  id, line_id, unit_cost
+ * @return array|null  id, line_id, unit_cost, quantity, cost_total, stock_wanted, created_at
  */
 function erp_stock_purchase_of($move, $in)
 {
@@ -326,7 +326,7 @@ function erp_stock_purchase_of($move, $in)
         $line_id = (int) db_value("SELECT parent_line_id FROM erp_invoice_items WHERE id = '" . $line_id . "' LIMIT 1");
     }
 
-    $row = db_item("SELECT id, line_id, unit_cost FROM erp_stock_moves
+    $row = db_item("SELECT id, line_id, unit_cost, quantity, cost_total, stock_wanted, created_at FROM erp_stock_moves
         WHERE kind = 'purchase' AND line_id = '" . $line_id . "' AND product_id = '" . (int) $move['product_id'] . "' LIMIT 1");
 
     return is_array($row) ? $row : null;
@@ -349,6 +349,32 @@ function erp_stock_average_moved_since($purchase, $product_id)
           AND (m.kind IN ('purchase', 'purchase_return') OR undone.kind IN ('purchase', 'purchase_return'))
           AND m.line_id <> '" . (int) $purchase['line_id'] . "'
           AND (i.parent_line_id IS NULL OR i.parent_line_id <> '" . (int) $purchase['line_id'] . "')") > 0);
+}
+
+/**
+ * What a purchase brought, less what went back of it, that the stock count
+ * never showed: the count takes whole units alone (erp_stock_whole()), and
+ * none while documents do not change it. Below zero where a part of a unit
+ * went back from goods that were counted in.
+ *
+ * @param array $purchase    erp_stock_purchase_of()
+ * @param int   $product_id
+ * @param int   $move_id     the move being written: its goods are still there
+ * @return array  units (float), parts (bool: a part of a unit is among the moves)
+ */
+function erp_stock_purchase_uncounted($purchase, $product_id, $move_id)
+{
+    $line_id = (int) $purchase['line_id'];
+    $row = db_item("SELECT
+            COALESCE(SUM(CASE WHEN m.stock_wanted = 1 OR m.id = '" . (int) $move_id . "' THEN 0
+                WHEN m.direction = 'in' THEN m.quantity ELSE -m.quantity END), 0) AS units,
+            COALESCE(MAX(CASE WHEN ABS(m.quantity - ROUND(m.quantity)) >= 0.00005 THEN 1 ELSE 0 END), 0) AS parts
+        FROM erp_stock_moves m
+        LEFT JOIN erp_invoice_items i ON i.id = m.line_id
+        WHERE m.product_id = '" . (int) $product_id . "'
+          AND (m.line_id = '" . $line_id . "' OR i.parent_line_id = '" . $line_id . "')");
+
+    return array('units' => round((float) ($row['units'] ?? 0), 4), 'parts' => ((int) ($row['parts'] ?? 0) === 1));
 }
 
 /**
@@ -408,6 +434,221 @@ function erp_stock_average_without($average, $units, $quantity, $cost, $unit_cos
     }
 
     return (($result > $high) && (($slack === null) || ($result <= $high + $slack))) ? $high : $result;
+}
+
+/**
+ * The same for a purchase with a part of a unit in it, of a product that
+ * tracks stock. The count never held those goods, so the units it is worked
+ * out over can be far from the ones it was averaged over: a result that no
+ * known cost bounds is not taken. Where nothing else was on hand the average
+ * was this purchase's price alone, and the one before it is the price of the
+ * newest purchase that stands. Pure.
+ *
+ * @param int   $average   as erp_stock_average_without() takes them
+ * @param float $units
+ * @param float $quantity
+ * @param int   $cost
+ * @param int   $unit_cost
+ * @param int[] $prices    oldest first
+ * @param bool  $exact
+ * @return int
+ */
+function erp_stock_average_without_parts($average, $units, $quantity, $cost, $unit_cost, array $prices, $exact)
+{
+    if ($exact && $prices && ((float) $units - (float) $quantity <= 0.00005)) {
+        return (int) end($prices);
+    }
+
+    $result = erp_stock_average_without($average, $units, $quantity, $cost, $unit_cost, $prices, $exact);
+
+    if ($exact) {
+        return $result;
+    }
+
+    $known = array_merge($prices, array((int) $average));
+
+    return max(min($known), min(max($known), $result));
+}
+
+/**
+ * Whether the stock count of a product may have changed since a purchase by
+ * anything but a purchase: a sale on an order or a typed invoice, a stock
+ * count, any change the stock history holds, or a figure other than the one
+ * the last purchase left. A figure written by hand before that purchase, on a
+ * store without stock locations, leaves no trace.
+ *
+ * @param array $purchase  erp_stock_purchase_of()
+ * @param array $product   products row: id, inventory_quantity
+ * @return bool
+ */
+function erp_stock_count_touched_since($purchase, $product)
+{
+    $id = (int) $product['id'];
+    $since = (int) $purchase['created_at'];
+    $found = function ($sql) {
+        return ((int) db_value($sql . " LIMIT 1") > 0);
+    };
+
+    if ($found("SELECT m.id FROM erp_stock_moves m
+            LEFT JOIN erp_stock_moves undone ON undone.id = m.reverses_id
+            WHERE m.product_id = '" . $id . "' AND m.id > '" . (int) $purchase['id'] . "' AND m.stock_wanted = 1
+              AND (m.kind IN ('sale', 'sales_return') OR undone.kind IN ('sale', 'sales_return') OR m.stock_applied <> 1)")
+        || $found("SELECT c.id FROM erp_stock_counts c INNER JOIN erp_stock_count_items i ON i.count_id = c.id
+            WHERE i.product_id = '" . $id . "' AND c.status = 'applied' AND c.applied_at >= '" . $since . "'")
+        || $found("SELECT o.id FROM order_items l INNER JOIN orders o ON o.id = l.order_id
+            WHERE l.product_id = '" . $id . "' AND o.order_date >= '" . $since . "' AND o.status <> 'incomplete'")
+        || (erp_stock_bundles_ready() && $found("SELECT o.id FROM order_item_components c
+            INNER JOIN order_items l ON l.id = c.order_item_id INNER JOIN orders o ON o.id = l.order_id
+            WHERE c.product_id = '" . $id . "' AND o.order_date >= '" . $since . "' AND o.status <> 'incomplete'"))
+        || (pg_stock_has_locations() && $found("SELECT id FROM stock_moves
+            WHERE product_id = '" . $id . "' AND created_at >= '" . $since . "' AND reason <> 'erp'"))) {
+        return true;
+    }
+
+    $last = db_item("SELECT stock_after FROM erp_stock_moves
+        WHERE product_id = '" . $id . "' AND id >= '" . (int) $purchase['id'] . "' AND stock_wanted = 1 AND stock_applied = 1
+        ORDER BY id DESC LIMIT 1");
+
+    return is_array($last) && ((int) $last['stock_after'] !== (int) $product['inventory_quantity']);
+}
+
+/**
+ * The purchase-side moves of a product since a purchase, oldest first.
+ *
+ * @param array $purchase    erp_stock_purchase_of()
+ * @param int   $product_id
+ * @param int   $move_id     the move being written, left out
+ * @return array  id, kind, reverses_id, own, quantity, cost_total, stock_wanted, direction,
+ *                undone_kind and undone_at of the move it undoes
+ */
+function erp_stock_purchase_side_since($purchase, $product_id, $move_id)
+{
+    $line_id = (int) $purchase['line_id'];
+
+    return (array) db_items("SELECT m.id, m.kind, m.reverses_id, m.quantity, m.cost_total, m.stock_wanted, m.direction,
+            undone.kind AS undone_kind, undone.created_at AS undone_at,
+            CASE WHEN m.line_id = '" . $line_id . "' OR i.parent_line_id = '" . $line_id . "' THEN 1 ELSE 0 END AS own
+        FROM erp_stock_moves m
+        LEFT JOIN erp_stock_moves undone ON undone.id = m.reverses_id
+        LEFT JOIN erp_invoice_items i ON i.id = m.line_id
+        WHERE m.product_id = '" . (int) $product_id . "' AND m.id > '" . (int) $purchase['id'] . "' AND m.id <> '" . (int) $move_id . "'
+          AND (m.kind IN ('purchase', 'purchase_return') OR undone.kind IN ('purchase', 'purchase_return'))
+        ORDER BY m.id ASC");
+}
+
+/**
+ * The average as if a purchase had brought only what is left of it, where
+ * nothing but purchases changed the count since. Today's count less what
+ * they brought is the count before the purchase, so the average before it is
+ * worked back through them, and forward again without the goods that go. What
+ * comes out is an average of the costs that took part. Null where the moves
+ * do not say enough. Pure.
+ *
+ * @param int   $average   the average now
+ * @param float $count     the count now, without the move being written
+ * @param array $purchase  quantity, cost_total, unit_cost, stock_wanted
+ * @param array $since     erp_stock_purchase_side_since()
+ * @param float $quantity  what goes back; below zero what comes in again
+ * @param int   $cost      its cost, with the same sign
+ * @param bool  $earlier   an older purchase stands
+ * @return int|null
+ */
+function erp_stock_average_replayed($average, $count, $purchase, array $since, $quantity, $cost, $earlier)
+{
+    $held = (float) $purchase['quantity'];
+    $held_cost = (int) $purchase['cost_total'];
+    $counted = ((int) $purchase['stock_wanted'] === 1);
+    $later = array();
+
+    foreach ($since as $move) {
+        $sign = ((string) $move['direction'] === 'in') ? 1 : -1;
+        $last = end($later);
+
+        if ((int) $move['own'] === 1) {
+            // Whole units that went back from counted goods left the count at
+            // a moment of their own.
+            if ($counted) {
+                return null;
+            }
+
+            $held += $sign * (float) $move['quantity'];
+            $held_cost += $sign * (int) $move['cost_total'];
+        } elseif ((string) $move['kind'] === 'purchase') {
+            $later[] = $move;
+        } elseif ($last && ((int) $move['reverses_id'] === (int) $last['id'])) {
+            // Undone while it was the last one: the average went back.
+            array_pop($later);
+        } elseif (((string) $move['undone_kind'] === 'purchase') && !erp_stock_whole($move['quantity'])) {
+            // One in parts was worked out of the average as if it had never
+            // been, wherever it stood; an older one is no longer in it.
+            $later = array_filter($later, function ($bought) use ($move) {
+                return ((int) $bought['id'] !== (int) $move['reverses_id']);
+            });
+        } else {
+            return null;
+        }
+    }
+
+    $before = (float) $count - ($counted ? $held : 0);
+
+    foreach ($later as $move) {
+        $before -= ((int) $move['stock_wanted'] === 1) ? (float) $move['quantity'] : 0;
+    }
+
+    $left = $held - (float) $quantity;
+
+    if (($before < -0.00005) || ($held < -0.00005) || ($left < -0.00005)) {
+        return null;
+    }
+
+    // Back: the count each later purchase was averaged over.
+    $units = $before + ($counted ? $held : 0);
+    $over = array();
+
+    foreach ($later as $key => $move) {
+        $over[$key] = $units;
+        $units += ((int) $move['stock_wanted'] === 1) ? (float) $move['quantity'] : 0;
+    }
+
+    $value = (float) $average;
+
+    foreach (array_reverse($later, true) as $key => $move) {
+        // It was averaged over nothing, so nothing older is in the average.
+        if ($over[$key] <= 0.00005) {
+            return (int) $average;
+        }
+
+        $value = ((($over[$key] + (float) $move['quantity']) * $value) - (int) $move['cost_total']) / $over[$key];
+    }
+
+    $first = ($before > 0.00005) ? ((($before + $held) * $value) - $held_cost) / $before : 0.0;
+    $known = ($before > 0.00005);
+
+    // Goods without a cost took the price of the purchase; without it they
+    // take the next one's.
+    if ($known && !$earlier && (abs($first - (int) $purchase['unit_cost']) <= ceil(($before + $held) / $before / 2))) {
+        $known = false;
+    }
+
+    if ($known && ($first <= 0)) {
+        return null;
+    }
+
+    // Forward, with what is left of the purchase.
+    $value = $known ? $first : null;
+
+    if ($left > 0.00005) {
+        $left_cost = $held_cost - (int) $cost;
+        $value = $known ? (($before * $first) + $left_cost) / ($before + $left) : $left_cost / $left;
+    }
+
+    foreach ($later as $key => $move) {
+        $pool = $over[$key] - ($counted ? $held - $left : 0);
+        $value = ($value === null) || ($pool <= 0.00005) ? (int) $move['cost_total'] / (float) $move['quantity']
+            : (($pool * $value) + (int) $move['cost_total']) / ($pool + (float) $move['quantity']);
+    }
+
+    return ($value === null) ? null : (int) round($value);
 }
 
 /**
@@ -528,12 +769,37 @@ function erp_stock_record($move)
             // The cost row keeps the units its average was worked out over.
             // They hold while no other purchase came after this one, whatever
             // was sold or counted since. Otherwise the count of now is taken,
-            // with the goods on top of it where they never reached it.
+            // with the goods on top of it that never reached it. The units of
+            // a supplier's product are read from the documents, parts and all.
             $exact = $tracked && ((float) $cost['costed_quantity'] > 0) && !erp_stock_average_moved_since($purchase, $product_id);
-            $units = $exact ? (float) $cost['costed_quantity']
-                : $basis + (($tracked && !$wanted) ? ($standing[(int) $purchase['id']]['left'] ?? 0) + $signed : 0);
+            $uncounted = $tracked ? erp_stock_purchase_uncounted($purchase, $product_id, $move_id) : array('units' => 0.0, 'parts' => false);
+
+            if ($uncounted['parts'] && pg_stock_supplier_held(array($product_id))) {
+                $uncounted['units'] = 0.0;
+            }
+
+            $units = $exact ? (float) $cost['costed_quantity'] : $basis + $uncounted['units'];
             $after = $units - $signed;
-            $average = erp_stock_average_without($average, $units, $signed, $in ? -$cost_total : $cost_total,
+            $without = $uncounted['parts'] ? 'erp_stock_average_without_parts' : 'erp_stock_average_without';
+            $replayed = null;
+
+            if (!$exact && $uncounted['parts'] && !pg_stock_supplier_held(array($product_id))) {
+                $since = erp_stock_purchase_side_since($purchase, $product_id, $move_id);
+                $oldest = $purchase;
+
+                // An older purchase undone since was worked out over the count
+                // of its own time.
+                foreach ($since as $undoing) {
+                    if (((int) $undoing['reverses_id'] > 0) && ((int) $undoing['reverses_id'] < (int) $oldest['id'])) {
+                        $oldest = array('id' => (int) $undoing['reverses_id'], 'created_at' => (int) $undoing['undone_at']);
+                    }
+                }
+
+                $replayed = erp_stock_count_touched_since($oldest, $product) ? null : erp_stock_average_replayed($average, $basis, $purchase, $since,
+                    $signed, $in ? -$cost_total : $cost_total, !empty($standing) && ((int) min(array_keys($standing)) < (int) $purchase['id']));
+            }
+
+            $average = ($replayed !== null) ? $replayed : $without($average, $units, $signed, $in ? -$cost_total : $cost_total,
                 (int) $purchase['unit_cost'], array_column($standing, 'unit_cost'), $exact);
         }
     } elseif ($in) {
