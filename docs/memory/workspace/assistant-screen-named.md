@@ -3,7 +3,7 @@ name: assistant-screen-named
 description: A screen an assistant's answer names in bold or quotes without a link is linked, so its button stands under the answer; which names count
 ---
 
-## What was wrong? (#0000)
+## What was wrong? (#21723)
 - An answer said "open **Page Speed**" with no link, against its rule, so no button stood under it, while a report it read had one ("Open visitors").
 
 ## What happens now?
