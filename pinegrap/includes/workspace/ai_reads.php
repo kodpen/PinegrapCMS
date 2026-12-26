@@ -207,6 +207,12 @@ function ws_ai_reads_query($kind, $args)
         }
     }
 
+    // The Orders list shows no cart without a line, so a read of the carts
+    // gives the ones ws_ai_reads_left_out_note() counts.
+    if (($kind['list'] === 'orders.list') && (stripos((string) ($query['status'] ?? ''), 'incomplete') !== false)) {
+        $query['empty_carts'] = 'exclude';
+    }
+
     // inventory.locations, store.zones and their like list everything at
     // once, without a limit or a cursor.
     if (!in_array($kind['list'], ws_ai_reads_unpaged(), true)) {
@@ -244,73 +250,127 @@ function ws_ai_reads_list_view($list)
 }
 
 /**
- * The second read that counts the orders the first one left out by the
- * Orders list's status: incomplete and cancelled ones placed since the
- * oldest row listed (any date when the list is whole), the newest first,
- * of the customer the read was narrowed to.
- * Null when nothing was left out unasked: another kind, a status the
+ * The reads that count the orders the first one left out by the Orders
+ * list's status, placed since the oldest row listed (any date when the list
+ * is whole), the newest first, of the customer the read was narrowed to:
+ * the cancelled ones, and apart from them the open carts, since a cart is
+ * nearly always newer than the last order placed and would be named in its
+ * place. Empty when nothing was left out unasked: another kind, a status the
  * model named, or a page after the first. Pure.
  *
  * @param array $kind   a kind of ws_ai_reads_catalogue()
  * @param array $args   the tool's arguments
  * @param array $listed the list route's answer
- * @return array|null
+ * @return array cancelled, carts => query parameters
  */
-function ws_ai_reads_left_out_query($kind, $args, $listed)
+function ws_ai_reads_left_out_queries($kind, $args, $listed)
 {
     $view = ws_ai_reads_list_view($kind['list']);
 
     if (!isset($view['status']) || ($kind['list'] !== 'orders.list')) {
-        return null;
+        return array();
     }
 
     foreach (array('status', 'cursor') as $arg) {
         if (is_scalar($args[$arg] ?? null) && (trim((string) $args[$arg]) !== '')) {
-            return null;
+            return array();
         }
     }
 
-    // An incomplete order without a line is no cart: the Orders list never
-    // shows it, so it is not told as one left out.
-    $query = array('status' => 'incomplete,cancelled', 'empty_carts' => 'exclude', 'sort' => 'placed_desc', 'limit' => '1', 'include_count' => '1');
+    $narrow = array('sort' => 'placed_desc', 'limit' => '1', 'include_count' => '1');
 
     // A read narrowed to one customer counts only that customer's.
     $search = is_scalar($args['search'] ?? null) ? trim(mb_substr((string) $args['search'], 0, 100)) : '';
 
     if (($kind['search'] !== '') && ($search !== '')) {
-        $query[$kind['search']] = $search;
+        $narrow[$kind['search']] = $search;
     }
+
     $rows = (isset($listed['data']) && is_array($listed['data'])) ? array_values($listed['data']) : array();
     $last = empty($rows) ? array() : (array) $rows[count($rows) - 1];
 
     if (!empty($listed['page']['has_more']) && !empty($last['placed_at'])) {
-        $query['updated_since'] = (string) $last['placed_at'];
+        $narrow['updated_since'] = (string) $last['placed_at'];
     }
 
-    return $query;
+    // An incomplete order without a line is no cart: the Orders list never
+    // shows it, so it is not told as one left out.
+    return array(
+        'cancelled' => array('status' => 'cancelled') + $narrow,
+        'carts'     => array('status' => 'incomplete', 'empty_carts' => 'exclude') + $narrow,
+    );
 }
 
 /**
- * The line the answer carries about the orders left out, from the second
- * read's answer: how many, the newest one's number and status, and the
- * Orders list's rule, for the model to tell the person. '' when none was
- * left out. Pure.
+ * The line that tells the model which orders the list left out, so the
+ * answer says it: how many were cancelled, the newest of them with its
+ * number and state, and whether it is the newest order placed; how many open
+ * carts there are, which are no orders. Pure.
  *
- * @param array $left the answer of ws_ai_reads_left_out_query()'s read
- * @return string
+ * @param array $left   cancelled, carts => the answer of each read of
+ *                      ws_ai_reads_left_out_queries()
+ * @param array $listed the list route's answer
+ * @return string '' when none was left out
  */
-function ws_ai_reads_left_out_note($left)
+function ws_ai_reads_left_out_note($left, $listed)
 {
-    $count = (int) ($left['page']['total'] ?? 0);
-    $newest = (isset($left['data'][0]) && is_array($left['data'][0])) ? $left['data'][0] : array();
+    $cancelled = (int) ($left['cancelled']['page']['total'] ?? 0);
+    $carts = (int) ($left['carts']['page']['total'] ?? 0);
+    $lines = array();
 
-    if ($count < 1) {
-        return '';
+    if ($cancelled > 0) {
+        $newest = (array) ($left['cancelled']['data'][0] ?? array());
+        $line = $cancelled . ' cancelled order' . (($cancelled === 1) ? ' is' : 's are') . ' not listed';
+
+        if ($newest) {
+            $first = (array) (array_values((array) ($listed['data'] ?? array()))[0] ?? array());
+            $latest = strtotime((string) ($newest['placed_at'] ?? '')) >= (int) strtotime((string) ($first['placed_at'] ?? ''));
+            $line .= '; the newest is order ' . (string) ($newest['order_number'] ?? '') . ' (' . (string) ($newest['status'] ?? '') . ', placed ' . (string) ($newest['placed_at'] ?? '') . ')'
+                . ($latest ? ', placed after every order listed: it is the newest order placed, so name it when the last order is asked for' : '');
+        }
+
+        $lines[] = $line . '.';
     }
 
-    return $count . ' order' . (($count === 1) ? ' is' : 's are') . ' not listed: not completed (incomplete) or cancelled, as the panel\'s Orders list opens on Complete or Exported'
-        . (empty($newest) ? '' : '; the newest is order ' . (string) ($newest['order_number'] ?? '') . ' (' . (string) ($newest['status'] ?? '') . ', placed ' . (string) ($newest['placed_at'] ?? '') . ')')
-        . '. Tell the person in one line, and read them with status incomplete or cancelled when asked.';
+    if ($carts > 0) {
+        $lines[] = $carts . ' open cart' . (($carts === 1) ? ' is' : 's are') . ' not listed (incomplete): nobody has placed ' . (($carts === 1) ? 'it' : 'them') . ', so a cart is never the last order and has no order number.';
+    }
+
+    return $lines
+        ? 'The panel\'s Orders list opens on Complete or Exported. ' . implode(' ', $lines) . ' Tell the person in one line, and read them with status cancelled or incomplete when asked.'
+        : '';
+}
+
+/**
+ * An order nobody placed carries no order number, and a model tells its id
+ * in the number's place: such a row is marked open_cart, and the answer says
+ * once what that is, before the rows. Pure.
+ *
+ * @param array $body the answer of the orders list or of one order
+ * @return array
+ */
+function ws_ai_reads_carts_told($body)
+{
+    $cart = function ($order) {
+        return is_array($order) && (($order['status'] ?? '') === 'incomplete') && in_array((string) ($order['order_number'] ?? ''), array('', '0'), true);
+    };
+    $found = false;
+
+    if (isset($body['data']) && is_array($body['data'])) {
+        foreach ($body['data'] as $at => $order) {
+            if ($cart($order)) {
+                $body['data'][$at] = array('open_cart' => true) + $order;
+                $found = true;
+            }
+        }
+    } elseif ($cart($body)) {
+        $body = array('open_cart' => true) + $body;
+        $found = true;
+    }
+
+    return $found
+        ? array('carts' => 'open_cart: a cart nobody has placed. It has no order number: call it an open cart, and never tell its id as a number.') + $body
+        : $body;
 }
 
 /**
@@ -569,7 +629,13 @@ function ws_ai_reads_read($row, $asker, $args)
     // The amounts are written before the answer is measured and fitted.
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_money.php');
     $run = function ($query) use ($route, $granted, $owner, $key) {
-        return ws_ai_money_run(ws_report_ai_route_run($route, $query, api_effective_scopes($granted, $owner)), $key);
+        $done = ws_ai_money_run(ws_report_ai_route_run($route, $query, api_effective_scopes($granted, $owner)), $key);
+
+        if (($key === 'orders') && ((int) $done['status'] === 200)) {
+            $done['body'] = ws_ai_reads_carts_told((array) $done['body']);
+        }
+
+        return $done;
     };
     $run = $drafts ? ws_ai_draft_reads_run($run, $key, (array) $args, $asker) : $run;
     $done = ($id > 0) ? call_user_func($run, array()) : ws_ai_reads_run_fit($run, ws_ai_reads_query($kind, (array) $args));
@@ -586,16 +652,17 @@ function ws_ai_reads_read($row, $asker, $args)
             : 'The ' . $key . ' records could not be read' . (($message !== '') ? ': ' . $message : '.'));
     }
 
-    $left_out = '';
-    $left_query = ($id > 0) ? null : ws_ai_reads_left_out_query($kind, (array) $args, (array) $done['body']);
+    $left = array();
 
-    if ($left_query !== null) {
-        $left = ws_report_ai_route_run($route, $left_query, api_effective_scopes($granted, $owner));
+    foreach (($id > 0) ? array() : ws_ai_reads_left_out_queries($kind, (array) $args, (array) $done['body']) as $which => $query) {
+        $read = ws_report_ai_route_run($route, $query, api_effective_scopes($granted, $owner));
 
-        if ($left['status'] === 200) {
-            $left_out = ws_ai_reads_left_out_note((array) $left['body']);
+        if ($read['status'] === 200) {
+            $left[$which] = (array) $read['body'];
         }
     }
+
+    $left_out = ws_ai_reads_left_out_note($left, (array) $done['body']);
 
     return array('kind' => $key, 'read' => ws_ai_reads_answer($key, (array) $done['body'], $left_out))
         + (($drafts || empty($args['drafts'])) ? array() : array('drafts_note' => WS_AI_DRAFT_READS_ELSEWHERE));

@@ -23,7 +23,7 @@ description: An incomplete order without a line is no cart left behind: the one 
 
 ## Why does GET /orders still list such an order?
 - It is a list of records a client walks and keeps, not a figure: left out, a cart the client knows would vanish from its walks once its last line is removed, and one that gets its first line after its page was read would be missed. `GET /orders/{id}` answers it with `items` empty.
-- `empty_carts=exclude` leaves them out, of the rows and of `include_count` alike: the carts All Orders shows. The default is `include`, as before. The assistant's line on orders not listed asks with `exclude`.
+- `empty_carts=exclude` leaves them out, of the rows and of `include_count` alike: the carts All Orders shows. The default is `include`, as before. Pinegrap AI asks with `exclude` wherever it reads or counts carts (`workspace/workspace-ai-read-site-orders.md`).
 - Taking a line out moves no `last_modified_timestamp` (only an added product does), so `modified_since` does not tell that a cart was emptied; the route says so. Left on purpose: the stamp also times the left-cart mail and the retention of carts.
 
 ## Which readers do not ask it?

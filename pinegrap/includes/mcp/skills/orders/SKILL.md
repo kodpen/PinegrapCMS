@@ -11,7 +11,7 @@ description: Read a Pinegrap store's orders, their documents and returns, withou
 - `meta_read` gives the currency and the order statuses. Money is in minor units: hundredths, also in yen. 1999 is 19.99, and 500000 is 5000 yen. Show amounts in the order's own currency.
 
 ## Reading
-- Find orders: `orders_list` with `status`, `updated_since`, `date_to`, `order_number`, `email`, `sort`, `limit`. It lists the oldest first; `sort` "placed_desc" gives the most recent first. A cart that never became an order has status `incomplete`.
+- Find orders: `orders_list` with `status`, `updated_since`, `date_to`, `order_number`, `email`, `sort`, `limit`. It lists the oldest first; `sort` "placed_desc" gives the most recent first. A cart that never became an order has status `incomplete` and an empty `order_number`: call it an open cart, never by its `id`. For the last order placed, send `status` "complete,exported,cancelled" with that `sort` and tell its status.
 - One order: `orders_get` with `id`: customer, addresses, lines, totals, payment and shipping.
 - Its invoices and other documents: `orders_documents` with `id`.
 - Its returns: `orders_returns` with `id`.

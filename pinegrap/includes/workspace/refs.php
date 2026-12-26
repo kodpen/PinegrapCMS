@@ -1945,6 +1945,24 @@ function ws_order_ref_customer($row)
 }
 
 /**
+ * What an order tag is called: "Order #1729"; "Open cart" for one nobody
+ * has placed, which has no number (its id is not one). Pure but for lang().
+ *
+ * @param array $row orders row (order_number, status)
+ * @return string
+ */
+function ws_order_ref_label($row)
+{
+    $number = (string) ($row['order_number'] ?? '');
+
+    if (($number !== '') && ($number !== '0')) {
+        return lang('Order') . ' #' . $number;
+    }
+
+    return (($row['status'] ?? '') === 'incomplete') ? lang('Open cart') : lang('Order');
+}
+
+/**
  * What a contact tag shows a reader who may open the contact: its name
  * (pg_contact_heading_name()); beside a person's name the
  * company, else the address, never the label a second time. One known by a
@@ -2164,7 +2182,7 @@ function ws_refs_resolve($viewer, $tokens)
             : array();
 
         foreach ($rows as $row) {
-            $label = lang('Order') . ' #' . $row['order_number'];
+            $label = ws_order_ref_label($row);
 
             if ($viewer['ecommerce']) {
                 $meta = trim(ws_order_ref_customer($row) . ' · ' . ws_order_money_out($row, $row['total']), ' ·');

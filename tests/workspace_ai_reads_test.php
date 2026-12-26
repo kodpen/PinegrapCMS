@@ -217,7 +217,10 @@ function test_workspace_ai_reads_orders_as_the_orders_list()
 	$catalogue = ws_ai_reads_catalogue();
 
 	pg_assert_same(array('status' => 'complete,exported', 'sort' => 'placed_desc', 'limit' => '5'), ws_ai_reads_query($catalogue['orders'], array('limit' => 5)), 'the Orders list\'s default');
-	pg_assert_same(array('status' => 'incomplete', 'sort' => 'placed_desc', 'limit' => '20'), ws_ai_reads_query($catalogue['orders'], array('status' => 'incomplete')), 'a status named narrows it');
+	pg_assert_same('exclude', ws_ai_reads_query($catalogue['orders'], array('status' => 'incomplete'))['empty_carts'], 'a cart without a line is not listed');
+	pg_assert_same('exclude', ws_ai_reads_query($catalogue['orders'], array('status' => 'cancelled,incomplete'))['empty_carts']);
+	pg_assert_false(isset(ws_ai_reads_query($catalogue['orders'], array('status' => 'cancelled'))['empty_carts']), 'placed orders alone need no such filter');
+	pg_assert_same(array('status' => 'incomplete', 'sort' => 'placed_desc', 'empty_carts' => 'exclude', 'limit' => '20'), ws_ai_reads_query($catalogue['orders'], array('status' => 'incomplete')), 'a status named narrows it');
 	pg_assert_same(array('limit' => '20'), ws_ai_reads_query($catalogue['pages'], array()), 'other kinds as the route lists them');
 
 	$route = workspace_ai_reads_routes()['orders.list'];
@@ -263,48 +266,100 @@ function test_workspace_ai_reads_orders_left_out_said()
 		'page' => array('has_more' => true, 'next_cursor' => 'd.x'),
 	);
 
+	$cancelled = array('status' => 'cancelled', 'sort' => 'placed_desc', 'limit' => '1', 'include_count' => '1');
+	$carts = array('status' => 'incomplete', 'empty_carts' => 'exclude', 'sort' => 'placed_desc', 'limit' => '1', 'include_count' => '1');
+	$since = array('updated_since' => '2026-12-16T10:00:00+03:00');
+
 	pg_assert_same(
-		array('status' => 'incomplete,cancelled', 'empty_carts' => 'exclude', 'sort' => 'placed_desc', 'limit' => '1', 'include_count' => '1', 'updated_since' => '2026-12-16T10:00:00+03:00'),
-		ws_ai_reads_left_out_query($catalogue['orders'], array('limit' => 5), $listed),
-		'the orders left out since the oldest row listed'
+		array('cancelled' => $cancelled + $since, 'carts' => $carts + $since),
+		ws_ai_reads_left_out_queries($catalogue['orders'], array('limit' => 5), $listed),
+		'the orders left out since the oldest row listed, those placed apart from the carts'
 	);
 
 	$all = $listed;
 	$all['page'] = array('has_more' => false);
 	pg_assert_same(
-		array('status' => 'incomplete,cancelled', 'empty_carts' => 'exclude', 'sort' => 'placed_desc', 'limit' => '1', 'include_count' => '1'),
-		ws_ai_reads_left_out_query($catalogue['orders'], array(), $all),
+		array('cancelled' => $cancelled, 'carts' => $carts),
+		ws_ai_reads_left_out_queries($catalogue['orders'], array(), $all),
 		'every one when the list is whole'
 	);
 
+	$email = array('email' => 'a@example.com');
 	pg_assert_same(
-		array('status' => 'incomplete,cancelled', 'empty_carts' => 'exclude', 'sort' => 'placed_desc', 'limit' => '1', 'include_count' => '1', 'email' => 'a@example.com'),
-		ws_ai_reads_left_out_query($catalogue['orders'], array('search' => ' a@example.com '), $all),
+		array('cancelled' => $cancelled + $email, 'carts' => $carts + $email),
+		ws_ai_reads_left_out_queries($catalogue['orders'], array('search' => ' a@example.com '), $all),
 		'one customer\'s only'
 	);
-	pg_assert_same(null, ws_ai_reads_left_out_query($catalogue['orders'], array('status' => 'complete'), $listed), 'a status named leaves nothing out unasked');
-	pg_assert_same(null, ws_ai_reads_left_out_query($catalogue['orders'], array('cursor' => 'd.x'), $listed), 'told once, on the first page');
-	pg_assert_same(null, ws_ai_reads_left_out_query($catalogue['returns'], array(), $listed), 'only orders');
+	pg_assert_same(array(), ws_ai_reads_left_out_queries($catalogue['orders'], array('status' => 'complete'), $listed), 'a status named leaves nothing out unasked');
+	pg_assert_same(array(), ws_ai_reads_left_out_queries($catalogue['orders'], array('cursor' => 'd.x'), $listed), 'told once, on the first page');
+	pg_assert_same(array(), ws_ai_reads_left_out_queries($catalogue['returns'], array(), $listed), 'only orders');
 
-	// The newest order of the shop is not completed.
+	// The newest order placed was cancelled, and a cart is newer still.
 	$left = array(
-		'data' => array(array('id' => 41, 'order_number' => '1041', 'status' => 'incomplete', 'placed_at' => '2026-12-21T09:00:00+03:00')),
-		'page' => array('has_more' => false, 'total' => 1),
+		'cancelled' => array(
+			'data' => array(array('id' => 41, 'order_number' => '1041', 'status' => 'cancelled', 'placed_at' => '2026-12-21T09:00:00+03:00')),
+			'page' => array('has_more' => true, 'total' => 2),
+		),
+		'carts' => array(
+			'data' => array(array('id' => 1016, 'order_number' => null, 'status' => 'incomplete', 'placed_at' => '2026-12-21T10:00:00+03:00')),
+			'page' => array('has_more' => false, 'total' => 1),
+		),
 	);
-	$note = ws_ai_reads_left_out_note($left);
+	$note = ws_ai_reads_left_out_note($left, $listed);
 
-	pg_assert_contains('1 order', $note, 'counted');
-	pg_assert_contains('1041', $note, 'the newest one named');
-	pg_assert_contains('incomplete', $note, 'its status named');
+	pg_assert_contains('2 cancelled orders are', $note, 'counted');
+	pg_assert_contains('the newest is order 1041 (cancelled, placed 2026-12-21T09:00:00+03:00)', $note, 'the newest one named with its state');
+	pg_assert_contains('the newest order placed', $note, 'placed after every order listed');
+	pg_assert_contains('1 open cart is', $note, 'the cart told as a cart');
+	pg_assert_same(false, strpos($note, '1016'), 'never by its id');
 	pg_assert_contains('Complete or Exported', $note, 'the Orders list\'s rule');
 	pg_assert_contains('Tell the person', $note, 'said in the answer');
-	pg_assert_same('', ws_ai_reads_left_out_note(array('data' => array(), 'page' => array('total' => 0))), 'nothing left out, no line');
+
+	// One cancelled before the newest order listed is not the newest.
+	$older = $left;
+	$older['cancelled']['data'][0]['placed_at'] = '2026-12-19T23:00:00+00:00';
+	pg_assert_contains('order 1041', ws_ai_reads_left_out_note($older, $listed));
+	pg_assert_same(false, strpos(ws_ai_reads_left_out_note($older, $listed), 'the newest order placed'), 'an older one is not called the newest placed');
+	pg_assert_contains('the newest order placed', ws_ai_reads_left_out_note($left, array('data' => array())), 'nothing listed: the cancelled one is the newest');
+
+	// Carts alone name no order.
+	$note_carts = ws_ai_reads_left_out_note(array('carts' => array('data' => $left['carts']['data'], 'page' => array('total' => 3))), $listed);
+	pg_assert_contains('3 open carts are', $note_carts);
+	pg_assert_same(false, strpos($note_carts, 'newest is order'), 'a cart is not the newest order');
+
+	pg_assert_same('', ws_ai_reads_left_out_note(array('cancelled' => array('data' => array(), 'page' => array('total' => 0)), 'carts' => array('data' => array(), 'page' => array('total' => 0))), $listed), 'nothing left out, no line');
+	pg_assert_same('', ws_ai_reads_left_out_note(array(), $listed), 'nothing read, no line');
 
 	$answer = ws_ai_reads_answer('orders', $listed, $note);
 
 	pg_assert_same($note, $answer['left_out'], 'the answer carries the line');
 	pg_assert_same('1040', $answer['data'][0]['order_number'], 'the rows as listed');
 	pg_assert_false(isset(ws_ai_reads_answer('orders', $listed)['left_out']), 'no line when nothing is left out');
+}
+
+// An order nobody placed has no number: it is told as an open cart, so its
+// id is not taken for one.
+function test_workspace_ai_reads_open_carts_told()
+{
+	$told = ws_ai_reads_carts_told(array('data' => array(
+		array('id' => 1016, 'order_number' => null, 'status' => 'incomplete'),
+		array('id' => 1015, 'order_number' => '', 'status' => 'incomplete'),
+		array('id' => 1014, 'order_number' => '1729', 'status' => 'cancelled'),
+	), 'page' => array('has_more' => false)));
+
+	pg_assert_same(true, $told['data'][0]['open_cart']);
+	pg_assert_same(true, $told['data'][1]['open_cart']);
+	pg_assert_false(isset($told['data'][2]['open_cart']), 'an order placed is none');
+	pg_assert_contains('no order number', $told['carts'], 'what open_cart means, once');
+	pg_assert_same('carts', array_keys($told)[0], 'before the rows, where a cut does not reach it');
+
+	$one = ws_ai_reads_carts_told(array('id' => 1016, 'order_number' => null, 'status' => 'incomplete', 'items' => array()));
+	pg_assert_same(true, $one['open_cart'], 'one record read by its id');
+	pg_assert_contains('no order number', $one['carts']);
+
+	$placed = array('data' => array(array('id' => 1014, 'order_number' => '1729', 'status' => 'complete')));
+	pg_assert_same($placed, ws_ai_reads_carts_told($placed), 'placed orders are left as they are');
+	pg_assert_same(array('error' => array('message' => 'x')), ws_ai_reads_carts_told(array('error' => array('message' => 'x'))));
 }
 
 // A gift card's code shows its last four digits only; the cursor is told
