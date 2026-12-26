@@ -438,7 +438,7 @@ function test_workspace_memory_digest_general_first()
 	);
 	$entries = array(array('id' => 1, 'title' => 'Own', 'tags' => array(), 'pinned' => 0, 'expires_at' => 0, 'updated_at' => 10));
 	$decisions = array(array('body' => 'Ship on Friday', 'marked_at' => 20));
-	$general_heading = 'General memory, shared by the agent channels (read an entry with workspace.memory.get, its id without the #):';
+	$general_heading = 'General memory of the site (read an entry with workspace.memory.get, its id without the #):';
 	$heading = 'Channel memory (read an entry with workspace.memory.get, its id without the #):';
 
 	pg_assert_same($general_heading . "\n- #8 House rule\n- #9 Site launch: Release day [ci]\n\n" . $heading . "\n- #1 Own\n\nDecisions in this channel:\n- Ship on Friday",
@@ -519,7 +519,7 @@ function test_workspace_memory_general_routes()
 
 	// The brief reads the general records only for an agent channel's asker who keeps them.
 	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/workspace/channel_memory.php');
-	pg_assert_contains("\$general = ws_memory_brief_general(\$viewer, \$channel) ? ws_memory_rows(0, false) : array();", $source);
+	pg_assert_contains("\$reach['general'] = ws_memory_brief_general(\$viewer, \$channel);", (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/workspace/assistant_memory.php'));
 	pg_assert_contains('return function_exists(\'ws_agent_channel_is\') && ws_agent_channel_is($channel) && ws_memory_general_can($viewer) && !ws_memory_guests_read($channel);', $source);
 }
 
@@ -695,7 +695,7 @@ function test_workspace_memory_digest_by_projects()
 	// channel's 40 or fewer records keep their lines.
 	$general = $entries;
 	$own = array(array('id' => 70, 'title' => 'Own', 'tags' => '', 'pinned' => 0, 'expires_at' => 0, 'updated_at' => 1));
-	$general_pinned = 'General memory, shared by the agent channels, pinned (read an entry with workspace.memory.get, its id without the #):';
+	$general_pinned = 'General memory of the site, pinned (read an entry with workspace.memory.get, its id without the #):';
 	$general_by = 'General memory by project, 42 records (list a project\'s index with workspace.memory.general.list and project=<name>, the counts with workspace.memory.projects, or find an entry with search=<words>):';
 	pg_assert_same($general_pinned . "\n- #1 Rules: House rule [ci]\n\n" . $general_by . "\n- Alpha: 20\n- beta: 20\n- Rules: 1\n- (no project): 1\n\nChannel memory (read an entry with workspace.memory.get, its id without the #):\n- #70 Own",
 		ws_memory_digest($own, array(), 100, WS_MEMORY_DIGEST_MAX, null, $general));
@@ -780,7 +780,7 @@ function test_workspace_memory_digest_pinned_lines_fit_first()
 
 	pg_assert_true(mb_strlen($digest) <= $max, 'within ' . $max . ', was ' . mb_strlen($digest));
 	pg_assert_contains($heading . "\n- #1 Never deploy on Friday [rule]", $digest, 'the pinned channel record is in the brief');
-	pg_assert_true(strpos($digest, 'General memory, shared by the agent channels') === 0, 'the general memory still comes first');
+	pg_assert_true(strpos($digest, 'General memory of the site') === 0, 'the general memory still comes first');
 	pg_assert_contains('- #106 Launch: ', $digest, 'the newest general line keeps what is left');
 	pg_assert_false(strpos($digest, '#2 Loose note') !== false, 'an unpinned line waits behind the ones before it');
 	pg_assert_contains('more not shown: list them with workspace.memory.general.list, ', $digest);

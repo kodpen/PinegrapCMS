@@ -6607,6 +6607,9 @@ function pg_design_ai_start($row, $asker)
     $asked_by = function_exists('ws_person_name') ? ws_person_name($asker['id']) : '';
     $drawing = pg_design_ai_photo_start_line($asker);
     $drawing = ($drawing !== '') ? "\n" . $drawing : '';
+    // The memory first: it stands from one request to the next, the page does not.
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_tool_files.php');
+    $before = array_merge(ws_assistant_memory_told($row, $asker), pg_design_ai_work_brief($row));
 
     // A request for the whole site starts from the request alone: the
     // agent finds the places and reads only the pages that matter.
@@ -6616,7 +6619,7 @@ function pg_design_ai_start($row, $asker)
         return array('ok' => true, 'error' => '', 'state' => array(
             'messages'   => array(
                 array('role' => 'system', 'content' => pg_design_ai_system_prompt($row, $asker, $page)),
-                array('role' => 'user', 'content' => implode("\n", array_merge(pg_design_ai_work_brief($row), array(pg_design_ai_site_brief($page, (string) $row['note_text'], $language, pg_design_ai_asked_line($row, $asked_by, $page) . $drawing))))),
+                array('role' => 'user', 'content' => implode("\n", array_merge($before, array(pg_design_ai_site_brief($page, (string) $row['note_text'], $language, pg_design_ai_asked_line($row, $asked_by, $page) . $drawing))))),
             ),
             'proposals'  => array('tasks' => array(), 'changes' => array(), 'pages' => array()),
             'seen'       => array(),
@@ -6637,7 +6640,7 @@ function pg_design_ai_start($row, $asker)
     return array('ok' => true, 'error' => '', 'state' => array(
         'messages'  => array(
             array('role' => 'system', 'content' => pg_design_ai_system_prompt($row, $asker, $page)),
-            array('role' => 'user', 'content' => implode("\n", array_merge(pg_design_ai_work_brief($row), array(pg_design_ai_brief($view, $node, (string) $row['note_text'], $language, pg_design_ai_asked_line($row, $asked_by, $page) . $drawing))))),
+            array('role' => 'user', 'content' => implode("\n", array_merge($before, array(pg_design_ai_brief($view, $node, (string) $row['note_text'], $language, pg_design_ai_asked_line($row, $asked_by, $page) . $drawing))))),
         ),
         'proposals' => array('tasks' => array(), 'changes' => array(), 'pages' => array()),
         'seen'      => array(),

@@ -144,7 +144,7 @@ function test_ws_agent_question_decision_lines()
 	);
 
 	pg_assert_same(array('d1', 'q1'), array_column($merged, 'body'));
-	pg_assert_contains('ws_agent_question_decisions(', ws_agent_question_test_source('ws_memory_brief'));
+	pg_assert_contains('ws_agent_question_decisions(', ws_agent_question_test_source('ws_assistant_memory_decisions'));
 }
 
 // The Decisions tab: answered agent questions' messages among the decision

@@ -63,6 +63,7 @@ function ws_assistant_abilities()
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_screen.php');
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_own_plans.php');
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_feedback.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assistant_memory.php');
 
     return array(
         'answer'       => array('answer', 'fail', 'load_tools'),
@@ -93,6 +94,7 @@ function ws_assistant_abilities()
         'screen'       => array('find_screen'),
         'screen_look'  => ws_ai_screen_tool_names(),
         'own_plans'    => ws_ai_own_plans_tool_names(),
+        'memory'       => ws_assistant_memory_tool_names(),
         'feedback'     => ws_ai_feedback_tool_names(),
         'ask'          => array('ask_person'),
         'voice'        => array('send_voice_message'),
@@ -194,6 +196,7 @@ function ws_assistant_window_kinds()
             'screen'       => 'left_out: nobody stands behind a job to follow the link to a screen',
             'screen_look'  => 'left_out: no person\'s tab stands behind a job',
             'own_plans'    => 'left_out: a person\'s own plans are read in their own talk alone',
+            'memory'       => 'left_out: a job is handed the records its box chooses, whole',
             'feedback'     => 'left_out: a message to Kodpen is drafted in the person\'s own talk, where they alone send it',
             'ask'          => 'left_out: a job asks about a record with ask_question, answered on its card',
             'voice'        => 'left_out: a voice message is a message of a channel or a talk',
@@ -274,6 +277,7 @@ function ws_assistant_claude_routes()
         'workspace.claude.requests.canvas_picture' => array('ability' => 'open_canvas', 'kinds' => array('canvas')),
         'workspace.claude.requests.canvas_photos' => array('ability' => 'photos', 'kinds' => array('talk', 'canvas', 'studio', 'task', 'note')),
         'workspace.claude.requests.work'          => array('ability' => '', 'kinds' => $talk),
+        'workspace.claude.requests.memory'        => array('ability' => 'memory', 'kinds' => array('talk', 'canvas', 'studio', 'channel', 'task', 'note')),
         'workspace.claude.requests.document'      => array('ability' => 'document', 'kinds' => array('talk', 'canvas', 'studio', 'channel', 'task', 'note')),
         'workspace.claude.requests.voice'         => array('ability' => 'voice', 'kinds' => array('talk', 'canvas', 'studio')),
         'workspace.claude.requests.feedback'      => array('ability' => 'feedback', 'kinds' => array('talk', 'canvas', 'studio')),

@@ -288,7 +288,7 @@ function ws_memory_entry_fault($entry, $now)
  * projects with their counts and the reads that list a project. A line that
  * no longer fits is left out whole, never cut, with every line after it,
  * and the count left out closes the digest so the agent knows to read the
- * rest. Pure.
+ * rest. A person's own index stands after the general one. Pure.
  *
  * @param array[] $entries   id, title, tags, pinned, expires_at, updated_at
  * @param array[]  $decisions body, marked_at (newest first)
@@ -304,9 +304,16 @@ function ws_memory_entry_fault($entry, $now)
  *                            all the live records (ws_memory_projects()), when
  *                            the rows given are not all of them; left out, the
  *                            live rows are counted
+ * @param array[]  $person    the asker's own records, as $general; the
+ *                            caller gives them to that person's private
+ *                            window alone
+ * @param string   $reader    what reads a record and finds one, for a
+ *                            reader told beside the index how it is used;
+ *                            '' the workspace.memory routes, each heading
+ *                            naming its own
  * @return string '' when there is nothing to tell
  */
-function ws_memory_digest($entries, $decisions, $now, $max = WS_MEMORY_DIGEST_MAX, $decisions_total = null, $general = array(), $across = false, $projects = array())
+function ws_memory_digest($entries, $decisions, $now, $max = WS_MEMORY_DIGEST_MAX, $decisions_total = null, $general = array(), $across = false, $projects = array(), $person = array(), $reader = '')
 {
     $given = count((array) $decisions);
     $decisions = array_slice(array_values((array) $decisions), 0, WS_MEMORY_BRIEF_DECISIONS);
@@ -346,7 +353,7 @@ function ws_memory_digest($entries, $decisions, $now, $max = WS_MEMORY_DIGEST_MA
     // How many lines open each memory's section with its pinned records.
     $pinned = array();
 
-    foreach (array('general' => $general, 'memory' => $entries) as $key => $rows) {
+    foreach (array('general' => $general, 'person' => $person, 'memory' => $entries) as $key => $rows) {
         $rows = $live($rows);
         $counts = isset($projects[$key]) ? ws_memory_project_counts($projects[$key]) : null;
 
@@ -373,7 +380,7 @@ function ws_memory_digest($entries, $decisions, $now, $max = WS_MEMORY_DIGEST_MA
         foreach ($rows as $entry) {
             $tags = ws_memory_tags($entry['tags'] ?? array());
             $project = ws_memory_project($entry['project'] ?? '');
-            $line = '- #' . (int) ($entry['id'] ?? 0) . ' ' . (($key === 'general') && ($project !== '') ? $one_line($project) . ': ' : '') . $one_line($entry['title'] ?? '');
+            $line = '- #' . (int) ($entry['id'] ?? 0) . ' ' . (($key !== 'memory') && ($project !== '') ? $one_line($project) . ': ' : '') . $one_line($entry['title'] ?? '');
 
             if ($tags) {
                 $line .= ' [' . implode(', ', $tags) . ']';
@@ -401,13 +408,19 @@ function ws_memory_digest($entries, $decisions, $now, $max = WS_MEMORY_DIGEST_MA
         return '';
     }
 
-    $read = ' (read an entry with workspace.memory.get, its id without the #):';
-    $by = function ($name, $key, $list, $counts) use ($summed) {
+    $read = ($reader !== '') ? ':' : ' (read an entry with workspace.memory.get, its id without the #):';
+    $by = function ($name, $key, $list = '', $counts = '') use ($summed, $reader) {
+        if ($reader !== '') {
+            return $name . ' by project, ' . (int) ($summed[$key] ?? 0) . ' records:';
+        }
+
         return $name . ' by project, ' . (int) ($summed[$key] ?? 0) . ' records (list a project\'s index with ' . $list . ' and project=<name>, the counts with ' . $counts . ', or find an entry with search=<words>):';
     };
     $headings = array(
-        'general'          => 'General memory, shared by the agent channels' . (isset($summed['general']) ? ', pinned' : '') . $read,
+        'general'          => 'General memory of the site' . (isset($summed['general']) ? ', pinned' : '') . $read,
         'general_projects' => $by('General memory', 'general', 'workspace.memory.general.list', 'workspace.memory.projects'),
+        'person'           => 'The memory of the person who asked, theirs alone' . (isset($summed['person']) ? ', pinned' : '') . $read,
+        'person_projects'  => $by('The memory of the person who asked', 'person'),
         'memory'           => 'Channel memory' . (isset($summed['memory']) ? ', pinned' : '') . $read,
         'memory_projects'  => $by('Channel memory', 'memory', 'workspace.memory.list', 'workspace.memory.projects and channel_id'),
         'decisions' => $across ? 'Decisions in the agent channels (one made in another channel names it first):' : 'Decisions in this channel:',
@@ -416,10 +429,10 @@ function ws_memory_digest($entries, $decisions, $now, $max = WS_MEMORY_DIGEST_MA
 
     // Lays the lines out within a budget for them; the closing count is not
     // in it, so a digest that runs past $max is laid out again with less.
-    // The pinned lines of both memories take their room first, so the
+    // The pinned lines of every memory take their room first, so the
     // general memory's unpinned lines, laid out before the channel's, never
     // push a pinned channel record out of the brief; the order stays.
-    $lay = function ($budget) use ($headings, $sections, $pinned, $older, $decisions_list) {
+    $lay = function ($budget) use ($headings, $sections, $pinned, $older, $decisions_list, $reader) {
         $out = array();
         $used = 0;
         $left = 0;
@@ -463,7 +476,9 @@ function ws_memory_digest($entries, $decisions, $now, $max = WS_MEMORY_DIGEST_MA
         // One count closes the digest: the lines the size left out and the
         // older decisions together, or the older decisions alone.
         if ($left > 0) {
-            $out[] = '(' . ($left + $older) . ' more not shown: list them with ' . ($left_general ? 'workspace.memory.general.list, ' : '') . 'workspace.memory.list and ' . $decisions_list . '.)';
+            $out[] = '(' . ($left + $older) . ' more not shown: list them with ' . (($reader !== '')
+                ? ($reader . ' (search or project)' . (!empty($sections['decisions']) ? (', the decisions with ' . $decisions_list) : ''))
+                : (($left_general ? 'workspace.memory.general.list, ' : '') . 'workspace.memory.list and ' . $decisions_list)) . '.)';
         } elseif ($older > 0) {
             $out[] = '(' . $older . ' older decisions not shown: list them with ' . $decisions_list . '.)';
         }
@@ -656,6 +671,25 @@ function ws_memory_general_reach($viewer, $write)
     }
 
     return ws_memory_general_verdict(true, (int) ($viewer['role'] ?? 3), ws_user_may_use_assistants((int) ($viewer['id'] ?? 0)), ws_memory_general_can($viewer), $write);
+}
+
+/**
+ * Whether assistants may use this person's own memory: their switch "Use my
+ * memory" (ws_profiles.assistant_memory), on until they turn it off. It
+ * holds assistants alone: the person reads their records all the same.
+ *
+ * @param int $user_id
+ * @return bool false before the columns are there
+ */
+function ws_memory_person_on($user_id)
+{
+    if (((int) $user_id <= 0) || !ws_memory_person_ready() || !pg_schema_has('ws_profiles', 'assistant_memory')) {
+        return false;
+    }
+
+    // A person without a profile row never turned it off; a failed read is
+    // no '0', and nothing of theirs is given then.
+    return (string) db_value("SELECT COUNT(*) FROM ws_profiles WHERE user_id = '" . (int) $user_id . "' AND assistant_memory = 0") === '0';
 }
 
 /**
@@ -1606,74 +1640,8 @@ function ws_memory_sweep($limit = 500)
 }
 
 /**
- * The memory part of an agent's brief for a channel: in an agent channel the
- * index of the general memory first (for an asker who keeps it), then the
- * index of its live entries and its decision lines (ws_memory_digest()),
- * an agent channel's taken from every agent channel the asker may read,
- * the text as the asker reads it.
- *
- * @param array $viewer
- * @param array $channel
- * @return string '' when there is nothing
- */
-function ws_memory_brief($viewer, $channel)
-{
-    if (!$channel) {
-        return '';
-    }
-
-    // An agent channel's brief reads the decisions of every agent channel
-    // the asker may read, each line naming the channel it was made in.
-    $readable = ws_agent_channel_is($channel) ? ws_agent_channel_readable($viewer) : array();
-    $ids = ws_agent_channel_decision_ids($channel, $readable, 'agents');
-    $across = (count($ids) > 1);
-    $named = function ($channel_id) use ($channel, $readable) {
-        return ((int) $channel_id !== (int) $channel['id']) ? (string) ($readable[(int) $channel_id]['name'] ?? '') : '';
-    };
-    $decisions = array();
-    $where = "channel_id IN (" . implode(',', $ids) . ") AND kind = 'decision' AND deleted_at = 0";
-
-    foreach (ws_rows_as_read($viewer, (array) db_items("SELECT id, channel_id, body, marked_at FROM ws_messages
-        WHERE " . $where . "
-        ORDER BY marked_at DESC, id DESC
-        LIMIT " . (int) WS_MEMORY_BRIEF_DECISIONS)) as $row) {
-        $decisions[] = array('body' => ws_plain_text($viewer, (string) $row['body']), 'marked_at' => (int) $row['marked_at'], 'channel' => $named($row['channel_id']));
-    }
-
-    $total = (count($decisions) < WS_MEMORY_BRIEF_DECISIONS) ? count($decisions) : (int) db_value("SELECT COUNT(*) FROM ws_messages WHERE " . $where);
-
-    // An answered agent question is a decision with no outcome line
-    // (agent_question.php): question — answer (who), in time order with the rest.
-    if (function_exists('ws_agent_question_decisions')) {
-        $answered = ws_agent_question_decisions($viewer, $channel, WS_MEMORY_BRIEF_DECISIONS, $ids);
-
-        foreach ($answered['lines'] as $index => $line) {
-            $answered['lines'][$index]['channel'] = $named($line['channel_id'] ?? $channel['id']);
-        }
-
-        $decisions = ws_agent_question_decisions_merge($decisions, $answered['lines'], WS_MEMORY_BRIEF_DECISIONS);
-        $total += $answered['total'];
-    }
-
-    $general = ws_memory_brief_general($viewer, $channel) ? ws_memory_rows(0, false) : array();
-    $entries = ws_memory_rows($channel['id'], false);
-
-    // A large memory is told by its projects: counted in the database, as
-    // the rows read stop at 500.
-    $projects = array();
-
-    foreach (array('general' => array($general, 0), 'memory' => array($entries, (int) $channel['id'])) as $key => $part) {
-        if (count($part[0]) > WS_MEMORY_DIGEST_LINES) {
-            $projects[$key] = ws_memory_projects($part[1]);
-        }
-    }
-
-    return ws_memory_digest($entries, $decisions, time(), WS_MEMORY_DIGEST_MAX, $total, $general, $across, $projects);
-}
-
-/**
- * Whether this channel shows the general memory, in an agent's brief and in
- * the Memory tab: an agent channel, asked by someone who keeps the general
+ * Whether this channel shows the general memory, in the brief of an agent
+ * that is an application and in the Memory tab: an agent channel, asked by someone who keeps the general
  * memory, while no guest reads along. What an agent answers from its brief
  * is read by the guest too.
  *

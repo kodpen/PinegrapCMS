@@ -3211,7 +3211,7 @@ function ws_api_message_preamble($params)
     $memory = $channel ? ws_ai_memory_parts($viewer, $channel) : array();
 
     if ($memory) {
-        $place .= "\n\n" . $memory[0];
+        $place .= "\n\n" . rtrim(implode("\n", $memory));
     }
 
     $text = ws_ai_agent_preamble(

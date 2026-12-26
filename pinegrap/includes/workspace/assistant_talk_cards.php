@@ -289,6 +289,10 @@ function ws_talk_work_label($tool, $of = '')
         return lang('Read your plans');
     }
 
+    if ($tool === 'read_memory') {
+        return lang('Read the memory');
+    }
+
     if ($tool === 'read_ai_allowance') {
         return lang('Read today\'s AI allowance');
     }

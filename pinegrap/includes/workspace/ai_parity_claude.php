@@ -111,6 +111,7 @@ function ws_ai_parity_tools()
         'read_my_plans'            => 'workspace.personal_plans.list',
         'draft_feedback'           => 'workspace.claude.requests.feedback',
         'ask_person'               => 'owed:questions asked of the person before a job',
+        'read_memory'              => 'workspace.claude.requests.memory',
         'read_ai_allowance'        => 'workspace.ai_allowance.get',
         'draw_picture'             => 'workspace.claude.requests.picture',
         'make_video'               => 'left_out:api/api-makes-media',

@@ -2815,7 +2815,7 @@ function ws_ai_tool_names()
 {
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_tool_files.php');
 
-    return array_merge(array('answer', 'fail', 'load_tools', 'read_channel', 'read_task', 'search_records', 'read_record', 'propose_task', 'propose_change', 'propose_bulk_change', 'propose_scheduled_action', 'propose_flow', 'read_flow', 'add_task_note', 'send_voice_message', 'read_page', 'page_set', 'page_replace', 'page_insert', 'page_remove', 'page_css', 'page_rewrite', 'draw_canvas', 'read_canvas', 'edit_canvas', 'make_live_page', 'read_live_page', 'edit_live_page', 'list_mail', 'read_mail_conversation', 'read_report', 'read_site', 'read_page_as_visitor', 'read_module', 'search_messages', 'read_flow_runs', 'list_waiting', 'read_talk', 'read_card', 'read_file', 'ask_page_design', 'change_canvas', 'find_photos', 'find_screen', 'find_post_homes', 'read_posts', 'draft_post', 'view_image', 'ask_person'), ws_ai_channel_tool_names(), ws_ai_screen_tool_names(), ws_ai_own_plans_tool_names(), ws_ai_feedback_tool_names(), ws_ai_allowance_tool_names(), ws_ai_pp_tool_names());
+    return array_merge(array('answer', 'fail', 'load_tools', 'read_channel', 'read_task', 'search_records', 'read_record', 'propose_task', 'propose_change', 'propose_bulk_change', 'propose_scheduled_action', 'propose_flow', 'read_flow', 'add_task_note', 'send_voice_message', 'read_page', 'page_set', 'page_replace', 'page_insert', 'page_remove', 'page_css', 'page_rewrite', 'draw_canvas', 'read_canvas', 'edit_canvas', 'make_live_page', 'read_live_page', 'edit_live_page', 'list_mail', 'read_mail_conversation', 'read_report', 'read_site', 'read_page_as_visitor', 'read_module', 'search_messages', 'read_flow_runs', 'list_waiting', 'read_talk', 'read_card', 'read_file', 'ask_page_design', 'change_canvas', 'find_photos', 'find_screen', 'find_post_homes', 'read_posts', 'draft_post', 'view_image', 'ask_person'), ws_ai_channel_tool_names(), ws_ai_screen_tool_names(), ws_ai_own_plans_tool_names(), ws_ai_feedback_tool_names(), ws_ai_allowance_tool_names(), ws_ai_pp_tool_names(), ws_assistant_memory_tool_names());
 }
 
 /**
@@ -5304,11 +5304,11 @@ function ws_ai_person_clock_line($zone, $site, $now)
 /**
  * The first message of a request, put together in the order that keeps its
  * start the same from one request of a talk or a channel to the next: what
- * stands (the discussion's message, the people of the workspace, the
- * channel's memory), then what grows at its end (the talk so far or the
- * channel's latest messages), then what changes with every request (who is
- * present now, the moment, where it was asked, the request and what goes
- * with it). A provider caches only an unchanged start. Pure.
+ * stands (the discussion's message, the people of the workspace, in a
+ * channel the memory), then what grows at its end (the talk so far or the
+ * channel's latest messages), then what changes with every request (in a
+ * talk the memory, who is present now, the moment, where it was asked, the
+ * request and what goes with it). A provider caches only an unchanged start. Pure.
  *
  * @param array $sections standing, told, changing, request (each string[];
  *                        a missing one is empty)
@@ -5429,6 +5429,10 @@ function ws_ai_briefing($row, $asker, $agent = 'ai')
         return $fail($place['reason']);
     }
 
+    // What this place may read of the site's memory.
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assistant_memory.php');
+    $memory = ws_assistant_memory_told($row, $asker, $claude);
+
     // Asked from the Visual Page Editor: the page is the context. Pinegrap
     // AI starts these in pg_design_ai_start(); Claude reads the same brief.
     if ($claude && ((int) ($row['page_id'] ?? 0) > 0) && ws_design_ai() && pg_design_ai_is_design_request($row)) {
@@ -5447,7 +5451,7 @@ function ws_ai_briefing($row, $asker, $agent = 'ai')
         $view = pg_design_ai_view($tree, (string) $row['node_id'], array('max_html' => PG_DESIGN_AI_READ_MAX));
         $brief = pg_design_ai_brief($view, (string) $row['node_id'], $request_text, ws_ai_request_language($request_text));
         // What the page's last requests did, and a stopped one taken up.
-        $parts = array_merge(pg_design_ai_work_brief($row), array('People in the workspace:', pg_ai_data_block('people', ws_ai_team_text()), ''), array_slice(explode("\n", $brief), 0, -2));
+        $parts = array_merge(pg_design_ai_work_brief($row), array('People in the workspace:', pg_ai_data_block('people', ws_ai_team_text()), ''), $memory, array_slice(explode("\n", $brief), 0, -2));
         pg_design_ai_context_brief($row, implode("\n", $parts));
     } elseif ((int) ($row['note_id'] ?? 0) > 0) {
         $note = $place['note'];
@@ -5463,6 +5467,7 @@ function ws_ai_briefing($row, $asker, $agent = 'ai')
             $parts[] = '';
         }
 
+        $parts = array_merge($parts, $memory);
         $parts[] = ws_ai_moment_line();
         $parts[] = '';
         $moment_told = true;
@@ -5518,11 +5523,7 @@ function ws_ai_briefing($row, $asker, $agent = 'ai')
         $parts[] = 'People in the workspace:';
         $parts[] = pg_ai_data_block('people', ws_ai_team_text());
         $parts[] = '';
-        $parts = array_merge($parts, ws_ai_briefing_people_parts($asker, array()));
-
-        if ($claude && $channel && ws_can_read_channel($asker, $channel)) {
-            $parts = array_merge($parts, ws_ai_memory_parts($asker, $channel));
-        }
+        $parts = array_merge($parts, ws_ai_briefing_people_parts($asker, array()), $memory);
 
         if (!empty($context['earlier'])) {
             $parts[] = 'What the assistants were asked on this task before, and what they answered:';
@@ -5569,7 +5570,7 @@ function ws_ai_briefing($row, $asker, $agent = 'ai')
             return $fail(lang('Claude may not be asked in this channel.'));
         }
 
-        $parts = ws_claude_summary_brief_parts(ws_ai_channel_context($asker, $channel, 30, 400, 3500, $more), ws_ai_team_text(), ws_ai_memory_parts($asker, $channel), ws_ai_moment_line());
+        $parts = ws_claude_summary_brief_parts(ws_ai_channel_context($asker, $channel, 30, 400, 3500, $more), ws_ai_team_text(), $memory, ws_ai_moment_line());
         $moment_told = true;
         // The instruction is English; the summary is in the site's language.
         $request_text = '';
@@ -5630,17 +5631,17 @@ function ws_ai_briefing($row, $asker, $agent = 'ai')
         // (assistant_talk_screens.php).
         $standing = array_merge($standing, ws_talk_screens_parts($asker, $claude));
 
-        // The channel's memory as an index (an agent reads the entries it
-        // needs through the API) and its decision lines.
-        if ($claude) {
-            $standing = array_merge($standing, ws_ai_memory_parts($asker, $channel));
-        }
-
         // A talk with an assistant is told as its own conversation
         // (assistant_talk_told.php): the person's turns, never a channel's.
+        // It grows at its end, so the memory stands after it: a changed
+        // record costs itself, not the turns the provider has cached. A
+        // channel's latest messages are others with every request; there the
+        // memory stands before them, with what stands.
         if (ws_channel_is_assistant_talk($channel)) {
             $told = ws_talk_told_parts($asker, $channel, $row, $claude);
+            $changing = $memory;
         } else {
+            $standing = array_merge($standing, $memory);
             $told[] = pg_ai_data_block('channel', ws_ai_channel_context($asker, $channel, ($tries > 0) ? 15 : 30, ($tries > 0) ? 250 : 400, ($tries > 1) ? 1000 : (($tries > 0) ? 2000 : 3500), $more));
             $told[] = '';
 
@@ -5651,7 +5652,7 @@ function ws_ai_briefing($row, $asker, $agent = 'ai')
             }
         }
 
-        $changing = ws_ai_briefing_people_parts($asker, ws_tokens((string) $message['body']));
+        $changing = array_merge($changing, ws_ai_briefing_people_parts($asker, ws_tokens((string) $message['body'])));
         $changing[] = ws_ai_moment_line();
         $changing[] = ws_ai_person_clock_line(ws_mail_away_timezone((int) $asker['id']), date_default_timezone_get(), time());
         $changing[] = '';
@@ -5787,9 +5788,10 @@ function ws_ai_briefing_people_parts($asker, $tokens)
 }
 
 /**
- * The lines of a brief that carry a channel's memory index and its
- * decisions (ws_memory_brief()), inside a data block: the entries are
- * written by members and agents. None when the channel has neither.
+ * The lines of an application's brief that carry a channel's memory and its
+ * decisions (ws_assistant_memory_parts()), the general memory where this
+ * agent channel shows it (ws_memory_brief_general()). None when the channel
+ * has neither.
  *
  * @param array $asker
  * @param array $channel
@@ -5797,9 +5799,9 @@ function ws_ai_briefing_people_parts($asker, $tokens)
  */
 function ws_ai_memory_parts($asker, $channel)
 {
-    $digest = function_exists('ws_memory_brief') ? ws_memory_brief($asker, $channel) : '';
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assistant_memory.php');
 
-    return ($digest === '') ? array() : array(pg_ai_data_block('channel memory', $digest), '');
+    return ws_assistant_memory_parts($asker, array('channel' => $channel, 'app' => true));
 }
 
 /**
@@ -6174,6 +6176,8 @@ function ws_ai_tools($row)
     $tools = array_merge($tools, ws_ai_own_plans_tools($tool, $row, $asker));
     // What is left of the day's AI tokens (ai_allowance.php).
     $tools = array_merge($tools, ws_ai_allowance_tools($tool, $row, $asker));
+    // One record of the memory, or some found (assistant_memory.php).
+    $tools = array_merge($tools, ws_assistant_memory_tools($tool, $row, $asker));
     // A message to Kodpen drafted for the person to send, in their own talk (ai_feedback.php).
     $tools = array_merge($tools, ws_ai_feedback_tools($tool, $row));
 
@@ -6833,6 +6837,10 @@ function ws_ai_tool_run($row, &$state, $name, $args)
 
     if ($name === 'read_my_plans') {
         return ws_ai_own_plans_tool_run($row, $asker, (array) $args, $state);
+    }
+
+    if ($name === 'read_memory') {
+        return ws_assistant_memory_run($asker, ws_assistant_memory_place($row, $asker), (array) $args);
     }
 
     if ($name === 'read_ai_allowance') {

@@ -488,7 +488,7 @@ function ws_ai_module_reads_plan($asker, $args, $scopes)
  * GET /workspace/memory/{id} answer it: the request's channel, or of_id's,
  * read only where the person who asked may read it and Pinegrap AI is let
  * in; an index without texts, or with search the entries holding every
- * word; one entry by id with its text.
+ * word; one entry by id with its text (ws_assistant_memory_run()).
  *
  * @param array $row   ws_ai_requests row
  * @param array $asker
@@ -503,25 +503,20 @@ function ws_ai_module_reads_memory($row, $asker, $args)
 
     $id = is_scalar($args['id'] ?? null) ? (int) $args['id'] : 0;
     $here = ws_report_ai_request_channel($row);
-    $entry = null;
+    $place = ws_assistant_memory_place($row, $asker);
 
+    // One record is read as read_memory reads it.
     if ($id > 0) {
-        $entry = ws_memory_row($id);
-        $channel_id = $entry ? (int) $entry['channel_id'] : 0;
-    } else {
-        $of = is_scalar($args['of_id'] ?? null) ? (int) $args['of_id'] : 0;
-        $channel_id = ($of > 0) ? $of : (int) ($here['id'] ?? 0);
+        return ws_assistant_memory_run($asker, $place, array('id' => $id));
     }
 
-    // The general memory is kept for the agent channels, not read here.
+    $of = is_scalar($args['of_id'] ?? null) ? (int) $args['of_id'] : 0;
+    $channel_id = ($of > 0) ? $of : (int) ($here['id'] ?? 0);
     $channel = ($channel_id > 0) ? ws_channel($channel_id) : null;
 
-    if (!$channel || !ws_can_read_channel($asker, $channel) || !ws_ai_loop_channel_told($channel, (int) ($here['id'] ?? 0))) {
-        return array('error' => ($id > 0) ? 'There is no memory entry ' . $id . ' the person who asked may read.' : 'Name a channel the person who asked may read, with of_id.');
-    }
-
-    if ($entry) {
-        return ws_api_memory_present($entry);
+    if (!$channel || !ws_can_read_channel($asker, $channel) || !ws_ai_loop_channel_told($channel, (int) ($here['id'] ?? 0))
+        || (($channel_id !== (int) ($here['id'] ?? 0)) && !ws_assistant_memory_elsewhere($place))) {
+        return array('error' => 'Name a channel the person who asked may read, with of_id.');
     }
 
     $terms = ws_memory_search_terms(is_scalar($args['search'] ?? null) ? (string) $args['search'] : '');

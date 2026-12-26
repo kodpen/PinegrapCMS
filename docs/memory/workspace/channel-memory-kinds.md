@@ -5,7 +5,7 @@ description: The three kinds of memory in ws_channel_memory (a channel's, a pers
 
 ## Which three kinds are there?
 - One table, `ws_channel_memory` (#21653, step 11.0.437): `user_id` set is that person's own record (its `channel_id` is 0), `channel_id` set a channel's, both 0 the general memory. `ws_memory_kind()` is the one function that tells them apart (`person`, `channel`, `general`, '' for no record); one with both set counts as the person's. "channel_id 0" alone says nothing.
-- `written_via`: '' when the writer wrote it themselves, else the assistant that wrote it for them (`ws_memory_save(…, $via)`: `pinegrap_ai`, `claude`, `model`); each change sets it anew. `ws_profiles.assistant_memory` (1) is the switch "Use my memory"; nothing reads it yet.
+- `written_via`: '' when the writer wrote it themselves, else the assistant that wrote it for them (`ws_memory_save(…, $via)`: `pinegrap_ai`, `claude`, `model`); each change sets it anew. `ws_profiles.assistant_memory` (1) is the switch "Use my memory", read by `ws_memory_person_on()`: off, no assistant is given the person's index or a text of theirs.
 
 ## Who reads and writes which?
 - `ws_memory_can_read($viewer, $row)` and `ws_memory_can_write($viewer, $place)` decide all three; a place is a channel row, `ws_memory_general_channel()` or `ws_memory_person_place($user_id)`, and `ws_memory_place($row)` gives a record's.
@@ -23,6 +23,8 @@ description: The three kinds of memory in ws_channel_memory (a channel's, a pers
 - Only a channel's to the general one (`channel-memory-general.md`). A person's is refused by `ws_memory_move_fault()` and again in `ws_memory_move_general()`; a save into another memory by `ws_memory_in_place()` in `ws_memory_check()`.
 
 ## What does a channel shared with a guest show?
-- Its own records alone, in the brief and in the Memory tab (`ws_memory_guests_read()`: a guest's room, a channel shared now, a discussion of either): a guest reads what an agent answers from its brief. The team opens the general memory from the Workspace list's More; Move stays on the rows.
+- Its own records alone, in every assistant's request, an agent's brief and the Memory tab (`ws_memory_guests_read()`: a guest's room, a channel shared now, a discussion of either): a guest reads what an agent answers from its brief. The team opens the general memory from the Workspace list's More; Move stays on the rows.
+
+- What an assistant is given of the three: `assistant-memory-digest.md`.
 
 Related: docs/memory/workspace/channel-memory.md, docs/memory/workspace/channel-memory-general.md
