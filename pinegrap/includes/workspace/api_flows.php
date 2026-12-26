@@ -1765,7 +1765,7 @@ function ws_api_flows_box_try($params)
         ws_api_flow_refused($result);
     }
 
-    api_ok(ws_api_flow_box_try_present($result));
+    api_ok(ws_api_flow_box_try_present(ws_flow_tried_as_read($result, ws_flow_graph_of($flow), ws_change_reader_scopes())));
 }
 
 /**
@@ -1883,6 +1883,12 @@ function ws_api_flows_trial($params)
         }
 
         ws_api_flow_refused($result);
+    }
+
+    $graph = ws_flow_graph_of($flow);
+
+    foreach ($result['steps'] as $index => $step) {
+        $result['steps'][$index] = ws_flow_tried_as_read($step, $graph, ws_change_reader_scopes());
     }
 
     api_ok(ws_api_flow_trial_present($result));
@@ -2135,6 +2141,10 @@ function ws_api_flow_run_present($viewer, $run, $n, $steps = null, $graph = null
     if ($full) {
         require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_names.php');
         $steps = ws_assist_steps_as_read($viewer, $steps, $graph);
+
+        // So is the record of a change box, by an application's scopes.
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_scopes.php');
+        $steps = ws_flow_steps_as_read($steps, $graph, ws_change_reader_scopes());
     }
 
     $states = $full ? ws_flow_step_states($steps) : array();
