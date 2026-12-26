@@ -1410,14 +1410,7 @@ function pg_product_feed_products($options = array(), $each = null)
             $groups[(int) $row['product']][] = (int) $row['product_group'];
         }
 
-        // products_images_xref has no order column: the rows come back as they
-        // were written, which is the order the Pictures card saved.
-        $gallery = array();
-
-        foreach ((array) db_items("SELECT product, file_name FROM products_images_xref
-            WHERE (product IN (" . $ids . ")) AND (file_name != '')") as $row) {
-            $gallery[(int) $row['product']][] = (string) $row['file_name'];
-        }
+        $gallery = pg_product_more_images(array_column($products, 'id'));
 
         // A deleted picture leaves its name on the product, and a shopping
         // service turns a product down whose picture address does not open.

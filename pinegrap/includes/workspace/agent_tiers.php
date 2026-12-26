@@ -786,6 +786,11 @@ function ws_agent_change_undo($viewer, $change_id)
         }
     }
 
+    // The pictures put back get their alt texts back.
+    if (($type === 'product') && ($reverse['action'] !== 'delete')) {
+        $values['__alts_back'] = ws_pr_alts_back(json_decode((string) $change['fields'], true)) ?? array();
+    }
+
     ws_change_open_load();
     $site = ws_change_site_before($type, $reverse['action'], (int) $change['record_id']);
 
