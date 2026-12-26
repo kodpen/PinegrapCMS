@@ -816,6 +816,8 @@
     "Left automatic: the renderer pairs this label with the single control in the same wrapper.": "En automático: el renderizador empareja esta etiqueta con el único control del mismo contenedor.",
     "Left back": "Lateral izquierdo",
     "Left behind": "Quedaron atrás",
+    "Left blank, it is the {var:1} of General: {var:2}.": "En blanco, se toma {var:1} de General: {var:2}.",
+    "Left blank, nothing is told until the {var:1} in General names a country.": "En blanco, no se comunica nada hasta que {var:1} en General indique un país.",
     "Left carts": "Carritos abandonados",
     "Left carts the messages brought back, by channel": "Carritos abandonados que recuperaron los mensajes, por canal",
     "Left empty or at 0, it comes back with the goods in proportion.": "Si se deja vacío o en 0, vuelve en proporción con la mercancía.",
