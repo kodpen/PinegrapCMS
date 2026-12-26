@@ -6545,7 +6545,7 @@ function pg_return_refund($return_id, $options, $user_id = 0)
         'unmove'    => $unmove,
         'release'   => $release,
         'elsewhere' => $elsewhere,
-        'notify'    => !empty($options['notify'] ?? true),
+        'options'   => $options,
         'user_id'   => (int) $user_id,
         'log_user'  => $log_user,
     ));
@@ -6563,7 +6563,8 @@ function pg_return_refund($return_id, $options, $user_id = 0)
  *                 trail), plan, split, amount, method, reference, credit,
  *                 unclear (pg_return_refund_unclear_lines() or null), attempt
  *                 (its row or null), how (pg_order_refund_book()'s), erp_on,
- *                 unmove, release, elsewhere, notify, user_id, log_user
+ *                 unmove, release, elsewhere, options (pg_return_refund()'s),
+ *                 user_id, log_user
  * @return array as pg_return_refund()
  */
 function pg_return_refund_book(array $c)
@@ -6769,7 +6770,8 @@ function pg_return_refund_book(array $c)
             : lang(array('string' => 'Return request {var:1} of order {var:2} was recorded as refunded another way: {var:3}.', 'vars' => $vars)), $log_user);
     }
 
-    $notify = (bool) $c['notify'];
+    $options = $c['options'];
+    $notify = !empty($options['notify'] ?? true);
     $mailed = $notify ? false : null;
     $mail_error = '';
 
@@ -6837,7 +6839,7 @@ function pg_return_refund_attempt_paid(array $attempt, array $how, $release)
         'unmove'    => function () {},
         'release'   => $release,
         'elsewhere' => pg_refund_elsewhere((int) $return['order_id'], $amount),
-        'notify'    => pg_refund_attempt_details($attempt)['tell'],
+        'options'   => array('notify' => pg_refund_attempt_details($attempt)['tell']),
         'user_id'   => (int) $attempt['user_id'],
         'log_user'  => (string) $how['log_user'],
     ));
