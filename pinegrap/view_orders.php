@@ -642,7 +642,7 @@ if (($_GET['submit_data'] ?? '') == 'Export Orders (multiple files)') {
             return $list_figures['other_currency'] === 0;
         });
     };
-    $list_page = pg_order_list_first_page($list_source, $number_of_results, $list_counted);
+    $list_page = pg_order_list_first_page($list_source, $number_of_results, $list_counted, pg_order_list_line_conditions($orders_filter, $quick_filter, $_SESSION['software']['ecommerce']['view_orders']));
 
     if (!$list_page) {
         output_error(lang('Query failed.'));
@@ -1061,10 +1061,16 @@ if (($_GET['submit_data'] ?? '') == 'Export Orders (multiple files)') {
     // Now it means what the label says: money actually taken, from orders that
     // came from outside. A marketplace order is one of those - the sale is real
     // and the money is real, it was simply made on somebody else's site.
-    $online_orders_total = (float) db_value(
-        "SELECT SUM(" . pg_order_base_sql('orders.total') . ") FROM orders
-        WHERE (status IN ('complete', 'exported'))
-          AND (type IN ('online', 'marketplace'))") / 100;
+    //
+    // Read together with the refunds still owed, explained below: both are
+    // totals over every order of the shop.
+    $all_time_totals = db_item(
+        "SELECT SUM(CASE WHEN (status IN ('complete', 'exported')) AND (type IN ('online', 'marketplace')) THEN " . pg_order_base_sql('orders.total') . " END) AS online,
+            " . ($refund_columns_exist
+            ? "SUM(CASE WHEN refund_status IN ('manual_required', 'failed', 'pending') THEN " . pg_order_base_sql(pg_order_cancel_refund_owed_sql(pg_schema_has('orders', 'paid_at'), pg_schema_has('orders', 'refunded_amount'))) . " END)"
+            : '0') . " AS refund_pending
+        FROM orders");
+    $online_orders_total = ((float) ($all_time_totals['online'] ?? 0)) / 100;
 
     $online_orders_total_all = prepare_amount($online_orders_total);
 
@@ -1085,14 +1091,7 @@ if (($_GET['submit_data'] ?? '') == 'Export Orders (multiple files)') {
     // The column arrives with 2026.1.27. Without it the card shows zero
     // rather than disappearing — an install that cannot answer the question
     // is not an install that owes refunds.
-    $refund_pending_total = 0;
-
-    if ($refund_columns_exist) {
-        $refund_pending_total = ((float) db_value(
-            "SELECT COALESCE(SUM(" . pg_order_base_sql(pg_order_cancel_refund_owed_sql(pg_schema_has('orders', 'paid_at'), pg_schema_has('orders', 'refunded_amount'))) . "), 0)
-             FROM orders
-             WHERE refund_status IN ('manual_required', 'failed', 'pending')")) / 100;
-    }
+    $refund_pending_total = ((float) ($all_time_totals['refund_pending'] ?? 0)) / 100;
 
     $refund_pending_total_all = prepare_amount($refund_pending_total);
 

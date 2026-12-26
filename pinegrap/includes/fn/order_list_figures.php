@@ -64,10 +64,10 @@ function pg_order_list_figures_sql(array $filter, $quick, $bucket, $previous = f
     $stages = array('to_ship', 'shipped', 'delivered');
     $asked = function (array $codes, $sql) use ($quick, $previous, $status, $type) {
         if (in_array($quick, $codes, true)) {
-            return $sql;
+            return "COALESCE(" . $sql . ")";
         }
 
-        return $previous ? '0' : "CASE WHEN " . $status . " AND " . $type . " THEN " . $sql . " ELSE 0 END";
+        return $previous ? '0' : "COALESCE(CASE WHEN " . $status . " AND " . $type . " THEN NULL ELSE 0 END, " . $sql . ")";
     };
     $one = function ($sql) {
         return "(CASE WHEN " . $sql . " THEN 1 ELSE 0 END)";
@@ -76,11 +76,12 @@ function pg_order_list_figures_sql(array $filter, $quick, $bucket, $previous = f
     // Two walks over an order's lines in one number: the proof as tens, the
     // state (0 to 3) as units. Most orders of a long period are settled by
     // one light walk before either (pg_order_list_settled_sql()).
+    // An order with no line to an address has no state. The SQL is kept flat:
+    // the SQLite the tests read it with holds a limited parser stack.
     $proof = ($previous && ($quick !== 'proof')) ? '0' : $one($condition('proof'));
-    $state = ($previous && !in_array($quick, $stages, true)) ? '0' : "COALESCE(" . $condition('state') . ", 0)";
+    $state = ($previous && !in_array($quick, $stages, true)) ? '0' : $condition('state');
     $settled = pg_order_list_settled_sql((bool) $filter['status_ready']);
-    $facts = $state . " + 10 * " . $proof;
-    $facts = ($settled === '') ? "(" . $facts . ")" : "COALESCE(" . $settled . ", " . $facts . ")";
+    $facts = (($settled === '') ? '' : $settled . ", ") . $state . " + 10 * " . $proof . ", 10 * " . $proof;
 
     $refunded = pg_customer_value_order_refunded_sql('orders', pg_schema_has('orders', 'refunded_amount'));
     $foreign = pg_order_charged_ready()
@@ -115,7 +116,7 @@ function pg_order_list_figures_sql(array $filter, $quick, $bucket, $previous = f
                 " . pg_order_base_sql('orders.total') . " AS total,
                 " . pg_order_base_sql($refunded) . " AS refunded,
                 " . $foreign . " AS other_currency,
-                " . $asked(array('awaiting_payment'), $one($condition('awaiting_payment'))) . " AS awaiting,
+                " . $asked(array('awaiting_payment'), $one($condition('awaiting_payment')) . ', 0') . " AS awaiting,
                 " . $asked(array('proof', 'to_ship', 'shipped', 'delivered'), $facts) . " AS facts
             FROM " . $orders . "
             LIMIT 9223372036854775807) AS quick
@@ -131,10 +132,11 @@ function pg_order_list_figures_sql(array $filter, $quick, $bucket, $previous = f
  * 'proof' conditions of pg_order_list_quick_sql(), whose rules this never
  * widens: what it does not know it leaves to them.
  *
- * @param bool $status_ready whether a parcel's status is known
+ * @param bool      $status_ready whether a parcel's status is known
+ * @param bool|null $proofs_known whether the proofs are; null asks the schema
  * @return string SQL over orders, '' where nothing can be settled this way
  */
-function pg_order_list_settled_sql($status_ready)
+function pg_order_list_settled_sql($status_ready, $proofs_known = null)
 {
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_proofs.php');
 
@@ -142,7 +144,7 @@ function pg_order_list_settled_sql($status_ready)
         return '';
     }
 
-    $proof = pg_order_proofs_ready()
+    $proof = (($proofs_known === null) ? pg_order_proofs_ready() : $proofs_known)
         ? "WHEN MAX(CASE WHEN w.proof_required = 1 OR w.id IN (SELECT proof_open.order_item_id FROM order_item_proofs AS proof_open WHERE proof_open.status IN ('sent', 'changes')) THEN 1 ELSE 0 END) = 1 THEN NULL "
         : '';
 
@@ -232,26 +234,90 @@ function pg_order_list_figures_read(array $filter, $quick, $bucket, $previous = 
 }
 
 /**
- * The first batch of the list whose count is already known:
- * pg_list_table_page() without its count.
+ * The conditions of the list's filter that walk over an order's lines, as
+ * pg_order_page_list_filter() writes them: the quick filter and the Shipping
+ * Status of the advanced filters.
  *
- * @param array $source  pg_order_page_list_source()
- * @param int   $total   the orders of the list
- * @param int   $counted when they were counted (Unix time)
+ * @param array  $filter pg_order_page_list_filter()
+ * @param string $quick  the quick filter in use, '' for All
+ * @param array  $state  the screen's session state
+ * @return string[]
+ */
+function pg_order_list_line_conditions(array $filter, $quick, array $state)
+{
+    $conditions = array();
+
+    if (in_array((string) $quick, array('to_ship', 'proof'), true)) {
+        $conditions[] = pg_order_list_quick_sql($quick, $filter['today'], $filter['paid_known'], $filter['status_ready']);
+    }
+
+    if (!empty($state['advanced_filters']) && (($state['shipping_status'] ?? '') === 'unshipped')) {
+        $conditions[] = pg_order_list_quick_sql('unshipped', $filter['today'], false, $filter['status_ready']);
+    }
+
+    return $conditions;
+}
+
+/**
+ * A condition over orders in which each of $conditions is asked of one order
+ * at a time. A bare EXISTS over the lines may be turned into a join with the
+ * lines of every order there is, read whole before the first row; inside a
+ * CASE it is not, and a list read newest first stops at its batch. Pure.
+ *
+ * @param string   $where
+ * @param string[] $conditions as they stand in $where; one that does not is
+ *                             passed over
+ * @return string
+ */
+function pg_order_list_each_order_sql($where, array $conditions)
+{
+    foreach (array_unique($conditions) as $condition) {
+        if ((string) $condition !== '') {
+            $where = str_replace($condition, '(CASE WHEN ' . $condition . ' THEN 1 ELSE 0 END = 1)', $where);
+        }
+    }
+
+    return $where;
+}
+
+/**
+ * The first batch of the list whose count is already known:
+ * pg_list_table_page() without its count. The ids are read first, so that
+ * the columns are worked out for the rows shown and not for every order that
+ * is sorted.
+ *
+ * @param array    $source     pg_order_page_list_source()
+ * @param int      $total      the orders of the list
+ * @param int      $counted    when they were counted (Unix time)
+ * @param string[] $conditions as for pg_order_list_each_order_sql()
  * @return array|false as pg_list_table_page() answers
  */
-function pg_order_list_first_page(array $source, $total, $counted)
+function pg_order_list_first_page(array $source, $total, $counted, array $conditions = array())
 {
     $batch = pg_list_table_batch();
+    $params = array_merge($source['from_params'], $source['params']);
+    $where = ' WHERE (' . pg_order_list_each_order_sql($source['where'], $conditions) . ')';
+    $group = $source['group'] ? ' GROUP BY ' . $source['id'] : '';
+    $order = ' ORDER BY ' . pg_list_table_order_sql($source);
+    $ids = array();
+
+    if ((int) $total > 0) {
+        $result = db_q('SELECT ' . $source['id'] . ' AS id FROM ' . $source['from'] . $where . $group . $order . ' LIMIT ' . ($batch + 1), $params);
+
+        if (!$result) {
+            return false;
+        }
+
+        while ($row = mysqli_fetch_assoc($result)) {
+            $ids[] = (int) $row['id'];
+        }
+    }
 
     $result = db_q(
-        'SELECT ' . pg_list_table_select_sql($source)
-        . ' FROM ' . $source['from']
-        . ' WHERE (' . $source['where'] . ')'
-        . ($source['group'] ? ' GROUP BY ' . $source['id'] : '')
-        . ' ORDER BY ' . pg_list_table_order_sql($source)
-        . ' LIMIT ' . ($batch + 1),
-        array_merge($source['from_params'], $source['params']));
+        'SELECT ' . pg_list_table_select_sql($source) . ' FROM ' . $source['from'] . $where
+        . ' AND ' . $source['id'] . ' IN (' . ($ids ? implode(', ', $ids) : '0') . ')'
+        . $group . $order,
+        $params);
 
     if (!$result) {
         return false;
