@@ -494,6 +494,7 @@
     "Height is required.": "La hauteur est obligatoire.",
     "Height of row {1}, in points": "Hauteur de la ligne {1}, en points",
     "Held": "Tenu",
+    "Held as a deposit, to be given back": "Détenu en caution, à restituer",
     "Held back": "Mis à part",
     "Held back until the payment: the e-mail address was already used {var:1} times that day.": "Retenu jusqu’au paiement : l’adresse e-mail a déjà été utilisée {var:1} fois ce jour-là.",
     "Held back: the e-mail address was already used {var:1} times that day, so nothing was sent to it and it was not subscribed or registered.": "Retenu : l’adresse e-mail a déjà été utilisée {var:1} fois ce jour-là ; rien ne lui a donc été envoyé et elle n’a été ni abonnée ni inscrite.",
