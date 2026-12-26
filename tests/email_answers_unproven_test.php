@@ -237,3 +237,101 @@ function test_email_unproven_yes_of_somebody_else_ends_no_waiting_answer()
 	pg_assert_same(array(), pg_email_answers_kept(array($no, $row(2, 6, 'granted', 'account')), 5), 'a proven account of the address');
 	pg_assert_same(array(), pg_email_answers_kept(array($row(1, 5, 'pending', 'account_unproven'), $row(2, 0, 'refused', 'checkout')), 5), 'a refusal always counts');
 }
+
+// Contact 3 is the buyer's own, 1 another of the address.
+function test_checkout_box_left_alone_over_a_refusal_writes_nothing()
+{
+	foreach (array(true, false) as $proven) {
+		foreach (array(array(1 => 1, 3 => 0), array(1 => 0, 3 => 0)) as $contacts) {
+			$seen = _email_unproven_run($contacts, array(array('checkout', 'leave')), $proven);
+
+			if ($seen === null) {
+				pg_assert_true(true, 'no pdo_sqlite on this runner');
+				return;
+			}
+
+			pg_assert_same(array(''), $seen['answers'], 'the box starts empty');
+			pg_assert_same(array_map('strval', $contacts), $seen['contacts'], 'nobody is written');
+			pg_assert_same(array(), $seen['log'], 'no answer');
+		}
+	}
+}
+
+function test_checkout_box_ticked_over_a_refusal()
+{
+	$proven = _email_unproven_run(array(1 => 0, 3 => 0), array(array('checkout', '1')), true);
+
+	if ($proven === null) {
+		pg_assert_true(true, 'no pdo_sqlite on this runner');
+		return;
+	}
+
+	pg_assert_same(array(1 => '1', 3 => '1'), $proven['contacts'], 'the address\'s owner says yes');
+	pg_assert_same(array('marketing granted checkout'), $proven['log'], 'one row');
+
+	$unproven = _email_unproven_run(array(1 => 0, 3 => 0), array(array('checkout', '1')));
+	pg_assert_same(array(1 => '0', 3 => '0'), $unproven['contacts'], 'kept back');
+	pg_assert_same(array('marketing pending account_unproven'), $unproven['log'], 'waits');
+	pg_assert_same(array(1 => '1', 3 => '1'), _email_unproven_run(array(1 => 0, 3 => 0), array(array('checkout', '1'), array('prove')))['contacts'], 'the proof applies it');
+
+	$staff = _email_unproven_run(array(1 => 0, 3 => 0), array(array('staff'), array('checkout', '1')), true);
+	pg_assert_same(array(1 => '0', 3 => '0'), $staff['contacts'], 'staff signed in as the buyer lift nothing');
+
+	// No contact to read a refusal from: the box was drawn ticked.
+	$new = _email_unproven_run(array(1 => 0), array(array('checkout', 'leave', true, true)), true);
+	pg_assert_same(array('1'), $new['answers'], 'drawn ticked');
+	pg_assert_same(array(1 => '0', 3 => '0 unasked'), $new['contacts'], 'left alone it lifts nothing');
+	pg_assert_same(array(), $new['log'], 'and nothing waits');
+}
+
+function test_checkout_without_a_refusal_is_as_before()
+{
+	$seen = _email_unproven_run(array(1 => 1), array(array('checkout', 'leave', false, true)));
+
+	if ($seen === null) {
+		pg_assert_true(true, 'no pdo_sqlite on this runner');
+		return;
+	}
+
+	pg_assert_same(array('1'), $seen['answers'], 'a guest\'s box starts ticked');
+	pg_assert_same(array(1 => '1', 3 => '1'), $seen['contacts'], 'a guest');
+	pg_assert_same(array(1 => '0', 3 => '0 unasked'), _email_unproven_run(array(1 => 0), array(array('checkout', 'leave', false, true)))['contacts'], 'a guest at an address that refused');
+	pg_assert_same(array(1 => '1', 3 => '0'), _email_unproven_run(array(1 => 1), array(array('checkout', '0', false, true)))['contacts'], 'a guest\'s no is the order\'s contact\'s');
+	pg_assert_same(array(1 => '1', 3 => '1'), _email_unproven_run(array(1 => 1), array(array('checkout', '0', false, true), array('checkout', '1', false)))['contacts'], 'a guest who comes back to the box');
+}
+
+function test_checkout_box_emptied_by_the_buyer()
+{
+	$run = function ($proven, $prove) {
+		return _email_unproven_run(array(1 => 1), array_merge(array(array('db', "INSERT INTO contacts (id, email_address, opt_in, opt_in_unasked) VALUES (3, 'ada@example.com', 0, 1)"), array('checkout', '0')), $prove ? array(array('prove')) : array()), $proven);
+	};
+
+	if ($run(true, false) === null) {
+		pg_assert_true(true, 'no pdo_sqlite on this runner');
+		return;
+	}
+
+	pg_assert_same(array(1 => '0', 3 => '0'), $run(true, false)['contacts'], 'a proven address: every contact of it');
+	pg_assert_same(array(1 => '1', 3 => '0'), $run(false, false)['contacts'], 'an unproven one: the own contact');
+	pg_assert_same(array(1 => '0', 3 => '0'), $run(false, true)['contacts'], 'the others at the proof');
+}
+
+function test_sign_up_box_left_empty_waits_for_the_proof()
+{
+	$no = array('sign_up', '0');
+	$log = array('logged', 'refused', 'signup', 5);
+	$run = function (array $calls) {
+		return _email_unproven_run(array(1 => 1), $calls);
+	};
+
+	if ($run(array($no)) === null) {
+		pg_assert_true(true, 'no pdo_sqlite on this runner');
+		return;
+	}
+
+	pg_assert_same(array(1 => '1', 3 => '0'), $run(array($no, $log))['contacts'], 'the new contact alone');
+	pg_assert_same(array(1 => '0', 3 => '0'), $run(array($no, $log, array('prove')))['contacts'], 'the others at the proof');
+	pg_assert_same(array(1 => '1', 3 => '0'), $run(array($no, array('prove')))['contacts'], 'not asked: no row, nothing carried');
+	pg_assert_same(array(1 => '1', 3 => '0'), $run(array($no, $log, array('logged', 'granted', 'account', 6), array('prove')))['contacts'], 'a newer proven yes stays');
+	pg_assert_same(array(1 => '1', 3 => '0'), $run(array($no, array('logged', 'refused', 'signup', 6), array('prove')))['contacts'], 'another account\'s no is not this one\'s');
+}

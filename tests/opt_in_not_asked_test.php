@@ -105,7 +105,7 @@ function test_opt_in_not_asked_checkouts_use_the_rule()
 	foreach (array('billing_information.php', 'express_order.php', 'submit_order.php') as $file) {
 		$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/' . $file);
 
-		pg_assert_same(1, preg_match("/pg_consent_contact_opt_in\\(\\s*\\(\\\$liveform->get_field_value\\('opt_in_displayed'\\)\\s*===\\s*'true'\\)/", $source), $file . ': uses the rule');
+		pg_assert_same(1, preg_match("/pg_checkout_opt_in\\(\\s*\\(\\\$liveform->get_field_value\\('opt_in_displayed'\\)\\s*===\\s*'true'\\)/", $source), $file . ': uses the rule');
 		pg_assert_same(0, preg_match("/\"opt_in = '\\\$opt_in', \"|^\\s*opt_in = '\\\$opt_in',\\s*\\n\\s*user = /m", $source), $file . ': the contact does not take the order\'s value');
 	}
 }

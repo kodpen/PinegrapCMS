@@ -15,7 +15,7 @@ module: privacy, contact_unasked
 - `pg_member_register()`: the new contact's INSERT takes it with `$opts['opt_in_asked']`; other contacts of the address are not written ([[email-answers-own-contacts]]).
 - `pg_member_activate_write()`: the matched member contact and the same-address contacts take `opt_in` only when something is written.
 - `pg_signin_create_member()` (provider sign-up, `includes/fn/signin.php`): the new contact takes `pg_contact_opt_in_sql(false, true, 0)`; no other contact is written.
-- Checkout: billing_information.php, express_order.php (update-cart post), submit_order.php (express block) build `$sql_opt_in` from it, asked when the post carries `opt_in_displayed === 'true'`; the new contact is `$new_contact_id` / `$contact_made_here`.
+- Checkout: billing_information.php, express_order.php (update-cart post), submit_order.php (express block) build `$sql_opt_in` with `pg_checkout_opt_in()`, asked on `opt_in_displayed === 'true'`.
 - The INSERT of billing_information.php, express_order.php and submit_order.php takes `pg_contact_opt_in_sql(false, true, 0)` too, so a buyer who leaves "update my contact" off gets a contact at 0; the UPDATE writes an asked answer after it.
 - Create Contact on Edit User, `pg_contact_quick_save()` and E-mail Preferences: the new contact's INSERT takes the same call (`new-contact-keeps-opt-out.md`).
 

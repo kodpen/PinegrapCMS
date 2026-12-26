@@ -95,9 +95,9 @@ function prove()
 }
 
 // Another door's answer, as the consent log has it.
-function logged($status, $source, $user_id = 0)
+function logged($status, $source, $user_id = 0, $contact_id = 0)
 {
-	pg_consent_log_record(array('channel' => 'email', 'purpose' => 'marketing', 'status' => $status, 'email' => 'ada@example.com', 'user_id' => $user_id, 'source' => $source));
+	pg_consent_log_record(array('channel' => 'email', 'purpose' => 'marketing', 'status' => $status, 'email' => 'ada@example.com', 'user_id' => $user_id, 'contact_id' => $contact_id, 'source' => $source));
 }
 
 function staff() { $_SESSION['software'] = array('staff' => true); }
@@ -113,6 +113,34 @@ function sign_up($answer)
 	}
 
 	return $written['kept'];
+}
+
+// What a checkout writes to the order's contact 3: the box as it was drawn,
+// left alone ('leave') or answered ('1', '0').
+function checkout($answer, $signed_in = true, $new_contact = false)
+{
+	require_once(PG_FUNCTIONS_DIR . '/includes/fn/checkout_opt_in.php');
+	$user_id = $signed_in ? 5 : 0;
+
+	if ($new_contact) {
+		db("INSERT INTO contacts (id, email_address, opt_in, opt_in_unasked) VALUES (3, '', 0, 0)");
+	}
+
+	$start = pg_marketing_box_value('email', ($signed_in && !$new_contact) ? db_item("SELECT * FROM contacts WHERE id = 3") : array(), '1');
+	$posted = ($answer === 'leave') ? $start : $answer;
+	$written = pg_checkout_opt_in(true, $new_contact, $posted, 3, 'ada@example.com', $user_id);
+	db("UPDATE contacts SET " . $written['set'] . "email_address = 'ada@example.com' WHERE id = 3");
+	pg_checkout_opt_in_spread($written, 3, 'ada@example.com', $user_id);
+
+	if ($written['answered']) {
+		$status = ($posted === '1') ? 'granted' : 'refused';
+
+		if (db_value("SELECT status FROM consent_log WHERE purpose = 'marketing' ORDER BY id DESC LIMIT 1") !== $status) {
+			logged($status, 'checkout', $user_id, 3);
+		}
+	}
+
+	return $start;
 }
 
 $pg_unproven_out = array('lifted' => array(), 'audit' => array(), 'answers' => array());

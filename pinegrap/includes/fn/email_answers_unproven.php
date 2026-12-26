@@ -104,7 +104,10 @@ function pg_email_answers_kept(array $rows, $user_id)
     $kept = array();
 
     foreach ($rows as $row) {
-        $unproven = ($row['source'] === 'account_unproven') && ((int) $row['user_id'] === (int) $user_id);
+        // A no at a sign-up or a checkout is written to the own contact and
+        // waits by its own row; there is none where the box was not shown.
+        $unproven = ((int) $row['user_id'] === (int) $user_id)
+            && (($row['source'] === 'account_unproven') || (($row['status'] === 'refused') && in_array($row['source'], array('signup', 'checkout'), true)));
 
         // Another double opt-in mail that waits is no answer.
         if (($row['channel'] !== 'email') || (!$unproven && ($row['status'] === 'pending'))) {

@@ -7,7 +7,7 @@ module: email_answers_unproven
 ## What does an unconfirmed address change?
 - Architect (2026-12-26): an address nobody has proved changes its own contact only.
 - E-mail Preferences: a no goes to the own contact; a yes is never written, it waits. A new address given in the same save counts as unconfirmed for that save.
-- Registration and the Site API sign-up: a yes goes to the new contact, but not where another contact of the address refused (`pg_marketing_address_refused()`): then it waits, and the person is not told. A no stays with the new contact, after the proof as well.
+- Registration and the Site API sign-up: a yes goes to the new contact, but not where another contact of the address refused (`pg_marketing_address_refused()`): then it waits, and the person is not told. A box shown and left empty goes to the new contact, and to the others at the proof; a sign-up without the box carries nothing.
 - A refusal the own contact carries to a new address (`pg_email_keep_opt_out()` with `$site`) goes to the address's other contacts at the proof. The other way round, the address's refusal reaches the own contact, it does so at once. Staff, imports and the API are not bound by this.
 
 ## Which door is proven?
@@ -18,10 +18,11 @@ module: email_answers_unproven
 | Membership activation | yes: the link mailed to it, or the provider |
 | Registration, Site API sign-up | no |
 | My Account Profile, affiliate form, change of address | ask nothing; they only carry a refusal |
+| Checkout, signed in | when the account confirmed the billing address; a guest never ([[checkout-marketing-boxes]]) |
 | Custom forms | own contact only; a double opt-in by its link |
 
 ## How does an answer wait, and when is it applied?
-- `pg_email_answer_keep()` writes a consent log row with source `account_unproven`: `pending` for a yes, `refused` for a no. No column was added.
+- `pg_email_answer_keep()` writes a consent log row with source `account_unproven`: `pending` for a yes, `refused` for a no. A no at a sign-up or a checkout waits by its own `refused` row, which exists only where the box was shown. No column was added.
 - `pg_user_email_verified_stamp()`, the one place every proof passes, calls `pg_email_answers_kept_apply()`: the account's last waiting answer is written to every contact of the address with source `account`, unless a newer answer of the address stands. A newer yes of another account's sign-up or a guest's order does not count, a refusal always does. A list is joined only while it is open, and with the first box on.
 - Staff signed in as the member leave nothing waiting.
 
