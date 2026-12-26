@@ -26,7 +26,8 @@ module: checkout_opt_in
 - A checkout's yes lifts no bounce or complaint block.
 
 ## Tried?
-- Sandbox (MariaDB), orders placed on classic Billing Information, classic Express Order and a designed Express Order, box untouched, ticked and unticked, by a proven, an unproven, a never asked buyer and a guest. The designed Billing Information was read, not drawn.
+- Sandbox (MariaDB), orders placed on Billing Information and Express Order, classic and designed, box untouched, ticked and unticked, by a proven, an unproven, a never asked buyer and a guest. The pages opened in Turkish and English.
+- The designed Express Order has no visibility flag for the e-mail box, so it draws it over a stored yes too, ticked.
 
 Tests: `tests/email_answers_unproven_test.php` (what is written), `tests/checkout_billing_email_opt_out_test.php` (the screens and handlers).
 
