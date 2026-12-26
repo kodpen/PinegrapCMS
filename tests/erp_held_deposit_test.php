@@ -78,7 +78,8 @@ function pg_schema_has($table, $column = '') { return true; }
 function waf_table_has_column($table, $column) { return !in_array($column, array('series', 'issue_year'), true); }
 function pg_config_text($name) { return ''; }
 function pg_erp_store_country() { return 'GB'; }
-function pg_order_cod_on_road_sql($alias, $day) { return ''; }
+$road = '';
+function pg_order_cod_on_road_sql($alias, $day) { return $GLOBALS['road']; }
 function pg_erp_returns_join_sql($day) { return "LEFT JOIN (SELECT 0 AS id, 0 AS returned, 0 AS returned_base, '' AS last_return) ret ON ret.id = i.id"; }
 $locked = '';
 function erp_lock_refusal($date) { return (($GLOBALS['locked'] !== '') && ($date <= $GLOBALS['locked'])) ? 'locked' : ''; }
@@ -435,6 +436,70 @@ function test_erp_held_deposit_is_read_with_the_rows_of_a_list()
 	pg_assert_contains('erp_credit_held_select(', pg_test_function_source('pg_orders_account_attention'), 'the orders of a pick wave');
 	pg_assert_contains('erp_credit_held_select(', pg_test_function_source('pg_erp_account_list_source'), 'the Accounts list');
 	pg_assert_contains("erp_credit_held_select('a')", pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/erp/api_resources.php'), 'the accounts of the API');
+}
+
+// The receipt's open invoices with their returns summed in one read say what
+// one read an invoice said, a cancelled return and euros among them, and the
+// suggestion is the same with the list handed over.
+function test_erp_held_deposit_open_invoices_with_their_returns()
+{
+	$run = erp_held_deposit_test_answers('invoice(60, 3, 20, 90000); invoice(61, 3, 15, 40000, "EUR"); invoice(62, 3, 12, 5000);
+		foreach (array(array(70, 30, 25000, "issued"), array(71, 30, 1000, "issued"), array(72, 31, 60000, "cancelled"), array(73, 61, 15000, "issued"), array(74, 62, 5000, "issued")) as $r) {
+			$pdo->exec("INSERT INTO erp_invoices (id, account_id, direction, doc_type, currency, exchange_rate, grand_total, status, parent_invoice_id) SELECT $r[0], account_id, direction, \"return\", currency, exchange_rate, $r[2], \"$r[3]\", id FROM erp_invoices WHERE id = $r[1]");
+		}
+		$one = array();
+		foreach (db_items("SELECT * FROM erp_invoices WHERE account_id = 3 AND doc_type = \"invoice\" ORDER BY due_date, id") as $row) {
+			$left = $row["grand_total"] - $row["paid_total"] - (int) db_value("SELECT SUM(grand_total) FROM erp_invoices WHERE parent_invoice_id = $row[id] AND doc_type = \"return\" AND status <> \"cancelled\"");
+			if ($left > 0) { $one[$row["id"]] = $left; }
+		}
+		$asked = array(); $open = erp_open_invoices(3); $answers["reads"] = count($asked);
+		$answers["open"] = array_column($open, "open_amount", "id"); $answers["one"] = $one;
+		foreach (array("GBP", "EUR") as $code) {
+			$ledger = (int) erp_receipt((int) money(3, 120000, 1, array("currency" => $code, "cash_account_id" => ($code === "EUR") ? 2 : 1, "exchange_rate" => ($code === "EUR") ? 0.86 : 1))["cash_id"])["ledger_id"];
+			$answers[$code] = array(erp_settlement_suggest($ledger), erp_settlement_suggest($ledger, erp_open_invoices(3)));
+		}');
+
+	if ($run === null) {
+		return;
+	}
+
+	ksort($run['open']);
+	ksort($run['one']);
+	pg_assert_same(array(30 => 74000, 31 => 100000, 60 => 90000, 61 => 25000), $run['open'], 'an invoice given back whole is not open');
+	pg_assert_same($run['one'], $run['open']);
+	pg_assert_same(2, $run['reads'], 'the invoices, and all their returns');
+	pg_assert_same($run['GBP'][0], $run['GBP'][1]);
+	pg_assert_same($run['EUR'][0], $run['EUR'][1]);
+	pg_assert_same(120000, array_sum($run['GBP'][0]));
+	pg_assert_same(array(61 => 25000), $run['EUR'][0], 'euros close the euro invoice alone');
+}
+
+// One reading of the open documents serves both sides of the ERP home, and
+// the overdue list with the invoices it names as still on the road.
+function test_erp_held_deposit_one_reading_of_the_open_documents()
+{
+	$run = erp_held_deposit_test_answers('invoice(60, 3, 20, 90000, "EUR"); invoice(61, 4, 3, 5000); invoice(62, 4, 45, 8000);
+		$pdo->exec("UPDATE erp_invoices SET status = \"cancelled\" WHERE id = 62"); money(3, 10000, 50); deposit(3, 50000, 75);
+		$road = "(i.id IN (31, 61))"; $all = erp_aging_invoices("", day(0));
+		foreach (array("sales", "purchase") as $side) { $answers[$side] = array(erp_aging_summary($side, day(0), 5), erp_aging_summary($side, day(0), 5, $all)); }
+		$ids = function ($filter) { return array_map("intval", array_column(erp_aging_invoices("sales", day(0), $filter), "id")); };
+		$both = erp_aging_invoices("sales", day(0), array("overdue_or_on_road" => true));
+		$part = function ($on) use ($both) { return array_map("intval", array_column(array_filter($both, function ($row) use ($on) { return $row["on_road"] === $on; }), "id")); };
+		$answers["overdue"] = array($ids(array("overdue" => true)), $part(0)); $answers["road"] = array($ids(array("on_road" => true)), $part(1));');
+
+	if ($run === null) {
+		return;
+	}
+
+	foreach (array('sales', 'purchase') as $side) {
+		pg_assert_true(!empty($run[$side][0]['top']), $side . ' has an overdue account');
+		pg_assert_same($run[$side][0], $run[$side][1], $side);
+	}
+
+	pg_assert_same($run['overdue'][0], $run['overdue'][1], 'the same invoices in the same order');
+	pg_assert_same(array(31), $run['road'][1], 'an invoice on the road and not yet due is on neither list');
+	pg_assert_same($run['road'][0], $run['road'][1]);
+	pg_assert_true(!in_array(62, $run['overdue'][1], true), 'the cancelled one is on neither');
 }
 
 // The dashboard's overdue list names the deposit apart from the money that is
