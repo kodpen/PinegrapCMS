@@ -1547,7 +1547,7 @@ function api_schema() {
 			'handler' => 'api_pick_waves_list',
 			'returns' => array('list' => 'PickWave'),
 			'summary' => 'Pick waves',
-			'description' => 'The pick waves of Orders > Pick waves, newest first, cursor paged: the orders picked together, with the addresses still in each, their units and how many are packed. status open (being picked), picked (every line ticked) or closed. Read only: making, ticking and closing a wave are done on the screen. GET /pick-waves/{id} gives its pick list.',
+			'description' => 'The pick waves of Orders > Pick waves, newest first, cursor paged: the orders picked together, with the addresses still in each, their units and how many are packed. status open (being picked), picked (every line with goods in the shop ticked) or closed. Read only: making, ticking and closing a wave are done on the screen. GET /pick-waves/{id} gives its pick list.',
 			'details' => 'name is null when the wave has none; the screen then calls it Wave and its id. location_id is the stock location the wave was made for, null for any. single_item marks a wave of addresses with one unit each. A cancelled order leaves its wave by itself and is not counted. A site not yet updated to the version that keeps waves has an empty list.',
 			'params'  => array(
 				array('name' => 'status', 'in' => 'query', 'type' => 'enum', 'values' => array('open', 'picked', 'closed')),
@@ -1565,7 +1565,7 @@ function api_schema() {
 			'returns' => 'PickWaveDetail',
 			'summary' => 'One pick wave and its pick list',
 			'description' => 'A wave as GET /pick-waves lists it, with its pick list and its orders. lines: one per product and stock location, in shelf order (shelf null last), units and the addresses wanting it, picked when ticked; lines still to pick come first. orders: each address with order_id, order_number, ship_by day, units and pack_status waiting, open, packed or short.',
-			'details' => 'An address whose order was cancelled, or that was sent or refunded in full, after the wave was made keeps its row with removed_at and is in no count or line. options are the variant\'s choices, such as Size: M. picked_lines of total_lines are ticked. GET /orders/{id}/packs gives what was scanned for an address.',
+			'details' => 'An address whose order was cancelled, or that was sent or refunded in full, after the wave was made keeps its row with removed_at and is in no count or line. options are the variant\'s choices, such as Size: M. picked_lines of total_lines are ticked; a line with nothing in the shop yet asks for no tick and is not in total_lines. GET /orders/{id}/packs gives what was scanned for an address.',
 			'params'  => array(
 				array('name' => 'id', 'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true)
 			)
@@ -5742,8 +5742,8 @@ function api_schema() {
 			'dry_run' => true,
 			'returns' => array('id' => 'integer', 'deleted' => 'boolean', 'recycled' => 'boolean', 'folder_id' => 'integer?'),
 			'summary' => 'Delete a page',
-			'description' => 'Moves the page to the recycle bin, where it can be put back; permanent=true deletes it outright with the pages screen\'s full cleanup, which cannot be undone. Refused either way: the home page, the storefront and account area pages, the variant draft of an experiment not ended (409 experiment_variant_held), and a draft in an open release bundle (409 release_bundle_held: publish or delete the bundle, or remove the page from it, first). On IIS use POST /pages/{id}/delete.',
-			'details' => 'The permanent cleanup removes regions, form tables, comments, short links and the stored findings. A default IIS install answers DELETE itself before PHP is reached: POST /pages/{id}/delete does the same thing and always arrives.',
+			'description' => 'Moves the page to the recycle bin, where it can be put back; permanent=true deletes it outright with the pages screen\'s full cleanup, which cannot be undone. Refused either way: the home page, the storefront and account area pages, the variant draft of an experiment not ended (409 experiment_variant_held), and a draft in an open release bundle (409 release_bundle_held: publish or delete the bundle, or remove the page from it, first). A dry run counts and names the live flows that mail the page (mail_flows). On IIS use POST /pages/{id}/delete.',
+			'details' => 'detail.mail_flows of a dry run: count, and names, the first five; names is empty for a key without workspace:read. Their e-mail is no longer sent once the page is deleted outright. The permanent cleanup removes regions, form tables, comments, short links and the stored findings. A default IIS install answers DELETE itself before PHP is reached: POST /pages/{id}/delete does the same thing and always arrives.',
 			'params'  => array(
 				array('name' => 'id',        'in' => 'path',  'type' => 'int', 'min' => 1, 'required' => true),
 				array('name' => 'permanent', 'in' => 'query', 'type' => 'bool', 'description' => 'Delete outright instead of moving to the recycle bin.')

@@ -16,7 +16,7 @@ module: pack_line_state
 - Not on the packing slip: that paper goes to the customer.
 
 ## What does each screen show?
-- Pick wave and pick list: the units to fetch now, "of 60" under them, and the reason. A line with nothing here reads 0 and is still ticked, or the wave never reads "All picked".
+- Pick wave and pick list: the units to fetch now, "of 60" under them, and the reason. A line with nothing here reads 0 and asks for no tick (`pick-pack-nothing-here.md`).
 - Pack: "0 / 36" and "24 on back order, not in yet"; the head counts the units that are here and says to close with "Short…". The pack itself still wants all 60 (`pg_pack_state()`, `order_packs.units`), so it closes as packed only with every unit. A unit scanned beyond those that are here counts: it had come in.
 - Packing slip: the quantity stays, "Not in this parcel: …" stands under the line or the component. View Order: a pill under the line's name, beside "Taken from stock".
 - The API's `units` are the whole, as before; it has no field for these states.

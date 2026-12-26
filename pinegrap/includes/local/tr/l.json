@@ -1599,6 +1599,7 @@
     "Live chat #{var:1}, started {var:2}.": "Canlı sohbet #{var:1}, başlangıç {var:2}.",
     "Live chat, SMS, WhatsApp and İYS.": "Canlı sohbet, SMS, WhatsApp ve İYS.",
     "Live coverage of an event: timed updates down a line, with key moments, pictures and quotes.": "Bir olayın canlı takibi: bir çizgi boyunca saatli güncellemeler; önemli anlar, görseller ve alıntılarla.",
+    "Live flows send pages in the Recycle Bin as an e-mail: {var:1}. Once the bin is emptied, those e-mails are no longer sent.": "Geri Dönüşüm Kutusundaki sayfaları e-posta olarak gönderen canlı akışlar: {var:1}. Kutu boşaltılınca bu e-postalar artık gönderilmez.",
     "Live flows send selected pages as an e-mail: {var:1}. Once such a page is deleted for good, that e-mail is no longer sent.": "Seçili sayfaları e-posta olarak gönderen canlı akışlar: {var:1}. Böyle bir sayfa kalıcı olarak silinince o e-posta artık gönderilmez.",
     "Live flows send this page as an e-mail: {var:1}. Once it is deleted for good, that e-mail is no longer sent.": "Bu sayfayı e-posta olarak gönderen canlı akışlar: {var:1}. Sayfa kalıcı olarak silinince bu e-posta artık gönderilmez.",
     "Live in the stores": "Mağazalarda yayında",
