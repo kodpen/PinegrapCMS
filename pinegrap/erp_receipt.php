@@ -559,7 +559,7 @@ if (!$readonly && !$no_allocation && ($unallocated > 0)) {
                                     <td class="text-nowrap" data-sort="' . h(str_replace('-', '', (string) $invoice['issue_date'])) . '">' . h(prepare_form_data_for_output($invoice['issue_date'], 'date')) . '</td>
                                     <td class="text-end" data-sort="' . (int) $invoice['open_amount'] . '">' . $money((int) $invoice['open_amount']) . '</td>
                                     <td class="text-end" style="width:12rem; min-width:7rem">
-                                        <input type="text" name="allocate[' . $invoice_id . ']" id="allocate_' . $invoice_id . '" aria-label="' . h(lang(array('string' => 'Allocate to {var:1}', 'vars' => $invoice['full_number']))) . '" class="form-control form-control-sm text-end" inputmode="decimal" autocomplete="off" value="' . (($proposed > 0) ? h(number_format($proposed / 100, 2, '.', '')) : '') . '" />
+                                        <input type="text" name="allocate[' . $invoice_id . ']" id="allocate_' . $invoice_id . '" aria-label="' . h(lang(array('string' => 'Allocate to {var:1}', 'vars' => $invoice['full_number']))) . '" class="form-control form-control-sm text-end" inputmode="decimal" autocomplete="off" value="' . (($proposed > 0) ? h(erp_money_input($proposed, (string) $receipt['currency'])) : '') . '" />
                                     </td>
                                 </tr>';
     }
