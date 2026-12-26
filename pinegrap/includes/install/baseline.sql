@@ -5855,6 +5855,7 @@ CREATE TABLE `ship_tos` (
   `packages` mediumtext NOT NULL,
   `delivery_date` date NOT NULL DEFAULT '0000-00-00',
   `district` varchar(50) NOT NULL DEFAULT '',
+  `delivered_told_at` int(10) unsigned NOT NULL DEFAULT 0,
   PRIMARY KEY (`id`),
   KEY `order_id` (`order_id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;

@@ -145,11 +145,14 @@ function pg_shipment_delivered_address($ship_to_id, $time, $opts = array())
     }
 
     $announced = false;
+    $open = array_filter($kept, function ($row) {
+        return (int) $row['delivered_at'] === 0;
+    });
 
-    foreach ($kept as $row) {
-        if ((int) $row['delivered_at'] === 0) {
-            $announced = pg_shipment_delivered($ship_to_id, $time, array('parcel' => (int) $row['id']) + (array) $opts) || $announced;
-        }
+    // With none on its way the date is about goods that have no number: the
+    // last parcel is named, so that the returned one stays returned.
+    foreach ($open ? $open : (!empty($opts['first']) ? array_slice($kept, -1) : array()) as $row) {
+        $announced = pg_shipment_delivered($ship_to_id, $time, array('parcel' => (int) $row['id']) + (array) $opts) || $announced;
     }
 
     return $announced;

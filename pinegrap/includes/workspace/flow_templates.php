@@ -78,13 +78,14 @@ function ws_flow_template_categories()
  * submissions start the flow and are read, which answer of that form goes
  * into which column of the table (column id => field id), which column of
  * the table is which (roles: role => column id, or the key of a choice of a
- * status column; ws_flow_template_roles_check()).
+ * status column; ws_flow_template_roles_check()), the place a post box
+ * writes in (ws_flow_template_places()).
  *
  * @return string[]
  */
 function ws_flow_template_setting_types()
 {
-    return array('channel', 'person', 'time', 'url', 'address', 'table', 'text', 'page', 'group', 'subject', 'day', 'form', 'cells', 'roles');
+    return array('channel', 'person', 'time', 'url', 'address', 'table', 'text', 'page', 'group', 'subject', 'day', 'form', 'cells', 'roles', 'place');
 }
 
 /**
@@ -105,8 +106,11 @@ function ws_flow_template_setting_types()
  *                    tables (ws_flow_row_tables(): which of them have the
  *                    columns a template asks), posts_why (why Pinegrap AI
  *                    has no place to write a post in, '' while it has one),
+ *                    places (where the person may write one:
+ *                    ws_flow_template_places()),
  *                    assist (the templates with the assistant box:
- *                    ws_flow_templates_assist()); what the site has, read
+ *                    ws_flow_templates_assist()), ways (what
+ *                    ws_flow_templates_ways() needs); what the site has, read
  *                    by ws_flow_template_usable(): site_events,
  *                    site_metrics, starts_off, modules, workspace
  * @return array[] see the file's docblock, each marked usable or not
@@ -122,7 +126,39 @@ function ws_flow_templates($fill)
         return ws_flow_templates_specs($fill);
     }, (string) ($fill['site_language'] ?? ''));
 
-    return ws_flow_templates_marked(array_map('ws_flow_template_build', $specs), $fill);
+    return ws_flow_templates_marked(array_map(function ($spec) use ($fill) {
+        return ws_flow_template_places(ws_flow_template_build($spec), (array) ($fill['places'] ?? array()));
+    }, $specs), $fill);
+}
+
+/**
+ * A built template with the places its setting "place" chooses from. With
+ * one place, or none, nothing is asked: a post box that names none writes in
+ * the only one (ws_step_post_box_home()). Pure.
+ *
+ * @param array   $template ws_flow_template_build()
+ * @param array[] $places   ws_step_post_box_form()'s posts: id, name, note
+ * @return array
+ */
+function ws_flow_template_places($template, $places)
+{
+    foreach ($template['settings'] as $n => $setting) {
+        if ($setting['type'] !== 'place') {
+            continue;
+        }
+
+        if (count($places) < 2) {
+            unset($template['settings'][$n]);
+        } else {
+            $template['settings'][$n]['places'] = array_map(function ($place) {
+                return array('id' => (int) $place['id'], 'name' => (string) $place['name']);
+            }, array_values($places));
+        }
+    }
+
+    $template['settings'] = array_values($template['settings']);
+
+    return $template;
 }
 
 /**
@@ -718,7 +754,7 @@ function ws_flow_templates_specs($fill)
             'each'     => array('kind' => 'for_each', 'config' => array('mode' => 'list', 'list' => '{{node.read.rows}}', 'path' => '', 'fields' => array('row_id')),
                 'setting' => array('roles', 'fields', array('row_id', 'cell_{{role.topic}}'))),
             'write'    => array('kind' => 'write_post', 'config' => array('home' => 0, 'prompt' => $brief, 'publish' => false, 'closes_in' => 6),
-                'setting' => array('roles', 'prompt', $brief . "\n" . '{{node.each.cell_{{role.topic}}}}')),
+                'settings' => array(array('roles', 'prompt', $brief . "\n" . '{{node.each.cell_{{role.topic}}}}'), array('place', 'home'))),
             'drafted'  => array('kind' => 'row_set', 'config' => array('table_id' => 0, 'by' => 'id', 'row' => '{{node.each.row_id}}', 'cells' => ''),
                 'settings' => array(array('table', 'table_id'), array('roles', 'cells', '{"{{role.status}}":"{{role.drafted}}","{{role.link}}":"{{node.write.link}}"}'))),
             'ask'      => array('kind' => 'approval', 'config' => array('channel_id' => $channel, 'title' => lang('Approve the draft “{{node.write.title}}”'),
@@ -872,7 +908,9 @@ function ws_flow_templates_specs($fill)
         'edges' => array(array('start', 'read', 'next'), array('read', 'none', 'done'), array('none', 'stop', 'yes'), array('none', 'mail', 'no')));
 
     // The ready flows with an assistant, in a group of their own.
-    return array_merge($out, ws_flow_templates_assist($fill, array('today' => $today, 'tomorrow' => $tomorrow, 'monday' => $monday, 'month' => $first_of_month)));
+    require_once(__DIR__ . '/flow_templates_ways.php');
+
+    return array_merge($out, ws_flow_templates_ways($fill, array('today' => $today, 'tomorrow' => $tomorrow)), ws_flow_templates_assist($fill, array('today' => $today, 'tomorrow' => $tomorrow, 'monday' => $monday, 'month' => $first_of_month)));
 }
 
 /**
@@ -990,6 +1028,12 @@ function ws_flow_template_unusable_reason($code, $detail = '')
             return lang('Make a list page open to everyone and a contact group to use this template.');
         case 'form_rows':
             return lang('Make a form, and a Data table with a record link column that takes submitted forms, to use this template.');
+        case 'hand_group':
+            return lang('Make a contact group filled by hand to use this template.');
+        case 'assist':
+            return lang('Turn on “Assistant jobs in flows” in Site Settings to use this template.');
+        case 'assist_level':
+            return lang('Set the “Highest level” of “Assistant jobs in flows” in Site Settings to “Proposes” to use this template.');
     }
 
     return lang('Update the site to use this template: what it needs is not installed yet.');
@@ -1064,6 +1108,9 @@ function ws_flow_template_usable($template, $fill)
         }
     }
 
+    // What a template says of itself that its boxes do not (`lack`), before
+    // anything they do: the store that is off, not the group to make in it.
+    $off = ((string) ($template['lack'] ?? '') !== '') ? (string) $template['lack'] : $off;
     $roles = ws_flow_template_roles_of($template);
 
     if (($off === '') && $roles && !ws_flow_template_roles_tables($template, $fill['tables'] ?? array())) {
@@ -1098,6 +1145,7 @@ function ws_flow_templates_marked($templates, $fill)
             continue;
         }
 
+        unset($template['lack']);
         $out[] = array_merge($template, array(
             'usable'          => ($usable['state'] === 'ok'),
             'unusable_code'   => $usable['code'],
@@ -1133,9 +1181,14 @@ function ws_flow_template_build($spec)
     $settings = array();
     $column = 0;
 
+    // A fourth part makes it an arrow back, with the most times it is
+    // taken; the box it leads to keeps its own place.
     foreach ($spec['edges'] as $edge) {
-        $depth[$edge[1]] = ($depth[$edge[0]] ?? 0) + 1;
-        $edges[] = array('from' => $edge[0], 'to' => $edge[1], 'on' => $edge[2]);
+        if (!isset($edge[3])) {
+            $depth[$edge[1]] = ($depth[$edge[0]] ?? 0) + 1;
+        }
+
+        $edges[] = array('from' => $edge[0], 'to' => $edge[1], 'on' => $edge[2]) + (isset($edge[3]) ? array('back' => (int) $edge[3]) : array());
     }
 
     foreach ($spec['boxes'] as $id => $box) {
@@ -1157,7 +1210,8 @@ function ws_flow_template_build($spec)
         }
     }
 
-    $graph = ws_flow_graph_normalize(array('v' => 1, 'nodes' => $nodes, 'edges' => $edges, 'notes' => array()));
+    $graph = ws_flow_graph_normalize(array('v' => 1, 'nodes' => $nodes, 'edges' => $edges, 'notes' => array())
+        + (isset($spec['leave']) ? array('leave' => $spec['leave']) : array()));
 
     return array(
         'key'      => $spec['key'],
@@ -1171,7 +1225,7 @@ function ws_flow_template_build($spec)
         'threads'  => count(ws_flow_template_threads($graph)),
         'settings' => array_values($settings),
         'motion'   => ws_flow_template_motion($graph),
-    );
+    ) + (isset($spec['lack']) ? array('lack' => $spec['lack']) : array());
 }
 
 /**
@@ -1397,6 +1451,12 @@ function ws_flow_template_answers_check($template, $answers)
                 $roles = ws_flow_template_roles_check((array) ($setting['roles'] ?? array()), $given);
                 $value = $roles['value'];
                 $error = $roles['error'];
+                break;
+
+            // One of the places offered: the person may write in each.
+            case 'place':
+                $value = is_scalar($given) ? (int) $given : 0;
+                $error = in_array($value, array_column((array) ($setting['places'] ?? array()), 'id'), true) ? '' : lang('Choose where the post goes');
                 break;
 
             default:
@@ -1900,9 +1960,10 @@ function ws_flow_template_table_refusal($template, $access)
  * @param array      $viewer
  * @param array|null $scheduled ws_scheduled_js_config() of the person, when at hand
  * @param array      $lists     reads (ws_flow_record_get_kinds()), tables
- *                              (ws_flow_row_tables()) and posts_why (why
- *                              there is no place for posts, '' for one) of
- *                              the person, when at hand
+ *                              (ws_flow_row_tables()), posts and posts_why
+ *                              (the places for posts and why there is
+ *                              none, '' for one) of the person, when at
+ *                              hand
  * @return array[]
  */
 function ws_flow_templates_for($viewer, $scheduled = null, $lists = array())
@@ -1915,7 +1976,11 @@ function ws_flow_templates_for($viewer, $scheduled = null, $lists = array())
         return array();
     }
 
+    require_once(__DIR__ . '/flow_templates_ways.php');
+
     $tables = $lists['tables'] ?? (function_exists('ws_flow_row_tables') ? ws_flow_row_tables($viewer) : array());
+
+    $places = isset($lists['posts'], $lists['posts_why']) ? array('posts' => $lists['posts'], 'why' => array('text' => $lists['posts_why'])) : ws_step_post_box_form($viewer);
 
     $fill = array(
         'me'       => (int) $viewer['id'],
@@ -1934,8 +1999,10 @@ function ws_flow_templates_for($viewer, $scheduled = null, $lists = array())
         'form_rows' => function_exists('ws_flow_record_get_kinds')
             && ws_flow_template_form_rows_ready($lists['reads'] ?? ws_flow_record_get_kinds($viewer), $tables),
         'tables'    => $tables,
-        'posts_why' => (string) ($lists['posts_why'] ?? (ws_step_post_box_why($viewer)['text'] ?? '')),
+        'posts_why' => (string) ($places['why']['text'] ?? ''),
+        'places'    => $places['posts'],
         'assist'   => ws_flow_templates_assist_fill($viewer),
+        'ways'     => ws_flow_templates_ways_fill($viewer, $lists),
         // What the site has, whoever asks: an event or count it lacks lists
         // a template as not usable, one the person may not read leaves it
         // out (ws_flow_template_usable()).

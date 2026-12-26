@@ -1142,6 +1142,7 @@ function pg_privacy_erase(array $input, array $operator, $apply = false, $let_th
     $result['coming'] = pg_privacy_coming($scope['public_addresses'], $scope, time());
     $result['erp_audit_left'] = $trail['left'];
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/privacy_names_left.php');
+    $scope = pg_privacy_ws_names_scope($scope);
     $result['names_left'] = pg_privacy_erase_names_left($work->names_left, pg_privacy_names_left($scope));
     // Asked while the contact is there: the tags name it by its number.
     $result['ws_places'] = pg_privacy_ws_places($scope, (int) ($operator['id'] ?? 0));

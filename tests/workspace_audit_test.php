@@ -185,7 +185,7 @@ function test_workspace_audit_write_gives_the_job_switch_back()
 function test_workspace_audit_every_caller_goes_through_the_wrapper()
 {
 	$expected = array(
-		'changes.php'    => '$done = ws_change_write($viewer, $type, $action, $record, $values, false);',
+		'changes.php'    => '$done = ws_change_write($viewer, $type, $action, $record, $values, false, $set);',
 		'quick_edit.php' => '$done = ws_change_write($viewer, $row[\'type\'], \'update\', $check[\'record\'], $values, false);',
 		'bulk.php'       => '$done = ws_change_write($viewer, $type, $spec[\'action\'], $record, $values, true);',
 		'scheduled.php'  => '$done = ws_change_write($viewer, $type, $change[\'action\'], $record, $values, true);',

@@ -10549,8 +10549,11 @@ function _render_system_widget_order_view($tree_json, $widget_id, $cfg = array()
     // the checkout estimate stays an estimate, even after its day has passed.
     // A multi-recipient order is shipped when the first address goes out and
     // delivered when the last parcel arrives with nothing left to ship.
+    // An address announced as delivered stays so, whatever is sent on it since
+    // (pg_delivery_told()).
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/delivery_told.php');
     $st_dates = db_items(
-        "SELECT id, first_name, last_name, ship_date, delivery_date FROM ship_tos
+        "SELECT id, first_name, last_name, ship_date, delivery_date, " . pg_delivery_told_column() . " FROM ship_tos
          WHERE order_id = '$oid_esc'
            AND complete = 1
          ORDER BY id ASC"
@@ -10582,6 +10585,7 @@ function _render_system_widget_order_view($tree_json, $widget_id, $cfg = array()
             'name'             => trim($_d['first_name'] . ' ' . $_d['last_name']),
             'ship_date'        => (string)$_d['ship_date'],
             'delivery_date'    => (string)$_d['delivery_date'],
+            'told'             => pg_delivery_told($_d),
             'shipped_quantity' => isset($st_lines[$_st_id]) ? array_sum(array_column($st_lines[$_st_id], 'shipped_quantity')) : 0,
             'parcels'          => isset($st_parcels[$_st_id]) ? $st_parcels[$_st_id] : array(),
             'lines'            => isset($st_lines[$_st_id]) ? $st_lines[$_st_id] : array(),
@@ -12268,6 +12272,10 @@ function _render_system_widget_calendar_view($tree_json, $widget_id, $cfg = arra
         require_once(PG_FUNCTIONS_DIR . '/includes/fn/widgets_calendar_day.php');
         $day_details = pg_sw_calendar_occurrence_details($events);
     }
+    if ($needs_detail && !$daily) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/event_ticket_kinds.php');
+        pg_event_ticket_kinds_prime(array_column($events, 'id'));
+    }
     $rows = array();
     $row_events = array();
     $by_day = array();
@@ -12394,14 +12402,16 @@ function _render_system_widget_calendar_view($tree_json, $widget_id, $cfg = arra
     return str_replace('<!--pg-loop-slot-->', $loop_rendered, $static_html);
 }
 
-// Why an event's reservations are closed, for the widget: the event's own "no
-// places left" message, its product's "out of stock" message or both. They
-// are rich text (HTML); their paragraphs go (_pg_rich_text_to_inline()), as
+// Why an event's reservations are closed, for the widget: the sale of the date
+// has closed, else the event's own "no places left" message, its product's
+// "out of stock" message or both. They are rich text (HTML); their paragraphs go (_pg_rich_text_to_inline()), as
 // a design prints them in a paragraph. Pure.
 function pg_sw_calendar_event_closed_message($event)
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/event_ticket_kinds.php');
+    if (!empty($event['sale_closed'])) return h(pg_event_sale_closed_text());
     $messages = array();
-    if ((int)$event['limit_reservations'] === 1 && (int)$event['number_of_remaining_spots'] === 0) $messages[] = _pg_rich_text_to_inline($event['no_remaining_spots_message']);
+    if (pg_event_date_full($event)) $messages[] = _pg_rich_text_to_inline($event['no_remaining_spots_message']);
     if ((int)$event['inventory'] === 1 && (int)$event['inventory_quantity'] === 0 && (int)$event['backorder'] === 0) $messages[] = _pg_rich_text_to_inline($event['out_of_stock_message']);
     return trim(implode(' ', array_filter($messages, 'strlen')));
 }
@@ -12497,7 +12507,8 @@ function _render_system_widget_calendar_event_view($tree_json, $widget_id, $cfg 
         // Reservation — the same gates the legacy page applies.
         if ((int)$event['reservations'] === 1 && (string)$event['product_id'] !== ''
             && (int)$event['product_enabled'] === 1 && $end_ts >= time()) {
-            $has_spots = ((int)$event['limit_reservations'] === 0 || (int)$event['number_of_remaining_spots'] > 0);
+            require_once(PG_FUNCTIONS_DIR . '/includes/fn/event_ticket_kinds.php');
+            $has_spots = empty($event['sale_closed']) && !pg_event_date_full($event);
             $in_stock  = ((int)$event['inventory'] === 0 || (int)$event['inventory_quantity'] > 0 || (int)$event['backorder'] === 1);
             if ($has_spots && $in_stock) {
                 $label = ((string)$event['reserve_button_label'] !== '') ? (string)$event['reserve_button_label'] : lang('Reserve');

@@ -1894,6 +1894,7 @@
     "Browser language only": "Solo el idioma del navegador",
     "Browser language, then location": "Idioma del navegador; después, ubicación",
     "Browser notifications are tied to the old address: {var:1} subscriber(s) have to turn them on again on the new one.": "Las notificaciones del navegador están vinculadas a la dirección antigua: {var:1} suscriptor(es) tienen que volver a activarlas en la nueva.",
+    "Browser sessions of Workspace guests": "Sesiones de navegador de los invitados del Workspace",
     "Browser toys": "Juguetes del navegador",
     "Browser window": "Ventana del navegador",
     "Browser-based MCP and OAuth clients cannot connect: the web server answers their preflight (OPTIONS) request itself, without the CORS headers the software sends. On IIS, add OPTIONS to the verbs of the PHP handler mapping. Server-side connectors are not affected.": "Los clientes MCP y OAuth basados en navegador no pueden conectarse: el servidor web responde por sí mismo a su petición previa (OPTIONS), sin las cabeceras CORS que envía el software. En IIS, añada OPTIONS a los verbos de la asignación del controlador de PHP. Los conectores del lado del servidor no se ven afectados.",

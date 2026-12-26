@@ -60,6 +60,7 @@ function pg_order_refund_rights_back($id, $lines, $return = null) { $GLOBALS['fo
 function pg_order_refund_cards_stopped($order, $cards, $user = '') { $GLOBALS['followed']['cards'] = array_column($cards, 'id'); }
 function pg_order_refund_cards_marker($cards) { return 'gift-cards:31'; }
 function pg_referral_order_refunded($id) { $GLOBALS['followed']['referral'] = $id; }
+function pg_delivery_told_order($id) {}
 function pg_order_auto_receipt_back($id) { $GLOBALS['followed']['receipt'] = $id; }
 function pg_review_order_refunded($id) { $GLOBALS['followed']['reviews'] = $id; }
 function process_order_cancellation($id) { $GLOBALS['followed']['cancelled'] = $id; return array('status' => 'success'); }
