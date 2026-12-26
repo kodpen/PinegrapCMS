@@ -228,7 +228,8 @@ function test_change_form_complete_card_line()
 }
 
 // $form: the form's row; $stored: what the queries for the staff an answer
-// names, the sender's address and the campaigns give; $owed: a fee is owed.
+// names, the sender's address and the campaigns give; owed: a fee without an
+// order yet; payment: the state of the record's fee order.
 function test_change_form_completing_sends()
 {
 	$got = pg_test_php_run(<<<'PHP'
@@ -242,6 +243,7 @@ function db_items($sql)
 }
 function pg_cf_option_answer_sql($page_id) { return '1'; }
 function pg_form_finish_staff_owed($page_id, $id, $given) { return $GLOBALS['stored']['owed'] ? array('fee' => array()) : null; }
+function pg_form_payment_record($id) { return $GLOBALS['stored']['payment'] ? array('state' => $GLOBALS['stored']['payment']) : null; }
 function get_submitter_email_address($id) { return $GLOBALS['stored']['address']; }
 $source = str_replace("\r\n", "\n", (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/submitted_form_list_edit.php'));
 preg_match('/^function pg_submitted_form_completing_sends\(.*?^\}/ms', $source, $found);
@@ -263,10 +265,12 @@ foreach (array(
 	'campaign' => array(array(), array('campaigns' => 1)),
 	'campaign of nobody' => array(array(), array('campaigns' => 1), array(), 0),
 	'fee owed' => array(array('administrator_email' => 1, 'administrator_email_to_email_address' => 'a@example.com'), array('owed' => true)),
-	'fee owed, a campaign' => array(array('save' => 0), array('owed' => true, 'campaigns' => 1)),
+	'fee owed, a campaign' => array(array(), array('owed' => true, 'campaigns' => 1)),
+	'fee order unpaid, a campaign' => array(array(), array('payment' => 'unpaid', 'campaigns' => 1)),
+	'fee paid, a campaign' => array(array(), array('payment' => 'paid', 'campaigns' => 1)),
 ) as $name => $case) {
 	$form = $case[0] + array('enabled' => 1, 'save' => 1, 'submitter_email' => 0, 'administrator_email' => 0, 'administrator_email_to_email_address' => '', 'administrator_email_bcc_email_address' => '');
-	$stored = ($case[1] ?? array()) + array('answered' => array(), 'address' => '', 'campaigns' => 0, 'owed' => false);
+	$stored = ($case[1] ?? array()) + array('answered' => array(), 'address' => '', 'campaigns' => 0, 'owed' => false, 'payment' => '');
 	$sends = pg_submitted_form_completing_sends(6, 4, $case[3] ?? 77, $case[2] ?? array());
 	$out[$name] = ($sends['visitor'] ? 'visitor ' : '') . $sends['staff'] . ($sends['campaigns'] ? ' campaigns' : '');
 }
@@ -286,8 +290,8 @@ PHP
 		'sender' => 'visitor 0',
 		'sender given' => 'visitor 0',
 		'campaign' => '0 campaigns',
-		'fee owed, a campaign' => '0 campaigns',
-	), $got, 'what a completed record sends, an address counted once; the e-mails of an owed fee wait for its payment');
+		'fee paid, a campaign' => '0 campaigns',
+	), $got, 'what a completed record sends, an address counted once; the e-mails and campaigns of an owed fee wait for its payment');
 }
 
 // The source of a function without its comments.

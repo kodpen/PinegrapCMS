@@ -235,7 +235,8 @@ function pg_submitted_form_complete_missing($id, $page_id, array $given = array(
  * sender, how many staff addresses the form's notification goes to, and
  * whether an automatic campaign starts. Read as
  * pg_submitted_form_completed_actions() sends them; counts alone, no
- * address.
+ * address. A campaign is of a record that is paid or has nothing to pay:
+ * while the fee is owed it starts with the payment.
  *
  * @param int   $page_id
  * @param int   $id
@@ -254,14 +255,12 @@ function pg_submitted_form_completing_sends($page_id, $id, $contact_id, array $g
         return $sends;
     }
 
-    // While a fee is owed the form's own e-mails wait for its payment.
-    $owed = (pg_form_finish_staff_owed($page_id, $id, $given) !== null);
-
-    if (!$owed && !$form['save']) {
+    // While a fee is owed all of it waits for the payment.
+    if (!$form['save'] || (pg_form_finish_staff_owed($page_id, $id, $given) !== null)) {
         return $sends;
     }
 
-    if (!$owed && $form['administrator_email']) {
+    if ($form['administrator_email']) {
         $lists = array($form['administrator_email_to_email_address'], $form['administrator_email_bcc_email_address']);
 
         // The staff an answer names.
@@ -286,14 +285,17 @@ function pg_submitted_form_completing_sends($page_id, $id, $contact_id, array $g
         $sends['staff'] = count(array_unique(array_filter(array_map('trim', explode(',', strtolower(implode(',', $lists)))), 'strlen')));
     }
 
-    if (!$owed && $form['submitter_email']) {
+    if ($form['submitter_email']) {
         $addresses = $given ? db_values("SELECT id FROM form_fields WHERE (page_id = '" . $page_id . "') AND ((type = 'email address') OR (contact_field = 'email_address'))") : array();
 
         $sends['visitor'] = (get_submitter_email_address($id) !== '')
             || (bool) array_filter(array_intersect_key($given, array_flip((array) $addresses)), 'strlen');
     }
 
-    $sends['campaigns'] = ((int) $contact_id > 0)
+    // A record that has its fee's order already may still wait for the money.
+    $payment = pg_form_payment_record($id);
+
+    $sends['campaigns'] = ((int) $contact_id > 0) && (($payment['state'] ?? '') !== 'unpaid')
         && ((int) db_value("SELECT COUNT(*) FROM email_campaign_profiles
             WHERE (enabled = '1') AND (action = 'custom_form_submitted') AND (action_item_id = '" . $page_id . "')") > 0);
 
