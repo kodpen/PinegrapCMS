@@ -87,10 +87,10 @@ function functions_manifest_load_test_known()
 		'includes/fn/calendar.php get_calendar() -> calendar_month.php',
 		'includes/fn/designer.php pg_designer_delete_design() -> design_leftovers.php',
 		'includes/fn/product_several_options.php pg_product_options_screen_write() -> product_view_pictures.php',
+		'includes/fn/mail.php send_comment_email_to_watchers() -> comment_record_threads.php',
 		'includes/fn/submitted_form_contacts.php pg_submitted_form_contacts_delete() -> user_write.php',
 		'includes/fn/widgets.php _render_system_widget_calendar_view() -> widgets_calendar_day.php',
 		'includes/fn/widgets.php _render_system_widget_form_item_view() -> account_opening.php',
-		'includes/fn/widgets.php _render_system_widget_form_list() -> site_search_rows.php',
 		'includes/fn/widgets.php _render_system_widget_form_list() -> widgets_list_search.php',
 		'includes/panel/software.php pg_panel_software_backup() -> backup_full_disk.php',
 		// Loaded by who hands over what it works on.
@@ -319,6 +319,7 @@ function test_a_load_in_a_branch_counts_where_the_same_is_asked()
 		'above the branch' => $load . ' if ($cards) { pg_apart_door(); }',
 		'what only the branch fills' => '$told = null; if ($total > 0) { ' . $load . ' $told = $total; } if ($told !== null) { pg_apart_door(); }',
 		'the same in the line' => '$told = array(); if ($cards) { ' . $load . ' $told[] = 1; } return array($lines ? 1 : 2, $told ? pg_apart_door() : 0);',
+		'an if without a block' => 'if ($cards) { ' . $load . ' } if ($cards) $told = pg_apart_door();',
 		'the if again in the line' => 'if ($cards) { ' . $load . ' } return !($cards ? pg_apart_door() : false);',
 	);
 	$wrong = array(
@@ -327,6 +328,7 @@ function test_a_load_in_a_branch_counts_where_the_same_is_asked()
 		'the other branch' => 'if ($cards) { ' . $load . ' } else { pg_apart_door(); }',
 		'a list that may be empty' => 'if ($lines) { ' . $load . ' } foreach (pg_apart_door() as $line) {}',
 		'filled before the branch too' => '$told = $lines; if ($total > 0) { ' . $load . ' $told = $total; } if ($told) { pg_apart_door(); }',
+		'either of two without a block' => 'if ($cards) { ' . $load . ' } if ($total || $cards) $told = pg_apart_door();',
 		'after the colon' => 'if ($cards) { ' . $load . ' } return $cards ? 1 : pg_apart_door();',
 		'asked for another part of the line' => 'if ($cards) { ' . $load . ' } return array($cards && $total, pg_apart_door());',
 		'a loop that may not run' => 'foreach ($lines as $line) { ' . $load . ' } pg_apart_door();',

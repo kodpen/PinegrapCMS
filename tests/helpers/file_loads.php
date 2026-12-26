@@ -335,6 +335,8 @@ function file_loads_here($tokens, $at)
 	$asks = array();
 	$part = array();
 	$depth = 0;
+	$if = null;
+	$alone = array();
 	// What was asked deeper than this is over.
 	$end = function ($depth) use (&$asks) {
 		$asks = array_filter($asks, function ($ask) use ($depth) {
@@ -352,6 +354,13 @@ function file_loads_here($tokens, $at)
 		} elseif (in_array($kind, array(')', ']'), true)) {
 			$end($depth--);
 			$part[] = $token;
+
+			// if ($a) name(); without a block: the whole of it is asked.
+			if (($if !== null) && ($depth === 0)) {
+				$alone = array_merge($alone, file_loads_parts(array_slice($tokens, $if, $start - $if)));
+				$if = null;
+				$part = array();
+			}
 		} elseif (in_array($kind, array(':', ',', T_BOOLEAN_OR, T_LOGICAL_OR, T_COALESCE), true)) {
 			// What stands after a colon or an "or" is there when the rest is not.
 			$end($depth);
@@ -360,13 +369,14 @@ function file_loads_here($tokens, $at)
 			$asks[] = array($depth, $part);
 			$part = array();
 		} elseif (in_array($kind, array('=', '.', T_RETURN, T_IF, T_ELSEIF, T_FOREACH, T_DOUBLE_ARROW), true)) {
+			$if = (in_array($kind, array(T_IF, T_ELSEIF), true) && ($depth === 0)) ? $start + 2 : $if;
 			$part = array();
 		} else {
 			$part[] = $token;
 		}
 	}
 
-	return array_map(function ($part) {
+	return array_merge($alone, array_map(function ($part) {
 		$text = file_loads_text($part, count($part), count($part));
 
 		// The brackets that close further on.
@@ -375,7 +385,7 @@ function file_loads_here($tokens, $at)
 		}
 
 		return (($text !== '') && ($text[0] === '(') && (substr($text, -1) === ')') && (strpos($text, ')') === strlen($text) - 1)) ? substr($text, 1, -1) : $text;
-	}, array_column($asks, 1));
+	}, array_column($asks, 1)));
 }
 
 // Is a load there where a name stands: in its block or one around it, under
