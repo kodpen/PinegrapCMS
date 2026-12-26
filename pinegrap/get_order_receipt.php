@@ -19,6 +19,7 @@
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/base_move_past.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/calendar_event_changed.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_page_facts.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_line_title.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_form_pieces.php');
 
 function get_order_receipt($properties) {
@@ -238,6 +239,9 @@ function get_order_receipt_content($properties) {
             }
             
             $applied_offers = array();
+
+            // The product form answers, asked once for all lines.
+            $forms_answered = pg_product_form_order_answered($order_id);
             
             // loop through all ship tos
             foreach ($ship_tos as $ship_to_id) {
@@ -322,7 +326,7 @@ function get_order_receipt_content($properties) {
                         order_items.recurring_start_date,
                         order_items.calendar_event_id,
                         order_items.recurrence_number,
-                        products.short_description,
+                        " . pg_order_line_title_sql() . " AS short_description,
                         products.full_description,
                         products.price as product_price,
                         " . pg_order_line_recurring_sql('order_items') . " AS recurring,
@@ -562,7 +566,7 @@ function get_order_receipt_content($properties) {
                     $output_forms = '';
                     
                     // What the buyer answered, whatever became of the product's form since.
-                    $number_of_forms = pg_product_form_order_pieces($order_item_id, $form_quantity_type, $quantity);
+                    $number_of_forms = pg_product_form_order_pieces($order_item_id, $form_quantity_type, $quantity, $forms_answered);
 
                     if ($number_of_forms > 0) {
                         // create loop in order to output all forms
@@ -1019,11 +1023,19 @@ function get_order_receipt_content($properties) {
             
             $grand_total += $include_tax ? 0 : $grand_tax;
 
-            $output_grand_tax =
+            require_once(PG_FUNCTIONS_DIR . '/includes/fn/tax_parts_lines.php');
+            $money = function ($cents) use ($include_tax) {
+                return pg_order_tax_words_html($include_tax, $cents, prepare_price_for_output($cents, false, '', 'html'));
+            };
+            $output_grand_tax = '';
+
+            foreach (pg_tax_rows(pg_order_tax_lines($order_id, (int) round($grand_tax * 100)), lang('Tax'), pg_order_tax_words_html($include_tax, (int) round($grand_tax * 100), prepare_price_for_output($grand_tax * 100, FALSE, $discounted_price = '', 'html')), $money) as $tax_row) {
+                $output_grand_tax .=
                     '<tr class="order_totals data">
-                        <td class="mobile_left" colspan="4" style="text-align: right">' . h(lang('Tax')) . ':</td>
-                        <td class="mobile_right" style="text-align: right">' . pg_order_tax_words_html($include_tax, (int) round($grand_tax * 100), prepare_price_for_output($grand_tax * 100, FALSE, $discounted_price = '', 'html')) . '</td>
+                        <td class="mobile_left" colspan="4" style="text-align: right">' . $tax_row['label_html'] . ':</td>
+                        <td class="mobile_right" style="text-align: right">' . $tax_row['amount'] . '</td>
                     </tr>';
+            }
         }
 
         // if there was at least one shipping recipient for this order, output grand shipping total
@@ -1071,11 +1083,15 @@ function get_order_receipt_content($properties) {
                 $grand_total = 0;
             }
             
-            $output_gift_card_discount =
-                '<tr class="gift_card_discount">
-                    <td class="mobile_left" colspan="4" style="text-align: right">' . h((count($applied_gift_cards) > 1) ? lang('Gift Cards') : lang('Gift Card')) . ':</td>
-                    <td class="mobile_right" style="text-align: right; white-space: nowrap">-' . prepare_price_for_output($gift_card_discount * 100, FALSE, $discounted_price = '', 'html') . '</td>
-                </tr>';
+            require_once(PG_FUNCTIONS_DIR . '/includes/fn/credit_in_totals.php');
+
+            foreach (pg_credit_order_totals_lines($order_id, $gift_card_discount * 100) as $totals_line) {
+                $output_gift_card_discount .=
+                    '<tr class="gift_card_discount">
+                        <td class="mobile_left" colspan="4" style="text-align: right">' . h($totals_line['label']) . ':</td>
+                        <td class="mobile_right" style="text-align: right; white-space: nowrap">-' . prepare_price_for_output($totals_line['amount'], FALSE, $discounted_price = '', 'html') . '</td>
+                    </tr>';
+            }
         }
 
         $output_surcharge = '';
@@ -1338,7 +1354,7 @@ function get_order_receipt_content($properties) {
         if (($gift_card_discount > 0)  && (count($applied_gift_cards) > 0)) {
             $output_applied_gift_cards =
                 '<div class="applied_gift_cards" style="margin-bottom: 1em">
-                    <div class="heading">' . h((count($applied_gift_cards) > 1) ? lang('Applied Gift Cards') : lang('Applied Gift Card')) . '</div>
+                    <div class="heading">' . h(pg_credit_applied_heading(pg_credit_applied_cards($order_id))) . '</div>
                     <div class="data">
                     <ul style="margin-top: 0em">';
             
@@ -1589,6 +1605,9 @@ function get_order_receipt_content($properties) {
         // was deleted.
         $line_pictures = pg_shop_order_pictures($order_id);
 
+        // The product form answers, asked once for all lines.
+        $forms_answered = pg_product_form_order_answered($order_id);
+
         foreach ($recipients as $key => $recipient) {
 
             // The layout templates always read these, and 'name' is also read while it is being
@@ -1677,7 +1696,7 @@ function get_order_receipt_content($properties) {
                     order_items.calendar_event_id,
                     order_items.recurrence_number,
                     products.image_name,
-                    products.short_description,
+                    " . pg_order_line_title_sql() . " AS short_description,
                     products.full_description,
                     products.inventory,
                     " . pg_stock_web_sql('products', 'public') . " AS inventory_quantity,
@@ -1838,7 +1857,7 @@ function get_order_receipt_content($properties) {
                 }
 
                 // What the buyer answered, whatever became of the product's form since.
-                $item['number_of_forms'] = pg_product_form_order_pieces($item['id'], $item['form_quantity_type'], $item['quantity']);
+                $item['number_of_forms'] = pg_product_form_order_pieces($item['id'], $item['form_quantity_type'], $item['quantity'], $forms_answered);
                 $item['form'] = ($item['number_of_forms'] > 0);
 
                 if ($item['form']) {
@@ -1968,7 +1987,11 @@ function get_order_receipt_content($properties) {
 
             $total += $include_tax ? 0 : $tax;
 
-            $tax_info = pg_order_tax_words_html($include_tax, (int) round($tax * 100), prepare_price_for_output($tax * 100, false, $discounted_price = '', 'html'));
+            require_once(PG_FUNCTIONS_DIR . '/includes/fn/tax_parts_lines.php');
+            $tax_info = pg_tax_lines_html(pg_order_tax_lines($order_id, (int) round($tax * 100)),
+                pg_order_tax_words_html($include_tax, (int) round($tax * 100), prepare_price_for_output($tax * 100, false, $discounted_price = '', 'html')), function ($cents) {
+                    return prepare_price_for_output($cents, false, '', 'html');
+                });
         }
 
         // The cost counts also when its product no longer ships or is gone.
@@ -2268,6 +2291,10 @@ function get_order_receipt_content($properties) {
             }
         }
 
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/credit_in_totals.php');
+        $gift_card_fields = pg_credit_layout_fields($order_id, (float) $gift_card_discount * 100,
+            function ($minor) { return prepare_price_for_output($minor, false, $discounted_price = '', 'html'); });
+
         $content = render_layout(array(
             'page_id' => $page_id,
             'email' => $email,
@@ -2291,6 +2318,11 @@ function get_order_receipt_content($properties) {
             'number_of_applied_gift_cards' => count($applied_gift_cards),
             'gift_card_discount' => $gift_card_discount,
             'gift_card_discount_info' => $gift_card_discount_info,
+            // Its two parts by name: the customer's store credit and the plain cards.
+            'store_credit_info' => $gift_card_fields['store_credit_info'],
+            'plain_gift_card_info' => $gift_card_fields['plain_gift_card_info'],
+            'gift_card_label' => $gift_card_fields['gift_card_label'],
+            'applied_gift_cards_label' => $gift_card_fields['applied_gift_cards_label'],
             'number_of_installment' => $number_of_installment,
             'installment_charges' => $installment_charges,
             'installment_charges_info' => $installment_charges_info,

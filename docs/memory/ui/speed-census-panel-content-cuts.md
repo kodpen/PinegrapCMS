@@ -3,7 +3,7 @@ name: speed-census-panel-content-cuts
 description: The cuts A to P of the content and forms speed census: which query in which function repeats, the set read in its place, the index question on email_recipients, where pg_db_keeping() would help
 ---
 
-Letters belong to the table in [[speed-census-panel-content]]. No cut was tried; its size is the count less the repeats.
+Letters belong to the table in [[speed-census-panel-content]]. A cut not marked done was not tried; its size is the count less the repeats.
 
 ## Which cuts serve several screens?
 - B, folder rights: `pg_folder_edit_access()` (`includes/authentication.php`) walks to the root with one or two queries a folder, asked again for each form, page or comment. Submitted Forms: 883 of 1,089, the whole folder tree four times. Cut: the user's `aclfolder` rows and the folder parents read once a request. It takes any user id: key by user, drop after a write.
@@ -16,7 +16,7 @@ Letters belong to the table in [[speed-census-panel-content]]. No cut was tried;
 - E, `get_number_of_contacts()` a group, twice on Contacts (dialog and column); Create Campaign counts a group at a time. One grouped read.
 - F, `pg_page_form_type_fields()` (`page_form.php`): two calendar queries a calendar though the page is no calendar; the group list built three times.
 - G, `pg_user_list_row()`: `pg_login_lock_state()` is six queries a user, folder rights two. Read `waf_rate` for the 60 keys at once.
-- H, `pg_course_list()`: eight queries a course. I, `get_page_name()` and the draft folder an item; `get_menu_item_options()` counts children an item: use `pg_menu_tree()`.
+- H, `pg_course_list()`: eight queries a course. I, a menu's items: done, `data/menu-tree-queries.md`.
 - J, `pg_submitted_form_fields_markup()`: options a field. K, two loops of `edit_user.php`. L, `ws_rights()` a person.
 - M, a page's row a line (`pg_email_design_copy_source()`, `pg_page_record_name()`). N, `pg_messages_campaign_email_rows()`: recipients a campaign.
 - O, Visitors: `pg_visitor_summary_range()` 35 times the same; the site's totals 34 times for a few windows (a share for each source list); `pg_visitors_traffic_notes()` a query a day; `pg_sw_widget_pages()` 21 times.

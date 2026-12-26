@@ -23,6 +23,6 @@ description: Workspace date and time fields on the one control: pgDateField(), t
 
 ## How do the control's files reach the screen?
 - Workspace screens print `get_date_picker_format() . pg_fields_script()` before `workspace.min.js` (`ws_screen_assets()`), unless the screen printed the control already.
-- A record's screen (`ws_record_loader()`, `core/js-bundles.md`) keeps `get_date_picker_format() . pg_fields_script_tags()` in `<template id="ws-fields-assets">`; the first click loads them before the bundle when `window.pgFields` is missing, each script made again with its attributes (calendar settings, labels). `pg_fields_script_tags()` has no once-per-request guard, so the screen's own later `pg_fields_script()` still prints.
+- A record's screen fetches the control with the drawer's first opening (`record-drawer-first-opening.md`): the answer's `fields` part, `get_date_picker_format() . pg_fields_script_tags()`, goes in before the Workspace script when `window.pgFields` is missing, each script made again with its attributes (calendar settings, labels). `pg_fields_script_tags()` has no once-per-request guard, so the screen's own `pg_fields_script()` still prints.
 
 Related: docs/memory/ui/pg-date-stores.md, docs/memory/core/js-bundles.md, docs/memory/ui/datetime-control-history.md

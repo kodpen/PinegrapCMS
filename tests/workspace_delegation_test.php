@@ -133,7 +133,7 @@ function test_delegation_claude_task_block_and_answer_follow_the_channel()
 {
 	$present = pg_test_function_source('ws_api_claude_task_present');
 
-	pg_assert_true(strpos($present, 'ws_task_run_may_read(') !== false, 'the task block is given only where the run may read it');
+	pg_assert_true(strpos($present, 'ws_task_run_given(') !== false, 'the task block is given only where the run may read it');
 
 	$answer = pg_test_function_source('ws_api_claude_answer');
 

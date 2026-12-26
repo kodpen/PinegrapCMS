@@ -757,6 +757,8 @@ function pg_look_examples_patterns($prefix = 'light')
     // The theme picker in its three widths (pg_theme_picker.js).
     $patterns[] = pg_look_examples_theme_picker_pattern($p);
 
+    $patterns = array_merge($patterns, pg_look_examples_attribute_patterns($p));
+
     // The e-mail settings drawing (Site Settings › E-mail, boards A to E):
     // the parts the one E-mail category is built from.
     $patterns = array_merge($patterns, pg_look_examples_mail_patterns($p));
@@ -793,14 +795,14 @@ function pg_look_examples_talk_pattern($p)
     return array(
         'id'      => 'pattern-assistant-talk',
         'title'   => lang('Assistant talk'),
-        'classes' => array('.pg-look-talk', 'pgAssistantTalk.mount()', 'pgAssistantCards.under()', 'pgAssistantCards.steps()', 'pgAssistantCards.picker()', 'pgAssistantContext.attach()', 'pgAssistantPermission.card()'),
+        'classes' => array('.pg-look-talk', 'pgAssistantTalk.mount()', 'pgAssistantCards.under()', 'pgAssistantAsk.card()', 'pgAssistantCards.steps()', 'pgAssistantCards.picker()', 'pgAssistantContext.attach()', 'pgAssistantPermission.card()'),
         'html'    => '<div class="pg-look-stack">'
             . $host('rest', lang('At rest: the job\'s cards and Send'))
             . $host('running', lang('While a request runs: a piece drawn in the background and Stop'))
             . '</div>'
-            . '<p class="pg-text-meta">' . h(lang('From the panel\'s Assistant column, also the Studio\'s and the Artifact Canvas\'s Assistant tab and the Workspace\'s talk. Under an answer: its steps folded, the leave card above the first proposal, the pictures, then the design, the video and the document, the proposals with "Apply all" while two or more wait; under a later answer the leave\'s quiet line. The writing box: "+", the assistant\'s name that picks the other, the context ring and Send, which is Stop while a request runs.')) . '</p>'
+            . '<p class="pg-text-meta">' . h(lang('From the panel\'s Assistant column, also the Studio\'s and the Artifact Canvas\'s Assistant tab and the Workspace\'s talk. Under an answer: its steps folded, the leave card above the first proposal, the pictures, then the design, the video and the document, the proposals with "Apply all" while two or more wait; under a later answer the leave\'s quiet line. Every card that asks for a yes has one frame: the title, what a yes does, the facts, the yes first and the no last; decided, it is one line whose arrow opens it to read. The writing box: "+", the assistant\'s name that picks the other, the context ring and Send, which is Stop while a request runs.')) . '</p>'
             . '<p class="pg-text-meta">' . h(lang('Drawn live by the talk\'s own script with sample answers: a button answers "A sample: nothing is sent." and reaches no talk.'))
-            . ' <code>pgAssistantTalk.mount()</code> <code>pgAssistantCards.under()</code> <code>pgAssistantCards.steps()</code> <code>pgAssistantCards.picker()</code> <code>pgAssistantContext.attach()</code> <code>pgAssistantPermission.card()</code></p>',
+            . ' <code>pgAssistantTalk.mount()</code> <code>pgAssistantCards.under()</code> <code>pgAssistantAsk.card()</code> <code>pgAssistantCards.steps()</code> <code>pgAssistantCards.picker()</code> <code>pgAssistantContext.attach()</code> <code>pgAssistantPermission.card()</code></p>',
     );
 }
 
@@ -810,6 +812,7 @@ function pg_look_examples_talk_pattern($p)
  * ws_talk_line(), ws_talk_work_rows(), ws_talk_leave_state(),
  * ws_talk_picture_card(), ws_talk_design_card(), ws_talk_video_card(),
  * ws_talk_document_card(), ws_talk_change_card(), ws_talk_bulk(),
+ * ws_talk_task_card(), pg_design_ai_talk_card(),
  * ws_talk_piece_rows(), ws_talk_context_view() and, for the card "Permission
  * needed", ws_ai_permission_card(). The pictures and the
  * video are the panel's own images; no file, talk or change is read.
@@ -876,6 +879,8 @@ function pg_look_examples_talk_samples($now)
     $answer['designs'] = array(ws_talk_design_card(array('file_id' => 2, 'message_id' => 2), 'pinegrap-mascot.svg', array('artboard' => array('width' => 1920, 'height' => 1080), 'scenes' => array(array(), array(), array(), array())), 1, $base, $images));
     $answer['videos'] = array(ws_talk_video_card(array('file_id' => 3, 'width' => 640, 'height' => 640, 'ms' => 12000, 'size' => 1572864, 'format' => 'mp4', 'source' => 2), 'pinegrap-mascot-loop.mp4', true, $base, $images));
     $answer['documents'] = array(ws_talk_document_card(ws_talk_document_clean(array('title' => lang('Winter campaign plan'), 'text' => '# ' . lang('Winter campaign plan') . "\n\n" . lang('Two weeks from the first of December: the mug at a winter price, the banner on the home page and the video in the newsletter.'))), $render, $base));
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_posts.php');
+
     // Two homes for posts: "Save as a draft post" opens a menu of them.
     if (function_exists('ws_ai_posts_document_offer')) {
         $answer['documents'][0]['post'] = ws_ai_posts_document_offer(array(array('id' => 1, 'name' => lang('Blog')), array('id' => 2, 'name' => lang('News'))));
@@ -892,6 +897,23 @@ function pg_look_examples_talk_samples($now)
     $later['cards'] = array($change(5, lang('Ceramic mug'), array(array('label' => lang('Stock'), 'from' => '40', 'to' => '120')), array('status' => 'applied', 'decided' => pg_short_time_text($now - 120, 'time'), 'can_undo' => true)));
     $later['bulk'] = ws_talk_bulk($later['cards']);
 
+    // The other kinds of the frame (pg_assistant_ask.js), waiting and one
+    // of them decided.
+    require_once(PG_FUNCTIONS_DIR . '/includes/designer_ai.php');
+    $asked = $line(8, false, lang('The home page, one setting, the reminder and the task are ready for your yes.'), 20);
+    $page = array('id' => 1, 'page_name' => lang('Home'), 'summary' => lang('A calmer top: one picture, one sentence and one button.'), 'ops_count' => 3, 'details' => array());
+    $task = array('id' => 1, 'title' => lang('Photograph the winter mugs'), 'description' => '', 'people' => array(), 'due' => '', 'priority' => 'high', 'status' => 'pending', 'can_decide' => true, 'decided_by' => '', 'task_id' => 0, 'task_number' => '');
+    $asked['cards'] = array(
+        pg_design_ai_talk_card($page, false, '', $base . 'design_examples.php') + array('asks' => ''),
+        $change(6, '', array(array('label' => lang('Site name'), 'from' => lang('Mug shop'), 'to' => lang('Winter mug shop'))), array('type' => 'setting', 'type_label' => lang('Site Settings'), 'icon' => 'bi-gear', 'action_label' => '', 'alone' => true)),
+        $change(7, lang('Remind late payers'), array(array('label' => lang('Runs'), 'from' => '', 'to' => lang('Every day'))), array('type' => 'flow', 'type_label' => lang('Flow'), 'icon' => 'bi-diagram-3', 'action' => 'draft', 'action_label' => '', 'can_apply' => false, 'draft' => array('can_dismiss' => true))),
+        ws_talk_task_card($task) + array('asks' => ''),
+        pg_design_ai_talk_card(array('id' => 2, 'status' => 'applied', 'applied_to' => 'page', 'summary' => lang('The banner links to the winter mugs.'), 'ops_count' => 1) + $page, true, pg_short_time_text($now - 20, 'time'), '', true, 'Pinegrap') + array('asks' => ''),
+    );
+    $asked['bulk'] = null;
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_feedback.php');
+
     // A message to Kodpen the assistant drafted, for the person to send.
     if (function_exists('ws_ai_feedback_card')) {
         $later['feedback'] = ws_ai_feedback_card(3, array('text' => ws_ai_feedback_text(lang('The product list opens slowly after a stock change. Screen: Products.'), 'ai'), 'by' => 'ai', 'state' => 'draft', 'at' => $now), true, function () {
@@ -906,7 +928,8 @@ function pg_look_examples_talk_samples($now)
 
     $rest = $talk + array(
         'lines'   => array($line(1, true, lang('Get the ceramic mug ready for the winter campaign.'), 660), $answer, $line(3, true, lang('Raise its stock to 120.'), 180), $later,
-            $line(5, true, lang('How many mugs were ordered today?'), 60), $stopped),
+            $line(5, true, lang('How many mugs were ordered today?'), 60), $stopped,
+            $line(7, true, lang('Prepare the rest of the campaign.'), 25), $asked),
         'running' => false,
         'work'    => array(),
         'context' => $context(17000),
@@ -1218,6 +1241,44 @@ function pg_look_examples_form_window_pattern($p)
         'html'    => $window
             . '<p class="pg-text-meta">' . h(lang('From Application Access: a form with tabs in a window of 980 px, a full sheet on a phone. A tab with a change that is not saved carries a dot, and closing then asks once. A tab with nothing to save shows Close alone.')) . '</p>',
     );
+}
+
+/**
+ * What a product attribute's screens draw (product_attribute_sample.php): its
+ * options small, and the color field of an option's row.
+ *
+ * @param string $p the pane's id prefix, already cleaned
+ * @return array list of array('id', 'title', 'classes', 'html')
+ */
+function pg_look_examples_attribute_patterns($p)
+{
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_attribute_sample.php');
+
+    $option = function ($label, $color = '', $color2 = '') {
+        return array('label' => $label, 'color' => $color, 'color2' => $color2);
+    };
+
+    $patterns = array();
+
+    $patterns[] = array(
+        'id'      => 'pattern-option-samples',
+        'title'   => lang('Option samples'),
+        'classes' => array('.pg-option-samples', '.pg-option-sample', '.pg-option-sample-color', '.pg-option-sample-button', '.pg-text-meta'),
+        'html'    => '<div class="pg-look-stack">'
+            . '<div>' . pg_product_attribute_samples(PG_ATTRIBUTE_KIND_COLOR, array($option(lang('Red'), 'D32F2F'), $option(lang('White'), 'FFFFFF'), $option(lang('Black'), '101010'), $option(lang('Black and white'), '101010', 'FFFFFF'), $option(lang('No color yet')), $option(lang('Blue'), '1565C0'))) . '</div>'
+            . '<div>' . pg_product_attribute_samples(PG_ATTRIBUTE_KIND_BUTTON, array($option('S'), $option('M'), $option('L'))) . '</div>'
+            . '</div><p class="pg-text-meta">' . h(lang('From All Product Attributes: the first options as the site draws them, then how many more. A swatch is its picture in a 24 px square; an option without its color or picture is a button with its label.')) . '</p>',
+    );
+
+    $patterns[] = array(
+        'id'      => 'pattern-color-field',
+        'title'   => lang('Color field'),
+        'classes' => array('.pg-color-field', '.pg-color-box', '.pg-color-hex', '.pg-input'),
+        'html'    => '<div class="pg-look-line">' . pg_product_attribute_color_field($p . '_look_color', lang('Color'), 'D32F2F') . pg_product_attribute_color_field($p . '_look_color_none', lang('Second color')) . '</div>'
+            . '<p class="pg-text-meta">' . h(lang('The text box is the field and may be empty; the color box beside it only writes into it.')) . '</p>',
+    );
+
+    return $patterns;
 }
 
 /**

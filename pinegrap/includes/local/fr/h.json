@@ -1416,6 +1416,7 @@
     "How much will it cost?": "Combien cela va-t-il coûter ?",
     "How much would you like to work?": "Combien aimeriez-vous travailler ?",
     "How often": "Fréquence",
+    "How often a subscription is charged (empty for a product sold once; stands above Add to Cart when left out)": "Fréquence de prélèvement d’un abonnement (vide pour un produit vendu une fois ; placé au-dessus d’Ajouter au panier s’il est omis)",
     "How often does my pet need a check-up?": "À quelle fréquence mon animal a-t-il besoin d’un bilan ?",
     "How often should a water heater be serviced?": "À quelle fréquence faut-il entretenir un chauffe-eau ?",
     "How often the dashboard asks for fresh figures, at least 10 seconds. It is kept for this sign-in only and goes back to 60 seconds at the next one.": "Fréquence à laquelle le tableau de bord demande de nouveaux chiffres, 10 secondes au minimum. Conservée pour cette connexion uniquement, elle revient à 60 secondes à la suivante.",

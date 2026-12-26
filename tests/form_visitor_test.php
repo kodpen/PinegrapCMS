@@ -151,6 +151,12 @@ function test_form_visitor_other_counts_ask_the_rule()
 	$row = $db->query(pg_form_visitor_count_sql(1000, 1000))->fetch(PDO::FETCH_ASSOC);
 	pg_assert_same(array(9, 1500), array_map('intval', array($row['number'], $row['oldest'])));
 
+	// The second it is counted up to is not in.
+	$until = function ($before) use ($db) {
+		return intval($db->query(pg_form_visitor_count_sql(1000, 1000, $before))->fetchColumn());
+	};
+	pg_assert_same(array(0, 1), array($until(1500), min(1, $until(1501))));
+
 	// A goal on one form.
 	$count = $db->query(pg_dashboard_v2_goal_sql('forms', 1000, 8, function ($expr) {
 		return $expr;
@@ -168,7 +174,7 @@ function test_form_visitor_other_counts_ask_the_rule()
 	pg_assert_contains("return pg_form_visitor_count(\$since)['count'];", $figures, 'goals, chips and the First week card');
 	pg_assert_contains("\$forms = pg_form_visitor_count(\$now - 86400);", $figures, 'the tile and the shortcut');
 	pg_assert_contains("pg_dashboard_v2_pipeline_spans('forms', 'forms.submitted_timestamp', 'AND ' . pg_form_visitor_sql(), \$edges)", $read('dashboard/v2/cards/pipeline.php'));
-	pg_assert_contains("\$value = pg_form_visitor_count(\$since + 1)['count'];", $read('workspace/scheduled.php'), 'after the last run, not at it');
+	pg_assert_contains("\$value = pg_form_visitor_count(\$from, 0, \$before)['count'];", $read('workspace/scheduled.php'), 'between the bounds of the count');
 
 	foreach (array('dashboard/v2/figures.php', 'dashboard/v2/cards/goals.php', 'dashboard/v2/cards/pipeline.php', 'workspace/scheduled.php') as $file) {
 		pg_assert_true(preg_match("/FROM forms WHERE complete = '1'/", $read($file)) === 0, $file);

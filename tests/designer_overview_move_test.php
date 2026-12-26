@@ -108,7 +108,7 @@ JS;
 // The keys on a focused row.
 function test_designer_overview_move_row_keys()
 {
-	$r = designer_overview_move_run('style_designer.src.js', array('_sdTreeRowKey'), <<<'JS'
+	$r = designer_overview_move_run('style_designer.src.js', array('_sdKeyLetter', '_sdTreeRowKey'), <<<'JS'
 function K(key, m) { m = m || {}; return _sdTreeRowKey({ key: key, altKey: !!m.alt, ctrlKey: !!m.ctrl, metaKey: !!m.meta, shiftKey: !!m.shift }); }
 console.log(JSON.stringify([K('ArrowUp'), K('ArrowDown'), K('ArrowLeft'), K('ArrowRight')]));
 console.log(JSON.stringify([K('ArrowUp', { alt: 1 }), K('ArrowDown', { alt: 1 }), K('ArrowLeft', { alt: 1 }), K('ArrowRight', { alt: 1 })]));

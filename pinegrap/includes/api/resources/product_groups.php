@@ -35,6 +35,7 @@ if (!defined('PG_API_ENTRY') && !defined('PG_API_PANEL')) {
 require_once(dirname(dirname(__FILE__)) . '/outbound/webhooks.php');
 require_once(dirname(dirname(__FILE__)) . '/list_order.php');
 require_once(dirname(dirname(dirname(__FILE__))) . '/fn/product_own_picture.php');
+require_once(dirname(__FILE__) . '/products.php');
 
 // The shape of a group on the wire. $full adds the long text and the option
 // lists, which the listing leaves out: a page of fifty groups carrying every
@@ -859,6 +860,8 @@ function api_product_groups_create($params) {
 // (pg_variant_whole_plan(), pg_variant_whole_row_problem()). Shaped as pg_pb_decode_variants() shapes the
 // screen's rows; a row sent without a price is priced by the rules.
 function api_product_group_variant_rows($raw) {
+
+	require_once(dirname(__FILE__) . '/inventory.php');
 
 	$rows = array();
 	$skus = array();

@@ -21,7 +21,7 @@ description: Bug hunt of a law office's quarter (2026-12-25, #20680): private ma
 - Names with Turkish letters in any case, "Ozturk" for "Öztürk".
 
 ## What was left?
-- One rate for a whole draft: two lawyers on one task on one day share its line. No list of hours for the client. "Oeztuerk" does not find "Öztürk".
+- The rate for each person and the client's list of hours came later: `hours-draft-rate-per-person.md`, `erp/erp-hours-list.md`. "Oeztuerk" does not find "Öztürk".
 - Twenty minutes and four hours at 240.00 come to 1,039.99: the quantity has four places.
 
 ## What was not walked?

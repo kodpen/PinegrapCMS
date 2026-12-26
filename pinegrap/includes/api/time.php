@@ -154,6 +154,26 @@ function api_time_parse($value) {
 
 }
 
+// Whether a value names a clock time the site's zone skips, in the hour the
+// clocks go forward: strtotime() reads it an hour later without a word. A
+// value with a zone or a unix stamp is a moment of its own, and a bare day is
+// that day's first moment even where the change skips midnight.
+function api_time_skipped($value) {
+
+	$split = api_time_split($value);
+
+	if (($split === null) || isset($split['unix']) || ($split['time'] === null) || ($split['zone'] !== '')) {
+
+		return false;
+
+	}
+
+	$unix = api_time_split_unix($split, '00:00:00');
+
+	return ($unix !== null) && (date('Y-m-d H:i:s', $unix) !== $split['day'] . ' ' . $split['time']);
+
+}
+
 // The unix moment an end bound stands for, or null when it is not a date.
 // A bare day counts to its 23:59:59.
 function api_time_parse_end_bound($value) {

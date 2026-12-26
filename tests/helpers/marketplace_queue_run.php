@@ -22,12 +22,12 @@ define('PG_FUNCTIONS_DIR', dirname(dirname(__DIR__)) . '/pinegrap');
 define('PG_INIT_LOADED', true);
 define('DB_CONNECTED', true);
 
-$pdo = new PDO('sqlite::memory:');
-$pdo->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
+require_once(__DIR__ . '/sqlite.php');
+$pdo = pg_test_sqlite();
 
 // The queue's clock: a scenario moves it on between two passes.
 $clock = 1800000000;
-$pdo->sqliteCreateFunction('UNIX_TIMESTAMP', function () {
+pg_test_sqlite_function($pdo, 'UNIX_TIMESTAMP', function () {
 	global $clock;
 	return $clock;
 }, 0);
@@ -51,7 +51,11 @@ function db_values($sql) { return db($sql)->fetchAll(PDO::FETCH_COLUMN); }
 function db_value($sql) { $rows = db_values($sql); return $rows ? $rows[0] : ''; }
 
 $pdo->exec("CREATE TABLE config (marketplace_sync_last_run INT)");
-$pdo->exec("CREATE TABLE products (id INTEGER PRIMARY KEY, inventory_quantity INT)");
+$pdo->exec("CREATE TABLE products (id INTEGER PRIMARY KEY, inventory_quantity INT, name TEXT DEFAULT 'Mug', title TEXT DEFAULT 'Mug',
+	short_description TEXT DEFAULT 'Mug', full_description TEXT DEFAULT '', image_name TEXT DEFAULT '')");
+$pdo->exec("CREATE TABLE product_groups (id INTEGER PRIMARY KEY, title TEXT, full_description TEXT)");
+$pdo->exec("CREATE TABLE products_groups_xref (product INT, product_group INT)");
+$pdo->exec("CREATE TABLE marketplace_category_map (account_id INT, group_id INT, remote_category_id TEXT DEFAULT '9', last_error TEXT DEFAULT '', updated_timestamp INT DEFAULT 0)");
 $pdo->exec("CREATE TABLE marketplace_accounts (id INTEGER PRIMARY KEY, provider TEXT, name TEXT, credentials TEXT DEFAULT '',
 	status TEXT DEFAULT 'active', push_stock INT DEFAULT 1, push_price INT DEFAULT 0, pull_orders INT DEFAULT 1, auto_approve INT DEFAULT 0,
 	last_order_pull INT DEFAULT 0, last_success INT DEFAULT 0, last_failure INT DEFAULT 0, last_error TEXT DEFAULT '', updated_timestamp INT DEFAULT 0)");
@@ -77,7 +81,7 @@ register_shutdown_function(function () use ($dir) {
 });
 
 $outbound = PG_FUNCTIONS_DIR . '/includes/api/outbound/';
-$replaced = '/^function (mp_product_row|mp_log|mp_sync_send_listing_updates|mp_sync_approve_pending|mp_sync_ship_pending)\(/m';
+$replaced = '/^function (mp_product_row|mp_log|mp_listing_items|mp_listing_images|mp_sync_approve_pending|mp_sync_ship_pending)\(/m';
 foreach (array('sync.php', 'orders.php', 'listings.php', 'product_matches.php', 'remote_products.php', 'matching.php', 'http.php', 'webhooks.php', 'webhook_permissions.php', 'connectors/base.php') as $file) {
 	// webhooks.php loads app_access.php from the folder above its own.
 	$code = str_replace("dirname(__FILE__) . '/../app_access.php'", "PG_FUNCTIONS_DIR . '/includes/api/app_access.php'", (string) file_get_contents($outbound . $file));
@@ -88,13 +92,21 @@ foreach (array('n11', 'trendyol', 'etsy') as $provider) {
 		. "'push_stock_price' => 'double_push', 'read_task' => 'double_read', 'pull_orders' => 'double_orders'); }\n");
 }
 
+// A marketplace that takes new listings and changes to them as well.
+file_put_contents($dir . '/connectors/ebay.php', "<?php\nfunction mp_ebay_connector() { return array("
+	. "'push_stock_price' => 'double_push', 'read_task' => 'double_read', 'pull_orders' => 'double_orders', "
+	. "'create_listings' => 'double_create', 'update_listings' => 'double_update'); }\n");
+
 // A marketplace whose listings wait for an approval: the listing's id is
 // written once it is approved.
 file_put_contents($dir . '/connectors/amazon.php', "<?php\nfunction mp_amazon_connector() { return array("
 	. "'push_stock_price' => 'double_push', 'read_task' => 'double_read', 'pull_orders' => 'double_orders', 'listing_status' => 'double_listings'); }\n");
 
 function mp_log() { }
-function mp_sync_send_listing_updates($account, &$summary) { }
+// A listing is its code alone here.
+function mp_listing_items($account, $group_id) { return array('ok' => true, 'items' => array(array('product_id' => 1, 'code' => 'C1'))); }
+function mp_listing_images($product_id, $image) { return array(); }
+function pg_catalog_bin_live_sql($alias) { return ''; }
 function mp_sync_approve_pending($account) { }
 function mp_sync_ship_pending($account) { }
 
@@ -128,9 +140,42 @@ function double_silent($account)
 	return true;
 }
 
+// What a call answers instead of taking the batch: null for nothing special,
+// 'killed' when the process ends inside it.
+$instead = null;
+
+function double_instead($what)
+{
+	global $instead, $told;
+
+	if ($instead !== null) {
+		$told[] = $what;
+	}
+
+	if ($instead === 'killed') {
+		throw new DomainException('killed');
+	}
+
+	return $instead;
+}
+
+function double_create($account, $items)
+{
+	return double_instead('create') ?? mp_ok(array('task_id' => 'c1'));
+}
+
+function double_update($account, $items)
+{
+	return double_instead('update') ?? mp_ok(array('task_id' => 'u1'));
+}
+
 function double_push($account, $rows)
 {
 	global $told, $tasks;
+
+	if (($other = double_instead('push')) !== null) {
+		return $other;
+	}
 
 	if (double_silent($account)) {
 		return mp_error('no answer', true);
@@ -192,7 +237,12 @@ function pass($minutes = 5, $seconds = 0.1)
 {
 	global $clock;
 
-	$summary = mp_sync_run($seconds);
+	try {
+		$summary = mp_sync_run($seconds);
+	} catch (DomainException $killed) {
+		$summary = array();
+	}
+
 	$clock += $minutes * 60;
 
 	return $summary;

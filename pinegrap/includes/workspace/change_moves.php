@@ -203,6 +203,8 @@ function ws_change_item_kept($type, $item, $record)
         $item['from_booking'] = ws_booking_move_state($record);
     }
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_kind_files.php');
+
     // A task's repeat, whom it is with, when it was deleted.
     $state = function_exists('ws_ai_tk_state') ? ws_ai_tk_state($type, (array) $record) : null;
 
@@ -244,6 +246,8 @@ function ws_change_item_moved($type, $item, $record)
     }
 
     if (isset($item['from_state'])) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_kind_files.php');
+
         return ws_ai_tk_state($type, (array) $record) !== (string) $item['from_state'];
     }
 

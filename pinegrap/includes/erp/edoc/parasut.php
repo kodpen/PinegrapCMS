@@ -54,6 +54,8 @@ if (!defined('PG_ERP_ENTRY')) {
     exit;
 }
 
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/parasut.php');
+
 // A trackable job answers for fifteen minutes (API documentation); after
 // that the document itself is asked.
 if (!defined('ERP_EDOC_PARASUT_JOB_LIFETIME')) {

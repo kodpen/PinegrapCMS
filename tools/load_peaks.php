@@ -53,7 +53,7 @@ function pg_loads()
 		"a visitor's page" => array(87, '128M', ''),
 		'a panel screen' => array(92, '128M', 'require_once(PG_FUNCTIONS_DIR . "/includes/workspace/parts.php"); ws_part("dashboard");'),
 		'the general job, nothing due' => array(93, '256M', 'require_once(PG_FUNCTIONS_DIR . "/includes/workspace/parts.php"); ws_part("job");'),
-		'a Site API call' => array(171, '256M', 'define("PG_API_ENTRY", true); define("PG_INIT_LOADED", true); require_once(PG_FUNCTIONS_DIR . "/includes/api/bootstrap.php"); require_once(PG_FUNCTIONS_DIR . "/includes/workspace/api.php");'),
+		'a Site API call' => array(149, '256M', 'define("PG_API_ENTRY", true); define("PG_INIT_LOADED", true); require_once(PG_FUNCTIONS_DIR . "/includes/api/bootstrap.php"); require_once(PG_FUNCTIONS_DIR . "/includes/workspace/api.php");'),
 	);
 }
 

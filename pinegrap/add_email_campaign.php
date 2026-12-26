@@ -25,6 +25,7 @@ require_once(PG_FUNCTIONS_DIR . '/includes/fn/email_campaign_recipients.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/email_campaign_create.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/email_campaign_got.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/campaign_content.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/campaign_merge_fields.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/form_saved_once.php');
 $user = validate_user();
 validate_email_access($user);
@@ -305,8 +306,7 @@ $output_page_field = pg_picker_field('page_view', 'page_id', $output_page_id, ar
 $query =
     "SELECT
        id,
-       name,
-       email_subscription
+       name
     FROM contact_groups
     ORDER BY name";
 $result = mysqli_query(db::$con, $query) or output_error('Query failed.');
@@ -317,44 +317,47 @@ $site_group_count = 0;
 $reachable_group_count = 0;
 $listed_group_count = 0;
 
-// loop through all contact groups
+// The groups the user has access to, by id.
+$reachable_groups = array();
+
 while ($row = mysqli_fetch_assoc($result)) {
-    $id = $row['id'];
-    $name = $row['name'];
     $site_group_count++;
 
-    // if user has access to contact group, then include this contact group
-    if (validate_contact_group_access($user, $id) == true) {
+    if (validate_contact_group_access($user, $row['id']) == true) {
         $reachable_group_count++;
+        $reachable_groups[$row['id']] = $row['name'];
+    }
+}
 
-        // count the contacts with an address and those opted in: both are
-        // shown, so a change of purpose needs no reload
-        $result_count = db_q(pg_email_campaign_group_count_query($row['email_subscription'] == 1), array((string) $id)) or output_error('Query failed.');
-        $counts = mysqli_fetch_assoc($result_count);
+// The contacts with an address and those opted in: both are shown, so a
+// change of purpose needs no reload.
+$group_counts = pg_email_campaign_group_counts(array_keys($reachable_groups));
 
-        // if contact group has at least one contact with an address
-        if ((int) $counts['total'] > 0) {
-            $listed_group_count++;
+foreach ($reachable_groups as $id => $name) {
+    $counts = $group_counts[$id];
 
-            // The choice posted for the group, ignored when none.
-            $choice = $groups[(int) $id] ?? 'ignored';
+    // if contact group has at least one contact with an address
+    if ($counts['total'] > 0) {
+        $listed_group_count++;
 
-            if (!in_array($choice, array('included', 'excluded'), true)) {
-                $choice = 'ignored';
-            }
+        // The choice posted for the group, ignored when none.
+        $choice = $groups[(int) $id] ?? 'ignored';
 
-            $checked = function ($value) use ($choice) {
-                return ($choice === $value) ? ' checked="checked"' : '';
-            };
-
-            $output_contact_group_rows .=
-                '<tr>
-                    <td><div><span id="contact_group_name_' . $id . '">' . pg_email_campaign_group_label($name, $counts['total'], $counts['opted_in']) . '</span>' . pg_email_campaign_pick_group_note($id) . '</div></td>
-                    <td class="text-center" data-label="' . h(lang('Ignore')) . '"><div class="form-field d-inline-grid"><input class="radio" type="radio" name="contact_group_' . $id . '" value="ignored" aria-labelledby="contact_group_name_' . $id . ' contact_group_ignore"' . $checked('ignored') . ' /></div></td>
-                    <td class="text-center" data-label="' . h(lang('Include')) . '"><div class="form-field d-inline-grid"><input class="radio" type="radio" name="contact_group_' . $id . '" value="included" aria-labelledby="contact_group_name_' . $id . ' contact_group_include"' . $checked('included') . ' /></div></td>
-                    <td class="text-center" data-label="' . h(lang('Exclude')) . '"><div class="form-field d-inline-grid"><input class="radio" type="radio" name="contact_group_' . $id . '" value="excluded" aria-labelledby="contact_group_name_' . $id . ' contact_group_exclude"' . $checked('excluded') . ' /></div></td>
-                </tr>';
+        if (!in_array($choice, array('included', 'excluded'), true)) {
+            $choice = 'ignored';
         }
+
+        $checked = function ($value) use ($choice) {
+            return ($choice === $value) ? ' checked="checked"' : '';
+        };
+
+        $output_contact_group_rows .=
+            '<tr>
+                <td><div><span id="contact_group_name_' . $id . '">' . pg_email_campaign_group_label($name, $counts['total'], $counts['opted_in']) . '</span>' . pg_email_campaign_pick_group_note($id) . '</div></td>
+                <td class="text-center" data-label="' . h(lang('Ignore')) . '"><div class="form-field d-inline-grid"><input class="radio" type="radio" name="contact_group_' . $id . '" value="ignored" aria-labelledby="contact_group_name_' . $id . ' contact_group_ignore"' . $checked('ignored') . ' /></div></td>
+                <td class="text-center" data-label="' . h(lang('Include')) . '"><div class="form-field d-inline-grid"><input class="radio" type="radio" name="contact_group_' . $id . '" value="included" aria-labelledby="contact_group_name_' . $id . ' contact_group_include"' . $checked('included') . ' /></div></td>
+                <td class="text-center" data-label="' . h(lang('Exclude')) . '"><div class="form-field d-inline-grid"><input class="radio" type="radio" name="contact_group_' . $id . '" value="excluded" aria-labelledby="contact_group_name_' . $id . ' contact_group_exclude"' . $checked('excluded') . ' /></div></td>
+            </tr>';
     }
 }
 
@@ -421,6 +424,7 @@ pg_page_shell(
                         'preview'      => $output_preview,
                         // Making a design is a designer's job (add_system_style.php).
                         'new_design'   => ((int) $user['role'] <= 1),
+                        'fields_help'  => pg_campaign_fields_help('email'),
                     )) . pg_email_campaign_card(
                         lang('Recipients'),
                         '<div class="col-12 my-3">

@@ -23,6 +23,9 @@ module: account_address_changed, support_requests, support_request_address
 - Those from or to `customer_email` or an address the conversation's lines name as proven (`pg_support_request_addresses()`), nothing else: mails of other people and answers only to them stay with the team.
 - `pg_support_request_item_visible()` and `pg_support_request_items_where()` take that list; the API and the Workspace go through the same function.
 
+## Who else reads the earlier addresses?
+- `pg_support_request_account_earlier($user_id)`, one read for all of an account's conversations: My Account's list, and the record that passes to another account. An account with 200 requests in a channel of 20,000 lines: 24 ms, the whole list 33 ms (confirmed 1, 2026-12-25).
+
 ## How fast? (measured on MariaDB, 2026-12-25)
 - 20,200 conversations: a request's addresses 2 queries, 0.3 ms; in a channel with 20,000 system lines 9 ms. An account with 200 requests: the change 40 ms, the proof 1.8 s, once (confirmed 1, 2026-12-25).
 

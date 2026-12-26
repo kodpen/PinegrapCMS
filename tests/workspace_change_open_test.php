@@ -55,6 +55,17 @@ namespace PgChangeOpen {
 		return array_map('current', db_items($sql));
 	}
 
+	function db_q($sql, $values = array())
+	{
+		$asked = Site::$db->prepare($sql);
+
+		foreach ($values as $at => $value) {
+			$asked->bindValue($at + 1, $value);
+		}
+
+		return $asked->execute();
+	}
+
 	function e($value) { return \SQLite3::escapeString((string) $value); }
 	function pg_designer_not_binned_sql($column) { return ' AND ' . $column . ' NOT IN (9, 10)'; }
 
@@ -96,10 +107,12 @@ namespace PgChangeOpen {
 	/** The rights of the kinds, whatever tables the test's site has. */
 	function ws_change_types()
 	{
-		$rights = array('product' => 'ecommerce', 'order' => 'ecommerce', 'gift_card' => 'ecommerce', 'user' => 'users', 'form' => 'forms', 'record_new' => 'forms',
-			'calendar_event' => 'calendars', 'common_region' => 'designs', 'record_review_date' => 'forms', 'page' => '', 'file' => '');
+		$rights = array('product' => 'ecommerce', 'order' => 'ecommerce', 'gift_card' => 'ecommerce', 'user' => 'users', 'form' => 'forms', 'record_new' => 'forms', 'record_translation' => 'forms',
+			'calendar_event' => 'calendars', 'calendar' => 'calendars', 'event_location' => 'calendars', 'contact' => 'contacts', 'contact_group' => 'contacts',
+			'group_members' => 'contacts', 'campaign' => 'emails', 'common_region' => 'designs', 'record_review_date' => 'forms', 'page' => '', 'file' => '');
 		$tables = array('page' => array('table' => 'page', 'key' => 'page_id', 'names' => array('page_name')), 'file' => array('table' => 'files', 'names' => array('name')),
-			'calendar_event' => array('table' => 'calendar_events', 'names' => array('name')));
+			'calendar_event' => array('table' => 'calendar_events', 'names' => array('name')),
+			'product' => array('label' => 'Product', 'fields' => array('price' => array('money', 0, 'Price', 'price'))));
 
 		return array_replace_recursive(array_map(function ($right) {
 			return array('right' => $right);
@@ -110,6 +123,33 @@ namespace PgChangeOpen {
 	function ws_change_allowed($viewer, $type, $id = 0)
 	{
 		return ($viewer['role'] < 3) || (($type === 'booking') && ((int) $id === 1));
+	}
+
+	/** What the site shows now, as includes/fn/site_records.php answers. */
+	class Shown
+	{
+		public static $products = array();
+		public static $events = array();
+		public static $fails = false;
+		public static $asked = 0;
+	}
+
+	function pg_site_products_shown($ids)
+	{
+		Shown::$asked++;
+
+		if (Shown::$fails) {
+			throw new \Error('no catalog');
+		}
+
+		return array_intersect_key(Shown::$products, array_flip($ids));
+	}
+
+	function pg_site_events_shown($ids)
+	{
+		Shown::$asked++;
+
+		return array_intersect_key(Shown::$events, array_flip($ids));
 	}
 }
 
@@ -132,7 +172,8 @@ namespace {
 	 * team, 13 open and shared with a guest, 14 a guest's room, 15 a
 	 * discussion of 12, 16 private with managers alone, 17 a share that
 	 * ended, 18 private with 1 and 3. Calendars: 1 user 3's, 2 nobody's of
-	 * the user role.
+	 * the user role. Contact groups: 1 and 4 user 3's, 2 user 4's; contact 4
+	 * is in none. Campaigns: 1 made by user 3, 2 by 4, 3 by 1.
 	 */
 	function _workspace_change_open_site()
 	{
@@ -147,7 +188,7 @@ namespace {
 			$own = pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/workspace/change_open.php');
 			preg_match_all('/^function (ws_[a-z_]+)\(/m', $own, $found);
 
-			foreach (array_merge($found[1], array('ws_change_in_folder', 'ws_change_decision_named', 'ws_change_sees', 'ws_change_sees_many', 'ws_change_place_reached', 'ws_change_calendar_access', 'ws_bulk_reached', 'ws_bulk_match', 'pg_folder_edit_access')) as $function) {
+			foreach (array_merge($found[1], array('ws_change_in_folder', 'ws_change_decision_named', 'ws_change_sees', 'ws_change_sees_many', 'ws_change_place_reached', 'ws_change_calendar_access', 'ws_bulk_reached', 'ws_bulk_match', 'pg_folder_rights_kept', 'pg_folder_rights_drop', 'pg_folder_rights_id', 'pg_folder_rights_of', 'pg_folder_rights_parent', 'pg_folder_rights_way_up', 'pg_folder_edit_access', 'ws_task_whole_kept', 'ws_change_calendar_event_dates_keep')) as $function) {
 				$source .= pg_test_function_source($function) . "\n";
 			}
 
@@ -169,8 +210,8 @@ namespace {
 			INSERT INTO ws_tasks VALUES (1,10), (2,12), (3,0), (4,11), (5,12);
 			CREATE TABLE folder (folder_id INTEGER, folder_parent INTEGER, folder_access_control_type TEXT, folder_archived TEXT);
 			INSERT INTO folder VALUES (1,0,'public','0'), (2,1,'','0'), (3,1,'private','0'), (4,3,'','0'), (5,1,'public','1'), (8,1,'private','0'), (9,1,'','0'), (10,9,'public','0');
-			CREATE TABLE aclfolder (aclfolder_user INTEGER, aclfolder_folder INTEGER, aclfolder_rights INTEGER);
-			INSERT INTO aclfolder VALUES (3,3,2), (4,3,1);
+			CREATE TABLE aclfolder (aclfolder_user INTEGER, aclfolder_folder INTEGER, aclfolder_rights INTEGER, expiration_date TEXT);
+			INSERT INTO aclfolder VALUES (3,3,2,'0000-00-00'), (4,3,1,'0000-00-00');
 			CREATE TABLE page (page_id INTEGER, page_folder INTEGER, page_name TEXT);
 			INSERT INTO page VALUES (1,2,'winter-a'), (2,4,'winter-b'), (3,8,'draft'), (4,10,'old'), (5,5,'past'), (6,4,'spring');
 			CREATE TABLE files (id INTEGER, folder INTEGER, attachment TEXT, design TEXT, name TEXT);
@@ -181,6 +222,12 @@ namespace {
 			INSERT INTO calendar_events_calendars_xref VALUES (1,1), (2,2), (3,1), (3,2);
 			CREATE TABLE users_calendars_xref (user_id INTEGER, calendar_id INTEGER);
 			INSERT INTO users_calendars_xref VALUES (3,1);
+			CREATE TABLE users_contact_groups_xref (user_id INTEGER, contact_group_id INTEGER);
+			INSERT INTO users_contact_groups_xref VALUES (3,1), (3,4), (4,2);
+			CREATE TABLE contacts_contact_groups_xref (contact_id INTEGER, contact_group_id INTEGER);
+			INSERT INTO contacts_contact_groups_xref VALUES (1,1), (1,4), (2,2), (3,1), (3,2);
+			CREATE TABLE email_campaigns (id INTEGER, created_user_id INTEGER);
+			INSERT INTO email_campaigns VALUES (1,3), (2,4), (3,1);
 			CREATE TABLE content_review (item_kind TEXT, item_id INTEGER, user_id INTEGER);
 			INSERT INTO content_review VALUES ('page',2,3), ('page',6,4), ('page',1,3), ('record',2,3), ('record',1,3);
 			CREATE TABLE forms (id INTEGER, page_id INTEGER);
@@ -190,6 +237,7 @@ namespace {
 			CREATE TABLE comments (id INTEGER, page_id INTEGER, published INTEGER, item_type TEXT, item_id INTEGER);
 			INSERT INTO comments VALUES (1,1,1,'',0), (2,1,0,'',0), (3,2,1,'',0), (4,1,1,'product',1), (5,1,1,'product',2), (6,1,1,'submitted_form',1);");
 		\PgChangeOpen\Site::$db = $db;
+		\PgChangeOpen\pg_folder_rights_drop('INSERT INTO aclfolder');
 		\PgChangeOpen\Site::$asked = 0;
 
 		return true;
@@ -452,7 +500,8 @@ namespace {
 			pg_assert_true(\PgChangeOpen\ws_change_sees($manager, $type, '', $row), $type);
 		}
 
-		\PgChangeOpen\Site::$db->exec('INSERT INTO aclfolder VALUES (3,8,2)');
+		\PgChangeOpen\Site::$db->exec("INSERT INTO aclfolder VALUES (3,8,2,'0000-00-00')");
+		\PgChangeOpen\pg_folder_rights_drop('INSERT INTO aclfolder');
 		pg_assert_true(\PgChangeOpen\ws_change_sees($three, 'page_new', '', array('record_id' => 0, 'requested_by' => 1, 'fields' => json_encode(array(array('name' => 'folder', 'to' => 4))))));
 		pg_assert_false(\PgChangeOpen\ws_change_sees($three, 'page_new', '', array('record_id' => 0, 'requested_by' => 1, 'fields' => json_encode(array(array('name' => 'folder', 'to' => 2))))));
 
@@ -471,7 +520,7 @@ namespace {
 	/** One reader of the user role with every module's right, and others. */
 	function _workspace_change_open_viewers()
 	{
-		$right = array('member' => true, 'forms' => true, 'calendars' => true, 'designs' => false);
+		$right = array('member' => true, 'forms' => true, 'calendars' => true, 'contacts' => true, 'emails' => true, 'designs' => false);
 
 		return array(
 			'manager' => array('id' => 2, 'role' => 2) + $right,
@@ -510,6 +559,34 @@ namespace {
 
 		pg_assert_true(_workspace_change_open_named('calendar_event', null, 10, array('ids' => array(1, 3))), 'many of their calendar');
 		pg_assert_false(_workspace_change_open_named('calendar_event', null, 10, array('ids' => array(1, 2))), 'one of another');
+	}
+
+	// A new event on calendars 1 and 2: who has 1 alone is told of 1, with no
+	// sign of another; the managers and who asked are told of both. One query.
+	function test_workspace_change_open_an_event_names_the_readers_calendars()
+	{
+		if (!_workspace_change_open_site()) {
+			return;
+		}
+
+		$viewers = _workspace_change_open_viewers();
+		$named = function ($viewer, $asker = false, $ids = array(1, 2)) use ($viewers) {
+			return \PgChangeOpen\ws_change_calendars_of($viewers[$viewer], $ids, $asker);
+		};
+
+		pg_assert_same(array(1), $named('given'));
+		pg_assert_same(array(1, 2), $named('manager'));
+		pg_assert_same(array(1, 2), $named('given', true), 'the person who asked');
+		pg_assert_same(array(), $named('other'));
+		pg_assert_same(array(), $named('given', false, 'x'));
+
+		\PgChangeOpen\Site::$asked = 0;
+		$named('given', false, range(1, 1000));
+		pg_assert_same(1, \PgChangeOpen\Site::$asked);
+
+		$map = pg_test_function_source('ws_changes_map');
+		pg_assert_contains("ws_change_calendars_of(\$viewer, \$item['to'] ?? array(), \$asker)", $map);
+		pg_assert_true(ws_change_reader_field('calendar_event', 'calendar_ids'));
 	}
 
 	// A redirect and an update of the translations are the managers'; a review
@@ -604,6 +681,132 @@ namespace {
 		pg_assert_same(0, \PgChangeOpen\Site::$asked, 'a manager is asked nothing');
 	}
 
+	// A change on many asks every one of them, in one query however many: the
+	// thousand are the person's own, then one more is not.
+	function test_workspace_change_open_card_of_many_of_a_narrowed_kind()
+	{
+		if (!_workspace_change_open_site()) {
+			return;
+		}
+
+		$db = \PgChangeOpen\Site::$db;
+		$db->exec('BEGIN');
+
+		for ($id = 100; $id < 1100; $id++) {
+			$db->exec('INSERT INTO contacts_contact_groups_xref VALUES (' . $id . ',1)');
+			$db->exec('INSERT INTO users_contact_groups_xref VALUES (3,' . $id . ')');
+			$db->exec('INSERT INTO email_campaigns VALUES (' . $id . ',3)');
+			$db->exec('INSERT INTO users_calendars_xref VALUES (3,' . $id . ')');
+		}
+
+		$db->exec('COMMIT');
+		$viewers = _workspace_change_open_viewers();
+
+		foreach (array('contact' => 'contacts', 'contact_group' => 'contacts', 'group_members' => 'contacts', 'campaign' => 'emails', 'calendar' => 'calendars') as $type => $right) {
+			$sees = function ($viewer, $ids) use ($type, $right) {
+				\PgChangeOpen\Site::$asked = 0;
+				$row = array('record_id' => 0, 'requested_by' => 1, 'record_type' => $type, 'fields' => json_encode(array('type' => $type, 'scope' => 'ids', 'ids' => $ids)),
+					'snapshot' => json_encode(array('ids' => $ids, 'sample' => array())));
+
+				return array(\PgChangeOpen\ws_change_sees_many($viewer, $type, $right, $row), \PgChangeOpen\Site::$asked);
+			};
+
+			pg_assert_same(array(true, 1), $sees($viewers['given'], array(100)), $type . ', one');
+			pg_assert_same(array(true, 1), $sees($viewers['given'], range(100, 1099)), $type . ', a thousand');
+			pg_assert_same(array(false, 1), $sees($viewers['given'], array_merge(range(100, 1099), array(2))), $type . ', one of them another\'s');
+			pg_assert_same(array(false, 1), $sees($viewers['other'], range(100, 1099)), $type . ', none of them theirs');
+			pg_assert_same(array(true, 0), $sees($viewers['manager'], range(100, 1099)), $type . ', a manager is asked nothing');
+			pg_assert_same(array(true, 0), $sees(array('id' => 1) + $viewers['other'], array(2)), $type . ', the person who asked');
+		}
+	}
+
+	/** The kinds a right is narrowed for: right, record, and whether 3 and 4 open it. */
+	function _workspace_change_open_narrowed()
+	{
+		return array(
+			array('contact', 'contacts', 1, true, false), array('contact', 'contacts', 2, false, true), array('contact', 'contacts', 3, true, true), array('contact', 'contacts', 4, false, false),
+			array('contact_group', 'contacts', 1, true, false), array('contact_group', 'contacts', 2, false, true), array('contact_group', 'contacts', 3, false, false),
+			array('group_members', 'contacts', 4, true, false), array('group_members', 'contacts', 2, false, true),
+			array('campaign', 'emails', 1, true, false), array('campaign', 'emails', 2, false, true), array('campaign', 'emails', 3, false, false),
+			array('calendar', 'calendars', 1, true, false), array('calendar', 'calendars', 2, false, false),
+			array('event_location', 'calendars', 1, false, false),
+			array('record_translation', 'forms', 1, false, false), array('record_translation', 'forms', 2, true, false),
+		);
+	}
+
+	// The right is held by both: the card and the decision ask which records
+	// the person was given. A new one is in nobody's list yet.
+	function test_workspace_change_open_a_narrowed_right_asks_the_record()
+	{
+		if (!_workspace_change_open_site()) {
+			return;
+		}
+
+		$viewers = _workspace_change_open_viewers();
+
+		foreach (_workspace_change_open_narrowed() as $case) {
+			list($type, $right, $id, $given, $other) = $case;
+
+			foreach (array($id => array($given, $other), 0 => array(false, false), 99 => array(false, false)) as $record => $says) {
+				$row = array('record_id' => $record, 'requested_by' => 1, 'record_type' => $type, 'fields' => '[]');
+				$sees = array_map(function ($viewer) use ($type, $right, $row) {
+					return \PgChangeOpen\ws_change_sees($viewer, $type, $right, $row);
+				}, $viewers);
+				pg_assert_same(array('manager' => true, 'given' => $says[0], 'other' => $says[1], 'guest' => false), $sees, $type . ' ' . $record);
+				pg_assert_true(\PgChangeOpen\ws_change_sees($viewers['other'], $type, $right, array('requested_by' => 4) + $row), $type . ' for the person who asked');
+				pg_assert_false(\PgChangeOpen\ws_change_sees(array($right => false) + $viewers['given'], $type, $right, $row), $type . ' without the right');
+			}
+
+			pg_assert_same($given ? array(10, 16, 17, 18) : array(16, 17), _workspace_change_open_where($type, array('id' => $id), array('id' => $id)), $type . ' ' . $id . ' in a decision');
+			pg_assert_same($given ? array() : array($id), \PgChangeOpen\ws_change_closed($viewers['given'], $type, array($id)), $type . ' ' . $id . ' in a job');
+			pg_assert_same($other ? array() : array($id), \PgChangeOpen\ws_change_closed($viewers['other'], $type, array($id)), $type . ' ' . $id . ' in a job');
+			pg_assert_same(array(), \PgChangeOpen\ws_change_closed($viewers['manager'], $type, array($id)));
+		}
+	}
+
+	// The cards of a channel ask a kind once, and say what each card says when
+	// it is asked alone; a manager and who asked are not asked for a record.
+	function test_workspace_change_open_the_cards_of_a_channel_ask_a_kind_once()
+	{
+		if (!_workspace_change_open_site()) {
+			return;
+		}
+
+		$viewers = _workspace_change_open_viewers();
+		$rows = array();
+
+		foreach (array(1, 2, 3, 4, 99) as $id) {
+			foreach (array('contact' => 'contacts', 'contact_group' => 'contacts', 'calendar' => 'calendars', 'calendar_event' => 'calendars', 'campaign' => 'emails', 'record_translation' => 'forms') as $type => $right) {
+				$rows[] = array('record_id' => $id, 'requested_by' => 1, 'record_type' => $type, 'action' => 'update', 'fields' => '[]', 'right' => $right);
+			}
+		}
+
+		foreach (array('given', 'other') as $who) {
+			$asked = \PgChangeOpen\ws_change_rows_reached($viewers[$who], $rows);
+			pg_assert_same(count($rows), count($asked));
+
+			foreach ($asked as $key => $row) {
+				$name = $who . ' ' . $row['record_type'] . ' ' . $row['record_id'];
+				pg_assert_true(isset($row['reached']), $name);
+				pg_assert_same(\PgChangeOpen\ws_change_sees($viewers[$who], $row['record_type'], $row['right'], $rows[$key]), \PgChangeOpen\ws_change_sees($viewers[$who], $row['record_type'], $row['right'], $row), $name);
+			}
+		}
+
+		foreach (array(1, 200) as $times) {
+			$many = array_fill(0, $times, array('record_type' => 'contact') + $rows[0]);
+			\PgChangeOpen\Site::$asked = 0;
+			\PgChangeOpen\ws_change_rows_reached($viewers['given'], $many);
+			pg_assert_same(1, \PgChangeOpen\Site::$asked, $times . ' cards');
+		}
+
+		\PgChangeOpen\Site::$asked = 0;
+		$own = array('requested_by' => 3) + $rows[0];
+		pg_assert_same(array($own), \PgChangeOpen\ws_change_rows_reached($viewers['given'], array($own)));
+		pg_assert_same(array($rows[0]), \PgChangeOpen\ws_change_rows_reached(array('contacts' => false) + $viewers['given'], array($rows[0])));
+		pg_assert_same(0, \PgChangeOpen\Site::$asked);
+		pg_assert_contains('ws_change_rows_reached($viewer, $rows)', pg_test_function_source('ws_changes_map'));
+	}
+
 	// The records of a job's card a reader could not open.
 	function test_workspace_change_open_rows_of_a_job()
 	{
@@ -659,5 +862,233 @@ namespace {
 		foreach (array('ws_change_apply', 'ws_agent_change_undo', 'ws_quick_edit_save') as $function) {
 			pg_assert_true(preg_match('/\$(?:all_)?named \? ws_off_sale_said\(/', pg_test_function_source($function)) === 1, $function . ' says what goes beside it by the same answer');
 		}
+	}
+
+	/** The product and the event of the tests as the kinds describe them. */
+	function _workspace_change_open_kind($type)
+	{
+		return ($type === 'product')
+			? array('label' => 'Product', 'right' => 'ecommerce', 'tag' => 'product', 'fields' => array(
+				'name' => array('text', 100, 'Product ID', 'name'), 'short_description' => array('long', 100, 'Product Name', 'short_description'),
+				'price' => array('money', 0, 'Price', 'price'), 'cost' => array('money', 0, 'Cost', 'cost'), 'inventory_quantity' => array('int', 0, 'Stock', 'inventory_quantity'),
+				'enabled' => array('bool', 0, 'Enabled', 'enabled')))
+			: array('label' => 'Calendar Event', 'right' => 'calendars', 'tag' => 'calendar_event', 'fields' => array(
+				'name' => array('text', 100, 'Name', 'name'), 'location' => array('text', 100, 'Location', 'location'),
+				'start_time' => array('datetime', 0, 'Start', 'start_time'), 'end_time' => array('datetime', 0, 'End', 'end_time'), 'published' => array('bool', 0, 'Published', 'published')));
+	}
+
+	/** The lines a decision gives of an update: what was shown, what is, the fields changed. */
+	function _workspace_change_open_said($type, $before, $after, $fields, $action = 'update')
+	{
+		$facts = \PgChangeOpen\ws_change_site_facts($type, $action, $before, $after);
+
+		return $facts ? \PgChangeOpen\ws_change_site_said(_workspace_change_open_kind($type), $type, $action, array_map(function ($name) {
+			return array('name' => $name, 'from' => 7777, 'to' => 8888);
+		}, $fields), $facts) : array();
+	}
+
+	// A product on sale: its name and the price the site prints; of the rest
+	// that the panel alone shows, which fields changed.
+	function test_workspace_change_open_site_side_of_a_product()
+	{
+		if (!_workspace_change_open_site()) {
+			return;
+		}
+
+		$was = array('short_description' => 'City bike', 'price' => 1000);
+		$is = array('price' => 1200) + $was;
+
+		pg_assert_same(array('Product Name: “City bike”', 'Price: “' . ws_money_out(1000) . '” → “' . ws_money_out(1200) . '”', 'Cost', 'Stock'),
+			_workspace_change_open_said('product', $was, $is, array('price', 'cost', 'inventory_quantity')));
+		pg_assert_same(array('Product Name: “City bike”', 'Cost'), _workspace_change_open_said('product', $was, $was, array('cost')), 'the price is not told where it did not change');
+		pg_assert_same(array('Product Name: “City bike” → “Road bike”'), _workspace_change_open_said('product', $was, array('short_description' => 'Road bike') + $was, array('short_description')));
+		pg_assert_same(array('Product Name: “City bike”', 'Price'), _workspace_change_open_said('product', array('price' => null) + $was, $is, array('price')), 'a price the site does not print');
+		pg_assert_same(array('Product Name: “City bike”', 'Price: “' . ws_money_out(1200) . '”'), _workspace_change_open_said('product', null, $is, array('price', 'cost'), 'create'));
+		pg_assert_same(array('Product Name: “City bike”', 'Price: “' . ws_money_out(1000) . '”'), _workspace_change_open_said('product', $was, null, array(), 'delete'));
+	}
+
+	// What was not on the site is not told because it is now, nor the other
+	// way round.
+	function test_workspace_change_open_site_side_needs_both_ends()
+	{
+		if (!_workspace_change_open_site()) {
+			return;
+		}
+
+		$shown = array('short_description' => 'City bike', 'price' => 1000);
+
+		pg_assert_same(array(), _workspace_change_open_said('product', null, $shown, array('enabled')), 'enabled by the change');
+		pg_assert_same(array(), _workspace_change_open_said('product', $shown, null, array('enabled')), 'disabled by the change');
+		pg_assert_same(array(), _workspace_change_open_said('product', null, null, array(), 'create'), 'added, not on sale');
+		pg_assert_same(array(), _workspace_change_open_said('product', null, null, array(), 'delete'), 'deleted, was not on sale');
+
+		$event = array('name' => 'Fair', 'location' => 'Hall', 'start_time' => '2030-05-01', 'end_time' => null);
+		pg_assert_same(array(), _workspace_change_open_said('calendar_event', null, $event, array('published', 'location')), 'published by the change');
+		pg_assert_same(array(), _workspace_change_open_said('calendar_event', $event, null, array('published', 'location')), 'withdrawn by the change');
+	}
+
+	function test_workspace_change_open_site_side_of_an_event()
+	{
+		if (!_workspace_change_open_site()) {
+			return;
+		}
+
+		$was = array('name' => 'Fair', 'location' => 'Hall', 'start_time' => '2030-05-01', 'end_time' => null);
+		$said = _workspace_change_open_said('calendar_event', $was, array('location' => 'Park', 'start_time' => '2030-05-02') + $was, array('location', 'start_time', 'end_time', 'published'));
+
+		pg_assert_same(5, count($said));
+		pg_assert_same(array('Name: “Fair”', 'Location: “Hall” → “Park”'), array_slice($said, 0, 2));
+		pg_assert_same(0, preg_match('/\d\d:\d\d/', $said[2]), 'the day alone, as the page prints it');
+		pg_assert_same(array('End', 'Published'), array_slice($said, 3), 'a time the page does not print');
+	}
+
+	// Asked before the write and once after it; a kind without a public side
+	// and a record that was not on the site cost nothing more.
+	function test_workspace_change_open_site_side_is_asked_around_the_write()
+	{
+		if (!_workspace_change_open_site()) {
+			return;
+		}
+
+		\PgChangeOpen\Shown::$products = array(1 => array('name' => 'City bike', 'price' => 1000));
+		\PgChangeOpen\Shown::$asked = 0;
+
+		pg_assert_same(null, \PgChangeOpen\ws_change_site_before('product', 'create', 0));
+
+		foreach (array('contact', 'erp_current', 'campaign', 'gift_card', 'order', 'user', 'page') as $type) {
+			pg_assert_same(null, \PgChangeOpen\ws_change_site_before($type, 'update', 1), $type);
+			pg_assert_same(array(), \PgChangeOpen\ws_change_site_after($type, 'update', 1, null), $type);
+		}
+
+		pg_assert_same(0, \PgChangeOpen\Shown::$asked);
+		$before = \PgChangeOpen\ws_change_site_before('product', 'update', 1);
+		\PgChangeOpen\Shown::$products[1]['price'] = 1200;
+		pg_assert_same(array(array('name' => 'short_description', 'to' => 'City bike'), array('name' => 'price', 'from' => 1000, 'to' => 1200)), \PgChangeOpen\ws_change_site_after('product', 'update', 1, $before));
+		pg_assert_same(2, \PgChangeOpen\Shown::$asked);
+
+		pg_assert_same(null, \PgChangeOpen\ws_change_site_before('product', 'update', 2));
+		pg_assert_same(array(), \PgChangeOpen\ws_change_site_after('product', 'update', 2, null));
+		pg_assert_same(3, \PgChangeOpen\Shown::$asked);
+	}
+
+	// A look at the site that fails stops no change: the kind alone is told.
+	function test_workspace_change_open_site_side_fails_quietly()
+	{
+		if (!_workspace_change_open_site()) {
+			return;
+		}
+
+		\PgChangeOpen\Shown::$products = array(1 => array('name' => 'City bike', 'price' => 1000));
+		\PgChangeOpen\Shown::$fails = true;
+		$before = \PgChangeOpen\ws_change_site_before('product', 'update', 1);
+		$created = \PgChangeOpen\ws_change_site_after('product', 'create', 1, null);
+		$many = \PgChangeOpen\ws_change_site_bulk_before(array('type' => 'product', 'action' => 'update'), array(1));
+		\PgChangeOpen\Shown::$fails = false;
+
+		pg_assert_same(array(null, array(), array()), array($before, $created, $many));
+	}
+
+	// What is kept for the card stands beside what the Undo reads, and takes
+	// nothing from it.
+	function test_workspace_change_open_site_side_is_kept_beside_the_undo()
+	{
+		if (!_workspace_change_open_site()) {
+			return;
+		}
+
+		$db = \PgChangeOpen\Site::$db;
+		$undo = array('before' => array('title' => 'Old'), 'after' => array('title' => 'New'));
+		$moved = array(array('name' => 'start_time', 'from' => '2030-05-01 10:00:00', 'to' => '2030-05-02 10:00:00'));
+		$dates = array('numbers' => array(2, 5), 'repeat' => array('recurrence' => 1));
+		$facts = array(array('name' => 'name', 'to' => 'Fair'));
+		$db->exec('CREATE TABLE ws_ai_changes (id INTEGER, fields TEXT, snapshot TEXT)');
+		$db->exec("INSERT INTO ws_ai_changes VALUES (1, '', '" . SQLite3::escapeString(json_encode(array('task_undo' => $undo))) . "'), (2, '" . SQLite3::escapeString(json_encode($moved)) . "', NULL), (3, '', 'not json')");
+
+		\PgChangeOpen\ws_change_calendar_event_dates_keep(2, $moved, $dates);
+
+		foreach (array(1, 2, 3) as $id) {
+			\PgChangeOpen\ws_change_site_keep($id, $facts);
+		}
+
+		$row = $db->querySingle('SELECT * FROM ws_ai_changes WHERE id = 1', true);
+		pg_assert_same($facts, json_decode($row['snapshot'], true)['site']);
+		pg_assert_same($undo, \PgChangeOpen\ws_task_whole_kept(array('record_type' => 'task') + $row));
+
+		$row = $db->querySingle('SELECT * FROM ws_ai_changes WHERE id = 2', true);
+		pg_assert_same(array('site' => $facts), json_decode($row['snapshot'], true));
+		pg_assert_same($dates, json_decode($row['fields'], true)[0]['dates_was'], 'the cancelled dates the Undo gives back');
+		pg_assert_same('not json', $db->querySingle('SELECT snapshot FROM ws_ai_changes WHERE id = 3'), 'what it cannot read stays');
+	}
+
+	// A change of many: only where every record is on the site, in as many
+	// questions for a thousand as for one.
+	function test_workspace_change_open_site_side_of_many()
+	{
+		if (!_workspace_change_open_site()) {
+			return;
+		}
+
+		$spec = array('type' => 'product', 'action' => 'update');
+		$kind = _workspace_change_open_kind('product');
+
+		foreach (array(1, 1000) as $count) {
+			$ids = range(1, $count);
+			\PgChangeOpen\Shown::$products = array_fill(1, $count, array('name' => 'Bike', 'price' => 1000));
+			\PgChangeOpen\Shown::$asked = 0;
+			$before = \PgChangeOpen\ws_change_site_bulk_before($spec, $ids);
+			\PgChangeOpen\Shown::$products = array_fill(1, $count, array('name' => 'Bike', 'price' => 1100));
+			$after = \PgChangeOpen\ws_change_site_bulk_after($spec, $ids, $before);
+			pg_assert_same(2, \PgChangeOpen\Shown::$asked, $count . ' records');
+			$said = \PgChangeOpen\ws_change_site_bulk_said($kind, 'product', $after, $count);
+			$one = '“Bike” (Price: “' . ws_money_out(1000) . '” → “' . ws_money_out(1100) . '”)';
+			pg_assert_same(($count === 1) ? $one : implode(', ', array_fill(0, 5, $one)) . ' …', $said);
+		}
+
+		unset(\PgChangeOpen\Shown::$products[1000]);
+		pg_assert_same(array(), \PgChangeOpen\ws_change_site_bulk_before($spec, $ids), 'one of them is not on the site');
+		pg_assert_same(array(), \PgChangeOpen\ws_change_site_bulk_after($spec, $ids, $before), 'one of them left the site');
+		pg_assert_same(5, count(\PgChangeOpen\ws_change_site_bulk_after(array('action' => 'delete') + $spec, $ids, $before)), 'deleted ones as they were');
+		pg_assert_same(array(), \PgChangeOpen\ws_change_site_bulk_before(array('action' => 'create') + $spec, $ids));
+	}
+
+	// The cards a reader may not read: what was kept with the change made, the
+	// kind alone of one still to be made, and nothing asked of the site.
+	function test_workspace_change_open_site_side_on_the_cards()
+	{
+		if (!_workspace_change_open_site()) {
+			return;
+		}
+
+		\PgChangeOpen\Shown::$products = array(1 => array('name' => 'City bike', 'price' => 1000), 2 => array('name' => 'Road bike', 'price' => 2000));
+		\PgChangeOpen\Shown::$asked = 0;
+		$facts = array(array('name' => 'short_description', 'to' => 'City bike'), array('name' => 'price', 'from' => 900, 'to' => 1000));
+		$row = array('record_type' => 'product', 'action' => 'update', 'record_id' => 1, 'status' => 'pending', 'snapshot' => null);
+		$rows = array(
+			array('id' => 1, 'status' => 'applied', 'snapshot' => json_encode(array('site' => $facts))) + $row,
+			array('id' => 2, 'status' => 'applied') + $row,
+			array('id' => 3, 'record_id' => 2) + $row,
+			array('id' => 4, 'record_id' => 9) + $row,
+			array('id' => 5, 'action' => 'create', 'record_id' => 0) + $row,
+			array('id' => 6, 'action' => 'bulk', 'status' => 'applied', 'snapshot' => json_encode(array('site' => array($facts)))) + $row,
+			array('id' => 7) + $row,
+			array('id' => 8, 'record_type' => 'contact') + $row,
+		);
+
+		for ($more = 9; $more <= 48; $more++) {
+			$rows[] = array('id' => $more) + $row;
+		}
+
+		$cards = array_map(function ($row) {
+			return array('id' => $row['id'], 'hidden' => ($row['id'] !== 7), 'record_label' => 'plain', 'count' => 3);
+		}, $rows);
+		$label = array_column(\PgChangeOpen\ws_change_site_cards($rows, array(5 => $cards))[5], 'record_label', 'id');
+
+		pg_assert_contains('“City bike” (', $label[1]);
+		pg_assert_contains('Price: “' . ws_money_out(900) . '” → “' . ws_money_out(1000) . '”', $label[1]);
+		pg_assert_same('plain', $label[2], 'nothing was kept');
+		pg_assert_same(array('plain', 'plain', 'plain'), array($label[3], $label[4], $label[5]), 'still to be made');
+		pg_assert_same('“City bike” (Price: “' . ws_money_out(900) . '” → “' . ws_money_out(1000) . '”) …', $label[6]);
+		pg_assert_same(array('plain', 'plain'), array($label[7], $label[8]), 'a card that is read, and a kind without a public side');
+		pg_assert_same(0, \PgChangeOpen\Shown::$asked, '48 cards');
 	}
 }

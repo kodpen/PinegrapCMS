@@ -103,7 +103,7 @@ define('WS_AGENT_NOT_SEEN_AFTER', 600);
 define('WS_AGENT_DOOR_DOUBLE_AFTER', 600);
 
 /** How many times one agent may be woken in an hour until its own number is typed, and the most that may be typed. */
-define('WS_AGENT_HOURLY_DEFAULT', 30);
+define('WS_AGENT_HOURLY_MAX', 30);
 define('WS_AGENT_HOURLY_MOST', 999);
 
 /** The longest duty text, in characters (ws_agents.duty is TEXT). */
@@ -1053,7 +1053,7 @@ function ws_agent_hourly_max($agent)
 {
     $max = is_array($agent) ? (int) ($agent['hourly_max'] ?? 0) : 0;
 
-    return (($max >= 1) && ($max <= WS_AGENT_HOURLY_MOST)) ? $max : WS_AGENT_HOURLY_DEFAULT;
+    return (($max >= 1) && ($max <= WS_AGENT_HOURLY_MOST)) ? $max : WS_AGENT_HOURLY_MAX;
 }
 
 /**
@@ -1082,7 +1082,7 @@ function ws_agent_hourly_typed($raw)
  *                        does not count the hour leaves it out
  * @return string '' | 'depth' | 'hourly'
  */
-function ws_agent_brake($depth, $last_hour, $hourly_max = WS_AGENT_HOURLY_DEFAULT)
+function ws_agent_brake($depth, $last_hour, $hourly_max = WS_AGENT_HOURLY_MAX)
 {
     if ((int) $depth >= WS_AGENT_DEPTH_MAX) {
         return 'depth';

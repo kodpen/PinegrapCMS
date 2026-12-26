@@ -274,7 +274,7 @@ function ws_agent_app_setup_channels($viewer)
 
     $out = array();
 
-    foreach (ws_channels_for($viewer) as $brief) {
+    foreach (ws_channels_for($viewer, false, WS_SIDE_UNREAD_CAP) as $brief) {
         $channel = ws_channel((int) $brief['id']);
 
         if ($channel && ws_can_manage_channel($viewer, $channel)) {

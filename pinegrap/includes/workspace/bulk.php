@@ -33,8 +33,9 @@
  * row's place is saved before it is written, so a slice that dies half way
  * never makes the same record twice when it is carried on.
  *
- * Deleting in bulk is refused unless an administrator allowed it in the
- * Workspace Settings (config.ws_ai_bulk_delete).
+ * Deleting in bulk is refused unless an administrator allowed it in Site
+ * Settings > Accounts and sign-in > Deleting many at once
+ * (config.ws_ai_bulk_delete).
  *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
@@ -460,6 +461,8 @@ function ws_bulk_input($asker, $bulk, $for_proposal = false)
 
     // E-mail conversations: a list, its status or holder (ai_mail_kinds.php).
     if ($type === 'mail_state') {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_kind_files.php');
+
         return ws_ai_mk_bulk_input($asker, $bulk);
     }
 
@@ -483,7 +486,7 @@ function ws_bulk_input($asker, $bulk, $for_proposal = false)
     }
 
     if (($action === 'delete') && !ws_bulk_delete_allowed()) {
-        return $fail(lang('Deleting records in bulk is switched off under Site Settings › Assistants and agents › Bulk changes. Say so in the answer; an administrator can allow it.'));
+        return $fail(lang('Deleting records in bulk is switched off under Site Settings › Accounts and sign-in › Deleting many at once. Say so in the answer; an administrator can allow it.'));
     }
 
     $spec = array(
@@ -1078,6 +1081,8 @@ function ws_bulk_summary($spec, $count, $values = false, $named = false)
     }
 
     if (ws_ai_mk_is($spec)) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_kind_files.php');
+
         return ws_ai_mk_summary($spec, $count);
     }
 
@@ -1171,6 +1176,8 @@ function ws_bulk_present($row)
         $rows = ws_change_measure_rows($spec['type'], $spec['field'], $rows);
     }
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_kind_files.php');
+
     return array(
         'summary'  => isset($spec['type']) ? ws_bulk_summary($spec + array('fields' => array(), 'only_empty' => '', 'scope' => 'all'), (int) ($state['matched'] ?? $total), true) : '',
         'total'    => $total,
@@ -1209,7 +1216,7 @@ function ws_bulk_start($viewer, $change)
     }
 
     if (($spec['action'] === 'delete') && !ws_bulk_delete_allowed()) {
-        return array('ok' => false, 'error' => lang('Deleting records in bulk is switched off under Site Settings › Assistants and agents › Bulk changes.'));
+        return array('ok' => false, 'error' => lang('Deleting records in bulk is switched off under Site Settings › Accounts and sign-in › Deleting many at once.'));
     }
 
     // Pinegrap AI may have been switched off since the proposal: every
@@ -1236,6 +1243,9 @@ function ws_bulk_start($viewer, $change)
     $state['started_by'] = (int) $viewer['id'];
     // The products it takes off sale, for the sentence at its end.
     $state['on_sale'] = ws_off_sale_bulk_before($spec, $viewer, $match['ids']);
+    // What every visitor reads of them, for who may not open the records.
+    ws_change_open_load();
+    $state += array_filter(array('site_before' => ws_change_site_bulk_before($spec, $match['ids'])));
 
     db("UPDATE ws_ai_changes SET snapshot = '" . e(json_encode($state, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES)) . "',
             decided_by = '" . (int) $viewer['id'] . "', decided_at = '" . time() . "'
@@ -1366,6 +1376,7 @@ function ws_bulk_step($change_id)
         }
 
         if (ws_ai_mk_is($spec)) {
+            require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_kind_files.php');
             ws_ai_mk_bulk_write($viewer, (int) $change['id'], $spec, $state, (int) $id);
             continue;
         }
@@ -1683,6 +1694,7 @@ function ws_bulk_finish($viewer, $change, $spec, $state)
         $body = lang(array('string' => 'On {var:1}\'s proposal: {var:2}. {var:3}', 'vars' => array($vars[0], $vars[1], ws_bulk_work_said($spec, $state))));
     }
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_kind_files.php');
     $moved = ws_ai_mk_moved_text($state);
     $body .= ($moved !== '') ? ' ' . $moved : '';
 
@@ -1692,6 +1704,16 @@ function ws_bulk_finish($viewer, $change, $spec, $state)
 
     if (!empty($state['said']) && $named) {
         $body .= "\n" . implode("\n", $state['said']);
+    }
+
+    // What every visitor reads of them, said and kept for its card.
+    $site = ws_change_site_bulk_after($spec, ws_bulk_record_ids($spec, $state), (array) ($state['site_before'] ?? array()));
+    unset($state['site_before']);
+
+    if ($site) {
+        $state = array('site' => $site) + $state;
+        ws_bulk_save_state((int) $change['id'], $state);
+        $body .= $named ? '' : "\n" . ws_change_site_bulk_said(ws_change_types()[$spec['type']], $spec['type'], $site, (int) $state['total']);
     }
 
     // Kept as well for its card, which says it once it is applied.
@@ -1878,6 +1900,8 @@ function ws_bulk_guide($asker)
         return '';
     }
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_kind_files.php');
+
     return '- When the request asks to change many records the same way (every product, the products of a group, every page whose meta description is empty, all files), call propose_bulk_change once instead of propose_change for each: kinds ' . implode(', ', $kinds) . '. '
         . 'scope all, group (group_id of a product group, for products), search (a word of the name) or ids (a list); one bulk change reaches at most ' . WS_BULK_MAX . ' records, so narrow the scope or propose it in parts when there are more. '
         . 'operation set (value), percent (value such as 50 or -10), add (value; money in minor units, so 200 TL is 20000), generate (instruction: Pinegrap AI writes the text of field for each record; field may name up to three text fields separated by commas, such as title,meta_description) or values (values: a JSON object of id => new value). '
@@ -1885,39 +1909,16 @@ function ws_bulk_guide($asker)
         . (in_array('task', $kinds, true) ? ws_bulk_work_guide() : '')
         . (in_array('mail_state', $kinds, true) ? 'E-mail conversations (mail_state) take only scope ids with the ids list_mail gave, at most ' . WS_AI_MAIL_BULK_MAX . ', operation set and field status (open, waiting, closed; closed is also "needs no answer") or holder (me, none or a user id). ' : '')
         . 'only_empty names a text field the records must have empty ("fill in the missing ones"). round whole rounds money to whole units. '
-        . (ws_bulk_delete_allowed() ? 'action delete deletes the records reached (they go to the Recycle Bin where there is one). ' : 'Deleting in bulk is switched off on this site: do not propose it, say an administrator can allow it under Site Settings › Assistants and agents › Bulk changes. ')
+        . (ws_bulk_delete_allowed() ? 'action delete deletes the records reached (they go to the Recycle Bin where there is one). ' : 'Deleting in bulk is switched off on this site: do not propose it, say an administrator can allow it under Site Settings › Accounts and sign-in › Deleting many at once. ')
         . (in_array('product', $kinds, true) ? 'To make many new products at once (a list in the request, or products written from a description), call propose_bulk_change once with type product, action create and rows: a JSON list of at most ' . WS_BULK_CREATE_MAX . ' objects of the fields a new product takes, each with a name (its Product ID / SKU, unique) and usually short_description (its Product Name, which customers see) and price in minor units; a row takes images as one new product does, or placeholder: true in place of images, a plain tile with the product\'s name drawn by the site as the row is made; when no picture is named, offer the choice in your answer (no pictures, files already on the site, or placeholders) and add none on your own; a row filed into a variant set with group_ids takes options, one of each attribute the set varies on, as no other row and no product of the set has; they are made off sale unless a row sets enabled. More than that goes through the product import, so say so. '
             . 'To make several variant products at once, call it once with type variant_set, action create and rows: a JSON list of at most ' . WS_BULK_SETS_MAX . ' objects of the fields a new variant_set takes (name, axes, variants, price, price_rules, parent_name and the shared fields), one per variant product; no name, SKU or barcode twice on the card. One of them alone is a propose_change. ' : '')
         . 'The person who asked sees how many records it reaches and applies it with one click.';
 }
 
 /**
- * Saves the card of the settings screen: whether the assistants may delete
- * in bulk. Administrators only.
- *
- * @param array    $viewer
- * @param liveform $liveform
- */
-function ws_bulk_settings_post($viewer, $liveform)
-{
-    if (!ws_bulk_ready()) {
-        $liveform->add_error(lang('The database has not been upgraded yet.'));
-        return;
-    }
-
-    if ((int) $viewer['role'] !== 0) {
-        $liveform->add_error(lang('Only an administrator can change this.'));
-        return;
-    }
-
-    ws_bulk_settings_save(!empty($_POST['bulk_delete']));
-    $liveform->add_notice(lang('The settings were saved.'));
-}
-
-/**
  * Stores whether the assistants may propose deleting in bulk, with its Site
- * Log line. Both screens call it after their own checks (the database
- * upgraded, an administrator asking).
+ * Log line. security.save.php calls it after its own checks (the database
+ * upgraded, an administrator asking, the value differing).
  *
  * @param bool $allowed
  */
@@ -1928,61 +1929,6 @@ function ws_bulk_settings_save($allowed)
     log_activity($allowed
         ? lang('the assistants of the workspace may now propose deleting records in bulk')
         : lang('the assistants of the workspace may no longer propose deleting records in bulk'), (string) ($_SESSION['sessionusername'] ?? ''));
-}
-
-/**
- * The card on the settings screen: the assistants' bulk changes.
- *
- * In the Site Settings dialog ($form given) it has no form of its own: the
- * switch is ws_bulk_delete, saved with the pane's Save, beside a hidden
- * ws_bulk_card that says the card was posted (an unticked box is not).
- *
- * @param string      $self_url
- * @param array       $viewer
- * @param string|null $form the Site Settings form's id; null on Workspace Settings
- * @return string
- */
-function ws_bulk_settings_card($self_url, $viewer, $form = null)
-{
-    if (!ws_bulk_ready()) {
-        return '';
-    }
-
-    $admin = ((int) $viewer['role'] === 0);
-    $dialog = ($form !== null);
-
-    $body = '
-                    <p class="small fg-secondary">' . h(lang('Asked to change many records at once - every product\'s price, the missing meta descriptions of the pages - Pinegrap AI and Claude propose one bulk change. It shows how many records it reaches; the person who asked applies it with their own rights, record by record.')) . '</p>
-                    <div class="form-field mb-5">
-                        <div class="switch"><input class="" type="checkbox" name="' . ($dialog ? 'ws_bulk_delete' : 'bulk_delete') . '" value="1" id="ws_bulk_delete"' . (ws_bulk_delete_allowed() ? ' checked' : '') . ($admin ? '' : ' disabled') . '></div>
-                        <label class="" for="ws_bulk_delete">' . h(lang('The assistants may propose deleting records in bulk')) . '</label>
-                        <div class="form-text">' . h(lang('Off, a request such as "delete every file" is refused. Records with a Recycle Bin go there; the others are deleted for good.')) . '</div>
-                    </div>';
-
-    if ($dialog) {
-        return '
-    <div id="pgset-ws-bulk" class="pg-set-card">
-        <div class="card">
-            <div class="card-header bg-reset border-0 pg-title-section">
-                ' . h(lang('Bulk changes by the assistants')) . '
-            </div>
-            <div class="card-body">
-                ' . ($admin ? '<input type="hidden" name="ws_bulk_card" value="1">' : '') . $body . '
-                    ' . ($admin ? '' : '<div class="form-text">' . h(lang('Only an administrator can change this.')) . '</div>') . '
-            </div>
-        </div>
-    </div>';
-    }
-
-    return '
-            <form method="post" action="' . h($self_url) . '#ws-bulk" class="card mb-7" id="ws-bulk">
-                ' . get_token_field() . '
-                <input type="hidden" name="ws_action" value="bulk">
-                <div class="card-header"><h2 class="h6 mb-0"><i class="bi bi-collection me-1" aria-hidden="true"></i>' . h(lang('Bulk changes by the assistants')) . '</h2></div>
-                <div class="card-body">' . $body . '
-                    ' . ($admin ? '<button type="submit" class="pg-button pg-button-fill pg-button-sm"><i class="bi bi-check2" aria-hidden="true"></i>' . h(lang('Save')) . '</button>' : '<div class="form-text">' . h(lang('Only an administrator can change this.')) . '</div>') . '
-                </div>
-            </form>';
 }
 
 /**

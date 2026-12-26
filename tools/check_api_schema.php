@@ -109,6 +109,7 @@ $presenters = array(
 	'api_top_content_schema'   => 'api_top_content_present',
 	'api_site_log_schema'      => 'api_site_log_present',
 	'api_campaign_schema'      => 'api_campaign_present',
+	'api_campaign_unfilled_field_schema' => 'api_campaign_unfilled_present',
 	'api_campaign_recipient_schema' => 'api_campaign_recipient_present',
 	'api_contact_group_schema' => 'api_contact_group_present',
 	'api_contact_group_member_schema' => 'api_contact_group_member_present',

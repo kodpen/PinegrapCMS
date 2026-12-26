@@ -24,6 +24,8 @@ if (!defined('PG_ERP_ENTRY')) {
     exit;
 }
 
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_line_title.php');
+
 /**
  * The lines a card refund can be chosen from.
  *
@@ -53,7 +55,7 @@ function erp_order_refund_lines($order_id)
         return null;
     }
 
-    $items = (array) db_items("SELECT order_items.*, products.short_description,
+    $items = (array) db_items("SELECT order_items.*, " . pg_order_line_title_sql() . " AS short_description,
             products.tax_rate AS product_tax_rate, products.start AS product_start, products.selection_type AS product_selection_type
         FROM order_items
         LEFT JOIN products ON order_items.product_id = products.id
@@ -765,9 +767,16 @@ function erp_order_refund_dialog($source, $order_id, $refunded_cents, $remaining
                                 var inputs = document.querySelectorAll("[data-refund-line]");
                                 // Looked up when needed: this script runs inside the
                                 // body of the dialog, before its footer and the button exist.
-                                var hold = function (held) {
-                                    var submit = document.querySelector("#payment-refund-modal [name=submit_payment_refund]");
+                                // The button that only records a refund that went out
+                                // is held for no choice, not for a used gift card.
+                                var button = function (value) {
+                                    return document.querySelector("#payment-refund-modal [name=submit_payment_refund][value=" + value + "]");
+                                };
+                                var hold = function (held, recordHeld) {
+                                    var submit = button("refund");
+                                    var record = button("record");
                                     if (submit) { submit.disabled = held; }
+                                    if (record) { record.disabled = (recordHeld === undefined) ? held : recordHeld; }
                                 };
                                 var orderId = ' . (int) $order_id . ';
                                 var asked = 0;
@@ -808,7 +817,7 @@ function erp_order_refund_dialog($source, $order_id, $refunded_cents, $remaining
                                     });
                                     if (!Object.keys(quantities).length) { takes([]); }
                                     if (!Object.keys(quantities).length || !window.fetch) { return; }
-                                    window.pgTokenFetch({action: "erp_refund_preview", order_id: orderId, quantities: quantities}).then(function (answer) {
+                                    window.pgTokenFetch({action: "erp_refund_preview", order_id: orderId, quantities: quantities, recordable: button("record") ? 1 : 0}).then(function (answer) {
                                         if ((number !== asked) || !answer) { return; }
                                         // A choice the refund itself would refuse (a credit
                                         // line out of step with its goods) says why here and
@@ -824,6 +833,11 @@ function erp_order_refund_dialog($source, $order_id, $refunded_cents, $remaining
                                         if ((answer.status !== "success") || !answer.data) { return; }
                                         show(parseInt(answer.data.amount, 10) || 0, answer.data.lines || {}, counts);
                                         takes(answer.data.back || []);
+                                        if (answer.data.refusal) {
+                                            refused.textContent = answer.data.refusal;
+                                            refused.classList.remove("d-none");
+                                            hold(true, false);
+                                        }
                                     }).catch(function () {});
                                 };
                                 var refresh = function () {

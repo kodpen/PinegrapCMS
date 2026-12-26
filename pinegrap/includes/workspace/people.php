@@ -597,6 +597,28 @@ function ws_user_department_ids($user_id)
 }
 
 /**
+ * The departments of several people, as ws_user_department_ids() gives each.
+ *
+ * @param int[] $user_ids
+ * @return array user id => department ids, primary first; empty for none
+ */
+function ws_users_department_ids($user_ids)
+{
+    $user_ids = array_values(array_unique(array_map('intval', (array) $user_ids)));
+    $out = array_fill_keys($user_ids, array());
+
+    if (!empty($user_ids)) {
+        foreach ((array) db_items("SELECT user_id, department_id FROM ws_department_members
+            WHERE user_id IN (" . implode(',', $user_ids) . ")
+            ORDER BY is_primary DESC, department_id") as $row) {
+            $out[(int) $row['user_id']][] = (int) $row['department_id'];
+        }
+    }
+
+    return $out;
+}
+
+/**
  * How much of a day a person has, and which days they work.
  *
  * @param int $user_id
@@ -604,23 +626,68 @@ function ws_user_department_ids($user_id)
  */
 function ws_capacity($user_id)
 {
-    static $cache = array();
-
+    $kept = &ws_capacities_kept();
     $user_id = (int) $user_id;
 
-    if (!isset($cache[$user_id])) {
-        $row = db_item("SELECT day_minutes, workdays FROM ws_profiles WHERE user_id = '" . $user_id . "'");
-
-        $day = (is_array($row) && ((int) $row['day_minutes'] > 0)) ? (int) $row['day_minutes'] : (int) WS_DAY_MINUTES;
-        $week = (is_array($row) && ((int) $row['workdays'] > 0)) ? (int) $row['workdays'] : (int) WS_WORKDAYS;
-
-        $cache[$user_id] = array(
-            'day_minutes' => max(0, min(1440, $day)),
-            'workdays'    => ($week & 127) ?: 31,
-        );
+    if (!isset($kept[$user_id])) {
+        $kept[$user_id] = ws_capacity_of(db_item("SELECT day_minutes, workdays FROM ws_profiles WHERE user_id = '" . $user_id . "'"));
     }
 
-    return $cache[$user_id];
+    return $kept[$user_id];
+}
+
+/**
+ * Reads the days of several people in one query, before ws_capacity() is
+ * asked for each of them.
+ *
+ * @param int[] $user_ids
+ */
+function ws_capacities_ahead($user_ids)
+{
+    $kept = &ws_capacities_kept();
+    $wanted = array_diff(array_unique(array_map('intval', (array) $user_ids)), array_keys($kept));
+
+    if (empty($wanted)) {
+        return;
+    }
+
+    // Somebody with no profile has the default day.
+    foreach ($wanted as $user_id) {
+        $kept[$user_id] = ws_capacity_of(null);
+    }
+
+    foreach ((array) db_items("SELECT user_id, day_minutes, workdays FROM ws_profiles WHERE user_id IN (" . implode(',', $wanted) . ")") as $row) {
+        $kept[(int) $row['user_id']] = ws_capacity_of($row);
+    }
+}
+
+/**
+ * The days ws_capacity() read in this request.
+ *
+ * @return array user id => day_minutes, workdays; by reference
+ */
+function &ws_capacities_kept()
+{
+    static $kept = array();
+
+    return $kept;
+}
+
+/**
+ * The day a profile gives, the site's default where it says none. Pure.
+ *
+ * @param array|null $row day_minutes, workdays of ws_profiles
+ * @return array day_minutes, workdays
+ */
+function ws_capacity_of($row)
+{
+    $day = (is_array($row) && ((int) $row['day_minutes'] > 0)) ? (int) $row['day_minutes'] : (int) WS_DAY_MINUTES;
+    $week = (is_array($row) && ((int) $row['workdays'] > 0)) ? (int) $row['workdays'] : (int) WS_WORKDAYS;
+
+    return array(
+        'day_minutes' => max(0, min(1440, $day)),
+        'workdays'    => ($week & 127) ?: 31,
+    );
 }
 
 /**

@@ -34,11 +34,11 @@ Visual designer, system widgets, data binding, designer forms, member widgets, c
 - `canvas-closed-*`: 7 files.
 - `canvas-sample-*`: 6 files; start at `canvas-sample-overview.md`.
 - `classic-style-*`: 6 files.
-- `collection-rows-*`: 7 files; start at `collection-rows.md`.
+- `collection-rows-*`: 8 files; start at `collection-rows.md`.
 - `comments-widget-*`: 32 files; start at `comments-widget.md`.
 - `component-overrides-*`: 8 files; start at `component-overrides-overview.md`.
 - `content-proposals-*`: 11 files; start at `content-proposals.md`.
-- `custom-form-*`: 54 files; start at `custom-form-overview.md`.
+- `custom-form-*`: 55 files; start at `custom-form-overview.md`.
 - `data-view-*`: 14 files; start at `data-view-overview.md`.
 - `design-template-*`: 332 files; start at `design-template-overview.md`.
 - `design-theme-*`: 12 files; start at `design-theme-overview.md`.
@@ -61,13 +61,13 @@ Visual designer, system widgets, data binding, designer forms, member widgets, c
 - `designer-phone-*`: 8 files.
 - `designer-preview-*`: 16 files; start at `designer-preview-overview.md`.
 - `designer-prototype-*`: 11 files; start at `designer-prototype-overview.md`.
-- `designer-publish-*`: 16 files; start at `designer-publish-overview.md`.
+- `designer-publish-*`: 18 files; start at `designer-publish-overview.md`.
 - `designer-sketch-*`: 8 files.
 - `designer-start-*`: 8 files.
 - `designer-theme-*`: 6 files.
 - `email-designs-*`: 8 files; start at `email-designs.md`.
 - `form-list-*`: 15 files; start at `form-list-overview.md`.
-- `layout-type-*`: 17 files; start at `layout-type-overview.md`.
+- `layout-type-*`: 18 files; start at `layout-type-overview.md`.
 - `legacy-bootstrap-*`: 14 files; start at `legacy-bootstrap-overview.md`.
 - `legacy-layouts-*`: 8 files.
 - `legacy-to-*`: 8 files.

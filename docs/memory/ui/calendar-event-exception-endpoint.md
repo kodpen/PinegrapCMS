@@ -9,10 +9,10 @@ module: calendar
 - Before (#5576) a link without `calendar_event_id` logged "Undefined array key" and returned a blank page, `action=bogus` a blank page, and `recurrence_number=99` on a 3-repeat event was stored.
 
 ## Can the same instance be removed twice?
-- No: `create` looks for the pair first and only redirects when it exists. The table has no unique key on it (a schema change would be an owner decision), so a reload or a double click wrote a second row.
+- No: `pg_calendar_event_date_remove()` (`includes/fn/calendar_event_remove.php`), which Remove and "Close this day" share, looks for the pair first and writes under a named lock (confirmed 1, 2026-12-25). The table has no unique key on it (a schema change would be an owner decision), so a reload or a double click wrote a second row. While the lock is held for ten seconds Remove answers "Try again in a moment".
 
 ## What does Remove ask when the date has reserved places?
-- The link (GET) answers a screen "Remove this date?" and removes nothing: event, date, how many places are reserved, the switch "Notify the people who reserved" (off), "Cancel" and "Remove" (`pg_calendar_event_notice_remove_question()`). "Remove" posts to the same address (#18720, `commerce/event-changed-notice.md`). A date nobody reserved is removed by the link at once.
+- The link (GET) answers a screen "Remove this date?" and removes nothing: event, date, how many places are reserved, the switch "Notify the people who reserved" (off), "Cancel" and "Remove" (`pg_calendar_event_notice_remove_question()`). "Remove" posts to the same address (#18720, `commerce/event-changed-notice.md`). All dates of a day at once: `commerce/calendar-close-a-day.md`. A date nobody reserved is removed by the link at once.
 
 ## What does Unremove ask when people had reserved the date?
 - The link (GET) answers "Put this date back?" with the same switch, after the location check, and "Unremove" posts to the same address (#19598, `commerce/event-date-back-notice.md`). A date with nobody to tell is put back by the link at once; one that is back already only redirects.

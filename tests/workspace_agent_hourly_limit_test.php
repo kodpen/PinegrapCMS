@@ -23,7 +23,7 @@ require_once(__DIR__ . '/helpers/source_reader.php');
 
 function test_workspace_agent_hourly_limit_reader()
 {
-	pg_assert_same(30, WS_AGENT_HOURLY_DEFAULT);
+	pg_assert_same(30, WS_AGENT_HOURLY_MAX);
 	pg_assert_same(999, WS_AGENT_HOURLY_MOST);
 	pg_assert_same(4, ws_agent_hourly_max(array('hourly_max' => '4')), 'a raw row');
 	pg_assert_same(999, ws_agent_hourly_max(array('hourly_max' => 999)));
@@ -61,6 +61,7 @@ function test_workspace_agent_hourly_limit_every_reader()
 	}
 
 	pg_assert_same(4, $asked, 'a message, the waiting messages, a scheduled wake, a run on a task');
+	pg_assert_contains('ws_agent_hourly_max(ws_assistant_agent_row($key))', pg_test_function_source('ws_task_delegation_run_check'), 'a run on a task takes it from the row already read');
 }
 
 function test_workspace_agent_hourly_limit_refusal()

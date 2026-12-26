@@ -38,6 +38,7 @@ function workspace_note_lock_readers()
 		'includes/workspace/api_channel_notes.php'  => 'ws_api_note_locked_stop(',
 		'includes/workspace/assistant_task_note.php' => 'ws_note_locked_by_owner(',
 		'includes/workspace/assistant_note_cards.php' => 'ws_note_locked_by_owner(',
+		'includes/workspace/assistant_page_proposals.php' => 'ws_note_locked_by_owner(',
 		'includes/workspace/assistant_permission_card.php' => 'ws_note_locked_by_owner(',
 		'includes/workspace/blocks.php'             => 'ws_note_lock_closed(',
 		'includes/workspace/conversation_timeline.php' => 'ws_note_lock_closed(',
@@ -65,6 +66,9 @@ function workspace_note_lock_readers()
 		'includes/explorer/recycle_bin.php'         => 'none: the folder ids kept from the bin, no text',
 		'includes/fn/note_docx.php'                 => 'ws_note_lock_closed(',
 		'includes/fn/user_left_behind.php'          => 'none: counts notes before an account is deleted, no text',
+		'includes/fn/privacy.php'                   => 'none: names the table for the erasure',
+		'includes/fn/privacy_inventory.php'         => 'none: names the table and counts its rows',
+		'includes/fn/privacy_own_notes.php'         => 'none: counts and deletes an erased account\'s notes; the export gives number, dates and file count, no title and no text',
 		'includes/panel/actions.php'                => 'none: action names',
 	);
 }

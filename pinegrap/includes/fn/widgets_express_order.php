@@ -560,6 +560,9 @@ function _eo_compute_static_tokens($state)
         '^^__cart_shipping^^'           => $shipping_label,
         '^^__cart_discount^^'           => '-' . $fmt($disc),
         '^^__cart_gift_card_discount^^' => '-' . $fmt($gdsc),
+        // The part of the gift cards that is the customer's store credit; the
+        // line above is then the plain cards' alone.
+        '^^__cart_store_credit^^'       => '-' . $fmt((int)($state['store_credit_cents'] ?? 0)),
         '^^__cart_surcharge^^'          => $fmt($surc),
         '^^__cart_total^^'              => $fmt($tot),
         '^^__cart_total_with_surcharge^^' => $fmt($tws),
@@ -999,6 +1002,7 @@ function _eo_mark_summary_figures($html)
         '__cart_tax'                  => 'pg-eo-tax-formatted',
         '__cart_shipping'             => 'pg-eo-shipping-formatted',
         '__cart_gift_card_discount'   => 'pg-eo-gift-card-formatted',
+        '__cart_store_credit'         => 'pg-eo-store-credit-formatted',
         '__cart_surcharge'            => 'pg-eo-surcharge-formatted',
         '__cart_total'                => 'pg-eo-total-base-formatted',
         '__cart_total_with_surcharge' => 'pg-eo-total-formatted',
@@ -1049,6 +1053,9 @@ function _eo_keep_live_rows(&$tree, $context, $possible)
     if (!is_array($tree) || empty($tree['children']) || !is_array($tree['children'])) return;
     $rows = array(
         'has_gift_card'     => 'pg-eo-gift-card-row',
+        // The credit and the plain cards, where each has a line.
+        'has_store_credit_line' => 'pg-eo-store-credit-row',
+        'has_gift_card_line' => 'pg-eo-plain-gift-card-row',
         'has_surcharge'     => 'pg-eo-surcharge-row',
         'has_subtotal_line' => 'pg-eo-subtotal-row',
     );
@@ -1696,6 +1703,7 @@ function _eo_apply_field_bindings(&$tree, $lf, $ship_rid = 0, &$renamed = null)
         if ($renamed) _eo_point_labels_at($tree, $renamed);
         _eo_name_unlabelled_controls($tree);
         pg_address_lengths_tree_stamp($tree);
+        pg_address_phone_errors_tree_mark($tree, $lf);
     }
 }
 
@@ -3372,15 +3380,17 @@ function _eo_render_billing_address($lf, $totals, $cfg)
     // A city row ($slot) takes the country's words, İlçe for Turkey
     // (pg_address_labels_html()).
     $country = ($get('billing_country') !== '') ? $get('billing_country') : _eo_default_country();
-    $row = function ($label, $name, $type = 'text', $value = '', $required = false, $extra = '', $slot = '', $star = null) use ($country) {
+    $row = function ($label, $name, $type = 'text', $value = '', $required = false, $extra = '', $slot = '', $star = null) use ($country, $lf) {
         $req = ($star !== null) ? $star : ($required ? ' <span class="text-danger">*</span>' : '');
         $req_attr = $required ? ' required' : '';
         $lab = ($slot !== '') ? pg_address_labels_html($label, $slot, 'billing_country', $country)
                               : array('text' => h($label), 'attrs' => '');
+        $marks = ($type === 'tel') ? pg_address_phone_box_marks($name, $lf) : array('', '', '');
         return '<div class="col-12 col-md-6 mb-3">'
              . '<label class="form-label small fw-semibold" for="' . h($name) . '"' . $lab['attrs'] . '>' . $lab['text'] . $req . '</label>'
-             . '<input type="' . h($type) . '" class="form-control" id="' . h($name) . '" name="' . h($name) . '"'
-             .   ' value="' . h($value) . '"' . $req_attr . ' ' . $extra . '>'
+             . '<input type="' . h($type) . '" class="form-control' . $marks[0] . '" id="' . h($name) . '" name="' . h($name) . '"'
+             .   ' value="' . h($value) . '"' . $req_attr . $marks[1] . ' ' . $extra . '>'
+             . $marks[2]
              . '</div>';
     };
 
@@ -3576,48 +3586,50 @@ function _eo_card_saved_html()
  */
 function _eo_hosted_card_html($amount_cents)
 {
-    $key = function_exists('pg_payment_hosted_card_driver') ? pg_payment_hosted_card_driver() : '';
+    return pg_db_not_keeping(function () use ($amount_cents) {
+        $key = function_exists('pg_payment_hosted_card_driver') ? pg_payment_hosted_card_driver() : '';
 
-    if ($key === '') {
-        return '';
-    }
-
-    require_once(PG_FUNCTIONS_DIR . '/includes/fn/subscription_card_saved.php');
-
-    $saves_card = pg_subscription_checkout_saves_card((int) ($_SESSION['ecommerce']['order_id'] ?? 0));
-
-    if (((int) $amount_cents <= 0) && !$saves_card) {
-        return '';
-    }
-
-    $order = db_item("SELECT * FROM orders WHERE id = '" . (int) ($_SESSION['ecommerce']['order_id'] ?? 0) . "'");
-    $order = is_array($order) ? $order : array();
-    // A card kept for renewals is asked for before it is typed (Stripe's
-    // setup_future_usage), as the payment will ask for it.
-    $order['recurring'] = pg_payment_order_recurring((int) ($order['id'] ?? 0));
-    // The checkout shows a payment's waiting page (BLIK): submit_order.php
-    // echoes the page the driver answers.
-    $order['page_step'] = true;
-    $prepare = pg_payment_call($key, 'prepare', array($order, max(0, (int) $amount_cents)));
-    $client = (isset($prepare['client']) && is_array($prepare['client'])) ? $prepare['client'] : array();
-
-    // The total can fall to 0 or rise from it on the page itself (a shipping
-    // method, a tax): the service's other form goes along, and per_hundred,
-    // 100.00 in the service's units, from which the page's script works out
-    // the amount (assets/js/payment_hosted.js).
-    if ($saves_card && ($client !== array())) {
-        $other = pg_payment_call($key, 'prepare', array($order, ((int) $amount_cents > 0) ? 0 : 10000));
-
-        if ($other['success'] && ((int) $amount_cents > 0)) {
-            $prepare['client'] += array('other' => $other['client'], 'per_hundred' => ((int) ($client['amount'] ?? 0)) * 10000 / (int) $amount_cents);
-        } elseif ($other['success']) {
-            $prepare['client']['other'] = $other['client'] + array('per_hundred' => (int) ($other['client']['amount'] ?? 0));
+        if ($key === '') {
+            return '';
         }
-    }
 
-    return pg_payment_box($key, $prepare, null, !empty($client['blik'])
-        ? _eo_hosted_blik_choice_html(isset($client['payment_method_types']) ? (array) $client['payment_method_types'] : array())
-        : '');
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/subscription_card_saved.php');
+
+        $saves_card = pg_subscription_checkout_saves_card((int) ($_SESSION['ecommerce']['order_id'] ?? 0));
+
+        if (((int) $amount_cents <= 0) && !$saves_card) {
+            return '';
+        }
+
+        $order = db_item("SELECT * FROM orders WHERE id = '" . (int) ($_SESSION['ecommerce']['order_id'] ?? 0) . "'");
+        $order = is_array($order) ? $order : array();
+        // A card kept for renewals is asked for before it is typed (Stripe's
+        // setup_future_usage), as the payment will ask for it.
+        $order['recurring'] = pg_payment_order_recurring((int) ($order['id'] ?? 0));
+        // The checkout shows a payment's waiting page (BLIK): submit_order.php
+        // echoes the page the driver answers.
+        $order['page_step'] = true;
+        $prepare = pg_payment_call($key, 'prepare', array($order, max(0, (int) $amount_cents)));
+        $client = (isset($prepare['client']) && is_array($prepare['client'])) ? $prepare['client'] : array();
+
+        // The total can fall to 0 or rise from it on the page itself (a shipping
+        // method, a tax): the service's other form goes along, and per_hundred,
+        // 100.00 in the service's units, from which the page's script works out
+        // the amount (assets/js/payment_hosted.js).
+        if ($saves_card && ($client !== array())) {
+            $other = pg_payment_call($key, 'prepare', array($order, ((int) $amount_cents > 0) ? 0 : 10000));
+
+            if ($other['success'] && ((int) $amount_cents > 0)) {
+                $prepare['client'] += array('other' => $other['client'], 'per_hundred' => ((int) ($client['amount'] ?? 0)) * 10000 / (int) $amount_cents);
+            } elseif ($other['success']) {
+                $prepare['client']['other'] = $other['client'] + array('per_hundred' => (int) ($other['client']['amount'] ?? 0));
+            }
+        }
+
+        return pg_payment_box($key, $prepare, null, !empty($client['blik'])
+            ? _eo_hosted_blik_choice_html(isset($client['payment_method_types']) ? (array) $client['payment_method_types'] : array())
+            : '');
+    });
 }
 
 /**
@@ -4551,8 +4563,16 @@ function _eo_render_order_totals($sub, $disc, $tax, $ship, $gc_disc, $total, $su
             '<span class="pg-eo-shipping-formatted">' . ($ship > 0 ? $fmt($ship) : '—') . '</span>');
     }
     if ($gc_disc > 0 || !empty($live['gift_card'])) {
-        $html .= $row(lang('Gift card'), '<span class="pg-eo-gift-card-formatted">-' . $fmt($gc_disc) . '</span>', false,
-            ' class="pg-eo-gift-card-row"' . ($gc_disc > 0 ? '' : $hidden));
+        $kinds = $live['gift_kinds'] ?? array('credit' => 0, 'cards' => 1);
+        $parts = $live['gift_parts'] ?? array('credit' => 0, 'cards' => $gc_disc);
+        if ($kinds['credit'] > 0) {
+            $html .= $row(lang('Store credit'), '<span class="pg-eo-store-credit-formatted">-' . $fmt($parts['credit']) . '</span>', false,
+                ' class="pg-eo-store-credit-row"' . ($parts['credit'] > 0 ? '' : $hidden));
+        }
+        if ($kinds['cards'] > 0 || $kinds['credit'] === 0) {
+            $html .= $row(lang('Gift card'), '<span class="pg-eo-gift-card-formatted">-' . $fmt($parts['cards']) . '</span>', false,
+                ' class="' . ($kinds['credit'] > 0 ? 'pg-eo-plain-gift-card-row' : 'pg-eo-gift-card-row') . '"' . ($parts['cards'] > 0 ? '' : $hidden));
+        }
     }
     // Surcharge — only on a site that takes one. The script hides the row
     // while a payment method other than the card is picked.
@@ -5087,15 +5107,17 @@ function _eo_render_shipping_section($recipients, $lf, $form_id, $widget_id, $in
         // The city row takes the country's words, İlçe for Turkey
         // (pg_address_labels_html()).
         $ship_country = ($get('country') !== '') ? $get('country') : _eo_default_country();
-        $row = function ($label, $field, $type = 'text', $required = false, $col = '6') use ($rid, $get, $ship_country) {
+        $row = function ($label, $field, $type = 'text', $required = false, $col = '6') use ($rid, $get, $ship_country, $lf) {
             $name = 'shipping_' . $rid . '_' . $field;
             $req = $required ? ' <span class="text-danger">*</span>' : '';
             $req_attr = $required ? ' required' : '';
             $lab = ($field === 'city') ? pg_address_labels_html($label, 'city', 'shipping_' . $rid . '_country', $ship_country)
                                        : array('text' => h($label), 'attrs' => '');
+            $marks = ($type === 'tel') ? pg_address_phone_box_marks($name, $lf) : array('', '', '');
             return '<div class="col-12 col-md-' . h($col) . ' mb-3">'
                  . '<label class="form-label small fw-semibold" for="' . h($name) . '"' . $lab['attrs'] . '>' . $lab['text'] . $req . '</label>'
-                 . '<input type="' . h($type) . '" class="form-control" id="' . h($name) . '" name="' . h($name) . '" value="' . h($get($field)) . '"' . $req_attr . '>'
+                 . '<input type="' . h($type) . '" class="form-control' . $marks[0] . '" id="' . h($name) . '" name="' . h($name) . '" value="' . h($get($field)) . '"' . $req_attr . $marks[1] . '>'
+                 . $marks[2]
                  . '</div>';
         };
 
@@ -5349,7 +5371,8 @@ function _eo_render_shipping_section($recipients, $lf, $form_id, $widget_id, $in
 // rates need it: pg_order_charges_reachable()), the total shown ('total'),
 // what the applied gift cards pay ('gift_card_discount') and what they could
 // ('gift_card_credit', 'gift_card_cards', 'gift_card_lines':
-// pg_express_order_live_totals()).
+// pg_express_order_live_totals()), and the applied cards in the order they
+// pay ('gift_card_rows': pg_credit_applied_cards()).
 function _eo_render_widget_js($widget_id, $form_id, $needs_shipping, $recipients, $base_path, $totals = array())
 {
     // Always emit at minimum the gift-card delivery-date converter — gift
@@ -5400,6 +5423,9 @@ function _eo_render_widget_js($widget_id, $form_id, $needs_shipping, $recipients
     $_eo_gift_credit  = (int)($totals['gift_card_credit'] ?? 0);
     $_eo_gift_cards   = (int)($totals['gift_card_cards'] ?? 0);
     $_eo_gift_lines   = (int)($totals['gift_card_lines'] ?? 0);
+    $_eo_gift_rows    = json_encode(array_map(function ($card) {
+        return array(!empty($card['credit']) ? 1 : 0, (int)$card['amount']);
+    }, (array)($totals['gift_card_rows'] ?? array())));
     $_eo_other_lines  = (int)($totals['discount'] ?? 0) + (int)($totals['tax'] ?? 0);
     // The "amount charged" row is written in the base currency with its code.
     $_eo_base_symbol  = json_encode(pg_plain_text_currency_symbol(defined('BASE_CURRENCY_SYMBOL') ? BASE_CURRENCY_SYMBOL : ''), JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP);
@@ -5432,7 +5458,7 @@ function _eo_render_widget_js($widget_id, $form_id, $needs_shipping, $recipients
     var TOTAL_SHOWN  = {$_eo_total_shown};
     // What the applied gift cards pay of the drawn total, what they hold
     // (store credit apart) and the part of the total credit cannot pay.
-    var GIFT_DRAWN = {$_eo_gift_drawn}, GIFT_CREDIT = {$_eo_gift_credit}, GIFT_CARDS = {$_eo_gift_cards}, GIFT_LINES = {$_eo_gift_lines};
+    var GIFT_DRAWN = {$_eo_gift_drawn}, GIFT_CREDIT = {$_eo_gift_credit}, GIFT_CARDS = {$_eo_gift_cards}, GIFT_LINES = {$_eo_gift_lines}, GIFT_ROWS = {$_eo_gift_rows};
     var SURCHARGE_UNITS = {$_eo_surcharge_units};
     var MONEY_STEP = {$_eo_money_step};
     var AS_KEPT = {$_eo_as_kept};
@@ -5704,6 +5730,21 @@ function _eo_render_widget_js($widget_id, $form_id, $needs_shipping, $recipients
         drawFigure('subtotal', visitorMoney(json.subtotal));
         drawFigure('discount', '-' + visitorMoney(json.discount));
         drawFigure('tax', json.tax_included || visitorMoney(json.tax));
+        // The tax by name, as pg_tax_lines_html() draws it.
+        (json.tax_lines || []).forEach(function (line, i, lines) {
+            document.querySelectorAll('.pg-eo-tax-formatted').forEach(function (el) {
+                var row = document.createElement('small');
+                row.className = 'pg-tax-line';
+                row.style.cssText = 'display: block; text-align: end; min-width: 9em; overflow-wrap: anywhere';
+                row.appendChild(document.createElement('bdi')).textContent = line.name;
+                if (lines.length > 1) {
+                    row.appendChild(document.createTextNode(' '));
+                    row.appendChild(document.createElement('bdi')).textContent = visitorMoney(line.amount);
+                    row.lastChild.style.whiteSpace = 'nowrap';
+                }
+                el.appendChild(row);
+            });
+        });
         if (json.tax_taken_out) {
             document.querySelectorAll('.pg-eo-tax-formatted').forEach(function (el) {
                 var note = document.createElement('small');
@@ -5733,6 +5774,7 @@ function _eo_render_widget_js($widget_id, $form_id, $needs_shipping, $recipients
         if (hTws) hTws.value = (json.total_with_surcharge / 100).toFixed(2);
         // The renewals' amounts hold the tax too.
         if (json.card_saved) form.querySelectorAll('[data-pg-eo-card-saved]').forEach(function (el) { el.textContent = json.card_saved; });
+        if (json.renewals) form.querySelectorAll('[data-pg-renewal]').forEach(function (el) { el.innerHTML = json.renewals; });
         syncPayment();
         // A method picked on the page is not stored yet: it is counted
         // again on the new baselines.
@@ -6067,6 +6109,17 @@ function _eo_render_widget_js($widget_id, $form_id, $needs_shipping, $recipients
         drawUntaxedNote(SHIP_UNTAXED !== '' && shipCents > 0);
         recomputeSidebarTotal(shipCents);
     }
+    // The store credit in what the applied cards pay, each paying in its turn
+    // (pg_credit_discount_split()).
+    function creditPart(gift) {
+        var left = gift, credit = 0, plain = false;
+        GIFT_ROWS.forEach(function (row) {
+            var take = Math.min(left, row[1]);
+            if (row[0]) credit += take; else plain = true;
+            left -= take;
+        });
+        return plain ? credit : gift;
+    }
     function recomputeSidebarTotal(shipCents) {
         // A page that shows no total keeps the posted one as drawn, so
         // submit_order() still asks the visitor to confirm a higher total.
@@ -6095,8 +6148,13 @@ function _eo_render_widget_js($widget_id, $form_id, $needs_shipping, $recipients
                 cents += Math.round(base * SURCHARGE_UNITS / 100000 / MONEY_STEP) * MONEY_STEP;
             }
         }
-        drawFigure('gift-card', '-' + visitorMoney(gift));
+        // Store credit on a line of its own: the plain cards' line is the rest.
+        var ofCredit = document.querySelector('.pg-eo-store-credit-formatted') ? creditPart(gift) : 0;
+        drawFigure('store-credit', '-' + visitorMoney(ofCredit));
+        showRow('.pg-eo-store-credit-row', creditPart(gift) > 0);
+        drawFigure('gift-card', '-' + visitorMoney(gift - ofCredit));
         showRow('.pg-eo-gift-card-row', gift > 0);
+        showRow('.pg-eo-plain-gift-card-row', gift - creditPart(gift) > 0);
         // A classic layout's subtotal line, hidden while it repeats the total.
         showRow('.pg-eo-subtotal-row', OTHER_LINES + shipCents + gift > 0);
         drawFigure('total-base', visitorMoney(base));

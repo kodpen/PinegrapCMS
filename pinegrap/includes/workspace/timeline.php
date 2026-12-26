@@ -59,7 +59,7 @@ function ws_timeline_channels($viewer)
 
         $readable = ($row['kind'] === 'public')
             || ($row['my_member'] !== null)
-            || (($viewer['role'] < 3) && ws_audit_open($row['id']));
+            || ws_audit_open($row['id'], $viewer);
 
         if ($readable) {
             $out[(int) $row['id']] = $row;
@@ -282,7 +282,7 @@ function ws_timeline_hidden($viewer, $filters)
         WHERE c.kind = 'private' AND me.user_id IS NULL
         ORDER BY c.name") as $row) {
 
-        if (ws_audit_open($row['id'])) {
+        if (ws_audit_open($row['id'], $viewer)) {
             continue;
         }
 

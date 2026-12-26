@@ -70,7 +70,12 @@ function test_erp_kitchen_waybill_address_has_the_postcode()
 // The quote's page writes its days as the e-mail and the PDF beside it do.
 function test_erp_kitchen_quote_page_dates()
 {
-	pg_assert_same(prepare_form_data_for_output('2027-01-31', 'date', false, pg_sw_default_date_format('date')), erp_quote_page_date('2027-01-31'));
+	foreach (array('en', 'tr', 'de') as $language) {
+		list($page, $document) = pg_tr_hold_language($language, function () {
+			return array(erp_quote_page_date('2027-01-31'), erp_document_date('2027-01-31'));
+		});
+		pg_assert_same($document, $page, $language);
+	}
 
 	$page = erp_kitchen_test_source('erp_quote.php');
 	pg_assert_same(2, substr_count($page, "erp_quote_page_date((string) \$quote['valid_until'])"), 'the open and the expired page');

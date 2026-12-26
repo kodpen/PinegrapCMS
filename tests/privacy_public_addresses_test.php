@@ -21,6 +21,7 @@ require_once(PG_FUNCTIONS_DIR . '/includes/fn/privacy_public_addresses.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_proofs.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/event_tickets.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/privacy_requests.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/privacy_erase_state.php');
 
 function test_privacy_order_erased()
 {
@@ -85,7 +86,11 @@ function test_privacy_erased_ticket_still_admits()
 	$tables = pg_privacy_erase_tables();
 
 	foreach ($tables as $key => $spec) {
-		pg_assert_false(in_array($spec['table'] ?? $key, array('event_tickets', 'event_ticket_checkins', 'order_items'), true), $key . ': a ticket and its line are not touched');
+		pg_assert_false(in_array($spec['table'] ?? $key, array('event_tickets', 'event_ticket_checkins'), true), $key . ': a ticket is not touched');
+
+		if (($spec['table'] ?? $key) === 'order_items') {
+			pg_assert_same(array('add_watcher' => ''), $spec['fields'], $key . ': a line loses its watcher alone');
+		}
 	}
 
 	pg_assert_same(array(), array_intersect(array('status', 'order_number', 'currency_code'), array_keys($tables['orders']['fields'])), 'nor is the order\'s state');

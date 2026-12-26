@@ -191,7 +191,7 @@ function test_assistant_panel_header_prints_the_state()
 	pg_assert_contains('data-pg-assistant-failed="An error occurred.">', $open, 'printed open');
 	pg_assert_contains('data-pg-assistant-failed="An error occurred." hidden>', $shut, 'printed shut');
 	pg_assert_contains('<h2 class="pg-title-status pg-assistant-title" id="pg_assistant_title">Assistant</h2>', $open, 'its title');
-	pg_assert_contains('aria-label="Open in Workspace"', $open, 'Open in Workspace');
+	pg_assert_false(strpos($open, 'Open in Workspace') !== false, 'no way out to a talk of the Workspace\'s own');
 	pg_assert_contains('<span class="pg-assistant-more"></span>', $open, 'the place of More');
 	pg_assert_contains('pg-assistant-close', $open, 'Close');
 	pg_assert_contains('pg-assistant-back', $open, 'the phone\'s back arrow');
@@ -318,12 +318,8 @@ function test_assistant_panel_attach_from_the_file_manager()
 	pg_assert_contains('((file && !file.library) ? sendFile(request, file) : send(request))', $talk, 'a copy goes by its id, not as a form part');
 }
 
-function test_assistant_panel_workspace_picker_and_ring()
+function test_assistant_panel_ring_and_picker_list()
 {
-	// The picker in the Workspace opens the other talk in place.
-	$workspace = pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/workspace.js');
-	pg_assert_contains("onPick: function (key) {\n                        self.showAssistant(key);", $workspace);
-
 	// The ring's hole is see-through: no ground laid over a pie.
 	$css = pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/css/backend_assistant_context.src.css');
 	$after = substr($css, strpos($css, '.pg-assistant-ring::after {'), 600);
@@ -377,7 +373,7 @@ function test_assistant_panel_talk_lines()
 function test_assistant_panel_script()
 {
 	$bundles = pg_js_bundles();
-	pg_assert_same(array('assets/js/pg_assistant_context.js', 'assets/js/pg_assistant_plans.js', 'assets/js/pg_assistant_feedback.js', 'assets/js/pg_assistant_permission.js', 'assets/js/pg_assistant_pieces.js', 'assets/js/pg_assistant_talk.js', 'assets/js/pg_assistant_cards.js', 'assets/js/pg_assistant_watch.js', 'assets/js/pg_assistant_fill.js', 'assets/js/pg_assistant_panel.js'), $bundles['assets/js/pg_assistant.min.js'] ?? null, 'one bundle: the Context, the background pieces, the talk, its cards, the screen\'s text and fields, then the column');
+	pg_assert_same(array('assets/js/pg_assistant_ask.js', 'assets/js/pg_assistant_context.js', 'assets/js/pg_assistant_plans.js', 'assets/js/pg_assistant_feedback.js', 'assets/js/pg_assistant_permission.js', 'assets/js/pg_assistant_pieces.js', 'assets/js/pg_assistant_talk.js', 'assets/js/pg_assistant_cards.js', 'assets/js/pg_assistant_watch.js', 'assets/js/pg_assistant_fill.js', 'assets/js/pg_assistant_panel.js'), $bundles['assets/js/pg_assistant.min.js'] ?? null, 'one bundle: the Context, the background pieces, the talk, its cards, the screen\'s text and fields, then the column');
 
 	$panel = pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/pg_assistant_panel.js');
 	$talk = pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/pg_assistant_talk.js');
@@ -392,7 +388,7 @@ function test_assistant_panel_script()
 	pg_assert_contains('talk.focus();', $panel);
 	pg_assert_contains('back.focus();', $panel);
 	pg_assert_contains('window.matchMedia("(max-width: 1199.98px)")', $panel);
-	pg_assert_contains('!covering || !covering.matches', $panel, 'never the docked column');
+	pg_assert_contains('|| !over()) {', $panel, 'never the docked column');
 
 	// The talk is a log; a new answer is said once.
 	pg_assert_contains('log.setAttribute("role", "log");', $talk);
@@ -460,9 +456,10 @@ function test_assistant_panel_folds_lines_asked_elsewhere()
 		array('fold', 'Studio · About', array(4)),
 		array('line', 5),
 		array('line', 6),
-		array('fold', 'Workspace', array(7)),
-		array('fold', 'Workspace', array(8, 9)),
-	), json_decode($out[0] ?? '', true), 'a run of one place is one row, a line with no place stays with its run, the panel\'s own lines stand, a new day starts a new row');
+		array('line', 7),
+		array('line', 8),
+		array('line', 9),
+	), json_decode($out[0] ?? '', true), 'a run of one place is one row, a line with no place stays with its run, the panel\'s own lines and the Workspace\'s stand, a new day starts a new row');
 	pg_assert_same(9, json_decode($out[1] ?? '', true), 'a holder with no place of its own folds nothing');
 }
 

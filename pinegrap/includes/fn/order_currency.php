@@ -233,6 +233,22 @@ function pg_money_sign_pattern()
 }
 
 /**
+ * A currency symbol without the blank it is stored with: the installer keeps
+ * "AED" with a no-break space after it, which trim() leaves on. The blank may
+ * be an entity. Pure.
+ *
+ * @param string|null $symbol  as stored or decoded
+ * @return string
+ */
+function pg_money_symbol_bare($symbol)
+{
+    $blank = '(?:[\s\x{00A0}\x{202F}]|&nbsp;|&#160;|&#x0*a0;)+';
+    $bare = preg_replace('/^' . $blank . '|' . $blank . '$/iu', '', (string) $symbol);
+
+    return ($bare === null) ? trim((string) $symbol) : $bare;
+}
+
+/**
  * A figure with its currency sign where the language writes it: the one place
  * that puts the two together (software_place_money() and pgMoneyPlaced() are
  * its twins in the scripts). A currency code stays after the figure in every
@@ -257,7 +273,7 @@ function pg_money_placed($figure, $symbol, $suffix = '', $sign = '', $pattern = 
     // A symbol stored with a blank of its own ("CHF ") brings it only where
     // the language writes the sign right before the figure.
     if ($pattern !== '-¤1') {
-        $symbol = trim((string) $symbol);
+        $symbol = pg_money_symbol_bare($symbol);
     }
 
     return strtr($pattern, array('-' => $sign, '¤' => (string) $symbol, '1' => (string) $figure)) . $suffix;
@@ -288,7 +304,7 @@ function pg_money_code_of($symbol, $suffix = '')
     }
 
     $plain = function ($value) {
-        return trim(html_entity_decode((string) $value, ENT_QUOTES | ENT_HTML5, 'UTF-8'));
+        return pg_money_symbol_bare(html_entity_decode((string) $value, ENT_QUOTES | ENT_HTML5, 'UTF-8'));
     };
     $symbol = $plain($symbol);
 
@@ -1465,7 +1481,9 @@ function pg_order_kept_in($order_id)
  * Starts drawing an order on the site: until pg_order_display_end(), the
  * site's money functions (prepare_price_for_output(), pg_visitor_amount(),
  * pg_visitor_money()) print that order's amounts in its own currency when it
- * is kept in another than the base. Reads the order's currency by id.
+ * is kept in another than the base. Reads the order's currency by id; one
+ * the move to another base currency has not reached yet prints in the old
+ * base (pg_order_in_move()).
  *
  * @param int $order_id
  * @return array|null  the display before, for pg_order_display_end()
@@ -1479,7 +1497,7 @@ function pg_order_display_begin($order_id)
     }
 
     $market = pg_schema_has('orders', 'market_id');
-    $row = db_item("SELECT charged_currency" . ($market ? ", market_id" : "") . " FROM orders WHERE id = '" . (int) $order_id . "' LIMIT 1");
+    $row = pg_order_in_move(db_item("SELECT id, status, order_date, charged_currency" . ($market ? ", market_id" : "") . " FROM orders WHERE id = '" . (int) $order_id . "' LIMIT 1"));
     $code = pg_order_currency_code(isset($row['charged_currency']) ? $row['charged_currency'] : '');
     $base = defined('BASE_CURRENCY_CODE') ? (string) BASE_CURRENCY_CODE : '';
 

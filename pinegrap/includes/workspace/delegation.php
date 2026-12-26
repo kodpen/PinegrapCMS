@@ -656,6 +656,49 @@ function ws_task_run_may_read($is_agent, $agent_problem, $has_channel, $channel_
 }
 
 /**
+ * The task a request gives the assistant it is addressed to: what the task
+ * block of the request and its brief both read. Handing the task over, or
+ * asking on it, is the permission, for that task and that assistant alone,
+ * whatever the scopes of its application. It is given while the request is
+ * open, the person who asked sees the task, and the task is in no channel or
+ * in one that still lets the assistant be asked (ws_task_run_may_read()).
+ * Whose request it is, is the caller's to know: each reads only its own.
+ *
+ * @param array|null $asker
+ * @param array      $row   ws_ai_requests, with task_id
+ * @return array context (ws_task_delegation_context(), null when nothing is
+ *               given), error (why, '' when it is given)
+ */
+function ws_task_run_given($asker, $row)
+{
+    $none = function ($error) {
+        return array('context' => null, 'error' => $error);
+    };
+
+    if (!ws_delegation_status_open($row['status'] ?? '')) {
+        return $none(lang('This request is already closed.'));
+    }
+
+    $context = is_array($asker) ? ws_task_delegation_context($asker, $row) : null;
+
+    if (!$context) {
+        return $none(lang('The task could not be found, or the person who asked may no longer see it.'));
+    }
+
+    $task = $context['task'];
+    $agent = (string) ($row['agent'] ?? '');
+    $is_agent = ws_assistant_is_agent($agent);
+    $channel = ((int) $task['channel_id'] > 0) ? ws_channel($task['channel_id']) : null;
+    $problem = $is_agent ? ws_agent_task_problem($agent, $task) : '';
+
+    if (!ws_task_run_may_read($is_agent, $problem, (bool) $channel, !$is_agent && $channel && ws_claude_channel_allowed($channel))) {
+        return $none($is_agent ? $problem : lang('Claude may not be asked in the channel of this task.'));
+    }
+
+    return array('context' => $context, 'error' => '');
+}
+
+/**
  * An instruction as it is kept: one block of text, tags as tokens, cut to
  * the length a run takes.
  *
@@ -767,7 +810,7 @@ function ws_task_delegation_run_check($viewer, $task, $key)
     // person's run is never held back, an application's call is refused once
     // the hour is full and is told so at once.
     if (ws_assistant_is_agent($key)) {
-        if (!ws_agent_call_by_person() && (ws_agent_brake(0, ws_agent_hour_count($key), ws_agent_hourly_max(ws_agent((int) ws_agent_request_parse($key)['id']))) !== '')) {
+        if (!ws_agent_call_by_person() && (ws_agent_brake(0, ws_agent_hour_count($key), ws_agent_hourly_max(ws_assistant_agent_row($key))) !== '')) {
             return $fail(lang(array('string' => '@{var:1} was not woken: it was woken too often in the last hour.', 'vars' => ltrim((string) ws_assistant($key)['handle'], '@'))));
         }
 
@@ -1245,6 +1288,8 @@ function ws_task_delegation_detail($viewer, $task)
     $open = false;
     $waiting = 0;
     $drawing = false;
+    ws_ai_cards_load();
+    $pages = ws_ai_pages_places(array_column($rows, 'id'));
 
     foreach ($rows as $row) {
         $agent = (string) ($row['agent'] ?? 'claude');
@@ -1259,9 +1304,11 @@ function ws_task_delegation_detail($viewer, $task)
             $waiting += ($change['status'] === 'pending') ? 1 : 0;
         }
 
-        ws_ai_cards_load();
         $made = ws_ai_made_of($viewer, $row);
         $drawing = $drawing || !empty($made['waiting']);
+
+        // A page it proposed to change stands in the asker's talk.
+        $line = ws_ai_task_page_line($viewer, $row, $pages[(int) $row['id']] ?? null);
 
         $runs[] = array(
             'id'          => (int) $row['id'],
@@ -1273,7 +1320,7 @@ function ws_task_delegation_detail($viewer, $task)
             'asked_by'    => $people[(int) $row['requested_by']]['name'] ?? ws_person_name($row['requested_by']),
             'asked_at'    => ws_time_label($row['created_at']),
             'instruction' => ((string) $row['note_text'] !== '') ? ws_render_body((string) $row['note_text'], $refs) : '',
-            'answer'      => (($row['status'] === 'answered') && ((string) $row['note_reply'] !== '')) ? ws_render_body((string) $row['note_reply'], $refs) : '',
+            'answer'      => (($row['status'] === 'answered') && ((string) $row['note_reply'] !== '')) ? ws_render_body((string) $row['note_reply'] . (($line !== '') ? "\n\n" . $line : ''), $refs) : '',
             'answered_at' => ((int) $row['answered_at'] > 0) ? ws_time_label($row['answered_at']) : '',
             'status'      => (string) $row['status'],
             'label'       => $state['label'],

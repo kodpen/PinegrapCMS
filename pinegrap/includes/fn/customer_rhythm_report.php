@@ -396,6 +396,25 @@ function pg_customer_rhythm_days_since($row, $now)
 }
 
 /**
+ * How long ago a time was, by the calendar as the date beside it reads:
+ * "today", "1 day ago" for all of yesterday, "12 days ago". Pure.
+ *
+ * @param int $time
+ * @param int $now
+ * @return string
+ */
+function pg_customer_rhythm_days_ago($time, $now)
+{
+    // Noon to noon: a day of 23 or 25 hours is one day too.
+    $noon = function ($at) {
+        return mktime(12, 0, 0, (int) date('n', $at), (int) date('j', $at), (int) date('Y', $at));
+    };
+    $days = (int) max(0, round(($noon((int) $now) - $noon((int) $time)) / 86400));
+
+    return ($days === 0) ? lang('today') : lang(array('string' => '{var:1} day{suffix:1} ago', 'vars' => $days, 'suffix' => ($days === 1) ? '' : 's'));
+}
+
+/**
  * The list's columns; the keys are its sort codes.
  *
  * @param bool $names  whether the reader may see names
@@ -490,7 +509,7 @@ function pg_customer_rhythm_list_row($record, $names, $now, $may_name = false)
         'expected' => pg_list_cell(h(pg_report_view_money((int) $record['expected_value'], $symbol)), 'text-end'),
         'chance' => pg_list_cell(h(lang(array('string' => '{var:1}%', 'vars' => array((int) $record['chance'])))), 'text-end'),
         'orders' => pg_list_cell(pg_format_number((int) $record['orders'], 0), 'text-end'),
-        'last' => pg_list_cell($date($record['last_order_at']) . '<div class="fg-secondary small">' . h(lang(array('string' => '{var:1} days ago', 'vars' => array(pg_customer_rhythm_days_since($record, $now))))) . '</div>', 'text-nowrap', array('data-pg-sort-value' => (string) (int) $record['last_order_at'])),
+        'last' => pg_list_cell($date($record['last_order_at']) . (((int) $record['last_order_at'] > 0) ? '<div class="fg-secondary small">' . h(pg_customer_rhythm_days_ago($record['last_order_at'], $now)) . '</div>' : ''), 'text-nowrap', array('data-pg-sort-value' => (string) (int) $record['last_order_at'])),
         'interval' => pg_list_cell(($interval > 0) ? h(lang(array('string' => '{var:1} days', 'vars' => array($interval)))) : '<span class="fg-secondary">—</span>', 'text-end'),
         'next_due' => pg_list_cell($date($record['next_due_at']), 'text-nowrap', array('data-pg-sort-value' => (string) (int) $record['next_due_at'])),
     ), $figures));
@@ -587,6 +606,8 @@ function pg_customer_rhythm_list_source($user, $params)
         'list' => 'customer_rhythm',
         'columns' => pg_customer_rhythm_list_columns($names),
         'from' => $from,
+        // The names join one row each: only a search needs them to count.
+        'count_from' => 'customer_rhythm',
         'where' => ($stage !== '') ? 'customer_rhythm.stage = ?' : '',
         'params' => ($stage !== '') ? array(pg_customer_rhythm_stage_code($stage)) : array(),
         'id' => 'customer_rhythm.id',
@@ -952,18 +973,20 @@ function pg_customer_rhythm_report_html($user, $stage, $names, $refused = null)
         </tr>';
     }
 
-    if ($rows === '') {
-        $rows = '<tr><td colspan="5" class="fg-secondary">' . h(lang('No product has a rhythm yet: it needs 10 repeat purchases from 5 customers, or its group does.')) . '</td></tr>';
-    }
+    // Without a product the sentence stands in the frame, not in a cell over
+    // columns a phone does not show.
+    $products_html = ($rows === '')
+        ? '<p class="fg-secondary m-5">' . h(lang('No product has a rhythm yet: it needs 10 repeat purchases from 5 customers, or its group does.')) . '</p>'
+        : '<table class="pg-report-table">
+                    <thead><tr><th>' . h(lang('Product')) . '</th><th class="text-end">' . h(lang('Days per unit')) . '</th><th class="text-end">' . h(lang('Repeat purchases')) . '</th><th class="text-end">' . h(lang('Customers')) . '</th><th>' . h(lang('Learnt from')) . '</th></tr></thead>
+                    <tbody>' . $rows . '</tbody>
+                </table>';
 
     $output .= '
         <section class="pg-card pg-report-frame mt-7" aria-labelledby="pg_rhythm_products_title">
             <div class="pg-report-frame-head"><h3 class="pg-report-frame-title" id="pg_rhythm_products_title">' . h(lang('Products with a rhythm')) . '</h3><span class="pg-report-frame-note">' . h(lang(array('string' => 'Days per unit between two purchases by the same customer, over 24 months. {var:1} products have a rhythm; those with the most repeat purchases are shown.', 'vars' => array(pg_format_number((int) ($summary['products_all'] ?? 0), 0))))) . '</span></div>
             <div class="pg-report-frame-body">
-                <table class="pg-report-table">
-                    <thead><tr><th>' . h(lang('Product')) . '</th><th class="text-end">' . h(lang('Days per unit')) . '</th><th class="text-end">' . h(lang('Repeat purchases')) . '</th><th class="text-end">' . h(lang('Customers')) . '</th><th>' . h(lang('Learnt from')) . '</th></tr></thead>
-                    <tbody>' . $rows . '</tbody>
-                </table>
+                ' . $products_html . '
             </div>
         </section>';
 

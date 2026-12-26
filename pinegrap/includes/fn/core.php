@@ -252,6 +252,10 @@ function pg_db_run($query)
         output_error(lang('No database connection.'));
     }
 
+    if (function_exists('pg_folder_rights_drop')) {
+        pg_folder_rights_drop($query);
+    }
+
     $counters = &pg_db_counters();
 
     $started = microtime(true);
@@ -385,6 +389,10 @@ function db_q($sql, array $params = array())
         return false;
     }
 
+    if (function_exists('pg_folder_rights_drop')) {
+        pg_folder_rights_drop($query);
+    }
+
     $counters = &pg_db_counters();
 
     $started = microtime(true);
@@ -396,7 +404,28 @@ function db_q($sql, array $params = array())
 
     pg_db_kept_drop($query);
 
+    if ($result === false) {
+        pg_db_refused(1);
+    }
+
     return $result;
+}
+
+/**
+ * How many statements of db_q() the database has refused in this request:
+ * for a caller that has to know whether everything it called went through
+ * (pg_privacy_erase_guard()), also where a function goes on after a false.
+ *
+ * @param int $more
+ * @return int
+ */
+function pg_db_refused($more = 0)
+{
+    static $refused = 0;
+
+    $refused += (int) $more;
+
+    return $refused;
 }
 
 // ─── Reads kept while a page is drawn ────────────────────────────────────────
@@ -411,10 +440,18 @@ function db_q($sql, array $params = array())
 // drops them all. Outside pg_db_keeping() nothing is kept: a long job sees what
 // other requests write. A write through mysqli_query() itself is not seen here:
 // what a page draws writes with these helpers or db_q().
+//
+// A page's drawing keeps answers. Work that writes what stock or money rests on
+// keeps none: it runs inside pg_db_not_keeping(), whoever calls it.
+// Where each may stand: docs/memory/core/pg-db-keeping.md.
+
+// The most questions whose answers are kept. A page of 40 lines keeps up to
+// 93 (0.2 MB), one of 100 lines 147; past it a read asks the database.
+define('PG_DB_KEPT_MAX', 500);
 
 function &pg_db_kept()
 {
-    static $kept = array('open' => 0, 'answers' => array());
+    static $kept = array('open' => 0, 'answers' => array(), 'page' => null, 'writes' => 0);
 
     return $kept;
 }
@@ -446,6 +483,29 @@ function pg_db_keeping($draw)
         if ($kept['open'] === 0) {
             $kept['answers'] = array();
         }
+    }
+}
+
+/**
+ * Runs $work with no answer kept, wherever it is called from: what was kept
+ * is dropped, and keeping goes on empty when the work ends. The work reads
+ * what other requests write meanwhile.
+ *
+ * @param callable $work
+ * @return mixed what $work returns
+ */
+function pg_db_not_keeping($work)
+{
+    $kept = &pg_db_kept();
+    $open = $kept['open'];
+    $kept['open'] = 0;
+    $kept['answers'] = array();
+
+    try {
+        return call_user_func($work);
+    } finally {
+        $kept['open'] = $open;
+        $kept['answers'] = array();
     }
 }
 
@@ -492,11 +552,29 @@ function pg_db_kept_drop($query)
 {
     $kept = &pg_db_kept();
 
-    if (!$kept['answers']) {
+    if (!$kept['answers'] && ($kept['page'] === null)) {
         return;
     }
 
     $words = pg_db_written_words($query);
+
+    if ($kept['page'] !== null) {
+        if ($words !== array()) {
+            $kept['writes']++;
+        }
+
+        if ($words === null) {
+            $kept['page'] = array();
+        }
+
+        foreach ((array) $words as $word) {
+            foreach (array_keys($kept['page']) as $text) {
+                if (stripos((string) $text, $word) !== false) {
+                    unset($kept['page'][$text]);
+                }
+            }
+        }
+    }
 
     if ($words === null) {
         // The request a lock waited for may have changed an order or a stock,
@@ -523,7 +601,8 @@ function pg_db_kept_drop($query)
 
 /**
  * Keeps the answer of a read ahead of its question: a page that reads the
- * rows of all its lines at once hands each line its own.
+ * rows of all its lines at once hands each line its own. Past PG_DB_KEPT_MAX
+ * questions no new one is kept.
  *
  * @param string $kind   the helper that will ask, 'db_items' for db_q_rows()
  * @param string $query  the text it will ask with
@@ -533,7 +612,7 @@ function pg_db_keep($kind, $query, $answer)
 {
     $kept = &pg_db_kept();
 
-    if (($kept['open'] > 0) && pg_db_keepable($query)) {
+    if (($kept['open'] > 0) && (isset($kept['answers'][$query]) || (count($kept['answers']) < PG_DB_KEPT_MAX)) && pg_db_keepable($query)) {
         $kept['answers'][$query][$kind] = $answer;
     }
 }
@@ -554,6 +633,81 @@ function pg_db_kept_answer($kind, $query)
     }
 
     return null;
+}
+
+/**
+ * Calls $draw, the drawing of the one page a visitor asked for, with the
+ * answers of the reads that name themselves kept until it returns
+ * (pg_page_read()). Every other read runs as often as it is asked, and a page
+ * a job, an e-mail or a score draws is not drawn inside it, so it keeps
+ * nothing.
+ *
+ * @param callable $draw
+ * @return mixed what $draw returns
+ */
+function pg_page_drawing($draw)
+{
+    $kept = &pg_db_kept();
+    $before = $kept['page'];
+    $kept['page'] = array();
+
+    try {
+        return call_user_func($draw);
+    } finally {
+        $kept['page'] = $before;
+    }
+}
+
+/**
+ * The answer of a read several parts of a page ask for, worked out once while
+ * the page is drawn (pg_page_drawing()), each time outside it. $text is the
+ * question: it holds the name of every table the answer comes from, since a
+ * write to a table drops each kept answer whose text names it, and whatever
+ * else the answer depends on (the visitor, the order).
+ *
+ * @param string   $text
+ * @param callable $read
+ * @return mixed
+ */
+function pg_page_read($text, $read)
+{
+    $kept = &pg_db_kept();
+
+    if ($kept['page'] === null) {
+        return call_user_func($read);
+    }
+
+    if (array_key_exists($text, $kept['page'])) {
+        return $kept['page'][$text];
+    }
+
+    $writes = $kept['writes'];
+    $answer = call_user_func($read);
+
+    // An answer worked out around a write may hold what was there before it.
+    if (($writes === $kept['writes']) && ($kept['page'] !== null)) {
+        $kept['page'][$text] = $answer;
+    }
+
+    return $answer;
+}
+
+/** db_value() through pg_page_read(). */
+function db_page_value($query)
+{
+    return pg_page_read('db_value ' . $query, function () use ($query) { return db_value($query); });
+}
+
+/** db_item() through pg_page_read(). */
+function db_page_item($query)
+{
+    return pg_page_read('db_item ' . $query, function () use ($query) { return db_item($query); });
+}
+
+/** db_items() through pg_page_read(). */
+function db_page_items($query)
+{
+    return pg_page_read('db_items ' . $query, function () use ($query) { return db_items($query); });
 }
 
 /**
@@ -1738,7 +1892,9 @@ function pg_csv_export_time($timestamp, $date_format = null, $time_format = null
 // $encoding is the character set a person picked, '' for none; a byte order
 // mark wins over it, and it wins over valid UTF-8 and the guess.
 // Returns the handle, or false with $error 'open' when the file cannot be
-// opened, 'write' when its copy does not fit the temporary folder, 'set' when
+// opened, 'write' when its copy does not fit the temporary folder, 'rows' when
+// a spreadsheet kept each row in one cell and one of them cannot be taken out
+// again (includes/fn/csv_rows_in_cells.php), 'set' when
 // the picked name is not one of the list and 'letters' when the file cannot
 // be in the picked set (pg_csv_open_message() has the sentence for each).
 // $read says what was read: pg_csv_read_state().
@@ -1790,7 +1946,7 @@ function pg_csv_open($path, &$error = '', $encoding = '', &$read = null)
     fseek($handle, $start);
 
     if (($cr === false) || (($lf !== false) && ($lf <= $cr + 1))) {
-        return $handle;
+        return pg_csv_rows_apart($handle, $error, $read);
     }
 
     $copy = fopen('php://temp', 'w+');
@@ -1819,9 +1975,28 @@ function pg_csv_open($path, &$error = '', $encoding = '', &$read = null)
 
     if (!$copy) {
         $error = $read['error'] = 'write';
+        return false;
     }
 
-    return $copy;
+    return pg_csv_rows_apart($copy, $error, $read);
+}
+
+// The handle of pg_csv_open() with each row in cells of its own, for a comma
+// separated file a spreadsheet opened with every row in one cell and saved so
+// (pg_csv_rows_in_cells_handle()). Any other file keeps its handle. False with
+// $error 'rows' and the line in $read when a row cannot be taken apart.
+function pg_csv_rows_apart($handle, &$error, &$read)
+{
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/csv_rows_in_cells.php');
+
+    $handle = pg_csv_rows_in_cells_handle($handle, $line);
+
+    if (!$handle) {
+        $error = $read['error'] = ($line > 0) ? 'rows' : 'write';
+        $read['line'] = $line;
+    }
+
+    return $handle;
 }
 
 // What a CSV file was read as: encoding ('windows-1252', as
@@ -1829,7 +2004,7 @@ function pg_csv_open($path, &$error = '', $encoding = '', &$read = null)
 // person's, 'utf-8' its bytes, 'answer' the server it was fetched from, 'guess'
 // the site's language), error (as
 // pg_csv_open()'s, '' when it was read) and line, the first line of the file
-// that is not in the picked set.
+// that is not in the picked set, or whose row cannot be taken out of its cell.
 function pg_csv_read_state($encoding = '', $source = '', $error = '', $line = 0)
 {
     return array('encoding' => $encoding, 'source' => $source, 'error' => $error, 'line' => $line);
@@ -1850,8 +2025,10 @@ function pg_csv_read_text($read)
 }
 
 // The sentence for a file pg_csv_open() refused; $read, as it set it, names
-// the set and the line of a pick the file cannot be in. Not escaped.
-function pg_csv_open_message($error, $read = null)
+// the set and the line of a pick the file cannot be in. $advice is what to do
+// about a file whose rows stand in one cell each ('rows'), where the importer
+// knows better than the general sentence. Not escaped.
+function pg_csv_open_message($error, $read = null, $advice = '')
 {
     if ($error === 'set') {
         return lang('That character set is not one a file can be read in here. Choose one from the list.');
@@ -1862,6 +2039,12 @@ function pg_csv_open_message($error, $read = null)
             pg_text_encoding_label(isset($read['encoding']) ? $read['encoding'] : ''),
             isset($read['line']) ? (int) $read['line'] : 0,
         )));
+    }
+
+    if ($error === 'rows') {
+        return lang(array('string' => 'The spreadsheet that saved this file kept each row in one cell, and line {var:1} cannot be taken apart again without a change to its text, so the file cannot be imported.', 'vars' => array(
+            isset($read['line']) ? (int) $read['line'] : 0,
+        ))) . ' ' . (($advice !== '') ? $advice : lang('Export the list again as an Excel workbook (.xlsx) and make your change in that file. If there is no such export, open the CSV file in Excel with Data > From Text/CSV and choose the comma as the delimiter.'));
     }
 
     return ($error === 'open')
@@ -2704,6 +2887,11 @@ function output_error($error_message, $response_code = 0)
         if (function_exists('pg_sw_error_context')) {
             pg_sw_error_context($error_message, $response_code);
         }
+        // While the site's pages are held there is no error page to draw it
+        // in (get_error_screen()): the notice stands under the site's name.
+        if (((int) $response_code === 503) && pg_page_type_screen_kept_to_panel()) {
+            $content = pg_maintenance_card($error_message, _pg_member_site_name());
+        }
         $screen = get_error_screen($content);
         // The screen leaves the way a page does (get_page.php): the language
         // of the site, or of the language the address was asked in with the
@@ -3355,7 +3543,7 @@ function pg_date_day_month($timestamp, $year = false, $language = null)
  * punctuation. The names it writes are English; the callers put in the
  * panel language's names after.
  *
- *   'long'  'l, j F, Y'  'l, F j, Y'  German 'l, j. F Y', Spanish 'l, j \d\e F \d\e Y',
+ *   'long'  'l, j F Y'   'l, F j, Y'  German 'l, j. F Y', Spanish 'l, j \d\e F \d\e Y',
  *                                     French 'l j F Y'
  *   'short' 'D j M Y'    'D M j Y'    German 'D., j. M Y'
  *   'plain' 'j M Y'      'M j Y'      German 'j. M Y'
@@ -3385,7 +3573,9 @@ function pg_date_pattern($size, $date_format = null, $year = true, $language = n
     if ($year && ($of !== '')) {
         $year_format = ' ' . $of . ' Y';
     } elseif ($year) {
-        $year_format = (($size === 'long') && !$dot && !$bare) ? ', Y' : ' Y';
+        // The comma before the year belongs to the month-first order alone:
+        // "December 25, 2026", but "25 December 2026".
+        $year_format = (($size === 'long') && ($date_format === 'month_day')) ? ', Y' : ' Y';
     }
     if ($size === 'long') {
         return ($bare ? 'l ' : 'l, ') . $day_and_month . $year_format;
@@ -3797,7 +3987,7 @@ function get_absolute_time($properties)
     $absolute_time = strtr($absolute_time, $names);
 
     // The long date and time: the translated date, then the time, joined in
-    // the language's words ("Saturday, 31 October, 2026 at 16:12 +03"). The
+    // the language's words ("Saturday, 31 October 2026 at 16:12 +03"). The
     // time is kept out of the name table, so a zone abbreviation is never
     // read as a day name.
     if ($long_time !== null) {
@@ -4454,7 +4644,8 @@ function pg_install_time_formats($config, $language)
 /**
  * pg_short_time_text() for the installer and the upgrade screen, which run
  * without init.php: DATE_FORMAT and TIME_FORMAT are not defined there, and a
- * new server has no config table or no database connection yet.
+ * new server has no config table or no database connection yet. The zone is
+ * the person's own, else the site's, else the server's (pg_install_zone()).
  *
  * @param int    $timestamp
  * @param string $parts     as pg_short_time_text()
@@ -4480,7 +4671,16 @@ function pg_install_short_time_text($timestamp, $parts = 'date_and_time')
 
     list($date_format, $time_format) = pg_install_time_formats($config, defined('SOFTWARE_LANGUAGE') ? SOFTWARE_LANGUAGE : 'en');
 
-    return pg_short_time_text($timestamp, $parts, $date_format, $time_format);
+    $zone = function_exists('pg_install_zone') ? pg_install_zone() : '';
+
+    if ($zone === '') {
+        return pg_short_time_text($timestamp, $parts, $date_format, $time_format);
+    }
+
+    $moment = new DateTime('@' . (int) $timestamp);
+    $moment->setTimezone(pg_timezone_object($zone));
+
+    return $moment->format(pg_short_time_pattern($parts, $date_format, $time_format));
 }
 // The help text that shows how a time is typed on the site's clock:
 // 'HH:mm' with the 24-hour clock, 'h:mm AM/PM' otherwise.
@@ -4613,13 +4813,22 @@ function pg_fields_script_tags()
 
 
 // What the date-and-time control (assets/js/pg_datetime.js) needs from the
-// site: the clock its time row shows (24 with the 24-hour setting, else 12,
-// as pg_time_format_code() reads it), the word on its Done button, and the
-// screen-reader names of the calendar's parts, which vanilla-calendar-pro
-// has in English only.
-function pg_calendar_settings($time_format = null)
+// site: the order its dates are read and written in, the one the server reads
+// them back with (prepare_form_data_for_input()), so a screen that prints no
+// get_date_picker_format() has it too; the day the week starts on in the
+// person's language; the clock its time row shows (24 with the 24-hour
+// setting, else 12, as pg_time_format_code() reads it), the word on its Done
+// button, and the screen-reader names of the calendar's parts, which
+// vanilla-calendar-pro has in English only.
+function pg_calendar_settings($time_format = null, $date_format = null)
 {
+    if ($date_format === null) {
+        $date_format = defined('DATE_FORMAT') ? DATE_FORMAT : 'month_day';
+    }
+
     return array(
+        'dateOrder' => ($date_format == 'month_day') ? 'month_day' : 'day_month',
+        'firstDay' => (int) pg_software_language_first_day(lang(array('info' => ''))),
         'timeMode' => (pg_time_format_code($time_format) === 'H:i') ? 24 : 12,
         'done' => lang('Done'),
         'labels' => array(
@@ -5705,10 +5914,13 @@ function who_is_online($check_time = 50)
         // Prefer session user id if available
         if (isset($_SESSION['sessionuserid']) && $_SESSION['sessionuserid'] !== '') {
             $user_id = (int) $_SESSION['sessionuserid'];
+            // A time ahead of the database's clock is written over too; the
+            // difference of the two would fail the query below zero, as the
+            // column is unsigned.
             $query = "UPDATE user
                       SET user_online_timestamp = UNIX_TIMESTAMP()
                       WHERE user_id = ?
-                        AND (UNIX_TIMESTAMP() - user_online_timestamp) > ?";
+                        AND user_online_timestamp NOT BETWEEN UNIX_TIMESTAMP() - ? AND UNIX_TIMESTAMP()";
             db_q($query, array((string) $user_id, (int) $ct));
             return;
         }

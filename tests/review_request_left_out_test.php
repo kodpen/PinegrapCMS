@@ -84,7 +84,7 @@ function db_item($sql) { $rows = db_items($sql); return $rows ? $rows[0] : null;
 function db_value($sql) { $row = db_item($sql); return $row ? reset($row) : ''; }
 function db($sql) { pg_test_query($sql); }
 function encode_url_path($path) { return rawurlencode($path); }
-function pg_schema_has($table, $column = '') { return true; }
+function pg_schema_has($table, $column = '') { return $column !== 'product_title'; }
 function pg_subscriptions_ready() { return true; }
 function pg_email_retry_ready() { return false; }
 function pg_returns_ready() { return false; }

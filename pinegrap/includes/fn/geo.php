@@ -348,7 +348,8 @@ function pg_geo_db_refresh_message(array $refresh)
         return array('kind' => 'notice', 'text' => lang('The location database is being downloaded by another request. Look again in a minute.'));
     }
 
-    $reason = (string) ($refresh['reason'] ?? '');
+    // The sentence around the reason has its own full stop.
+    $reason = rtrim((string) ($refresh['reason'] ?? ''), '. ');
 
     return array('kind' => 'warning', 'text' => lang(array(
         'string' => 'The location database could not be downloaded: {var:1}. The country Cloudflare sends is still used.',
@@ -756,11 +757,13 @@ function pg_geo_status()
 }
 
 /**
- * The lines the settings screens show under a setting that reads the
- * visitor's location: where this request comes from, the database and its
+ * What Site Settings > Visitors and privacy > Location database holds: what
+ * the database is for, where this request comes from, the database and its
  * age, the attribution DB-IP's licence asks for, and the button that fetches
- * the database now (the screen's save handler answers it with
- * pg_geo_db_refresh_for_screen()).
+ * the database now (privacy.save.php answers it with
+ * pg_geo_db_refresh_for_screen()). Outside the dialog the button's address
+ * carries the row's anchor, which the redirect after the save keeps, so the
+ * reader comes back to the row.
  *
  * @return string HTML
  */
@@ -781,6 +784,7 @@ function pg_geo_settings_note()
         : lang('There is no location database yet. It is downloaded when a setting needs the visitor\'s location: on saving, and then once a month by the general job.');
 
     return '
+                        <div class="form-text mt-0">' . h(lang('Tells the country of a visitor from the IP address. The country restriction, the automatic language redirect, markets, designs shown by country and visitor statistics read it.')) . '</div>
                         <div class="form-text">
                             <i class="bi bi-geo-alt me-1" aria-hidden="true"></i>' . h($location) . '<br/>
                             <i class="bi bi-database me-1" aria-hidden="true"></i>' . h($database) . '<br/>
@@ -788,7 +792,27 @@ function pg_geo_settings_note()
                                 'string' => 'IP geolocation by {var:1}.',
                                 'vars'   => array('<a href="https://db-ip.com" target="_blank" rel="noopener">DB-IP</a>'))) . '
                         </div>
-                        <button type="submit" name="geo_db_refresh" value="1" class="pg-button pg-button-quiet pg-button-sm mt-3"><i class="bi bi-cloud-arrow-down" aria-hidden="true"></i>' . lang('Download the location database now') . '</button>';
+                        <button type="submit" name="geo_db_refresh" value="1" formaction="' . h(pg_settings_link('privacy', 'pgset-location-database')) . '" class="pg-button pg-button-quiet pg-button-sm mt-3"><i class="bi bi-cloud-arrow-down" aria-hidden="true"></i>' . lang('Download the location database now') . '</button>';
+}
+
+/**
+ * The line a card keeps under a setting that reads the visitor's location:
+ * how it finds the location, that there is no database yet when there is
+ * none, and the way to the Location database row.
+ *
+ * @param string    $text         how the setting finds the location, plain text
+ * @param bool|null $has_database the site holds the database; read when null
+ * @return string HTML
+ */
+function pg_geo_settings_lead($text, $has_database = null)
+{
+    if ($has_database === null) {
+        $has_database = is_array(pg_geo_db_meta());
+    }
+
+    return '<div class="form-text mt-0"><i class="bi bi-geo-alt me-1" aria-hidden="true"></i>' . h($text)
+        . ($has_database ? '' : ' ' . h(lang('There is no location database yet.')))
+        . ' <a class="pg-link-secondary" href="' . h(pg_settings_link('privacy', 'pgset-location-database')) . '">' . h(lang('Open Location database')) . '</a></div>';
 }
 
 /**

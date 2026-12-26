@@ -153,15 +153,15 @@ function test_check_in_member_number_of_several_contacts()
 function test_check_in_member_asked_behind_the_doors_gate()
 {
 	$screen = file_get_contents(PG_FUNCTIONS_DIR . '/event_check_in.php');
-	$asked = strpos($screen, 'pg_check_in_member_answer($q');
+	$asked = strpos($screen, 'pg_check_in_member_asked($q');
 
-	pg_assert_same(1, substr_count($screen, 'pg_check_in_member_answer('), 'one place asks');
+	pg_assert_same(1, substr_count($screen, 'pg_check_in_member_asked('), 'one place asks');
 
-	foreach (array('!$may_enter', 'hash_equals($session_token, $post_token)', '!pg_check_in_allowed((int) $pick[\'event_id\'], $user, $event_access)') as $gate) {
+	foreach (array('!$may_enter', 'hash_equals($session_token, $post_token)', '!pg_check_in_pick_allowed($pick, $user, $event_access)') as $gate) {
 		pg_assert_true(strpos($screen, $gate) < $asked, 'after ' . $gate);
 	}
 
-	pg_assert_contains("pg_check_in_member_answer(\$q, date('Y-m-d'))", $screen, 'the site\'s date');
+	pg_assert_contains("pg_check_in_member_asked(\$q, date('Y-m-d'), (int) \$user['id'], time())", $screen, 'the site\'s date');
 	pg_assert_false(strpos(file_get_contents(PG_FUNCTIONS_DIR . '/functions.php'), 'event_check_in_member') !== false, 'loaded by the door alone');
 }
 
@@ -216,4 +216,81 @@ JS
 
 	pg_assert_true(strpos($screen, 'id="check_in_results"') < strpos($screen, 'id="check_in_member"'), 'the guests stand first');
 	pg_assert_contains('id="check_in_member" class="pg-print-none" role="status"', $screen, 'read out when it changes');
+}
+
+// A counter kept in memory, as waf_rate_record() counts an hour.
+function check_in_member_test_counter(&$hits)
+{
+	return function ($subject) use (&$hits) {
+		$hits[$subject] = ($hits[$subject] ?? 0) + 1;
+
+		return $hits[$subject];
+	};
+}
+
+// Only a member number counts, a hit and a miss alike; a name, an empty
+// search and the next account do not take from it.
+function test_check_in_member_limit_counts_numbers_only()
+{
+	$hits = array();
+	$read = array();
+	$ask = function ($text, $user_id = 7) use (&$hits, &$read) {
+		return pg_check_in_member_asked($text, '2026-12-25', $user_id, 1766670000, check_in_member_test_counter($hits), function () {
+		}, function ($sql, array $params) use (&$read) {
+			$read[] = $params[0];
+
+			return ($params[0] === 'M100') ? array(array('first_name' => 'Ada', 'last_name' => 'Lovelace', 'company' => '', 'business_country' => '', 'expiration_date' => '0000-00-00')) : array();
+		});
+	};
+
+	pg_assert_same('Ada Lovelace', $ask('M100')['rows'][0]['name'], 'a number somebody holds');
+	pg_assert_same(null, $ask('M999'), 'a number nobody holds');
+	pg_assert_same(null, $ask('  1044 '), 'an order number is read as a member number too');
+	pg_assert_same(3, array_sum($hits), 'each of them counts');
+
+	foreach (array('', '   ', 'Lovelace', 'Işık Ece', "\xff1", str_repeat('1', 51)) as $text) {
+		pg_assert_same(null, $ask($text), 'no member number: ' . bin2hex($text));
+	}
+
+	pg_assert_same(3, array_sum($hits), 'and none of these counts');
+	pg_assert_same(array('M100', 'M999', '1044'), $read, 'nor is read');
+	$ask('M100', 8);
+	pg_assert_same(array(3, 1), array_values($hits), 'each account has its own');
+}
+
+// Past the limit no contact is read; the sentence says when it ends, and
+// the log has one line for the hour, without the number.
+function test_check_in_member_limit_reached()
+{
+	$now = 1766670000 + 754;
+	$reads = 0;
+	$log = array();
+	$hits = array();
+	$ask = function ($count) use (&$reads, &$log, $now) {
+		return pg_check_in_member_asked('M100', '2026-12-25', 7, $now, function () use ($count) {
+			return $count;
+		}, function ($line) use (&$log) {
+			$log[] = $line;
+		}, function () use (&$reads) {
+			$reads++;
+
+			return array();
+		});
+	};
+
+	pg_assert_same(600, PG_CHECK_IN_MEMBER_HOUR, 'the numbers of one hour');
+	pg_assert_same(null, $ask(600), 'the last one of the hour is looked up');
+	pg_assert_same(1, $reads);
+	$over = $ask(601);
+	$again = get_absolute_time(array('timestamp' => 1766670000 - (1766670000 % 3600) + 3600, 'type' => 'time', 'format' => 'plain_text', 'timezone_type' => 'site'));
+	pg_assert_same(array('title', 'note', 'rows'), array_keys($over), 'the card the script draws');
+	pg_assert_same(array(), $over['rows']);
+	pg_assert_same(lang(array('string' => 'Your account has looked up too many members for now. It may again at {var:1}.', 'vars' => array($again))), $over['note']);
+	$ask(602);
+	$ask(900);
+	pg_assert_same(1, $reads, 'nothing is read past the limit');
+	pg_assert_same(1, count($log), 'one line an hour');
+	pg_assert_same(false, strpos($log[0], 'M100'), 'the number is not in it');
+	pg_assert_same(null, $ask(0), 'a counter that cannot count does not close the door');
+	pg_assert_same(2, $reads);
 }

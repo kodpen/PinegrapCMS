@@ -73,6 +73,34 @@ function pg_explorer_short_link_name_taken($name, $short_link_id)
     return lang('The name that you entered is already in use, so please enter a different name.');
 }
 
+/**
+ * Rows with what they have alike taken out: a value every row holds under the
+ * same key is sent once beside them, and the screen puts it back into each.
+ * Of a short link that is two thirds of the text of the answer. Pure.
+ *
+ * @param array $rows rows with the same keys
+ * @return array array('common' => key => value, 'rows' => the rows without it)
+ */
+function pg_explorer_rows_common(array $rows)
+{
+    $rows = array_values($rows);
+    $common = isset($rows[1]) ? $rows[0] : array();
+
+    foreach ($rows as $row) {
+        foreach ($common as $key => $value) {
+            if (!array_key_exists($key, $row) || ($row[$key] !== $value)) {
+                unset($common[$key]);
+            }
+        }
+    }
+
+    foreach ($rows as $index => $row) {
+        $rows[$index] = array_diff_key($row, $common);
+    }
+
+    return array('common' => $common, 'rows' => $rows);
+}
+
 // ── Short links: the names that stand for something else ─────────
 function pg_explorer_handle_short_links_list($type, $request, $user)
 {
@@ -91,6 +119,11 @@ function pg_explorer_handle_short_links_list($type, $request, $user)
     foreach (pg_short_link_visible_rows($user, false) as $short_link_row) {
         $short_link_files[] = pg_short_link_item($short_link_row);
     }
+
+    // Asked for by the screen that puts the values back.
+    $short_link_common = empty($request['rows_common'])
+        ? array('common' => array(), 'rows' => $short_link_files)
+        : pg_explorer_rows_common($short_link_files);
 
     // A binned short link is in the Recycle Bin with the folders, the
     // pages and the files, so the button on this screen carries the
@@ -117,7 +150,8 @@ function pg_explorer_handle_short_links_list($type, $request, $user)
             'show_product_images' => (bool) ECOMMERCE_SHOW_PRODUCT_IMAGES),
         'recycle' => $short_link_recycle,
         'folders' => array(),
-        'files' => $short_link_files,
+        'files_common' => (object) $short_link_common['common'],
+        'files' => $short_link_common['rows'],
         'total' => count($short_link_files)));
 }
 

@@ -187,3 +187,66 @@ function test_support_request_address_is_wired()
 	pg_assert_contains("'notice' => \$form['notice']", _support_request_address_source('includes/workspace/actions.php'));
 	pg_assert_contains('data.notice', _support_request_address_source('assets/js/workspace_mail.js'));
 }
+
+// My Account, the reply box and a record that passes to another account.
+function test_support_request_address_an_earlier_proven_one_keeps_its_link()
+{
+	$seen = _support_request_address_run(array());
+	pg_assert_same(array(1 => true, 2 => true, 3 => true, 12 => false), $seen['opens'][1], 'the address of the account; 4 came by mail from another mailbox');
+	pg_assert_same(array(6 => true), $seen['opens'][2]);
+	pg_assert_same(array(12), array_keys(array_filter($seen['unproven'])));
+
+	// The new address is not proven yet; then it is, and the closed one waits.
+	$seen = _support_request_address_run(array(array('change', 1, 'bea@example.org')));
+	pg_assert_same(array(1 => true, 2 => true, 3 => true, 12 => false), $seen['opens'][1], 'kept under the earlier one');
+
+	$seen = _support_request_address_run(array(array('change', 1, 'bea@example.org'), array('prove', 1)));
+	pg_assert_same('ana@example.com', $seen['kept'][2]);
+	pg_assert_same(array(1 => true, 2 => true, 3 => true, 12 => false), $seen['opens'][1]);
+
+	// Sent from the site: staff read no line either.
+	$seen = _support_request_address_run(array(array('form', 2), array('change', 1, 'bea@example.org'), array('prove', 1)));
+	pg_assert_false($seen['unproven'][2]);
+	pg_assert_true($seen['unproven'][12]);
+}
+
+function test_support_request_address_an_earlier_one_never_proven_gives_no_link()
+{
+	$seen = _support_request_address_run(array(array('form', 1), array('unproven', 1), array('change', 1, 'bea@example.org'), array('prove', 1)));
+
+	pg_assert_same(array(1 => false, 12 => false), $seen['opens'][1], 'those sent from the site are listed');
+	pg_assert_true($seen['unproven'][1]);
+
+	// One that begins later with the address the account has left.
+	$seen = _support_request_address_run(array(array('change', 1, 'bea@example.org'), array('prove', 1), array('begin', 12, 'ana@example.com')));
+	pg_assert_same(false, $seen['opens'][1][12], 'was never kept under it');
+
+	// The lines of the account before say nothing of the one after.
+	$seen = _support_request_address_run(array(array('change', 1, 'bea@example.org'), array('form', 2), array('user', 2, 2)));
+	pg_assert_same(array(2 => false, 6 => true), $seen['opens'][2]);
+}
+
+function test_support_request_address_the_record_passes_to_another_account()
+{
+	$seen = _support_request_address_run(array(array('form', 2), array('form', 5), array('change', 1, 'bea@example.org'), array('prove', 1)));
+	pg_assert_same(array(2 => null, 5 => 0, 12 => 0), $seen['goes'], 'kept under an earlier proven address: it stays; the others are tied to nobody');
+
+	// The second account has proven that address since: the two cannot be told apart.
+	$seen = _support_request_address_run(array(array('form', 2), array('change', 1, 'bea@example.org'), array('prove', 1),
+		array('change', 2, 'ana@example.com'), array('prove', 2)));
+	pg_assert_same(array(2 => 0, 12 => 0), $seen['goes']);
+
+	$seen = _support_request_address_run(array(array('change', 2, 'ana@home.example'), array('prove', 2)));
+	pg_assert_same(array(12 => 2), $seen['goes'], 'made with the new account\'s address: it goes along');
+}
+
+function test_support_request_address_mark_names_a_proven_one()
+{
+	require_once(PG_FUNCTIONS_DIR . '/includes/fn/support_request_address.php');
+
+	pg_assert_same(array('conversation_id' => 12, 'address' => 'ana@example.com'), pg_support_request_address_mark_proven(pg_support_request_address_mark(12, 'ana@example.com', true)));
+
+	foreach (array(pg_support_request_address_mark(12, 'ana@example.com'), 'report.pdf', 'T12 proven ', 'XT12 proven a@example.com', '') as $mark) {
+		pg_assert_same(null, pg_support_request_address_mark_proven($mark), $mark);
+	}
+}

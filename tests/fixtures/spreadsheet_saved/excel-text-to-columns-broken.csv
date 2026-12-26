@@ -1,0 +1,8 @@
+﻿name;enabled;short_description;full_description;code;price;inventory_quantity;brand;gtin;mpn;minimum_quantity
+KALEM-01;1;Dolma kalem;"<p style=""color:red;>Çok güzel, ince uçlu</p>";;12.50;5;Şık;0012345678905;10-12;0
+SILGI;1;Silgi;"<p>a</p>
+";;;;;;;
+;;;;;;;;;;
+"<p class=""""x"""">b</p>""";;3.00;1;;;;0;;;
+"BORU-12""";1;"12"" boru";"<p>Üç&nbsp;metre</p>";;1499.99;0;;8690526012345;;0
+DEFTER;0;;;;5.10;7;Ğ;;AB-1;0

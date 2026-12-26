@@ -106,6 +106,7 @@ function prkc_query($sql, $params = array()) {
 function db_value($sql) { $row = prkc_query($sql)->fetch(PDO::FETCH_NUM); return $row ? $row[0] : ''; }
 function db($sql) { return db_value($sql); }
 function db_item($sql) { $row = prkc_query($sql)->fetch(PDO::FETCH_ASSOC); return $row ?: null; }
+function pg_db_not_keeping($work) { return $work(); }
 function db_q($sql, $params = array()) {
 	// The service's message reads the order, its lines and its recipients.
 	if (strpos($sql, 'billing_salutation') !== false) {

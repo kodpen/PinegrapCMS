@@ -188,7 +188,8 @@ function pg_subscription_address_account_html($delivery, $id, $product, $action_
    --------------------------------------------------------------------------- */
 
 /**
- * The customer's subscription rows with where each goes, as delivery: the
+ * The customer's subscription rows with where each goes, read together
+ * (pg_subscription_rows_addresses()), as delivery: the
  * words of pg_subscription_address_words(), changeable, and for the row whose
  * form is asked for choices (pg_subscription_address_choices()) and add_url.
  * A row that delivers nothing more has none: a product that is not sent, one
@@ -207,25 +208,12 @@ function pg_subscription_address_account_rows(array $rows, $send_to, $book_url, 
         return $rows;
     }
 
-    foreach ($rows as $key => $row) {
+    foreach (pg_subscription_rows_addresses($rows) as $key => $row) {
         $id = (int) $row['id'];
-        $stored = in_array((string) $row['status'], array('active', 'past_due', 'paused'), true) ? pg_subscription_address_row($id) : null;
+        $to = $row['delivery'];
 
-        if (($stored === null) || ((int) $stored['ship_to_id'] <= 0)) {
+        if ($to === null) {
             continue;
-        }
-
-        $first = pg_subscription_address_first_recipient($id);
-
-        if (pg_stock_pickup_method_locations(array((int) ($first['shipping_method_id'] ?? 0)))) {
-            continue;
-        }
-
-        $to = pg_subscription_address_of($stored, pg_subscription_address_entry($id), $first, true);
-
-        // An address book entry has no district; an order's recipient may.
-        if ($to['source'] === 'first_order') {
-            $to['address']['district'] = (string) ($first['district'] ?? '');
         }
 
         $rows[$key]['delivery'] = pg_subscription_address_words($to) + array('changeable' => true);
@@ -234,7 +222,7 @@ function pg_subscription_address_account_rows(array $rows, $send_to, $book_url, 
             $back = 'send_to=' . urlencode(pg_subscription_address_form_url($send_to, $id));
             $book = $book_url . ((strpos($book_url, '?') === false) ? '?' : '&');
             $rows[$key]['delivery'] += array(
-                'choices' => pg_subscription_address_choices($row, $to, $first, $book, $back),
+                'choices' => pg_subscription_address_choices($row, $to, pg_subscription_address_first_recipient($id), $book, $back),
                 'add_url' => $book . $back,
             );
         }

@@ -445,7 +445,7 @@ function test_workspace_app_command_agent_send()
 	pg_assert_same(array(), $braked['agents']);
 	pg_assert_same('/rapor', $calls['post'][1][2], 'no words after it: the name alone');
 	pg_assert_same(1, $calls['announce']);
-	pg_assert_same('hourly', ws_agent_brake(0, WS_AGENT_HOURLY_DEFAULT), 'a mention\'s hourly brake');
+	pg_assert_same('hourly', ws_agent_brake(0, WS_AGENT_HOURLY_MAX), 'a mention\'s hourly brake');
 	pg_assert_true(ws_agent_brake_line_due(false, true), 'under a person\'s line the braked line is always written');
 
 	// The line could not be posted: nothing asked, nothing sent.

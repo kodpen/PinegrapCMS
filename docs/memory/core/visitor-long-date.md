@@ -13,8 +13,7 @@ module: widgets
 - On the site's own language from the site's date order (`DATE_FORMAT`): a Turkish site set to month first reads "Pazar, Aralık 27, 2026".
 
 ## Where does it differ from pg_date_pattern('long')?
-- Turkish, day first: the weekday last, no comma. The panel keeps "Pazar, 27 Aralık, 2026" (`date-language-pattern.md`).
-- A language outside the software's catalogue, day first: no comma before the year.
+- Turkish, day first: the weekday last, no comma. The panel writes "Pazar, 27 Aralık 2026" (`date-language-pattern.md`).
 
 ## What was the symptom?
 - `/fr/` on a month-first site read "dimanche, décembre 27 2026" (#17920).

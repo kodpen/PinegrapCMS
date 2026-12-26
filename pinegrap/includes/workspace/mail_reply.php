@@ -877,16 +877,18 @@ function ws_mail_reply_send($viewer, $conversation_id, $text)
  * @param int   $conversation_id
  * @return array ok, error (ws_mail_reply_target()'s), to (the customer's address), name (theirs), others (ws_mail_answer_others()),
  *               notice (the account has another address now, '' for none),
- *               box (name, signature: what the answer's preview puts under the writer), seen (the newest mail, for ws_mail_reply_moved())
+ *               box (name, signature: what the answer's preview puts under the writer), seen (the newest mail, for ws_mail_reply_moved()),
+ *               sender_note (what the writer reads of the sender, '' for nothing)
  */
 function ws_mail_answer_form($viewer, $conversation_id)
 {
     $target = ws_mail_reply_target($viewer, $conversation_id);
 
     if (!$target['ok']) {
-        return array('ok' => false, 'error' => $target['error'], 'to' => '', 'name' => '', 'others' => array(), 'notice' => '', 'box' => array(), 'seen' => 0);
+        return array('ok' => false, 'error' => $target['error'], 'to' => '', 'name' => '', 'others' => array(), 'notice' => '', 'box' => array(), 'seen' => 0, 'sender_note' => '');
     }
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/support_requests.php');
     $conversation = $target['conversation'];
     $box = $target['box'];
 
@@ -900,5 +902,7 @@ function ws_mail_answer_form($viewer, $conversation_id)
         'notice' => pg_support_request_address_notice($conversation),
         'box'    => array('name' => (string) $box['name'], 'signature' => ws_mail_box_signature($box)),
         'seen'   => (int) db_value("SELECT MAX(id) FROM ws_mail_items WHERE conversation_id = '" . (int) $conversation['id'] . "' AND " . ws_mail_drafts_excluded_sql()),
+        'sender_note' => pg_support_request_sender_unproven($conversation)
+            ? lang('This request was sent from the site by an account that has not confirmed this address.') : '',
     );
 }

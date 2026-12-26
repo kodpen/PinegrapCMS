@@ -358,6 +358,8 @@ function pg_booking_deposit_list_question($question, array $counts)
  */
 function pg_booking_deposit_may_cancel($user_id, $booking)
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/booking_agenda.php');
+
     $user = ((int) $user_id > 0) ? db_item("SELECT user_id AS id, user_role AS role FROM user WHERE user_id = '" . (int) $user_id . "'") : null;
 
     return $user && pg_booking_agenda_scope_allows(pg_booking_agenda_user_scope($user), $booking['staff_id']);
@@ -429,6 +431,8 @@ function pg_booking_deposit_order_cancelled($order_id, $order_number, $cancel, $
  */
 function pg_booking_deposit_cancel_booking($booking, $order_number, $now)
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/booking_agenda.php');
+
     $customer = pg_booking_customer($booking);
     $customer['notes'] = pg_booking_cancel_notes($customer['notes'],
         lang(array('string' => 'Order #{var:1} of the deposit was cancelled.', 'vars' => array($order_number))), lang('Cancelled'));

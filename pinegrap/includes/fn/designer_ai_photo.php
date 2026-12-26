@@ -306,6 +306,7 @@ function pg_design_ai_photo_call($tree, $op, $earlier, $asker, $state = null)
 function pg_design_ai_photo_ready($op, $earlier)
 {
     if ($op['op'] === 'draw_illustration') {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/canvas_svg.php');
         $made = ws_canvas_from_svg(pg_site_banner_svg($op['svg'] ?? ''), '', false);
 
         return ($made['error'] === '') ? $op : array('error' => ws_canvas_from_svg_error_text($made['error']));
@@ -314,6 +315,8 @@ function pg_design_ai_photo_ready($op, $earlier)
     if (pg_design_ai_photo_count($earlier, 'place_photo') >= PG_DESIGN_AI_PHOTOS) {
         return array('error' => 'A proposal places at most ' . PG_DESIGN_AI_PHOTOS . ' photos.');
     }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/canvas_ai_photos.php');
 
     if (!ws_canvas_ai_photo_load()) {
         return array('error' => 'Free photos cannot be searched here.');

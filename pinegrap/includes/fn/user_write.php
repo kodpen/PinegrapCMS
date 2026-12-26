@@ -480,8 +480,8 @@ function pg_user_update($user_id, $fields, $editor, $save_access = true)
 {
     $user_id = (int) $user_id;
 
-    $result = db_q("SELECT user_role, user_email FROM user WHERE user_id = ?", array((string) $user_id)) or output_error('Query failed.');
-    $stored = mysqli_fetch_assoc($result) ?: array('user_role' => null, 'user_email' => '');
+    $result = db_q("SELECT user_role, user_username, user_email FROM user WHERE user_id = ?", array((string) $user_id)) or output_error('Query failed.');
+    $stored = mysqli_fetch_assoc($result) ?: array('user_role' => null, 'user_username' => null, 'user_email' => null);
     $role = $stored['user_role'];
 
     // The last administrator keeps the role. The screen's role cards are
@@ -553,8 +553,7 @@ function pg_user_update($user_id, $fields, $editor, $save_access = true)
     }
 
     // The only write to the user row in this save; the rest go to the
-    // access lists. A new address ends a pending reset link that went to the
-    // old one (pg_user_reset_link_clear_sql()).
+    // access lists.
     $audit_before = pg_audit_fetch('user', $user_id);
 
     // Read before the write, which takes the proof away.
@@ -566,12 +565,24 @@ function pg_user_update($user_id, $fields, $editor, $save_access = true)
     // owns afterwards.
     $was_in_team = pg_user_ws_in_team($user_id);
 
+    // A save that does not touch the name or address leaves them and what
+    // hangs on them as they are: one written again would take today's spelling
+    // and count as new. A new address ends a pending reset link that went to
+    // the old one (pg_user_reset_link_clear_sql()).
+    $sql_names = '';
+
+    if (($stored['user_username'] === null) || ((string) ($fields['username'] ?? '') !== (string) $stored['user_username'])) {
+        $sql_names .= "user_username = '" . escape(pg_email_one_spelling($fields['username'] ?? '')) . "', ";
+    }
+
+    if (($stored['user_email'] === null) || ((string) ($fields['email'] ?? '') !== (string) $stored['user_email'])) {
+        $sql_names .= pg_user_reset_link_clear_sql($fields['email'] ?? '') . " user_email = '" . escape(pg_email_one_spelling($fields['email'] ?? '')) . "',";
+    }
+
     $query =
         "UPDATE user
         SET
-            user_username = '" . escape(pg_email_one_spelling($fields['username'] ?? '')) . "',
-            " . pg_user_reset_link_clear_sql($fields['email'] ?? '') . "
-            user_email = '" . escape(pg_email_one_spelling($fields['email'] ?? '')) . "',
+            $sql_names
             $sql_role
             $sql_disabled
             user_home = '" . (int) ($fields['home_page'] ?? 0) . "',
@@ -650,8 +661,11 @@ function pg_user_ws_load()
  * The writes that close a deleted account's doors which open without a
  * sign-in and name it by its id: its application keys (left without an
  * owner, as "Owner unavailable" already shows them), its calendar address
- * and its browsers' notifications. None of them outlives the account. Keyed
- * by the table each needs. Pure.
+ * and its browsers' notifications; and those that take the Workspace rows
+ * only it had: its profile, its inbox, what it read, hid, chose and is
+ * reminded of, its place in departments, what was shared with it and the
+ * holiday calendars it subscribed to. None of them outlives the account.
+ * Keyed by the table each needs. Pure.
  *
  * @param int $user_id
  * @return array table => query
@@ -659,20 +673,48 @@ function pg_user_ws_load()
 function pg_user_doors_close_queries($user_id)
 {
     $id = (int) $user_id;
-
-    return array(
+    $queries = array(
         'api_apps' => "UPDATE api_apps SET owner_user_id = 0 WHERE owner_user_id = '" . $id . "'",
-        'ws_calendar_feeds' => "DELETE FROM ws_calendar_feeds WHERE user_id = '" . $id . "'",
-        'push_subscriptions' => "DELETE FROM push_subscriptions WHERE user_id = '" . $id . "'",
-        'push_queue' => "DELETE FROM push_queue WHERE user_id = '" . $id . "'",
     );
+
+    foreach (array('ws_calendar_feeds', 'push_subscriptions', 'push_queue', 'ws_inbox', 'ws_mail_reads', 'ws_mail_reminders', 'ws_message_hides',
+        'ws_assistant_memory_choices', 'ws_canvas_consents', 'ws_department_members', 'ws_holiday_feeds', 'ws_profiles') as $table) {
+        $queries[$table] = "DELETE FROM " . $table . " WHERE user_id = '" . $id . "'";
+    }
+
+    foreach (array('ws_flow_shares', 'ws_wtable_shares') as $table) {
+        $queries[$table] = "DELETE FROM " . $table . " WHERE target_type = 'user' AND target_id = '" . $id . "'";
+    }
+
+    return $queries;
+}
+
+/**
+ * Runs pg_user_doors_close_queries() on the tables and columns this site
+ * has. Nothing for no account: a row with user_id 0 is the site's.
+ *
+ * @param int $user_id
+ */
+function pg_user_doors_close($user_id)
+{
+    if ((int) $user_id <= 0) {
+        return;
+    }
+
+    foreach (pg_user_doors_close_queries($user_id) as $table => $query) {
+        // Holiday calendars were the site's alone before they had a person.
+        if (pg_schema_has($table) && (($table !== 'ws_holiday_feeds') || pg_schema_has($table, 'user_id'))) {
+            db($query);
+        }
+    }
 }
 
 /**
  * Deletes an account and everything that is only its own: sign-in tokens,
  * second factor and passkeys, linked identities, connected accounts, the
- * doors of pg_user_doors_close_queries(), favourites, back-in-stock requests, access records, address book, messages
- * and saved replies; open store credit is voided. The audit line keeps the row as it was. The caller has checked that the editor
+ * doors and Workspace rows of pg_user_doors_close_queries(), the notes nobody
+ * else reads, favourites, back-in-stock requests, access records, address
+ * book, messages and saved replies; open store credit is voided. The audit line keeps the row as it was. The caller has checked that the editor
  * reaches the account and that it is not the last administrator. It leaves
  * its Workspace channels as by leaving (ws_channels_user_deleted()).
  *
@@ -704,13 +746,6 @@ function pg_user_delete($user_id, $editor_id = 0)
 
     // The Microsoft and Apple identities go with the account.
     pg_signin_identities_forget($user_id);
-
-    // Its application keys, calendar address and browsers.
-    foreach (pg_user_doors_close_queries($user_id) as $table => $query) {
-        if (pg_schema_has($table)) {
-            db($query);
-        }
-    }
 
     // Its own connected accounts (file picker, calendar, notes, MCP) are
     // ended and revoked: a later account given the same id must not use them.
@@ -759,6 +794,15 @@ function pg_user_delete($user_id, $editor_id = 0)
         $closed = ws_gone_flows_user_deleted($user_id, (int) $editor_id);
         ws_channels_user_deleted($user_id, (int) $editor_id);
     }
+
+    // Its application keys, calendar address, browsers and own Workspace
+    // rows: after the channels, as leaving reads its profile and can still
+    // write a line for it.
+    pg_user_doors_close($user_id);
+
+    // The notes nobody else reads are deleted for good.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/privacy_own_notes.php');
+    pg_privacy_own_notes_erase(array($user_id), true);
 
     db_q("DELETE FROM user WHERE user_id = ?", array($id)) or output_error('Query failed.');
 
