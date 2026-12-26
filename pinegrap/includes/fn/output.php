@@ -236,6 +236,7 @@ function output_control_panel_header_includes($include_assistant = true, $help_t
         'Backup Manager' => lang('Backup Manager'),
         'Replace' => lang('Replace'),
         'The backup was not taken.' => lang('The backup was not taken.'),
+        'This button is answered now. If the answer to the button you pressed just before has not come, press that button again.' => lang('This button is answered now. If the answer to the button you pressed just before has not come, press that button again.'),
         "The server's answer to the backup step could not be read ({var}). The server's PHP error log may say why." => lang("The server's answer to the backup step could not be read ({var}). The server's PHP error log may say why."),
         'Label Designer' => lang('Label Designer'),
         'Library not loaded.' => lang('Library not loaded.'),
