@@ -588,6 +588,18 @@ function ws_approval_record($row)
 }
 
 /**
+ * A request's row as its card is made from: with the record it tells of; one
+ * a scheduled action asks in keeps the action (ws_approval_scheduled()).
+ *
+ * @param array $row ws_approvals row
+ * @return array
+ */
+function ws_approval_shown_row($row)
+{
+    return (ws_approval_scheduled($row) ? array() : ws_approval_record($row)) + $row;
+}
+
+/**
  * The record a request is about, from the tags of its text: the first
  * record of the site; without one, the first task or plan item. Pure.
  *
@@ -641,7 +653,7 @@ function ws_approvals_map($message_ids, $viewer)
     }
 
     $rows = ws_titles_as_read($viewer, array_map(function ($row) {
-        return ws_approval_record($row) + $row;
+        return ws_approval_shown_row($row);
     }, (array) db_items("SELECT * FROM ws_approvals WHERE message_id IN (" . implode(',', $message_ids) . ")")));
 
     if (empty($rows)) {
