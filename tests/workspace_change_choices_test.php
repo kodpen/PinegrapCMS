@@ -169,6 +169,62 @@ function test_workspace_change_choices_a_tier_a_leave_and_a_job_set_none()
 	}
 }
 
+function test_workspace_change_choices_are_never_taken_for_a_field_of_the_record()
+{
+	$ran = workspace_change_choices_test_run('delete', 'array(ws_change_apply($me, 5, false, array("tell"))["ok"], $row["fields"])');
+
+	if ($ran === null) {
+		return;
+	}
+
+	pg_assert_same(true, $ran['out'][0]);
+	pg_assert_same(array('title', 'choices', 'tell'), array_column(json_decode($ran['out'][1], true), 'name'), 'the old and new values of the change stay as they were proposed');
+	pg_assert_same(array('choices', 'site'), array_keys($ran['kept']));
+
+	// Undo gives back the change's own fields, with or without what was chosen.
+	require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bootstrap.php');
+	$types = ws_change_types();
+	$fields = json_encode(array(array('name' => 'location', 'from' => 'Hall A', 'to' => 'Hall B')));
+	$row = array('id' => 5, 'record_type' => 'calendar_event', 'record_id' => 7, 'action' => 'update', 'status' => 'applied', 'fields' => $fields, 'snapshot' => null);
+	$kept = array('snapshot' => json_encode(array('choices' => array('notify_reserved' => array('set' => true, 'facts' => array('people' => 2, 'told' => 2)))))) + $row;
+	$undo = ws_agent_undo_reverse($row, $types);
+	pg_assert_same(array('action' => 'update', 'fields' => array(array('name' => 'location', 'from' => 'Hall B', 'to' => 'Hall A'))), $undo);
+	pg_assert_same($undo, ws_agent_undo_reverse($kept, $types), 'the Undo carries no choice');
+
+	// The name of a deleted record is read from the same place.
+	pg_assert_same('Open day', ws_change_record_name('calendar_event', array('choices' => array('notify_reserved' => array('set' => true)), 'name' => 'Open day')));
+
+	// The check whether the record changed since compares the fields alone.
+	$code = '';
+
+	foreach (array('ws_change_apply_record_check', 'ws_change_field', 'ws_change_current_value') as $name) {
+		$code .= workspace_change_choices_test_body($name) . "\n";
+	}
+
+	$since = pg_test_php_run(<<<'PHP'
+function lang($text) { return is_array($text) ? $text['string'] : $text; }
+function ws_change_types() { return array('thing' => array('fields' => array('title' => array('text', 0, '', 'title')))); }
+function ws_change_record($type, $id) { return array('id' => 7, 'title' => $GLOBALS['now']); }
+function ws_pf_now($field, $now, $was) { return $now; }
+function ws_change_item_moved($type, $item, $record) { return false; }
+function ws_assist_tr_kinds() { return array(); }
+function ws_change_check($viewer, $type, $action, $record, $values) { return ''; }
+PHP
+	. "\n" . $code . <<<'PHP'
+$out = array();
+foreach (array('A', 'C') as $now) {
+	foreach (array(null, '{"choices":{"tell":{"set":true,"facts":{"told":3}}}}') as $snapshot) {
+		$check = ws_change_apply_record_check(array('id' => 1), array('record_type' => 'thing', 'record_id' => 7, 'action' => 'update', 'snapshot' => $snapshot, 'fields' => '[{"name":"title","from":"A","to":"B"}]'));
+		$out[] = array($check['ok'], $check['stale'], $check['values']);
+	}
+}
+echo json_encode($out);
+PHP
+	);
+
+	pg_assert_same(array(array(true, false, array('title' => 'B')), array(true, false, array('title' => 'B')), array(false, true, array()), array(false, true, array())), $since, 'the same answer with a choice kept and without');
+}
+
 function test_workspace_change_choices_the_step_does_not_run_without_its_tick()
 {
 	$without = workspace_change_choices_test_run('update', 'ws_change_apply($me, 5, false, array("tell"))');

@@ -19,6 +19,7 @@ description: A choice a person makes as they apply a change card: the switch tha
 
 ## Where is what was chosen kept?
 - In the change's `snapshot`, key `choices`: whether it was set, and counts. No column. The decision and the applied card read the sentence from it.
+- Undo and the "changed since" check read the change's `fields` alone, so a choice is never put back or compared as a value of the record.
 
 Tests: `tests/workspace_change_choices_test.php` runs every road with both forms.
 
