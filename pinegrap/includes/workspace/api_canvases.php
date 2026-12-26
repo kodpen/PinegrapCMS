@@ -254,6 +254,7 @@ function ws_api_canvas_one_returns()
                 'picture'  => 'string',
                 'layers'   => 'integer',
                 'version'  => 'integer',
+                'warnings' => 'string[]',
             ),
             'page'    => array(
                 'size'      => 'integer',
@@ -419,6 +420,7 @@ function ws_api_canvas_one_present($viewer, $message)
                 'picture'  => $drawing['picture'],
                 'layers'   => count($drawing['layers']),
                 'version'  => $drawing['version'],
+                'warnings' => $drawing['warnings'],
             ),
             // The page part is read from its versions: the bytes of the
             // document itself are fetched by the page's own address.
