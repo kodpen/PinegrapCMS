@@ -42,16 +42,17 @@ require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assistant_windows.php');
 function assistant_memory_load()
 {
 	$GLOBALS['amt'] = array(
-		'running' => null, 'passed' => true, 'switch' => true, 'test_site' => false, 'note_link' => false, 'claude_allowed' => array(5, 20), 'ai_allowed' => array(5, 20),
+		'running' => null, 'passed' => true, 'switch' => true, 'test_site' => false, 'note_link' => false, 'claude_allowed' => array(5, 8, 20), 'ai_allowed' => array(5, 8, 20),
 		'channels' => array(
 			5  => array('id' => 5, 'kind' => 'public', 'created_by' => 4),
 			6  => array('id' => 6, 'kind' => 'assistant', 'assistant' => 'ai', 'created_by' => 3),
 			16 => array('id' => 16, 'kind' => 'assistant', 'assistant' => 'ai', 'created_by' => 4),
 			7  => array('id' => 7, 'kind' => 'private', 'created_by' => 4),
+			8  => array('id' => 8, 'kind' => 'private', 'created_by' => 4),
 			20 => array('id' => 20, 'kind' => 'public', 'created_by' => 4, 'shared' => true),
 		),
 		// Who reads a channel: everybody the public ones, 4 alone channel 7.
-		'readers' => array(5 => array(3, 4), 20 => array(3, 4), 7 => array(4), 6 => array(3), 16 => array(4)),
+		'readers' => array(5 => array(3, 4), 20 => array(3, 4), 7 => array(4), 8 => array(3, 4), 6 => array(3), 16 => array(4)),
 		'records' => array(
 			amt_record(1, 0, 0, 'Style', 'We write formally.', 1),
 			amt_record(2, 0, 0, 'Opening hours', 'Weekdays 9 to 18.'),
@@ -60,6 +61,7 @@ function assistant_memory_load()
 			amt_record(5, 0, 4, 'Somebody else\'s', 'Private to person 4.'),
 			amt_record(6, 7, 0, 'Closed room', 'Read by 4 alone.'),
 			amt_record(7, 20, 0, 'Shared room', 'Read by the guest too.'),
+			amt_record(8, 8, 0, 'Private room', 'Read by 3 and 4.'),
 		),
 	);
 
@@ -88,6 +90,7 @@ function assistant_memory_load()
 		'ws_user_may_use_assistants'       => 'return in_array((int) func_get_arg(0), array(3, 4), true);',
 		'ws_claude_channel_allowed'        => 'return in_array((int) func_get_arg(0)["id"], $GLOBALS["amt"]["claude_allowed"], true);',
 		'ws_ai_loop_channel_allowed'       => 'return in_array((int) func_get_arg(0)["id"], $GLOBALS["amt"]["ai_allowed"], true);',
+		'ws_ai_channel_allowed'            => 'return in_array((int) func_get_arg(0)["id"], $GLOBALS["amt"]["ai_allowed"], true);',
 		'ws_ai_loop_channel_told'          => 'return in_array((int) func_get_arg(0)["id"], $GLOBALS["amt"]["ai_allowed"], true);',
 		'ws_report_ai_request_channel'     => 'return $GLOBALS["amt"]["channels"][(int) (func_get_arg(0)["channel_id"] ?? 0)] ?? null;',
 		'ws_share_links_ready'             => 'return true;',
@@ -279,21 +282,22 @@ function test_assistant_memory_reads_one_record_through_the_gate()
 		return amt_ws_assistant_memory_run($asker, amt_ws_assistant_memory_place($rows[$window], $asker, $claude), array('id' => $id), $claude);
 	};
 
-	// What each window opens by its number, of the seven records.
+	// What each window opens by its number, of the eight records: another
+	// private channel's (8) only where the person alone reads the answer.
 	$expected = array(
-		'talk' => array(1, 2, 3, 4, 7), 'canvas' => array(1, 2, 3, 4, 7), 'studio' => array(1, 2, 3, 4, 7), 'channel' => array(1, 2, 3, 7), 'task' => array(1, 2, 3, 7), 'note' => array(1, 2, 3, 7),
+		'talk' => array(1, 2, 3, 4, 7, 8), 'canvas' => array(1, 2, 3, 4, 7, 8), 'studio' => array(1, 2, 3, 4, 7, 8), 'channel' => array(1, 2, 3, 7), 'task' => array(1, 2, 3, 7), 'note' => array(1, 2, 3, 7),
 		'shared' => array(7), 'job' => array(), 'server' => array(),
 	);
 
 	foreach ($expected as $window => $opens) {
 		foreach (array(false, true) as $claude) {
-			for ($id = 1; $id <= 8; $id++) {
+			for ($id = 1; $id <= 9; $id++) {
 				$answer = $read($window, $id, $claude);
 
 				if (in_array($id, $opens, true)) {
 					pg_assert_same($id, $answer['id'] ?? 0, $window . ' opens ' . $id);
 				} else {
-					// 8 is no record at all: the others answer the same words.
+					// 9 is no record at all: the others answer the same words.
 					pg_assert_same(array('error' => 'There is no memory record ' . $id . '.'), $answer, $window . ' and ' . $id);
 				}
 			}
@@ -315,17 +319,17 @@ function test_assistant_memory_finds_in_what_the_window_reads()
 	assistant_memory_load();
 	$rows = assistant_memory_rows();
 	$asker = assistant_memory_asker();
-	$GLOBALS['amt']['records'][] = amt_record(9, 0, 0, 'Mails', 'We answer mails in a day.', 0, 'House');
+	$GLOBALS['amt']['records'][] = amt_record(19, 0, 0, 'Mails', 'We answer mails in a day.', 0, 'House');
 	$GLOBALS['amt']['records'][] = amt_record(10, 0, 4, 'Mails of person 4', 'mails');
 	$find = function ($window, $args) use ($rows, $asker) {
 		return amt_ws_assistant_memory_run($asker, amt_ws_assistant_memory_place($rows[$window], $asker), $args);
 	};
 
-	pg_assert_same(array(9, 4), array_column($find('talk', array('search' => 'mails'))['data'], 'id'));
+	pg_assert_same(array(19, 4), array_column($find('talk', array('search' => 'mails'))['data'], 'id'));
 	pg_assert_same(array('general', 'person'), array_column($find('talk', array('search' => 'mails'))['data'], 'memory'));
-	pg_assert_same(array(9), array_column($find('channel', array('search' => 'mails'))['data'], 'id'), 'a person\'s own is not found in a channel');
+	pg_assert_same(array(19), array_column($find('channel', array('search' => 'mails'))['data'], 'id'), 'a person\'s own is not found in a channel');
 	pg_assert_same(array(), $find('shared', array('search' => 'mails'))['data'], 'nor the general one beside a guest');
-	pg_assert_same(array(9), array_column($find('talk', array('project' => 'House'))['data'], 'id'));
+	pg_assert_same(array(19), array_column($find('talk', array('project' => 'House'))['data'], 'id'));
 	pg_assert_false(isset($find('talk', array('project' => 'House'))['data'][0]['text']), 'an index holds no texts');
 	pg_assert_true(isset($find('talk', array())['error']));
 }

@@ -21,7 +21,7 @@ description: What an assistant is given of the three memories with a request: th
 
 ## How is one record read?
 - `ws_assistant_memory_run()`: by its id, or by words or a project over the memories the window reads. Pinegrap AI and a model assistant call `read_memory` (in no group of `load_tools`), Claude `GET /workspace/claude/requests/{id}/memory` (`entry`, `search`, `project`); the kind `memory` of `read_module` reads an entry through it too.
-- A record the asker may not read answers as one that does not exist. Another channel's record opens by its id where the asker reads that channel, the assistant is let into it and no guest reads along.
+- A record the asker may not read answers as one that does not exist. Another channel's record opens by its id where the asker reads that channel and the assistant is let into it: any in the person's own talk, elsewhere a public channel's, none where a guest reads along.
 
 ## Where does it stand in the request?
 - In a talk after the turns told, in a channel before the latest messages, in the Studio first: `ai-request-stable-start.md`.

@@ -396,10 +396,13 @@ function ws_assistant_memory_open($viewer, $place, $id, $claude = false)
                 return $reach['channel'] ? $row : null;
             }
 
-            // Another channel's: never where a guest reads along.
+            // Another channel's: any the person reads where they alone read
+            // the answer, elsewhere a public one, which every reader may
+            // read; never where a guest reads along.
             $other = ws_channel((int) $row['channel_id']);
             $told = $other && ws_assistant_memory_elsewhere($place) && ws_memory_can_read($viewer, $row)
-                && ($claude ? ws_claude_channel_allowed($other) : ws_ai_loop_channel_told($other, $here));
+                && (!empty($place['private']) || ((string) $other['kind'] === 'public'))
+                && ($claude ? ws_claude_channel_allowed($other) : (ws_ai_channel_allowed($other) && ws_ai_loop_channel_allowed($other)));
 
             return $told ? $row : null;
     }
