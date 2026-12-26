@@ -149,7 +149,11 @@ function ws_guest($guest_id)
         return null;
     }
 
-    $row = db_item("SELECT * FROM ws_guests WHERE id = '" . (int) $guest_id . "'");
+    $row = ws_row_ahead('guest', $guest_id);
+
+    if ($row === false) {
+        $row = db_item("SELECT * FROM ws_guests WHERE id = '" . (int) $guest_id . "'");
+    }
 
     return is_array($row) ? $row : null;
 }

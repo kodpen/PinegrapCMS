@@ -537,7 +537,7 @@ function pg_office_xlsx_typed_formula($text, $format, $language)
 {
     $text = (string) $text;
 
-    if (($format === 'text') || (substr($text, 0, 1) !== '=') || !function_exists('pg_office_formula_parse')) {
+    if (($format === 'text') || (substr($text, 0, 1) !== '=')) {
         return null;
     }
 
@@ -561,7 +561,7 @@ function pg_office_xlsx_typed_formula($text, $format, $language)
  */
 function pg_office_xlsx_simple_formula($text, $kind, $spread, $linked)
 {
-    if ($spread || $linked || !in_array((string) $kind, array('', 'normal'), true) || !function_exists('pg_office_formula_parse')) {
+    if ($spread || $linked || !in_array((string) $kind, array('', 'normal'), true)) {
         return null;
     }
 
@@ -695,11 +695,9 @@ function pg_office_xlsx_style_kinds($zip, &$refused = null)
         return $out;
     }
 
-    if (function_exists('pg_office_xlsx_style_looks')) {
-        foreach (pg_office_xlsx_style_looks($styles) as $index => $look) {
-            if (isset($look['n']) && in_array($look['n'], array('number', 'money', 'percent'), true)) {
-                $out['number'][(int) $index] = true;
-            }
+    foreach (pg_office_xlsx_style_looks($styles) as $index => $look) {
+        if (isset($look['n']) && in_array($look['n'], array('number', 'money', 'percent'), true)) {
+            $out['number'][(int) $index] = true;
         }
     }
 

@@ -2379,7 +2379,7 @@ function mp_trendyol_package($entry) {
 			// A company only on a corporate order; otherwise the field is
 			// whatever the buyer typed into an address.
 			'company'    => (!empty($entry['commercial']) && isset($billing['company'])) ? $billing['company'] : ''
-		),
+		) + mp_trendyol_tax($entry),
 		'billing'          => $billing,
 		'shipping_address' => $shipping,
 		'shipping_cost'    => 0,
@@ -2391,6 +2391,26 @@ function mp_trendyol_package($entry) {
 		),
 		'lines'            => $lines
 	);
+
+}
+
+// The number the package's invoice is made out to: a corporate order names
+// the company's on the invoice address, with its tax office; another order the
+// person's identity number, where Trendyol sends one. Pure.
+function mp_trendyol_tax($entry) {
+
+	$address = (isset($entry['invoiceAddress']) && is_array($entry['invoiceAddress'])) ? $entry['invoiceAddress'] : array();
+
+	if (!empty($entry['commercial'])) {
+
+		return array(
+			'tax_number' => mp_trendyol_text($address, array('taxNumber')),
+			'tax_office' => mp_trendyol_text($address, array('taxOffice'))
+		);
+
+	}
+
+	return array('tax_number' => mp_trendyol_text($entry, array('identityNumber')), 'tax_office' => '');
 
 }
 

@@ -639,9 +639,15 @@ function test_payment_stripe_refund_is_asked_once()
 	pg_assert_true($first !== $next, 'a second refund after the first was recorded is a new one');
 
 	// No answer from Stripe: the refund may have been made.
+	$unanswered = pg_payment_answer('refund', pg_payment_stripe_refund_with($order, 1250, payment_stripe_test_settings(), function () {
+		return array('status' => 0, 'body' => null, 'error' => 'Operation timed out');
+	}));
+	pg_assert_false($unanswered['success']);
+	pg_assert_true($unanswered['unclear'], 'a refund Stripe never answered is unclear, not refused');
+
+	// The request never left the server: nothing can have been refunded.
 	$unreached = pg_payment_answer('refund', pg_payment_stripe_refund_with($order, 1250, payment_stripe_test_settings(), payment_stripe_test_http(array())));
-	pg_assert_false($unreached['success']);
-	pg_assert_true($unreached['unclear'], 'a refund Stripe never answered is unclear, not refused');
+	pg_assert_same(array(false, false), array($unreached['success'], $unreached['unclear']), 'a refund that was never sent is a plain failure');
 
 	$refused = pg_payment_answer('refund', pg_payment_stripe_refund_with($order, 99999, payment_stripe_test_settings(), payment_stripe_test_http(array(
 		'POST /v1/refunds' => array(400, array('error' => array('message' => 'Refund amount is greater than unrefunded amount'))),

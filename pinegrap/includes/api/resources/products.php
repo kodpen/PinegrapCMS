@@ -780,6 +780,18 @@ function api_products_create($params) {
 		'price_source' => 'api'
 	);
 
+	require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_on_behalf.php');
+
+	// Marked as paid on the customer's behalf, it is made without tax: said
+	// in warnings, in a rehearsal too.
+	$untaxed = pg_product_on_behalf_note(array_intersect_key($fields['columns'], array('on_behalf' => 0)), false);
+
+	if ($untaxed !== '') {
+
+		api_answer_warnings(array($untaxed));
+
+	}
+
 	// Everything above is a check on what arrived; the next line puts a product
 	// in the catalogue. A rehearsal says which zones it would ship to.
 	api_dry_run_stop('created', 'product', array('name' => $name, 'zone_ids' => $zone_ids));
@@ -1811,7 +1823,14 @@ function api_products_update($params) {
 
 	}
 
-	api_answer_warnings(($off_sale !== '') ? array($off_sale) : array());
+	require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_on_behalf.php');
+
+	// A product paid on the customer's behalf is set to no tax: said too.
+	$untaxed = pg_product_on_behalf_note(array_intersect_key($fields['columns'], array('on_behalf' => 0, 'tax_class' => 0))
+			+ array('taxable' => !empty($params['taxable']), 'tax_rate' => parse_tax_rate(isset($params['tax_rate']) ? $params['tax_rate'] : '')),
+		!empty($fields['stored']['on_behalf']));
+
+	api_answer_warnings(array_values(array_filter(array($off_sale, $untaxed))));
 
 	api_dry_run_stop('updated', 'product', array('id' => $id, 'fields' => count($set)));
 
@@ -1822,6 +1841,8 @@ function api_products_update($params) {
 			timestamp = UNIX_TIMESTAMP()
 		WHERE id = '" . $id . "'
 		LIMIT 1");
+
+	pg_products_on_behalf_untax(array($id));
 
 	// Stock locations: switching tracking off drops the product's rows,
 	// switching it on builds the default row from the total. A bundle's

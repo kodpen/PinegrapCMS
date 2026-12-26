@@ -161,6 +161,12 @@ function pg_products_export_columns()
     $columns[] = array('heading' => 'minimum_quantity', 'column' => 'minimum_quantity', 'kind' => 'raw');
     $columns[] = array('heading' => 'maximum_quantity', 'column' => 'maximum_quantity', 'kind' => 'raw');
 
+    // Whether it is money passed on for the customer, only where the table
+    // has the column.
+    if (pg_schema_has('products', 'on_behalf')) {
+        $columns[] = array('heading' => 'on_behalf', 'column' => 'on_behalf', 'kind' => 'raw');
+    }
+
     // Whether the access a product sells opens when the order is paid, after
     // the others for the same reason; only where the table has the column.
     if (pg_schema_has('products', 'access_when_paid')) {
@@ -170,6 +176,11 @@ function pg_products_export_columns()
     // Whether an order of it waits for an approved proof, on the same terms.
     if (pg_schema_has('products', 'proof_required')) {
         $columns[] = array('heading' => 'proof_required', 'column' => 'proof_required', 'kind' => 'raw');
+    }
+
+    // Why it has no right of withdrawal, empty for one that has it.
+    if (pg_schema_has('products', 'withdrawal_exempt')) {
+        $columns[] = array('heading' => 'withdrawal_exempt', 'column' => 'withdrawal_exempt', 'kind' => 'raw');
     }
 
     $labels = array(
