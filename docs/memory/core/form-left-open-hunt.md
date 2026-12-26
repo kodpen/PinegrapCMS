@@ -22,8 +22,10 @@ module: form_opened_values
 - Edit User: the account fields nobody changed stay as stored.
 - From #21729 also Edit Short Link, Edit Contact Group, Edit Campaign and Edit Common Region (`ui/open-screen-site-records.md`).
 
+- Edit Event, Calendar, Event Location, Ad, Ad Region and Auto Dialog wrote every untouched field back, the time and the room of a moved event among them: `ui/open-screen-bookings-ads.md`.
+
 ## What read clean?
-- Already guarded: View Order, returns, product stock, prices, measures, groups and pictures, Edit Product Group, Edit Page, a menu item, a contact's opt-in and groups, a user's rights, reward points, a submitted form, an offer's Enabled, a gift card, a key code, a calendar event, a draft invoice, a purchase order, Next Order Number, a booking, an SMS campaign, Workspace notes.
+- Already guarded: View Order, returns, product stock, prices, measures, groups and pictures, Edit Product Group, Edit Page, a menu item, a contact's opt-in and groups, a user's rights, reward points, a submitted form, an offer's Enabled, a gift card, a key code, a draft invoice, a purchase order, Next Order Number, a booking, an SMS campaign, Workspace notes.
 - A Workspace task: the page of an existing task saves each row at once.
 - Seven of the eight records (the product was not tried) deleted while the form was open: not made again, and the save says so.
 

@@ -17,6 +17,7 @@ module: assistant_panel, list_table
 
 ## Which kind does a card tell?
 - The tag of its kind in `ws_change_types()`, or the kind's own name where it has no tag.
+- Done as well: `booking`, `calendar_event`, `calendar`, `event_location`, `ad`, `ad_region`, `auto_dialog`, and a view that is no list table (`open-screen-bookings-ads.md`).
 
 | Kind told | Changes | Screens |
 |---|---|---|
