@@ -12742,29 +12742,6 @@ function check_inventory($liveform)
         }
     }
 }
-/**
- * The places a cart line gets on an event's date, after the lines before it
- * took theirs: two recipients who reserve one date are two lines, and the
- * date's places are shared by them. What the line gets is added to $taken.
- * Pure.
- *
- * @param array $taken    places the lines before took, kept between the calls
- * @param mixed $event_id
- * @param int   $date     the date the places are counted on
- *                        (pg_stock_notify_event_date())
- * @param mixed $wanted   the line's quantity
- * @param mixed $spots    the date's places left before any line
- * @return int 0 when none is left
- */
-function pg_cart_reservation_take(array &$taken, $event_id, $date, $wanted, $spots)
-{
-    $key = (int) $event_id . ':' . (int) $date;
-    $before = isset($taken[$key]) ? $taken[$key] : 0;
-    $allowed = max(0, min((int) $wanted, (int) $spots - $before));
-    $taken[$key] = $before + $allowed;
-
-    return $allowed;
-}
 
 // create function for checking if calendar event reservations are still valid and available for all order items in order
 function check_reservations($liveform)
@@ -12813,12 +12790,20 @@ function check_reservations($liveform)
 
             ORDER BY order_items.id ASC";
         $result = db_q($query, array((string) ($_SESSION['ecommerce']['order_id'] ?? ''))) or output_error(lang('Query failed.'));
-        // Places the lines before took, by event and date.
+        // Places and pieces the lines before took, by event and date, and
+        // the lines left with what a piece of each takes.
         $taken = array();
+        $pieces = array();
+        $standing = array();
+        $removed_lines = array();
         $reservation_order_items = array();
         // loop through reservation order items in order to add them to array
         while ($row = mysqli_fetch_assoc($result)) {
             $reservation_order_items[] = $row;
+        }
+        if ($reservation_order_items) {
+            require_once(PG_FUNCTIONS_DIR . '/includes/fn/event_ticket_kinds.php');
+            pg_event_ticket_kinds_prime(array_column($reservation_order_items, 'calendar_event_id'));
         }
         // loop through all reservation order items in order to perform maintenance on them
         foreach ($reservation_order_items as $reservation_order_item) {
@@ -12862,17 +12847,37 @@ function check_reservations($liveform)
             if (($calendar_event == false) || pg_calendar_reserved_date_gone($calendar_event, $reservation_order_item['recurrence_number'], $removed_dates) || ($reservation_order_item['product_id'] == '') || ($reservation_order_item['product_enabled'] == 0) || ($calendar_event['published'] == 0) || ($calendar_event['reservations'] == 0) || ((($calendar_event['total_recurrence_number'] == 0) || ($calendar_event['separate_reservations'] == 1)) && (strtotime($calendar_event['end_date_and_time']) < time())) || (($calendar_event['total_recurrence_number'] > 0) && ($calendar_event['separate_reservations'] == 0) && (strtotime($calendar_event['end_date_and_time']) < time()) && (check_for_recurring_instance_in_the_future($calendar_event['id']) == false))) {
                 remove_order_item($reservation_order_item['id']);
                 $liveform->add_notice(lang(array('string' => 'We\'re sorry, {var:1} has been removed from your order because it is no longer available.', 'vars' => array(h($product_description)))));
-                // else reservations are enabled so if reservations are limited, then check if there are available spots
-            } else if ($calendar_event['limit_reservations'] == 1) {
-                $allowed_spots = pg_cart_reservation_take($taken, $reservation_order_item['calendar_event_id'],
-                    pg_stock_notify_event_date($calendar_event, $reservation_order_item['recurrence_number']),
-                    $reservation_order_item['quantity'], $calendar_event['number_of_remaining_spots']);
+                continue;
+            }
+
+            // The product is one of the event's kinds as the event is now, and
+            // the sale of the date has not closed while the cart waited.
+            $kinds = pg_event_ticket_kinds($reservation_order_item['calendar_event_id'], $reservation_order_item['product_id']);
+            $kind = pg_event_ticket_kind($kinds, $reservation_order_item['product_id']);
+            $closed = pg_event_sale_closed_for_line($calendar_event, $removed_dates, time());
+
+            if (!$kind || $closed) {
+                remove_order_item($reservation_order_item['id']);
+                $liveform->add_notice(lang(array('string' => 'We\'re sorry, {var:1} has been removed from your order because it is no longer available.', 'vars' => array(h($product_description)))) . ($closed ? ' ' . h(pg_event_sale_closed_text()) : ''));
+                continue;
+            }
+
+            $date = pg_stock_notify_event_date($calendar_event, $reservation_order_item['recurrence_number']);
+            $date_key = (int) $reservation_order_item['calendar_event_id'] . ':' . $date;
+            $spots = ($calendar_event['limit_reservations'] == 1) ? (int) $calendar_event['number_of_remaining_spots'] : null;
+            $kind_left = pg_event_kind_left($kind, $reservation_order_item['calendar_event_id'], $date);
+
+            // if the places or the kind's most per date are limited, then check if there are available spots
+            if (($spots !== null) || ($kind_left !== null)) {
+                $allowed_spots = pg_event_kind_take($taken, $pieces, $date_key, $kind, $reservation_order_item['quantity'], $spots, $kind_left);
                 // if there are no remaining spots, then remove order item and add notice
-                if ($calendar_event['number_of_remaining_spots'] == 0) {
+                if (($kind_left === 0) || (($spots !== null) && ($spots < $kind['places']))) {
+                    $removed_lines[$reservation_order_item['id']] = true;
                     remove_order_item($reservation_order_item['id']);
                     $liveform->add_notice(lang(array('string' => 'We\'re sorry, {var:1} has been removed from your order because it is no longer available.', 'vars' => array(h($product_description)))) . ' ' . $calendar_event['no_remaining_spots_message']);
                     // else the lines before this one took every remaining spot, so remove order item and add notice
                 } else if (($allowed_spots == 0) && ($reservation_order_item['quantity'] > 0)) {
+                    $removed_lines[$reservation_order_item['id']] = true;
                     remove_order_item($reservation_order_item['id']);
                     $liveform->add_notice(lang(array('string' => 'We\'re sorry, {var:1} has been removed from your order because the availabilty of the item is currently limited.', 'vars' => h($product_description))));
                     // else there are remaining spots, so if the quantity is greater than the number of spots left for this line,
@@ -12890,6 +12895,17 @@ function check_reservations($liveform)
                     $liveform->add_notice(lang(array('string' => 'We\'re sorry, {var:1} is limited, so we were not able to add your requested quantity.', 'vars' => array(h($product_description)))));
                 }
             }
+
+            if (!isset($removed_lines[$reservation_order_item['id']])) {
+                $standing[(int) $reservation_order_item['id']] = array($date_key, $kind['places'], (int) $reservation_order_item['quantity'], $product_description);
+            }
+        }
+
+        // A piece that takes no place is sold only beside one of the same
+        // date that takes one.
+        foreach (pg_event_kind_lines_alone($standing) as $order_item_id) {
+            remove_order_item($order_item_id);
+            $liveform->add_notice(lang(array('string' => 'We\'re sorry, {var:1} has been removed from your order: it can only be reserved together with another ticket for the same date.', 'vars' => array(h($standing[$order_item_id][3])))));
         }
     }
 }
@@ -19177,6 +19193,7 @@ function pg_order_event_places_move($order_id, $direction, $tickets_back = null)
         "SELECT
             order_items.id AS order_item_id,
             order_items.calendar_event_id,
+            order_items.product_id,
             order_items.recurrence_number,
             order_items.quantity,
             " . pg_order_places_taken_column() . ",
@@ -19192,6 +19209,9 @@ function pg_order_event_places_move($order_id, $direction, $tickets_back = null)
     // (pg_event_tickets_return_places()): only the rest moves here, and a
     // cancel gives back no more than the lines got.
     $refunded = pg_event_tickets_refunded_units($order_id);
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/event_ticket_kinds.php');
+    $lines = pg_reservation_lines_with_places((array) $lines);
+    $asked = $lines;
     $lines = ($direction === 'give')
         ? pg_reservation_lines_to_open((array) $lines, $refunded)
         : pg_event_tickets_places_left((array) $lines, $refunded);
@@ -19201,8 +19221,11 @@ function pg_order_event_places_move($order_id, $direction, $tickets_back = null)
     $moved = array();
 
     if ($direction === 'give') {
+        // A kind with a most per date opens with its pieces.
+        $moved = pg_event_kind_dates_freed($asked);
+
         foreach (pg_order_event_places($lines, $on) as $place) {
-            if (pg_reservation_spots_write($place[0], $place[1], 'give', $place[2])) {
+            if (pg_reservation_spots_write($place[0], $place[1], 'give', $place[2]) && !in_array(array($place[0], $place[1]), $moved, true)) {
                 $moved[] = array($place[0], $place[1]);
             }
         }
@@ -19211,9 +19234,13 @@ function pg_order_event_places_move($order_id, $direction, $tickets_back = null)
     }
 
     // A restore takes line by line, as the completion did: each line keeps
-    // the places it got now, beside those its refunds gave back.
-    foreach ($lines as $line) {
+    // the places it got now, beside those its refunds gave back. From here a
+    // line's units and its refunded units are places.
+    foreach ($lines as $index => $line) {
         $order_item_id = (int) $line['order_item_id'];
+        $piece = pg_reservation_piece_places($line['places_taken'], $asked[$index]['quantity'], $line['piece_places']);
+        $line['quantity'] *= $piece;
+        $refunded[$order_item_id] = ($refunded[$order_item_id] ?? 0) * $piece;
 
         foreach (pg_order_event_places(array($line), $on) as $place) {
             if (pg_reservation_spots_write($place[0], $place[1], 'retake', $place[2], 0, $had, $order_item_id, $refunded[$order_item_id] ?? 0)) {
