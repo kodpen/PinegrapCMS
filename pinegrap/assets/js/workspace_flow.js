@@ -85,7 +85,7 @@
     var CARD_GAP = 24;
     // The label of each kind of template setting (ws_flow_template_setting_types()).
     var SETTINGS = { channel: 'fl_tpl_set_channel', person: 'fl_tpl_set_person', time: 'fl_tpl_set_time', url: 'fl_tpl_set_url', address: 'fl_tpl_set_address', table: 'fl_tpl_set_table', text: 'fl_tpl_set_text',
-        page: 'fl_records_page', group: 'fl_tpl_set_group', subject: 'fl_email_subject', day: 'fl_tpl_set_day', form: 'fl_tpl_set_form', cells: 'fl_tpl_set_cells' };
+        page: 'fl_records_page', group: 'fl_tpl_set_group', subject: 'fl_email_subject', day: 'fl_tpl_set_day', form: 'fl_tpl_set_form', cells: 'fl_tpl_set_cells', roles: 'fl_tpl_set_roles' };
     var SAVE_DELAY = 1500;
     // Browsers refuse a keepalive request body over 64 KiB; the action and
     // the token ride on top of the draft.
@@ -3268,7 +3268,9 @@
     // reaches (ws_flow_row_tables()): only those whose rows they may change
     // once one of its boxes adds or changes rows, as the server refuses any
     // other (ws_flow_template_table_refusal()). A template that asks which
-    // answer goes into which column needs a record link column besides.
+    // answer goes into which column needs a record link column besides, one
+    // that asks which column is which a column for each
+    // (ws_flow_template_roles_tables(), the template's tables).
     function setupTables(template, setting) {
         var kinds = {};
 
@@ -3279,7 +3281,7 @@
         var answered = asksAnswers(template);
 
         return stepLists().tables.filter(function (table) {
-            return (!writes || !!table.edit) && (!answered || (!!answerLinkColumn(table.columns, {}) && !!answerColumns(table).length));
+            return (!writes || !!table.edit) && (!template.tables || (template.tables.indexOf(table.id) !== -1)) && (!answered || (!!answerLinkColumn(table.columns, {}) && !!answerColumns(table).length));
         });
     }
 
@@ -3370,16 +3372,126 @@
         return box;
     }
 
-    // panel holds the drawn control of the answers' columns, which follow
-    // the form and the table.
+    // The column or choice each role of a template stands at in a table: the
+    // one it stood at before, while the table has it or one of the same name;
+    // else, for a role never answered, the one named as the role is, or the
+    // only one of a type no other role takes. A role left out is asked.
+    // before: role => { value, name }, role => value given back.
+    function rolesAt(roles, before, columns) {
+        var at = {};
+        var used = {};
+
+        roles.forEach(function (role) {
+            var column = role.of && columns.filter(function (item) { return item.id === at[role.of]; })[0];
+            var offered = roleOffers(role, columns, column).filter(function (item) { return !used[(role.of || '') + ':' + item.value]; });
+            var was = before[role.key];
+            var named = function (name) { return offered.filter(function (item) { return K.foldText(item.name) === K.foldText(name); })[0]; };
+            var found;
+
+            if (was) {
+                found = offered.filter(function (item) { return (item.value === was.value) && (item.name === was.name); })[0] || named(was.name);
+            } else {
+                var rivals = roles.filter(function (item) { return !role.of && !item.of && item.types.some(function (type) { return role.types.indexOf(type) !== -1; }); });
+
+                found = named(role.label) || (((offered.length === 1) && (rivals.length === 1)) ? offered[0] : null);
+            }
+
+            if (found) {
+                at[role.key] = found.value;
+                used[(role.of || '') + ':' + found.value] = true;
+            }
+        });
+
+        return at;
+    }
+
+    // What a role may be answered with: the columns of its types, or the
+    // choices of the status column given for the role it hangs on.
+    function roleOffers(role, columns, column) {
+        if (role.of) {
+            return ((column && column.options && column.options.choices) || []).map(function (choice) { return { value: choice.key, name: choice.label }; });
+        }
+
+        return columns.filter(function (item) { return role.types.indexOf(item.type) !== -1; }).map(function (item) { return { value: item.id, name: item.name }; });
+    }
+
+    // Which column is which: a list of the table's columns for each role,
+    // and of the status column's choices for the roles that are one of them,
+    // drawn again as another table or status column is chosen.
+    function setupRoles(setting, answers) {
+        var box = el('div', 'wsf-setup-cells');
+        var chosen = {};
+        var draw = function (focus) {
+            var table = stepLists().tables.filter(function (item) { return item.id === answers.table; })[0];
+            var columns = (table && table.columns) || [];
+
+            K.clear(box);
+            answers.roles = {};
+
+            if (!table) {
+                box.appendChild(el('div', 'pg-field-help', t('fl_tpl_roles_first')));
+                return;
+            }
+
+            answers.roles = rolesAt(setting.roles, chosen, columns);
+            setting.roles.forEach(function (role) {
+                var column = role.of && columns.filter(function (item) { return item.id === answers.roles[role.of]; })[0];
+                var offered = roleOffers(role, columns, column);
+                var keep = function (value) {
+                    var item = offered.filter(function (one) { return String(one.value) === String(value); })[0];
+
+                    chosen[role.key] = item || { value: '', name: '' };
+                };
+                var pick = K.select([['', t(role.of ? 'fl_tpl_roles_choice' : 'fl_tpl_roles_column')]].concat(offered.map(function (item) {
+                    return [String(item.value), item.name];
+                })), String(answers.roles[role.key] || ''));
+
+                if (answers.roles[role.key]) {
+                    keep(answers.roles[role.key]);
+                }
+
+                pick.setAttribute('data-role', role.key);
+                pick.addEventListener('change', function () {
+                    keep(pick.value);
+
+                    // Its choices follow a status column.
+                    if (setting.roles.some(function (item) { return item.of === role.key; })) {
+                        draw(role.key);
+                    } else if (chosen[role.key].name === '') {
+                        delete answers.roles[role.key];
+                    } else {
+                        answers.roles[role.key] = chosen[role.key].value;
+                    }
+                });
+                box.appendChild(field(role.label, pick));
+
+                if (focus === role.key) {
+                    pick.focus();
+                }
+            });
+        };
+
+        box.setAttribute('role', 'group');
+        box.setAttribute('aria-label', t(SETTINGS.roles));
+        box.tabIndex = -1;
+        box.redraw = function () { draw(''); };
+        box.redraw();
+
+        return box;
+    }
+
+    // panel holds the drawn controls that name the table's columns, which
+    // follow the form and the table.
     function setupControl(setting, answers, template, panel) {
         var type = setting.type;
         var value = settingValue(setting);
         var control;
         var followed = function () {
-            if (panel.cells) {
-                panel.cells.redraw();
-            }
+            [panel.cells, panel.roles].forEach(function (drawn) {
+                if (drawn) {
+                    drawn.redraw();
+                }
+            });
         };
 
         answers[type] = value;
@@ -3428,6 +3540,8 @@
             });
         } else if (type === 'cells') {
             control = panel.cells = setupCells(answers);
+        } else if (type === 'roles') {
+            control = panel.roles = setupRoles(setting, answers);
         } else if (type === 'person') {
             control = el('div', 'wsf-people-list');
             control.setAttribute('role', 'group');
@@ -3484,7 +3598,7 @@
         control.setAttribute('data-setting', type);
 
         // A list page's help says which records a run leaves out.
-        var help = { address: 'fl_email_to_help', page: 'fl_records_only_new_help', table: asksAnswers(template) ? 'fl_tpl_table_link_help' : '' }[type];
+        var help = { address: 'fl_email_to_help', page: 'fl_records_only_new_help', table: template.tables ? 'fl_tpl_table_roles_help' : (asksAnswers(template) ? 'fl_tpl_table_link_help' : '') }[type];
 
         return field(t(SETTINGS[type] || type), control, help ? t(help) : '');
     }
@@ -3494,7 +3608,7 @@
     // checks the answers again (ws_flow_template_setup()).
     function setupPanel(template) {
         var answers = {};
-        var panel = { cells: null };
+        var panel = { cells: null, roles: null };
         var flow = state.flow;
         var error = el('div', 'wsf-setup-error d-none');
         var actions = el('div', 'wsf-setup-actions');

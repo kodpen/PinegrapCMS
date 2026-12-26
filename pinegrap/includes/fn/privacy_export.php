@@ -394,6 +394,7 @@ function pg_privacy_export_document(array $person, array $collected, array $meta
     }
 
     $time = isset($meta['time']) ? (int) $meta['time'] : time();
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/privacy_own_notes.php');
     $own_notes = pg_privacy_own_notes_line(isset($sections['workspace']['rows']) ? $sections['workspace']['rows'] : array());
 
     return array(
@@ -1716,6 +1717,7 @@ function pg_privacy_export_collect(array $found)
     }
 
     // The notes that go with the person's account.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/privacy_own_notes.php');
     $workspace[] = pg_privacy_own_notes_export($user_ids, $limit);
 
     $sections['workspace'] = pg_privacy_export_join($workspace);
