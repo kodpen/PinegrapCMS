@@ -11,6 +11,7 @@ description: tools/merge_train.php (#2002): --start (the lock), --list (train or
   - After the last one, `php tools/memory_index.php`, a change committed as "Regenerate the memory indexes", then `build_js.php`, `build_css.php` and `build_design_index.php` as "Rebuild the bundles" (2963), each only on a change (`git-branches-and-shared-files.md`); the train's CI runs `--check`. Then the memory on PHP 7.1 ([[merge-train-memory]]), `git push -u origin <train>` and the draft PR "Merge train <time>: #a #b" opened, or retitled.
 - `--indexes`: the same two commits on the branch of a PR landing alone, before its fast-forward (2854).
 - `--land`: HEAD must be the pushed `origin/<train>`, `origin/development` its ancestor and its check runs green; then `git push origin <sha>:refs/heads/development`, a fast-forward ([[merge-train-landing]]).
+- `--check`: [[merge-train-check]]; `--land` runs it too.
 - `--wait`: the merging session's waiter (#11186, [[merge-train-wait]]).
 
 ## Which conflicts does it settle?

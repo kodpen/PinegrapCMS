@@ -250,6 +250,7 @@ function train_memory_main($base)
 	}
 
 	$started = microtime(true);
+	train_memory_run(array($php, '-r', 'echo PHP_MAJOR_VERSION, chr(46), PHP_MINOR_VERSION, chr(46), PHP_RELEASE_VERSION;'), $version);
 	$head = train_memory_git(array('rev-parse', 'HEAD'));
 	$base = train_memory_git(array('merge-base', ($base !== '') ? $base : 'origin/development', 'HEAD'));
 	$tree = train_memory_folder(sys_get_temp_dir(), substr(md5($head . getmypid()), 0, 6), strlen(TRAIN_MEMORY_CI_PATH));
@@ -279,7 +280,7 @@ function train_memory_main($base)
 	list($lines, $over, $close) = train_memory_lines($after, $before);
 	$costs = train_memory_costs($steps, $before);
 
-	fwrite(STDOUT, "Memory on PHP 7.1, bare loads against their ceilings:\n" . implode("\n", $lines) . "\n");
+	fwrite(STDOUT, "Memory on PHP $version, bare loads against their ceilings:\n" . implode("\n", $lines) . "\n");
 	fwrite(STDOUT, $costs ? "What moved it, the largest first:\n" . implode("\n", $costs) . "\n" : "No PR of the train moved a load.\n");
 
 	if (strlen($tree) > strlen(TRAIN_MEMORY_CI_PATH)) {

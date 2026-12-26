@@ -52,10 +52,15 @@
  *             The same regeneration and commits on the current branch, for a
  *             PR that lands alone: run after its merge commit and before
  *             the fast-forward push to development.
+ *         php tools/merge_train.php --check
+ *             Reads GitHub again and names each PR of the current train
+ *             whose head has moved since it was merged in, whose ready label
+ *             was taken off, that went back to draft or was closed, with the
+ *             commands that build the train without it. Reads only.
  *         php tools/merge_train.php --land
  *             Pushes the current merge-train/* branch to development as a
  *             fast-forward, once it is pushed, origin/development is its
- *             ancestor and CI is green on its tip.
+ *             ancestor, CI is green on its tip and --check names no PR.
  *         php tools/merge_train.php --wait [--since=KEY] [--interval=SECONDS]
  *                                          [--timeout=SECONDS]
  *             The merging session's waiter: reads GitHub every --interval
@@ -979,6 +984,64 @@ function merge_train_wait_settings(array $arguments)
 }
 
 // The test runner loads this file for the functions above.
+// The PRs a train took from `git log --first-parent --format="%P|%s"`, by
+// number: the head each was merged with, or '' for one taken as a squash,
+// whose commit does not name it.
+function merge_train_taken_heads($log)
+{
+	$taken = array();
+
+	foreach (explode("\n", str_replace("\r", '', $log)) as $line) {
+		if (preg_match('/^([0-9a-f ]*)\|.*\(#(\d+)\)$/', $line, $match)) {
+			$parents = explode(' ', $match[1]);
+			$taken[(int) $match[2]] = isset($parents[1]) ? $parents[1] : '';
+		}
+	}
+
+	return $taken;
+}
+
+// What changed on a PR since the train took it with $head, or ''. $pr is null
+// when it is no longer among the open PRs; $unlabelled says that its ready
+// label was taken off (a PR may also ride without one, after a quiet hour).
+function merge_train_changed_since($head, $pr, $unlabelled)
+{
+	if ($pr === null) {
+		return 'is no longer open';
+	}
+
+	$changes = array();
+
+	if (($head !== '') && ($pr['head']['sha'] !== $head)) {
+		$changes[] = 'its head moved from ' . substr($head, 0, 10) . ' to ' . substr($pr['head']['sha'], 0, 10);
+	}
+
+	if (!empty($pr['draft'])) {
+		$changes[] = 'it went back to draft';
+	}
+
+	if ($unlabelled) {
+		$changes[] = 'its ready label was taken off';
+	}
+
+	return implode(', ', $changes);
+}
+
+// Whether the last word on the ready label in a PR's issue events is that it
+// was taken off.
+function merge_train_label_taken_off(array $events)
+{
+	$off = false;
+
+	foreach ($events as $event) {
+		if (isset($event['event'], $event['label']['name']) && ($event['label']['name'] === 'ready') && in_array($event['event'], array('labeled', 'unlabeled'), true)) {
+			$off = ($event['event'] === 'unlabeled');
+		}
+	}
+
+	return $off;
+}
+
 if (defined('PG_TEST_RUNNER')) {
 	return;
 }
@@ -1780,6 +1843,65 @@ function merge_train_indexes()
 	merge_train_regenerate_all();
 }
 
+// The lines naming the train's PRs that changed since it took them, read from
+// GitHub now, and how to build the train without them; array() for none.
+function merge_train_changed_lines($branch)
+{
+	$base = merge_train_git(array('config', 'branch.' . $branch . '.mergeTrainBase'));
+	$base = $base ? $base : merge_train_git(array('merge-base', 'origin/development', 'HEAD'));
+	$log = $base ? merge_train_git(array('log', '--first-parent', '--reverse', '--format=%P|%s', $base . '..HEAD')) : false;
+	$taken = merge_train_taken_heads((string) $log);
+
+	if (!$taken) {
+		merge_train_fail("No merged PR was found on $branch, so none could be checked.");
+	}
+
+	$open = array();
+
+	foreach (merge_train_gh_all('pulls?state=open&base=development') as $pr) {
+		$open[(int) $pr['number']] = $pr;
+	}
+
+	$lines = array();
+	$stay = array();
+
+	foreach ($taken as $number => $head) {
+		$pr = isset($open[$number]) ? $open[$number] : null;
+		$unlabelled = ($pr !== null) && !merge_train_has_ready_label($pr) && merge_train_label_taken_off(merge_train_gh_all('issues/' . $number . '/events'));
+		$changed = merge_train_changed_since($head, $pr, $unlabelled);
+
+		if ($changed !== '') {
+			$lines[] = "#$number changed since the train took it: $changed.";
+		} else {
+			$stay[] = $number;
+		}
+	}
+
+	if ($lines && $stay) {
+		$lines[] = "The train without " . ((count($lines) === 1) ? 'it' : 'them') . ":\n"
+			. "  git reset --hard $base\n"
+			. '  php tools/merge_train.php --build ' . implode(' ', $stay) . " --no-push\n"
+			. "  git push --force-with-lease origin $branch";
+	} elseif ($lines) {
+		$lines[] = 'No other PR rides this train.';
+	}
+
+	return $lines;
+}
+
+function merge_train_check()
+{
+	$branch = merge_train_require_train_branch();
+	$lines = merge_train_changed_lines($branch);
+
+	if ($lines) {
+		fwrite(STDOUT, implode("\n", $lines) . "\n");
+		exit(1);
+	}
+
+	fwrite(STDOUT, "Every PR of $branch is as the train took it: #" . implode(' #', array_unique(merge_train_carried($branch))) . "\n");
+}
+
 function merge_train_land()
 {
 	merge_train_require_identity();
@@ -1805,6 +1927,12 @@ function merge_train_land()
 
 	if (!merge_train_checks_green($runs)) {
 		merge_train_fail("CI is not green on $head: " . merge_train_checks_reason($runs) . '.');
+	}
+
+	$changed = merge_train_changed_lines($branch);
+
+	if ($changed) {
+		merge_train_fail("$branch is not landed.\n" . implode("\n", $changed));
 	}
 
 	// The commit CI has just passed, pushed as it is: tools/pre_push.sh does
@@ -1889,10 +2017,10 @@ $mode = '';
 $options = array();
 $numbers = array();
 $wait_arguments = array();
-$usage = 'Usage: php tools/merge_train.php --start [--stack] | --list | --build [<n> ...] [--over-limit] [--no-push] | --indexes | --land | --wait [--since=KEY] [--interval=SECONDS] [--timeout=SECONDS]';
+$usage = 'Usage: php tools/merge_train.php --start [--stack] | --list | --build [<n> ...] [--over-limit] [--no-push] | --indexes | --check | --land | --wait [--since=KEY] [--interval=SECONDS] [--timeout=SECONDS]';
 
 foreach (array_slice($argv, 1) as $argument) {
-	if (in_array($argument, array('--start', '--list', '--build', '--indexes', '--land', '--wait'), true) && ($mode === '')) {
+	if (in_array($argument, array('--start', '--list', '--build', '--indexes', '--check', '--land', '--wait'), true) && ($mode === '')) {
 		$mode = $argument;
 	} elseif (in_array($argument, array('--stack', '--no-push', '--over-limit'), true)) {
 		$options[] = $argument;
@@ -1913,6 +2041,8 @@ if ($mode === '--start') {
 	merge_train_build($numbers, $options);
 } elseif ($mode === '--indexes') {
 	merge_train_indexes();
+} elseif ($mode === '--check') {
+	merge_train_check();
 } elseif ($mode === '--land') {
 	merge_train_land();
 } elseif ($mode === '--wait') {
