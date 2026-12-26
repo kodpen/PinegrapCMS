@@ -130,7 +130,7 @@ function ws_memory_api_routes()
             'status'      => 201,
             'returns'     => 'WorkspaceMemoryEntry',
             'summary'     => 'Write an entry into the general memory',
-            'description' => 'Adds an entry to the general memory the agent channels share, for an owner who may post in an agent channel: what every agent channel should keep knowing, filed under a project. Something only one channel needs goes into that channel\'s memory (POST /workspace/channels/{id}/memory). Keep one topic per entry and a title that says it. Memory keeps no password, token, key, card number, e-mail address or phone number: 422 memory_not_kept with kind (password, key, private_key, card, email, phone). Any other refused value: 422 validation_failed naming the field; a channel the owner may not post in: 403; database not updated: 503.',
+            'description' => 'Adds an entry to the general memory the agent channels share, for an owner who may post in an agent channel: what every agent channel should keep knowing, filed under a project. Something only one channel needs goes into that channel\'s memory (POST /workspace/channels/{id}/memory). Keep one topic per entry and a title that says it. Never a password, key, card number, e-mail address or phone number (422 memory_not_kept). Other refused values: 422 validation_failed naming the field.',
             'details'     => trim($who . $errors),
             'params'      => array_map(function ($field) {
                 return ($field['name'] === 'title') ? $field + array('required' => true) : $field;
@@ -146,8 +146,8 @@ function ws_memory_api_routes()
             'dry_run'     => true,
             'returns'     => 'WorkspaceMemoryEntry',
             'summary'     => 'Move a channel\'s memory entry to the general memory',
-            'description' => 'Moves an entry of an agent channel\'s memory into the general memory the agent channels share, with its id, project, tags and text: every agent channel\'s brief then lists it. The owner must be able to post in the channel and in an agent channel. 422 validation_failed for an entry already general or of a channel that is no agent channel; 422 memory_not_kept with kind (password, key, private_key, card, email, phone) for one that holds what memory does not keep; 403 forbidden otherwise; 503 service_unavailable before the database update.',
-            'details'     => trim($who),
+            'description' => 'Moves an entry of an agent channel\'s memory into the general memory the agent channels share, with its id, project, tags and text: every agent channel\'s brief then lists it. The owner must be able to post in the channel and in an agent channel. 422 validation_failed for an entry already general or of a channel that is no agent channel; 403 forbidden otherwise; 503 service_unavailable before the database update.',
+            'details'     => trim('An entry holding a password, a token or key, a card number, an e-mail address or a phone number does not move: 422 memory_not_kept with kind (password, key, private_key, card, email, phone).' . $who),
             'params'      => array($id),
         ),
 
@@ -173,7 +173,7 @@ function ws_memory_api_routes()
             'status'      => 201,
             'returns'     => 'WorkspaceMemoryEntry',
             'summary'     => 'Write an entry into a channel\'s memory',
-            'description' => 'Adds an entry to the memory of a channel the owner of the application may post in: something the members and the agents of the channel should keep knowing, such as a rule of the channel, a fact, a link or a state of work. Keep one topic per entry and a title that says it: agents see only the titles and tags until they read an entry. Memory keeps no password, token, key, card number, e-mail address or phone number: 422 memory_not_kept with kind (password, key, private_key, card, email, phone). Any other refused value: 422 validation_failed naming the field; a channel the owner may not post in: 403; database not updated: 503.',
+            'description' => 'Adds an entry to the memory of a channel the owner of the application may post in: something the members and the agents of the channel should keep knowing, such as a rule of the channel, a fact, a link or a state of work. Keep one topic per entry and a title that says it: agents see only the titles and tags until they read an entry. Never a password, key, card number, e-mail address or phone number (422 memory_not_kept). Other refused values: 422 validation_failed naming the field.',
             'details'     => trim($who . $errors),
             'params'      => array_merge(array($id), array_map(function ($field) {
                 return ($field['name'] === 'title') ? $field + array('required' => true) : $field;
@@ -190,8 +190,8 @@ function ws_memory_api_routes()
             'dry_run'      => true,
             'returns'      => 'WorkspaceMemoryEntry',
             'summary'      => 'Change a memory entry',
-            'description'  => 'Changes an entry of a channel the owner of the application may post in, or a general entry when the owner may post in an agent channel; fields left out keep their value. Correct a stale entry rather than writing a second one beside it.' . $errors,
-            'details'      => 'PATCH is accepted beside POST.' . $who,
+            'description'  => 'Changes an entry of a channel the owner of the application may post in, or a general entry when the owner may post in an agent channel; fields left out keep their value. Correct a stale entry rather than writing a second one beside it. Never a password, key, card number, e-mail address or phone number (422 memory_not_kept).',
+            'details'      => 'PATCH is accepted beside POST.' . $who . $errors,
             'params'       => array_merge(array($id), $fields),
         ),
 
