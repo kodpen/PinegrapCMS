@@ -9,7 +9,7 @@ description: Eleven flow templates with two ways out or a later second look: win
 - `product_launch`: asks which product, Pinegrap AI drafts post and announcement, an approval, then the channel and a task for the campaign.
 - `first_week`: three tasks for the colleague chosen, a talk after seven days, a notice when nobody talked in two.
 - `assistant_daily`: an assistant's job at level "Proposes", never above; its report is asked about before it is posted.
-- `return_two_ways`, `application_scored` (7 or more after two reviews), `shipment_problem`, `shift_open`, `before_event`, `credit_ending`, `after_course`; `quote_change` and `weekly_round` have files of their own.
+- `return_two_ways`, `application_scored` (7 or more after two reviews), `shipment_problem`, `shift_open`, `before_event`, `credit_ending`, `after_course`; `quote_two_ways` and `weekly_round` have files of their own.
 
 ## Who is written to, and in which language?
 - What leaves the shop is in the site's language, what its own people read in that of whoever pressed Use (`ws_flow_site_worded()`).

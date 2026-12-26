@@ -470,7 +470,7 @@ function ws_flow_templates_ways($fill, $days)
     // whose customer has no address, or an e-mail that failed, is a task.
     $words = ws_flow_ways_quote_words();
     $wish = lang('What the customer asks for: {{trigger.note}}');
-    $out[] = array('key' => 'quote_change', 'category' => 'sales', 'icon' => 'bi-pencil-square',
+    $out[] = array('key' => 'quote_two_ways', 'category' => 'sales', 'icon' => 'bi-pencil-square',
         'title' => lang('A quote asks for a change'),
         'help' => lang('When a customer asks for a change of a sales quote, you are asked in the channel. Accepted, a task to rework the quote opens; refused, the customer gets your answer by e-mail.'),
         'boxes' => array(

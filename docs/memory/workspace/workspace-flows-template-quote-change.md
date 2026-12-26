@@ -1,10 +1,10 @@
 ---
 name: workspace-flows-template-quote-change
-description: Flow template "A quote asks for a change" (quote_change): an approval, then a task to rework the quote or an e-mail to its customer; what the customer reads and why
+description: Flow template "A quote asks for a change" (quote_two_ways): an approval, then a task to rework the quote or an e-mail to its customer; what the customer reads and why
 ---
 
 ## What does "A quote asks for a change" do?
-- `quote_change` in `includes/workspace/flow_templates_ways.php` (#21652) starts on `erp.quote.change_requested` and asks in the channel for two days, with what the customer wrote.
+- `quote_two_ways` in `includes/workspace/flow_templates_ways.php` (#21652) starts on `erp.quote.change_requested` and asks in the channel for two days, with what the customer wrote.
 - Accepted: a task to rework the quote. Refused: an e-mail to the customer. Nobody decided in time: a notice. The request closed by hand: an End box.
 - One answer box serves both ways: it is the task's note, or what the customer reads. Left empty, the mail asks the customer to answer it for the reason.
 
@@ -20,5 +20,8 @@ description: Flow template "A quote asks for a change" (quote_change): an approv
 
 ## What was walked (#21652)?
 - On a sandbox, set up from the gallery: accepted with a note, refused with and without one, refused for an account with no address, expired, closed by hand. Mails were caught by a stand-in. Not walked: the mail box failing.
+
+## Why is its key not `quote_change`?
+- That is the quick setup that only opens a task (`flow_recipes/carts.php`). A key names one ready flow, a setup or a template (`tests/workspace_flow_ready_test.php`).
 
 Related: docs/memory/workspace/workspace-flows-template-two-ways.md, docs/memory/workspace/workspace-flows-template-weekly-round.md

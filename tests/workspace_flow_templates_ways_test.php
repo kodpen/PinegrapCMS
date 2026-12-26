@@ -24,7 +24,7 @@ require_once(__DIR__ . '/workspace_flow_templates_usable_test.php');
 function flow_ways_test_keys()
 {
 	return array('win_back', 'product_launch', 'first_week', 'assistant_daily', 'return_two_ways', 'application_scored', 'shipment_problem', 'shift_open',
-		'before_event', 'credit_ending', 'after_course', 'quote_change', 'weekly_round');
+		'before_event', 'credit_ending', 'after_course', 'quote_two_ways', 'weekly_round');
 }
 
 // The marked templates by key, with some of the "ways" facts changed.
@@ -142,7 +142,7 @@ function test_flow_ways_purpose_of_each_message()
 
 	ksort($purposes);
 	pg_assert_same(array('after_course.done' => 'info', 'after_course.next' => 'marketing', 'application_scored.thank' => 'info', 'before_event.mail' => 'info',
-		'credit_ending.mail' => 'info', 'quote_change.no' => 'info', 'return_two_ways.no' => 'info', 'return_two_ways.yes' => 'info', 'weekly_round.mail' => 'info', 'win_back.first' => 'marketing', 'win_back.second' => 'marketing',
+		'credit_ending.mail' => 'info', 'quote_two_ways.no' => 'info', 'return_two_ways.no' => 'info', 'return_two_ways.yes' => 'info', 'weekly_round.mail' => 'info', 'win_back.first' => 'marketing', 'win_back.second' => 'marketing',
 		'win_back.sms' => 'marketing'), $purposes);
 }
 
@@ -221,9 +221,9 @@ function test_flow_ways_what_a_site_lacks()
 
 // A refused change is written to the customer, one whose e-mail did not go
 // is a task, and what they read names nothing in the staff's language.
-function test_flow_ways_quote_change()
+function test_flow_ways_quote_two_ways()
 {
-	$quote = flow_ways_test_marked(array(), array('site_language' => 'tr'))['quote_change'];
+	$quote = flow_ways_test_marked(array(), array('site_language' => 'tr'))['quote_two_ways'];
 	$boxes = flow_ways_test_boxes($quote);
 
 	pg_assert_same('erp.quote.change_requested', $boxes['start']['config']['event']);
@@ -243,10 +243,10 @@ function test_flow_ways_quote_change()
 	// No ERP: dimmed with the sentence. No right for its quotes: left out.
 	$fill = ws_flow_templates_usable_test_fill();
 	$events = array_values(array_diff($fill['events'], array('erp.quote.change_requested')));
-	$off = flow_ways_test_marked(array(), array('modules' => array('store' => true, 'erp' => false), 'events' => $events, 'site_events' => $events))['quote_change'];
+	$off = flow_ways_test_marked(array(), array('modules' => array('store' => true, 'erp' => false), 'events' => $events, 'site_events' => $events))['quote_two_ways'];
 	pg_assert_same(array(false, 'erp'), array($off['usable'], $off['unusable_code']));
 	pg_assert_true($off['unusable_reason'] !== '');
-	pg_assert_false(isset(flow_ways_test_marked(array(), array('events' => $events))['quote_change']));
+	pg_assert_false(isset(flow_ways_test_marked(array(), array('events' => $events))['quote_two_ways']));
 }
 
 function test_flow_ways_weekly_round()
