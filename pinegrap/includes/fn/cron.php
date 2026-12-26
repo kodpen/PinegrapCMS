@@ -1232,6 +1232,64 @@ function pg_cron_job_is_enabled($name)
 }
 
 /**
+ * Whether anything runs a dispatchable job, for a setting that states a
+ * schedule the job keeps:
+ *
+ * - 'ok': it runs, or cron_runs is not there to ask.
+ * - 'off': the general job starts the jobs and this one is switched off.
+ * - 'aside': switched off as well, yet it finished within its last two
+ *   intervals: a server task of its own runs it, or it was switched off a
+ *   moment ago. cron_runs does not say which.
+ * - 'general': switched on, and the general job has not run or has stopped.
+ * - 'task': the general job starts no jobs, and no server task of its own has
+ *   run it or the last run is too old.
+ *
+ * Expected and stopped are judged as on the Scheduled Tasks check
+ * (pg_ops_cron_expected(), pg_system_status_cron_state()). Pure.
+ *
+ * @param string                 $name             a key of $jobs
+ * @param array                  $jobs             pg_cron_jobs()
+ * @param array<string,int>|null $runs             pg_cron_health_last_runs()
+ * @param array                  $dispatched       pg_cron_dispatch_list()
+ * @param bool                   $dispatch_enabled JOB_DISPATCH_ENABLED
+ * @param int                    $now
+ * @return array state, last (its last finish, 0 for none)
+ */
+function pg_cron_job_standing($name, array $jobs, $runs, array $dispatched, $dispatch_enabled, $now)
+{
+    if (($runs === null) || !isset($jobs[$name])) {
+        return array('state' => 'ok', 'last' => 0);
+    }
+
+    $last = isset($runs[$name]) ? (int) $runs[$name] : 0;
+    $recent = ($last > 0) && (((int) $now - $last) <= (2 * (int) $jobs[$name]['interval']));
+    $runs_well = function ($job) use ($jobs, $runs, $now) {
+        return pg_system_status_cron_state(isset($runs[$job]) ? (int) $runs[$job] : 0, (int) $jobs[$job]['stale_after'], $now, true) === 'ok';
+    };
+
+    if (!pg_ops_cron_expected($name, $jobs[$name], $dispatched, $dispatch_enabled)) {
+        $state = $recent ? 'aside' : 'off';
+    } elseif ($dispatch_enabled) {
+        $state = ($recent || $runs_well('job')) ? 'ok' : 'general';
+    } else {
+        $state = $runs_well($name) ? 'ok' : 'task';
+    }
+
+    return array('state' => $state, 'last' => $last);
+}
+
+/**
+ * pg_cron_job_standing() of a job as the site stands now.
+ *
+ * @param string $name
+ * @return array state, last
+ */
+function pg_cron_job_standing_now($name)
+{
+    return pg_cron_job_standing($name, pg_cron_jobs(), pg_cron_health_last_runs(), pg_cron_dispatch_list(), defined('JOB_DISPATCH_ENABLED') && JOB_DISPATCH_ENABLED, time());
+}
+
+/**
  * Whether cron_runs carries the per-job dispatch lock (2026.4.8).
  *
  * Until the upgrade adds the column the dispatcher keeps the site-wide lock in

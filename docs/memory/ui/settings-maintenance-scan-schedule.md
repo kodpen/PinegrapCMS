@@ -10,9 +10,6 @@ module: maintenance_scan, maintenance_scan_pane
 - With Operations alerts off (`pg_ops_alerts_enabled()`): "Alerts are off: nobody is told." and the quiet "Open Operations alerts" (opens `pgset-alerts` in the dialog).
 - By hand only adds "No scheduled scan" to the head's line and to the dashboard Firewall card's Security Scan line (`pg_dashboard_v2_firewall_scan()`), not while a scan runs.
 
-## What does the row say when nothing runs the job?
-- The row reads its own choice and the "Maintenance scan" job (`pg_cron_job_standing()`, `fn/cron.php`), so it never says "On · Every day" on a site where nothing scans: an updated or new site keeps the choice daily while the job's switch is off. No stored value changes and neither switch turns the other.
-
 ## Which job runs it?
 - `maintenance_scan_job.php`, catalogue `maintenance_scan_job` (label "Maintenance scan", heavy lane, hourly, lock 600 s). It took the place of `security_scan_job`: the Security Scan has no clock of its own, so its files are walked once and By hand only stops it too. `security_scan_job.php` only runs the new script, for a server task that still names it.
 - A stored dispatch selection naming `security_scan_job` reads as `maintenance_scan_job` (`pg_cron_job_renamed()`, `pg_cron_dispatch_names()`, used by `pg_cron_dispatch_list()` and the Scheduled jobs row).
@@ -28,4 +25,4 @@ module: maintenance_scan, maintenance_scan_pane
 ## Why?
 - Owner (2026-12-13, `workflow/decisions-made-product-228.md`): daily, weekly, monthly or by hand; "Yalnız tarasın ve bildirsin". Plan maintenance-scan MS5 (#15424).
 
-Tests: `tests/maintenance_scan_schedule_test.php`. Related: `settings-maintenance-scan-alert.md`, `settings-maintenance-scan.md`, `settings-maintenance-scan-pane.md`, `platform/ops-alerts.md`.
+Tests: `tests/maintenance_scan_schedule_test.php`. Related: `settings-maintenance-scan-job-off.md` (what the row says when no job runs it), `settings-maintenance-scan-alert.md`, `settings-maintenance-scan.md`, `settings-maintenance-scan-pane.md`, `platform/ops-alerts.md`.
