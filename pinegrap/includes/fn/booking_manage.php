@@ -130,7 +130,7 @@ function pg_booking_manage_months($now, $horizon_days, $zone)
     }
 
     $month = (new DateTime('@' . (int) $now))->setTimezone($tz)->format('Y-m');
-    $last = (new DateTime('@' . ((int) $now + (max(1, (int) $horizon_days) * 86400))))->setTimezone($tz)->format('Y-m');
+    $last = (new DateTime('@' . (int) $now))->setTimezone($tz)->modify('+' . max(1, (int) $horizon_days) . ' days')->format('Y-m');
     $months = array();
 
     while (($month <= $last) && (count($months) < 25)) {

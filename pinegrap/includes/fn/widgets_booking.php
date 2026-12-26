@@ -240,7 +240,7 @@ function pg_booking_month_days($service, $staff, $month, $busy, $now, $policy)
         $zone = new DateTimeZone(!empty($policy['zone']) ? (string) $policy['zone'] : date_default_timezone_get());
         $today = (new DateTime('@' . (int) $now))->setTimezone($zone)->format('Y-m-d');
         $last = !empty($policy['horizon_days'])
-            ? (new DateTime('@' . ((int) $now + ((int) $policy['horizon_days'] * 86400))))->setTimezone($zone)->format('Y-m-d')
+            ? (new DateTime('@' . (int) $now))->setTimezone($zone)->modify('+' . (int) $policy['horizon_days'] . ' days')->format('Y-m-d')
             : null;
     } catch (Exception $exception) {
         return array();
