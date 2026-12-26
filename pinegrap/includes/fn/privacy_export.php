@@ -1064,11 +1064,24 @@ function pg_privacy_export_collect(array $found, $operator_id = 0)
 
         if ($return_ids && pg_schema_has('order_return_items', 'return_id')) {
             $lines = array();
+            $parts = array();
+
+            // What came back of each set and what the person kept of it.
+            if (pg_schema_has('order_return_item_parts')) {
+                foreach ((array) db_items("SELECT order_return_item_parts.* FROM order_return_item_parts INNER JOIN order_return_items ON order_return_items.id = order_return_item_parts.return_item_id WHERE " . _pg_privacy_export_in('order_return_items.return_id', $return_ids) . " ORDER BY order_return_item_parts.id") as $row) {
+                    $parts[(int) $row['return_item_id']][] = $row;
+                }
+            }
 
             // Beside the numbers, what the person wrote on the pieces that
             // came back (includes/fn/return_pieces.php).
             foreach (pg_return_pieces_lines((array) db_items("SELECT * FROM order_return_items WHERE " . _pg_privacy_export_in('return_id', $return_ids) . " ORDER BY id")) as $row) {
                 $row['piece_answers'] = pg_return_pieces_told($row);
+
+                if (isset($parts[(int) $row['id']])) {
+                    $row['parts'] = $parts[(int) $row['id']];
+                }
+
                 unset($row['forms'], $row['texts'], $row['pieces_held']);
                 $lines[(int) $row['return_id']][] = $row;
             }

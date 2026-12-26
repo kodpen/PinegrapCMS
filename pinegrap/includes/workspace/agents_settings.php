@@ -84,7 +84,8 @@ function ws_agents_settings_app_ids($apps, $current)
  * @return array kind, handle, name, role, app_id, provider, model, status,
  *               door_kind, door_url, base, wake_every, wake_note, key,
  *               key_clear, door_secret, door_secret_clear, token_limit,
- *               context_size
+ *               context_size, hourly_max (null when the form did not carry
+ *               it, as before the upgrade: the stored one stays)
  */
 function ws_agents_settings_input($source)
 {
@@ -95,6 +96,9 @@ function ws_agents_settings_input($source)
         $value = is_array($source) ? ($source[$field] ?? null) : null;
         $input[$field] = is_scalar($value) ? (string) $value : '';
     }
+
+    $hourly = is_array($source) ? ($source['hourly_max'] ?? null) : null;
+    $input['hourly_max'] = ($hourly === null) ? null : (is_scalar($hourly) ? (string) $hourly : '');
 
     return $input;
 }
@@ -321,8 +325,9 @@ function ws_agents_settings_close_requests($agent)
  * the form shows only that kind's fields (an application's handle, name,
  * application and door, the push address and token only for a push door; a
  * model's handle, name, provider, model and key, the address only for a
- * provider without one of its own); status, the wake interval and note and
- * the monthly token limit sit under a closed Advanced part.
+ * provider without one of its own); status, the wake interval and note, how
+ * often it may be woken in an hour and the monthly token limit sit under a
+ * closed Advanced part.
  *
  * It has no form of its own: its fields are named ws_agent[<id>][<field>]
  * and join the Site Settings form ($form, its id), whose named submit
@@ -512,9 +517,19 @@ function ws_agents_settings_form($agent, $apps, $admin, $form)
         }
     }
 
+    // How often it may be woken in an hour, once the upgrade has added the
+    // column. Claude's routine goes by no hourly count.
+    $hourly = '';
+
+    if (!$claude && pg_schema_has('ws_agents', 'hourly_max')) {
+        $hourly = $field('hourly_max', lang('Wakes in an hour at most'), $input('hourly_max', (string) ws_agent_hourly_max($agent), ' inputmode="numeric" maxlength="20" autocomplete="off"'),
+            lang(array('string' => '1 to {var:1}. A person\'s message always wakes it and is not counted.', 'vars' => WS_AGENT_HOURLY_MOST)));
+    }
+
     $advanced = $field('status', lang('Status'), $select('status', array('active' => lang('Active'), 'paused' => lang('Paused'), 'off' => lang('Off')), $agent ? $agent['status'] : 'active'))
         . $field('wake_every', lang('Wake it every (minutes)'), $input('wake_every', $value('wake_every', '0'), ' type="number" min="0" max="1440"'), lang('0: only when it is called.'))
         . $field('wake_note', lang('Wake note'), $input('wake_note', $value('wake_note'), ' maxlength="250"'))
+        . $hourly
         . $advanced;
 
     // In a section of its own each: who it is, how it is reached, Advanced

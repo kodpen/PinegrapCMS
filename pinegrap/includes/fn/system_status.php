@@ -2448,6 +2448,7 @@ function get_system_status_checks()
         'e-Fatura Threshold'       => 'e-Fatura',
         'WebP At Own Address'      => 'WebP',
         'Object Storage'           => 'Storage',
+        'Detail Date Filters'      => 'Date filters',
         'Canvas Drawing'           => 'Canvas',
         'Unlisted Proxy'           => 'Proxy',
         'Payment Mode'             => 'Payments',
@@ -2502,6 +2503,7 @@ function get_system_status_checks()
         'Incoming E-mail',
         'e-Fatura Threshold',
         'Object Storage',
+        'Detail Date Filters',
         'Unlisted Proxy',
         'Payment Mode',
         'Tax Zone',
@@ -5469,6 +5471,30 @@ function get_system_status_checks()
             lang(array('string' => '{var:1} taxed', 'vars' => pg_format_number($gift_card_taxed['count'], 0))),
             '',
             $gift_card_taxed['rows']
+        );
+    }
+
+    // Detail widgets without the date filter of their list
+    // (includes/fn/detail_date_filter.php)
+    //
+    // A grey tile, not scored: a detail widget keeps back what its list keeps
+    // back, and only the site knows whether it was meant otherwise. Its rows
+    // lead to the pages; nothing here changes a widget.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/detail_date_filter.php');
+
+    $detail_dates = pg_detail_date_filter_status();
+
+    if ($detail_dates !== null) {
+        $output .= $makeIcon(
+            'bi-calendar-check',
+            'fg-secondary',
+            'Detail Date Filters',
+            ($detail_dates['count'] === 1)
+                ? 'A detail widget keeps back what its list keeps back. This detail widget has no date filter, but a list of the same form has one: open its page and give it the filter of the list.'
+                : 'A detail widget keeps back what its list keeps back. These detail widgets have no date filter, but a list of the same form has one: open their pages and give each the filter of its list.',
+            ($detail_dates['count'] === 1) ? lang('1 widget') : lang(array('string' => '{var:1} widgets', 'vars' => pg_format_number($detail_dates['count'], 0))),
+            '',
+            $detail_dates['rows']
         );
     }
 

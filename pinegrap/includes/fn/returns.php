@@ -2346,6 +2346,15 @@ function pg_returns_delete_for_order($order_id)
         return;
     }
 
+    // The parts of returned sets first: they are found by their line.
+    if (pg_schema_has('order_return_item_parts')) {
+        db("DELETE order_return_item_parts
+            FROM order_return_item_parts
+            JOIN order_return_items ON order_return_items.id = order_return_item_parts.return_item_id
+            JOIN order_returns ON order_returns.id = order_return_items.return_id
+            WHERE order_returns.order_id = '" . (int) $order_id . "'");
+    }
+
     db("DELETE order_return_items
         FROM order_return_items
         JOIN order_returns ON order_returns.id = order_return_items.return_id
@@ -5778,7 +5787,7 @@ function pg_return_received(array $order)
         AND EXISTS (SELECT 1 FROM erp_account_transactions t WHERE t.id = e.account_txn_id AND t.doc_type = 'remainder')"));
     $returned = pg_order_erp_returned($order_id);
     $moved = (($returned > 0) && ($settled < (int) $order['total']) && pg_schema_has('erp_cash_transactions', 'order_id'))
-        ? (int) db_value(pg_return_moved_money_sql($order_id, $invoice_id)) : 0;
+        ? (int) db_value(pg_return_moved_money_sql($order_id, $invoice_id, pg_schema_has('erp_account_transactions', 'held_deposit'))) : 0;
 
     return array('received' => $settled - $closed + min($returned, max(0, $moved)), 'closed' => $closed, 'returned' => $returned);
 }
@@ -5786,13 +5795,16 @@ function pg_return_received(array $order)
 /**
  * The part of an order's receipts that no longer stands on its invoice: a
  * receipt's amount less what is on this invoice and less what paid another
- * one before the first return, which was never this order's money. Pure.
+ * one before the first return, which was never this order's money. A deposit
+ * that is to be given back (includes/erp/held_deposit.php) is the order's only
+ * for what stands on the invoice. Pure.
  *
- * @param int $order_id
- * @param int $invoice_id
+ * @param int  $order_id
+ * @param int  $invoice_id
+ * @param bool $marks      whether the ledger keeps the deposit's mark
  * @return string SQL
  */
-function pg_return_moved_money_sql($order_id, $invoice_id)
+function pg_return_moved_money_sql($order_id, $invoice_id, $marks = false)
 {
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/erp_settled.php');
 
@@ -5805,7 +5817,7 @@ function pg_return_moved_money_sql($order_id, $invoice_id)
                     WHERE (back.parent_invoice_id = '" . $invoice_id . "') AND (back.doc_type = 'return') AND (back.status <> 'cancelled'))))") . "), 0)
         FROM erp_cash_transactions cash
         INNER JOIN erp_account_transactions entry ON (entry.doc_type = 'collection') AND (entry.doc_id = cash.id)
-        WHERE (cash.direction = 'in') AND (cash.doc_type = 'collection')
+        WHERE (cash.direction = 'in') AND (cash.doc_type = 'collection')" . ($marks ? ' AND (entry.held_deposit = 0)' : '') . "
             AND (cash.currency = (SELECT own.currency FROM erp_invoices own WHERE own.id = '" . $invoice_id . "'))
             AND ((cash.order_id = '" . $order_id . "')
                 OR ((cash.order_id = 0) AND (" . pg_erp_settled_sql("(e.account_txn_id = entry.id) AND (e.invoice_id = '" . $invoice_id . "')") . " <> 0)))

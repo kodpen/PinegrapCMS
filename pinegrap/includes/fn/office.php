@@ -1371,7 +1371,7 @@ function pg_office_xlsx_cell_parts($reader)
 function pg_office_xlsx_rows($path, $part, $strings, $date_styles, &$cells_left, &$truncated, $date1904 = false, $looks = array(), &$sizes = null)
 {
     $rows = array();
-    $sizes = function_exists('pg_office_size_empty') ? pg_office_size_empty() : null;
+    $sizes = pg_office_size_empty();
     $in_data = false;
     $truncated = false;
     $separators = (!empty($looks) && function_exists('pg_number_separators')) ? pg_number_separators() : array('decimal' => '.', 'thousands' => ',');
@@ -1600,7 +1600,7 @@ function pg_office_xlsx_read($path, $edit = false)
     // The version is taken before anything is read: a file changed while it
     // is read then fails the save's check, instead of passing it with cells
     // the person never saw.
-    $version = ($edit && function_exists('pg_office_version')) ? pg_office_version($path) : '';
+    $version = $edit ? pg_office_version($path) : '';
     $zip = pg_office_open($path, $error);
 
     if ($zip === null) {
@@ -1621,7 +1621,7 @@ function pg_office_xlsx_read($path, $edit = false)
 
     $strings_part = pg_sheet_xlsx_part($zip, 'sharedstrings', 'xl/sharedStrings.xml');
     $workbook_xml = (string) pg_zip_entry_contents($zip, pg_sheet_xlsx_workbook($zip)['part'], PG_OFFICE_MAX_DOM, $unread);
-    $date1904 = function_exists('pg_office_xlsx_date1904') && pg_office_xlsx_date1904($workbook_xml);
+    $date1904 = pg_office_xlsx_date1904($workbook_xml);
 
     if (empty($sheets)) {
         $zip->close();
@@ -1642,14 +1642,13 @@ function pg_office_xlsx_read($path, $edit = false)
     $any_cut = false;
     // The styles the shown cells use: only their looks are sent.
     $used = array();
-    $edit = $edit && function_exists('pg_office_xlsx_sheet_edit_info');
     $signed = $edit && pg_office_signed($zip);
     // A password to modify closes the whole workbook, whatever its sheets.
     $reserved = $edit && !$signed && pg_office_xlsx_write_reserved($workbook_xml);
     $styles = $edit ? pg_office_xlsx_style_kinds($zip) : array();
     // Locked windows keep every sheet's panes as they are: the grid leaves
     // Freeze top row out, which the save refuses (size_windows).
-    $windows_locked = function_exists('pg_office_size_windows_locked') && pg_office_size_windows_locked($workbook_xml);
+    $windows_locked = pg_office_size_windows_locked($workbook_xml);
 
     foreach ($sheets as $sheet) {
         $cut = false;
@@ -1680,7 +1679,7 @@ function pg_office_xlsx_read($path, $edit = false)
         if ($edit) {
             // An empty sheet that may change is drawn as the grid of a new
             // workbook (pg_office_new_grid_rows()), to type into.
-            $blank = empty($rows) && !$cut && function_exists('pg_office_new_grid_rows');
+            $blank = empty($rows) && !$cut;
             $last_row = empty($rows) ? ($blank ? PG_OFFICE_NEW_ROWS : 0) : (int) $rows[count($rows) - 1]['n'];
 
             if ($signed || $reserved) {
@@ -1710,9 +1709,7 @@ function pg_office_xlsx_read($path, $edit = false)
         $book['version'] = $version;
 
         // Whether the sheet tabs offer to add, rename, delete and move sheets.
-        if (function_exists('pg_office_sheets_edit_info')) {
-            $book['sheets_edit'] = pg_office_sheets_edit_info($signed, $reserved, $workbook_xml);
-        }
+        $book['sheets_edit'] = pg_office_sheets_edit_info($signed, $reserved, $workbook_xml);
     }
 
     return $book;
@@ -2015,7 +2012,7 @@ function pg_office_docx_run(&$state, $run)
     }
 
     // The run's own colour, highlight and size (includes/fn/office_docx_format.php).
-    $style = function_exists('pg_office_docx_look_style') ? pg_office_docx_look_style(pg_office_docx_run_look($run)) : '';
+    $style = pg_office_docx_look_style(pg_office_docx_run_look($run));
 
     if ($style !== '') {
         $html = '<span style="' . h($style) . '">' . $html . '</span>';
@@ -2557,7 +2554,7 @@ function pg_office_docx_blocks(&$state, $container, &$html)
 
                 // The kind the editor's paragraph style choice starts from
                 // (includes/fn/office_docx_kind.php).
-                if (isset($state['edit']) && function_exists('pg_office_docx_kind_mark')) {
+                if (isset($state['edit'])) {
                     pg_office_docx_kind_mark($state, $child, $props);
                 }
 
@@ -2741,16 +2738,14 @@ function pg_office_docx_edit_mark(&$state, $paragraph)
 
     // Why it may not be deleted, and that no paragraph may be added after
     // it, each only when so (includes/fn/office_docx_paragraphs.php).
-    if (function_exists('pg_office_docx_delete_refusal')) {
-        $keep = pg_office_docx_delete_refusal($paragraph);
+    $keep = pg_office_docx_delete_refusal($paragraph);
 
-        if ($keep !== '') {
-            $state['edit']['keeps'][(string) $position] = $keep;
-        }
+    if ($keep !== '') {
+        $state['edit']['keeps'][(string) $position] = $keep;
+    }
 
-        if (!pg_office_docx_add_allowed($paragraph)) {
-            $state['edit']['shut'][(string) $position] = 1;
-        }
+    if (!pg_office_docx_add_allowed($paragraph)) {
+        $state['edit']['shut'][(string) $position] = 1;
     }
 
     if ($edit['lock'] !== '') {
@@ -2762,13 +2757,11 @@ function pg_office_docx_edit_mark(&$state, $paragraph)
     // The look of the text and the paragraph's alignment when it is not
     // the start, which the editor's format bar starts from
     // (includes/fn/office_docx_format.php).
-    if (function_exists('pg_office_docx_paragraph_marks')) {
-        $state['edit']['marks'][(string) $position] = pg_office_docx_paragraph_marks($edit, isset($state['rels']) ? $state['rels'] : array());
-        $align = pg_office_docx_paragraph_align($paragraph);
+    $state['edit']['marks'][(string) $position] = pg_office_docx_paragraph_marks($edit, isset($state['rels']) ? $state['rels'] : array());
+    $align = pg_office_docx_paragraph_align($paragraph);
 
-        if ($align !== 'start') {
-            $state['edit']['aligns'][(string) $position] = $align;
-        }
+    if ($align !== 'start') {
+        $state['edit']['aligns'][(string) $position] = $align;
     }
 
     return ' data-p="' . $position . '"';
@@ -2792,7 +2785,7 @@ function pg_office_docx_edit_mark(&$state, $paragraph)
 function pg_office_docx_read($path, $edit = false)
 {
     // As for a workbook, the version is taken before anything is read.
-    $version = ($edit && function_exists('pg_office_version')) ? pg_office_version($path) : '';
+    $version = $edit ? pg_office_version($path) : '';
     $zip = pg_office_open($path, $error);
 
     if ($zip === null) {
@@ -2819,7 +2812,6 @@ function pg_office_docx_read($path, $edit = false)
     }
 
     $html = '';
-    $edit = $edit && function_exists('pg_office_docx_edit_refusal');
     $refusal = $edit ? pg_office_docx_edit_refusal($zip) : '';
 
     // A document read only in part has no whole to save a change into.
@@ -2831,9 +2823,7 @@ function pg_office_docx_read($path, $edit = false)
         $state['edit'] = array('index' => array(), 'texts' => array(), 'marks' => array(), 'kinds' => array(), 'aligns' => array(), 'keeps' => array(), 'shut' => array());
 
         // A body with no paragraph is offered one, as the save reads it.
-        if (function_exists('pg_office_docx_first_paragraph')) {
-            pg_office_docx_first_paragraph($document);
-        }
+        pg_office_docx_first_paragraph($document);
 
         foreach (pg_office_docx_paragraphs($document) as $position => $paragraph) {
             $state['edit']['index'][$paragraph->getNodePath()] = $position;
