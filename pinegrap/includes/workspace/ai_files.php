@@ -21,7 +21,8 @@ if (!defined('PG_FUNCTIONS_DIR')) {
 }
 
 // The characters of JSON one tool answer may hold: ws_ai_tool_message() cuts
-// an answer at 12,000, wherever that falls, and what stood after it is lost.
+// an answer at 12,000 wherever that falls, where no shape cut it before
+// (ai_answer_shapes.php).
 define('WS_AI_ANSWER_MAX', 11500);
 
 // The largest PDF carried as a file part, and how many one request carries.

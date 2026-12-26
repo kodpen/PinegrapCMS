@@ -6725,6 +6725,35 @@ function pg_design_ai_parents($outline, $id)
 }
 
 /**
+ * An element and what is in it, of a page's outline.
+ *
+ * @param array  $outline pg_design_ai_view()'s outline
+ * @param string $id      '' for the whole page
+ * @return array
+ */
+function pg_design_ai_outline_within($outline, $id)
+{
+    $within = array();
+    $depth = -1;
+
+    foreach ($outline as $item) {
+        if (($depth >= 0) && ((int) $item['depth'] <= $depth)) {
+            break;
+        }
+
+        if (($depth < 0) && (string) $item['id'] === (string) $id) {
+            $depth = (int) $item['depth'];
+        }
+
+        if ($depth >= 0) {
+            $within[] = array('depth' => (int) $item['depth'] - $depth) + $item;
+        }
+    }
+
+    return $within ? $within : $outline;
+}
+
+/**
  * The outline as short lines, indented by depth.
  *
  * @param array $outline
@@ -6842,6 +6871,13 @@ function pg_design_ai_tool_run($row, &$state, $name, $args, $asker)
         }
 
         $state['pages_read'][$key] = 1;
+
+        // HTML longer than the answer holds is not sent, and the outline names
+        // what to read in its place (ws_ai_answer_page()).
+        if (ws_ai_answer_length($view['html']) > WS_AI_ANSWER_ROOM) {
+            $view['cut'] = true;
+            $view['outline'] = pg_design_ai_outline_within($view['outline'], $node);
+        }
 
         if ($component_id > 0) {
             $pages = pg_design_ai_component_pages($component_id);

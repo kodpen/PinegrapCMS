@@ -19,7 +19,7 @@ description: Pinegrap AI and model assistants draw, read and edit Workspace canv
 - A canvas tool that answers with an error holds back the answer of the same turn, and an answer written before `draw_canvas` is made after it (`workspace-ai-turn-calls.md`).
 
 ## What does the model read?
-- `ws_canvas_ai_present()` over `ws_canvas_read()`: message id, artboard, picture, version, layers and versions without empty fields, an svg layer's markup cut at 3000 characters (the tool answer is cut at 12000 as a whole), times as UTC dates.
+- `ws_canvas_ai_present()` over `ws_canvas_read()`: message id, artboard, picture, version, layers and versions without empty fields, an svg layer's markup cut at 3000 characters (a whole answer over 12,000 characters gives the markup as its size, one layer whole with `rest`: assistant-tool-answer-size.md), times as UTC dates.
 
 - A 3D drawing's layer: `drawing3d`, its things and free sides (`assistant-design-3d-drawings.md`).
 
