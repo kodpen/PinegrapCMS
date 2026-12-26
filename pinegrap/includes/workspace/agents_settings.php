@@ -546,7 +546,7 @@ function ws_agents_settings_form($agent, $apps, $admin, $form)
         $rows .= $admin ? ws_model_setup_list_html($id, $chosen, $shown) : '';
 
         if (ws_agent_token_limit_ready()) {
-            $limit = $agent ? ws_agent_token_limit((int) $agent['id']) : 0;
+            $limit = $agent ? ($agent['month']['limit'] ?? ws_agent_token_limit((int) $agent['id'])) : 0;
             $advanced .= $field('token_limit', lang('Monthly token limit'), $input('token_limit', (string) $limit, ' inputmode="numeric" maxlength="20"'), lang('Tokens in and out in a calendar month; once reached, its requests fail until the next month. 0: no limit.'), $when_kind('model'), $shown);
         }
     }
@@ -944,7 +944,8 @@ function ws_agents_settings_card($viewer, $form, &$all = null, $added = 0)
  * an application agent's start text, its activity with the request rows'
  * buttons, its form) or, with $agent null, Add an agent's.
  *
- * @param array|null $agent     ws_agent_shape()
+ * @param array|null $agent     ws_agent_shape(); a model assistant's month: its
+ *                              part of ws_model_test_months(), read here without one
  * @param array      $viewer
  * @param array[]    $apps      ws_agents_settings_apps()
  * @param array      $counts    ws_agent_activity_read_counts()
@@ -986,8 +987,12 @@ function ws_settings_agent_drawer($agent, $viewer, $apps, $counts, $form, $in_di
     $test = '';
 
     if ($agent['kind'] === 'model') {
+        // Its script is every card's: it stands in the first drawer alone.
+        static $scripted = false;
+
         require_once(PG_FUNCTIONS_DIR . '/includes/workspace/model_test_card.php');
-        $test = '<section class="ws-agset-section">' . ws_model_test_card($agent, $admin) . '</section>' . ($admin ? ws_model_test_card_script() : '');
+        $test = '<section class="ws-agset-section">' . ws_model_test_card($agent, $admin) . '</section>' . (($admin && !$scripted) ? ws_model_test_card_script() : '');
+        $scripted = true;
     }
 
     // Who it is at the top, then what it is doing now, its requests, how to
