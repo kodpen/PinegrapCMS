@@ -2337,6 +2337,21 @@ if (function_exists('waf_ban_shield_refresh')) {
     pg_job_part_failed($pg_job_thrown);
 }
 
+pg_job_part('waf_upkeep');
+try {
+// The firewall log's period and row cap, and what is kept beside it
+// (waf_upkeep() in waf.php, which init.php has loaded). The firewall's own
+// requests do it only while it is switched on; the period holds either way.
+// A tick with nothing over its period is five indexed queries.
+if (function_exists('waf_upkeep')) {
+
+    waf_upkeep(5);
+
+}
+} catch (Throwable $pg_job_thrown) {
+    pg_job_part_failed($pg_job_thrown);
+}
+
 pg_job_part('ops_alerts');
 try {
 // Operations alerts (includes/fn/ops_alerts.php): a backup gone stale, a

@@ -1070,6 +1070,11 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - decisions-made-product-404.md: How far do fine unit prices go at the accounting services? (architect, 2026-12-26)
 - decisions-made-product-404.md: Is a visitor's upload that a save deletes for good ever silent? (architect, 2026-12-26)
 - decisions-made-product-404.md: Which rules of access and personal data were set this day? (architect, 2026-12-26, rules only)
+- decisions-made-product-405.md: Which memory do assistants and agents read and write? (owner, 2026-12-26, said to the architect)
+- decisions-made-product-405.md: How does the open version's migration carry it? (owner, 2026-12-26)
+- decisions-made-product-405.md: When do the add-on hooks come? (owner, 2026-12-26)
+- decisions-made-product-405.md: May an application write to people outside by an approval request? (architect, 2026-12-26)
+- decisions-made-product-405.md: Whose right does a campaign's page body ask? (architect, 2026-12-26)
 - decisions-made-product-41.md: How is scheduled work set up and listed now that scheduled actions are flows? (2026-11-09)
 - decisions-made-product-41.md: How does the new dashboard's System Status card look and behave? (2026-11-10)
 - decisions-made-product-42.md: How is a file or a page chosen across the software? (owner, 2026-11-10)
@@ -1375,6 +1380,8 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - decisions-made-schema-128.md: What does a pack's part keep of a product that is removed later? (architect, 2026-12-26)
 - decisions-made-schema-128.md: How is a service without staff stored? (owner poll 581; architect, 2026-12-26)
 - decisions-made-schema-128.md: Which steps of the open version carry these?
+- decisions-made-schema-129.md: Which columns do the three kinds of memory need? (architect, 2026-12-26, for `plans/assistant-memory-kinds.md`)
+- decisions-made-schema-129.md: How are they written into the migration? (owner, 2026-12-26)
 - decisions-made-schema-18.md: May a mail draft keep its files in a column of ws_mail_items? (owner, 2026-11-14, in the architect's window)
 - decisions-made-schema-18.md: Which tables hold a person's own plans? (owner, 2026-11-14, in the architect's window)
 - decisions-made-schema-18.md: Which columns do the mailbox features get? (owner, 2026-11-14, in the architect's window)
@@ -2676,6 +2683,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - erp/erp-named-tax-parts.md: How an ERP invoice made from an order names its taxes (GST + QST, CGST + SGST): erp_invoice_tax_parts, its one module, returns, papers, export and API, and what happens to the rows
 - erp/erp-next-number-typed.md: "The Next invoice number box in Site Settings › Accounting › Documents: a firm moving in mid-year keeps its own invoice numbers; when it locks, what it refuses, a first invoice at the same moment"
 - erp/erp-not-built-on-purpose.md: What the ERP deliberately does not do today (auto matching, e-waybill, order split, payment link, payout imports, bank API, legal income statement) and what the Paraşüt driver has not seen live.
+- erp/erp-on-behalf-mark.md: The mark "Paid on the customer's behalf" (on_behalf) on invoice lines, products, expenses and expense categories; whose mark counts, which side keeps its tax, what a caller without the field does
 - erp/erp-order-charges-vat.md: Order shipping, surcharge and instalment charge on the invoice (VAT with the goods on each rate's sum); the checkout's and the invoice's kurus lower for an out-of-reach rate total (9.99 shows 9.98)
 - erp/erp-order-overview.md: Start file for the erp-order-* files: an order's ERP documents (invoice, cancel, refund), its charges and VAT, and its cost rows and net profit, which file holds each part
 - erp/erp-order-paid-invoice-open.md: What My Invoices, the overdue figures, the late fee and the invoice's payment method say of an order that is paid while its invoice waits for the receipt, and of an order paid at the door

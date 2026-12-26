@@ -47,6 +47,7 @@ function pg_tr_ui_has_file($code) { return pg_lang_source($code) !== null; }
 require PG_FUNCTIONS_DIR . '/includes/fn/lang_files.php';
 require PG_FUNCTIONS_DIR . '/includes/fn/lang.php';
 require PG_FUNCTIONS_DIR . '/includes/fn/widgets_conditions.php';
+require PG_FUNCTIONS_DIR . '/includes/fn/widget_helpers.php';
 require PG_FUNCTIONS_DIR . '/includes/fn/widgets_parts.php';
 require PG_FUNCTIONS_DIR . '/includes/translate/store.php';
 require PG_FUNCTIONS_DIR . '/includes/translate/extract.php';

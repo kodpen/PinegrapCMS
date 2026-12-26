@@ -9,7 +9,7 @@
  * components, and steps, each one of
  *   array('buy', invoice id, array(line id => array(product, quantity, net)), currency and rate)
  *   array('give back', return id, array(parent line id => quantity))
- *   array('sell', invoice id, array(line id => array(product, quantity)))
+ *   array('sell', invoice id, array(line id => array(product, quantity))), array('count', product, units)
  *   array('cancel', document id), array('sql', statement), array('switch', 0 or 1)
  *   array('history', seed, moves, most units a purchase brings): product 1
  *     bought and sold at random, nothing undone
@@ -45,9 +45,11 @@ foreach (array(
     'erp_invoice_items' => 'id INTEGER PRIMARY KEY, invoice_id INTEGER, line_no INTEGER DEFAULT 1, product_id INTEGER, quantity REAL, line_total INTEGER DEFAULT 0, discount_amount INTEGER DEFAULT 0, parent_line_id INTEGER DEFAULT 0',
     'erp_invoice_item_components' => 'id INTEGER PRIMARY KEY, invoice_id INTEGER, line_id INTEGER, product_id INTEGER, quantity INTEGER',
     'supplier_feed_items' => 'product_id INTEGER, active INTEGER DEFAULT 1, dismissed INTEGER DEFAULT 0',
-    'orders' => 'id INTEGER PRIMARY KEY, status DEFAULT \'complete\'',
+    'orders' => 'id INTEGER PRIMARY KEY, status DEFAULT \'complete\', order_date INTEGER DEFAULT 0',
     'order_items' => 'id INTEGER PRIMARY KEY, order_id INTEGER, product_id INTEGER, quantity INTEGER, saved_for_later INTEGER DEFAULT 0',
     'order_item_components' => 'order_item_id INTEGER, product_id INTEGER, quantity INTEGER',
+    'erp_stock_counts' => 'id INTEGER PRIMARY KEY, status, applied_at INTEGER',
+    'erp_stock_count_items' => 'count_id INTEGER, product_id INTEGER',
     'order_refunds' => 'order_id INTEGER',
     'erp_product_costs' => 'product_id INTEGER PRIMARY KEY, avg_cost INTEGER DEFAULT 0, costed_quantity REAL DEFAULT 0, last_cost INTEGER DEFAULT 0, last_cost_date DEFAULT \'0000-00-00\', last_move_id INTEGER DEFAULT 0, updated_at INTEGER DEFAULT 0',
     'erp_stock_moves' => 'id INTEGER PRIMARY KEY, product_id INTEGER, invoice_id INTEGER, line_id INTEGER, kind, direction, quantity REAL, cost_total INTEGER, unit_cost INTEGER,'
@@ -148,8 +150,8 @@ $line_id = 1000;
 // What erp_stock_apply_pending() does to the count.
 $count = function () use ($pdo) {
     foreach (db_items('SELECT * FROM erp_stock_moves WHERE stock_wanted = 1 AND stock_applied = 0') as $move) {
-        $pdo->exec('UPDATE products SET inventory_quantity = inventory_quantity ' . (($move['direction'] === 'in') ? '+ ' : '- ') . (int) $move['quantity'] . ' WHERE id = ' . (int) $move['product_id']);
-        $pdo->exec('UPDATE erp_stock_moves SET stock_applied = 1 WHERE id = ' . (int) $move['id']);
+        $pdo->exec('UPDATE products SET inventory_quantity = MAX(0, inventory_quantity ' . (($move['direction'] === 'in') ? '+ ' : '- ') . (int) $move['quantity'] . ') WHERE id = ' . (int) $move['product_id']);
+        $pdo->exec('UPDATE erp_stock_moves SET stock_applied = 1, stock_after = (SELECT inventory_quantity FROM products WHERE id = ' . (int) $move['product_id'] . ') WHERE id = ' . (int) $move['id']);
     }
 };
 
@@ -209,6 +211,10 @@ foreach ($shop['steps'] as $number => $step) {
 
             $count();
         }
+    } elseif ($what === 'count') {
+        $pdo->exec('UPDATE products SET inventory_quantity = ' . (int) $step[2] . ' WHERE id = ' . (int) $id);
+        $pdo->exec('INSERT INTO erp_stock_counts (status, applied_at) VALUES (\'applied\', ' . time() . ')');
+        $pdo->exec('INSERT INTO erp_stock_count_items VALUES (last_insert_rowid(), ' . (int) $id . ')');
     } elseif ($what === 'cancel') {
         erp_stock_post_cancel($id);
     } elseif ($what === 'switch') {

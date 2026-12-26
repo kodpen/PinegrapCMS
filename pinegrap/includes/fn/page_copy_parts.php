@@ -440,6 +440,7 @@ function pg_page_copy_form_onto($draft_page_id, $live_page_id, $user_id, $beside
     // The writer refuses a new upload folder the signed-in person may not
     // edit; in the general job nobody is signed in. The draft's own field has
     // the folder its designer was allowed to choose.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/form_upload_folder.php');
     pg_form_upload_folder_refused();
 
     if (pg_cf_form_fields_has_column('upload_folder_id')) {

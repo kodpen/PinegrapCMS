@@ -11,7 +11,7 @@ module: calendar_pages
 ## What counts as shown?
 - What a visitor is served: a classic Calendar View page or a page with the Calendar View widget (a widget that names no calendar shows all), outside the Recycle Bin, the drafts and archived folders, while Calendars is on. The sitemap and noindex switches do not matter.
 - The event's address is the one the calendar links to and the sitemap lists: `?id=`, with `recurrence_number` when its first date was removed. A page open to everyone is taken before a private one; the access type stands after a page that is not public.
-- Said instead of a link: not published; every date removed. Said beside it: no calendar page leads to the address; the calendar page opens no event page.
+- Said instead of a link: not published; every date removed. Said beside it: no calendar page leads to the address; the calendar page opens no event page, with how to give the event one ([[event-without-a-page]]).
 - A page the signed-in user may not open is printed as "A page you may not open", without name or link (`pg_calendar_page_link_html()`).
 
 ## What does it cost?
