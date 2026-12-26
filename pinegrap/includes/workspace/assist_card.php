@@ -307,11 +307,11 @@ function ws_assist_card_data($job, $items, $changes, $entries, $reader, $now)
         $answer = $seen ? (string) ($item['answer'] ?? '') : '';
         $said = ($answer !== '') ? lang(array('string' => 'Answer: {var:1}', 'vars' => $answer)) : '';
 
-        if (($said !== '') && empty($by_record[$type . ':' . (int) $item['record_id']]) && ($status !== 'question')) {
+        if (((string) ($item['answer'] ?? '') !== '') && empty($by_record[$type . ':' . (int) $item['record_id']]) && ($status !== 'question')) {
             $card['rows'][] = array(
                 'kind'    => 'item',
                 'title'   => $title,
-                'line'    => $said . (((string) ($item['note'] ?? '') !== '') ? ' · ' . (string) $item['note'] : ''),
+                'line'    => $said . (($seen && ((string) ($item['note'] ?? '') !== '')) ? ' · ' . (string) $item['note'] : ''),
                 'tile'    => ws_assist_card_tile($type, true),
                 'pill'    => ($status === 'answered') ? array('label' => lang('Answered'), 'tone' => 'violet') : (($status === 'failed') ? array('label' => lang('Failed'), 'tone' => 'rose') : null),
                 'change'  => 0,
@@ -535,7 +535,7 @@ function ws_assist_undo_run_count($changes, $entries)
  * @param string     $type
  * @param array      $change ws_ai_changes (id, status, error)
  * @param array|null $entry  its ws_changes_map() entry for the reader
- * @param bool       $sees   the reader sees records of the kind
+ * @param bool       $sees   the reader opens the record: its words are told
  * @return array
  */
 function ws_assist_card_change_row($state, $title, $type, $change, $entry, $sees)
@@ -606,13 +606,13 @@ function ws_assist_card_change_row($state, $title, $type, $change, $entry, $sees
     } elseif ($status === 'dismissed') {
         $row['pill'] = array('label' => lang('Dismissed'), 'tone' => 'rose');
 
-        if ((string) ($change['error'] ?? '') !== '') {
+        if ($sees && ((string) ($change['error'] ?? '') !== '')) {
             $row['line'] = (string) $change['error'];
         }
     } else {
         // Stale or failed: the record changed meanwhile, or the write failed.
         $row['pill'] = array('label' => lang('Not applied'), 'tone' => 'rose');
-        $row['line'] = ((string) ($change['error'] ?? '') !== '') ? (string) $change['error'] : $row['line'];
+        $row['line'] = ($sees && ((string) ($change['error'] ?? '') !== '')) ? (string) $change['error'] : $row['line'];
     }
 
     return $row;
@@ -909,9 +909,11 @@ function ws_assist_records_open($reader, $rows)
 }
 
 /**
- * The records of a job a reader could not open: its card names them by their
- * kind alone, without what was asked and noted of them. The person the job
- * asks for reads them all.
+ * The records of a job whose words a reader is not told now: the card, the
+ * run view, a trial and the API's answer leave out what was asked, answered
+ * and noted of them, by the rule their titles follow (assist_names.php). For
+ * the person the job runs for and the managers too; anybody else also needs
+ * what the record's own card asks (ws_change_closed()).
  *
  * @param array   $viewer
  * @param array   $job
@@ -920,8 +922,11 @@ function ws_assist_records_open($reader, $rows)
  */
 function ws_assist_card_closed($viewer, $job, $items)
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_names.php');
+    $closed = ws_assist_records_closed($viewer, $items);
+
     if (((int) $job['actor_id'] === (int) $viewer['id']) || ((int) ($viewer['role'] ?? 9) < 3)) {
-        return array();
+        return $closed;
     }
 
     ws_change_open_load();
@@ -932,10 +937,10 @@ function ws_assist_card_closed($viewer, $job, $items)
     }
 
     foreach ($ids as $type => $of_type) {
-        $ids[$type] = ws_change_closed($viewer, $type, $of_type);
+        $closed[$type] = array_values(array_unique(array_merge($closed[$type] ?? array(), ws_change_closed($viewer, $type, $of_type))));
     }
 
-    return $ids;
+    return $closed;
 }
 
 /**

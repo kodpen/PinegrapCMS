@@ -11,6 +11,11 @@ description: What GET /workspace/flow-runs/{id} gives per box beyond its status 
 ## What does a reader without edit not get?
 - A change box's `record_id` and a start-a-flow box's `run_id`: their `outputs` are `{}`, the rule `ws_step_result_shown()` applies to their sentence. Other kinds' values (message id, task id, status code, counts) go to every reader of the run.
 
+## And the titles an assistant box kept?
+- Architect (2026-12-26): a title kept in a step's result is read again with the reader's access where it is printed, else kind and number ("Page #4"), without the question or the check's reason; the job's own words (`summary`, `answer`) go only to a reader who opens every record. `ws_assist_steps_as_read()` (assist_names.php) does it for the run's answer (API and run view) and for "Try" on a chosen run.
+- It follows the values into the boxes that keep them whole: a For each box's `items`, an End box's `list`, a variable. A sentence a later box wrote with a title in it stays as it was written.
+- What a box is handed inside the run is not read again: `ws_step_run_values()` gives the stored values, the right of the person the run is for.
+
 ## Who else reads them?
 - The canvas's panel actions answer with the same presenter (actions.php), so the run view has the fields. It draws `outputs`: `runValue()` in `workspace_flow.js` reads `steps[].outputs` for a thread's value (`workspace-flows-run-view.md`); `threads_in` is not drawn.
 

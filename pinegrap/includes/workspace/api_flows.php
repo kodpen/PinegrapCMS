@@ -2126,6 +2126,14 @@ function ws_api_flow_run_present($viewer, $run, $n, $steps = null, $graph = null
     $starter = ((int) $run['started_by'] === (int) $viewer['id']);
     $full = ($steps !== null) && ($graph !== null);
     $edit = ((string) $run['access'] === 'edit');
+
+    // The records an assistant box kept the titles of are named as the reader
+    // may read them now.
+    if ($full) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_names.php');
+        $steps = ws_assist_steps_as_read($viewer, $steps, $graph);
+    }
+
     $states = $full ? ws_flow_step_states($steps) : array();
     $titles = $full ? ws_api_flow_run_titles($viewer, $steps, $graph) : array();
     $jobs = ($full && function_exists('ws_assist_api_run_jobs')) ? ws_assist_api_run_jobs((int) $run['id']) : array();

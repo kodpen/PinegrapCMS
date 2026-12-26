@@ -481,7 +481,8 @@ function ws_assist_record_line_told($line, $items, $context, $reader)
  * @param array   $items   item id => position, record_type, record_id, title, tokens
  * @param int     $total   the job's items
  * @param array   $context ws_assist_record_sentence() context but title and place
- * @param array   $reader  sees (record type => bool), closed (record type => ids)
+ * @param array   $reader  sees (record type => bool), closed (record type => ids),
+ *                         numbered (a closed record is told by kind and number)
  * @return array[] time, t, kind, icon, tone, text, detail, tokens, tokens_text
  */
 function ws_assist_record_rows($lines, $items, $total, $context, $reader)
@@ -505,7 +506,7 @@ function ws_assist_record_rows($lines, $items, $total, $context, $reader)
         }
 
         if (!ws_assist_record_open($reader, $type, $id)) {
-            return lang('A record');
+            return (!empty($reader['numbered']) && ($id > 0)) ? ws_assist_record_numbered($type, $id) : lang('A record');
         }
 
         // A record the job never took (a refused one) is named by its kind.
@@ -766,7 +767,7 @@ function ws_assist_records_of_run($viewer, $run, $graph)
     $sees = ws_assist_record_kinds($viewer);
     // The records of every pass are asked together, one query a kind.
     $worked = array_merge(array(), ...array_values($items), ...array_values($changes));
-    $closed = null;
+    $closed = array();
     $now = time();
     $out = array();
 
@@ -785,13 +786,10 @@ function ws_assist_records_of_run($viewer, $run, $graph)
 
         $reader = ws_assist_record_reader($viewer, $job, $edit);
         $reader['sees'] = $sees;
-
-        if ((int) $job['actor_id'] === (int) $viewer['id']) {
-            $reader['closed'] = array();
-        } else {
-            $closed = ($closed === null) ? ws_assist_card_closed($viewer, $job, $worked) : $closed;
-            $reader['closed'] = $closed;
-        }
+        // Alike for every job that runs for the reader, and for every other.
+        $mine = (int) ((int) $job['actor_id'] === (int) $viewer['id']);
+        $closed[$mine] = $closed[$mine] ?? ws_assist_card_closed($viewer, $job, $worked);
+        $reader['closed'] = $closed[$mine];
 
         $reader['tokens'] = in_array((string) $job['status'], array('queued', 'running', 'waiting'), true) && isset($tokens[(int) $job['id']])
             ? $tokens[(int) $job['id']] : null;
