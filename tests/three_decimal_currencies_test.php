@@ -230,14 +230,15 @@ $posted = function ($typed, $was) use ($markets) {
 	return pg_market_prices_posted(array("market_price_drawn_3" => 1, "market_price_3" => $typed, "market_price_was_3" => $was), $markets);
 };
 $out = array();
+// An account price takes four decimals: its bad one has five.
 foreach (array("bad" => "1{$m}255", "good" => "1{$m}250") as $name => $typed) {
 	$out[$name] = array(
 		"zone" => pg_zone_form_rate_errors(array("base_rate" => $typed)),
 		"card" => $card(array("amount" => $typed)),
 		"credit" => pg_credit_staff_issue_input($typed, "", "Late", 1000)["error"],
 		"referral" => pg_referral_settings_check(array("referral_reward" => $typed, "referral_smallest" => $typed), $offer)["errors"],
-		"terms" => erp_account_price_terms_read(array("price" => $typed, "discount" => ""), 0)["error"],
-		"api_terms" => erp_account_price_terms_read(array("price" => $typed, "discount" => ""))["error"],
+		"terms" => erp_account_price_terms_read(array("price" => $typed . (($name === "bad") ? "55" : ""), "discount" => ""), 0)["error"],
+		"api_terms" => erp_account_price_terms_read(array("price" => $typed . (($name === "bad") ? "55" : ""), "discount" => ""))["error"],
 		"opening" => array_keys(erp_openings_read(array(7 => array("side" => "debit", "amount" => $typed)), array(7 => array("id" => 7, "title" => "A", "currency" => BASE_CURRENCY_CODE)), "2026-01-01", BASE_CURRENCY_CODE, function () { return null; })["errors"]),
 		"variant" => pg_pb_variant_prices_problem(array(array("name" => "A-1", "price" => $typed))),
 		"cell" => pg_pb_quick_more_change($money, $typed, array($columns[$money]["column"] => 500), $columns, true)["message"],

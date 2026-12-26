@@ -62,11 +62,12 @@ function test_erp_price_decimals_refusal_of_a_dinar()
 	pg_assert_same(pg_money_thousandth_refusal('X', '0.085', 'KWD'), erp_price_decimals_refusal('X', '0.085', 'KWD'));
 }
 
-// An account's own price for a product is held to the same rule.
-function test_erp_account_price_refuses_a_third_decimal()
+// An account's own price takes four decimals, and is held to the same rule past them.
+function test_erp_account_price_refuses_a_fifth_decimal()
 {
-	pg_assert_true(erp_account_price_terms_read(array('price' => '0.079', 'discount' => ''))['error'] !== '');
-	pg_assert_true(erp_account_price_terms_read(array('price' => '0.079', 'discount' => ''), 0)['error'] !== '');
+	pg_assert_true(erp_account_price_terms_read(array('price' => '0.07901', 'discount' => ''))['error'] !== '');
+	pg_assert_true(erp_account_price_terms_read(array('price' => '0.07901', 'discount' => ''), 0)['error'] !== '');
+	pg_assert_same('', erp_account_price_terms_read(array('price' => '0.079', 'discount' => ''), 0)['error']);
 	pg_assert_same(7900, erp_account_price_terms_read(array('price' => '79.00', 'discount' => ''), 0)['price']);
 }
 

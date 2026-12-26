@@ -1145,6 +1145,32 @@ function erp_price_fine_of($row, $column)
 }
 
 /**
+ * Whether an exact price is finer than a hundredth (0.085), so that one
+ * column of whole hundredths does not hold it. Pure.
+ *
+ * @param string $price
+ * @return bool
+ */
+function erp_price_is_fine($price)
+{
+    $parts = erp_price_parts($price);
+
+    return ($parts !== null) && (strlen($parts['fraction']) > 2);
+}
+
+/**
+ * Whether an account's terms hold an own price for the product: 0.004 is one,
+ * though its hundredths are 0. Pure.
+ *
+ * @param array $terms  price and, where the site has it, price_fine
+ * @return bool
+ */
+function erp_account_terms_own_price($terms)
+{
+    return (float) erp_price_exact($terms, 'price') > 0;
+}
+
+/**
  * A line's amount from its exact price and quantity: erp_line_total() for a
  * price finer than a hundredth, and the same figure for any other. Rounded
  * once, half away from zero, on the exact product: 0.085 x 8,430 is 716.55.
