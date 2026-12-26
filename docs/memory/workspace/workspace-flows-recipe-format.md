@@ -5,7 +5,7 @@ description: How a ready setup (recipe) of Flows quick setup is written: one fil
 
 ## Where does a ready setup go?
 - `includes/workspace/flow_recipes/<area>.php`, `<area>` a key of `ws_flow_quick_areas()`; one function, `ws_flow_recipes_<area>($make)`, that returns the list. `ws_flow_quick_recipes()` finds the file by its name: no list to add to, no line in `bootstrap.php`. Two PRs in two areas share no file.
-- The file is the group the card stands under in "Ready setups"; the start may be another area's (a weekly blog post stands in `content.php`). A recipe that fits any start about a record stands in `workspace.php`.
+- The file is the group the card stands under in "Ready setups"; the start may be another area's (a weekly blog post stands in `content.php`). A recipe that fits any start about a record stands in `workspace.php`. With an assistant's job: [[workspace-flows-recipe-assistant]].
 
 ## How is one written?
 - `$make->recipe(key, title, icon, fits, steps, help, extra)`. `fits`: start keys (`event:order.created`, `schedule`, `no_order`), the first one the person has is taken; or `record`, any start about a record: the dialog then asks for the start.

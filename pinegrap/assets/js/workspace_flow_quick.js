@@ -282,7 +282,9 @@
                 return { field: row.field, op: row.op, value: String(row.value), asked: true };
             }),
             steps: recipe ? fromRecipe(recipe, []) : [],
-            name: '',
+            // Named after the ready setup: several start at a time, and
+            // the start's sentence tells none of them apart.
+            name: String(own.title || ''),
             publish: true
         };
     }
@@ -318,6 +320,12 @@
         var copy = function (list) {
             return (Array.isArray(list) ? list : []).map(function (item) {
                 var step = { id: freeId(taken), kind: item.kind, label: '', config: JSON.parse(JSON.stringify(item.config || {})), steps: [] };
+
+                // An assistant's job is known by its ready setup: the server
+                // takes its settings from there (flow_quick_assist.php).
+                if (item.preset) {
+                    step.preset = item.preset;
+                }
 
                 taken.push(step);
                 step.steps = copy(item.steps);
@@ -481,7 +489,13 @@
     // The steps as the dialog sends them (ws_flow_quick_steps_read()).
     function sentSteps(steps) {
         return (Array.isArray(steps) ? steps : []).map(function (step) {
-            return { id: step.id, kind: step.kind, label: step.label || '', config: step.config || {}, steps: sentSteps(step.steps) };
+            var out = { id: step.id, kind: step.kind, label: step.label || '', config: step.config || {}, steps: sentSteps(step.steps) };
+
+            if (step.preset) {
+                out.preset = step.preset;
+            }
+
+            return out;
         });
     }
 
@@ -1486,6 +1500,7 @@
         ui.form = (flow && flow.boxForm) ? flow.boxForm(host, {
             graph: graphOf(state.quick, state.chosen, firstOut),
             node: step.id,
+            brief: !!step.preset,
             onChange: function (node) {
                 step.label = node.label || '';
                 step.config = node.config;
@@ -1523,7 +1538,9 @@
 
         startTile.appendChild(K.icon(area ? area.icon : 'bi-lightning'));
 
-        var startItem = summaryLine(startTile, start.label, whenLines(start), 0, [
+        // A start at a time says when, as its box does on the canvas.
+        var time = (start.kind === 'schedule') ? boxMeta({ id: 'start', kind: start.kind, label: '', config: state.chosen.config || {} }, null) : '';
+        var startItem = summaryLine(startTile, start.label, [time].filter(Boolean).concat(whenLines(start)), 0, [
             tool('bi-pencil', t('fl_quick_change_start'), 'start', function () {
                 state.stage = 'start';
                 draw();

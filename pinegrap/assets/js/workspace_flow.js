@@ -14767,6 +14767,28 @@
         assistChecksNote(box);
     }
 
+    // The job of a ready setup in the quick setup (flow_quick_assist.php):
+    // the preset sets the rest, so only the instruction and the channel the
+    // work card goes to are asked.
+    function assistBrief(node) {
+        var config = node.config;
+        var box = el('div', 'wsf-form');
+        var report = channelPick(config, t('fl_post_pick'));
+
+        report.setAttribute('data-refocus', 'assist-report-' + node.id);
+        report.addEventListener('change', function () {
+            config.channel_id = parseInt(report.value, 10) || 0;
+            refreshNode(node);
+        });
+        box.appendChild(valueField(node, t('fl_quick_assist_do'), config.instruction || '', 4000, function (value) {
+            config.instruction = value;
+            refreshNode(node);
+        }, true, t('fl_quick_assist_help')));
+        box.appendChild(channelChoice(t('fl_assist_report'), report, config));
+
+        return box;
+    }
+
     // The note under the instruction: its lines starting with "[ ]" are a
     // checklist the assistant marks for each record (assist_record_new.php).
     // The instruction's field is found by its caption, as it is drawn by
@@ -22413,6 +22435,8 @@
     //   graph     the graph the box is in ({ nodes, edges }), whose earlier
     //             boxes give the values it may write in; changed in place
     //   node      the box's id
+    //   brief     an assistant's job as a ready setup brings it: only what
+    //             it should do and where it reports (assistBrief())
     //   flows     the flows a box may start (state.flows' shape), else the
     //             editor's list
     //   boot      people, channels, departments, config, else the editor's
@@ -22463,7 +22487,7 @@
 
             formScope(scope, function () {
                 K.clear(host);
-                host.appendChild(nodeForm(node, true));
+                host.appendChild(options.brief ? assistBrief(node) : nodeForm(node, true));
 
                 if (state.refocus) {
                     refocus();

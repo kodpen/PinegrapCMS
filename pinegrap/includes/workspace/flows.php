@@ -4968,6 +4968,8 @@ function ws_flow_js_strings()
         'fl_quick_held'       => lang('Your flow cannot be saved yet'),
         'fl_quick_held_help'  => lang('Add a step and move it into the marked loop with its arrow.'),
         'fl_quick_loop_empty' => ws_js_template('{var:1} needs at least one step inside it.', 1),
+        'fl_quick_assist_do'  => lang('What should it do'),
+        'fl_quick_assist_help' => lang('It only proposes: each change waits on its card in the channel until a person applies it. Who does the job and what it may read can be changed on the canvas.'),
         'fl_quick_failed'     => lang('The flow could not be made.'),
         'fl_quick_started'    => lang('The flow is working.'),
         'fl_quick_not_started' => ws_js_template('The flow was saved as a draft: {var:1}', 1),
@@ -5370,7 +5372,8 @@ function ws_flow_js_config($viewer, $mode)
     $quick = null;
 
     if ($build && is_array($scheduled ?? null) && function_exists('ws_flow_quick_for')) {
-        $quick = ws_flow_quick_for($viewer, $scheduled, array('tables' => !empty($steps['tables']), 'no_order' => !empty($steps['no_order'])));
+        $quick = ws_flow_quick_for($viewer, $scheduled, array('tables' => !empty($steps['tables']), 'no_order' => !empty($steps['no_order']),
+            'assist' => $steps['assist'], 'posts' => !empty($steps['posts'])));
     }
 
     return $config + $member + array(
