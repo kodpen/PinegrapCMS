@@ -4450,6 +4450,7 @@
     "The days orders are prepared; the handling time counts only these.": "Les jours où les commandes sont préparées ; le délai de préparation ne compte que ceux-ci.",
     "The days parcels are handed to the carrier.": "Les jours où les colis sont remis au transporteur.",
     "The days the checkout offers this method.": "Les jours où la validation de commande propose ce mode.",
+    "The days the shop is closed, and when reorder reminders are announced, are set in the Customers Report.": "Les jours de fermeture de la boutique et le moment où les rappels de nouvelle commande sont annoncés se règlent dans le Rapport des clients.",
     "The days we visit each area": "Nos jours de passage dans chaque secteur",
     "The days you stand in for {var:1} have moved": "Les jours où vous remplacez {var:1} ont changé",
     "The deadline has to be later than now.": "L’échéance doit être postérieure à maintenant.",

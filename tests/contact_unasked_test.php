@@ -416,7 +416,7 @@ function test_contact_unasked_every_new_contact_names_its_opt_in()
 			$inserts++;
 			// The statement with what its columns are put together from.
 			$around = substr($source, max(0, $at[1] - 4000), 4000) . substr($source, $at[1], 1500);
-			pg_assert_true(preg_match('/pg_contact_opt_in_(?:sql|columns)\(|pg_cf_new_contact_opt_in_sql\(|pg_my_account_profile_new_contact_opt_in\(|pg_contact_import_row_opt_in\(|pg_contact_form_columns\(|pg_contact_form_new_opt_in_columns\(|\bopt_in = \'/', $around) === 1, $name . ' leaves opt_in of a new contact to the column');
+			pg_assert_true(preg_match('/pg_contact_opt_in_(?:sql|columns)\(|pg_email_unproven_opt_in\(|pg_cf_new_contact_opt_in_sql\(|pg_my_account_profile_new_contact_opt_in\(|pg_contact_import_row_opt_in\(|pg_contact_form_columns\(|pg_contact_form_new_opt_in_columns\(|\bopt_in = \'/', $around) === 1, $name . ' leaves opt_in of a new contact to the column');
 		}
 	}
 

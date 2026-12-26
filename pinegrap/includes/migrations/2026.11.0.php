@@ -403,6 +403,7 @@ function upgrade_to_2026_11_0() {
 	upgrade_2026_11_0_return_item_parts();      // 11.0.414
 	upgrade_2026_11_0_ws_time_rates();          // 11.0.415
 	upgrade_2026_11_0_list_reader_indexes();    // 11.0.416
+	upgrade_2026_11_0_opt_in_confirmation();    // 11.0.417
 
 }
 
@@ -14424,5 +14425,98 @@ function upgrade_2026_11_0_list_reader_indexes() {
 	}
 
 	install_note(lang('Seven lists and counts are read through indexes of their own, among them the page views of a product and the files of a folder. No record is changed.'));
+
+}
+
+// 11.0.417 - With double opt-in on, a contact's opt-in follows its
+// confirmation (includes/fn/opt_in_confirmation.php): the step brings the
+// stored contacts to that rule once, refused where the address had refused,
+// else not asked. Only a contact that the consent log and the audit trail both
+// show is changed, each with one line in the consent log. No schema change;
+// nothing is announced or mailed.
+//
+// The consent log is read by its primary key, 5,000 lines at a time. The
+// config_text row opt_in_confirmation keeps the last line read, so a pass or a
+// request cut short goes on from there, and 'done' at the end. A site that
+// never asked for a confirmation gets no row.
+function upgrade_2026_11_0_opt_in_confirmation() {
+
+	foreach (array('consent_log', 'audit_log', 'contacts', 'config_text') as $table) {
+
+		if (!install_table_exists($table)) {
+
+			install_skipped(lang(array('string' => '{var:1} does not exist, skipped', 'vars' => $table)));
+
+			return;
+
+		}
+
+	}
+
+	$place = (string) db_value("SELECT value FROM config_text WHERE name = 'opt_in_confirmation'");
+	$first = 0;
+
+	if (($place !== 'done') && install_column_exists('contacts', 'opt_in_unasked') && (pg_privacy_person_token('a@example.com') !== '')) {
+
+		$first = (int) db_value("SELECT MIN(id) FROM consent_log WHERE (id > '" . (int) $place . "') AND (channel = 'email') AND (status = 'pending') AND (source = 'form')");
+
+	}
+
+	static $changed = 0;
+
+	if (($first <= 0) && (($place === '') || ($place === 'done'))) {
+
+		install_skipped(lang('Contacts: no opt-in waits for a confirmation'));
+
+		return;
+
+	}
+
+	require_once(PG_FUNCTIONS_DIR . '/includes/fn/opt_in_confirmation.php');
+
+	$keep = function ($value) {
+
+		return db_q("INSERT INTO config_text (name, value) VALUES ('opt_in_confirmation', ?) ON DUPLICATE KEY UPDATE value = VALUES(value)", array((string) $value)) !== false;
+
+	};
+
+	$after = $first - 1;
+	$last = ($first > 0) ? (int) db_value("SELECT MAX(id) FROM consent_log") : 0;
+	$read = false;
+
+	while (($first > 0) && ($after < $last)) {
+
+		if ($read && (install_pass_seconds() >= install_pause_budget())) {
+
+			install_pause(lang(array('string' => 'Contacts: the opt-ins are being matched with their confirmations, line {var:1} of {var:2}', 'vars' => array($after, $last))));
+
+		}
+
+		$to = min($last, $after + 5000);
+		$count = pg_opt_in_confirmation_apply($after, $to);
+
+		if (($count === false) || !$keep($to)) {
+
+			return;
+
+		}
+
+		$changed += $count;
+		$after = $to;
+		$read = true;
+
+	}
+
+	$keep('done');
+
+	if ($changed > 0) {
+
+		install_ran(lang(array('string' => 'Contacts: the opt-in of {var:1} contacts is off until they confirm it', 'vars' => $changed)));
+
+	} else {
+
+		install_skipped(lang('Contacts: no opt-in waits for a confirmation'));
+
+	}
 
 }
