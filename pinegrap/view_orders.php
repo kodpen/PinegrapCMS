@@ -42,6 +42,13 @@ $liveform = new liveform('view_orders');
 $user = validate_user();
 validate_ecommerce_access($user);
 
+// The counts of the quick filters asked for after a page of many orders:
+// answered before anything below runs, so none of the request is kept.
+if (($_GET['counts'] ?? '') === '1') {
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_list_late_counts.php');
+    pg_order_list_late_reply($user, $_GET['list_tab'] ?? '');
+}
+
 // The column an operator can change on the list without opening the order:
 // the status, between complete and exported.
 $quick_edit = pg_order_quick_edit_columns();
@@ -606,10 +613,13 @@ if (($_GET['submit_data'] ?? '') == 'Export Orders (multiple files)') {
     // The figures of the whole range, whatever part of it has been read: its
     // orders, their total and refunds in base units, the days, what the
     // filters hide and the counts of the quick filters, all of one reading
-    // (pg_order_list_figures_sql()).
+    // (pg_order_list_figures_sql()). A period of many orders leaves the counts
+    // to a request of the page (includes/fn/order_list_late_counts.php).
     $list_counted = time();
     $spark_bucket = pg_site_time_sql('orders.order_date', $spark_monthly ? '%Y-%m' : '%Y-%m-%d', $period_start, mktime(23, 59, 59, (int) date('n', $period_stop), (int) date('j', $period_stop), (int) date('Y', $period_stop)));
-    $list_figures = pg_order_list_figures_read($orders_filter, $quick_filter, $spark_bucket);
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_list_late_counts.php');
+    $counts_late = pg_order_list_counts_late($orders_filter, $quick_filter);
+    $list_figures = pg_order_list_figures_read($orders_filter, $quick_filter, $spark_bucket, false, !$counts_late);
 
     $number_of_results = $list_figures['n'];
     $filter_totals_minor = $list_figures['total'];
@@ -1142,7 +1152,9 @@ if (($_GET['submit_data'] ?? '') == 'Export Orders (multiple files)') {
     $change_count = pg_order_list_change_html((int) $number_of_results, (int) ($previous_figures['n'] ?? 0));
 
     // The quick filters and their counts over the list without them.
-    $output_quick_filters = pg_order_list_quick_html($quick_filter, $list_figures['quick'], $list_tab);
+    $output_quick_filters = $counts_late
+        ? pg_order_list_quick_late_html($quick_filter, $list_figures['quick'], $list_tab, pg_order_list_proofs_used()) . pg_order_list_late_script()
+        : pg_order_list_quick_html($quick_filter, $list_figures['quick'], $list_tab);
 
     // Today's four figures as cells of one card; Summary at its end opens the
     // best sellers and the payment methods under it, read when it opens
