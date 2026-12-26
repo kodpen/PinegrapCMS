@@ -361,9 +361,8 @@ function ws_pr_record($row)
         $images[] = trim((string) $row['image_name']);
     }
 
-    // The further pictures as the product screen reads them: the table has
-    // no order column, so they come in the order they were written. A failed
-    // read stops with the query error (pg_db_run()), never as "no pictures".
+    // The further pictures as the product screen reads them. A failed read
+    // stops with the query error (pg_db_run()), never as "no pictures".
     $more = pg_product_more_images(array($id));
 
     foreach ((array) ($more[$id] ?? array()) as $name) {
@@ -656,6 +655,7 @@ function ws_pr_write($record, $values)
     $id = (int) $record['id'];
 
     if (array_key_exists('images', $values)) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_pictures_write.php');
         pg_product_images_write($id, (array) $values['images']);
     }
 

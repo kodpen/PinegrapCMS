@@ -14539,13 +14539,8 @@ function duplicate_product($id)
                 '" . $products_group['product_group'] . "')");
     }
 
-    // The gallery pictures beside the cover, in the order they were written:
-    // the table has no order column and is read back in that order.
-    $images = db_values("SELECT file_name FROM products_images_xref WHERE product = '" . (int) $id . "' AND file_name != ''");
-
-    foreach ($images as $image) {
-        db_q("INSERT INTO products_images_xref (product, file_name) VALUES (?, ?)", array((int) $new_product_id, (string) $image));
-    }
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_pictures_write.php');
+    pg_product_images_copy($id, $new_product_id);
 
     // The copy starts a price history of its own at the original's price.
     pg_price_history_record($new_product_id, 'panel');

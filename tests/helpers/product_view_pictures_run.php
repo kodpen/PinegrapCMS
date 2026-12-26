@@ -33,6 +33,9 @@ require_once(__DIR__ . '/sqlite.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_attributes.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_attribute_several.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_several_options.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_pictures_write.php');
+require_once(__DIR__ . '/function_text.php');
+eval(pg_test_function_text('includes/fn/ecommerce.php', 'pg_product_more_images'));
 
 $pg_shop = pg_test_sqlite();
 $pg_shop->exec("CREATE TABLE products (id INTEGER PRIMARY KEY, image_name TEXT);
@@ -53,6 +56,7 @@ function pg_schema_has() { return true; }
 function lang($text) { return is_array($text) ? $text['string'] : $text; }
 function e($value) { return str_replace("'", "''", (string) $value); }
 function db_items($sql) { global $pg_shop, $pg_reads; $pg_reads++; return $pg_shop->query($sql)->fetchAll(PDO::FETCH_ASSOC); }
+function db_page_items($sql) { return db_items($sql); }
 function db_values($sql) { return array_map('current', db_items($sql)); }
 function db_value($sql) { return preg_match('/GET_LOCK|RELEASE_LOCK/', $sql) ? 1 : (string) current(db_values($sql)); }
 function db($sql) { global $pg_shop, $pg_writes; $pg_writes++; return $pg_shop->exec(str_replace(' LIMIT 1', '', $sql)); }

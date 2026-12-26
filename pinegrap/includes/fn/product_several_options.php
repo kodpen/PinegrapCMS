@@ -188,7 +188,12 @@ function pg_product_options_screen_write($product_id, $plain, $post)
         }
     }
 
-    $kept_after = ($slots || $kept) ? pg_product_view_rows_after($kept, $slots, $view_options, pg_product_view_own_pictures($product_id)) : array();
+    $kept_after = array();
+
+    if ($slots || $kept) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_pictures_write.php');
+        $kept_after = pg_product_view_rows_after($kept, $slots, $view_options, pg_product_images_stored($product_id));
+    }
 
     $in_order = function ($pairs) use ($marked, $places) {
         $plain = array();

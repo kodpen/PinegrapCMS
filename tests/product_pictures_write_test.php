@@ -1,0 +1,89 @@
+<?php
+/**
+ * Pinegrap - Enterprise Website Platform
+ *
+ * Tests for the one writer of a product's pictures
+ * (includes/fn/product_pictures_write.php) and the one ordered reader
+ * (pg_product_more_images()): what a save, a copy, an import and a rename
+ * leave in a small shop in SQLite, and that no other file writes or reads
+ * the rows by itself.
+ *
+ * @author      Erdal Güral (Kodpen)
+ * @link        https://kodpen.com
+ * @copyright   2017–2026 Kodpen
+ * @license     https://opensource.org/licenses/mit-license.html MIT License
+ */
+
+if (!defined('PG_TEST_RUNNER')) {
+	exit;
+}
+
+require_once(__DIR__ . '/helpers/source_reader.php');
+
+// What the helper's shop answers, null when this PHP has no SQLite.
+function product_pictures_write_test_run()
+{
+	static $answer = false;
+
+	if ($answer === false) {
+		$lines = array();
+		exec(escapeshellarg(PHP_BINARY) . ' ' . escapeshellarg(__DIR__ . '/helpers/product_pictures_write_run.php') . ' 2>&1', $lines);
+		$answer = json_decode(implode("\n", $lines), true);
+		pg_assert_true(is_array($answer), implode("\n", $lines));
+		$answer = (is_array($answer) && !isset($answer['skipped'])) ? $answer : null;
+	}
+
+	return $answer;
+}
+
+function test_product_pictures_write_order_is_the_list_given()
+{
+	$run = product_pictures_write_test_run();
+
+	if ($run === null) {
+		return;
+	}
+
+	foreach (array('old', 'new') as $shop) {
+		pg_assert_same('front.jpg | lit.jpg dark.jpg', $run[$shop]['start'], $shop . ': as it was stored');
+		pg_assert_same('dark.jpg | front.jpg lit.jpg', $run[$shop]['reordered'], $shop . ': dragged into another order');
+		pg_assert_same('dark.jpg | front.jpg lit.jpg', $run[$shop]['copy'], $shop . ': a copy');
+		pg_assert_same(' | lit.jpg', $run[$shop]['no_cover_copy'], $shop . ': a copy of one without a main picture');
+		pg_assert_same('lit.jpg | front.jpg', $run[$shop]['imported'], $shop . ': an import names one of the gallery: it moves to the front, the old main one goes');
+		pg_assert_same(array(false, false), $run[$shop]['imported_again'], $shop . ': the same file again, or an empty cell, changes nothing');
+		pg_assert_same(' | ', $run[$shop]['emptied'], $shop . ': an empty list takes all off');
+	}
+}
+
+// Every other file goes through the writer and the reader.
+function test_product_pictures_write_nobody_else_touches_the_rows()
+{
+	$writes = array();
+	$reads = array();
+	$files = new RecursiveIteratorIterator(new RecursiveDirectoryIterator(PG_FUNCTIONS_DIR, FilesystemIterator::SKIP_DOTS));
+
+	foreach ($files as $file) {
+		$path = str_replace('\\', '/', substr($file->getPathname(), strlen(PG_FUNCTIONS_DIR) + 1));
+
+		if ((substr($path, -4) !== '.php') || (strpos($path, 'includes/migrations/') === 0)) {
+			continue;
+		}
+
+		$code = file_get_contents($file->getPathname());
+
+		if (strpos($code, 'products_images_xref') === false) {
+			continue;
+		}
+
+		if (preg_match('/(INSERT\s+INTO|UPDATE|REPLACE\s+INTO)\s+`?products_images_xref|pg_pb_insert_row\(\s*\'products_images_xref/i', $code)) {
+			$writes[] = $path;
+		}
+
+		if (preg_match('/SELECT\s+(product,\s*)?file_name\b[^"\']*FROM\s+products_images_xref/i', $code)) {
+			$reads[] = $path;
+		}
+	}
+
+	pg_assert_same(array('includes/fn/product_pictures_write.php'), $writes, 'the writer');
+	pg_assert_same(array('includes/fn/ecommerce.php'), $reads, 'the reader');
+}

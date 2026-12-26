@@ -302,31 +302,40 @@ function pg_products_import_picture_after($product_id, $picture, $user_id)
         return false;
     }
 
-    // The main picture before it may be one a view's option was bound to.
-    if ($picture['cell'] !== '') {
-        require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_view_pictures.php');
-        pg_product_view_pictures_keep($product_id);
-    }
-
     $slots = ($picture['url'] === '') ? array() : array_merge(
         array(array('url' => $picture['url'])),
-        pg_product_picture_list((array) db_values("SELECT file_name FROM products_images_xref WHERE product = '" . (int) $product_id . "'")));
+        pg_product_picture_list(pg_product_more_images(array($product_id))[(int) $product_id] ?? array()));
 
     return pg_product_picture_fetch_queue($product_id, $slots, $user_id) && ($picture['url'] !== '');
 }
 
-// Takes a product's new main picture out of its other pictures: named in the
-// picture column it moves to the front, as on the product screen, instead of
-// showing twice in the gallery and in the feeds. Whether a row went.
-function pg_products_import_picture_leaves_gallery($product_id, $file_name)
+// Puts a file's picture first among a product's pictures, before the row is
+// written: it takes the main one's place, and one of the gallery moves to the
+// front, as on the product screen, instead of showing twice in the gallery and
+// in the feeds. Whether anything changed; an empty cell changes nothing.
+function pg_products_import_picture_first($product_id, $file_name)
 {
-    if (trim((string) $file_name) === '') {
+    $file_name = trim((string) $file_name);
+
+    if ($file_name === '') {
         return false;
     }
 
-    db_q("DELETE FROM products_images_xref WHERE (product = ?) AND (file_name = ?)", array((int) $product_id, trim((string) $file_name)));
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_pictures_write.php');
 
-    return mysqli_affected_rows(db::$con) > 0;
+    $stored = pg_product_images_stored($product_id);
+    $key = mb_strtolower($file_name, 'UTF-8');
+    $images = array_merge(array($file_name), array_values(array_filter(array_slice($stored, 1), function ($name) use ($key) {
+        return mb_strtolower(trim((string) $name), 'UTF-8') !== $key;
+    })));
+
+    if ($images === $stored) {
+        return false;
+    }
+
+    pg_product_images_write($product_id, $images);
+
+    return true;
 }
 
 // A row with its cells of blanks alone (spaces, tabs, a no-break space) made

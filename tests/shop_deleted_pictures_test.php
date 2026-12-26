@@ -200,7 +200,7 @@ function test_shop_deleted_pictures_pages_ask_before_they_draw()
 		array('includes/fn/widgets_wishlist.php', 'pg_shop_rows_pictures($rows)', 'pg_wishlist_widget_html($tree', 1),
 		array('includes/fn/collections.php', 'foreach (pg_shop_rows_pictures(db_items(', 'pg_coll_ref_product_fields($row', 1),
 		array('includes/fn/cart_held.php', "pg_shop_rows_pictures(\$rows, 'product_id')", "pg_product_picture_url(\$row['image_name'], \$path)", 1),
-		array('includes/api/resources/products.php', '$here = pg_product_pictures_read(', "pg_product_picture_shown(\$row['file_name'], \$here)", 1),
+		array('includes/api/resources/products.php', '$here = pg_product_pictures_read(', "pg_product_picture_shown(\$name, \$here)", 1),
 		array('includes/api/resources/product_groups.php', '$here     = pg_product_pictures_read($pictures);', 'pg_product_picture_shown($name, $here)', 1),
 	) as $page) {
 		$source = pg_test_read_source(PG_FUNCTIONS_DIR . '/' . $page[0]);

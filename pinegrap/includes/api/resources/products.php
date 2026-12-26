@@ -35,6 +35,7 @@ require_once(dirname(dirname(__FILE__)) . '/list_order.php');
 require_once(dirname(dirname(__FILE__)) . '/product_fields.php');
 require_once(dirname(dirname(__FILE__)) . '/product_measures.php');
 require_once(dirname(dirname(dirname(__FILE__))) . '/fn/product_parts.php');
+require_once(dirname(dirname(dirname(__FILE__))) . '/fn/product_pictures_write.php');
 require_once(dirname(dirname(dirname(__FILE__))) . '/fn/product_picture_fetch.php');
 require_once(dirname(dirname(dirname(__FILE__))) . '/fn/product_own_picture.php');
 
@@ -242,12 +243,11 @@ function api_product_extras($ids) {
 	// follows in the order the shop put it in.
 	$main = api_rows("SELECT id, image_name FROM products WHERE id IN (" . $in . ") AND image_name != ''");
 
-	$gallery = api_rows("SELECT product, file_name FROM products_images_xref
-		WHERE product IN (" . $in . ") AND file_name != ''");
+	$gallery = pg_product_more_images($ids);
 
 	// A picture whose file was deleted is none: its address answers 404.
 	// Asked once for the pictures of the whole page.
-	$here = pg_product_pictures_read(array_merge(array_column($main, 'image_name'), array_column($gallery, 'file_name')));
+	$here = pg_product_pictures_read(array_merge(array_column($main, 'image_name'), $gallery ? array_merge(...array_values($gallery)) : array()));
 
 	foreach ($main as $row) {
 
@@ -257,17 +257,19 @@ function api_product_extras($ids) {
 
 	}
 
-	foreach ($gallery as $row) {
-
-		$key = (int)$row['product'];
+	foreach ($gallery as $key => $names) {
 
 		if (!isset($extras['images'][$key])) { $extras['images'][$key] = array(); }
 
-		$url = pg_product_picture_url(pg_product_picture_shown($row['file_name'], $here), $base);
+		foreach ($names as $name) {
 
-		if (($url !== '') && !in_array($url, $extras['images'][$key], true)) {
+			$url = pg_product_picture_url(pg_product_picture_shown($name, $here), $base);
 
-			$extras['images'][$key][] = $url;
+			if (($url !== '') && !in_array($url, $extras['images'][$key], true)) {
+
+				$extras['images'][$key][] = $url;
+
+			}
 
 		}
 
@@ -1455,9 +1457,7 @@ function api_products_picture_names($product_id) {
 
 	}
 
-	return array_merge(
-		array_column(api_rows("SELECT image_name FROM products WHERE id = '" . (int)$product_id . "'"), 'image_name'),
-		array_column(api_rows("SELECT file_name FROM products_images_xref WHERE product = '" . (int)$product_id . "'"), 'file_name'));
+	return pg_product_images_stored($product_id);
 
 }
 
@@ -1812,6 +1812,15 @@ function api_products_update($params) {
 
 	$audit_before = pg_audit_fetch('products', $id);
 
+	// The links are rewritten, not appended, as the product screen rewrites
+	// them: a list sent here is the whole answer, and an empty one clears it.
+	// Before the row, so the pictures it has are read with their own main one.
+	if ($images !== null) {
+
+		pg_product_images_write($id, $images, 'api_exec');
+
+	}
+
 	api_exec("UPDATE products SET " . implode(', ', $set) . ",
 			user = '" . (int)$app['owner']['id'] . "',
 			timestamp = UNIX_TIMESTAMP()
@@ -1850,14 +1859,6 @@ function api_products_update($params) {
 	if (array_key_exists('price', $params)) {
 
 		pg_price_history_record($id, 'api');
-
-	}
-
-	// The links are rewritten, not appended, as the product screen rewrites
-	// them: a list sent here is the whole answer, and an empty one clears it.
-	if ($images !== null) {
-
-		pg_product_images_write($id, $images, 'api_exec');
 
 	}
 

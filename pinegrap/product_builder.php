@@ -1958,11 +1958,9 @@ function pg_pb_create_product($product, $relations = array())
 
     pg_pb_save_submit_form_fields($product_id, $submit_form);
 
-    foreach (array_slice($images, 1) as $image) {
-        pg_pb_insert_row('products_images_xref', array(
-            'product'   => $product_id,
-            'file_name' => $image,
-        ));
+    if ($images) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_pictures_write.php');
+        pg_product_images_write($product_id, $images);
     }
 
     foreach ($group_ids as $group_id) {
@@ -7732,10 +7730,8 @@ function pg_pb_load_product($product_id)
         $images[] = $row['image_name'];
     }
 
-    foreach (db_items("SELECT file_name FROM products_images_xref WHERE product = '" . e($product_id) . "'") as $image) {
-        if ($image['file_name'] != '') {
-            $images[] = $image['file_name'];
-        }
+    foreach (pg_product_more_images(array($product_id)) as $more) {
+        $images = array_merge($images, $more);
     }
 
     $row['selected_images'] = $images;
@@ -8017,6 +8013,11 @@ function pg_pb_update_product($product_id)
         }
     }
 
+    // Rewritten, not appended: unticking has to mean something. Before the
+    // row, so the pictures it has are still read with their own cover.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_pictures_write.php');
+    pg_product_images_write($product_id, $images);
+
     pg_pb_update_row('products', $row, 'id', $product_id);
 
     if ($stock_columns) {
@@ -8139,16 +8140,6 @@ function pg_pb_update_product($product_id)
         array_key_exists('enabled', $product)
             ? !empty($product['enabled'])
             : ((string) db_value("SELECT enabled FROM products WHERE id = '" . (int) $product_id . "'") === '1'));
-
-    // Rewritten, not appended: unticking has to mean something.
-    db("DELETE FROM products_images_xref WHERE product = '" . e($product_id) . "'");
-
-    foreach (array_slice($images, 1) as $image) {
-        pg_pb_insert_row('products_images_xref', array(
-            'product'   => $product_id,
-            'file_name' => $image,
-        ));
-    }
 
     // Only the groups added or taken off: a row the product stays in keeps
     // its sort order, featured mark and new date (pg_pb_group_links_change()).
