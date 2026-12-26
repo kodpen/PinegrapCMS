@@ -755,6 +755,38 @@ function ws_ai_model()
 }
 
 /**
+ * Whom a tool runs for in place of the person who asked Pinegrap AI: the
+ * caller of a Site API route that runs the tool (api_assistant_tools.php),
+ * for the length of that run. Null otherwise.
+ *
+ * @param array|null|false $set viewer (ws_api_viewer()), app (api_current_app() with the request's scopes), left_out (kinds of record it does not read); null ends it
+ * @return array|null
+ */
+function ws_ai_tool_caller($set = false)
+{
+    static $caller = null;
+
+    if ($set !== false) {
+        $caller = $set;
+    }
+
+    return $caller;
+}
+
+/**
+ * The application whose permissions a tool reads with: the caller's of a
+ * Site API route, else Pinegrap AI's.
+ *
+ * @return array|null
+ */
+function ws_ai_tool_app()
+{
+    $caller = ws_ai_tool_caller();
+
+    return $caller ? $caller['app'] : ws_ai_app();
+}
+
+/**
  * The application Pinegrap AI writes through.
  *
  * @param int $app_id 0 for the configured one
@@ -4461,12 +4493,13 @@ function ws_ai_type_scope($type)
  */
 function ws_ai_readable_types($asker)
 {
-    $app = ws_ai_app();
+    $app = ws_ai_tool_app();
     $scopes = $app ? $app['scopes'] : array();
+    $left_out = ws_ai_tool_caller()['left_out'] ?? array();
     $out = array();
 
     foreach (ws_ref_types($asker) as $type => $info) {
-        if (in_array(ws_ai_type_scope($type), $scopes, true)) {
+        if (in_array(ws_ai_type_scope($type), $scopes, true) && !in_array($type, $left_out, true)) {
             $out[$type] = (string) $info['label'];
         }
     }
@@ -6770,7 +6803,8 @@ function ws_ai_load_tools_run($row, &$state, $args)
  */
 function ws_ai_tool_run($row, &$state, $name, $args)
 {
-    $asker = ws_ai_viewer((int) $row['requested_by']);
+    $caller = ws_ai_tool_caller();
+    $asker = $caller ? $caller['viewer'] : ws_ai_viewer((int) $row['requested_by']);
 
     if (!$asker) {
         return array('error' => 'The person who asked is no longer a member of the workspace.');
@@ -7051,7 +7085,7 @@ function ws_ai_tool_run($row, &$state, $name, $args)
             $matched = $query;
 
             foreach (array_unique($tries) as $try) {
-                foreach (ws_ref_search($asker, $type, $try, 10) as $item) {
+                foreach (ws_ref_search($asker, $type, $try, 10, array_keys($readable)) as $item) {
                     if (($item['type'] !== 'user') && !isset($readable[$item['type']])) {
                         continue;
                     }

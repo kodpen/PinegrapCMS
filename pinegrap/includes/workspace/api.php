@@ -90,6 +90,7 @@ require_once(PG_FUNCTIONS_DIR . '/includes/workspace/api_ai_allowance.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/api_calls.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/api_share_links.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/api_screen.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/api_assistant_tools.php');
 
 /**
  * The permission rows on the Application Access screen.
@@ -362,6 +363,9 @@ function ws_openapi_objects()
         'WorkspacePersonCardAway'       => 'ws_api_person_card_away_schema',
         'WorkspacePersonCardClock'      => 'ws_api_person_card_clock_schema',
         'WorkspaceAiAllowance'          => 'ws_api_ai_allowance_schema',
+        'WorkspaceRecordHit'            => 'ws_api_record_hit_schema',
+        'WorkspacePostHome'             => 'ws_api_post_home_schema',
+        'WorkspacePostDraft'            => 'ws_api_post_draft_schema',
         'WorkspaceMeetingLink'          => 'ws_api_meeting_link_schema',
         'WorkspaceMeetingLinkService'   => 'ws_api_meeting_link_service_schema',
         'WorkspaceMyHighlights'         => 'ws_api_my_highlights_schema',
@@ -1057,10 +1061,10 @@ function ws_api_routes()
             ),
         ),
 
-        // Changing, deleting and hiding the person's own messages come from
-        // their team devices session only (ws_api_own_words_only()); an MCP
-        // client signs in through an OAuth connection, which is refused, so
-        // none of them is offered to it as a tool.
+        // The person's own messages are changed, deleted and pinned from their
+        // team devices session only; an application, a connection too, does
+        // it to the messages it wrote itself (ws_api_message_own_writer()).
+        // Hiding is the person's own view alone, so no tool.
         array(
             'id'           => 'workspace.messages.update',
             'method'       => 'POST',
@@ -1069,10 +1073,10 @@ function ws_api_routes()
             'scope'        => 'workspace:write',
             'handler'      => 'ws_api_messages_update',
             'dry_run'      => true,
-            'mcp'          => false,
             'returns'      => 'WorkspaceMessageSaved',
             'summary'      => 'Change one\'s own message',
-            'description'  => 'Changes the text of a message, a note or a decision the person wrote, the way Edit in the message menu does: edited is then true, and only the people and applications the new text mentions for the first time are told. Only a team devices session (a Bearer token from POST /auth/login) may: an application key and an OAuth connection write as the application and are refused with 403 forbidden, so an integration does not rewrite its owner\'s words. The one exception is an active app agent\'s own key (GET /workspace/agent-requests), which changes only the messages its application wrote. Somebody else\'s message, a decision that records a change to a record, an approval request and a message of an earlier version of the conversation cannot be changed. PATCH is accepted beside POST.',
+            'description'  => 'Changes the text of a message, a note or a decision the caller wrote, the way Edit in the message menu does: edited is then true, and only the people and applications the new text mentions for the first time are told. An application changes only the messages it wrote itself, an OAuth connection those it wrote for the same person; anybody else\'s, the person\'s own among them, answer 403 forbidden.',
+            'details'      => 'The person\'s own messages are changed from their team devices session (a Bearer token from POST /auth/login). The keys of Claude and Pinegrap AI are refused: they change their messages for a request that asks for it. A decision that records a change to a record, an approval request and a message of an earlier version of the conversation cannot be changed. PATCH is accepted beside POST.',
             'params'       => array(
                 array('name' => 'id', 'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true),
                 array('name' => 'text', 'in' => 'body', 'type' => 'string', 'max_length' => 4000, 'required' => true, 'description' => 'The whole new text. Tags are written as tokens, as when writing. ' . WS_WRITING_RULES_POINTER),
@@ -1086,10 +1090,10 @@ function ws_api_routes()
             'scope'       => 'workspace:write',
             'handler'     => 'ws_api_messages_delete',
             'dry_run'     => true,
-            'mcp'         => false,
             'returns'     => 'WorkspaceMessage',
             'summary'     => 'Delete a message for everyone',
-            'description' => 'Deletes a message the way Delete in the message menu does: the person their own, staff anybody\'s or a guest\'s. Its text, file and tags go, so the answer has deleted true. When somebody else had written after it (in the channel or in the discussion opened on it), trace is true and the channel shows a line saying a message was deleted in its place, never its words; otherwise trace is false and it goes without a trace. A dry run (X-Dry-Run) answers detail.trace, whether that line would stay. It cannot be undone. Only a team devices session (a Bearer token from POST /auth/login) may: an application key and an OAuth connection are refused with 403 forbidden, except an active app agent\'s own key, which deletes only the messages its application wrote. Any other message of an application, or of an earlier version of the conversation, cannot be deleted. POST /workspace/messages/{id}/delete does the same for servers that refuse DELETE.',
+            'description' => 'Deletes a message for everyone, the way Delete in the message menu does: its text, file and tags go and deleted is true. It cannot be undone. An application deletes only the messages it wrote itself, an OAuth connection those it wrote for the same person; anybody else\'s, the person\'s own among them, answer 403 forbidden. When somebody wrote after it, a line saying a message was deleted stays (trace); a dry run answers detail.trace, whether it would.',
+            'details'     => 'From the person\'s team devices session (a Bearer token from POST /auth/login): their own, and for staff anybody\'s or a guest\'s. The keys of Claude and Pinegrap AI are refused, and to every application a decision that records a change to a record. A message of an earlier version of the conversation cannot be deleted. trace counts what was written after it in the channel or in the discussion opened on it; without it the message goes without a trace. POST /workspace/messages/{id}/delete does the same for servers that refuse DELETE.',
             'params'      => array(
                 array('name' => 'id', 'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true),
             ),
@@ -1182,8 +1186,7 @@ function ws_api_routes()
             ),
         ),
 
-        // The pin bar of the channel screen, for the person's own app; a
-        // model has no pin bar to draw, and its connection is refused anyway.
+        // The pin of the channel screen; closing it is the person's own view.
         array(
             'id'          => 'workspace.messages.pin',
             'method'      => 'POST',
@@ -1191,10 +1194,10 @@ function ws_api_routes()
             'scope'       => 'workspace:write',
             'handler'     => 'ws_api_messages_pin',
             'dry_run'     => true,
-            'mcp'         => false,
             'returns'     => 'WorkspaceSyncChannelState',
             'summary'     => 'Pin a message to the top of its channel, or take the pin off',
-            'description' => 'Pins a message, a note, a decision or a task card to the top of its channel, the way Pin to the top in the message menu does: it takes the place of the message pinned there, and the channel says who pinned it. on false takes the pin off, the way Take the pin off does. Pinning the message already pinned, or taking the pin off a message that is not the one pinned, changes nothing and writes nothing in the channel, so a retried call is safe and a newer pin the app has not seen yet stays. Whoever may write in the channel may pin; an archived channel is refused with 403, and a discussion, which has no pinned message, with 422. Only a team devices session (a Bearer token from POST /auth/login) may, since the channel names the person: an application key and an OAuth connection are refused with 403 forbidden. The answer is the channel\'s state as GET /workspace/sync gives it in channel_state; the panel\'s screens that have the channel open show the change on their next look.',
+            'description' => 'Pins a message, a note, a decision or a task card to the top of its channel in place of the one pinned there; on false takes the pin off. The channel says who did it. Pinning what is pinned, or taking the pin off a message that is not pinned, changes nothing. An application pins only the messages it wrote itself, an OAuth connection those it wrote for the same person: 403 forbidden for any other. 403 in an archived channel, 422 in a discussion. The answer is the channel\'s state.',
+            'details'     => 'The person pins any message from their team devices session (a Bearer token from POST /auth/login), where they may write. A retried call is safe, and a newer pin the caller has not seen yet stays. The channel\'s line names the application, and for a connection the person who asked. The state is the one GET /workspace/sync gives in channel_state; the panel\'s screens that have the channel open show the change on their next look.',
             'params'      => array(
                 array('name' => 'id', 'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true),
                 array('name' => 'on', 'in' => 'body', 'type' => 'bool', 'default' => true, 'description' => 'true (the default) pins the message, false takes the pin off.'),
@@ -2214,10 +2217,10 @@ function ws_api_routes()
             'scope'       => 'workspace:write',
             'handler'     => 'ws_api_notes_delete',
             'dry_run'     => true,
-            'mcp'         => false,
             'returns'     => 'WorkspaceNoteRemoval',
             'summary'     => 'Delete a note',
-            'description' => 'Deletes a note of the owner of the application for good, as Delete on the notes screen does: its versions, its shares and the lines about it in the inboxes go with it, a card that shared it in a channel says it is no longer shared, and its files stay in the file manager. Only the note\'s owner may delete it; a note shared with them is refused with 403 forbidden. It cannot be undone, so it is not offered to assistants as a tool. The apps that keep notes in sync learn of it from deleted in GET /workspace/notes?updated_since=. POST /workspace/notes/{id}/delete does the same for servers that refuse DELETE.',
+            'description' => 'Deletes a note of the owner of the application for good, as Delete on the notes screen does: its versions, its shares and the lines about it in the inboxes go with it, a card that shared it in a channel says it is no longer shared, and its files stay in the file manager. It cannot be undone: name the note and wait for the person\'s yes. Only the note\'s owner may delete it; a note shared with them is refused with 403 forbidden.',
+            'details'     => 'The apps that keep notes in sync learn of it from deleted in GET /workspace/notes?updated_since=. POST /workspace/notes/{id}/delete does the same for servers that refuse DELETE.',
             'params'      => array(
                 array('name' => 'id', 'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true),
             ),
@@ -2485,10 +2488,10 @@ function ws_api_routes()
             'scope'        => 'tasks:write',
             'handler'      => 'ws_api_task_notes_update',
             'dry_run'      => true,
-            'mcp'          => false,
+            'mcp'          => 'agent',
             'returns'      => 'WorkspaceTaskNote',
             'summary'      => 'Change a note of a task',
-            'description'  => 'The person\'s own note, from their team devices session (POST /auth/login) only: an application key or an OAuth connection gets 403, and so does a note somebody else or an application wrote. Only the people the new text newly mentions are told; edited turns true. Not announced as an event. PATCH is accepted beside POST.',
+            'description'  => 'Changes a note the caller wrote: the person\'s own from their team devices session (POST /auth/login), an application\'s own with its key. Any other note gets 403, and so does an OAuth connection: a note does not keep which connection wrote it. Only the people the new text newly mentions are told; edited turns true. Not announced as an event. PATCH is accepted beside POST.',
             'params'       => array(
                 array('name' => 'id', 'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true),
                 array('name' => 'note_id', 'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true),
@@ -2503,10 +2506,10 @@ function ws_api_routes()
             'scope'        => 'tasks:write',
             'handler'      => 'ws_api_task_notes_delete',
             'dry_run'      => true,
-            'mcp'          => false,
+            'mcp'          => 'agent',
             'returns'      => 'WorkspaceTaskNote',
             'summary'      => 'Delete a note of a task',
-            'description'  => 'From the person\'s team devices session (POST /auth/login) only: their own note, or any note for staff (roles 0-2), an application\'s among them; 403 otherwise. Answers with the note as it was. A client that cannot send DELETE, or talks to an IIS server, uses POST /workspace/tasks/{id}/notes/{note_id}/delete.',
+            'description'  => 'Deletes a note: from the person\'s team devices session (POST /auth/login) their own, or any note for staff (roles 0-2); with an application\'s key only the notes it wrote; 403 otherwise, and for an OAuth connection. Answers with the note as it was. A client that cannot send DELETE, or talks to an IIS server, uses POST /workspace/tasks/{id}/notes/{note_id}/delete.',
             'params'       => array(
                 array('name' => 'id', 'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true),
                 array('name' => 'note_id', 'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true),
@@ -3908,6 +3911,10 @@ function ws_api_routes()
 
     // The panel screen the person has open (api_screen.php).
     $routes = array_merge($routes, ws_screen_api_routes());
+
+    // Pinegrap AI's search over records, find screen and post tools
+    // (api_assistant_tools.php).
+    $routes = array_merge($routes, ws_assistant_tool_api_routes());
 
     // Asking Claude in a channel (api_claude.php), the changes an
     // application proposes (api_proposals.php), workflow tables

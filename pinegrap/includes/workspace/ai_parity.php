@@ -78,8 +78,8 @@ function ws_ai_parity()
         'messages' => array(
             'label'  => 'Messages, discussions and replies',
             'area'   => 'workspace',
-            'routes' => array('workspace.messages.*', 'workspace.threads.*', 'workspace.directs.*', 'workspace.saved_replies.*', 'workspace.scheduled_messages.*', 'workspace.labels.*', 'workspace.highlights.*', 'workspace.inbox.*', 'workspace.sync', 'workspace.search', 'workspace.refs.get', 'workspace.blocks.*', 'notifications.*'),
-            'tools'  => array('read_channel', 'search_messages', 'read_talk', 'answer', 'post_message', 'edit_message', 'delete_message', 'react_message', 'propose_change'),
+            'routes' => array('workspace.messages.*', 'workspace.threads.*', 'workspace.directs.*', 'workspace.saved_replies.*', 'workspace.scheduled_messages.*', 'workspace.labels.*', 'workspace.highlights.*', 'workspace.inbox.*', 'workspace.sync', 'workspace.search', 'workspace.records.*', 'workspace.screens.*', 'workspace.refs.get', 'workspace.blocks.*', 'notifications.*'),
+            'tools'  => array('read_channel', 'search_messages', 'search_records', 'find_screen', 'read_talk', 'answer', 'post_message', 'edit_message', 'delete_message', 'react_message', 'propose_change'),
         ),
         'talk' => array(
             'label'  => 'The talk: documents, cards read back, the work list and link buttons',
@@ -218,7 +218,7 @@ function ws_ai_parity()
         'forms' => array(
             'label'  => 'Forms',
             'area'   => 'content',
-            'routes' => array('forms.*'),
+            'routes' => array('forms.*', 'workspace.post_homes.*', 'workspace.post_drafts.*'),
             'tools'  => array('search_records', 'read_record', 'read_module', 'find_post_homes', 'read_posts', 'draft_post', 'propose_change'),
         ),
         'calendars' => array(
