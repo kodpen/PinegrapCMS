@@ -46,6 +46,22 @@ function test_erp_amount_boxes_are_filled_without_a_symbol()
 	}
 }
 
+// The boxes of the amounts to allocate are written as the site writes money,
+// and take a decimal comma or a point.
+function test_erp_receipt_allocate_boxes_follow_the_site()
+{
+	$src = erp_receipt_form_source('erp_receipt.php');
+
+	pg_assert_true((bool) preg_match('/name="allocate\[.*? value="\' \. (.*?) \. \'" \/>/', $src, $box), 'the box is found');
+	pg_assert_contains("h(erp_money_input(\$proposed, (string) \$receipt['currency']))", $box[1], 'the amount proposed takes the site separators');
+	pg_assert_contains("erp_kurus((string) \$text, (string) \$receipt['currency'])", $src, 'what is typed is read with the same currency');
+
+	foreach (array('1048,92', '1048.92', '1.048,92', '1,048.92', "1\u{00A0}048,92", "1\u{202F}048,92", erp_money_input(104892, 'TRY')) as $typed) {
+		pg_assert_same(104892, erp_kurus($typed, 'TRY'), $typed . ' is read');
+		pg_assert_same('', pg_money_thousandth_refusal('Amount', $typed, 'TRY'), $typed . ' is not refused');
+	}
+}
+
 // A cancelled invoice is named as cancelled, before "already closed".
 function test_erp_receipt_invoice_refusal_names_a_cancelled_invoice()
 {

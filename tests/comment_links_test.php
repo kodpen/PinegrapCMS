@@ -6,8 +6,8 @@
  * the query a mail or panel link to a comment ends with
  * (pg_comment_view_query()) and the address add_comment.php sends the writer
  * back to after a post (pg_comment_return_url()). Both name the comment with
- * comment=<id>, so a comments widget opens the page that holds it; the
- * classic comments block ignores the parameter. Then the places that build
+ * comment=<id>, so a comments widget opens the page that holds it, and so does
+ * the classic comments block for a long thread. Then the places that build
  * those links: add_comment.php, the comment e-mails in mail.php and the
  * "Go To Comment" links of the panel.
  *
@@ -96,7 +96,7 @@ function test_comment_links_view_switch_url()
 	}
 
 	$source = comment_links_test_source('get_page_content.php');
-	pg_assert_same(2, substr_count($source, 'pg_comment_view_switch_url(get_request_uri(), '), 'get_page_content.php: both switch links use the helper');
+	pg_assert_same(3, substr_count($source, 'pg_comment_view_switch_url(get_request_uri(), '), 'get_page_content.php: both switch links and the page links use the helper');
 	pg_assert_true(strpos($source, "parse_str(\$url_parts['query']") === false, 'get_page_content.php: no unguarded query read');
 }
 
@@ -158,7 +158,7 @@ function test_comment_links_site_path()
 function test_comment_links_panel_wiring()
 {
 	$source = comment_links_test_source('edit_comment.php');
-	pg_assert_contains('pg_comment_site_path(get_page_name($page_id), $row)', $source, 'edit_comment.php: the shared address');
+	pg_assert_contains('pg_comment_site_path(get_page_name(pg_comment_read_elsewhere($row)[0] ?? $page_id), $row)', $source, 'edit_comment.php: the shared address');
 	pg_assert_contains('href="\' . h(OUTPUT_PATH . $comment_path . \'#c-\' . $comment_id)', $source, 'edit_comment.php: the link is escaped');
 
 	$source = comment_links_test_source('includes/fn/comment_list_edit.php');

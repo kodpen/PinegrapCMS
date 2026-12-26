@@ -84,7 +84,7 @@ function ws_ai_parity()
         'talk' => array(
             'label'  => 'The talk: documents, cards read back, the work list and link buttons',
             'area'   => 'workspace',
-            'routes' => array('workspace.claude.requests.talk', 'workspace.claude.requests.talk.card', 'workspace.claude.requests.document', 'workspace.claude.requests.work'),
+            'routes' => array('workspace.claude.requests.talk', 'workspace.claude.requests.talk.card', 'workspace.claude.requests.drafts', 'workspace.claude.requests.document', 'workspace.claude.requests.work'),
             'tools'  => array('read_talk', 'read_card', 'write_document', 'ask_person'),
         ),
         'pins' => array(

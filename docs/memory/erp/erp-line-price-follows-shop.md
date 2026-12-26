@@ -6,7 +6,7 @@ description: The price a new line of a Sales invoice or Quote starts with is the
 ## Which price does a picked product bring to an ERP sales line?
 - The one the shop would charge the same account: `erp_storefront_price()` weighs the agreed terms (own price, product discount, discount on everything) against the list price and the product's campaign, and the lowest is written.
 - Own price 90.00, list price 100.00: 90.00. The list price is later lowered to 80.00: 80.00, on the line and in the shop. Before, the line still took 90.00 and the customer had two prices.
-- An agreed price at or above the list price is as if there were none: the line takes the list price and the campaign, if one runs. A campaign that makes the product cheaper than the terms wins too; the two never stack.
+- An own price finer than a hundredth is weighed exactly and written to its last decimal (`erp-fine-account-price.md`). An agreed price at or above the list price is as if there were none: the line takes the list price and the campaign, if one runs. A campaign that makes the product cheaper than the terms wins too; the two never stack.
 - Architect (2026-12-23): a line's proposed price follows the shop's rule, as the counter sale does (`workflow/decisions-made-product-307.md`).
 
 ## What stays as it is?

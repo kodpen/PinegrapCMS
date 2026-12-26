@@ -10,15 +10,10 @@ Findings of 2026-12-25, from code and a sandbox, beside `settings-tidy-census.md
 ## Which are scattered, by the category that mends them?
 
 Ecommerce
-- "Edit Template" of barcode labels: product editor only (`barcode_label_template`; label printing). SS › Store has Default barcode type, no link.
 - Image code template: no control; each product or group save rewrites the site's default (`product_image_code_template`; new products). No home.
 
 Updates and maintenance
 - "Run on schedule": Pages › Search and audits (`search_audits.php`) and Scheduled jobs (`#pgset-cron`), one store (`job_dispatch`), decided. One job has two names: "HTML structure", "SEO structure".
-- Days in the Recycle Bin: `recycle_retention_days` (30 if unset; the bins read it), no screen writes it. No home.
-
-Visitors and privacy
-- "How long we keep data" (`privacy_retention.php`) lacks rows for queue places' keep days (`edit_queue_place.php`), Volunteers, Amazon and TikTok Shop orders, Recycle Bin.
 
 Team and working hours
 - Workspace membership has two gates: Edit user's right (`manage_workspace`) and Team members' take-out (`#pgset-ws-people`, `ws_profiles.excluded`); `access.php` needs both. Edit user does not name the second.

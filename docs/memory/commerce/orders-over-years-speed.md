@@ -26,7 +26,7 @@ module: order_list, order_list_figures
 ## What does it save?
 - 1.00 M orders, 1.72 M lines, MariaDB 10.11, the whole page without the menu's count, seconds. Six years: 40.2, now 16.8; Complete 28.8, now 13.3; a payment method 21.4, now 6.8; To ship now 17.8.
 - One year: 10.4, now 4.6; To ship 39.0, now 7.0; Shipped 24.8, now 6.5; Delivered 25.7, now 7.0; Proof 16.3, now 6.4; Shipping Status Unshipped 35.4, now 8.9; a billing state 20.6, now 7.0; a product name 18.5, now 7.5.
-- One month: 1.8, now 1.4; by delivered date 11.9, now 3.9. Not measured on MySQL.
+- One month: 1.8, now 1.4; by delivered date 11.9, now 3.9. MySQL 8.0: `shop-prs-trial-mysql8-orders.md`.
 
 ## What stays slow, and why?
 - The counts of the quick filters: the parcels' state of every order, about 13 s over six years; no index is missing. Over many orders they come after the page (`orders-over-years-late-counts.md`). A list of To ship, Shipped, Delivered or proofs needs that walk for its own total and stays at about 17 s.

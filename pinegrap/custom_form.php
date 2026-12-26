@@ -1709,8 +1709,9 @@ if ($liveform->check_form_errors() == false) {
     pg_experiment_goal('form', pg_experiment_form_event($_POST['page_id'], $_POST['drawn_page_id'] ?? null));
 
     // Check if there are auto e-mail campaigns that should be created based on this custom form being submitted.
-    // They write to the contact, so not for an address over its limit.
-    if ($form_address_outcome === '') {
+    // They write to the contact, so not for an address over its limit. Those
+    // of a form with a fee start at its payment (pg_form_payment_campaigns()).
+    if (($form_address_outcome === '') && ($form_fee === null)) {
         create_auto_email_campaigns(array(
             'action' => 'custom_form_submitted',
             'action_item_id' => $_POST['page_id'],

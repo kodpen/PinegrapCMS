@@ -522,6 +522,7 @@
             return null;
         }
         showWithholding(row, withholdingOn());
+        applyOnBehalf(row);
         describeSearch(row);
         tbody.appendChild(row);
         renumber();
@@ -537,8 +538,13 @@
         // line to type into.
         if (rows().length <= 1) {
             Array.prototype.forEach.call(row.querySelectorAll('input'), function (input) {
-                input.value = (input.getAttribute('type') === 'hidden') ? '0' : '';
+                if (input.type === 'checkbox') {
+                    input.checked = false;
+                } else {
+                    input.value = (input.getAttribute('type') === 'hidden') ? '0' : '';
+                }
             });
+            delete row.erpTaxBefore;
             var unit = field(row, 'unit_code');
             if (unit) {
                 unit.selectedIndex = 0;
@@ -547,6 +553,7 @@
             if (code) {
                 code.value = '';
             }
+            applyOnBehalf(row);
             askReplacement(row, false);
         } else {
             // Focus goes to the next line's product name, else the previous
@@ -622,6 +629,61 @@
         }
         var stored = field(row, 'withholding_rate');
         return stored ? parseDecimal(stored.value) : 0;
+    }
+
+    /* ------------------------------------------ paid on the customer's behalf */
+
+    // A line paid on the customer's behalf (includes/erp/on_behalf.php) has
+    // no tax when it is sold: its tax boxes are emptied and cannot be typed
+    // in, and what they held comes back when the mark is taken off again. A
+    // purchase keeps the tax its supplier charged.
+    function applyOnBehalf(row) {
+        var mark = row.querySelector('[data-erp-on-behalf]');
+        if (!mark) {
+            return;
+        }
+        var names = ['tax_rate', 'tax2_rate', 'withholding_code', 'withholding_rate'];
+        var off = mark.checked && !isPurchase();
+        var was = row.erpTaxOff === true;
+        if (off && !was) {
+            row.erpTaxBefore = {};
+        }
+        names.forEach(function (name) {
+            var box = field(row, name);
+            if (!box) {
+                return;
+            }
+            if (off) {
+                if (!was) {
+                    row.erpTaxBefore[name] = box.value;
+                }
+                box.value = '';
+            } else if (was && row.erpTaxBefore && row.erpTaxBefore[name] !== undefined
+                && (withholdingOn() || name.indexOf('withholding') !== 0)) {
+                box.value = row.erpTaxBefore[name];
+            }
+            if (name !== 'withholding_rate') {
+                box.disabled = off;
+            }
+        });
+        row.erpTaxOff = off;
+        var note = row.querySelector('[data-erp-on-behalf-note]');
+        if (note) {
+            note.classList.toggle('d-none', !off);
+        }
+    }
+
+    // The switch turned by hand. The zone's rate is asked for again when it
+    // comes back: the account may have changed while the box was off.
+    function onBehalfTurned(row) {
+        var note = row.querySelector('[data-erp-on-behalf-note]');
+        applyOnBehalf(row);
+        updateHint(row);
+        if (row.erpTaxOff && note) {
+            announce(note.textContent);
+        } else if (row.dataset.erpZoneRate === '1') {
+            refreshZoneRates();
+        }
     }
 
     function withholdingOn() {
@@ -840,7 +902,7 @@
 
     // The unit price box beside a price of whole hundredths: its hundredths,
     // null when it is empty, NaN, which is no other price, for a finer one or
-    // no figure.
+    // no figure. comparedPrice() gives the finer ones too.
     function typedHundredths(raw) {
         var price = typedPrice(raw);
         if (String(raw).trim() === '') {
@@ -925,7 +987,7 @@
             parts.push(fill(texts.avgCost, row.dataset.erpAvgCost));
         }
         // Where the VAT rate came from: the product has none of its own.
-        if (row.dataset.erpZoneRate === '1' && texts.zoneRate) {
+        if (row.dataset.erpZoneRate === '1' && texts.zoneRate && !row.erpTaxOff) {
             parts.push(texts.zoneRate);
         }
 
@@ -961,8 +1023,20 @@
             delete row.dataset.erpPickDiscount;
         }
 
+        // The line starts with its product's mark and keeps its own from
+        // then on. The product's rate is what comes back on a marked sale.
+        var mark = row.querySelector('[data-erp-on-behalf]');
+        if (mark && product.on_behalf !== undefined) {
+            mark.checked = !!product.on_behalf;
+            applyOnBehalf(row);
+        }
         if (taxRate && product.tax_rate !== null && product.tax_rate !== undefined) {
-            taxRate.value = trimNumber(Number(product.tax_rate).toFixed(3));
+            var productRate = trimNumber(Number(product.tax_rate).toFixed(3));
+            if (row.erpTaxOff) {
+                row.erpTaxBefore.tax_rate = productRate;
+            } else {
+                taxRate.value = productRate;
+            }
         }
         if (quantity && quantity.value.trim() === '') {
             quantity.value = '1';
@@ -983,10 +1057,10 @@
         row.dataset.erpSku = product.sku || '';
         row.dataset.erpStock = (product.stock === null || product.stock === undefined) ? '' : String(product.stock);
         row.dataset.erpDisabled = (product.enabled === false) ? '1' : '0';
-        row.dataset.erpLastCost = (product.cost && product.cost.last > 0)
+        row.dataset.erpLastCost = (product.cost && (product.cost.last_exact || product.cost.last > 0))
             ? (product.cost.last_text + (product.cost.last_date ? ' (' + product.cost.last_date + ')' : ''))
             : '';
-        row.dataset.erpAvgCost = (product.cost && product.cost.avg > 0) ? product.cost.avg_text : '';
+        row.dataset.erpAvgCost = (product.cost && (product.cost.avg_exact || product.cost.avg > 0)) ? product.cost.avg_text : '';
         row.dataset.erpZoneRate = (product.tax_rate_source === 'zone') ? '1' : '0';
     }
 
@@ -1042,8 +1116,9 @@
         // leaves the box to be typed and the hint names the price.
         var inBase = (currentCurrency() === baseCurrency);
         if (parts.price && unitPrice && isPurchase()) {
-            unitPrice.value = (product.cost && product.cost.last > 0 && inBase)
-                ? formatPrice(product.cost.last) : '';
+            // A cost finer than a hundredth comes as its exact text too.
+            var last = (inBase && product.cost) ? product.cost : {};
+            unitPrice.value = last.last_exact ? priceInput(last.last_exact) : ((last.last > 0) ? formatPrice(last.last) : '');
         } else if (parts.price && unitPrice) {
             unitPrice.value = inBase ? formatPrice(product.price) : '';
         }
@@ -1063,13 +1138,15 @@
             }
             row.dataset.erpTermsDiscount = '';
         }
-        if (terms && terms.price > 0 && unitPrice) {
+        // An own price finer than a hundredth comes as its exact text too.
+        var own = !!(terms && (terms.price_exact || terms.price > 0));
+        if (own && unitPrice) {
             if (parts.price) {
-                unitPrice.value = inBase ? formatPrice(terms.price) : '';
+                unitPrice.value = !inBase ? '' : (terms.price_exact ? priceInput(terms.price_exact) : formatPrice(terms.price));
             }
             termsText = inBase
                 ? fill(texts.accountPrice, formatMoney(product.price, baseCurrency))
-                : fill(texts.accountPriceBase, formatMoney(terms.price, baseCurrency));
+                : fill(texts.accountPriceBase, terms.price_exact ? priceText(terms.price_exact, baseCurrency) : formatMoney(terms.price, baseCurrency));
         } else if (terms && terms.discount_rate > 0 && discount) {
             if (parts.discount) {
                 discount.value = trimNumber(Number(terms.discount_rate).toFixed(3));
@@ -1079,7 +1156,7 @@
         }
         // In another currency the box was left empty: the hint gives the list
         // price to convert from.
-        if (!isPurchase() && !inBase && unitPrice && !(terms && terms.price > 0) && texts.listPriceBase) {
+        if (!isPurchase() && !inBase && unitPrice && !own && texts.listPriceBase) {
             termsText = fill(texts.listPriceBase, formatMoney(product.price, baseCurrency)) + (termsText ? ' \u00b7 ' + termsText : '');
         }
         row.dataset.erpTerms = termsText;
@@ -1106,23 +1183,31 @@
     }
 
     // What a pick writes on a sales line for the account the product was
-    // read with (applyPricing()): the unit price in kurus, null where the box
+    // read with (applyPricing()): the unit price in kurus (the exact text of
+    // a price finer than that), null where the box
     // is left empty (a document in another currency), the discount the
     // account's terms give and the campaign rate, 0 for none.
     function pickFigures(product, inBase) {
         var terms = product.account_terms || null;
-        var own = !!(terms && terms.price > 0);
+        var own = !!(terms && (terms.price_exact || terms.price > 0));
         return {
-            price: inBase ? (own ? terms.price : product.price) : null,
+            price: inBase ? (own ? (terms.price_exact || terms.price) : product.price) : null,
             discount: (!own && terms && terms.discount_rate > 0) ? Number(terms.discount_rate) : 0,
             offer: (!terms && product.offer) ? Number(product.offer.rate) : 0
         };
     }
 
+    // A unit price box as pickFigures() gives a price: kurus, or the exact
+    // text of a price finer than a hundredth.
+    function comparedPrice(raw) {
+        var exact = typedPrice(raw);
+        return (exact && (exact.split('.')[1] || '').length > 2) ? exact : typedHundredths(raw);
+    }
+
     // Which parts of each line a change of account writes again, and the
     // two counts of the note under the lines. A line is {price, discount}
-    // (whether the part still holds what a pick wrote), unitPrice (kurus,
-    // null for an empty box), discountRate, offerRate and figures
+    // (whether the part still holds what a pick wrote), unitPrice (as
+    // pickFigures() gives it, null for an empty box), discountRate, offerRate and figures
     // (pickFigures() for the new account, null for a line without a
     // product). repriced counts the lines whose figures change; differing,
     // among the others, those whose price (not compared in another
@@ -1411,7 +1496,7 @@
     // The lines whose VAT rate is the zone's and not typed over since.
     function zoneRows() {
         return rows().filter(function (row) {
-            return row.dataset.erpZoneRate === '1' && field(row, 'tax_rate');
+            return row.dataset.erpZoneRate === '1' && !row.erpTaxOff && field(row, 'tax_rate');
         });
     }
 
@@ -1511,7 +1596,7 @@
                     lines.push({
                         price: row.dataset.erpPickPrice !== undefined && priceText === row.dataset.erpPickPrice,
                         discount: row.dataset.erpPickDiscount !== undefined && discountText === row.dataset.erpPickDiscount,
-                        unitPrice: typedHundredths(priceText),
+                        unitPrice: comparedPrice(priceText),
                         discountRate: parseDecimal(discountText),
                         offerRate: offerRate ? parseDecimal(offerRate.value) : 0,
                         figures: product ? pickFigures(product, inBase) : null
@@ -1708,6 +1793,8 @@
         Array.prototype.forEach.call(root.querySelectorAll('[data-erp-purchase-only]'), function (block) {
             block.classList.toggle('d-none', !isPurchase);
         });
+        // A sale's marked lines have no tax, a purchase's keep theirs.
+        rows().forEach(applyOnBehalf);
     }
 
     /* -------------------------------------------------------------- wiring */
@@ -1789,6 +1876,9 @@
                 var code = event.target.value;
                 stored.value = Object.prototype.hasOwnProperty.call(withholdingRates, code) ? String(withholdingRates[code]) : (code === '' ? '' : stored.value);
             }
+        }
+        if (event.target.matches('[data-erp-on-behalf]')) {
+            onBehalfTurned(event.target.closest('[data-erp-line]'));
         }
         recalc();
     });

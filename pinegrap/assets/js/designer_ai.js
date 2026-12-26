@@ -2806,7 +2806,9 @@
                 var urls = cfg.settingsUrls || {};
                 var url = (whys.length && urls[whys[0].agent]) ? urls[whys[0].agent] : (cfg.settingsUrl || '#');
 
-                html += note([t('none_ready')].concat(whys.map(function (a) { return t('agent_why', { agent: a.label, why: a.problem }); })).join(' '),
+                // A reason that is a label's words, without a full stop, gets
+                // one here, where the next assistant's follows it.
+                html += note([t('none_ready')].concat(whys.map(function (a) { return t('agent_why', { agent: a.label, why: a.problem.replace(/([^.!?…])$/, '$1.') }); })).join(' '),
                     '<a class="sd-ai-link" href="' + esc(url) + '" target="_blank" rel="noopener">' + esc(t('setup')) + '</a>');
             }
 
@@ -3051,7 +3053,7 @@
     // closed request's end (stopped, not done) last.
     function drawWork(req) {
         var lines = req.work || [];
-        var icons = { done: 'bi-check2', proposed: 'bi-check2', refused: 'bi-x', left: 'bi-exclamation-triangle' };
+        var icons = { done: 'bi-check2', proposed: 'bi-check2', refused: 'bi-x', left: 'bi-exclamation-triangle', stopped: 'bi-pause-fill' };
         var html = '';
         var last = '';
 
@@ -3065,7 +3067,7 @@
 
         lines.forEach(function (line) {
             last = line.where || last;
-            html += '<div class="sd-ai-lr' + (line.state === 'refused' ? ' sd-ai-lr-bad' : (line.state === 'left' ? ' sd-ai-lr-wr' : '')) + '"><span class="bi ' + (icons[line.state] || 'bi-check2') + '" aria-hidden="true"></span>' +
+            html += '<div class="sd-ai-lr' + (line.state === 'refused' ? ' sd-ai-lr-bad' : ((line.state === 'left' || line.state === 'stopped') ? ' sd-ai-lr-wr' : '')) + '"><span class="bi ' + (icons[line.state] || 'bi-check2') + '" aria-hidden="true"></span>' +
                 '<span class="sd-ai-lr-what">' + esc(line.what) + '</span>' +
                 ((line.where || line.result) ? '<small>' + esc([line.where, line.result].filter(Boolean).join(' · ')) + '</small>' : '') + '</div>';
         });

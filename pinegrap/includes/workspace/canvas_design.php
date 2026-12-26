@@ -33,6 +33,8 @@ require_once(PG_FUNCTIONS_DIR . '/includes/workspace/canvas_board.php');
  */
 function ws_canvas_design_pages($asked, $count)
 {
+    pg_picture_load();
+
     $pages = pg_image_editor_design_pages($asked, $count);
 
     if ($pages === null) {
@@ -95,6 +97,8 @@ function ws_canvas_design_source($channel, $message_id)
 {
     $message = ((int) $message_id > 0) ? ws_message((int) $message_id) : null;
 
+    pg_picture_load();
+
     if (!$message || ((int) $message['channel_id'] !== (int) $channel['id']) || ((int) $message['deleted_at'] > 0) || ((int) $message['file_id'] <= 0)
         || (pg_image_editor_canvas_kind_of((string) $message['file_name']) !== 'pptx')) {
         return null;
@@ -116,6 +120,8 @@ function ws_canvas_design_source($channel, $message_id)
  */
 function ws_canvas_design_read($path, $asked)
 {
+    pg_picture_load();
+
     $count = pg_image_editor_design_read_count($path);
     $pages = ($count > 0) ? ws_canvas_design_pages($asked, $count) : null;
 
@@ -153,6 +159,8 @@ function ws_canvas_design_read($path, $asked)
 function ws_canvas_design_canvas(&$read, $path, $name, $file_id, $user)
 {
     $folder = ((int) $file_id > 0) ? (int) db_value("SELECT folder FROM files WHERE id = '" . (int) $file_id . "'") : 0;
+
+    pg_picture_load();
 
     if ($folder > 0) {
         pg_office_load();

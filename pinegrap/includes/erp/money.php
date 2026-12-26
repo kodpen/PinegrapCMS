@@ -1102,6 +1102,20 @@ function erp_price_from_units($units, $places)
 }
 
 /**
+ * An exact price as a whole number of millionths, to add up and divide costs
+ * with; erp_price_from_units($number, 6) is the way back. Pure.
+ *
+ * @param string $price
+ * @return int|float  A float where the PHP build's integer is too small
+ */
+function erp_price_millionths($price)
+{
+    $parts = erp_price_parts($price);
+
+    return ($parts === null) ? 0 : ($parts['sign'] . $parts['whole'] . str_pad($parts['fraction'], 6, '0')) + 0;
+}
+
+/**
  * The exact price of a row, from its two columns: the one reader of the pair.
  *
  * The fine column counts only while it rounds to the other one. Every writer
@@ -1142,6 +1156,32 @@ function erp_price_fine_of($row, $column)
     $fine = erp_price_pair(erp_price_exact($row, $column))['fine'];
 
     return ((string) $fine === '0') ? array() : array($column . '_fine' => $fine);
+}
+
+/**
+ * Whether an exact price is finer than a hundredth (0.085), so that one
+ * column of whole hundredths does not hold it. Pure.
+ *
+ * @param string $price
+ * @return bool
+ */
+function erp_price_is_fine($price)
+{
+    $parts = erp_price_parts($price);
+
+    return ($parts !== null) && (strlen($parts['fraction']) > 2);
+}
+
+/**
+ * Whether an account's terms hold an own price for the product: 0.004 is one,
+ * though its hundredths are 0. Pure.
+ *
+ * @param array $terms  price and, where the site has it, price_fine
+ * @return bool
+ */
+function erp_account_terms_own_price($terms)
+{
+    return (float) erp_price_exact($terms, 'price') > 0;
 }
 
 /**

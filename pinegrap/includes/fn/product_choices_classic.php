@@ -32,7 +32,14 @@ function pg_product_choices_drawn($attributes)
 {
     $labels = array();
 
-    foreach ($attributes as $attribute) {
+    foreach ($attributes as $key => $attribute) {
+        // A number has its unit in the drop-down.
+        foreach ($attribute['options'] as $at => $option) {
+            if (empty($option['no_value'])) {
+                $attributes[$key]['options'][$at]['label'] = pg_product_attribute_value_text($attribute['id'], (string) $option['label']);
+            }
+        }
+
         $labels[(int) $attribute['id']] = array('options' => array_column($attribute['options'], 'label', 'id'));
     }
 

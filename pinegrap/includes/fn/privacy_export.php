@@ -1422,6 +1422,11 @@ function pg_privacy_export_collect(array $found, $operator_id = 0)
             array(),
             array('manage_token', 'slot_at', 'hold_until')
         );
+
+        // The rooms and devices a booking took, by the names its customer is
+        // told; one kept from customers is not named.
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/booking_resources.php');
+        $sections['bookings']['rows'] = pg_booking_rows_with_resources($sections['bookings']['rows']);
     }
 
     // The person's own mobile numbers, as the erasure takes them: not an
@@ -1759,6 +1764,11 @@ function pg_privacy_export_collect(array $found, $operator_id = 0)
         require_once(PG_FUNCTIONS_DIR . '/includes/workspace/personal_plan_contact.php');
 
         $workspace[] = ws_personal_plans_export($contact_ids, $limit);
+    }
+
+    // The hourly rates kept for the person, the record they are for by number.
+    if (pg_schema_has('ws_time_rates')) {
+        $workspace[] = _pg_privacy_export_select("SELECT 'hourly_rate' AS record, id, rate, currency, erp_account_id, channel_id, updated_at FROM ws_time_rates WHERE user_id > 0 AND " . _pg_privacy_export_in('user_id', $user_ids) . " ORDER BY id", $user_ids);
     }
 
     // The notes that go with the person's account.

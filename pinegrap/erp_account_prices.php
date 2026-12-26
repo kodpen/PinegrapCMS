@@ -43,6 +43,7 @@ require_once(PG_FUNCTIONS_DIR . '/includes/erp/bootstrap.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/list_table.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/commerce_list.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/erp/list_export.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/erp/price_box.php');
 include_once('liveform.class.php');
 $liveform = new liveform('erp_account_prices');
 
@@ -188,6 +189,10 @@ if ($shared) {
 // are typed.
 $quick_edit = (!$readonly && $ready) ? erp_account_price_edit_columns() : array();
 
+if ($quick_edit) {
+    $quick_edit['price']['price_box'] = erp_price_box_marks_told();
+}
+
 // Every product of the account's list is printed: the list table driver
 // sorts and searches them in the browser (browser mode). The product and
 // the terms are drawn by the function that draws them again in the answer
@@ -205,10 +210,10 @@ $summary_discounted = 0;
 foreach (erp_account_price_rows($account_id) as $row) {
     $product_id = (int) $row['product_id'];
     $summary_products++;
-    $summary_priced += ((int) $row['price'] > 0) ? 1 : 0;
+    $summary_priced += erp_account_terms_own_price($row) ? 1 : 0;
     $summary_discounted += ((float) $row['discount_rate'] > 0) ? 1 : 0;
     $cells = erp_account_price_cells($row, $account_rate);
-    $row['net'] = $cells['net']['sort'];
+    $row['net'] = $cells['net']['exact'];
 
     $list_rows[] = array(
         'id' => $product_id,
@@ -216,7 +221,7 @@ foreach (erp_account_price_rows($account_id) as $row) {
             'product' => pg_list_cell($cells['product']['html'], 'align-middle text-wrap text-break'),
             'code' => pg_list_cell($cells['code']['html'], 'align-middle ' . $cells['code']['class']),
             'list_price' => pg_list_cell(h(erp_money_out((int) $row['list_price'])), 'align-middle text-nowrap', array('data-pg-sort-value' => (string) (int) $row['list_price'])),
-            'price' => pg_list_cell($cells['price']['html'], 'align-middle ' . $cells['price']['class'], pg_list_edit_cell_attributes($quick_edit, 'price', $product_id, erp_account_price_input($row['price'])) + array('data-pg-sort-value' => (string) $cells['price']['sort'])),
+            'price' => pg_list_cell($cells['price']['html'], 'align-middle ' . $cells['price']['class'], pg_list_edit_cell_attributes($quick_edit, 'price', $product_id, erp_account_price_input($row['price'], (int) ($row['price_fine'] ?? 0))) + array('data-pg-sort-value' => (string) $cells['price']['sort'])),
             'discount' => pg_list_cell($cells['discount']['html'], 'align-middle ' . $cells['discount']['class'], pg_list_edit_cell_attributes($quick_edit, 'discount', $product_id, erp_account_rate_input($row['discount_rate'])) + array('data-pg-sort-value' => (string) $cells['discount']['sort'])),
             'net' => pg_list_cell($cells['net']['html'], 'align-middle ' . $cells['net']['class'], array('data-pg-sort-value' => (string) $cells['net']['sort'])),
         ), $row),
@@ -332,7 +337,7 @@ pg_page_shell([
         </div>
     </div>
 </main>
-' . pg_js_bundle_tags('assets/js/pg_list_table.min.js') . pg_fields_script() .
+' . ($quick_edit ? erp_price_box_scripts() : '') . pg_js_bundle_tags('assets/js/pg_list_table.min.js') . pg_fields_script() .
 output_footer();
 
 $liveform->remove_form();

@@ -14,7 +14,7 @@ description: Workspace drawers and the ones PD1-PD3 left (Designer components) o
 - `offcanvas()` drew a line under every head and `p-5 border-top` on the foot, and set an inline width `min(34rem, 100vw)`. Now no head line, the default's foot, and `--pg-drawer-width: 34rem` (48, 46, 60 rem where a module widens it), capped by Bootstrap.
 - The data table row form and the Versions foot carried `border-top p-5`: gone.
 - The "+" sheet rounded its top only and added the safe area inside its list; `.ws-cn-versions.drawer-bottom` and `.ws-tw-sheet.drawer-bottom` repeated a two-corner rule. All four corners and the bottom gap are the default's now.
-- New task on a phone (`.ws-tr-new`) sat flush on the bottom edge at 100vw with 16 16 0 0 corners. It floats: the drawer's gap at the sides and under it, over the keyboard (`--ws-tr-kb`) and the home bar.
+- New task on a phone (`.ws-tr-new`) sat flush on the bottom edge at 100vw with 16 16 0 0 corners. It floats: the drawer's gap at the sides and under it, over the keyboard (`--ws-kb`) and the home bar.
 - The task drawer's foot (note pill and next step) stood 16 px in; now 20 like the body.
 - Designer components: a line under the head and another under the Delete band (16 px sides), the table 3rem below the lead. The band is `.pg-sm-drawer-bar`, the lead `px-6`, the table starts under it and its first and last cells keep 20 px.
 

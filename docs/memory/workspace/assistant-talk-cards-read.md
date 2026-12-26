@@ -7,7 +7,7 @@ description: An assistant reads back a card it made in a talk (PP15): the card h
 - Owner (2026-12-21, `workflow/decisions-made-product-272.md`): asked to publish the article it had just written, Pinegrap AI said the text was not in the talk. A document lives only in the request's work file (`assistant-result-cards.md`); the told block gave only a card's title and first rows.
 
 ## What is a card's handle?
-- `ws_ai_card_handle()` in `includes/workspace/ai_cards.php`: `c<id>` a proposal (`ws_ai_changes` row, a draft flow too); `t<id>` a proposed task (`ws_ai_drafts`); `d<request>.<n>`, `p…`, `v…`, `g…` the n-th (from 1) document, picture, video or design in the request's work file.
+- `ws_ai_card_handle()` in `includes/workspace/ai_cards.php`: `c<id>` a proposal (`ws_ai_changes` row, a draft flow too); `t<id>` a proposed task (`ws_ai_drafts`); `d<request>.<n>`, `p…`, `v…`, `g…` the n-th (from 1) document, picture, video or design in the request's work file; `s<id>` a Studio proposal (`assistant-reads-drafts.md`).
 - The told block (`assistant-talk-told.md`) writes it after each card's state: `Card "…" (pending) [card c12]`, and in a one-line turn. Work-file cards are told too now (`ws_ai_card_work_told()`): a document's first lines and length, a file's id, name and size.
 
 ## What does a read give?
@@ -17,6 +17,7 @@ description: An assistant reads back a card it made in a talk (PP15): the card h
 ## Who may read which card?
 - Only for an open request, as its asker, in the talk `ws_talk_read_refused()` finds (or the asker's talk from a channel where they chose Remember, `ws_talk_channel_read()`), with `ws_talk_asker_reads()`: the same gate as read_talk.
 - A card only of that talk, made for its person, after its last New conversation (`ws_ai_card_in_talk()`: channel, `message_id` above `ws_channel_floor()`, `requested_by`). Anything else is "no card by that handle".
+- A proposal's values and reason go with the asker's access now: of a record they no longer open the card gives its title and state (`ws_change_values_read()`, `workspace-change-asker.md`), and the told block does the same.
 
 ## Where is it offered?
 - Pinegrap AI: tool `read_card` (handle, from), offered wherever `read_talk` is (`ws_ai_tools()`), in `ws_ai_tool_names()`. A card longer than one tool answer (`WS_AI_ANSWER_MAX`, `ai-read-file.md`) comes in parts (`ws_ai_card_answer()`): `part`, its text and rows as one text, and `next_from`, which the next call gives as `from`. Before, the end of a long document was cut off in silence.

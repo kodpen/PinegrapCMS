@@ -38,7 +38,7 @@ $liveform->add_fields_to_session();
 // Every field this handler reads holds one value. One posted as an array
 // (message[]=) counts as not given, as for an empty field, instead of reaching
 // the string functions and stopping the request on PHP 8.
-pg_liveform_single_values($liveform, array('send_to', 'page_id', 'item_id', 'item_type', 'name', 'name_type', 'message', 'watcher', 'parent_id', 'kind', 'rating', 'publish', 'publish_date_and_time', 'publish_cancel'));
+pg_liveform_single_values($liveform, array('send_to', 'page_id', 'item_id', 'item_type', 'name', 'name_type', 'message', 'watcher', 'parent_id', 'kind', 'rating', 'no_stars', 'publish', 'publish_date_and_time', 'publish_cancel'));
 
 // The form uploads one attachment; a multi-file post (file[]=) is no attachment.
 if (isset($_FILES['file']) && !is_string($_FILES['file']['name'] ?? null)) {
@@ -71,6 +71,7 @@ $query =
         page_folder as folder_id,
         page_type,
         comments,
+        comments_rating,
         comments_label,
         comments_allow_new_comments,
         comments_disallow_new_comment_message,
@@ -104,6 +105,7 @@ $page_name = $row['page_name'];
 $folder_id = $row['folder_id'];
 $page_type = $row['page_type'];
 $comments = $row['comments'];
+$comments_rating = $row['comments_rating'];
 $comments_label = $row['comments_label'];
 $comments_allow_new_comments = $row['comments_allow_new_comments'];
 $comments_disallow_new_comment_message = $row['comments_disallow_new_comment_message'];
@@ -175,6 +177,21 @@ if (check_view_access($folder_id) == false) {
 
 // validate fields that need to be validated
 $liveform->validate_required_field('message', lang(array('string'=>'A {var:1} is required.','vars'=>$output_comment_label_lowercase)));
+
+// A comment on a page with stars carries one (includes/fn/comment_stars.php).
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/comment_stars.php');
+
+if (pg_comment_star_missing(array(
+    'comments' => $comments,
+    'comments_rating' => $comments_rating,
+    'rating' => $rating,
+    'parent_id' => $parent_id_posted,
+    'question' => $question_post,
+    'no_stars' => $liveform->get_field_value('no_stars'),
+    'page_id' => $page_id,
+))) {
+    $liveform->mark_error('rating', h(pg_comment_star_words()));
+}
 
 // If the user selected the publish schedule option, then validate those fields.
 if ($liveform->get_field_value('publish') == 'schedule') {
@@ -503,7 +520,8 @@ if ($item_type == 'submitted_form') {
 // A reply names the comment it answers in parent_id. Asked only now, after
 // the page's own gates, the thread refusals and the record's view check, so
 // a visitor who may not comment here learns nothing about the comments of
-// the thread. The named comment must sit in this same thread and be one the
+// the thread. The named comment must sit in this same thread, or in that of a page the record left and the writer may
+// open (the reply is stored on this page), and be one the
 // writer can see: published, their own still waiting in this browser
 // session, or any for staff and the record's form editor
 // (includes/fn/comments.php). Anything else goes back to the form with what
@@ -519,7 +537,7 @@ $comment_parent_check = pg_comment_parent_ok(
     $page_id,
     $item_type,
     $item_id,
-    array(
+    pg_comments_viewer_left(array(
         'staff' => check_edit_access($folder_id),
         'form_editor' => (
             ($item_type == 'submitted_form')
@@ -529,7 +547,7 @@ $comment_parent_check = pg_comment_parent_ok(
             && ((int) USER_ID === (int) $submitted_form['form_editor_user_id'])
         ),
         'own_ids' => (isset($_SESSION['software']['added_comments']) && is_array($_SESSION['software']['added_comments'])) ? $_SESSION['software']['added_comments'] : array(),
-    )
+    ), $page_id, $comment_record)
 );
 
 if (!$comment_parent_check['accept']) {
@@ -1037,7 +1055,7 @@ if (count($administrator_email_addresses) > 0) {
                 "\n" .
                 lang('Display Name') . ': ' . $name . $output_submitter_name . "\n" .
                 "\n" .
-                pg_comment_parent_mail_line($comment_parent) .
+                pg_comment_parent_mail_line(pg_comment_parent_told($comment_parent, $page_id)) .
                 pg_comment_label_line_start($comment_label, lang(array('info' => ''))) . ': ' . $message . "\n" .
                 $attachment_line;
             
@@ -1105,7 +1123,7 @@ if (count($administrator_email_addresses) > 0) {
                 "\n" .
                 lang('Display Name') . ': ' . $name . $output_submitter_name . "\n" .
                 "\n" .
-                pg_comment_parent_mail_line($comment_parent) .
+                pg_comment_parent_mail_line(pg_comment_parent_told($comment_parent, $page_id)) .
                 pg_comment_label_line_start($comment_label, lang(array('info' => ''))) . ': ' . $message . "\n" .
                 $attachment_line .
                 "\n" .

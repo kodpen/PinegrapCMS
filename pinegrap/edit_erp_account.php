@@ -25,6 +25,7 @@ require_once(PG_FUNCTIONS_DIR . '/includes/erp/bootstrap.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/erp/account_form.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/form_opened_values.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/erp/statement_print.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/time_rates_cards.php');
 include_once('liveform.class.php');
 $liveform = new liveform('edit_erp_account');
 
@@ -93,7 +94,7 @@ if (!$_POST) {
     // The own-currency position beside the base one, for an account kept in
     // another currency.
     $output_balance_fc = '';
-    if (erp_fx_enabled() && ($account_currency !== erp_base_currency())) {
+    if (erp_fx_enabled() && (erp_account_own_currency($account_currency) !== erp_base_currency())) {
         $balance_fc = (int) $account['balance_fc'];
         $output_balance_fc = '<span class="fg-secondary">' . h(erp_balance_fc_text($balance_fc, $account['balance'], $account_currency)) . '</span>';
     }
@@ -321,6 +322,16 @@ if (!$_POST) {
     <div class="' . (($output_address !== '') ? 'mt-5' : 'mt-7') . '">' . $output_postal . '</div>';
     }
 
+    // The customer's hourly rates, a form of its own under the account's.
+    $output_time_rates = '';
+
+    if (((string) $account['kind'] !== 'supplier') && ws_time_rates_card_may($user)) {
+        $output_time_rates = '
+    <div class="row">
+        <div class="col-12 lg:col-8 2xl:col-9">' . ws_time_rates_card_html('erp_account_id', $account_id, 'edit_erp_account.php', $send_to) . '</div>
+    </div>';
+    }
+
     // The record this screen shows, named to the top bar's "Ask the assistant".
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/assistant_panel.php');
     pg_assistant_panel_subject('erp_account', $account_id);
@@ -407,7 +418,7 @@ if (!$_POST) {
         </div>') . '
     </div>
         ' . ($readonly ? '</fieldset>' : '') . '
-    </form>' . $output_fx_square_form . $output_late_fee_form . $output_refunded_form . '
+    </form>' . $output_fx_square_form . $output_late_fee_form . $output_refunded_form . $output_time_rates . '
 
     <div class="row erp-paper">
         <div class="col-12">' . $output_paper_head . '
@@ -491,6 +502,20 @@ if (!$_POST) {
         }
 
         go(PATH . SOFTWARE_DIRECTORY . '/edit_erp_account.php?id=' . $account_id . $send_to_query);
+    }
+
+    // The customer's hourly rates.
+    if (($_POST['step'] ?? '') === 'time_rates') {
+        $account_id = (int) ($_POST['id'] ?? 0);
+
+        if (!ws_time_rates_card_may($user) || !is_array(erp_account($account_id))) {
+            output_error(lang('The account could not be found.') . ' <a href="' . h($list_url) . '">' . lang('Accounts') . '</a>');
+            exit();
+        }
+
+        ws_time_rates_card_post('erp_account_id', $account_id, $_POST, (int) $user['id']);
+
+        go(PATH . SOFTWARE_DIRECTORY . '/edit_erp_account.php?id=' . $account_id . $send_to_query . '#time_rates');
     }
 
     // "Use this address" of the notice above the account's form.
@@ -579,7 +604,7 @@ if (!$_POST) {
     // The stored currency unless foreign currency is on and an allowed code
     // was posted; an account with movements posts its own code back.
     $stored = erp_account($account_id);
-    $currency = is_array($stored) ? strtoupper(trim((string) $stored['currency'])) : erp_base_currency();
+    $currency = erp_account_own_currency($stored['currency'] ?? '');
     if (erp_fx_enabled()) {
         $chosen = strtoupper(trim((string) $liveform->get_field_value('currency')));
         $locked = ((int) db_value("SELECT COUNT(*) FROM erp_account_transactions WHERE account_id = '" . $account_id . "'") > 0);

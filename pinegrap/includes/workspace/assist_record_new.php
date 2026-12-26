@@ -293,8 +293,9 @@ function ws_assist_checks_record_sentence($values)
  * asked by ws_change_apply_check() while the job applies its own changes
  * (ws_assist_applying()), never for a person's approval, the deciders'
  * included (ws_assist_decide_apply()). A record with a check not met stays
- * proposed; a new product put on sale and a new record outside the forms
- * its area is narrowed to too.
+ * proposed; a change asked every time (ws_change_asks_always()), a new
+ * product put on sale among them, and a new record outside the forms its
+ * area is narrowed to too.
  *
  * @param array $change ws_ai_changes
  * @return string
@@ -308,6 +309,10 @@ function ws_assist_rn_apply_refusal($change)
 
     if (ws_assist_rn_on_sale((string) $change['record_type'], (string) $change['action'], ws_assist_change_fields($change))) {
         return lang('A new product goes on sale only once a person applies it.');
+    }
+
+    if (ws_change_row_asks_always($change)) {
+        return lang('Only a person applies this change, with the button on its card.');
     }
 
     $job = ws_assist_job((int) $change['assist_job_id']);
@@ -426,6 +431,7 @@ function ws_assist_rn_kinds($types)
             'actions'  => array('create', 'delete'),
             'required' => array('name'),
             'names'    => array('short_description', 'name'),
+            'asks'     => array('enabled'),
             'fields'   => $product,
         ),
     );
@@ -1122,7 +1128,7 @@ function ws_assist_rn_diff_html($data, $change, $labels, $where)
         $body .= '<div class="ws-diff-notes">' . $notes . '</div>';
     }
 
-    $foot = !empty($data['may_apply']) ? '<button type="button" class="pg-button pg-button-fill" data-ws-diff="apply"><i class="bi bi-check2" aria-hidden="true"></i>' . h(lang('Approve and make')) . '</button>' : '';
+    $foot = !empty($data['may_apply']) ? '<button type="button" class="pg-button pg-button-fill" data-ws-diff="apply"><i class="bi bi-check2" aria-hidden="true"></i>' . h((string) ($data['words']['apply'] ?? lang('Approve and make'))) . '</button>' : '';
     $foot .= ws_assist_diff_correct_html($data);
 
     if (empty($data['may_apply']) && ((string) $change['status'] !== 'pending') && !$made) {
@@ -1132,7 +1138,7 @@ function ws_assist_rn_diff_html($data, $change, $labels, $where)
     $foot .= '<span class="flex-grow-1"></span>';
 
     if (!empty($data['may_dismiss'])) {
-        $foot .= '<button type="button" class="pg-button pg-button-ghost" data-ws-diff="dismiss">' . h(lang('Dismiss')) . '</button>';
+        $foot .= '<button type="button" class="pg-button pg-button-ghost" data-ws-diff="dismiss">' . h((string) ($data['words']['dismiss'] ?? lang('Dismiss'))) . '</button>';
     }
 
     if ($made && ((string) $data['url'] !== '')) {

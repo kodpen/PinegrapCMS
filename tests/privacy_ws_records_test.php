@@ -271,13 +271,55 @@ function test_privacy_ws_what_stays_is_said_where_there_is_some()
 	pg_assert_same(false, pg_privacy_ws_bulk_words_stay($bulk, array(8, 12)), 'one of nobody else is emptied whole');
 	pg_assert_same(false, pg_privacy_ws_bulk_words_stay(array('reason' => '') + $bulk, array(8)), 'nothing said to all');
 
-	$html = pg_privacy_ws_places_html(array('messages' => array(), 'left' => array('new', 'bulk', 'runs', 'jobs', 'mail')));
+	$html = pg_privacy_ws_places_html(array('messages' => array(), 'left' => array('new', 'bulk', 'runs', 'jobs', 'talks', 'notes', 'mail')));
 
 	foreach (pg_privacy_ws_left_texts() as $text) {
 		pg_assert_contains(h($text), $html);
 	}
 
 	pg_assert_same(array(), pg_privacy_ws_places_entry(array('messages' => array(), 'left' => array('mail'))), 'the audit entry counts places alone');
+}
+
+// What the card says for a site with these rows, the erased person's account 5.
+function privacy_ws_test_left(array $tables, array $scope = array())
+{
+	$out = privacy_ws_test_run(array('contacts' => array(8), 'rows' => array(), 'scope' => $scope + array('user_ids' => array(5))) + $tables);
+
+	return array($out['left1'], pg_privacy_ws_places_html(array('left' => $out['left1'])));
+}
+
+function test_privacy_ws_notes_and_boards_are_named_where_the_site_has_one()
+{
+	$notes = array('ws_notes' => array(array('id' => 1, 'user_id' => 3)));
+	$board = array('ws_tasks' => array(array('id' => 1, 'channel_id' => 2)));
+
+	foreach (array('a note' => $notes, 'a board' => $board, 'both' => $notes + $board) as $what => $tables) {
+		list($left, $html) = privacy_ws_test_left($tables);
+		pg_assert_same(array('notes', 'mail'), $left, $what);
+		pg_assert_contains(h(lang('Customer notes and other notes staff keep in the Workspace, and the cards on the boards of its channels, stay as they are, imported ones too. They are not searched for the name or the address: look through My Notes and the boards by hand.')), $html, $what);
+	}
+
+	foreach (array(
+		'neither'                        => array(),
+		'a task on no board'             => array('ws_tasks' => array(array('id' => 1, 'channel_id' => 0))),
+		'a note the erasure deletes'     => array('ws_notes' => array(array('id' => 1, 'user_id' => 5))),
+	) as $what => $tables) {
+		list($left, $html) = privacy_ws_test_left($tables);
+		pg_assert_same(array('mail'), $left, $what);
+		pg_assert_false(strpos($html, h(lang('My Notes'))) !== false, $what);
+	}
+
+	pg_assert_same(array('notes', 'mail'), privacy_ws_test_left(array('ws_notes' => array(array('id' => 1, 'user_id' => 5, 'owner_channel_id' => 2))))[0], 'a note the channel owns stays');
+}
+
+function test_privacy_ws_conversations_are_named_where_the_site_has_one()
+{
+	$talk = array('ws_mail_conversations' => array(array('id' => 1)));
+	list($left, $html) = privacy_ws_test_left($talk);
+
+	pg_assert_same(array('talks', 'mail'), $left);
+	pg_assert_contains(h(lang('E-mail, SMS and WhatsApp conversations stay in the Workspace as they are, with the name, the address or number and what was written.')), $html);
+	pg_assert_same(array('mail'), privacy_ws_test_left($talk, array('ws_conversations' => 1))[0], 'said already of the person\'s own');
 }
 
 function test_privacy_ws_changes_of_an_erased_erp_account_follow_it()

@@ -633,7 +633,7 @@ function pg_catalog_choice_assets($html)
             . '.pg-attr-dots .pg-attr-button{min-width:28px;min-height:28px;padding:2px 8px;font-size:13px;line-height:1.3}'
             . '.pg-attr-more{position:relative;font-size:13px}'
             . '</style>'
-            . '<script src="' . h((defined('OUTPUT_PATH') ? OUTPUT_PATH : '/') . (defined('OUTPUT_SOFTWARE_DIRECTORY') ? OUTPUT_SOFTWARE_DIRECTORY : 'software')) . '/assets/js/pg_catalog_choice.js?v=1" defer></script>';
+            . '<script src="' . h((defined('OUTPUT_PATH') ? OUTPUT_PATH : '/') . (defined('OUTPUT_SOFTWARE_DIRECTORY') ? OUTPUT_SOFTWARE_DIRECTORY : 'software')) . '/assets/js/pg_catalog_choice.js?v=2" defer></script>';
     }
 
     return $assets;

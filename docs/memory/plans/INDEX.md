@@ -29,6 +29,8 @@
 - application-access-redraw-connect.md: Screens of plans/application-access-redraw.md in words: New application in a window under the Step line, Connect with the token first (AR4), the agent's set-up and its one start text (AR5)
 - application-access-redraw-screens.md: Screens of plans/application-access-redraw.md in words: the list's Access column of area tiles (AR1), the permission picker as rails (AR2), the application's window and its tabs (AR3)
 - application-access-redraw.md: Plan (owner 2026-12-24): Application Access drawn again: area tiles in the list, a rail an area, windows instead of drawers, the token first, one agent start text; steps AR1-AR6
+- architect-open-memory.md: Plan: memory the architect still owes on 2026-12-26: rulings given in the agent channel and not yet written, memory lines to correct; each line is a small memory PR anybody can take
+- architect-open-work.md: Plan: the architect's work left open on 2026-12-26, written down so that any session can take it: plans to write, questions for the owner, screen looks, the human tester's tasks
 - assistant-actions-census.md: Plan assistant-actions: what Pinegrap AI and Claude could not do on 2026-12-23, five trials on a dev site and the code read: tasks, plans, variant products, screen fill, MCP
 - assistant-actions-steps-claude.md: Plan assistant-actions, steps AA18-AA21: what a Claude desktop connection may do and says it cannot, the guide and skills, the tools only Pinegrap AI has, steps for the register's owed rows
 - assistant-actions-steps-engine.md: Plan assistant-actions, steps AA1-AA3: several new records in one answer, no answer naming a card that is not there, the parity register both ways and over MCP, no raw tag
@@ -36,6 +38,7 @@
 - assistant-actions-steps-screen.md: Plan assistant-actions, steps AA14-AA17: the assistant fills the open panel form and saves nothing, the Add Product screen with its variants, Claude's half, the screen over MCP
 - assistant-actions-steps-work.md: Plan assistant-actions, steps AA4-AA8: a task whole in one proposal, work given out as one card, decisions and messages made tasks, plan items for people, a person's own plan drafted
 - assistant-actions.md: Plan (owner 2026-12-23): Pinegrap AI and Claude (MCP too) do a person's everyday work, tasks, plans, whole products with variants, and fill an open screen's fields; steps AA1-AA22
+- assistant-answers-true.md: Plan (owner 2026-12-26, a walk with Pinegrap AI on the trial site): what an assistant says and what its card writes agree and are right; steps AT1-AT9, the first four before the release
 - assistant-asks-alike-steps.md: Steps AS1-AS6 of the plan assistant-asks-alike: one builder for the asking cards, the tool that asks before a job, the stack in the talk, the screen question, Claude's half, close-out
 - assistant-asks-alike.md: Plan (owner 2026-12-26): everything an assistant asks a person in a talk looks alike, and Pinegrap AI asks questions before a job as a stack of cards like the channel's agent questions; AS1-AS6
 - assistant-chains-list.md: The chains the assistant chains plan wants, by area (orders, returns, quotes and invoices, bookings, forms, products, customers), and what the census step checks for each
@@ -151,7 +154,6 @@
 - merge-candidates-census.md: Plan (owner 2026-12-22): six censuses of features built twice: the two searches, log screens, submissions and Data tables, two calendars, the person card, tasks; MC1-MC6, memory only
 - mobile-api-shelved-m8.md: Plan mobile-api-shelved, steps M8a to M8d (owner 2026-11-22, beside the other plans): sort=newest on the remaining lists, several reads in one request, a list of deleted records, a CORS allow-list
 - mobile-api-shelved.md: Team-device API work for the closed-source Pinegrap Mobile app (restarted 2026-10-24 outside this repo): what exists (M1–M7), M8 given out beside the other plans, decisions, how its needs arrive
-- named-tax-parts-india.md: NT7 of plans/named-tax-parts.md, India: the paper's title follows the reason for a zero tax (Bill of Supply, an export's invoice, Invoice-cum-Bill of Supply)
 - named-tax-parts.md: Plan (owner 2026-12-24, poll 477): a tax zone holds any number of named taxes (GST + QST, CGST + SGST), an order keeps each one's amount, every paper and report names them; steps NT1-NT8
 - open-version-schema-census.md: Plan (owner 2026-12-15): before the launch, every table, column, index and row that only 2026.11.0's migration adds and nothing uses any more leaves the step that adds it
 - order-exchanges-rules.md: Plan order-exchanges, the rules every step keeps: the wish on a return line, the exchange order's price, shipping and payment, an order sent again, what counts these orders, what is stored
@@ -192,7 +194,7 @@
 - reverse-oauth-leftovers.md: Remaining outside-account connections (Meta, Business Profile, social posting, AI accounts), the connect.pinegrap.com broker and open decisions
 - screen-query-sweep.md: Plan (owner 2026-12-25, poll 538): a speed sweep over the screens and pages; a census by area first, then one screen a step, queries counted before and after; rules and what is not a step's to decide
 - settings-tidy-census-modules.md: Census of settings kept outside Site Settings (store lists, ERP, Workspace, bookings, Connections): what is scattered, what stays, the questions
-- settings-tidy-census-open-lines.md: Settings census, second round, the lines the first left open: the location database on two screens, two switches for deleting many at once; readers, ways to join
+- settings-tidy-census-open-lines.md: Settings census, second round, the line the first left open: two switches for deleting many at once; readers, ways to join
 - settings-tidy-census-order.md: Survey of the Site Settings categories, its second part: which categories still look old, their plans, and what is decided for every tidy
 - settings-tidy-census-since-november.md: Second survey of Site Settings: what was added since 2026-11-21 that stands in two places, outside its group, in an old look or beside a second Save, with the category that mends it
 - settings-tidy-census.md: Survey of the Site Settings categories (owner 2026-11-21: tidy every settings screen): the contradictions and scattered settings still open, with the plan that takes each

@@ -100,8 +100,15 @@ function pg_pasted_site_read($text, array $by_cart = array())
     $refused = array();
     $limited = $read['items'] ? pg_preorder_draws(array_keys($read['items'])) : array();
 
+    // Read once for the whole list: what is sold only through an event's date.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/event_ticket_only.php');
+    $tickets = pg_event_ticket_only(array_keys($read['items']));
+
     foreach ($read['items'] as $id => $quantity) {
-        $reason = $by_cart[$id] ?? pg_pasted_site_refusal($read['products'][$id], $quantity);
+        $product = $read['products'][$id];
+        $reason = isset($tickets[$id])
+            ? pg_event_ticket_only_refusal($id, pg_product_store_name($product['short_description'], $product['name']))
+            : ($by_cart[$id] ?? pg_pasted_site_refusal($product, $quantity));
 
         // A pre-order takes no more than its limit.
         if (($reason === '') && isset($limited[$id])) {
@@ -387,7 +394,7 @@ function pg_pasted_site_box_html($page_id, $widget_id, $text, $state, $error, $n
             $name = $line['product'] ? pg_product_store_name($state['products'][$line['product']]['short_description'], $state['products'][$line['product']]['name']) : '';
             $shown = trim((string) preg_replace('/\s+/u', ' ', $line['text']));
             $rows .= '<li class="text-break mb-2"><strong>' . h(mb_strimwidth($shown, 0, 120, '…', 'UTF-8')) . '</strong>'
-                . (($name !== '') ? ' (' . h($name) . ')' : '') . '<br>' . h($line['reason']) . '</li>';
+                . (($name !== '') ? ' (' . h($name) . ')' : '') . '<br>' . pg_line_quantity_refusal_html($line['reason']) . '</li>';
         }
 
         $html .= '<div class="alert alert-warning"><p>' . h(lang('These lines cannot be added. Correct them in the list below.')) . '</p><ul class="mb-0">' . $rows . '</ul></div>';

@@ -2215,14 +2215,18 @@ function pg_page_draft_ready($recheck = false)
 
 /**
  * The private folder drafts are kept in, created on first use when $create
- * is set. 0 before the upgrade, or while there is none.
+ * is set. 0 before the upgrade, or while there is none; that answer is kept
+ * for the request too, as a list asks about every page, until a call that
+ * creates the folder.
  */
 function pg_page_draft_folder_id($create = false)
 {
     static $cached = 0;
+    static $none = false;
 
     if (!pg_page_draft_ready()) return 0;
     if ($cached > 0) return $cached;
+    if ($none && !$create) return 0;
 
     $id = (int)db_value("SELECT draft_folder_id FROM config");
 
@@ -2238,7 +2242,10 @@ function pg_page_draft_folder_id($create = false)
         return $id;
     }
 
-    if (!$create) return 0;
+    if (!$create) {
+        $none = true;
+        return 0;
+    }
 
     $root_id    = (int)db_value("SELECT folder_id FROM folder WHERE folder_parent = '0' ORDER BY folder_id LIMIT 1");
     $root_level = (int)db_value("SELECT folder_level FROM folder WHERE folder_id = '$root_id'");
@@ -4664,7 +4671,8 @@ function pg_designer_save_page($style_id, $page, $user, $dry_run = false)
     // The Design Canvas pictures the page's own code shows wait to be drawn
     // in the other languages, and their texts go to the same engines
     // (includes/fn/picture_translation.php).
-    if (function_exists('pg_picture_tr_page_saved') && $multi_ready && $page_id > 0 && $tree_code !== '') {
+    if ($multi_ready && $page_id > 0 && $tree_code !== '') {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/picture_translation.php');
         pg_picture_tr_page_saved(pg_designer_resolve_output_placeholders($tree_code, (string)PATH), (int)($user['id'] ?? 0));
     }
 

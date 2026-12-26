@@ -12,7 +12,7 @@ description: Decisions made, product part 399 (2026-12-26, architect), rules onl
 
 ## How does the checkout's marketing box start? (architect, 2026-12-26)
 - Empty for a signed-in buyer whose address holds a refusal; an untouched box writes nothing, to the contact or the log. A yes lifts a refusal only where the box was drawn empty. The e-mail and the SMS box share one start function.
-- Whether an answer is written where the order does not update the contact waits for the owner (poll 570).
+- Owner (2026-12-26): a signed-in buyer's answer, yes or no, e-mail or SMS, is written on the contact and in the consent log whether or not the order updates the contact, because the box is a question of its own. A yes counts only beside the contact's own address or number; a no always. A box not drawn writes nothing.
 
 ## How long are customer conversations kept? (architect, 2026-12-26)
 - One retention rule "Customer conversations", opt-in, with e-mail, SMS and WhatsApp to tick, each off; two years from the last message is the suggestion. A task made from a mail and an AI answer somebody asked for stay, and the help says so. The dry run counts by kind, and what stays; a run writes one Site Log line with counts.

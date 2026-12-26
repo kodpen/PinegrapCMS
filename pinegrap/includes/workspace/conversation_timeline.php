@@ -379,7 +379,9 @@ function ws_conversation_timeline_tools($viewer, $rows, $bodies = array(), $refs
 
         $canvases = function_exists('ws_canvas_message_states') ? ws_canvas_message_states($file_ids) : array();
 
-        if (!empty($html_ids) && function_exists('pg_file_versions_ready') && pg_file_versions_ready()) {
+        pg_picture_load();
+
+        if (!empty($html_ids) && pg_file_versions_ready()) {
             foreach ((array) db_values("SELECT DISTINCT file_id FROM file_versions WHERE format = 'html' AND file_id IN (" . implode(',', $html_ids) . ")") as $file_id) {
                 $pages[(int) $file_id] = true;
             }

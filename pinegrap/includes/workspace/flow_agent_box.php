@@ -263,21 +263,39 @@ function ws_step_agent_past_deadline($moment, $deadline)
 }
 
 /**
- * Leaves a waiting box on failed because its agent gave no answer within
- * its hours (done where an arrow leaves on failed).
+ * A waiting box whose agent gave no answer within its hours failed: it
+ * tries again while it is set to, else it leaves on failed.
  *
- * @param array $step   ws_flow_run_steps row, waiting
- * @param array $graph  the run's graph
- * @param array $config ws_step_agent_normalize()
- * @return bool whether the box settled
+ * @param array $step    ws_flow_run_steps row, waiting
+ * @param array $config  ws_step_agent_normalize()
+ * @param array $request ws_ai_requests
+ * @return bool whether the box settled or waits for its next try
  */
-function ws_step_agent_timeout($step, $graph, $config)
+function ws_step_agent_timeout($step, $config, $request)
 {
-    $end = ws_step_settlement(false, ws_flow_outcome_routed($graph, $step['node_id'], 'failed'));
-
-    return ws_flow_step_settle($step, 'waiting', $end['status'], $end['outcome'],
+    return ws_step_agent_failed($step, $request,
         lang(array('string' => 'The agent gave no answer within {var:1} hours.', 'vars' => $config['closes_in'])),
         array('answer' => null, 'message_id' => null));
+}
+
+/**
+ * The failure of a waiting box (ws_flow_step_fail()). The agent is asked
+ * again only where nothing it did can be done twice
+ * (ws_flow_again_request()).
+ *
+ * @param array  $step    ws_flow_run_steps row, waiting
+ * @param array  $request ws_ai_requests
+ * @param string $said
+ * @param array  $data
+ * @return bool whether the box settled or waits for its next try
+ */
+function ws_step_agent_failed($step, $request, $said, $data)
+{
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/flow_retry.php');
+
+    return ws_flow_step_fail($step, 'waiting', $said, $data, function () use ($request) {
+        return ws_flow_again_sentence(ws_flow_again_request($request));
+    });
 }
 
 /**
@@ -401,20 +419,19 @@ function ws_step_agent_guest_started($context)
  * A box this request claimed asks its agent: the message goes in the
  * channel in the owner's name, and the box waits on the request it made.
  * A message that made no request (a brake held, the agent was taken out of
- * the channel) settles the box at once.
+ * the channel) fails the box at once (ws_flow_step_fail()).
  *
  * @param array $step    ws_flow_run_steps row, running
  * @param array $owner   the flow's owner
  * @param array $action  ws_step_agent_check(), its prompt filled
- * @param bool  $routed  an arrow leaves the box on failed
  */
-function ws_step_agent_ask($step, $owner, $action, $routed)
+function ws_step_agent_ask($step, $owner, $action)
 {
     $agent = ws_step_agent_row($action['agent_id']);
     $channel = ws_channel($action['channel_id']);
-    $fail = function ($said) use ($step, $routed) {
-        $end = ws_step_settlement(false, $routed);
-        ws_flow_step_settle($step, 'running', $end['status'], $end['outcome'], $said);
+    $fail = function ($said) use ($step) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/flow_retry.php');
+        ws_flow_step_fail($step, 'running', $said);
     };
 
     if (!$agent || !$channel) {
@@ -457,7 +474,7 @@ function ws_step_agent_ask($step, $owner, $action, $routed)
 
     db("UPDATE ws_flow_run_steps SET effect = '" . e($key) . "', status = 'waiting',
             wait_event = '', wait_key = '" . e($key) . "', wake_at = '" . (int) $look . "',
-            result = '" . e(ws_flow_result_pack($said, array('message_id' => (int) $sent['message_id']))) . "'
+            result = '" . e(ws_flow_result_pack($said, array('message_id' => (int) $sent['message_id']) + ws_flow_earlier_kept($step))) . "'
         WHERE id = '" . (int) $step['id'] . "' AND status = 'running'");
 
     if ((int) mysqli_affected_rows(db::$con) !== 1) {
@@ -512,7 +529,9 @@ function ws_step_agent_settle($step)
     $request = db_item("SELECT * FROM ws_ai_requests WHERE id = '" . ws_step_agent_key_request($step['wait_key']) . "'");
 
     if (!is_array($request)) {
-        return ws_flow_step_settle($step, 'waiting', 'failed', 'failed', lang('The request to the agent is gone.'));
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/flow_retry.php');
+
+        return ws_flow_step_fail($step, 'waiting', lang('The request to the agent is gone.'), array(), ws_flow_again_sentence('unknown'));
     }
 
     $graph = ws_flow_run_graph($run);
@@ -520,7 +539,7 @@ function ws_step_agent_settle($step)
     $config = ws_step_agent_normalize($node['config'] ?? array());
 
     if (ws_step_agent_late($request, ws_step_agent_deadline($config, (int) $step['claimed_at']))) {
-        return ws_step_agent_timeout($step, $graph, $config);
+        return ws_step_agent_timeout($step, $config, $request);
     }
 
     $handle = ws_step_agent_handle((int) ($node['config']['agent_id'] ?? 0));
@@ -529,13 +548,17 @@ function ws_step_agent_settle($step)
     $answer = $reply ? ws_step_agent_answer_text((string) $reply['body'], (int) $request['requested_by']) : null;
     $end = ws_step_agent_settlement($request, $answer, $reply_id, ws_flow_outcome_routed($graph, $step['node_id'], 'failed'), $handle);
 
+    if ($end && ($end['outcome'] === 'failed')) {
+        return ws_step_agent_failed($step, $request, $end['said'], $end['data']);
+    }
+
     return $end ? ws_flow_step_settle($step, 'waiting', $end['status'], $end['outcome'], $end['said'], $end['data']) : false;
 }
 
 /**
  * The hourly look at a waiting box: a closed request settles it; past its
- * deadline it leaves on failed (done where an arrow leaves on failed);
- * else its next look, no later than the deadline.
+ * deadline it fails (ws_step_agent_timeout()); else its next look, no later
+ * than the deadline.
  *
  * @param array $step ws_flow_run_steps row, waiting
  * @return bool whether the box settled
@@ -559,12 +582,15 @@ function ws_step_agent_recheck($step)
     $now = time();
 
     if (ws_step_agent_past_deadline($now, $deadline)) {
-        return ws_step_agent_timeout($step, $graph, $config);
+        $request = db_item("SELECT * FROM ws_ai_requests WHERE id = '" . ws_step_agent_key_request($step['wait_key']) . "'");
+
+        // One gone since it was looked at is told at the next look.
+        return is_array($request) && ws_step_agent_timeout($step, $config, $request);
     }
 
     // The last look comes the second after the deadline, when it has passed.
     db("UPDATE ws_flow_run_steps SET wake_at = '" . min($now + WS_FLOW_RECHECK, $deadline + 1) . "'
-        WHERE id = '" . (int) $step['id'] . "' AND status = 'waiting'");
+        WHERE id = '" . (int) $step['id'] . "' AND status = 'waiting'" . ws_flow_step_same_wait($step, 'waiting'));
 
     return false;
 }
@@ -715,6 +741,8 @@ function ws_flow_assist_box_tier($config)
         return ($value === true) || ($value === 1) || ($value === '1');
     };
     $levels = array_filter(is_array($config['areas'] ?? null) ? $config['areas'] : array(), 'is_string');
+    // "Pictures and designs" writes no record: its files wait in a folder.
+    unset($levels['makes']);
     $applies = in_array('apply', $levels, true)
         || ((($config['on_close'] ?? '') === 'apply') && in_array('propose', $levels, true));
 
@@ -745,6 +773,236 @@ function ws_flow_graph_tier($graph, $types = null)
     }
 
     return $tier;
+}
+
+/**
+ * Whether a flow holds a change box that writes a field asked of a person
+ * every time (ws_change_asks_always()), in itself or in a flow or a
+ * scheduled action one of its boxes starts.
+ *
+ * @param array      $graph nodes
+ * @param array|null $types ws_change_types()
+ * @param array      $seen  what the walk has passed, as keys
+ * @return bool
+ */
+function ws_flow_graph_asks($graph, $types = null, $seen = array())
+{
+    $types = ($types === null) ? ws_change_types() : $types;
+
+    foreach ((array) ($graph['nodes'] ?? array()) as $node) {
+        $config = is_array($node['config'] ?? null) ? $node['config'] : array();
+        $kind = (string) ($node['kind'] ?? '');
+
+        if (($kind === 'change') && ws_flow_box_change_asks($config, $types)) {
+            return true;
+        }
+
+        if (($kind === 'start_flow') && ws_flow_asks((int) ($config['flow_id'] ?? 0), $types, $seen)) {
+            return true;
+        }
+
+        if (($kind === 'start_action') && ws_flow_action_asks((int) ($config['target_id'] ?? 0), $types, $seen)) {
+            return true;
+        }
+    }
+
+    return false;
+}
+
+/**
+ * Whether a change step (a box's settings, a scheduled action) writes a
+ * field asked every time. Pure but for the catalogue.
+ *
+ * @param array $config record, action, fields
+ * @param array $types
+ * @return bool
+ */
+function ws_flow_box_change_asks($config, $types)
+{
+    return ws_change_asks_always((string) ($config['record'] ?? ''), (($config['action'] ?? '') === 'delete') ? 'delete' : 'update',
+        array_keys(is_array($config['fields'] ?? null) ? $config['fields'] : array()), $types);
+}
+
+/**
+ * ws_flow_graph_asks() of a flow's live version; one that is not live
+ * starts nothing.
+ *
+ * @param int        $flow_id
+ * @param array|null $types
+ * @param array      $seen
+ * @return bool
+ */
+function ws_flow_asks($flow_id, $types = null, $seen = array())
+{
+    if (isset($seen['flow' . (int) $flow_id])) {
+        return false;
+    }
+
+    $flow = ws_flow($flow_id);
+    $version = $flow ? ws_flow_version((int) $flow['version_id']) : null;
+
+    return $version && ws_flow_graph_asks(ws_flow_graph_of($version), $types, $seen + array('flow' . (int) $flow_id => true));
+}
+
+/**
+ * Whether a scheduled action, or one it starts, writes a field asked every
+ * time.
+ *
+ * @param int   $id
+ * @param array $types
+ * @param array $seen
+ * @return bool
+ */
+function ws_flow_action_asks($id, $types, $seen)
+{
+    $row = isset($seen['action' . (int) $id]) ? null : ws_scheduled_action($id);
+
+    if (!$row) {
+        return false;
+    }
+
+    $seen['action' . (int) $id] = true;
+    $steps = array($row['action'] ?? null, $row['then_action'] ?? null);
+
+    foreach ((array) ($row['follow'] ?? array()) as $follow) {
+        $steps[] = $follow['do'] ?? null;
+    }
+
+    foreach ($steps as $step) {
+        $type = is_array($step) ? (string) ($step['type'] ?? '') : '';
+
+        if ((($type === 'change') && ws_flow_box_change_asks($step, $types))
+            || (($type === 'trigger') && ws_flow_action_asks((int) ($step['target_id'] ?? 0), $types, $seen))) {
+            return true;
+        }
+    }
+
+    // One kept as a flow runs that flow.
+    return ((int) ($row['flow_id'] ?? 0) > 0) && ws_flow_asks((int) $row['flow_id'], $types, $seen);
+}
+
+/**
+ * Whether the number of the record a change box changes is known to come
+ * from a person's typing or from the event that started the run: a number,
+ * a value of an event's start, or a value of a box that only hands on such
+ * numbers, read back through every box before it. Anything else, a box an
+ * assistant answers in, an outside answer, a table's cell, a variable, is not
+ * known. Pure.
+ *
+ * @param array $graph nodes
+ * @param mixed $text  the box's id setting (ws_step_change_id_setting())
+ * @param array $seen  the boxes passed, as keys
+ * @return bool
+ */
+function ws_flow_change_id_known($graph, $text, $seen = array())
+{
+    if (is_int($text) || (is_string($text) && (preg_match('/^\s*\d+\s*$/', $text) === 1))) {
+        return true;
+    }
+
+    if (!is_string($text) || (strpos($text, '{{') === false)) {
+        return false;
+    }
+
+    // The values of each kind of box that hand a number on; '*' for all.
+    $gives = array(
+        'record_get'   => array('record_id', 'contact_id'),
+        'records_find' => array('list'),
+        'list_records' => array('records'),
+        'for_each'     => array('record_id', 'id', 'contact_id', 'item', 'index', 'count'),
+        'for_each_end' => array('list'),
+        'change'       => array('record_id'),
+        'constants'    => '*',
+        'value'        => '*',
+    );
+    $boxes = array_column((array) ($graph['nodes'] ?? array()), null, 'id');
+
+    preg_match_all(WS_STEP_VALUE_PATTERN, $text, $values, PREG_SET_ORDER);
+
+    foreach ($values as $value) {
+        $id = (string) ($value[1] ?? '');
+        $field = (string) $value[2];
+
+        if ($id === '') {
+            $starts = array_intersect(array_column($boxes, 'kind'), array_keys(array_filter(ws_flow_kinds(), function ($kind) {
+                return !empty($kind['trigger']);
+            })));
+
+            // A task's own fields hold what anybody wrote in them.
+            if (!$starts || array_diff($starts, array('event', 'join', 'no_order')) || (strpos($field, 'task_field_') === 0)) {
+                return false;
+            }
+
+            continue;
+        }
+
+        $kind = (string) ($boxes[$id]['kind'] ?? '');
+
+        if (isset($seen[$id]) || !isset($gives[$kind]) || (($gives[$kind] !== '*') && !in_array($field, $gives[$kind], true))) {
+            return false;
+        }
+
+        foreach (ws_flow_node_texts($boxes[$id]) as $read) {
+            // Its other settings may be plain words; the values in them count.
+            if ((strpos($read, '{{') !== false) && !ws_flow_change_id_known($graph, $read, $seen + array($id => true))) {
+                return false;
+            }
+        }
+    }
+
+    // The day and the hour are nobody's; any other word is not known.
+    $left = str_replace(array('{{date}}', '{{time}}', '{{weekday}}'), '', (string) preg_replace(WS_STEP_VALUE_PATTERN, '', $text));
+
+    return strpos($left, '{{') === false;
+}
+
+/**
+ * Whether the application that starts a run is an agent's: one of the
+ * registry in any status, or an assistant's (ws_api_is_assistant()).
+ *
+ * @param int $app_id
+ * @return bool
+ */
+function ws_flow_run_agent_app($app_id)
+{
+    if (!function_exists('ws_api_is_assistant') || !function_exists('ws_agents_ready') || !ws_agents_ready() || ws_api_is_assistant()) {
+        return true;
+    }
+
+    return (int) db_value("SELECT COUNT(*) FROM ws_agents WHERE app_id = '" . (int) $app_id . "'") > 0;
+}
+
+/**
+ * Whether an application's agent started a run, from the context it keeps.
+ * One an application started without the mark cannot be told, so it counts
+ * as an agent's. Pure.
+ *
+ * @param array $context ws_flow_run_context()
+ * @return bool
+ */
+function ws_flow_run_by_agent($context)
+{
+    return ((int) ($context['app_id'] ?? 0) > 0) && !empty($context['agent'] ?? true);
+}
+
+/**
+ * Whether a change box waits for a person before it writes: it writes a
+ * field asked every time, and an agent started the run or the record's
+ * number is not known to come from a person or an event. Pure but for the
+ * catalogue.
+ *
+ * @param array $graph
+ * @param array $node
+ * @param bool  $by_agent ws_flow_run_by_agent()
+ * @param array $types    ws_change_types()
+ * @return bool
+ */
+function ws_flow_box_asks_person($graph, $node, $by_agent, $types)
+{
+    $config = is_array($node['config'] ?? null) ? $node['config'] : array();
+
+    return ((string) ($node['kind'] ?? '') === 'change') && ws_flow_box_change_asks($config, $types)
+        && ($by_agent || !ws_flow_change_id_known($graph, $config['id'] ?? null));
 }
 
 /**

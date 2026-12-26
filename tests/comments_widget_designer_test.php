@@ -2200,7 +2200,7 @@ out.sources = _sdCommentsRecentSources({ recent_page_ids: ['tab:topic'] }).map(f
 process.stdout.write(JSON.stringify(out));
 JS;
 
-	$res = comments_widget_designer_test_node(array('_sdCommentsRecentSources', '_sdCommentsRecentSect'), $script);
+	$res = comments_widget_designer_test_node(array('_sdCommentsRecentSources', '_swPrivatePageLine', '_sdCommentsRecentSect'), $script);
 	if ($res === null) {
 		return;
 	}
@@ -2300,7 +2300,7 @@ out.emptyRows = list(['12'], []);
 process.stdout.write(JSON.stringify(out));
 JS;
 
-	$res = comments_widget_designer_test_node(array('_sdCommentsRecentSources', '_sdCommentsRecentSect'), $script);
+	$res = comments_widget_designer_test_node(array('_sdCommentsRecentSources', '_swPrivatePageLine', '_sdCommentsRecentSect'), $script);
 	if ($res === null) {
 		return;
 	}
@@ -2354,7 +2354,7 @@ function test_comments_widget_designer_filter_editor_key()
 	pg_assert_contains("var keyAttr = (key && key !== 'filters') ? ' data-sw-filter-key=\"' + esc(key) + '\"' : '';", $html, 'only for another key');
 	pg_assert_contains("var _swFilterKey = function (el) { return (el && el.getAttribute('data-sw-filter-key')) || 'filters'; };", $js, 'the handlers read it');
 	pg_assert_same(0, substr_count($js, 'cfg.filters = list;'), 'and never write filters by name');
-	pg_assert_same(1, substr_count($js, 'cfg[key] = list;'), 'a changed, deleted or added row writes the key (_swSaveFilters)');
+	pg_assert_same(1, substr_count($js, 'cfg[key] = _swRowsChanged(cfg[key], change);'), 'a changed, deleted or added row writes the key (_swSaveFilter)');
 }
 
 // The editor loads only the open tab's components: a tab not opened yet
@@ -2418,7 +2418,7 @@ out.rendersAgain = renders;
 process.stdout.write(JSON.stringify(out));
 JS;
 
-	$res = comments_widget_designer_test_node(array('_sdCommentsRecentSources', '_sdCommentsRecentSect', '_sdCommentsRecentLoad'), $script);
+	$res = comments_widget_designer_test_node(array('_sdCommentsRecentSources', '_swPrivatePageLine', '_sdCommentsRecentSect', '_sdCommentsRecentLoad'), $script);
 	if ($res === null) {
 		return;
 	}

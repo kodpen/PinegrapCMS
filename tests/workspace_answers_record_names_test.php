@@ -227,7 +227,7 @@ function workspace_answers_record_names_test_run($open, $more = 0, $gone = false
 				'start_date' => '2026-12-01', 'due_date' => '2026-12-31', 'delegate' => 'claude', 'delegated_by' => 1, 'deleted_at' => 0, 'notes_count' => 1)),
 			'ws_agents'      => array(array('id' => 3, 'name' => 'Helper', 'handle' => 'helper')),
 			'contact_groups' => array(array('id' => 5, 'name' => 'Friends')),
-			'ws_flow_run_steps' => array(array('id' => 1, 'run_id' => 1, 'node_id' => 'job', 'pass' => 0, 'status' => 'waiting', 'outcome' => '', 'result' => '')),
+			'ws_flow_run_steps' => array(array('id' => 1, 'run_id' => 1, 'node_id' => 'job', 'pass' => 0, 'status' => 'waiting', 'outcome' => '', 'result' => '', 'effect' => '', 'finished_at' => 0)),
 			'ws_task_assignees' => array(array('task_id' => 2, 'user_id' => 1, 'assigned_at' => 0)),
 			'ws_task_notes'  => array(array('id' => 1, 'task_id' => 2, 'body' => 'Notewords', 'sender_kind' => 'user', 'sender_id' => 1, 'created_at' => $at, 'deleted_at' => 0)),
 			'ws_ai_changes'  => array(array('id' => 1, 'task_id' => 0, 'assist_job_id' => 0, 'record_type' => 'page', 'record_id' => 4, 'status' => 'pending', 'error' => '', 'fields' => '')),
@@ -238,7 +238,7 @@ function workspace_answers_record_names_test_run($open, $more = 0, $gone = false
 				array('id' => 3, 'task_id' => 2, 'note_text' => 'Earlierask', 'note_reply' => 'Earlierwords', 'status' => 'answered', 'answered_at' => $at) + $request,
 			),
 			'ws_assist_jobs' => array(array('id' => 1, 'flow_id' => 1, 'run_id' => 1, 'node_id' => 'job', 'channel_id' => 1, 'message_id' => 1, 'step_id' => 1, 'actor_id' => 5, 'assistant' => 'claude', 'mode' => 'single', 'trial' => 0,
-				'status' => 'waiting', 'outcome' => '', 'error' => '', 'config' => '{}', 'log' => $log, 'summary' => 'Sumwords', 'created_at' => $at, 'started_at' => $at, 'updated_at' => $at)),
+				'status' => 'waiting', 'outcome' => '', 'error' => '', 'config' => '{}', 'log' => $log, 'summary' => 'Sumwords', 'decide_until' => $at + 9, 'created_at' => $at, 'started_at' => $at, 'updated_at' => $at)),
 			'ws_assist_items' => array($asked, array('id' => 2, 'position' => 2, 'record_type' => 'product', 'record_id' => 7, 'title' => 'Bluebike') + $item,
 				array('id' => 3, 'position' => 3, 'record_type' => 'comment', 'record_id' => 9, 'title' => 'Nicewords') + $item),
 		),
@@ -588,9 +588,48 @@ function test_workspace_answers_record_names_step_values()
 	pg_assert_same(array(null, $data['report']), json_decode($closed['other']['values']['end']['data']['list'], true));
 	pg_assert_same('Yes', $closed['other']['values']['other']['data']['answer'], 'a box of its own words is left alone');
 
-	foreach (array('ws_api_flow_run_present', 'ws_flow_box_try') as $function) {
+	foreach (array('ws_api_flow_run_present', 'ws_flow_box_try_run') as $function) {
 		pg_assert_contains('ws_assist_steps_as_read($viewer, ', pg_test_function_source($function), $function);
 	}
 
 	pg_assert_same(false, strpos(pg_test_function_source('ws_step_run_values'), 'as_read'), 'a box inside the run is handed what is stored');
+}
+
+// Whoever may not open the record of a question only leaves it, whatever door
+// the answer comes in by.
+function test_workspace_answers_record_names_answering()
+{
+	$open = workspace_answers_record_names_test_run(true);
+	$closed = workspace_answers_record_names_test_run(false);
+	$refused = 'You cannot open the record this question is about, so you can only leave it.';
+
+	pg_assert_same(array('typed' => '', 'left' => ''), $open['other']['answering'], 'a record that is open');
+	pg_assert_same(array('typed' => $refused, 'left' => ''), $closed['other']['answering'], 'one that is not');
+}
+
+// The one line a list of runs gives of each run: a variable's sentence that
+// holds what an assistant box kept is told as the run's answer tells it, in
+// as many queries for a page of runs as for one. A webhook's body stays as
+// stored.
+function test_workspace_answers_record_names_run_lists()
+{
+	$open = workspace_answers_record_names_test_run(true);
+	$closed = workspace_answers_record_names_test_run(false);
+	$stored = 'Set told to “' . $open['stored_values']['keep']['data']['value'] . '”.';
+
+	pg_assert_same($stored, $open['person']['lists'][0]['lines'][1], 'a reader of every record');
+	pg_assert_contains('Aboutpage', $open['other']['lists'][0]['lines'][1], 'a record that is open');
+
+	foreach (array('other' => $closed, 'narrow' => $open) as $reader => $given) {
+		list($one, $page) = $given[$reader]['lists'];
+		pg_assert_contains('Set told to “Page #4: ', $one['lines'][1], $reader . ': kind and number');
+		pg_assert_same(false, strpos($one['lines'][1], 'Aboutpage'), $reader);
+		pg_assert_same(array_fill(1, 20, $one['lines'][1]), $page['lines'], $reader . ': each run of a page');
+		pg_assert_same($one['queries'], $page['queries'], $reader . ': as many queries for twenty runs as for one');
+	}
+
+	require_once(PG_FUNCTIONS_DIR . '/includes/workspace/webhook_payloads.php');
+	$webhook = pg_test_function_source('ws_flow_run_event_outputs') . pg_test_function_source('ws_flow_run_event_text') . pg_test_function_source('ws_flow_run_event_box');
+	pg_assert_same(false, strpos($webhook, 'as_read'), 'the body of a run\'s webhook');
+	pg_assert_same(3, substr_count(json_encode(ws_webhook_event_payloads()), 'The body carries the flow\'s own values as the run kept them.'), 'which its help says');
 }

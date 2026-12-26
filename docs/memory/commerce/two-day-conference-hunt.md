@@ -23,7 +23,7 @@ module: event_tickets_page, event_check_in_list, order_completion
 - Ten passes with 8.1 % tax, the company and its tax number on the order; one place given back voids one ticket.
 
 ## What was left?
-- A place given back, or a cancelled order, leaves the attendee's submitted form as it is: the organiser deletes it or sets it to Incomplete.
+- A place given back, or a cancelled order, writes nothing on the attendee's submitted form; the lists leave it out: `order-made-form-record-state.md`.
 - A record a product makes announces no `form.submitted`: no flow or webhook starts from it, only the campaign profile.
 - A session's time is the site's clock with no zone named; only calendar events give a file for a visitor's own zone.
 - The survey, the reminder and the tickets mail go to the buyer, not to each attendee. No report sums sales by product with tax.

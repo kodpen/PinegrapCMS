@@ -3706,7 +3706,7 @@ function pg_design_ai_agents($all = false, $viewer = null)
         }
     }
 
-    return $workspace ? $out + pg_design_ai_model_agents() : $out;
+    return $workspace ? $out + pg_design_ai_model_agents($viewer) : $out;
 }
 
 /**
@@ -4296,7 +4296,8 @@ function pg_design_ai_site_fault($thrown)
     pg_error_write(pg_error_entry('error', get_class($thrown), $thrown->getMessage(), $thrown->getFile(), $thrown->getLine(),
         pg_error_trace_short($thrown->getTrace())));
 
-    db_value("SELECT RELEASE_LOCK(CONCAT('pg_ws_ai_run_', MD5(DATABASE())))");
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/run_lock.php');
+    ws_run_lock_leave('ai');
 
     $request_id = function_exists('ws_ai_usage_request') ? (int) ws_ai_usage_request() : 0;
 
@@ -5715,7 +5716,8 @@ function pg_design_ai_with_linked($requests, $linked)
  * The request a proposal left in a channel was made in, as the tab draws
  * it, for the Studio opened from the channel's line: a channel's request
  * is not among the tab's own. Only a designer, and only on the proposal's
- * page or with a request for the whole site.
+ * page or with a request for the whole site; who does not read the channel
+ * gets the change without the request's words.
  *
  * @param array $viewer
  * @param int   $proposal_id
@@ -5741,12 +5743,15 @@ function pg_design_ai_linked_request($viewer, $proposal_id, $page_id)
     }
 
     // The words of a task, a note or a talk are read by the person who asked.
-    if (((int) $request['requested_by'] !== (int) $viewer['id'])
-        && (((int) ($request['note_id'] ?? 0) > 0) || ((int) ($request['task_id'] ?? 0) > 0) || ws_channel_is_assistant_talk(ws_channel((int) $row['channel_id'])))) {
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/designer_ai_calls.php');
+
+    if (((int) $request['requested_by'] !== (int) $viewer['id']) && !pg_design_ai_left_in_channel($row, $request)) {
         return null;
     }
 
-    return pg_design_ai_request_present($request, (int) $viewer['id']);
+    $card = pg_design_ai_request_present($request, (int) $viewer['id']);
+
+    return pg_design_ai_words_open($viewer, $row, $request) ? $card : pg_design_ai_card_change_only($card);
 }
 
 /**
@@ -5791,14 +5796,18 @@ function pg_design_ai_ws_strings()
  */
 function pg_design_ai_ws_action($viewer, $action, $id)
 {
+    // A proposal that is not open to the viewer is answered as one that is
+    // not there.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/designer_ai_calls.php');
+    $row = pg_design_ai_user_may($viewer) ? pg_design_ai_proposal($id) : null;
+    $id = ($row && pg_design_ai_proposal_open($viewer, $row)) ? (int) $id : 0;
+
     if ($action === 'apply') {
         $result = pg_design_ai_apply_to_page($viewer, $id);
     } elseif ($action === 'revert') {
         $result = pg_design_ai_revert($viewer, $id);
     } elseif ($action === 'dismiss') {
-        $row = pg_design_ai_proposal($id);
-
-        if ($row && ((int) $row['requested_by'] !== (int) $viewer['id'])) {
+        if (($id > 0) && ((int) $row['requested_by'] !== (int) $viewer['id'])) {
             return array('ok' => false, 'error' => lang('Only the person who asked can set this proposal aside.'));
         }
 
@@ -5824,7 +5833,8 @@ function pg_design_ai_ws_action($viewer, $action, $id)
    --------------------------------------------------------------------------- */
 
 /**
- * The editor's AI calls. Answers the array api.php sends back as JSON.
+ * The editor's AI calls. Answers the array api.php sends back as JSON. A
+ * new call is listed in pg_design_ai_call_ids() with the ids it takes.
  *
  * @param string $sub     ai_tab_open | ai_state | ai_give | ai_ask | ai_attach_folder | ai_attach_check | ai_status | ai_apply | ai_apply_page | ai_preview | ai_preview_page | ai_dismiss |
  *                        ai_cancel | ai_compress | ai_earlier | ai_new_conversation | ai_set | ai_set_apply | ai_set_revert | ai_check_tree | ai_check_save
@@ -5840,6 +5850,18 @@ function pg_design_ai_panel($sub, $request, $user)
 
     if (!pg_design_ai_user_may($user)) {
         return $error(lang('Permission denied.'));
+    }
+
+    // Whose request the call works on is asked before anything is done: one
+    // that is not open to the person answers as one that is not there.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/designer_ai_calls.php');
+
+    if (!isset(pg_design_ai_call_ids()[$sub])) {
+        return $error(lang('Sorry, we could not accept your request.'));
+    }
+
+    if (!pg_design_ai_call_open($user, $sub, $request)) {
+        return $error(lang('The request was not found.'));
     }
 
     // The tab in sight counts as the Assistant open: the person's stamp is
@@ -6060,7 +6082,7 @@ function pg_design_ai_panel($sub, $request, $user)
                 $item['revertible'] = pg_design_ai_revertible($row);
             }
 
-            return array('status' => 'success', 'outcome' => $applied['ok'] ? 'applied' : $applied['code'], 'message' => $applied['error'], 'proposal' => $item);
+            return array('status' => 'success', 'outcome' => $applied['ok'] ? 'applied' : $applied['code'], 'message' => $applied['error'], 'proposal' => pg_design_ai_change_for($user, $item));
 
         // Apply's preview, for Compare's After side: the tree and details
         // the same apply would give, or the refusal it would give. Nothing
@@ -6085,24 +6107,25 @@ function pg_design_ai_panel($sub, $request, $user)
         case 'ai_check_save':
             $kept = pg_design_ai_browser_save($user, (int) ($request['proposal_id'] ?? 0), (string) ($request['result_json'] ?? ''));
 
-            return $kept['ok'] ? array('status' => 'success', 'proposal' => $kept['proposal']) : $error($kept['error']);
+            return $kept['ok'] ? array('status' => 'success', 'proposal' => pg_design_ai_change_for($user, $kept['proposal'])) : $error($kept['error']);
 
         case 'ai_dismiss':
             $dismissed = pg_design_ai_dismiss($user, (int) ($request['proposal_id'] ?? 0));
 
-            return $dismissed['ok'] ? array('status' => 'success', 'proposal' => $dismissed['proposal']) : $error($dismissed['error']);
+            return $dismissed['ok'] ? array('status' => 'success', 'proposal' => pg_design_ai_change_for($user, $dismissed['proposal'])) : $error($dismissed['error']);
 
         case 'ai_set':
-            $set = pg_design_ai_set((int) ($request['request_id'] ?? 0), $user);
+            $request_id = (int) ($request['request_id'] ?? 0);
+            $set = pg_design_ai_set($request_id, $user);
 
-            return $set['ok'] ? array('status' => 'success', 'pages' => $set['pages']) : $error($set['error']);
+            return $set['ok'] ? array('status' => 'success', 'pages' => pg_design_ai_changes_for($user, $request_id, $set['pages'])) : $error($set['error']);
 
         case 'ai_set_apply':
         case 'ai_set_revert':
             $request_id = (int) ($request['request_id'] ?? 0);
             $done = ($sub === 'ai_set_apply') ? pg_design_ai_set_apply($user, $request_id) : pg_design_ai_set_revert($user, $request_id);
 
-            return $done['ok'] ? array('status' => 'success', 'pages' => $done['pages'], 'counts' => $done['counts']) : $error($done['error']);
+            return $done['ok'] ? array('status' => 'success', 'pages' => pg_design_ai_changes_for($user, $request_id, $done['pages']), 'counts' => $done['counts']) : $error($done['error']);
     }
 
     return $error(lang('Sorry, we could not accept your request.'));
@@ -6961,6 +6984,10 @@ function pg_design_ai_tool_run($row, &$state, $name, $args, $asker)
             'css'       => $view['css'],
         );
 
+        if (pg_page_is_draft((int) $page['page_folder'])) {
+            $out['draft'] = true;
+        }
+
         // What page_details and design_details change, as it is now.
         if ($node === '') {
             $fields = pg_design_ai_page_fields($page);
@@ -7041,27 +7068,16 @@ function pg_design_ai_tool_run($row, &$state, $name, $args, $asker)
             return array('error' => $refused, 'nothing_changed' => true);
         }
 
-        $ground = null;
-
         // A 3D draft of this answer under the layers (picture_drawing_3d.php),
         // one of the few an answer places.
         if (pg_design_ai_picture_arg($args, 'drawing') !== '') {
             require_once(PG_FUNCTIONS_DIR . '/includes/fn/picture_drawing_3d.php');
-            $ground = pg_picture_drawing_3d_asked($row, pg_design_ai_picture_arg($args, 'drawing'));
-            $refused = is_string($ground) ? $ground : ws_canvas_design3d_placed((int) $row['id'], 1);
-
-            if ($refused !== '') {
-                return array('error' => $refused, 'nothing_changed' => true);
-            }
+            $drawn = pg_picture_drawing_3d_draw($row, $asker, $page, $tree, $args);
+        } else {
+            $drawn = pg_design_ai_picture_draw($asker, $page, $tree, $args);
         }
 
-        $drawn = pg_design_ai_picture_draw($asker, $page, $tree, $args, $ground);
-
         if (isset($drawn['error'])) {
-            if ($ground) {
-                ws_canvas_design3d_placed((int) $row['id'], -1);
-            }
-
             return array('error' => $drawn['error'], 'nothing_changed' => true);
         }
 

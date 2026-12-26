@@ -339,11 +339,15 @@ function erp_account_refresh_balance($account_id)
         return false;
     }
 
-    $currency = (string) db_value("SELECT currency FROM erp_accounts WHERE id = '" . $account_id . "' LIMIT 1");
+    $stored = db_value("SELECT currency FROM erp_accounts WHERE id = '" . $account_id . "' LIMIT 1");
 
-    if ($currency === '') {
+    if (($stored === null) || ($stored === false)) {
         return false;
     }
+
+    // An account with no currency stored is kept in the base. Taken for a
+    // missing one, it refused every posting with no reason to show.
+    $currency = erp_account_own_currency($stored);
 
     return (erp_query("UPDATE erp_accounts SET
             balance = COALESCE((

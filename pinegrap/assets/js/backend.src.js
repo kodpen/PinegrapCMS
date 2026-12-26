@@ -312,6 +312,32 @@ window.pgSettingsKeepDrawer = function (drawer, button) {
     return !(button && /_(delete|remove|archive)$/.test(String(button.name || '')));
 };
 
+// Whether a link pressed in the Site Settings dialog takes the page away:
+// another screen or another site does, a fragment of the page the dialog
+// stands on (`here`, its address) does not, nor does an address the browser
+// hands to something else (mailto:, tel:, javascript:). Pure.
+window.pgSettingsLinkLeaves = function (href, here) {
+    href = String(href || '').trim();
+
+    if (!href || (href.charAt(0) === '#')) {
+        return false;
+    }
+
+    var to;
+
+    try {
+        to = new URL(href, here);
+    } catch (error) {
+        return false;
+    }
+
+    if ((to.protocol !== 'http:') && (to.protocol !== 'https:')) {
+        return false;
+    }
+
+    return !to.hash || (to.href.split('#')[0] !== String(here).split('#')[0]);
+};
+
 // A lead from a Site Settings pane to a service's page of Connections: an
 // address of connections.php carrying from=<category>/<card>[/<drawer>]
 // (pg_connections_lead_url()). Answers the card it names and, for a lead that
@@ -3078,6 +3104,72 @@ $(document).ready(function () {
         });
     }
 
+    // The Orders row drawn with the last To ship number asks for the new one
+    // (includes/fn/menu_to_ship.php) and puts it on the row and, where the
+    // row's panel has one, on the To ship entry under All Orders; the
+    // dashboard's line of older orders is of the same count. A request that
+    // fails leaves the numbers as they are.
+    function askMenuToShip(menu) {
+        var row = menu.querySelector('[data-pg-menu-to-ship]');
+
+        if (!row || !pg_background_calls_allowed()) {
+            return;
+        }
+
+        pg_token_ajax({ action: 'menu_to_ship_count' }).done(function (response) {
+            if (!response || (response.status !== 'success')) {
+                return;
+            }
+
+            var badge = row.querySelector('.pg-menu-badge');
+
+            if (badge) {
+                badge.remove();
+            }
+
+            row.querySelector('.list-group-text').insertAdjacentHTML('afterend', response.badge);
+            pgBindTitlePopovers(row);
+
+            document.querySelectorAll('.pg-older-orders, .pg-dash-older[href*="quick=to_ship"]').forEach(function (line) {
+                if (!response.older) {
+                    line.remove();
+                    return;
+                }
+
+                line.setAttribute('href', response.older.url);
+                line.firstChild.nodeValue = response.older.text + ' ';
+            });
+
+            var panel = document.getElementById(row.getAttribute('data-pg-menu-panel'));
+            var first = panel ? panel.querySelector('.pg-menu-panel-body a[href]') : null;
+
+            if ((row.getAttribute('data-pg-menu-to-ship') !== 'entry') || !first) {
+                return;
+            }
+
+            var entry = panel.querySelector('.pg-menu-to-ship');
+
+            if (entry && (response.entry !== '')) {
+                // Kept in place, so an entry that has the focus keeps it.
+                var drawn = document.createElement('div');
+                drawn.innerHTML = response.entry;
+                entry.setAttribute('href', drawn.firstChild.getAttribute('href'));
+                entry.innerHTML = drawn.firstChild.innerHTML;
+            } else if (entry) {
+                entry.remove();
+            } else if (response.entry !== '') {
+                first.insertAdjacentHTML('afterend', response.entry);
+
+                if (first.hasAttribute('target')) {
+                    first.nextElementSibling.setAttribute('target', first.getAttribute('target'));
+                }
+            }
+
+            pgBindTitlePopovers(panel);
+            markMenuCurrent(menu);
+        });
+    }
+
     function initMenuPanels() {
         var menu = document.getElementById('menu');
         var sidebar = menu ? menu.closest('.software-sidebar') : null;
@@ -3087,6 +3179,7 @@ $(document).ready(function () {
         }
 
         markMenuCurrent(menu);
+        askMenuToShip(menu);
 
         menu.addEventListener('click', function (e) {
             var target = e.target;
@@ -9958,10 +10051,132 @@ function software_backup_start() {
 
 // ─── SEO Character Counter ────────────────────────────────────────────────────
 /* ════════════════════════════════════════════════════════════════════════
-   BARCODE LABEL TEMPLATE EDITOR (edit_product.php)
-   Opens a Bootstrap modal containing the PgBarcode LabelEditor.
-   Requires pinegrap-barcode.js (loaded on pages that use this function).
+   BARCODE LABEL TEMPLATE EDITOR
+   One template for the shop, edited in two places: the product screen's
+   dialog (editBarcodeTemplate) and the drawer of Site Settings > Ecommerce >
+   Store (data-pg-label-template, below). pgLabelTemplateForm() draws the form
+   in both.
 ════════════════════════════════════════════════════════════════════════ */
+
+/**
+ * Draws the form into root: the field chips and the canvas in its
+ * [data-pg-label-form], and what its [data-pg-label-reset] and
+ * [data-pg-label-save] buttons do. Everything is found inside root, as the
+ * dialog and the drawer can stand on one page. Called again it starts from
+ * opts.labelTemplate, dropping what was not saved.
+ *
+ * @param {Element} root
+ * @param {Object} opts { labelTemplate, barcodeValue, productImageSrc, shortDescription, sku, price, attributes }
+ * @param {Function} saved called with the stored JSON; it shuts what the form stands in
+ */
+function pgLabelTemplateForm(root, opts, saved) {
+    var _L = (typeof pgLang !== 'undefined') ? pgLang : function (k) { return k; };
+    var box = root.querySelector('[data-pg-label-form]');
+    var reset = root.querySelector('[data-pg-label-reset]');
+    var save = root.querySelector('[data-pg-label-save]');
+
+    // In the settings dialog a toast goes to the dialog's own place for them,
+    // which holds one at a time; elsewhere (null) to the page's.
+    function tell(message, variant) {
+        var host = root.classList.contains('pg-sm-drawer') ? document.getElementById('pg_settings_modal_saved') : null;
+
+        if (host) {
+            $(host).empty();
+        }
+
+        window.pgToast({
+            message: message,
+            variant: variant,
+            sticky: variant === 'danger',
+            host: host
+        });
+    }
+
+    box.innerHTML =
+        '<div class="mb-5">' +
+        '<small class="fg-secondary d-block mb-3">' + _L('Drag fields to canvas') + ':</small>' +
+        '<div class="d-flex flex-wrap gap-3" data-pg-label-chips></div>' +
+        '</div>' +
+        '<div data-pg-label-editor></div>';
+
+    // ── Field source chips (draggable onto canvas) ─────────────────────
+    var chips = box.querySelector('[data-pg-label-chips]');
+
+    [
+        { key: 'sku', icon: 'bi-upc' },
+        { key: 'short_description', icon: 'bi-tag' },
+        { key: 'attributes', icon: 'bi-list-ul' },
+        { key: 'product_image', icon: 'bi-image' }
+    ].forEach(function (f) {
+        var $chip = $('<span class="badge border border-subtle-secondary fg-emphasis-secondary fw-normal px-3 py-1 d-inline-flex align-items-center gap-1" draggable="true" style="cursor:grab;user-select:none;">' +
+            '<i class="bi ' + f.icon + '"></i>' + window.PgBarcode.fieldName(f.key) + '</span>');
+        $chip[0].addEventListener('dragstart', function (e) {
+            e.dataTransfer.setData('pg-field', f.key);
+            e.dataTransfer.effectAllowed = 'copy';
+        });
+        chips.appendChild($chip[0]);
+    });
+
+    var editor = new window.PgBarcode.LabelEditor(box.querySelector('[data-pg-label-editor]'), {
+        barcodeValue: opts.barcodeValue || '1234567890123',
+        productImageSrc: opts.productImageSrc || '',
+        tell: tell,
+        fieldValues: {
+            short_description: opts.shortDescription || '',
+            sku: opts.sku || 'SKU-001',
+            price: opts.price || '0.00',
+            attributes: opts.attributes || ''
+        }
+    });
+
+    // Load existing template (or DEFAULT_TEMPLATE if none saved)
+    editor.loadTemplate(opts.labelTemplate || null);
+
+    reset.onclick = function () {
+        window.pgConfirm({
+            title: _L('Reset to Default'),
+            message: _L('Reset to default template?'),
+            confirmText: _L('Reset to Default'),
+            look: 'a'
+        }).then(function (agreed) {
+            if (agreed) {
+                editor.loadTemplate(null);
+            }
+        });
+    };
+
+    save.disabled = false;
+    save.onclick = function () {
+        var templateJson = JSON.stringify(editor.getTemplate());
+
+        save.disabled = true;
+
+        window.pgTokenFetch({ action: 'save_barcode_template', template: templateJson })
+            .then(function (res) {
+                save.disabled = false;
+
+                if (res.status !== 'success') {
+                    tell(res.message || _L('Error saving template.'), 'danger');
+                    return;
+                }
+
+                // What this page prints with uses the new template at once.
+                [window._pgBarcodeOpts, window._pgViewBarcodeOpts].forEach(function (page) {
+                    if (page) {
+                        page.labelTemplate = templateJson;
+                    }
+                });
+
+                saved(templateJson);
+                tell(res.message || '', 'success');
+            })
+            .catch(function () {
+                save.disabled = false;
+                tell(_L('Network error.'), 'danger');
+            });
+    };
+}
+
 function editBarcodeTemplate(opts) {
     // opts = window._pgBarcodeOpts: { productId, barcodeValue, shortDescription,
     //         sku, price, attributes, labelTemplate, productImageSrc, apiToken }
@@ -9984,102 +10199,79 @@ function editBarcodeTemplate(opts) {
             '<h5 class="dialog-title fs-md fw-semibold" id="pg-bc-template-title"><i class="bi bi-upc-scan me-3"></i>' + _L('Label Designer') + '</h5>' +
             '<button type="button" class="btn-close" data-bs-dismiss="dialog" aria-label="' + h(_L('Close')) + '"></button>' +
             '</div>' +
-            '<div class="dialog-body">' +
-            '<div class="mb-5">' +
-            '<small class="fg-secondary d-block mb-3">' + _L('Drag fields to canvas') + ':</small>' +
-            '<div id="pg-bc-field-sources" class="d-flex flex-wrap gap-3"></div>' +
-            '</div>' +
-            '<div id="pg-bc-editor-wrap"></div>' +
-            '</div>' +
+            '<div class="dialog-body" data-pg-label-form></div>' +
             '<div class="dialog-footer py-3 gap-3">' +
-            '<button id="pg-bc-reset-btn" type="button" class="btn btn-outline theme-secondary btn-sm">' + _L('Reset to Default') + '</button>' +
+            '<button data-pg-label-reset type="button" class="btn btn-outline theme-secondary btn-sm">' + _L('Reset to Default') + '</button>' +
             '<button data-bs-dismiss="dialog" type="button" class="btn btn-solid theme-secondary btn-sm">' + _L('Cancel') + '</button>' +
-            '<button id="pg-bc-save-btn" type="button" class="btn btn-solid theme-primary btn-sm">' + _L('Save Template') + '</button>' +
+            '<button data-pg-label-save type="button" class="btn btn-solid theme-primary btn-sm">' + _L('Save Template') + '</button>' +
             '</div>' +
             '</dialog>'
         );
         $modal = $('#' + MODAL_ID);
     }
 
-    // ── Field source chips (draggable onto canvas) ─────────────────────
-    var $sources = $('#pg-bc-field-sources').empty();
-    var fieldDefs = [
-        { key: 'sku', icon: 'bi-upc' },
-        { key: 'short_description', icon: 'bi-tag' },
-        { key: 'attributes', icon: 'bi-list-ul' },
-        { key: 'product_image', icon: 'bi-image' }
-    ];
-    fieldDefs.forEach(function (f) {
-        var $chip = $('<span class="badge border border-subtle-secondary fg-emphasis-secondary fw-normal px-3 py-1 d-inline-flex align-items-center gap-1" draggable="true" style="cursor:grab;user-select:none;">' +
-            '<i class="bi ' + f.icon + '"></i>' + window.PgBarcode.fieldName(f.key) + '</span>');
-        $chip[0].addEventListener('dragstart', function (e) {
-            e.dataTransfer.setData('pg-field', f.key);
-            e.dataTransfer.effectAllowed = 'copy';
-        });
-        $sources.append($chip);
-    });
-
-    // ── Show modal, init editor after it's visible ─────────────────────
-    var bsModal = pgUI.dialog.get(document.getElementById(MODAL_ID));
+    // ── Show modal, draw the form after it's visible ───────────────────
+    var bsModal = pgUI.dialog.get($modal[0]);
 
     pgUI.dialog.on($modal, 'shown', function () {
-        var wrap = document.getElementById('pg-bc-editor-wrap');
-        wrap.innerHTML = '';
-
-        var editor = new window.PgBarcode.LabelEditor(wrap, {
-            barcodeValue: opts.barcodeValue || '1234567890123',
-            productImageSrc: opts.productImageSrc || '',
-            fieldValues: {
-                short_description: opts.shortDescription || '',
-                sku: opts.sku || 'SKU-001',
-                price: opts.price || '0.00',
-                attributes: opts.attributes || ''
-            }
+        pgLabelTemplateForm($modal[0], opts, function () {
+            bsModal.hide();
         });
-
-        // Load existing template (or DEFAULT_TEMPLATE if none saved)
-        editor.loadTemplate(opts.labelTemplate || null);
-
-        // Reset button
-        $('#pg-bc-reset-btn').off('click').on('click', function () {
-            if (confirm(_L('Reset to default template?'))) {
-                editor.loadTemplate(null);
-            }
-        });
-
-        // Save button
-        $('#pg-bc-save-btn').off('click').on('click', function () {
-            var $btn = $(this);
-            $btn.prop('disabled', true);
-            var templateJson = JSON.stringify(editor.getTemplate());
-
-            window.pgTokenFetch({ action: 'save_barcode_template', template: templateJson })
-                .then(function (res) {
-                    if (res.status === 'success') {
-                        // Update in-page opts so Print uses the new template immediately
-                        if (window._pgBarcodeOpts) {
-                            window._pgBarcodeOpts.labelTemplate = templateJson;
-                        }
-                        bsModal.hide();
-                    } else {
-                        alert(res.message || _L('Error saving template.'));
-                        $btn.prop('disabled', false);
-                    }
-                })
-                .catch(function () {
-                    alert(_L('Network error.'));
-                    $btn.prop('disabled', false);
-                });
-        });
-    }, { once: true });
-
-    // Re-enable the save button each time the modal opens
-    pgUI.dialog.on($modal, 'show', function () {
-        $('#pg-bc-save-btn').prop('disabled', false);
     }, { once: true });
 
     bsModal.show();
 }
+
+/*
+ * The drawer of Site Settings that holds the form: data-pg-label-template
+ * holds the stored template, data-pg-label-lib the JsBarcode file, read when
+ * the drawer first opens. In the settings dialog a drawer opens with
+ * .is-open, on the page with [open] (includes/settings/drawer.php).
+ */
+(function () {
+    'use strict';
+
+    function draw(drawer, holder) {
+        pgLabelTemplateForm(drawer, { labelTemplate: holder.getAttribute('data-pg-label-template') || null }, function (json) {
+            holder.setAttribute('data-pg-label-template', json);
+
+            var close = drawer.querySelector('[data-pgdrawer-close], [data-bs-dismiss="drawer"]');
+
+            if (close) {
+                close.click();
+            }
+        });
+    }
+
+    function opened(drawer) {
+        var holder = drawer.querySelector('[data-pg-label-template]');
+
+        if (!holder) {
+            return;
+        }
+
+        if (typeof window.JsBarcode !== 'undefined') {
+            draw(drawer, holder);
+            return;
+        }
+
+        var script = document.createElement('script');
+
+        // Without the file the canvas says "Barcode preview" in its place.
+        script.src = holder.getAttribute('data-pg-label-lib');
+        script.onload = script.onerror = function () {
+            draw(drawer, holder);
+        };
+        document.head.appendChild(script);
+    }
+
+    document.addEventListener('pg:drawer-open', function (event) {
+        opened(event.target);
+    });
+    document.addEventListener('show.bs.drawer', function (event) {
+        opened(event.target);
+    });
+})();
 
 /* ════════════════════════════════════════════════════════════════════════
    PRODUCT BARCODE PRINT  (view_products.php)
@@ -11102,7 +11294,6 @@ function bindPageRenameRedirect(ids) {
             this.canvasWrap = canvasWrap;
 
             this.canvas = document.createElement('div');
-            this.canvas.id = 'pg-label-canvas';
             this.canvas.style.cssText = `position:relative;overflow:hidden;border:1px solid #aaa;cursor:default;user-select:none;box-shadow:2px 2px 6px rgba(0,0,0,.15);`;
             canvasWrap.appendChild(this.canvas);
 
@@ -11354,6 +11545,9 @@ function bindPageRenameRedirect(ids) {
                 if (e.key !== 'Delete' && e.key !== 'Backspace') return;
                 const active = document.activeElement;
                 if (active && (active.tagName === 'INPUT' || active.tagName === 'TEXTAREA' || active.tagName === 'SELECT')) return;
+                // Only for the editor in front: one that is shut, or drawn
+                // again since, leaves the key alone.
+                if (!active || !this.canvas.getClientRects().length || !(active.contains(this.canvas) || this.container.contains(active))) return;
                 e.preventDefault();
                 this._deleteEl(this.selected);
             });
@@ -11684,7 +11878,7 @@ function bindPageRenameRedirect(ids) {
             // Prevent deleting the primary barcode element
             const el = this._findEl(id);
             if (el && el.type === 'barcode' && id === 'barcode1') {
-                alert(pgLang('The primary barcode element cannot be deleted.'));
+                (this.options.tell || alert)(pgLang('The primary barcode element cannot be deleted.'), 'warning');
                 return;
             }
             this.template.elements = this.template.elements.filter(e => e.id !== id);
@@ -14503,6 +14697,8 @@ var pgSettingsModal = (function () {
     var busy = 0;               // requests in flight
     var seq = 0;                // the pane request that is allowed to paint
     var leaving = false;        // a close the operator has already agreed to
+    var parted = 0;             // when a link that leaves the page was let through
+    var answered = null;        // the link pressed again after the leave question
     var pending = '';           // a card to scroll to once the pane is in
     var address = null;         // the page's own fragment while the dialog holds the address
 
@@ -14511,7 +14707,10 @@ var pgSettingsModal = (function () {
     function working() { return busy > 0; }
 
     // For the page's leave question (assets/js/pg_form_keeper.js).
-    function unsaved() { return dirty; }
+    // Not on the way out through a link that was asked about here, or whose
+    // fields are kept: the browser would ask a second time. For a moment
+    // only, as the link may have turned out to be a download.
+    function unsaved() { return dirty && ((Date.now() - parted) > 5000); }
 
     // .dialog.pg-sm -- the box the sidebar, the pane and the drawer
     // state all live on: the <dialog> itself. querySelector() looks at
@@ -14711,6 +14910,9 @@ var pgSettingsModal = (function () {
         target.classList.add('is-open');
         underCardDrawer(true);
         target.focus({ preventScroll: true });
+
+        // For a drawer that draws its content when it opens.
+        target.dispatchEvent(new CustomEvent('pg:drawer-open', { bubbles: true }));
     }
 
 
@@ -14814,10 +15016,12 @@ var pgSettingsModal = (function () {
                 : null;
         });
 
-        // A lead to a service's page of Connections leaves in the same tab:
-        // what the pane holds unsaved and the drawers open are kept for the
-        // trip, and the lead names the drawer it sat in. A click that opens
-        // another tab leaves this one as it is.
+        // A link that leaves in the same tab. A lead to a service's page of
+        // Connections names the drawer it sat in, and what the pane holds
+        // unsaved and the drawers open are kept for the trip. Any other one
+        // would drop unsaved fields, so it is asked about first, and pressed
+        // again after a yes for the handlers that wait for its click. A click
+        // that opens another tab leaves this one as it is.
         el.addEventListener('click', function (event) {
 
             var link = (event.target && event.target.closest) ? event.target.closest('a[href]') : null;
@@ -14831,12 +15035,34 @@ var pgSettingsModal = (function () {
             var open = cardDrawer();
             var lead = window.pgSettingsLead(link.getAttribute('href'), (open && open.contains(link)) ? open.id : '');
 
-            if (!lead) {
-                return;
+            if (link !== answered) {
+
+                // What was typed a moment ago counts too.
+                look();
+
+                if (dirty && (lead ? leavesBehind() : drops(link))) {
+                    event.preventDefault();
+                    event.stopPropagation();
+
+                    askAway().then(function (agreed) {
+                        if (agreed) {
+                            answered = link;
+                            link.click();
+                            answered = null;
+                        }
+                    });
+
+                    return;
+                }
             }
 
-            link.setAttribute('href', lead.href);
-            keepForLead(lead);
+            if (lead) {
+                link.setAttribute('href', lead.href);
+
+                if (keepForLead(lead)) {
+                    parted = Date.now();
+                }
+            }
         });
 
         // Closing with unsaved changes is the one thing worth interrupting for.
@@ -15511,23 +15737,57 @@ var pgSettingsModal = (function () {
      * its own words there instead of the closing ones.
      *
      * @param {boolean} [switching] true when another category is about to load
+     * @param {boolean} [parting] true when another screen is
      */
-    function ask(switching) {
+    function ask(switching, parting) {
 
-        var message = say(switching ? 'switch' : 'leave');
+        var message = say(parting ? 'part' : (switching ? 'switch' : 'leave'));
 
         if (typeof window.pgConfirm === 'function') {
 
             return window.pgConfirm({
                 title: say('leavetitle'),
                 message: message,
-                confirmText: say(switching ? 'switchdiscard' : 'discard'),
+                confirmText: say(parting ? 'partdiscard' : (switching ? 'switchdiscard' : 'discard')),
                 cancelText: say('stay'),
                 variant: 'warning'
             });
         }
 
         return Promise.resolve(window.confirm(message));
+    }
+
+
+    /**
+     * The same question before a link takes the page to another screen. A yes
+     * also answers the browser's own question (unsaved()).
+     */
+    function askAway() {
+
+        return ask(false, true).then(function (agreed) {
+
+            if (agreed) {
+                parted = Date.now();
+            }
+
+            return agreed;
+        });
+    }
+
+
+    /**
+     * Would this link drop what the pane holds? Not one the dialog answers
+     * itself, which asks in choose(), and not a file. The Ecommerce pane sends
+     * its own leads to a new address even from the page they lead to.
+     */
+    function drops(link) {
+
+        if (link.hasAttribute('download') || asked(link)) {
+            return false;
+        }
+
+        return link.hasAttribute('data-pg-commerce-lead')
+            || window.pgSettingsLinkLeaves(link.getAttribute('href'), window.location.href);
     }
 
 
@@ -15861,22 +16121,26 @@ var pgSettingsModal = (function () {
 
         window.clearTimeout(reviewing);
 
-        reviewing = window.setTimeout(function () {
+        reviewing = window.setTimeout(look, 120);
+    }
 
-            if (!held) {
-                return;
-            }
 
-            if (sweep() && !warned) {
-                warned = true;
-                notice(filledSentence(), true);
-            }
+    function look() {
 
-            controls().forEach(keep);
+        window.clearTimeout(reviewing);
 
-            setDirty(touched && (snapshot() !== baseline));
+        if (!held) {
+            return;
+        }
 
-        }, 120);
+        if (sweep() && !warned) {
+            warned = true;
+            notice(filledSentence(), true);
+        }
+
+        controls().forEach(keep);
+
+        setDirty(touched && (snapshot() !== baseline));
     }
 
 
@@ -16706,7 +16970,7 @@ window.pgCodeEditorReady = function (markup, done) {
             });
             pending = '';
         } else if (pending) {
-            jump(pending);
+            land(pending);
             pending = '';
         } else {
             form.scrollTop = 0;
@@ -17020,11 +17284,43 @@ window.pgCodeEditorReady = function (markup, done) {
 
 
     /**
+     * Whether a lead to Connections may keep this field: a button, a password,
+     * a key or a token never, nor a code field, whose text the editor holds,
+     * not the hidden textarea.
+     */
+    function mayKeep(control, name) {
+
+        return !(control.disabled || /^(submit|button|reset|image)$/.test(control.type)
+            || window.pgSettingsKeptSecret(name, control.type, control.getAttribute('autocomplete'))
+            || ((control.tagName === 'TEXTAREA') && (control.style.display === 'none')));
+    }
+
+
+    /**
+     * Does the pane hold a changed field a lead to Connections cannot keep?
+     * One without a name (a picker's own box) is never saved, so not counted.
+     */
+    function leavesBehind() {
+
+        var some = false;
+
+        eachField(function (control, name) {
+            some = some || ((name !== '') && !control.disabled && !/^(submit|button|reset|image)$/.test(control.type)
+                && !mayKeep(control, name) && (keptValue(control) !== null));
+        });
+
+        return some;
+    }
+
+
+    /**
      * Keep what the pane holds unsaved, and the drawers open, while a lead
      * takes the operator to a service's page of Connections; paint() puts it
      * back when the pane comes again (putBackKept()). Never a password, a key
      * or a token (pgSettingsKeptSecret()), and in sessionStorage only: it
      * goes with the tab.
+     *
+     * @return {boolean} false when the browser would not store it
      */
     function keepForLead(lead) {
 
@@ -17038,13 +17334,7 @@ window.pgCodeEditorReady = function (markup, done) {
 
         eachField(function (control, name, index) {
 
-            if (control.disabled || /^(submit|button|reset|image)$/.test(control.type)
-                || window.pgSettingsKeptSecret(name, control.type, control.getAttribute('autocomplete'))) {
-                return;
-            }
-
-            // A code field's editor holds its text, not the hidden textarea.
-            if ((control.tagName === 'TEXTAREA') && (control.style.display === 'none')) {
+            if (!mayKeep(control, name)) {
                 return;
             }
 
@@ -17063,7 +17353,10 @@ window.pgCodeEditorReady = function (markup, done) {
             }
         } catch (error) {
             // No store (a private window): the pane comes back as saved.
+            return false;
         }
+
+        return true;
     }
 
 
@@ -17149,6 +17442,24 @@ window.pgCodeEditorReady = function (markup, done) {
                 reopen({ drawer: id, drawerScroll: 0 });
             }
         });
+    }
+
+
+    /**
+     * Where an address goes on the pane on screen: one that names a card's
+     * drawer, by its id or an old one, opens it, with its button's row open
+     * behind it; anything else is a card or a field to scroll to.
+     */
+    function land(section) {
+
+        var old = anchors[section] ? String(anchors[section]).split('|') : null;
+        var target = byId(section) || ((old && (old[0] === pane) && old[1]) ? byId(old[1]) : null);
+
+        if (target && target.classList.contains('pg-sm-drawer')) {
+            reopen({ drawer: target.id, drawerScroll: 0 });
+        } else {
+            jump(section);
+        }
     }
 
 
@@ -17261,7 +17572,16 @@ window.pgCodeEditorReady = function (markup, done) {
 
         // A card that left for a page of Connections opens that page.
         if (section && away[String(section)]) {
-            window.location.assign(away[String(section)]);
+
+            if (dirty) {
+                askAway().then(function (agreed) {
+                    if (agreed) {
+                        window.location.assign(away[String(section)]);
+                    }
+                });
+            } else {
+                window.location.assign(away[String(section)]);
+            }
 
             return;
         }
@@ -17326,7 +17646,7 @@ window.pgCodeEditorReady = function (markup, done) {
             choose(key);
 
         } else if (pending) {
-            jump(pending);
+            land(pending);
             pending = '';
         }
     }

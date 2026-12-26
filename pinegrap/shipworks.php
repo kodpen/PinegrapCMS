@@ -673,7 +673,8 @@ switch ($_REQUEST['action'] ?? '') {
         // Update shipped quantity for all order items for this recipient
         // to what the parcel holds (pg_shipping_sent_items()): the quantity
         // ordered, less what was refunded before it was sent and what a pack
-        // closed short left out. Without a number a second parcel cannot be
+        // closed short left out, and of a line the shop holds a part of what
+        // is here. Without a number a second parcel cannot be
         // told from the first one reported again, so the rest is not counted.
         $sent_items = ($tracking_number !== '')
             ? pg_shipping_sent_items_read((int) $order_id, (int) $ship_to_id, array_merge(
@@ -683,10 +684,17 @@ switch ($_REQUEST['action'] ?? '') {
         if (!$sent_items) {
             $sent_pack = pg_shipping_sent_pack((int) $ship_to_id);
             $sent_items = pg_shipping_mark_items(pg_shipping_mark_lines((array) db_items(
-                "SELECT id, quantity, shipped_quantity FROM order_items WHERE ship_to_id = '$ship_to_id' ORDER BY id"), (int) $ship_to_id, $sent_pack), $sent_pack, false);
+                "SELECT id, quantity, shipped_quantity, show_shipped_quantity FROM order_items WHERE ship_to_id = '$ship_to_id' ORDER BY id"), (int) $ship_to_id, $sent_pack), $sent_pack, false);
         }
 
+        $short_items = array();
+
         foreach ($sent_items as $sent_item) {
+            if (!empty($sent_item['waits'])) {
+                $short_items[$sent_item['id']] = $sent_item['shipped_quantity'];
+                continue;
+            }
+
             db(
                 "UPDATE order_items
                 SET
@@ -694,6 +702,8 @@ switch ($_REQUEST['action'] ?? '') {
                     shipped_quantity = '" . $sent_item['shipped_quantity'] . "'
                 WHERE id = '" . $sent_item['id'] . "'");
         }
+
+        pg_units_left_write((int) $order_id, $short_items, true);
 
         // If the tracking number is not blank, then record it through the
         // shipment write path. A number already on this recipient stays one

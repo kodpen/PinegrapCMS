@@ -142,7 +142,7 @@ function test_list_view_export_values_erp_screens_use_the_helpers()
 	$screens = array(
 		'includes/fn/erp_account_list.php' => 'erp_list_export_account(',
 		'erp_invoices.php' => 'erp_list_export_invoice(',
-		'erp_waybills.php' => 'erp_list_export_waybill(',
+		'includes/fn/erp_waybill_list.php' => 'erp_list_export_waybill(',
 		'erp_cash.php' => 'erp_list_export_till(',
 		'erp_inbox.php' => 'erp_list_export_inbox(',
 	);

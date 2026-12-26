@@ -54,7 +54,10 @@ function test_pasted_site_wrong_lines_stay_as_typed()
 // What add_order_item() refuses is told beside its line, not above the box.
 function test_pasted_site_the_carts_refusal_stands_beside_the_line()
 {
-	pg_assert_contains("\$by_cart[\$id] ?? pg_pasted_site_refusal(", pg_test_function_source('pg_pasted_site_read'));
+	$read = pg_test_function_source('pg_pasted_site_read');
+	pg_assert_contains("\$by_cart[\$id] ?? pg_pasted_site_refusal(", $read);
+	pg_assert_contains("pg_event_ticket_only(array_keys(\$read['items']))", $read, 'an event\'s tickets, asked once for the list');
+	pg_assert_contains("pg_line_quantity_refusal_html(\$line['reason'])", pg_test_function_source('pg_pasted_site_box_html'), 'with the link to the event');
 	pg_assert_contains('pg_line_quantity_refusal_take()', pg_test_function_source('pg_pasted_site_add'));
 	pg_assert_contains("\$kept['refused'] = \$by_cart + \$done['refused'];", pg_test_function_source('pg_pasted_site_post'));
 	pg_assert_contains("\$kept['refused'] ?? array()", pg_test_function_source('pg_pasted_site_box'));

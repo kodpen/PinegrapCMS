@@ -146,6 +146,9 @@ function get_catalog_detail($properties) {
     
     // if item is a product, then set product properties
     if ($item['type'] == 'product') {
+        // A ticket of an event has no add button but the link to its dates.
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/event_ticket_only.php');
+        $row = pg_event_ticket_only_rows(array(array('id' => $item['id']) + $row))[0];
         $item['price'] = $row['price'];
         $item['selection_type'] = $row['selection_type'];
         $item['inventory'] = $row['inventory'];
@@ -990,6 +993,11 @@ function get_catalog_detail($properties) {
         
         $form->remove();
         
+        if (pg_product_attribute_role_ids(PG_ATTRIBUTE_ROLE_VIEW)) {
+            require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_view_shop.php');
+            $output = pg_product_view_page($output, array_column($products, 'id'), $item_is_product ? $item['id'] : 0, PATH, PG_PRODUCT_VIEW_CLASSIC);
+        }
+
         return
             '<div class="software_catalog_detail">
                 ' . $output . '
@@ -1600,6 +1608,11 @@ function get_catalog_detail($properties) {
         $content = $form->prepare($content);
 
         $form->remove();
+
+        if (pg_product_attribute_role_ids(PG_ATTRIBUTE_ROLE_VIEW)) {
+            require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_view_shop.php');
+            $content = pg_product_view_page($content, array_column($products, 'id'), $item_is_product ? $item['id'] : 0, PATH, PG_PRODUCT_VIEW_CLASSIC);
+        }
 
         return
             '<div class="software_catalog_detail">

@@ -1,6 +1,6 @@
 ---
 name: invoice-india-papers
-description: "A seller in India's ERP invoice: the HS code under a line (gtip), the place of supply by the order's addresses, which papers carry them, why the title does not follow a zero tax's reason yet"
+description: "A seller in India's ERP invoice: the HS code under a line (gtip), the place of supply by the order's addresses, which papers carry them"
 ---
 
 ## What does the invoice of a seller in India carry beside others'?
@@ -17,11 +17,10 @@ description: "A seller in India's ERP invoice: the HS code under a line (gtip), 
 - The addresses the tax was taken at: the recipient's state, the billing one for a line that is not sent, the seller's own state for a counter sale. Several recipients: each state once. Outside India: the country's name.
 - An invoice without an order: the account's state. No state known: no row.
 
-## Why does the title not say "Bill of Supply" yet?
-- A line delivered inside India with a stored rate of 0 may be exempt goods, an address in no tax zone, or a zone at 0: `order_items` keeps the rate and not the reason. A shop that forgot one state's zone would head taxable goods "Bill of Supply".
-- An order sold as Tax-Exempt keeps the invoice's title (`plans/named-tax-parts-india.md`).
+## Which title does it carry?
+- Bill of Supply, Invoice-cum-Bill of Supply or the invoice's, by why the goods were sold without tax: `papers-follow-the-tax-reason.md`.
 - `erp_invoice_items.vat_exemption_code` is not used for it: it holds Turkey's three-digit codes.
 
 Tests: `tests/erp_india_papers_test.php`.
 
-Related: docs/memory/commerce/invoice-title-by-country.md, docs/memory/commerce/no-tax-outside-the-tax-area.md, docs/memory/erp/erp-invoice-document-pdf.md
+Related: docs/memory/commerce/papers-follow-the-tax-reason.md, docs/memory/commerce/invoice-title-by-country.md, docs/memory/commerce/no-tax-outside-the-tax-area.md, docs/memory/erp/erp-invoice-document-pdf.md

@@ -1951,6 +1951,12 @@ function pg_list_edit_table($url, $columns)
             }
         }
 
+        // The marks a box of a finer price is written out with
+        // (erp_price_box_marks_told()); the page loads pg_price_box.js.
+        if (isset($column['price_box'])) {
+            $entry['price_box'] = (array) $column['price_box'];
+        }
+
         // A searching select asks this address for its choices as the
         // operator types (GET source&q=text answering {results: [{id, text}]}).
         if (isset($column['source'])) {
@@ -3313,9 +3319,9 @@ function output_header($properties = false)
     // the bar's controls stand in the main menu's drawer: that is the Page
     // Design Studio, which has an Assistant of its own. Read from the
     // rights, the config row and the user row the header already holds, the
-    // person's "May use assistants" once the talk's schema step has run; a
-    // registered agent is asked once a session in a while
-    // (pg_assistant_panel_agents()).
+    // person's "May use assistants" once the talk's schema step has run; the
+    // model assistants the column lists are asked only when neither of the
+    // product's own is on (pg_assistant_panel_models()).
     $output_ask_button = '';
     $output_ask_drawer = '';
     $output_ask_script = '';
@@ -3329,7 +3335,8 @@ function output_header($properties = false)
         // loaded: the button's own question then finds the answer kept
         // and asks no query.
         $output_ask_shown = pg_assistant_panel_shown(true, $user)
-            && (pg_assistant_panel_offered($output_workspace_rights, $output_ask_config, false) || pg_assistant_panel_agents());
+            && (pg_assistant_panel_offered($output_workspace_rights, $output_ask_config, false)
+                || pg_assistant_panel_offered($output_workspace_rights, $output_ask_config, pg_assistant_panel_models()));
     }
     if ($output_ask_shown) {
         $output_assistant_open = pg_assistant_panel_is_open();
@@ -4309,9 +4316,14 @@ function pg_shortcuts_dialog()
  */
 function pg_picture_tr_auto_tag()
 {
-    if (!defined('USER_LOGGED_IN') || !USER_LOGGED_IN || !function_exists('pg_picture_tr_marked')) {
+    if (!defined('USER_LOGGED_IN') || !USER_LOGGED_IN) {
         return '';
     }
+
+    // Every panel page asks the marks: the two files that read them, and the
+    // whole family only for a row that waits.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/picture_translation.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/picture_drawing.php');
 
     // An animation's rows come marked (anim): the script takes one under its
     // bound of frames times pixels. One found too large to copy is left out
@@ -4322,6 +4334,7 @@ function pg_picture_tr_auto_tag()
         // A drawing whose picture is still missing comes first.
         return array_merge(pg_picture_drawing_queue(), pg_picture_tr_marked() ? pg_picture_tr_queue_kinds(200) : array());
     }, function ($rows) {
+        pg_picture_load();
         $file = 'assets/js/picture_auto.js';
 
         return pg_image_editor_includes() . pg_picture_tr_auto_script(OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/' . $file . '?v=' . (int) @filemtime(PG_FUNCTIONS_DIR . '/' . $file), $rows);
@@ -4960,12 +4973,12 @@ function output_menu($properties = false)
             // The row's count is the orders All Orders' quick filter "To ship"
             // keeps, over every period: the entry under All Orders opens that
             // list, so the opened panel shows what the count is about.
+            require_once(PG_FUNCTIONS_DIR . '/includes/fn/menu_to_ship.php');
             $orders_to_ship = pg_order_to_ship_menu_count();
             $menu_items[10]['badge'] = $orders_to_ship['count'];
-            $menu_items[10]['badge_title'] = lang(array('string' => '{var:1} order(s) to ship', 'vars' => $menu_items[10]['badge']));
-            if ($menu_items[10]['badge'] > 0) {
-                $menu_items[10]['data-bs-content'] .= '<a href=\'' . OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/' . h(pg_order_to_ship_menu_url($orders_to_ship['oldest'], time())) . '\'' . $output_parent_target . ' data-pg-menu-label=\'' . h(lang('To ship')) . '\' class=\'btn btn-link pg-link-body-emphasis text-start text-decoration-none text-truncate bi bi-box-seam bi-me-2 pg-menu-has-badge\'>' . lang('To ship') . pg_menu_count_badge($menu_items[10]['badge'], $menu_items[10]['badge_title']) . '</a>';
-            }
+            $menu_items[10]['badge_title'] = pg_menu_to_ship_title($orders_to_ship['count']);
+            $menu_items[10]['row_attributes'] = pg_menu_to_ship_mark($orders_to_ship, true);
+            $menu_items[10]['data-bs-content'] .= pg_menu_to_ship_entry($orders_to_ship, $output_parent_target);
             $menu_items[10]['data-bs-content'] .= '<hr class=\'divider my-3\' />';
             $menu_items[10]['data-bs-content'] .= '<a href=\'' . OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/view_orders.php?status=incomplete\'' . $output_parent_target . ' class=\'btn btn-link pg-link-body-emphasis text-start text-decoration-none text-truncate bi bi-basket bi-me-2\'>' . lang('Shopping Carts') . '</a>';
             $menu_items[10]['data-bs-content'] .= '<a href=\'' . OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/view_orders.php?type=online\'' . $output_parent_target . ' class=\'btn btn-link pg-link-body-emphasis text-start text-decoration-none text-truncate bi bi-cart bi-me-2\'>' . lang('All Online Orders') . '</a>';
@@ -5837,6 +5850,7 @@ function output_menu($properties = false)
         case 'view_order.php':
         case 'edit_order_answers.php':
         case 'edit_order_tax_number.php':
+        case 'edit_order_staff_note.php':
         case 'order_proof.php':
         case 'view_orders_for_contact.php':
         case 'add_order.php':
@@ -6245,7 +6259,7 @@ function pg_menu_explorer_side($area, $user, $toolbar, &$menu_tail)
         'api'     => OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/api.php',
         'base'    => OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/',
         'target'  => ($toolbar == true) ? '_parent' : '',
-        'quick'   => pg_explorer_side_quick($area, (int) $user['role'], $erp),
+        'quick'   => pg_explorer_side_quick($area, (int) $user['role'], $erp, pg_schema_has('file_versions', 'artifact')),
         'loading' => lang('Loading…'),
         'error'   => lang('Something went wrong. Please try again.'),
         'retry'   => lang('Try again'),

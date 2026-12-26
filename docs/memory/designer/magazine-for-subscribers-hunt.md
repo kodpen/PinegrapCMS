@@ -12,7 +12,7 @@ module: order_access_account
 - A reader who holds a folder without an end was not told at the checkout that a product for a folder inside it adds nothing: `commerce/order-access-account.md`.
 
 ## How are free and paid articles of one form kept apart?
-- Two story pages, one in the private folder, each with a filter on a field of the form, and a list for each: a list has one detail page. Comments and views belong to the story page, so an article that changes sides loses them (#19424); its old address leads to the other page ([[record-view-moved-record]]). An article that is a page of its own keeps them when its folder changes.
+- Two story pages, one in the private folder, each with a filter on a field of the form, and a list for each: a list has one detail page. An article that changes sides keeps its comments and views ([[comment-record-threads]]); its old address leads to the other page ([[record-view-moved-record]]). An article that is a page of its own keeps them when its folder changes.
 
 ## What read clean?
 - The feed (title, link, date, category), sitemap, search results, list pages, PDF and feed addresses of a paid article for a visitor and for a reader without access.
@@ -21,7 +21,7 @@ module: order_access_account
 
 ## What was left?
 - #19419 a designed order page and receipt say nothing of the opened account or of access that waits; #19420 "Summarize with AI" under a private article; #19421 the tab title of a refusal.
-- With a decision: #19422 quantity 8 for eight people; #19423 how a visitor learns that an article is for subscribers and where to subscribe; #19424 an article that changes sides; #19425 sign-up ends on My Account.
+- With a decision: #19422 quantity 8 for eight people; #19423 how a visitor learns that an article is for subscribers and where to subscribe; #19425 sign-up ends on My Account.
 - Not tried: card payment and renewals, a site in two languages, the page cache switched on, ActivityPub, a campaign sent for real.
 
 Related: docs/memory/commerce/product-access-grants-hunt.md, docs/memory/commerce/membership-one-year-hunt.md, docs/memory/designer/design-template-magazine-refresh.md

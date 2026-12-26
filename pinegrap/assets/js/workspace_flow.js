@@ -12194,7 +12194,8 @@
             config.retry_after = (after.value === '') ? '' : clamp(parseInt(after.value, 10) || 1, 1, afterMax);
             refreshNode(node);
         });
-        box.appendChild(field(t('fl_self_retry'), times, t('fl_self_retry_help')));
+        // Work somebody else does is not done twice (flow_retry.php).
+        box.appendChild(field(t('fl_self_retry'), times, ((retry.work || []).indexOf(node.kind) < 0) ? t('fl_self_retry_help') : t('fl_self_retry_work_help')));
         box.appendChild(field(t('fl_self_retry_after'), after, t('fl_self_retry_after_help')));
     }
 
@@ -14665,8 +14666,9 @@
 
         window.PGWsFlowAssistLimits.draw(panel, node, {
             K: K,
-            bounds: assist.limits || { changes_max: 200, time_min: 1, time_max: 120, steps_max: 12, tokens_max: 10000000, closes_max: 720 },
+            bounds: assist.limits || { changes_max: 200, made_max: 20, made: 5, time_min: 1, time_max: 120, steps_max: 12, tokens_max: 10000000, closes_max: 720 },
             records_max: assist.records_max || 50,
+            made_folders: assist.made_folders || [],
             edit: state.edit,
             // "Second pair of eyes" in Decisions
             // (assets/js/workspace_flow_assist_second.js).
@@ -16170,16 +16172,24 @@
         changeAskFields(box, node);
     }
 
+    // Whether a change box completes a submission, which writes to people.
+    function changeFinishes(config) {
+        return (config.record === 'form') && (config.action !== 'delete') && !!config.fields && [true, 1, '1', 'true', 'yes'].indexOf(config.fields.complete) !== -1;
+    }
+
     // A role-3 member's own flow proposes its change on an approval request
-    // to its owner (ws_step_change_ask()): the channel it asks in and the
-    // hours it stays open (channel_id, closes_in, as an approval box's).
+    // to its owner (ws_step_change_ask()), and so does anybody's that
+    // completes a submission: the channel it asks in and the hours it stays
+    // open (channel_id, closes_in, as an approval box's).
     function changeAskFields(box, node) {
-        if (!memberOwn()) {
+        var finishes = changeFinishes(node.config);
+
+        if (!memberOwn() && !finishes) {
             return;
         }
 
         channelField(box, node, t('fl_approval_channel'), t('fl_post_pick'));
-        box.appendChild(el('p', 'pg-field-help mt-0', t('fl_change_ask_help')));
+        box.appendChild(el('p', 'pg-field-help mt-0', t(finishes ? 'fl_change_form_help' : 'fl_change_ask_help')));
         closesField(box, node);
     }
 
@@ -16192,8 +16202,14 @@
         Object.keys(config.fields).forEach(function (name) {
             var meta = fields[name] || { kind: 'text', label: name, values: [], labels: {} };
             var input = changeInput(meta, config.fields[name], function (value) {
+                var finished = changeFinishes(config);
+
                 config.fields[name] = value;
                 refreshNode(node);
+
+                if (changeFinishes(config) !== finished) {
+                    drawSettings();
+                }
             });
             var row = field(meta.label, input);
 
@@ -19657,11 +19673,9 @@
             wrap.appendChild(el('p', 'small wsf-run-result', step.result));
         }
 
-        var record = assistRecord(node, step);
-
-        if (record) {
+        assistRecords(node, step).forEach(function (record) {
             wrap.appendChild(record);
-        }
+        });
 
         var fixes = emptyFixes(node, step);
 
@@ -19743,18 +19757,33 @@
         return wrap;
     }
 
+    // The entries of a box, in its pass, in the run's assist list: one for
+    // each job, oldest first.
+    function assistJobs(node, step) {
+        var pass = (step && step.pass) || 0;
+
+        return (node.kind === 'assist') && step && state.run ? (state.run.assist || []).filter(function (one) {
+            return (one.node_id === node.id) && ((one.pass || 0) === pass);
+        }) : [];
+    }
+
+    // The job records of a box, the latest try first.
+    function assistRecords(node, step) {
+        return assistJobs(node, step).reverse().map(function (one) {
+            return assistRecord(node, step, one);
+        }).filter(Boolean);
+    }
+
     // The job record of an assistant box in the run shown (the run's assist
     // list, assist_record.php): a head with the run's time and version and
     // the job's state, six figures as the figure grid draws them, the log a
     // row a line (its time, a tile by the line's kind, the sentence with its
     // details, the tokens it cost) in an area of its own that scrolls, and
     // Open the work card. A job that never started says why in place of the
-    // log. Null for another kind, or a box with no record yet.
-    function assistRecord(node, step) {
-        var pass = (step && step.pass) || 0;
-        var found = (node.kind === 'assist') && step && state.run ? (state.run.assist || []).filter(function (one) {
-            return (one.node_id === node.id) && ((one.pass || 0) === pass);
-        }).pop() : null;
+    // log. Null for another kind, or a box with no record yet. A box tried
+    // again has a job for each try: the one given, else the latest.
+    function assistRecord(node, step, one) {
+        var found = one || assistJobs(node, step).pop();
         var record = found && found.record;
 
         if (!record) {
@@ -19769,7 +19798,7 @@
         tile.setAttribute('aria-hidden', 'true');
         tile.appendChild(K.icon('bi-clock-history'));
         head.appendChild(tile);
-        words.appendChild(el('span', 'wsf-assist-record-kicker', t('fl_assist_record_head', when(state.run.started_at), state.run.version)));
+        words.appendChild(el('span', 'wsf-assist-record-kicker', (found.job ? t('fl_assist_record_try', found.job) + ' · ' : '') + t('fl_assist_record_head', when(state.run.started_at), state.run.version)));
         words.appendChild(el('strong', 'wsf-assist-record-title', record.title || t('fl_assist_record')));
         head.appendChild(words);
 
@@ -19845,7 +19874,7 @@
             undo.type = 'button';
             undo.appendChild(K.icon('bi-arrow-counterclockwise'));
             undo.appendChild(document.createTextNode(t('fl_assist_undo_run')));
-            undo.setAttribute('data-refocus', 'assist-undo-' + node.id);
+            undo.setAttribute('data-refocus', 'assist-undo-' + node.id + (found.job ? '-' + found.job : ''));
             undo.addEventListener('click', function () {
                 assistUndoRun(undo, record);
             });
@@ -19858,7 +19887,7 @@
             var link = el('a', 'pg-button pg-button-ghost pg-button-sm', t('fl_assist_record_card'));
 
             link.href = record.card_url;
-            link.setAttribute('data-refocus', 'assist-card-' + node.id);
+            link.setAttribute('data-refocus', 'assist-card-' + node.id + (found.job ? '-' + found.job : ''));
             foot.appendChild(link);
             footed = true;
         }
@@ -20022,11 +20051,9 @@
             box.appendChild(el('p', 'small mb-1 wsf-run-result', step.result));
         }
 
-        var record = assistRecord(node, step);
-
-        if (record) {
+        assistRecords(node, step).forEach(function (record) {
             box.appendChild(record);
-        }
+        });
 
         var fixes = emptyFixes(node, step);
 

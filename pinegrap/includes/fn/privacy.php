@@ -856,12 +856,11 @@ function pg_consent_checkout_sms_answers($shown, $ghost, $phone, $posted, $count
 
 /**
  * Record the e-mail marketing answer a checkout has just written to the
- * contact (billing_information.php, express_order.php, submit_order()). The
- * handlers call it right after the UPDATE contacts that carries opt_in, in
- * the branch that runs only when the contact is updated, so the log holds
- * what the contact holds: a submit refused or never paid afterwards keeps its
- * row, and a signed-in buyer whose card is not updated adds none. A repeated
- * answer writes nothing (pg_consent_log_answers()).
+ * contact (billing_information.php, express_order.php, submit_order()). It is
+ * called right after the write that carries opt_in, by the handlers where the
+ * contact is updated and by pg_checkout_opt_in_alone() where it is not, so the
+ * log holds what the contact holds: a submit refused or never paid afterwards
+ * keeps its row. A repeated answer writes nothing (pg_consent_log_answers()).
  *
  * @param mixed $email             the billing e-mail address written to the contact
  * @param mixed $user_id           the buyer's account, empty for a guest
@@ -1202,6 +1201,11 @@ function pg_privacy_erase_tables()
         'ws_events_in'                 => array('find' => array('id' => 'flow_event_ids'), 'action' => 'delete', 'fields' => array()),
         'ws_scheduled_queue'           => array('find' => array('id' => 'flow_start_ids'), 'action' => 'delete', 'fields' => array()),
         'ws_flow_runs_open'            => array('table' => 'ws_flow_runs', 'find' => array('id' => 'flow_open_ids'), 'action' => 'anonymise', 'fields' => array('status' => 'cancelled')),
+        // Other people's that mention the person in their words go on without
+        // the mention.
+        'ws_events_in_said'            => array('table' => 'ws_events_in', 'find' => array('id' => 'flow_said_event_ids'), 'action' => 'anonymise', 'fields' => array('payload' => '{name}')),
+        'ws_scheduled_queue_said'      => array('table' => 'ws_scheduled_queue', 'find' => array('id' => 'flow_said_start_ids'), 'action' => 'anonymise', 'fields' => array('context' => '{name}')),
+        'ws_flow_runs_said'            => array('table' => 'ws_flow_runs', 'find' => array('id' => 'flow_said_run_ids'), 'action' => 'anonymise', 'fields' => array('context' => '{name}')),
         // The records an assistant's job worked on and the lines of its log,
         // then the changes proposed to the contact or the person's current
         // account in the Workspace, a card of many records included: who,
@@ -1370,8 +1374,9 @@ function pg_privacy_erase_tables()
         // The person's rooms in the Workspace stay with what was said in
         // them; the names the software wrote there and the tie to the record
         // that goes do not (pg_privacy_ws_names_scope()). An e-mail, SMS or
-        // WhatsApp conversation stays whole, so ws_mail_conversations and
-        // ws_mail_items are no entries.
+        // WhatsApp conversation stays whole: only the retention rule names
+        // conversations to this entry, an erasure never does.
+        'ws_mail_conversations' => array('last' => 1, 'files' => 'pg_privacy_mail_conversations_erase', 'find' => array('id' => 'mail_conversation_ids'), 'action' => 'delete', 'fields' => array()),
         // The lines read the guest's name and the room, the channel's name the
         // guest's, the room is found by the channel's tie: hence the marks.
         'ws_own_lines' => array('table' => 'ws_messages', 'find' => array('id' => 'ws_line_ids'), 'action' => 'anonymise', 'fields' => array(
@@ -1498,6 +1503,8 @@ function pg_privacy_erase_tables()
         'ws_wtable_site_people'        => array('find' => $user, 'action' => 'delete', 'fields' => array()),
         // The mail signature, the meeting address, the working hours.
         'ws_profiles'                  => array('find' => $user, 'action' => 'delete', 'fields' => array()),
+        // What an hour of theirs is billed at.
+        'ws_time_rates'                => array('find' => $user, 'action' => 'delete', 'fields' => array()),
         // The notes nobody else reads (includes/fn/privacy_own_notes.php).
         'ws_notes'                     => array('files' => 'pg_privacy_own_notes_erase', 'find' => $user, 'action' => 'delete', 'fields' => array()),
         // The Data tables nobody else opens (includes/fn/privacy_own_tables.php),
@@ -1624,6 +1631,7 @@ function pg_privacy_erase_tables()
             // later reads it as the two required documents accepted.
             'legal_acceptance'         => null,
             'notes'                    => null,
+            'staff_note'               => null,
             // The person's own key code, whose notes may name them.
             'key_code'                 => '',
             'user_id'                  => 0,
@@ -1786,6 +1794,9 @@ function pg_privacy_erase_labels()
         'ws_events_in'                 => lang('Events waiting for flows'),
         'ws_scheduled_queue'           => lang('Queued starts of flows'),
         'ws_flow_runs_open'            => lang('Flow runs still open, cancelled'),
+        'ws_events_in_said'            => lang('Other events waiting for flows that mention the person'),
+        'ws_scheduled_queue_said'      => lang('Other queued starts of flows that mention the person'),
+        'ws_flow_runs_said'            => lang('Other flow runs that mention the person'),
         'ws_assist_items'              => lang('Records assistants worked on in the Workspace'),
         'ws_assist_jobs'               => lang('Logs of the assistants\' jobs in the Workspace'),
         'ws_ai_changes'                => lang('Changes proposed in the Workspace, emptied of values'),
@@ -1811,6 +1822,7 @@ function pg_privacy_erase_labels()
         'consent_log'                  => lang('Consents'),
         'ws_approval_guests'           => lang('Workspace approvals'),
         'ws_events'                    => lang('Customer visits'),
+        'ws_mail_conversations'        => lang('Customer conversations'),
         'ws_own_lines'                 => lang('Lines the Workspace wrote with the name'),
         'ws_guest_sessions'            => lang('Browser sessions of Workspace guests'),
         'ws_channels'                  => lang('Workspace channels about the person'),
@@ -1843,6 +1855,7 @@ function pg_privacy_erase_labels()
         'comment_likes'                => lang('Comment likes'),
         'ws_wtable_site_people'        => lang('Named on a data table\'s site access'),
         'ws_profiles'                  => lang('Workspace profile'),
+        'ws_time_rates'                => lang('Hourly rates'),
         'ws_notes'                     => lang('Own Workspace notes'),
         'ws_wtables'                   => lang('Own data tables'),
         'membership_activations'       => lang('Requests to activate a membership'),
@@ -2496,7 +2509,7 @@ function _pg_privacy_erase_document_mail_rows(array $scope)
     $accounts = _pg_privacy_export_in('account_id', $scope['account_ids']);
     $own = array();
 
-    foreach (array('invoice' => 'erp_invoices', 'quote' => 'erp_quotes') as $type => $table) {
+    foreach (array('invoice' => 'erp_invoices', 'quote' => 'erp_quotes', 'receipt' => 'erp_cash_transactions') as $type => $table) {
         if (($accounts !== '') && pg_schema_has($table, 'account_id')) {
             $own[] = "((doc_type = '" . $type . "') AND (doc_id IN (SELECT id FROM " . $table . " WHERE " . $accounts . ")))";
         }

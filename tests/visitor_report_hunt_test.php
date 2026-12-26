@@ -42,7 +42,7 @@ function test_visitor_report_detail_page_stays_in_range()
 function test_visitor_report_detail_page_read_after_count()
 {
 	$source = visitor_report_hunt_source();
-	$count = strpos($source, '$detail_total = (int) db_value("SELECT COUNT(*) FROM visitors $sql_text_joins $where");');
+	$count = strpos($source, '$detail_total = $raw_count;');
 	$clamp = strpos($source, '$detail_page = pg_visitor_report_detail_page(');
 	$limit = strpos($source, 'LIMIT $detail_page_size OFFSET $detail_offset');
 
@@ -91,4 +91,41 @@ function test_visitor_report_export_links_without_pager()
 
 	pg_assert_true($bar !== false && $pager !== false && $pager_end !== false, 'the bar asks for a visit, the pager for more than one page');
 	pg_assert_true($csv !== false && $excel !== false, 'both export links are built outside the pager');
+}
+
+// The groups of a date report are read by quarter of an hour, so the date is
+// worked out once a quarter; the outer totals carry the names of the inner.
+function test_visitor_report_date_groups_by_quarter()
+{
+	$from = strtotime('2026-01-05 00:00:00 UTC');
+	$to = strtotime('2026-01-06 00:00:00 UTC');
+	$expressions = array("FROM_UNIXTIME(visitors.start_timestamp, '%Y')", "FROM_UNIXTIME(CASE WHEN visitors.start_timestamp < 900 THEN visitors.start_timestamp + 3600 ELSE visitors.start_timestamp END, '%m')");
+	$totals = 'COUNT(*) AS row_count, COALESCE(SUM(visitors.page_views), 0) AS page_views';
+
+	pg_assert_same(
+		"SELECT FROM_UNIXTIME(quarters.quarter, '%Y') AS sb1, FROM_UNIXTIME(CASE WHEN quarters.quarter < 900 THEN quarters.quarter + 3600 ELSE quarters.quarter END, '%m') AS sb2, SUM(quarters.row_count) AS row_count, SUM(quarters.page_views) AS page_views"
+		. ' FROM (SELECT MIN(visitors.start_timestamp) AS quarter, ' . $totals . ' FROM visitors WHERE 1 GROUP BY visitors.start_timestamp DIV 900) AS quarters',
+		pg_visitor_report_date_groups_sql($expressions, array('year', 'month'), $totals, 'FROM visitors WHERE 1', $from, $to),
+		'year and month'
+	);
+	pg_assert_same('', pg_visitor_report_date_groups_sql($expressions, array('year', 'country'), $totals, 'FROM visitors', $from, $to), 'a country among them');
+	pg_assert_same('', pg_visitor_report_date_groups_sql(array(), array(), $totals, 'FROM visitors', $from, $to), 'no grouping');
+	pg_assert_same('', pg_visitor_report_date_groups_sql($expressions, array('year'), $totals, 'FROM visitors', $from, $to), 'names and expressions do not match');
+}
+
+// A day never cuts a quarter of an hour: the offsets and clock changes fall on
+// one. A window with a change that does not keeps the plain query.
+function test_visitor_report_zones_change_on_a_quarter()
+{
+	$from = strtotime('2012-01-01 00:00:00 UTC');
+	$to = strtotime('2030-01-01 00:00:00 UTC');
+	$sql = function ($from, $to, $zone) {
+		return pg_visitor_report_date_groups_sql(array('visitors.start_timestamp'), array('day'), 'COUNT(*) AS row_count', 'FROM visitors', $from, $to, $zone);
+	};
+
+	foreach (array('Europe/Istanbul', 'Europe/Berlin', 'America/St_Johns', 'Asia/Kathmandu', 'Australia/Lord_Howe', 'Pacific/Chatham', 'UTC') as $zone) {
+		pg_assert_true($sql($from, $to, $zone) !== '', $zone);
+	}
+
+	pg_assert_same('', $sql(strtotime('2009-01-01 00:00:00 UTC'), strtotime('2010-01-01 00:00:00 UTC'), 'America/St_Johns'), 'the clocks changed at 00:01');
 }

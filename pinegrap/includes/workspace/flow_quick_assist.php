@@ -78,7 +78,7 @@ function ws_flow_quick_assist_levels($proposes, $ceiling)
     $out = array();
 
     foreach (array_keys(ws_assist_area_rows()) as $area) {
-        $out[$area] = ws_assist_level_min((($proposes === null) || in_array($area, $proposes, true)) ? 'propose' : 'read', $ceiling);
+        $out[$area] = ws_assist_area_level_kept($area, ws_assist_level_min((($proposes === null) || in_array($area, $proposes, true)) ? 'propose' : 'read', $ceiling));
     }
 
     return $out;

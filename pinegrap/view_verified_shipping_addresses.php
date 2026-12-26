@@ -20,26 +20,15 @@ include('init.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/list_table.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/forms/verified_shipping_address_form.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/verified_shipping_address_list_edit.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/verified_shipping_address_list.php');
 
-// check if foreign states exist
-$foreign_states = (bool) db_value(
-    "SELECT COUNT(*)
-    FROM states
-    LEFT JOIN countries ON states.country_id = countries.id
-    WHERE countries.default_selected = '0'");
+// The states, for the filter and the quick edit's pick list, and whether one
+// belongs to another country than the default.
+$list_states = pg_verified_address_list_states();
+$states = $list_states['states'];
+$foreign_states = $list_states['foreign'];
 
-// get all states for state filter pick list
-$states = db_items(
-    "SELECT
-        states.id,
-        states.name,
-        countries.name AS country_name,
-        countries.code AS country_code
-    FROM states
-    LEFT JOIN countries ON states.country_id = countries.id
-    ORDER BY countries.name ASC, states.name ASC");
-
-$quick_edit = pg_verified_address_quick_edit_columns(pg_verified_address_state_options((array) $states, $foreign_states));
+$quick_edit = pg_verified_address_quick_edit_columns(pg_verified_address_state_options($states, $foreign_states));
 
 // A value changed in place on the list (pg_list_edit_request() in
 // includes/fn/output.php), answered in JSON before the screen is drawn, with
@@ -99,63 +88,22 @@ foreach (pg_geo_state_option_labels($states, $foreign_states) as $state) {
 // The columns this list sorts by, in the order the table shows them.
 // pg_list_state() keeps the choice in the session as a code, so it survives
 // a language change, and falls back to the default for anything else.
-$sort_columns = array(
-    'company'       => lang('Company'),
-    'address_1'     => lang('Address 1'),
-    'address_2'     => lang('Address 2'),
-    'city'          => lang('City'),
-    'state'         => lang('State'),
-    'zip_code'      => lang('Zip Code'),
-    'country'       => lang('Country'),
-    'created'       => lang('Created'),
-    'last_modified' => lang('Last Modified'),
-);
-
-$sort_default = array('sort' => 'last_modified', 'order' => 'desc');
+$sort_columns = pg_verified_address_list_sort_columns();
+$sort_default = pg_verified_address_list_sort_default();
 
 $list_state = pg_list_state('view_verified_shipping_addresses', $sort_columns, $sort_default);
 $sort_levels = $list_state['sorts'];
 
-// The country column shows the name in the panel's language, so it sorts
-// by that name, not by the stored English one.
-$country_labels = array();
-
-foreach (db_items("SELECT code, name FROM countries") as $country) {
-    $country_labels[(string) $country['code']] = pg_geo_country_label($country['name'], $country['code']);
-}
-
-// What each sort code orders by. Only codes pg_list_state() let through
-// reach pg_list_order_by(), and it writes nothing but these.
-$order_by = pg_list_order_by($sort_levels, array(
-    'company'       => 'verified_shipping_addresses.company',
-    'address_1'     => 'verified_shipping_addresses.address_1',
-    'address_2'     => 'verified_shipping_addresses.address_2',
-    'city'          => 'verified_shipping_addresses.city',
-    'state'         => 'states.name',
-    'zip_code'      => 'verified_shipping_addresses.zip_code',
-    'country'       => pg_list_label_order('countries.code', $country_labels),
-    'created'       => 'verified_shipping_addresses.created_timestamp',
-    'last_modified' => 'verified_shipping_addresses.last_modified_timestamp',
-));
-
 $all_verified_shipping_addresses = (int) db_value("SELECT COUNT(*) FROM verified_shipping_addresses");
 
-// Every address of the state filter is printed: the list table driver
-// sorts and searches them in the browser (browser mode) and keeps a
-// heading's sort.
-$list_rows = array();
+// The list table driver prints the first rows; the next ones come from its
+// list_table_rows action (includes/panel/lists.php) as the list scrolls.
+$list_source = pg_verified_address_list_source($user, array('state_id' => $_SESSION['software']['ecommerce']['view_verified_shipping_addresses']['state_id'] ?? ''));
+$list_page = ($list_source === null) ? false : pg_list_table_page($list_source, array(), null);
 
-foreach ((array) db_items(pg_verified_address_list_sql(0, $_SESSION['software']['ecommerce']['view_verified_shipping_addresses']['state_id'] ?? '') . " ORDER BY " . $order_by) as $address) {
-    $list_rows[] = array('id' => (int) $address['id'], 'cells' => pg_verified_address_list_cells($address, $quick_edit));
+if ($list_page === false) {
+    output_error(lang('Query failed.'));
 }
-
-$list = pg_list_table_printed(array(
-    'list' => 'view_verified_shipping_addresses',
-    'columns' => pg_verified_address_list_columns(true),
-    'levels' => $sort_levels,
-    'rows' => $list_rows,
-    'edit' => array('url' => 'view_verified_shipping_addresses.php', 'columns' => $quick_edit),
-));
 
 // The state filter sits in the toolbar beside the search box. As a
 // pg-toolbar-filter form it shrinks to the bar: the select is otherwise as
@@ -187,7 +135,7 @@ echo
                     'primary' => array('label' => lang('Create'), 'url' => 'add_verified_shipping_address.php?state_id=' . urlencode($_SESSION['software']['ecommerce']['view_verified_shipping_addresses']['state_id'] ?? ''), 'icon' => 'bi-plus-circle'),
                     'search'  => array($output_state_filter, pg_list_table_search_box('view_verified_shipping_addresses'), pg_list_sort_menu('view_verified_shipping_addresses.php', $sort_columns, $sort_levels, $sort_default)),
                 )) . '
-                ' . pg_list_table_html($list['source'], $list['page'], lang('All Verified Shipping Addresses')) . '
+                ' . pg_list_table_html($list_source, $list_page, lang('All Verified Shipping Addresses')) . '
             </div>
         </div>
     

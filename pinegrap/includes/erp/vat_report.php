@@ -29,7 +29,7 @@ if (!defined('PG_ERP_ENTRY')) {
  * erp_vat_add_expense().
  *
  * @return array ['vat' => array, 'withholding' => array, 'on_behalf' => array], the last the
- *               tax of purchase lines paid on the customer's behalf, which is not deductible
+ *               lines and expenses paid on the customer's behalf, whose tax is not deductible
  */
 function erp_vat_bucket()
 {
@@ -45,7 +45,9 @@ function erp_vat_bucket()
  *
  * The tax of a purchase line paid on the customer's behalf is the
  * customer's: it is kept apart from the tax by rate. What was withheld from
- * the supplier on it stays, as the store declares that itself.
+ * the supplier on it stays, as the store declares that itself. Such a sales
+ * line carries no tax and is no sale at 0 %, so it is kept apart as well; one
+ * that was charged tax all the same stays, as that tax is declared.
  *
  * @param array  $bucket    erp_vat_bucket(), changed in place
  * @param string $key       sales | sales_return | purchase | purchase_return
@@ -73,7 +75,7 @@ function erp_vat_add_document(&$bucket, $key, $document, $lines)
     $paid_on = array('vat' => 0, 'tax2' => 0);
 
     foreach ($lines as $index => $line) {
-        $part = ($purchase && !empty($line['on_behalf'])) ? 'on_behalf' : 'vat';
+        $part = (!empty($line['on_behalf']) && ($purchase || ((int) $line['tax_total'] === 0))) ? 'on_behalf' : 'vat';
         $net = $nets[$index];
         $tax = $taxes[$index];
         $rate = number_format((float) $line['tax_rate'], 3, '.', '');
@@ -389,16 +391,20 @@ function erp_vat_line_bases($document, $lines, $figure, $name = 'net')
 /**
  * Adds an expense's tax to the deductible tax when it is taken back. One that
  * is all tax, paid at customs, goes on a line of its own beside the rate's
- * expenses ('import'): most returns ask for it in a box of its own.
+ * expenses ('import'): most returns ask for it in a box of its own. One paid
+ * on the customer's behalf is kept apart with such purchase lines.
  *
  * @param array $bucket   erp_vat_bucket(), changed in place
- * @param array $expense  erp_expenses row (id, status, tax_deductible,
+ * @param array $expense  erp_expenses row (id, status, tax_deductible, on_behalf,
  *                        tax_rate, net_amount, tax_amount, net_base, tax_base)
  * @return int  The tax added, in the base currency (0 when none)
  */
 function erp_vat_add_expense(&$bucket, $expense)
 {
-    if (((string) $expense['status'] === 'cancelled') || ((int) $expense['tax_deductible'] !== 1) || ((int) $expense['tax_base'] === 0)) {
+    $part = empty($expense['on_behalf']) ? 'vat' : 'on_behalf';
+
+    if (((string) $expense['status'] === 'cancelled')
+        || (($part === 'vat') && (((int) $expense['tax_deductible'] !== 1) || ((int) $expense['tax_base'] === 0)))) {
         return 0;
     }
 
@@ -406,15 +412,15 @@ function erp_vat_add_expense(&$bucket, $expense)
     $import = erp_expense_tax_only($expense);
     $vat_key = 'expense|' . ($import ? 'import' : 'vat') . '|' . $rate;
 
-    if (!isset($bucket['vat'][$vat_key])) {
-        $bucket['vat'][$vat_key] = array('key' => 'expense', 'tax' => 'vat', 'rate' => (float) $expense['tax_rate'], 'net' => 0, 'tax_amount' => 0, 'documents' => array(), 'import' => $import);
+    if (!isset($bucket[$part][$vat_key])) {
+        $bucket[$part][$vat_key] = array('key' => 'expense', 'tax' => 'vat', 'rate' => (float) $expense['tax_rate'], 'net' => 0, 'tax_amount' => 0, 'documents' => array(), 'import' => $import);
     }
 
-    $bucket['vat'][$vat_key]['net'] += (int) $expense['net_base'];
-    $bucket['vat'][$vat_key]['tax_amount'] += (int) $expense['tax_base'];
-    $bucket['vat'][$vat_key]['documents']['e' . (int) $expense['id']] = true;
+    $bucket[$part][$vat_key]['net'] += (int) $expense['net_base'];
+    $bucket[$part][$vat_key]['tax_amount'] += (int) $expense['tax_base'];
+    $bucket[$part][$vat_key]['documents']['e' . (int) $expense['id']] = true;
 
-    return (int) $expense['tax_base'];
+    return ($part === 'vat') ? (int) $expense['tax_base'] : 0;
 }
 
 /**
@@ -422,7 +428,7 @@ function erp_vat_add_expense(&$bucket, $expense)
  * to suppliers, expenses; within each the tax before the second tax, the
  * lower rate first, and the tax paid at import after its rate's expenses.
  *
- * @param array $vat  erp_vat_bucket()['vat']
+ * @param array $vat  erp_vat_bucket()['vat'] or ['on_behalf']
  * @return array
  */
 function erp_vat_sorted($vat)
@@ -531,7 +537,9 @@ function erp_vat_month_parts($from, $to)
  *                       on_behalf_tax the tax of purchase lines paid on the customer's
  *                       behalf, not deductible and so in neither vat nor tax2,
  *     'rates'       => erp_vat_sorted() rows (documents is a count),
+ *     'names'       => erp_vat_names_rows(), sales less returns by the tax's name,
  *     'withholding' => rows by kind, code and rate (net, tax_amount, amount, documents),
+ *     'on_behalf'   => rows as rates, of what was paid on the customer's behalf,
  *     'totals'      => [calculated, deductible_purchases, deductible_expenses,
  *                       deductible, difference, withheld_sales, withheld_purchases,
  *                       tax2_calculated, tax2_deductible, expense_not_deductible],
@@ -546,6 +554,8 @@ function erp_vat_month_parts($from, $to)
  */
 function erp_vat_report($from, $to)
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/erp/vat_report_names.php');
+    $names = array();
     $bucket = erp_vat_bucket();
     $blank = array('count' => 0, 'net' => 0, 'vat' => 0, 'tax2' => 0, 'on_behalf_tax' => 0, 'withholding' => 0, 'total' => 0);
     $kinds = array('sales' => $blank, 'sales_return' => $blank, 'purchase' => $blank, 'purchase_return' => $blank, 'expense' => $blank);
@@ -605,6 +615,7 @@ function erp_vat_report($from, $to)
                 'withholding' => $figures['withholding_base'],
                 'total' => $figures['total_base'],
                 'deductible' => true,
+                'on_behalf' => in_array(true, array_map('erp_on_behalf_marked', $document_lines), true),
                 'cancelled' => $cancelled,
             );
 
@@ -635,6 +646,7 @@ function erp_vat_report($from, $to)
             }
         }
 
+        erp_vat_names_add($names, $documents, $lines);
         unset($documents, $lines);
     }
 
@@ -642,6 +654,7 @@ function erp_vat_report($from, $to)
         foreach (erp_expenses_period($from, $to) as $expense) {
             $cancelled = ((string) $expense['status'] === 'cancelled');
             $deductible = ((int) $expense['tax_deductible'] === 1);
+            $paid_on = !empty($expense['on_behalf']);
             $month = substr((string) $expense['expense_date'], 0, 7);
 
             $list[] = array(
@@ -660,6 +673,7 @@ function erp_vat_report($from, $to)
                 'withholding' => 0,
                 'total' => (int) $expense['total_base'],
                 'deductible' => $deductible,
+                'on_behalf' => $paid_on,
                 'import' => erp_expense_tax_only($expense),
                 'cancelled' => $cancelled,
             );
@@ -671,12 +685,12 @@ function erp_vat_report($from, $to)
 
             $kinds['expense']['count']++;
             $kinds['expense']['net'] += (int) $expense['net_base'];
-            $kinds['expense']['vat'] += (int) $expense['tax_base'];
+            $kinds['expense'][$paid_on ? 'on_behalf_tax' : 'vat'] += (int) $expense['tax_base'];
             $kinds['expense']['total'] += (int) $expense['total_base'];
 
             $added = erp_vat_add_expense($bucket, $expense);
 
-            if (!$deductible) {
+            if (!$deductible && !$paid_on) {
                 $not_deductible += (int) $expense['tax_base'];
             }
 
@@ -705,6 +719,12 @@ function erp_vat_report($from, $to)
     foreach (erp_vat_sorted($bucket['vat']) as $item) {
         $item['documents'] = count($item['documents']);
         $rates[] = $item;
+    }
+
+    $on_behalf = array();
+    foreach (erp_vat_sorted($bucket['on_behalf']) as $item) {
+        $item['documents'] = count($item['documents']);
+        $on_behalf[] = $item;
     }
 
     $withholding = array();
@@ -738,7 +758,9 @@ function erp_vat_report($from, $to)
         'to' => $to,
         'kinds' => $kinds,
         'rates' => $rates,
+        'names' => erp_vat_names_rows($names),
         'withholding' => $withholding,
+        'on_behalf' => $on_behalf,
         'totals' => array(
             'calculated' => $calculated,
             'deductible_purchases' => $deductible_purchases,
@@ -781,7 +803,8 @@ function erp_vat_uninvoiced_orders($from, $to)
     // refund gave its share of the tax back.
     $tax = erp_profit_order_left_sql('COALESCE(orders.tax, 0)', pg_schema_has('orders', 'refunded_amount'));
     $row = db_item("SELECT COUNT(*) AS count, COALESCE(SUM(" . pg_order_base_sql($tax) . "), 0) AS tax
-        FROM orders WHERE " . erp_profit_orders_where($from, $to) . " AND NOT " . erp_order_outside_sql('orders'));
+        FROM orders WHERE " . erp_profit_orders_where($from, $to) . " AND NOT " . erp_order_outside_sql('orders')
+        . ' AND NOT ' . erp_order_sent_again_sql('orders'));
     $outside = erp_orders_kept_out_period('outside', $from, $to, $tax);
     $before = erp_orders_kept_out_period('before', $from, $to, $tax);
 
@@ -851,17 +874,20 @@ function erp_vat_workbook($report, $path)
         $money(lang('Amount'), 20),
     ), 'rows' => $summary_rows, 'filter' => false);
 
-    $rate_rows = array();
-    foreach ($report['rates'] as $item) {
-        $rate_rows[] = array(
-            $labels[$item['key']],
-            erp_vat_tax_name($item),
-            $item['rate'],
-            (int) $item['documents'],
-            $item['net'],
-            $item['tax_amount'],
-        );
-    }
+    $rate_rows = function ($items) use ($labels) {
+        $rows = array();
+        foreach ($items as $item) {
+            $rows[] = array(
+                $labels[$item['key']],
+                erp_vat_tax_name($item),
+                $item['rate'],
+                (int) $item['documents'],
+                $item['net'],
+                $item['tax_amount'],
+            );
+        }
+        return $rows;
+    };
 
     $sheets['rates'] = array('title' => lang('By rate'), 'columns' => array(
         array('label' => lang('Document type'), 'type' => 'text', 'width' => 26),
@@ -870,7 +896,11 @@ function erp_vat_workbook($report, $path)
         array('label' => lang('Number of documents'), 'type' => 'int', 'width' => 12),
         $money(lang('Taxable Amount'), 18),
         $money(lang('Tax amount'), 16),
-    ), 'rows' => $rate_rows);
+    ), 'rows' => $rate_rows($report['rates']));
+
+    if (!empty($report['on_behalf'])) {
+        $sheets['on_behalf'] = array('title' => lang('Paid on the customer\'s behalf'), 'rows' => $rate_rows($report['on_behalf'])) + $sheets['rates'];
+    }
 
     if (!empty($report['withholding'])) {
         $withholding_rows = array();
@@ -946,6 +976,8 @@ function erp_vat_workbook($report, $path)
 
         if ($item['cancelled']) {
             $notes[] = lang('Cancelled');
+        } elseif (!empty($item['on_behalf'])) {
+            $notes[] = ($item['type'] === 'expense') ? lang('Paid on the customer\'s behalf') : lang('Has lines paid on the customer\'s behalf');
         } elseif (($item['type'] === 'expense') && !$item['deductible']) {
             $notes[] = lang('Not deductible');
         }
@@ -975,6 +1007,11 @@ function erp_vat_workbook($report, $path)
     $document_columns[] = array('label' => lang('Note'), 'type' => 'text', 'width' => 24);
 
     $sheets['documents'] = array('title' => lang('Documents of the period'), 'columns' => $document_columns, 'rows' => $document_rows);
+
+    // Last, so every sheet read by its place keeps it.
+    if (!empty($report['names'])) {
+        $sheets['names'] = erp_vat_names_sheet($report['names'], $money);
+    }
 
     return erp_accountant_write_workbook($sheets, $path);
 }

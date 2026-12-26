@@ -11,7 +11,7 @@ module: preorder, order_completion
 
 ## When does a line stop waiting before its day?
 - When its product has stock, or when the line was given all of its units (`stock_taken`): goods that came early and were all owed leave the stock at 0, and their addresses are picked at once. A set waits while one of its parts is short.
-- When the pre-order is taken off on Edit Product. The product then keeps no day; the lists ask the lines' own (`pg_preorder_out_lately()`).
+- When the pre-order is taken off on Edit Product. The product then keeps no day; the lists ask the lines' own (`pg_preorder_out_lately()`, `preorder-out-question-speed.md`).
 
 ## How far back do the lists look?
 - An order's 90 days count from the line's own day, on orders up to 365 days old (`PG_PREORDER_ORDER_DAYS`): pick waves, the units still to send, goods that come in, a shelf count's and Pack's held units (`pg_preorder_line_recent_sql()`).

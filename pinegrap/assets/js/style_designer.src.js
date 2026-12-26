@@ -320,6 +320,10 @@ const StyleDesigner = (function () {
     // restore prompt on a different page would offer the wrong layout.
     var AUTOSAVE_PREFIX = 'pinegrap_designer_autosave_v2:';
     function _autosaveKey() {
+        return _sdAutosavePageKey() + '~' + _sdAutosaveWin;
+    }
+    // What the entries of every window on the open page start with.
+    function _sdAutosavePageKey() {
         return AUTOSAVE_PREFIX + _sdAutosaveSid() + ':' + (_activeKey || 'p0');
     }
     // The design part of an autosave key: the design's id, 'new' before its
@@ -350,6 +354,7 @@ const StyleDesigner = (function () {
     var _sharedDirty      = {};  // id → true  — unsaved inline edits awaiting flush
     var _editingSharedSid = 0;   // sid of shared component currently being edited (0 = none)
     var _sdSharedContentReady = false;  // the schema can open components to content editors
+    var _sharedBase       = {};  // id → digest of the stored tree this window read or wrote (pg_shared_component_bases())
     var _sharedSnapshots  = {};  // id → JSON of the stored row (taken when the tree is first drawn or edited)
     var _sharedWarned     = {};  // id → true once the "editing a shared component" toast was shown
 
@@ -1287,6 +1292,12 @@ const StyleDesigner = (function () {
                             // snapshot of the old one (kept after a save) no
                             // longer says what is stored.
                             delete _sharedSnapshots[sid];
+                            // Written elsewhere since: an undo step taken
+                            // before does not bring the older tree back.
+                            if (_sharedBase[sid] && _sharedBase[sid] !== item.base_hash) {
+                                _sdUndoSteps(function (step) { if (step.shared) delete step.shared[sid]; });
+                            }
+                            _sharedBase[sid] = item.base_hash || '';
                             // Its ids count for the nodes added from now on.
                             if (parsed) _sdRaiseIdCounter(parsed);
                             _sharedCache[sid] = { name: item.name || '', tree: parsed, system_region_config: item.system_region_config || null,
@@ -2480,7 +2491,64 @@ const StyleDesigner = (function () {
             }
             if (Array.isArray(n.children)) n.children.forEach(function (c) { walk(c, legend, fieldset, table, ranking); });
         })(root, null, null, null, null);
+        // A legend names the first question of its fieldset. A lone box
+        // standing there as another field (`guest`) goes by its own label
+        // (_pg_cf_legend_names()).
+        var named = new Map();
+        var keyOf = function (c) { return c.name.toLowerCase() || '?' + c.itype; };
+        out.forEach(function (c) {
+            if (!c.legend || c.itype === 'hidden') return;
+            var q = named.get(c.legend);
+            if (!q) named.set(c.legend, q = { first: keyOf(c), count: {} });
+            q.count[keyOf(c)] = (q.count[keyOf(c)] || 0) + 1;
+        });
+        out.forEach(function (c) {
+            var q = (c.check && c.legend) ? named.get(c.legend) : null;
+            c.guest = !!q && q.first !== keyOf(c) && q.count[keyOf(c)] === 1;
+        });
         return out;
+    }
+
+    // Is this box one field already: a label with its control, or a
+    // question in a fieldset (a group of boxes, a rating, a table, a
+    // ranking)? A field group, a section holding several fields and a block
+    // still without its control are not. Fields an older form has nested in
+    // the box do not change the answer.
+    function _cfIsFieldBox(n) {
+        var tag = _cfTagOf(n), kids = (n && n.children) || [];
+        if (['div', 'fieldset', 'p', 'span', 'label'].indexOf(tag) === -1) return false;
+        var list = _cfControls(n).filter(function (c) { return c.itype !== 'hidden'; });
+        if (!list.length) return false;
+        var keyOf = function (c) { return c.name.toLowerCase(); };
+        var lead = list[0];
+        var single = list.every(function (c) { return keyOf(c) === keyOf(lead); });
+        if (tag === 'fieldset') {
+            if (lead.table) {
+                if (kids.indexOf(lead.table) !== -1 || kids.indexOf(lead.legend) !== -1) return true;
+            } else if (lead.fieldset === n && (lead.ranking || (lead.check &&
+                (single || list.filter(function (c) { return keyOf(c) === keyOf(lead); }).length > 1)))) {
+                return true;
+            }
+        }
+        var direct = list.filter(function (c) { return kids.indexOf(c.node) !== -1; });
+        if (direct.length > 1) return false;
+        if (direct.length && single) return true;
+        return list.filter(function (c) { return c.label && kids.indexOf(c.label.node) !== -1; }).length === 1;
+    }
+
+    // May a Form palette item added without a drag go into `node`? Not into
+    // a box that is one field, or anywhere in it; nor into a step break or
+    // the CAPTCHA's box, whose contents the site does not draw. A Label may:
+    // it belongs to a field.
+    function _cfTakesAdded(extra, node) {
+        if ((extra || {}).cfType === 'label') return true;
+        for (var n = node, guard = 0; n && guard < 500; guard++) {
+            var section = (n.props && n.props._bindings && n.props._bindings.section) || '';
+            if (section === 'form_step' || section === 'captcha' || _cfIsFieldBox(n)) return false;
+            var up = _sdAnyParent(n);
+            n = up ? up.parent : null;
+        }
+        return true;
     }
 
     // Where a control's label lives, and what it says:
@@ -2507,7 +2575,8 @@ const StyleDesigner = (function () {
             return { el: c.legend, kind: 'legend', text: _cfNodeText(c.legend) };
         }
         if (c.check) {
-            if (c.legend && _cfNodeText(c.legend) !== '') return { el: c.legend, kind: 'legend', text: _cfNodeText(c.legend) };
+            var own = c.guest && (cfLabel !== '' || (c.label && c.label.text !== ''));
+            if (!own && c.legend && _cfNodeText(c.legend) !== '') return { el: c.legend, kind: 'legend', text: _cfNodeText(c.legend) };
             if (cfLabel !== '')                           return { el: null,     kind: 'cf',     text: cfLabel };
             if (c.label && c.label.text !== '')           return { el: c.label.node, kind: 'label', text: c.label.text };
         } else {
@@ -16383,6 +16452,7 @@ const StyleDesigner = (function () {
                 // the widget's settings and tree are the ones read.
                 _sdAppendCommentSamples(doc, inner, cached, _sysCfg);
                 _sdAppendCommentsEmailNote(doc, inner, cached, _sysCfg);
+                _sdPlaceProductView(doc, inner, cached, _sysCfg);
                 _sysWidgetRenderCfg = _prevCfg;
                 _sysWidgetRenderTreeRoot = _prevRoot;
                 // Real records after the card being designed (canvas only).
@@ -18122,6 +18192,49 @@ const StyleDesigner = (function () {
             }
         });
         return out;
+    }
+
+    // The control a shopper switches how the products are seen with, where
+    // the site puts it: over a Catalog List's cards, and over a product
+    // page's gallery or, without one, its picture. The shop's own markup
+    // (pg_product_view_canvas_sample()), inert and never saved; nothing in a
+    // shop without such an attribute.
+    /* @pg-site-output */
+    function _sdPlaceProductView(doc, inner, cached, cfg) {
+        var view = (typeof sdDesign !== 'undefined' && sdDesign && sdDesign.siteWords && sdDesign.siteWords.product_view) || {};
+        var kind = _swKindOf(cfg);
+        var html = (kind === 'catalog_listing') ? view.list : (kind === 'catalog_item_view') ? view.page : '';
+        var at = null;
+        if (!html || !cached || !cached.tree) return;
+        function own(node) { return node && inner.querySelector('[data-sd-id="' + node._id + '"]'); }
+        if (kind === 'catalog_listing') {
+            // A list of a group without such a product never prints it.
+            if (parseInt(cfg.product_group_id, 10) > 0 && (view.groups || []).indexOf(parseInt(cfg.product_group_id, 10)) === -1) return;
+            at = own(_sdFirstLoopArea(cached.tree));
+            if (at && at.tagName === 'TR') at = at.closest('table');
+        } else {
+            at = inner.querySelector('.pg-carousel-wrapper');
+            if (!at) {
+                (function find(node) {
+                    var bound = node.props && node.props._bindings;
+                    if (at || !node) return;
+                    if (bound && (bound.src === '__image_url' || bound.src === '__thumbnail_url')) { at = own(node); return; }
+                    (node.children || []).forEach(find);
+                })(cached.tree);
+                // Out of a link, a heading or a paragraph around the picture.
+                for (var up = at; up && up !== inner; up = up.parentNode) {
+                    if (/^(A|P|H[1-6]|SPAN|FIGURE|PICTURE|LABEL)$/.test(up.tagName)) at = up;
+                }
+            }
+        }
+        if (!at || !at.parentNode) return;
+        var box = doc.createElement('div');
+        // sd-editor-ph: a sample, left out of the canvas audit.
+        box.className = 'sd-editor-ph ' + (kind === 'catalog_listing' ? 'pg-sw-toolbar d-flex flex-wrap align-items-center gap-2 mb-3' : 'pg-views');
+        box.setAttribute('inert', '');
+        box.style.pointerEvents = 'none';
+        box.innerHTML = view.styles + html;
+        at.parentNode.insertBefore(box, at);
     }
 
     // In the e-mail state, a widget an e-mail draws no comment from
@@ -21396,7 +21509,7 @@ const StyleDesigner = (function () {
         if (st.loading || (st.tables && (Date.now() - st.at) < 30000)) return st;
         st.loading = true;
         if (st.tables) _sdDataViewStale();
-        _pgApiPost('data_view_tables', {}).then(function (res) {
+        st.asked = _pgApiPost('data_view_tables', {}).then(function (res) {
             var before = JSON.stringify([st.ready, st.tables]);
             st.loading = false;
             st.at = Date.now();
@@ -21421,6 +21534,16 @@ const StyleDesigner = (function () {
         id = parseInt(id, 10) || 0;
         for (var i = 0; i < list.length; i++) if (list[i].id === id) return list[i];
         return null;
+    }
+
+    // Whether the settings name a column the table's list here lacks: one
+    // opened to the site since the list was read.
+    function _sdDataViewNamesNewer(cfg, table) {
+        if (!cfg || !table || !Array.isArray(table.columns)) return false;
+        var names = [].concat(cfg.columns || [], cfg.values || [], (cfg.where || []).map(function (w) { return w ? w.column : ''; }), [cfg.label, cfg.sort]);
+        return names.some(function (id) {
+            return /^[0-9]+$/.test(String(id)) && !table.columns.some(function (c) { return String(c.id) === String(id); });
+        });
     }
 
     // A description held to what the chosen table opens to the site
@@ -22042,7 +22165,14 @@ const StyleDesigner = (function () {
         _sdPatchSysCfgOut(sid, function (cfg) {
             mutate(cfg);
             _sdDataViewFit(cfg, _sdDataViewTableOf(cfg.table));
-        }, { afterSave: function () {
+        }, { before: function (cfg, again) {
+            // A column another window uses and this one does not know yet
+            // would be taken out by the fit: the tables are asked again first.
+            if (!_sdDataViewNamesNewer(cfg, _sdDataViewTableOf(cfg.table))) return false;
+            _sdDataViewTables.at = 0;
+            _sdDataViewTablesGet().asked.then(again);
+            return true;
+        }, afterSave: function () {
             if (typeof then === 'function') {
                 var saved = {};
                 try { saved = JSON.parse((_sharedCache[sid] && _sharedCache[sid].system_region_config) || '{}') || {}; } catch (e) { saved = {}; }
@@ -22134,31 +22264,36 @@ const StyleDesigner = (function () {
                 });
             });
         });
+        // Condition `at` as the panel shows it, and one change of it
+        // (_swRowsChanged()).
+        var whereChange = function (sid, at, parts) {
+            var part = function (name) {
+                var el = root.querySelector('[data-sw-dv-where="' + name + '"][data-sw-dv-at="' + at + '"]');
+                return el ? el.value : '';
+            };
+            return {
+                at: at, count: root.querySelectorAll('[data-sw-dv-where="column"]').length, seen: _swRowsSeen(sid, 'where')[at], id: 'column', parts: parts,
+                row: { column: parseInt(part('column'), 10) || 0, op: part('op'), value: String(part('value')).slice(0, 200) }
+            };
+        };
         root.querySelectorAll('[data-sw-dv-where]').forEach(function (el) {
             el.addEventListener('change', function () {
                 var part = el.getAttribute('data-sw-dv-where'), at = parseInt(el.getAttribute('data-sw-dv-at'), 10) || 0, v = el.value;
+                var change = whereChange(sidOf(el), at, (part === 'column') ? ['column', 'op', 'value'] : [part === 'op' ? 'op' : 'value']);
                 _sdDataViewWrite(sidOf(el), function (cfg) {
-                    var list = Array.isArray(cfg.where) ? cfg.where : [];
-                    if (!list[at]) return;
                     if (part === 'column') {
                         // Another column takes its own first comparison.
                         var col = (_sdDataViewTableOf(cfg.table) || { columns: [] }).columns.filter(function (c) { return c.id === v; })[0];
-                        list[at] = col ? _sdDataViewWhereStart(col) : { column: parseInt(v, 10) || 0, op: '', value: '' };
-                    } else if (part === 'op') {
-                        list[at].op = v;
-                    } else {
-                        list[at].value = String(v).slice(0, 200);
+                        change.row = col ? _sdDataViewWhereStart(col) : { column: parseInt(v, 10) || 0, op: '', value: '' };
                     }
-                    cfg.where = list;
+                    cfg.where = _swRowsChanged(cfg.where, change);
                 });
             });
         });
         root.querySelectorAll('[data-sw-dv-where-del]').forEach(function (el) {
             el.addEventListener('click', function () {
-                var at = parseInt(el.getAttribute('data-sw-dv-where-del'), 10) || 0;
-                _sdDataViewWrite(sidOf(el), function (cfg) {
-                    cfg.where = (Array.isArray(cfg.where) ? cfg.where : []).filter(function (w, i) { return i !== at; });
-                });
+                var change = whereChange(sidOf(el), parseInt(el.getAttribute('data-sw-dv-where-del'), 10) || 0, null);
+                _sdDataViewWrite(sidOf(el), function (cfg) { cfg.where = _swRowsChanged(cfg.where, change); });
             });
         });
         root.querySelectorAll('[data-sw-dv-where-add]').forEach(function (el) {
@@ -46442,6 +46577,20 @@ const StyleDesigner = (function () {
         });
     }
 
+    // The line under a setting that chooses another page: who sees what that
+    // page gives when it is private. Comments are held to the page's folder
+    // (pg_comments_recent_source_decision()); records and a form are drawn
+    // for whoever opens the page the widget stands on, and custom_form.php
+    // takes a form only from who may open the form's page. '' for a list or a
+    // record view whose own settings keep the records to some people.
+    function _swPrivatePageLine(kind, cfg) {
+        cfg = cfg || {};
+        if (kind === 'comments') return _sdT('Comments of a private page are listed only for people who may open that page; everyone else sees none.');
+        if (kind === 'form') return _sdT('When the form\'s page is private, everyone sees the form here, but only people who may open that page can send it.');
+        if (cfg.viewer_filter || cfg.access_control === 'submitter_only' || cfg.access_control === 'logged_in') return '';
+        return _sdT('Whoever may open this page sees these records, even when the form\'s own page is private.');
+    }
+
     // The list's section of the widget panel: what it shows, from which
     // pages, which of their records, in which order, how many. Its options
     // are the widget's and shared by every page that places it; the generic
@@ -46515,6 +46664,7 @@ const StyleDesigner = (function () {
             boxes += box(v, _sdT('Another page (#{var})', /^tab:/.test(v) ? v.slice(4) : v), true);
         });
         if (!stored.length) notes = warn(_sdT('Pick the pages whose comments it lists.')) + notes;
+        notes += hint(_swPrivatePageLine('comments', cfg));
         if (show === 'pending') notes += hint(_sdT('Shown only to people who may edit the page a comment is on.'));
         if (show === 'mine') notes += hint(_sdT('Shown only to a signed-in member: their own comments, published or awaiting approval.'));
         notes += hint(_sdT('Each comment follows the comment settings of its own page.'));
@@ -47229,7 +47379,9 @@ const StyleDesigner = (function () {
                     '<select class="form-control form-control-sm" id="sd-sw-form-id" data-sw-id="' + sid + '">' +
                     _formOptions +
                     '</select>';
-                _sourceRowsHtml = row(_sdT('Form'), _formSel);
+                var _formPrivate = _swPrivatePageLine('records', _cfg);
+                _sourceRowsHtml = row(_sdT('Form'), _formSel +
+                    (_formPrivate ? '<div style="font-size:.66rem;color:#888;margin-top:3px;line-height:1.4">' + esc(_formPrivate) + '</div>' : ''));
                 // The shown form's collection switch, for a person who may
                 // change that form (`may_collection`, list_custom_forms).
                 var _fcForm = _curFormId ? _swFormCollRow(_curFormId) : null;
@@ -47604,6 +47756,15 @@ const StyleDesigner = (function () {
                             '<span class="sd-sw-track"><span class="sd-sw-thumb"></span></span>' +
                         '</label>' +
                         '<div style="font-size:.66rem;color:#888;margin-top:3px">' + esc(_sdT('A member who sent the form more than once is listed once, with the newest record. Records sent without signing in are all listed.')) + '</div>'
+                    ) : '') +
+                    // Records whose order was cancelled or whose ticket was
+                    // given back (pg_sw_form_list_attendees_sql()).
+                    (_isFormListView ? row(_sdT('Cancelled and given back tickets'),
+                        '<label class="sd-prop-switch">' +
+                            '<input type="checkbox" class="sd-sw-inp" data-sw-id="' + sid + '" data-sw-cfg="cancelled_tickets" data-sw-cfg-kind="bool"' + (_cfg.cancelled_tickets ? ' checked' : '') + '>' +
+                            '<span class="sd-sw-track"><span class="sd-sw-thumb"></span></span>' +
+                        '</label>' +
+                        '<div style="font-size:.66rem;color:#888;margin-top:3px">' + esc(_sdT('List the records of cancelled orders and given back tickets too. Off, they are left out.')) + '</div>'
                     ) : '') +
                     // ── Viewer filter (form_list_view only — catalog products are public) ─
                     (_isFormListView ? row(_sdT('Filter by viewer'),
@@ -49586,7 +49747,8 @@ const StyleDesigner = (function () {
                                 '<i class="bi bi-plus-lg"></i>' +
                             '</button>' +
                         '</div>' +
-                        '<div style="font-size:.66rem;color:#888;margin-top:3px;line-height:1.4">' + _sdT('Choosing one rebuilds the inside of the widget from that form\'s fields.') + '</div>'
+                        '<div style="font-size:.66rem;color:#888;margin-top:3px;line-height:1.4">' + _sdT('Choosing one rebuilds the inside of the widget from that form\'s fields.') + '</div>' +
+                        '<div style="font-size:.66rem;color:#888;margin-top:3px;line-height:1.4">' + esc(_swPrivatePageLine('form', _cfg)) + '</div>'
                     );
                     if (_cfFormId > 0) {
                         var _cfF = _cfForeign[_cfFormId];
@@ -50039,75 +50201,32 @@ const StyleDesigner = (function () {
         }
 
         // ── Form selection dropdown (which custom form to show submissions of) ──
-        // On change: PATCH system_region_config.custom_form_page_id → update cache →
-        // eagerly fetch the new form's fields → re-render (data binding panel sees new fields).
+        // On change: custom_form_page_id is written into the stored settings
+        // (_patchSysCfg()) → the new form's fields are fetched → re-render
+        // (data binding panel sees new fields).
         var formSel = document.getElementById('sd-sw-form-id');
         if (formSel) formSel.addEventListener('change', function () {
             var sid = parseInt(this.dataset.swId, 10);
-            if (!sid) return;
+            if (!sid || !_sharedCache[sid]) return;
             var newFormId = /^tab:/.test(this.value) ? this.value : (parseInt(this.value, 10) || 0);
-            var cached = _sharedCache[sid];
-            if (!cached) return;
-            var _cfgRaw = cached.system_region_config || null;
-            var _cfg = null;
-            if (_cfgRaw) { try { _cfg = JSON.parse(_cfgRaw); } catch (e) {} }
-            if (!_cfg) _cfg = {};
-            _cfg.custom_form_page_id = newFormId;
-            // Drop legacy field name if present so we keep one source of truth going forward
-            if (typeof _cfg.form_page_id !== 'undefined') delete _cfg.form_page_id;
-            // Always set regionType — internal sentinel for the PHP renderer.
-            // 'form_list_view' matches Pinegrap's existing page-type naming convention.
-            if (!_cfg.regionType || _cfg.regionType === 'submitted_forms_list' ||
-                _cfg.regionType === 'form_list' || _cfg.regionType === 'blog_list') {
-                _cfg.regionType = 'form_list_view';
-            }
-            // Invalidate the previously-saved detail_page_id whenever the form
-            // changes — form_item_view pages are bound 1:1 to a custom form,
-            // so the old pick almost certainly belongs to the wrong form now.
-            // Leaving it would silently 404 every detail link. The user can
-            // re-pick from the (newly filtered) dropdown after re-render.
-            if (typeof _cfg.detail_page_id !== 'undefined') delete _cfg.detail_page_id;
-
-            var apiBase = (typeof path !== 'undefined' ? path : '') +
-                          (typeof software_directory !== 'undefined' ? software_directory + '/' : '') + 'api.php';
-            var token   = (typeof software_token !== 'undefined') ? software_token : '';
-            var xhr = new XMLHttpRequest();
-            xhr.open('POST', apiBase, true);
-            xhr.setRequestHeader('Content-Type', 'application/json');
-            xhr.onreadystatechange = function () {
-                if (xhr.readyState !== 4) return;
-                try {
-                    var resp = JSON.parse(xhr.responseText);
-                    if (resp && resp.status === 'success') {
-                        if (_sharedCache[sid]) _sharedCache[sid].system_region_config = JSON.stringify(_cfg);
-                        // Fetch the new form's fields (fresh — the form may have
-                        // been edited since they were cached) and rebuild the
-                        // layout from them: the old layout's bindings named the
-                        // previous form's fields.
-                        if (newFormId) {
-                            _fetchFormFields(newFormId, function (fields) {
-                                _swApplyFormLayout(sid, _cfg.regionType, fields);
-                            }, true);
-                        } else {
-                            render();
-                            renderProperties();
-                        }
-                        sdToast(_sdT('The form binding was saved.'), 'success');
+            _patchSysCfg(sid, function (cfg) { _swFormBound(cfg, newFormId); }, {
+                silent: true,
+                afterSave: function () {
+                    // Fetch the new form's fields (fresh — the form may have
+                    // been edited since they were cached) and rebuild the
+                    // layout from them: the old layout's bindings named the
+                    // previous form's fields.
+                    if (newFormId) {
+                        _fetchFormFields(newFormId, function (fields) {
+                            _swApplyFormLayout(sid, _swFormViewConfig(sid).regionType, fields);
+                        }, true);
                     } else {
-                        sdToast((resp && resp.message) ? resp.message : _sdT('The save failed.'), 'error');
+                        render();
+                        renderProperties();
                     }
-                } catch (e) {
-                    sdToast(_sdT('The server returned an invalid response.'), 'error');
+                    sdToast(_sdT('The form binding was saved.'), 'success');
                 }
-            };
-            xhr.onerror = function () { sdToast(_sdT('Network error.'), 'error'); };
-            xhr.send(JSON.stringify({
-                action: 'shared_component',
-                sub_action: 'update_config',
-                id: sid,
-                system_region_config: JSON.stringify(_cfg),
-                token: token
-            }));
+            });
         });
 
         // ── Widget name ─────────────────────────────────────────────────────
@@ -50259,7 +50378,18 @@ const StyleDesigner = (function () {
                 var _cfg = null;
                 try { _cfg = JSON.parse(fresh.system_region_config || 'null'); } catch (e) {}
                 if (!_cfg) _cfg = {};
+                // `opts.before(cfg, again)` may ask for something first; it
+                // answers true and calls `again`, which reads anew.
+                var _before = opts.before;
+                opts.before = null;
+                if (_before && _before(_cfg, function () { _patchSysCfgRun(sid, mutate, opts, done); })) return;
                 var _was = JSON.stringify(_cfg);
+                // Changed in another window since this one read them: the
+                // panel is drawn again after the save, so its rows stand
+                // for what is stored.
+                var _seen = null;
+                try { _seen = JSON.parse((_sharedCache[sid] && _sharedCache[sid].system_region_config) || 'null'); } catch (e) {}
+                var _elsewhere = !!_seen && JSON.stringify(_seen) !== _was;
                 mutate(_cfg);
                 _swNotSetWritten(_cfg, JSON.parse(_was));
 
@@ -50282,6 +50412,7 @@ const StyleDesigner = (function () {
                             _sharedCache[sid].system_region_config = JSON.stringify(_cfg);
                             if (!opts.silent) sdToast(_sdT('The list setting was updated.'), 'success');
                             if (opts.afterSave) opts.afterSave();
+                            if (_elsewhere) { render(); renderProperties(); }
                         } else {
                             if (typeof console !== 'undefined' && console.warn) {
                                 console.warn('[_patchSysCfg] API rejected save', resp);
@@ -50536,11 +50667,11 @@ const StyleDesigner = (function () {
         }
 
         // ── Form list view filters ─────────────────────────────────────────
-        // The list is rebuilt from the panel on every change, so the saved
-        // order is the order on screen. A new field or dynamic value changes
-        // which inputs the row needs, so those re-render the panel. The rows
-        // are written to the key they carry (data-sw-filter-key), 'filters'
-        // when none.
+        // A change writes its own row into the stored list
+        // (_swRowsChanged()). A new field or dynamic value changes which
+        // inputs the row needs, so those re-render the panel. The rows are
+        // written to the key they carry (data-sw-filter-key), 'filters' when
+        // none.
         var _swFilterKey = function (el) { return (el && el.getAttribute('data-sw-filter-key')) || 'filters'; };
         var _swFilterEls = document.querySelectorAll('.sd-sw-filter');
         // The rows of one list: a widget's own filters and its placement's
@@ -50548,47 +50679,60 @@ const StyleDesigner = (function () {
         var _swReadFilters = function (key) {
             var out = [];
             document.querySelectorAll('.sd-sw-filter').forEach(function (el) {
-                if (_swFilterKey(el) !== key) return;
-                var q = function (c) { return el.querySelector(c); };
-                var dyn = q('.sd-sw-filter-dyn') ? q('.sd-sw-filter-dyn').value : '';
-                var val = q('.sd-sw-filter-value') ? String(q('.sd-sw-filter-value').value || '') : '';
-                if (q('.sd-sw-filter-value') && q('.sd-sw-filter-value').type === 'datetime-local' && val) val = val.replace('T', ' ');
-                // The days for "days ago" (a number), the parameter name for
-                // a value from the address (a string, as the input holds it:
-                // the stored name, or the edited one that its change handler
-                // normalised; a stored name the server refuses keeps its
-                // warning until the designer edits it).
-                var attr = '';
-                if (dyn === 'days ago' && q('.sd-sw-filter-days')) attr = parseInt(q('.sd-sw-filter-days').value, 10) || 0;
-                if (dyn === 'url parameter') attr = q('.sd-sw-filter-param')
-                    ? String(q('.sd-sw-filter-param').value || '')
-                    : String(el.getAttribute('data-attr') || '');
-                // The rows field's name for the rows of the shown record.
-                if (dyn === 'shown record rows') attr = q('.sd-sw-filter-rows')
-                    ? String(q('.sd-sw-filter-rows').value || '').trim().slice(0, 255)
-                    : String(el.getAttribute('data-attr') || '');
-                out.push({
-                    field: q('.sd-sw-filter-field') ? q('.sd-sw-filter-field').value : '',
-                    operator: q('.sd-sw-filter-op') ? q('.sd-sw-filter-op').value : 'is equal to',
-                    value: dyn ? '' : val.slice(0, 255),
-                    dynamic_value: dyn,
-                    dynamic_value_attribute: attr
-                });
+                if (_swFilterKey(el) === key) out.push(_swReadFilter(el));
             });
             return out;
         };
-        // A placement's rows go on the selected shared_ref node; a widget's
-        // into its config.
-        var _swSaveFilters = function (sid, key, list, rerender) {
+        var _swReadFilter = function (el) {
+            var q = function (c) { return el.querySelector(c); };
+            var dyn = q('.sd-sw-filter-dyn') ? q('.sd-sw-filter-dyn').value : '';
+            var val = q('.sd-sw-filter-value') ? String(q('.sd-sw-filter-value').value || '') : '';
+            if (q('.sd-sw-filter-value') && q('.sd-sw-filter-value').type === 'datetime-local' && val) val = val.replace('T', ' ');
+            // The days for "days ago" (a number), the parameter name for
+            // a value from the address (a string, as the input holds it:
+            // the stored name, or the edited one that its change handler
+            // normalised; a stored name the server refuses keeps its
+            // warning until the designer edits it).
+            var attr = '';
+            if (dyn === 'days ago' && q('.sd-sw-filter-days')) attr = parseInt(q('.sd-sw-filter-days').value, 10) || 0;
+            if (dyn === 'url parameter') attr = q('.sd-sw-filter-param')
+                ? String(q('.sd-sw-filter-param').value || '')
+                : String(el.getAttribute('data-attr') || '');
+            // The rows field's name for the rows of the shown record.
+            if (dyn === 'shown record rows') attr = q('.sd-sw-filter-rows')
+                ? String(q('.sd-sw-filter-rows').value || '').trim().slice(0, 255)
+                : String(el.getAttribute('data-attr') || '');
+            return {
+                field: q('.sd-sw-filter-field') ? q('.sd-sw-filter-field').value : '',
+                operator: q('.sd-sw-filter-op') ? q('.sd-sw-filter-op').value : 'is equal to',
+                value: dyn ? '' : val.slice(0, 255),
+                dynamic_value: dyn,
+                dynamic_value_attribute: attr
+            };
+        };
+        // One change of row `at` (-1: a new row, `part` 'delete': the row
+        // goes). A placement's rows go on the selected shared_ref node; a
+        // widget's into its stored settings.
+        var _swSaveFilter = function (sid, key, at, part, row, rerender) {
+            var shown = _swReadFilters(key);
             if (key === 'placement') {
                 if (!selectedNode || selectedNode.type !== 'shared_ref') return;
                 if (!_collab.mayEdit) { _sdReadOnlyNudge(); renderProperties(); return; }
+                if (at < 0) shown.push(row);
+                else if (part === 'delete') shown.splice(at, 1);
+                else shown[at] = row;
                 saveState();
-                _swPlacementSet(selectedNode, 'filters', list);
+                _swPlacementSet(selectedNode, 'filters', shown);
                 render();
                 return;
             }
-            _patchSysCfg(sid, function (cfg) { cfg[key] = list; },
+            var change = {
+                at: at, count: shown.length, seen: _swRowsSeen(sid, key)[at], row: row, id: 'field',
+                parts: (part === 'delete') ? null
+                    : (part === 'operator') ? ['operator']
+                    : ((part === 'field') ? ['field'] : []).concat(['value', 'dynamic_value', 'dynamic_value_attribute'])
+            };
+            _patchSysCfg(sid, function (cfg) { cfg[key] = _swRowsChanged(cfg[key], change); },
                 rerender ? { afterSave: function () { renderProperties(); } } : undefined);
         };
         _swFilterEls.forEach(function (el) {
@@ -50599,21 +50743,21 @@ const StyleDesigner = (function () {
             if (!sid) return;
             var key = _swFilterKey(el);
             var idx = parseInt(el.getAttribute('data-idx'), 10) || 0;
-            var save = function (list, rerender) { _swSaveFilters(sid, key, list, rerender); };
+            var save = function (part, rerender) { _swSaveFilter(sid, key, idx, part, _swReadFilter(el), rerender); };
             var fieldEl = el.querySelector('.sd-sw-filter-field');
             if (fieldEl) fieldEl.addEventListener('change', function () {
-                var list = _swReadFilters(key);
                 // Another field has another type: its value and dynamic
                 // value no longer apply.
-                if (list[idx]) { list[idx].value = ''; list[idx].dynamic_value = ''; list[idx].dynamic_value_attribute = ''; }
-                save(list, true);
+                var row = _swReadFilter(el);
+                row.value = ''; row.dynamic_value = ''; row.dynamic_value_attribute = '';
+                _swSaveFilter(sid, key, idx, 'field', row, true);
             });
             var dynEl = el.querySelector('.sd-sw-filter-dyn');
-            if (dynEl) dynEl.addEventListener('change', function () { save(_swReadFilters(key), true); });
+            if (dynEl) dynEl.addEventListener('change', function () { save('value', true); });
             ['.sd-sw-filter-op', '.sd-sw-filter-value', '.sd-sw-filter-days'].forEach(function (c) {
                 var inp = el.querySelector(c);
                 // A length's line says whether the value can be read.
-                if (inp) inp.addEventListener('change', function () { save(_swReadFilters(key), el.hasAttribute('data-length')); });
+                if (inp) inp.addEventListener('change', function () { save(c === '.sd-sw-filter-op' ? 'operator' : 'value', el.hasAttribute('data-length')); });
             });
             // The name being edited is stored normalised (lower case, a-z,
             // 0-9 and _ only, at most 32 characters; the re-rendered input
@@ -50622,25 +50766,19 @@ const StyleDesigner = (function () {
             var paramEl = el.querySelector('.sd-sw-filter-param');
             if (paramEl) paramEl.addEventListener('change', function () {
                 this.value = String(this.value || '').trim().toLowerCase().replace(/[^a-z0-9_]/g, '').slice(0, 32);
-                save(_swReadFilters(key), true);
+                save('value', true);
             });
             var rowsEl = el.querySelector('.sd-sw-filter-rows');
-            if (rowsEl) rowsEl.addEventListener('change', function () { save(_swReadFilters(key), true); });
+            if (rowsEl) rowsEl.addEventListener('change', function () { save('value', true); });
             var delEl = el.querySelector('.sd-sw-filter-del');
-            if (delEl) delEl.addEventListener('click', function () {
-                var list = _swReadFilters(key);
-                list.splice(idx, 1);
-                save(list, true);
-            });
+            if (delEl) delEl.addEventListener('click', function () { save('delete', true); });
         });
         document.querySelectorAll('.sd-sw-filter-add').forEach(function (fAddEl) {
             fAddEl.addEventListener('click', function () {
                 var sid = parseInt(this.dataset.swId, 10);
                 if (!sid) return;
-                var key = _swFilterKey(this);
-                var list = _swReadFilters(key);
-                list.push({ field: '', operator: 'is equal to', value: '', dynamic_value: '', dynamic_value_attribute: '' });
-                _swSaveFilters(sid, key, list, true);
+                _swSaveFilter(sid, _swFilterKey(this), -1, 'add',
+                    { field: '', operator: 'is equal to', value: '', dynamic_value: '', dynamic_value_attribute: '' }, true);
             });
         });
 
@@ -50684,16 +50822,20 @@ const StyleDesigner = (function () {
                 }, { afterSave: function () { renderProperties(); } });
             });
         }
-        // sort_options multi-toggle (each pill writes its key to/from the array)
+        // sort_options multi-toggle (each pill writes its key to/from the
+        // stored array; an empty one means every option, as the site reads it)
         document.querySelectorAll('.sd-sw-sort-opt').forEach(function (el) {
             el.addEventListener('change', function () {
                 var sid = parseInt(this.dataset.swId, 10);
                 if (!sid) return;
-                var picked = [];
-                document.querySelectorAll('.sd-sw-sort-opt').forEach(function (t) {
-                    if (t.checked && t.dataset.key) picked.push(t.dataset.key);
+                var key = this.dataset.key, on = !!this.checked, keys = [];
+                if (!key) return;
+                document.querySelectorAll('.sd-sw-sort-opt').forEach(function (t) { if (t.dataset.key) keys.push(t.dataset.key); });
+                var seen = _swRowsSeen(sid, 'sort_options');
+                _patchSysCfg(sid, function (cfg) {
+                    var had = (Array.isArray(cfg.sort_options) && cfg.sort_options.length) ? cfg.sort_options : keys;
+                    cfg.sort_options = _swListSwitched(had, keys, key, on, seen, 0);
                 });
-                _patchSysCfg(sid, function (cfg) { cfg.sort_options = picked; });
             });
         });
 
@@ -51016,7 +51158,8 @@ const StyleDesigner = (function () {
                 if (!sid) return;
                 var v = this.value;
                 if (['public','submitter_only','logged_in'].indexOf(v) === -1) v = 'public';
-                _patchSysCfg(sid, function (cfg) { cfg.access_control = v; });
+                // Redrawn: the line under Form depends on it (_swPrivatePageLine()).
+                _patchSysCfg(sid, function (cfg) { cfg.access_control = v; }, { afterSave: function () { renderProperties(); } });
             });
         }
         var fivLblEl = document.getElementById('sd-sw-fiv-show-labels');
@@ -51369,14 +51512,16 @@ const StyleDesigner = (function () {
                 var key = this.dataset.swCfgList;
                 var kind = this.dataset.swCfgListKind || '';
                 var max = parseInt(this.dataset.swCfgListMax || '0', 10) || 0;
+                var on = !!this.checked, value = _swCfgListValues([{ checked: true, value: this.value }], kind, 0)[0];
+                if (value === undefined) return;
                 var boxes = [];
                 document.querySelectorAll('#sd-properties [data-sw-cfg-list="' + key + '"][data-sw-id="' + sid + '"]').forEach(function (c) {
-                    boxes.push({ checked: !!c.checked, value: c.value });
+                    boxes.push({ checked: true, value: c.value });
                 });
-                var ids = _swCfgListValues(boxes, kind, max);
+                var all = _swCfgListValues(boxes, kind, 0), seen = _swRowsSeen(sid, key);
                 // A page list repaints: its notes and the boxes it disables
                 // at the maximum follow what is ticked.
-                _patchSysCfg(sid, function (cfg) { cfg[key] = ids; },
+                _patchSysCfg(sid, function (cfg) { cfg[key] = _swListSwitched(cfg[key], all, value, on, seen, max); },
                     (kind === 'page') ? { afterSave: function () { renderProperties(); render(); } } : undefined);
             });
         });
@@ -55782,13 +55927,13 @@ const StyleDesigner = (function () {
         var html = '';
         var setting = '';
         if (section === 'comment_rating_input') {
-            // Five stars filled, as the site draws its default (5).
+            // Five stars in outline: the form starts with none chosen.
             html = '<div class="d-inline-flex gap-1" role="radiogroup">';
             for (var i = 1; i <= 5; i++) {
-                html += '<input type="radio" class="btn-check" tabindex="-1"' + (i === 5 ? ' checked' : '') + '>' +
-                    '<label class="btn btn-link p-0 border-0 lh-1"><span class="text-warning">' +
+                html += '<input type="radio" class="btn-check" tabindex="-1">' +
+                    '<label class="btn btn-link p-0 border-0 lh-1"><span class="text-body-tertiary">' +
                     '<svg xmlns="http://www.w3.org/2000/svg" width="1.5em" height="1.5em" fill="currentColor" viewBox="0 0 16 16" aria-hidden="true">' +
-                    '<path d="M3.612 15.443c-.386.198-.824-.149-.746-.592l.83-4.73L.173 6.765c-.329-.314-.158-.888.283-.95l4.898-.696L7.538.792c.197-.39.73-.39.927 0l2.184 4.327 4.898.696c.441.062.612.636.282.95l-3.522 3.356.83 4.73c.078.443-.36.79-.746.592L8 13.187l-4.389 2.256z"/>' +
+                    '<path d="M2.866 14.85c-.078.444.36.791.746.593l4.39-2.256 4.389 2.256c.386.198.824-.149.746-.592l-.83-4.73 3.522-3.356c.33-.314.16-.888-.282-.95l-4.898-.696L8.465.792a.513.513 0 0 0-.927 0L5.354 5.12l-4.898.696c-.441.062-.612.636-.283.95l3.523 3.356-.83 4.73zm4.905-2.767-3.686 1.894.694-3.957a.565.565 0 0 0-.163-.505L1.71 6.745l4.052-.576a.525.525 0 0 0 .393-.288L8 2.223l1.847 3.658a.525.525 0 0 0 .393.288l4.052.575-2.906 2.77a.565.565 0 0 0-.163.506l.694 3.957-3.686-1.894a.503.503 0 0 0-.461 0z"/>' +
                     '</svg></span></label>';
             }
             html += '</div>';
@@ -56168,6 +56313,23 @@ const StyleDesigner = (function () {
     };
     var SD_CATALOG_FILTER_PICKED = { 1: 11 };
 
+    // The sample's length and tick, in a shop with a number or a yes or no
+    // attribute (pg_product_attribute_canvas_sample()), with its styles.
+    function _sdCatalogRangeSample() {
+        var choice = (typeof sdDesign !== 'undefined' && sdDesign && sdDesign.siteWords && sdDesign.siteWords.attribute_choice) || {};
+        var kinds = choice.filters || {}, out = { attrs: {}, looks: {}, styles: choice.filter_styles || '' };
+        if (kinds.number) {
+            out.attrs[3] = { attr_label: _sdT('Length'), options: [] };
+            out.looks[3] = { kind: 'number', hidden: '', unit: 'cm', min: '', max: '', low: '10', high: '120',
+                slide: { low: '10', high: '120', step: '1', from: '10', to: '120', mark: '.' } };
+        }
+        if (kinds.yesno) {
+            out.attrs[4] = { attr_label: _sdT('Dishwasher safe'), options: [] };
+            out.looks[4] = { kind: 'yesno', hidden: '', value: 41, ticked: true };
+        }
+        return out;
+    }
+
     // One level of the group tree (pg_catalog_group_tree_level()): `groups`
     // [{ id, name, url, children }], `active` the visitor's group.
     /* @pg-site-output */
@@ -56183,16 +56345,52 @@ const StyleDesigner = (function () {
         return out + '</ul>';
     }
 
+    // A filter by a range (pg_catalog_range_form_html()); `boxes` are two of
+    // name, value, placeholder, accessible name.
+    /* @pg-site-output */
+    function _sdCatalogRangeFormHtml(cls, attributes, hidden, before, boxes, after, end) {
+        return '<form method="get" class="' + cls + ' d-flex align-items-center gap-2 flex-wrap"' + attributes + '>' + hidden + before
+            + boxes.map(function (b) {
+                return '<input type="text" inputmode="decimal" autocomplete="off" class="form-control form-control-sm" name="' + esc(b[0]) + '" value="' + esc(b[1]) + '" placeholder="' + esc(b[2]) + '" aria-label="' + esc(b[3]) + '" style="max-width:100px">';
+            }).join('<span class="text-muted" aria-hidden="true">–</span>')
+            + (after || '') + '<button type="submit" class="btn btn-sm btn-outline-secondary">' + esc(_sdT('Apply')) + '</button>' + (end || '')
+            + '</form>';
+    }
+
     // The price filter form (pg_catalog_price_filter_html()).
     /* @pg-site-output */
     function _sdCatalogPriceFilterHtml(hidden, min, max) {
-        return '<form method="get" class="pg-sw-price-filter mb-3 d-flex align-items-center gap-2 flex-wrap">' + hidden
-            + '<span class="form-label mb-0 small text-muted">' + esc(_sdT('Price')) + ':</span>'
-            + '<input type="text" inputmode="decimal" autocomplete="off" class="form-control form-control-sm" name="pmin" value="' + esc(min) + '" placeholder="' + esc(_sdT('Min')) + '" aria-label="' + esc(_sdT('Minimum price')) + '" style="max-width:100px">'
-            + '<span class="text-muted" aria-hidden="true">–</span>'
-            + '<input type="text" inputmode="decimal" autocomplete="off" class="form-control form-control-sm" name="pmax" value="' + esc(max) + '" placeholder="' + esc(_sdT('Max')) + '" aria-label="' + esc(_sdT('Maximum price')) + '" style="max-width:100px">'
-            + '<button type="submit" class="btn btn-sm btn-outline-secondary">' + esc(_sdT('Apply')) + '</button>'
-            + '</form>';
+        return _sdCatalogRangeFormHtml('pg-sw-price-filter mb-3', '', hidden,
+            '<span class="form-label mb-0 small text-muted">' + esc(_sdT('Price')) + ':</span>', [
+                ['pmin', min, _sdT('Min'), _sdT('Minimum price')],
+                ['pmax', max, _sdT('Max'), _sdT('Maximum price')]
+            ]);
+    }
+
+    // The filter of a number or a yes or no attribute
+    // (pg_catalog_range_filter_html()): two boxes and a slider, or one tick.
+    /* @pg-site-output */
+    function _sdCatalogRangeFilterHtml(aid, def, look, widgetId) {
+        var param = 'pg_attr_' + aid, title = String(def.attr_label), bare = title.replace(/[: ]+$/, '');
+        if (look.kind === 'yesno') {
+            var id = 'pg-af-' + (parseInt(widgetId, 10) || 0) + '-' + aid;
+            return '<form method="get" class="pg-sw-yesno-filter">' + look.hidden
+                + '<div class="form-check"><input class="form-check-input" type="checkbox" name="' + param + '" value="' + (parseInt(look.value, 10) || 0) + '" id="' + id + '"' + (look.ticked ? ' checked' : '') + ' onchange="this.form.submit()">'
+                + '<label class="form-check-label" for="' + id + '">' + esc(bare) + '</label></div>'
+                + '<noscript><button type="submit" class="btn btn-sm btn-outline-secondary">' + esc(_sdT('Apply')) + '</button></noscript></form>';
+        }
+        var slider = '', data = '', slide = look.slide;
+        if (slide) {
+            data = ' data-pg-range="' + esc(slide.mark) + '"';
+            slider = '<div class="pg-range-slider">' + [['from', _sdT('Minimum')], ['to', _sdT('Maximum')]].map(function (e) {
+                return '<input type="range" min="' + esc(slide.low) + '" max="' + esc(slide.high) + '" step="' + esc(slide.step) + '" value="' + esc(slide[e[0]]) + '" autocomplete="off" aria-label="' + esc(e[1]) + '">';
+            }).join('') + '</div>';
+        }
+        return '<div class="small fw-semibold mb-1">' + esc(title) + '</div>'
+            + _sdCatalogRangeFormHtml('pg-sw-range-filter', ' role="group" aria-label="' + esc(bare) + '"' + data, look.hidden, '', [
+                [param + '[min]', look.min, look.low, _sdT('Minimum')],
+                [param + '[max]', look.max, look.high, _sdT('Maximum')]
+            ], look.unit === '' ? '' : '<span class="small text-muted" data-pg-unit>' + esc(look.unit) + '</span>', slider);
     }
 
     // The in-stock filter (pg_catalog_stock_filter_html()).
@@ -56238,7 +56436,9 @@ const StyleDesigner = (function () {
             var act = (picked && picked[aid] != null) ? (parseInt(picked[aid], 10) || 0) : 0;
             out += '<div class="pg-sw-attr-group mb-2">';
             if (looks && looks[aid]) {
-                out += _sdCatalogChoiceFilterHtml(def, act, looks[aid], function (v) { return query(pk, v); }) + '</div>';
+                out += ((looks[aid].kind === 'number' || looks[aid].kind === 'yesno')
+                    ? _sdCatalogRangeFilterHtml(aid, def, looks[aid], widgetId)
+                    : _sdCatalogChoiceFilterHtml(def, act, looks[aid], function (v) { return query(pk, v); })) + '</div>';
                 return;
             }
             out += '<div class="small fw-semibold mb-1">' + esc(String(def.attr_label)) + '</div>';
@@ -56291,8 +56491,9 @@ const StyleDesigner = (function () {
     function _sdCatalogSectionHtml(section, cfg) {
         var c = cfg || {};
         var attrs = function () {
-            return c.show_attribute_filters ? _sdVariantAttrStyles() + _sdCatalogAttrFiltersHtml(SD_CATALOG_FILTER_ATTRS, SD_CATALOG_FILTER_PICKED,
-                c.attribute_filter_style === 'buttons' ? 'buttons' : 'checkboxes', _sdCatalogSampleQuery, 0, _sdVariantAttrLooks()) : '';
+            var range = _sdCatalogRangeSample();
+            return c.show_attribute_filters ? _sdVariantAttrStyles() + range.styles + _sdCatalogAttrFiltersHtml(Object.assign({}, SD_CATALOG_FILTER_ATTRS, range.attrs), SD_CATALOG_FILTER_PICKED,
+                c.attribute_filter_style === 'buttons' ? 'buttons' : 'checkboxes', _sdCatalogSampleQuery, 0, Object.assign({}, _sdVariantAttrLooks(), range.looks)) : '';
         };
         if (section === 'group_tree') {
             return (c.group_navigation === 'none') ? '' : _sdCatalogGroupTreeHtml(SD_CATALOG_GROUPS_SAMPLE, SD_CATALOG_ACTIVE_GROUP, 0);
@@ -57847,7 +58048,7 @@ const StyleDesigner = (function () {
         var shift = el('div', item, _sdT('Shift'), {}, [
             el('span', '', _sdT('Heading'), {}, [
                 bound('span', 'fw-semibold', _sdT('Date, time and place'), '__volunteer_shift_when'),
-                el('span', 'd-block ' + meta, _sdT('Details'), {}, [bound('span', '', _sdT('Role'), '__volunteer_shift_role'), el('span', '', _sdT('Separator'), { text: ' ' })].concat(badges)),
+                el('span', 'd-block ' + meta, _sdT('Details'), {}, [bound('span', '', _sdT('Role (of a volunteer)', null, 'Role'), '__volunteer_shift_role'), el('span', '', _sdT('Separator'), { text: ' ' })].concat(badges)),
                 bound('span', 'd-block ' + meta, _sdT('Note'), '__volunteer_shift_note', yes('__volunteer_shift_note'))
             ]),
             bound('div', 'd-flex flex-wrap gap-2', _sdT('Buttons'), '__volunteer_shift_actions_html', yes('__volunteer_shift_has_actions'))
@@ -58061,7 +58262,7 @@ const StyleDesigner = (function () {
                     sem('span', 'd-block small text-body-secondary', _sdT('Shift'), {}, [
                         text('span', '', _sdT('Programme'), _sdT('Food bank'), '__volunteering_programme'),
                         sem('span', '', '·', { text: ' · ' }),
-                        text('span', '', _sdT('Role'), _sdT('Driver'), '__volunteering_role')
+                        text('span', '', _sdT('Role (of a volunteer)', null, 'Role'), _sdT('Driver'), '__volunteering_role')
                     ])
                 ]),
                 badge('success', _sdT('Signed up')),
@@ -63933,6 +64134,8 @@ const StyleDesigner = (function () {
     // widget's own tree, where a loop row would print it once per record: it
     // goes beside the widget's placement on the open page
     // (_sdPlacementOnPage()).
+    // A Form palette item goes beside a field, never into it
+    // (_cfTakesAdded()).
     // A place counts only when the operator may edit it, as handleDrop()
     // asks _sdMayEdit() of its target: an editable place on the way is taken
     // first, and when there is none, they are told why (outside their area,
@@ -63962,9 +64165,10 @@ const StyleDesigner = (function () {
             }
             return (sel !== tree && takes(tree)) ? { parent: tree, sid: 0 } : null;
         }
-        var spot = find(function (n) { return canDrop(payload, n) && _sdCanEditNode(n); });
+        function fits(n) { return canDrop(payload, n) && (payload.type !== 'cf_field' || _cfTakesAdded(payload.extra, n)); }
+        var spot = find(function (n) { return fits(n) && _sdCanEditNode(n); });
         if (spot) return spot;
-        var refused = find(function (n) { return canDrop(payload, n); });
+        var refused = find(fits);
         return (refused && _sdMayEdit(refused.parent)) ? refused : null;
     }
 
@@ -76979,6 +77183,7 @@ const StyleDesigner = (function () {
                     var parsedTree = null;
                     try { parsedTree = JSON.parse(treeJson); } catch (e) {}
                     _sharedCache[newId] = { name: newName, tree: parsedTree };
+                    _sharedBase[newId] = resp.base_hash || '';
 
                     // Replace node in tree with shared_ref
                     saveState();
@@ -77402,6 +77607,7 @@ const StyleDesigner = (function () {
                 system_region_config: JSON.stringify(cfg),
                 autoNamed:            _swIsAutoName(resp.name || name)
             };
+            _sharedBase[newId] = resp.base_hash || '';
             cb(newId, resp.name || name);
         };
         xhr.onerror = function () { sdToast(_sdT('Network error — the API cannot be reached.'), 'error'); fail(); };
@@ -78195,6 +78401,80 @@ const StyleDesigner = (function () {
         });
         return out;
     }
+    // ── One change of a stored widget setting ────────────────────────────
+    // The same widget may stand on a page open in another window, which
+    // saved since this one read the settings: a row changes its own value or
+    // entry in what is stored, never the list its panel shows.
+    //
+    // The rows of a list setting as this window read them.
+    function _swRowsSeen(sid, key) {
+        var cfg = null;
+        try { cfg = JSON.parse((_sharedCache[sid] && _sharedCache[sid].system_region_config) || 'null'); } catch (e) {}
+        return (cfg && Array.isArray(cfg[key])) ? cfg[key] : [];
+    }
+    // The stored list after `value` was ticked (`on`) or not, in the order
+    // of the panel's boxes (`all`). An entry without a box goes when this
+    // window had read it (`seen`: a deleted calendar) and stays when it is
+    // newer than the panel. `max` > 0: a full list takes no other.
+    function _swListSwitched(stored, all, value, on, seen, max) {
+        var names = all.map(String), out = [], taken = {};
+        var gone = (Array.isArray(seen) ? seen : []).map(String).filter(function (v) { return names.indexOf(v) === -1; });
+        taken[String(value)] = true;
+        (Array.isArray(stored) ? stored : []).forEach(function (v) {
+            var s = String(v);
+            if (taken[s] || gone.indexOf(s) !== -1) return;
+            taken[s] = true;
+            out.push(names.indexOf(s) !== -1 ? all[names.indexOf(s)] : v);
+        });
+        if (on && !(max > 0 && out.length >= max)) out.push(value);
+        var place = function (v) { var i = names.indexOf(String(v)); return i === -1 ? names.length : i; };
+        return out.map(function (v, i) { return [place(v), i, v]; })
+            .sort(function (a, b) { return (a[0] - b[0]) || (a[1] - b[1]); })
+            .map(function (r) { return r[2]; });
+    }
+    // The stored rows after one change in the panel: `at` the row's place
+    // there (-1: a new row), `count` how many the panel shows, `seen` the
+    // row as this window read it, `row` as the panel shows it now, `id` the
+    // part that names it (its field), `parts` what changed (null: deleted).
+    // The row is looked for as it was read, then at its place when no row
+    // came or went and it is still about the same field. One that is gone
+    // is not deleted twice; a change to it adds it as the panel shows it.
+    function _swRowsChanged(stored, change) {
+        var list = Array.isArray(stored) ? stored.slice() : [];
+        var at = change.at, row = change.row, seen = change.seen, id = change.id, found = -1;
+        if (at < 0) return list.concat([row]);
+        var same = function (r) { return !!seen && JSON.stringify(r) === JSON.stringify(seen); };
+        if (same(list[at])) found = at;
+        for (var i = 0; i < list.length && found === -1; i++) if (same(list[i])) found = i;
+        if (found === -1 && list[at] && list.length === change.count &&
+            (String(list[at][id]) === String(row[id]) || (seen && String(list[at][id]) === String(seen[id])))) found = at;
+        if (!change.parts) return list.filter(function (r, n) { return n !== found; });
+        if (found === -1) return list.concat([row]);
+        var next = {};
+        Object.keys(list[found]).forEach(function (k) { next[k] = list[found][k]; });
+        change.parts.forEach(function (k) { next[k] = row[k]; });
+        list[found] = next;
+        return list;
+    }
+    // The settings of a form widget bound to another form: the detail page
+    // goes, since a form_item_view page belongs to one form and every detail
+    // link would answer 404; nothing else does. A form another window bound
+    // already keeps the detail page picked for it.
+    function _swFormBound(cfg, formId) {
+        if (String(cfg.custom_form_page_id || cfg.form_page_id || 0) !== String(formId)) delete cfg.detail_page_id;
+        cfg.custom_form_page_id = formId;
+        // The older name of the same setting.
+        delete cfg.form_page_id;
+        // The PHP renderer reads the kind; 'form_list_view' is the page
+        // type's own name.
+        if (!cfg.regionType || cfg.regionType === 'submitted_forms_list' ||
+            cfg.regionType === 'form_list' || cfg.regionType === 'blog_list') {
+            cfg.regionType = 'form_list_view';
+        }
+        return cfg;
+    }
+    // ── end of one change of a stored widget setting ─────────────────────
+
     // What a page select holds: a page id, a `tab:` key, or 0.
     function _swPageVal(el) {
         var v = String((el && el.value) || '');
@@ -79192,7 +79472,7 @@ const StyleDesigner = (function () {
                 ['__volunteering_date',        _sdT('Date')],
                 ['__volunteering_time',        _sdT('Time')],
                 ['__volunteering_place',       _sdT('Place')],
-                ['__volunteering_role',        _sdT('Role')],
+                ['__volunteering_role',        _sdT('Role (of a volunteer)', null, 'Role')],
                 ['__volunteering_state',       _sdT('State (signed, offered, asked, waiting or swap)')],
                 ['__volunteering_state_label', _sdT('Status')],
                 ['__volunteering_tone',        _sdT('State colour (success, warning or info)')]
@@ -79232,7 +79512,7 @@ const StyleDesigner = (function () {
             kinds: ['my_account'],
             rows: [
                 ['__volunteer_shift_when', _sdT('Date, time and place')],
-                ['__volunteer_shift_role', _sdT('Role')],
+                ['__volunteer_shift_role', _sdT('Role (of a volunteer)', null, 'Role')],
                 ['__volunteer_shift_state_label', _sdT('Status')],
                 ['__volunteer_shift_tone', _sdT('State colour (success, warning or info)')],
                 ['__volunteer_shift_note', _sdT('Note')],
@@ -94108,6 +94388,7 @@ const StyleDesigner = (function () {
             var entry = { name: resp.name || name, tree: treeIn };
             if (cfg) { entry.system_region_config = JSON.stringify(cfg); entry.autoNamed = _swIsAutoName(entry.name); }
             _sharedCache[id] = entry;
+            _sharedBase[id] = resp.base_hash || '';
             return { id: id, name: entry.name };
         });
     }
@@ -98311,7 +98592,7 @@ const StyleDesigner = (function () {
     document.addEventListener('pg-design-theme-change', function () { _sdVarsFollowTheme(); });
 
     // ========================= AUTOSAVE =========================
-    // One entry per design and page in the browser's storage (_autosaveKey()),
+    // One entry per design, page and window in the browser's storage (_autosaveKey()),
     // written 2.5 s after an edit and removed once the server has the page.
     // The browser gives a site about 5 MB, and an entry holds the whole tree
     // with the design's CSS, so entries nobody can open again are removed
@@ -98323,6 +98604,16 @@ const StyleDesigner = (function () {
     // a reload does not bring back) is left this long: an editor still open
     // on that tab shows it in its Snapshots panel.
     var AUTOSAVE_ORPHAN_AGE = 24 * 60 * 60 * 1000;
+    // The newest entries kept when the editor starts: of one page, and in all.
+    var AUTOSAVE_PER_PAGE = 5;
+    var AUTOSAVE_TOTAL = 40;
+    // This opening of the editor, the last part of its entries' keys. New at
+    // every load, so a window reloaded without loading its work back does
+    // not write over it either.
+    var _sdAutosaveWin = Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
+    // The entries this window loaded, by key: { ts, at }. The save that
+    // stores the work removes them too (_sdAutosaveForget()).
+    var _sdAutosaveTaken = {};
 
     // The autosave entries in `store` (localStorage), as { key, ts }; ts is 0
     // for an entry that cannot be read.
@@ -98345,19 +98636,34 @@ const StyleDesigner = (function () {
     // the blank first tab of a design (new1) and the single-tree editor (p0).
     // Any other page key belongs to a tab a reload does not bring back.
     function _sdAutosaveReachable(key) {
-        var page = key.slice(key.lastIndexOf(':') + 1);
+        var page = key.slice(key.lastIndexOf(':') + 1).split('~')[0];
         return /^p\d+$/.test(page) || page === 'new1';
     }
 
+    // The entries of one page (_sdAutosavePageKey()), newest first: one for
+    // each window that left work there, and one from before windows had their
+    // own.
+    function _sdAutosaveOfPage(store, pageKey) {
+        return _sdAutosaveEntries(store).filter(function (e) {
+            return e.ts > 0 && (e.key === pageKey || e.key.indexOf(pageKey + '~') === 0);
+        }).sort(function (a, b) { return b.ts - a.ts; });
+    }
+
     // Removes the entries no editor will offer again: unreadable ones, any
-    // older than AUTOSAVE_MAX_AGE (the restore prompt refuses them too) and
-    // those of tabs that cannot be opened again once AUTOSAVE_ORPHAN_AGE old.
+    // older than AUTOSAVE_MAX_AGE (the restore prompt refuses them too),
+    // those of tabs that cannot be opened again once AUTOSAVE_ORPHAN_AGE old
+    // and the oldest beyond AUTOSAVE_PER_PAGE and AUTOSAVE_TOTAL.
     // Returns the number removed.
     function _sdAutosaveSweep(store, now) {
-        var gone = 0;
-        _sdAutosaveEntries(store).forEach(function (e) {
-            var age = now - e.ts;
-            if (!e.ts || age > AUTOSAVE_MAX_AGE || (!_sdAutosaveReachable(e.key) && age > AUTOSAVE_ORPHAN_AGE)) {
+        var gone = 0, left = 0, perPage = {};
+        _sdAutosaveEntries(store).sort(function (a, b) { return b.ts - a.ts; }).forEach(function (e) {
+            var age = now - e.ts, page = e.key.split('~')[0];
+            var old = !e.ts || age > AUTOSAVE_MAX_AGE || (!_sdAutosaveReachable(e.key) && age > AUTOSAVE_ORPHAN_AGE);
+            if (!old) {
+                perPage[page] = (perPage[page] || 0) + 1;
+                old = perPage[page] > AUTOSAVE_PER_PAGE || ++left > AUTOSAVE_TOTAL;
+            }
+            if (old) {
                 try { store.removeItem(e.key); gone++; } catch (err) {}
             }
         });
@@ -98380,13 +98686,22 @@ const StyleDesigner = (function () {
         return 'full';
     }
 
-    // After a save the server answered: removes the entries of the pages it
+    // After a save the server answered: removes this window's entries of the pages it
     // wrote (keys of the design as it was called when the save started, `sid`)
     // that are no newer than the save. An edit made while the request was
-    // on its way keeps its entry.
+    // on its way keeps its entry. An entry loaded here goes with them,
+    // unless the window it came from has written it again since.
     function _sdAutosaveForget(store, sid, pageKeys, before) {
         (pageKeys || []).forEach(function (pk) {
-            var key = AUTOSAVE_PREFIX + sid + ':' + pk;
+            var page = AUTOSAVE_PREFIX + sid + ':' + pk;
+            Object.keys(_sdAutosaveTaken).forEach(function (k) {
+                var took = _sdAutosaveTaken[k];
+                if ((k !== page && k.indexOf(page + '~') !== 0) || took.at > before) return;
+                var e = _sdAutosaveEntries(store).filter(function (one) { return one.key === k; })[0];
+                if (e && e.ts === took.ts) { try { store.removeItem(k); } catch (err) {} }
+                delete _sdAutosaveTaken[k];
+            });
+            var key = page + '~' + _sdAutosaveWin;
             var ts = -1;
             try {
                 var raw = store.getItem(key);
@@ -98428,20 +98743,13 @@ const StyleDesigner = (function () {
         var value;
         try {
             var nameEl = document.querySelector('[name="name"]');
-            value = JSON.stringify({
+            value = JSON.stringify(_sdUnsavedRecord({
                 tree: tree,
                 selectedNodeId: selectedNode ? selectedNode._id : null,
                 timestamp: Date.now(),
                 styleName: nameEl ? nameEl.value.trim() : '',
-                // v2: include the assets-panel state (CSS files, JS files,
-                // Google Fonts, theme overrides — everything that lives in
-                // the hidden form fields) and the shared-component cache.
-                // Earlier autosaves only captured `tree`, which silently
-                // dropped Styles-panel rules and font picks on restore.
-                assets: _snapshotAssetFields(),
-                shared: _snapshotShared(),
-                v: 2
-            });
+                v: 3
+            }));
         } catch(e) { return; }
         if ((!store || _sdAutosaveWrite(store, _autosaveKey(), value) !== 'ok') && !_sdAutosaveFullShown) {
             _sdAutosaveFullShown = true;
@@ -98449,24 +98757,59 @@ const StyleDesigner = (function () {
         }
     }
 
+    // Adds to a record (an autosave, a "Not saved" snapshot) what this window
+    // changed beside the page: the design's settings and the shared
+    // components, each with the version it started from. What it did not
+    // change is left out, so loading the record later puts nothing old over
+    // what was saved since, and a Publish of it is compared like the
+    // window's own would have been. A design never saved keeps every
+    // component: the rows its template made may be gone when it comes back.
+    function _sdUnsavedRecord(rec) {
+        var was = JSON.parse(_pgStyleStart() || '{}'), now = JSON.parse(_pgStyleJSON() || '{}');
+        rec.style = {}; rec.styleWas = {}; rec.shared = {}; rec.sharedBase = {};
+        rec.styleBase = _pgStyleBase();
+        Object.keys(now).forEach(function (n) {
+            if (now[n] !== was[n]) { rec.style[n] = now[n]; rec.styleWas[n] = was[n] || ''; }
+        });
+        var fresh = !(_design && _design.styleId);
+        Object.keys(_sharedCache).forEach(function (sid) {
+            var c = _sharedCache[sid];
+            if (!c || !c.tree || !(fresh || _sdSharedChanged(sid))) return;
+            rec.shared[sid] = JSON.stringify(c.tree);
+            rec.sharedBase[sid] = _sharedBase[sid] || '';
+        });
+        return rec;
+    }
+
+    // Puts back what a record or a snapshot holds beside its page; `shared`
+    // the components to put back.
+    function _sdRecordLay(rec, shared) {
+        if (rec.assets) _restoreAssetFields(rec.assets);
+        if (rec.style) {
+            _pgStyleFieldsSet(rec.style);
+            if (rec.styleBase) _pgStyleStartFrom(rec.styleWas || {}, rec.styleBase);
+        }
+        _restoreShared(shared);
+        Object.keys(rec.sharedBase || {}).forEach(function (sid) {
+            if (rec.sharedBase[sid] && shared && shared[sid]) _sharedBase[sid] = rec.sharedBase[sid];
+        });
+    }
+
     function checkAutosaveRestore(hasExistingTree) {
         var store = _sdAutosaveStore();
         if (store) _sdAutosaveSweep(store, Date.now());
         if (hasExistingTree) return;
+        // The sweep above left only entries that can be read.
+        var last = store ? _sdAutosaveOfPage(store, _sdAutosavePageKey())[0] : null;
+        if (!last) return;
         try {
-            var raw = localStorage.getItem(_autosaveKey());
-            if (!raw) return;
-            var record = JSON.parse(raw);
-            if (!record || !record.tree || !record.timestamp) return;
-            if ((Date.now() - record.timestamp) > 7 * 24 * 60 * 60 * 1000) {
-                localStorage.removeItem(_autosaveKey()); return;
-            }
+            var record = JSON.parse(store.getItem(last.key));
             var dateStr = window.PGWsDates.text(record.timestamp / 1000);
-            _showAutosavePrompt(dateStr + (record.styleName ? ' · "' + record.styleName + '"' : ''), record);
-        } catch(e) { try { localStorage.removeItem(_autosaveKey()); } catch(e2) {} }
+            _showAutosavePrompt(dateStr + (record.styleName ? ' · "' + record.styleName + '"' : ''), record, last.key);
+        } catch(e) {}
     }
 
-    function _showAutosavePrompt(label, record) {
+    function _showAutosavePrompt(label, record, key) {
         var overlay = document.createElement('div');
         overlay.className = 'sd-autosave-overlay';
         overlay.innerHTML =
@@ -98481,13 +98824,11 @@ const StyleDesigner = (function () {
         document.body.appendChild(overlay);
         overlay.querySelector('.sd-autosave-yes').addEventListener('click', function() {
             try {
-                // v2 autosaves carry asset fields (CSS/JS/Fonts hidden
-                // values) and the shared-component cache. Restore them
-                // BEFORE the tree replace + render so the canvas paints
-                // with the user's last known styles + cached shared
-                // content on the first frame.
-                if (record.assets) _restoreAssetFields(record.assets);
-                if (record.shared) _restoreShared(record.shared);
+                // The design's settings and the shared components come back
+                // BEFORE the tree replace + render, so the canvas paints
+                // with them on the first frame.
+                _sdRecordLay(record, record.shared);
+                _sdAutosaveTaken[key] = { ts: record.timestamp, at: Date.now() };
                 _replaceTreeWithPrefetch(record.tree, {
                     selectedNodeId: record.selectedNodeId
                 });
@@ -98495,7 +98836,7 @@ const StyleDesigner = (function () {
             overlay.remove();
         });
         overlay.querySelector('.sd-autosave-no').addEventListener('click', function() {
-            try { localStorage.removeItem(_autosaveKey()); } catch(e) {}
+            try { localStorage.removeItem(key); } catch(e) {}
             overlay.remove();
         });
     }
@@ -98510,9 +98851,11 @@ const StyleDesigner = (function () {
     }
 
     // vars: a design variables model kept with the snapshot ("Before
-    // clean-up"); Load puts it back into the Variables tab's input. Returns
-    // whether the snapshot is stored (the browser's storage may be full).
-    function saveSnapshot(name, vars) {
+    // clean-up"); Load puts it back into the Variables tab's input. own: only
+    // what this window changed is kept (_sdUnsavedRecord()), for work that a
+    // newer version takes off the canvas. Returns whether the snapshot is
+    // stored (the browser's storage may be full).
+    function saveSnapshot(name, vars, own) {
         var snaps = _loadSnapshots();
         var nameEl = document.querySelector('[name="name"]');
         // v2 snapshots also capture asset fields (Styles panel content,
@@ -98530,6 +98873,7 @@ const StyleDesigner = (function () {
             styleName: nameEl ? nameEl.value.trim() : ''
         });
         var id = snaps[snaps.length - 1].id;
+        if (own) { delete snaps[snaps.length - 1].assets; _sdUnsavedRecord(snaps[snaps.length - 1]); }
         if (vars) snaps[snaps.length - 1].vars = vars;
         while (snaps.length > MAX_SNAPSHOTS) snaps.shift();
         _saveSnapshots(snaps);
@@ -98851,27 +99195,22 @@ const StyleDesigner = (function () {
         });
         panel.querySelector('#sd-snap-close-btn').addEventListener('click', closePanel);
 
-        // Read the autosave record and surface it as a virtual snapshot at
-        // the top of the list. Lets the user restore an unsaved design
-        // through the same UI they use for explicit snapshots — and find it
-        // even if they accidentally dismissed the page-load prompt.
-        function _readAutosaveAsSnapshot() {
-            try {
-                var raw = localStorage.getItem(_autosaveKey());
-                if (!raw) return null;
-                var rec = JSON.parse(raw);
-                if (!rec || !rec.tree || !rec.timestamp) return null;
-                return {
-                    id: '__autosave__',
-                    name: _sdT('Autosave') + (rec.styleName ? ' · ' + rec.styleName : ''),
-                    tree: rec.tree,
-                    assets: rec.assets || null,
-                    shared: rec.shared || null,
-                    selectedNodeId: rec.selectedNodeId || null,
-                    timestamp: rec.timestamp,
-                    isAutosave: true
-                };
-            } catch (e) { return null; }
+        // The page's autosave entries as virtual snapshots at the top of the
+        // list, newest first: this window's and those other windows left.
+        // They load through the same rows as the snapshots, also when the
+        // page-load prompt was dismissed.
+        function _readAutosavesAsSnapshots() {
+            var store = _sdAutosaveStore();
+            return (store ? _sdAutosaveOfPage(store, _sdAutosavePageKey()) : []).map(function (e) {
+                var rec = null;
+                try { rec = JSON.parse(store.getItem(e.key)); } catch (err) {}
+                if (!rec) return null;
+                rec.id = e.key;
+                rec.name = _sdT('Autosave') + (rec.styleName ? ' · ' + rec.styleName : '');
+                rec.isAutosave = true;
+                rec.here = e.key === _autosaveKey();
+                return rec;
+            }).filter(Boolean);
         }
 
         // The revisions section: the rows the server answered, kept here so
@@ -98951,28 +99290,28 @@ const StyleDesigner = (function () {
 
         function renderList() {
             var snaps = _loadSnapshots();
-            var autosaveSnap = _readAutosaveAsSnapshot();
+            var autosaves = _readAutosavesAsSnapshots();
             var html = revisionsHtml();
             html += '<div class="sd-snap-sect"><span class="bi bi-camera me-1"></span>' + esc(_sdT('Local snapshots')) + '</div>' +
                 '<button type="button" class="sd-snap-new-btn" id="sd-snap-new"><span class="bi bi-plus-circle me-1"></span>' + esc(_sdT('New Snapshot')) + '</button>';
-            if (!snaps.length && !autosaveSnap) {
+            if (!snaps.length && !autosaves.length) {
                 html += '<div class="sd-snap-empty">' + esc(_sdT('There is no snapshot yet')) + '</div>';
             } else {
                 html += '<div class="sd-snap-list">';
-                // Autosave row pinned at the top — distinct icon + label so
+                // Autosave rows pinned at the top — distinct icon + label so
                 // the user knows it's the unsaved-work safety net, not a
                 // manual snapshot.
-                if (autosaveSnap) {
+                autosaves.forEach(function (autosaveSnap) {
                     html += '<div class="sd-snap-item sd-snap-item-autosave">' +
                         '<div class="sd-snap-info">' +
                             '<div class="sd-snap-name"><span class="bi bi-cloud-arrow-down me-1"></span>' + esc(autosaveSnap.name) + '</div>' +
-                            '<div class="sd-snap-date">' + window.PGWsDates.text(autosaveSnap.timestamp / 1000) + '</div>' +
+                            '<div class="sd-snap-date">' + window.PGWsDates.text(autosaveSnap.timestamp / 1000) + ' · ' + esc(autosaveSnap.here ? _sdT('this window') : _sdT('another window, or before a reload')) + '</div>' +
                         '</div>' +
                         '<div class="sd-snap-acts">' +
-                            '<button class="sd-snap-load" data-id="__autosave__">' + esc(_sdT('Load')) + '</button>' +
-                            '<button class="sd-snap-del bi bi-trash" data-id="__autosave__" title="' + esc(_sdT('Delete the autosave')) + '"></button>' +
+                            '<button class="sd-snap-load" data-id="' + esc(autosaveSnap.id) + '">' + esc(_sdT('Load')) + '</button>' +
+                            '<button class="sd-snap-del bi bi-trash" data-id="' + esc(autosaveSnap.id) + '" title="' + esc(_sdT('Delete the autosave')) + '"></button>' +
                         '</div></div>';
-                }
+                });
                 snaps.slice().reverse().forEach(function(snap) {
                     html += '<div class="sd-snap-item">' +
                         '<div class="sd-snap-info"><div class="sd-snap-name">' + esc(snap.name) + '</div>' +
@@ -99017,12 +99356,11 @@ const StyleDesigner = (function () {
                 b.addEventListener('click', function() {
                     var id = this.dataset.id;
                     // Resolve the snapshot record. Autosave is a virtual
-                    // entry pulled from a separate localStorage slot, so
-                    // we lookup by id sentinel rather than scanning the
-                    // snapshots array.
-                    var snap = (id === '__autosave__')
-                        ? _readAutosaveAsSnapshot()
-                        : _loadSnapshots().filter(function(s) { return s.id === id; })[0];
+                    // entry pulled from a localStorage slot of its own, whose
+                    // key is its id.
+                    var isAutosave = id.indexOf(AUTOSAVE_PREFIX) === 0;
+                    var snap = (isAutosave ? _readAutosavesAsSnapshots() : _loadSnapshots())
+                        .filter(function(s) { return s.id === id; })[0];
                     if (!snap) return;
                     var pageKey = _activeKey;
                     var go = function () {
@@ -99036,7 +99374,7 @@ const StyleDesigner = (function () {
                             return;
                         }
                         window.pgConfirm({
-                            title: id === '__autosave__' ? _sdT('Load the autosave?') : _sdT('Load the snapshot?'),
+                            title: isAutosave ? _sdT('Load the autosave?') : _sdT('Load the snapshot?'),
                             message: question,
                             confirmText: _sdT('Load'), cancelText: _sdT('Cancel'), variant: 'warning'
                         }).then(function (ok) { if (ok && _activeKey === pageKey) load(shared); });
@@ -99050,8 +99388,8 @@ const StyleDesigner = (function () {
                         // tree replace, so the first render paints with the
                         // snapshot's exact styles + components. Missing fields
                         // (older v1 snapshots) are no-ops — nothing breaks.
-                        if (snap.assets) _restoreAssetFields(snap.assets);
-                        _restoreShared(shared.shared);
+                        _sdRecordLay(snap, shared.shared);
+                        if (isAutosave) _sdAutosaveTaken[id] = { ts: snap.timestamp, at: Date.now() };
                         if (snap.vars) _sdVarsInputSet(snap.vars);
                         _replaceTreeWithPrefetch(cloneTree(snap.tree), {
                             selectedNodeId: snap.selectedNodeId || null
@@ -99071,11 +99409,9 @@ const StyleDesigner = (function () {
             panel.querySelectorAll('.sd-snap-del').forEach(function(b) {
                 b.addEventListener('click', function() {
                     var id = this.dataset.id;
-                    if (id === '__autosave__') {
-                        // The key now: another tab may open while it asks.
-                        var key = _autosaveKey();
+                    if (id.indexOf(AUTOSAVE_PREFIX) === 0) {
                         var drop = function () {
-                            try { localStorage.removeItem(key); } catch(e) {}
+                            try { localStorage.removeItem(id); } catch(e) {}
                             renderList();
                         };
                         if (typeof window.pgConfirm !== 'function') {
@@ -99458,6 +99794,8 @@ const StyleDesigner = (function () {
         if (pj) pj.value = JSON.stringify(pagesPayload);
         _sdFillFeatureStarters();
         _sdFillFormCollections(pj ? pj.form : null);
+        var styleWas = document.getElementById('sd-style-was');
+        if (styleWas) styleWas.value = _pgStyleWas();
         // The autosave stays until the server has the pages: a refused save
         // or a lost connection must not take the work with it
         // (_sdAutosaveForget() in _saveAjaxImpl()).
@@ -99558,7 +99896,8 @@ const StyleDesigner = (function () {
         _sdFormAnswersKeep = [];
         _flushDirtyShared().catch(function (err) {
             // Stopped at the question about answers: the component stays unsaved.
-            if (err !== _sdFormAnswersStop) throw err;
+            // So it does at the question about a newer version.
+            if (err !== _sdFormAnswersStop && err !== _sdChangedStop) throw err;
         }).then(function () {
             var left = Object.keys(_sharedDirty).filter(function (k) { return !!_sharedDirty[k]; }).length;
             if (left) {
@@ -99937,6 +100276,7 @@ const StyleDesigner = (function () {
         var _asChangedKeys = _pages.filter(function (p) { return !_pgSaveHold[p.key] && _pgPageDirty(p); }).map(function (p) { return p.key; });
         _sdFormAnswersWord = [];
         _sdFormAnswersKeep = [];
+        var _designWord = null;
         if (prepareFormData() === false) { _abandon(); return; }
         var _asSent = _pgSentMark();
         var _asHold = _pgSaveHold;
@@ -99959,6 +100299,7 @@ const StyleDesigner = (function () {
             _pgTabsAfterSave(data);
             _pgKeepUnsaved(_changedOn);
             _pgSaveHold = {};
+            _pgStyleAdopt(data, _asSent.style);
             // Its record is written anew, whatever the browser holds of it.
             if (_refusedPages.indexOf(_pgActivePage()) !== -1) scheduleAutosave();
         };
@@ -100044,12 +100385,25 @@ const StyleDesigner = (function () {
         var _send = function () {
             fd.set('form_answers', JSON.stringify(_sdFormAnswersWord));
             fd.set('form_answers_keep', JSON.stringify(_sdFormAnswersKeep));
+            // As the flush just left them.
+            fd.set('shared_bases', JSON.stringify(_sdSharedBasesHeld()));
+            if (_designWord) {
+                fd.set('design_choice', _designWord.choice);
+                fd.set('design_seen', _designWord.seen);
+            }
             return fetch(form.action, {
                 method: 'POST',
                 body: fd,
                 credentials: 'same-origin',
                 headers: { 'X-Requested-With': 'XMLHttpRequest', 'Accept': 'application/json' }
             }).then(_sdSaveReply).then(function (res) {
+                if (res.data && res.data.code === 'design_changed') {
+                    return _sdDesignChangedAsk(res.data).then(function (choice) {
+                        if (!choice) throw _sdChangedStop;
+                        _designWord = { choice: choice, seen: res.data.seen };
+                        return _send();
+                    });
+                }
                 if (!res.data || res.data.code !== 'form_answers') return res;
                 return _sdFormAnswersAsk([res.data]).then(function (yes) {
                     if (yes) return _send();
@@ -100078,6 +100432,11 @@ const StyleDesigner = (function () {
             // server refused it and stored nothing.
             if (err === _sdFormAnswersStop) {
                 sdToast(esc(_sdT('The page was not saved. No answer was deleted.')), 'info', 5000);
+                _abandon();
+                return;
+            }
+            if (err === _sdChangedStop) {
+                sdToast(esc(_sdT('Nothing was saved. Your changes are still here.')), 'info', 5000);
                 _abandon();
                 return;
             }
@@ -100296,6 +100655,146 @@ const StyleDesigner = (function () {
         });
         return JSON.stringify(o);
     }
+
+    // ── The design's settings and what others save meanwhile
+    // Every page of a design shares them, so another window may save them
+    // while this one is open. The save carries the version this window
+    // started from (`style_base`, the server's digests, sent back unread)
+    // and the values it changed since (`style_was`); the server keeps what
+    // changed elsewhere (includes/fn/design_base_version.php) and answers
+    // with it.
+
+    function _pgStyleBase(text) {
+        var el = document.getElementById('sd-style-base');
+        if (el && typeof text === 'string') el.value = text;
+        return el ? el.value : '';
+    }
+
+    // `text` with the digests of `names` taken from `from`. Pure.
+    function _pgStyleBaseWith(text, names, from) {
+        var old = {};
+        String(from).split(',').forEach(function (part) { old[part.split('=')[0]] = part; });
+        return String(text).split(',').map(function (part) {
+            var n = part.split('=')[0];
+            return (names.indexOf(n) !== -1 && old[n]) ? old[n] : part;
+        }).join(',');
+    }
+
+    // The settings as this window started from them: those of the last save,
+    // before one those the editor opened with, whose lists carry the rows
+    // it adds by itself (the framework's, User Styles). Nobody changed
+    // those, though _styleBaseline counts them as something to save.
+    function _pgStyleStart() {
+        return (_pgLeaveStart && _design && _design.styleId) ? _pgLeaveStart.style : _styleBaseline;
+    }
+
+    // The settings changed here, as they were before: JSON, '' when that is
+    // not known.
+    function _pgStyleWas() {
+        if (_styleBaseline === null) return '';
+        var was = JSON.parse(_pgStyleStart() || '{}'), now = JSON.parse(_pgStyleJSON() || '{}'), out = {};
+        Object.keys(now).forEach(function (n) { if (now[n] !== was[n]) out[n] = was[n] || ''; });
+        return JSON.stringify(out);
+    }
+
+    // Makes `was` (field => value) what this window started those settings
+    // from, at the digests of `base`.
+    function _pgStyleStartFrom(was, base) {
+        _pgStyleBase(_pgStyleBaseWith(_pgStyleBase(), Object.keys(was), base));
+        var put = function (text) { return JSON.stringify(Object.assign(JSON.parse(text || '{}'), was)); };
+        if (_styleBaseline !== null) _styleBaseline = put(_styleBaseline);
+        if (_pgLeaveStart) _pgLeaveStart.style = put(_pgLeaveStart.style);
+    }
+
+    // Puts values into the design's settings and shows them.
+    function _pgStyleFieldsSet(values) {
+        var f = document.getElementById('style_designer_form');
+        if (!f || !Object.keys(values).length) return;
+        var kinds = { style_custom_css: 'css', style_custom_js: 'js', style_custom_fonts: 'fonts' }, assets = {};
+        Object.keys(values).forEach(function (n) {
+            var v = String(values[n]);
+            if (kinds[n]) { assets[kinds[n]] = v; return; }
+            var el = f.querySelector('[name="' + n + '"]');
+            if (!el) return;
+            el.value = v;
+            if (n === 'name') el.dispatchEvent(new Event('input', { bubbles: true }));
+        });
+        if (Object.keys(assets).length) _restoreAssetFields(assets);
+        if ('style_meta_tags' in values) _sdMetaListRender('design');
+        _sdThemeRender();
+        document.dispatchEvent(new CustomEvent('pg-design-theme-change'));
+    }
+
+    // Takes in what a save says of the settings: their new version and the
+    // values that came from elsewhere. `sent` is the _pgStyleJSON() text of
+    // that save. A setting changed here again while the save ran keeps the
+    // version it started from, so the next save compares it. Undo steps do
+    // not bring back the lists from before.
+    function _pgStyleAdopt(data, sent) {
+        var d = data && data.design;
+        if (!d || typeof d.base !== 'string') return;
+        var before = _pgStyleBase(), values = d.values || {}, take = {}, held = {};
+        var was = JSON.parse(sent || '{}'), now = JSON.parse(_pgStyleJSON() || '{}');
+        Object.keys(values).forEach(function (n) {
+            if (now[n] === was[n]) take[n] = values[n]; else held[n] = was[n];
+        });
+        _pgStyleBase(d.base);
+        _pgStyleStartFrom(held, before);
+        if (!Object.keys(take).length) return;
+        if (_sdThemes()) {
+            _sdThemes().variables = d.variables || '';
+            if ('style_variables' in take) _sdThemeTry.variables = '';
+        }
+        _pgStyleFieldsSet(take);
+        var shown = JSON.parse(_pgStyleJSON()), start = {};
+        Object.keys(take).forEach(function (n) { start[n] = shown[n]; });
+        _pgStyleStartFrom(start, d.base);
+        _sdUndoSteps(function (step) {
+            if (!step.assets) return;
+            if ('style_custom_css' in take) step.assets.css = shown.style_custom_css;
+            if ('style_custom_js' in take) step.assets.js = shown.style_custom_js;
+            if ('style_custom_fonts' in take) step.assets.fonts = shown.style_custom_fonts;
+        });
+        _pgTabsRender();
+    }
+
+    // Every undo and redo step of every page.
+    function _sdUndoSteps(fn) {
+        [undoStack, redoStack].concat(_pages.map(function (p) { return p.undoStack; }), _pages.map(function (p) { return p.redoStack; }))
+            .forEach(function (steps) { (steps || []).forEach(function (step) { if (step && typeof step === 'object') fn(step); }); });
+    }
+
+    // What a save the person stopped at one of these questions ends with.
+    var _sdChangedStop = { changedElsewhere: true };
+
+    // The same things changed here and elsewhere: 'mine', 'theirs' (this
+    // window's changes go to History first) or null, nothing is saved.
+    function _sdChangedAsk(title, lines, said, name) {
+        return sdChoose({
+            title: title,
+            html: '<p>' + esc(said) + '</p><ul class="text-break">' + lines.map(function (l) { return '<li>' + esc(l) + '</li>'; }).join('') + '</ul>' +
+                  '<p class="mb-0">' + esc(_sdT('If you use the saved version, your own changes go to History first, as "{var:1}".', name)) + '</p>',
+            choices: [
+                { value: 'cancel', label: _sdT('Cancel'), variant: 'outline-secondary' },
+                { value: 'mine', label: _sdT('Replace it with mine'), variant: 'outline-danger' },
+                { value: 'theirs', label: _sdT('Use the saved version'), variant: 'primary' }
+            ]
+        }).then(function (choice) {
+            if (choice === 'theirs' && !saveSnapshot(name, null, true)) {
+                sdToast(esc(_sdT('The snapshot was not kept: this browser\'s storage for this site may be full. Delete older snapshots and try again.')), 'error', 0);
+                return null;
+            }
+            return (choice === 'mine' || choice === 'theirs') ? choice : null;
+        });
+    }
+
+    function _sdDesignChangedAsk(r) {
+        var nameEl = document.querySelector('[name="name"]');
+        var said = r.message + (r.at > 0 && r.by ? ' ' + _sdT('It was last saved by {var:1}, {var:2}.', [r.by, window.PGWsDates.text(r.at)]) : '');
+        return _sdChangedAsk(_sdT('The design was changed meanwhile'), Array.isArray(r.changed) ? r.changed : [], said,
+                             _sdT('Not saved: {var:1}', nameEl ? nameEl.value.trim() : ''));
+    }
+    // ── end of what others save meanwhile
 
     // ── What a draft's save puts on the site ──
     // A draft's layout waits (a new version, a release bundle's copy); the
@@ -103421,7 +103920,7 @@ const StyleDesigner = (function () {
                 said = _sdT('The page was changed meanwhile and is shown as it was last saved. You can edit it now.');
                 if (own) {
                     var name = _sdT('Not saved: {var:1}', p.page_name || '');
-                    if (!saveSnapshot(name)) {
+                    if (!saveSnapshot(name, null, true)) {
                         return { why: name, full: _sdT('The page was changed meanwhile, but this browser has no room to keep your unsaved changes in History. Delete older snapshots there, then press "Check again".') };
                     }
                     said += ' ' + _sdT('Your unsaved changes are in History, as "{var:1}".', name);
@@ -104910,6 +105409,7 @@ const StyleDesigner = (function () {
                 }
             });
         }
+        Object.keys((data && data.shared_bases) || {}).forEach(function (sid) { _sharedBase[sid] = data.shared_bases[sid]; });
         // The row ids the server handed out go onto the controls, so a
         // control renamed before the next save is still the same row and
         // keeps its submissions. The settings come back as the server
@@ -107062,12 +107562,49 @@ const StyleDesigner = (function () {
         });
     }
 
+    // The components this window holds as their rows are, by id: the version
+    // it knows, '' for one it has not learned. The save's answer names the
+    // new version of those the save itself wrote into.
+    function _sdSharedBasesHeld() {
+        var out = {};
+        Object.keys(_sharedCache).forEach(function (sid) {
+            if (_sharedCache[sid] && _sharedCache[sid].tree) out[sid] = _sharedBase[sid] || '';
+        });
+        return out;
+    }
+
+    // Components written elsewhere since this window read them: asked about
+    // together. Resolves true when the save can go on.
+    function _sdSharedChangedAsk(refusals) {
+        var names = refusals.map(function (r) { return r.name; });
+        return _sdChangedAsk(_sdT('A shared component was changed meanwhile'),
+            refusals.map(function (r) { return r.name + (r.at > 0 ? ' · ' + window.PGWsDates.text(r.at) : ''); }),
+            _sdT('These shared components were changed elsewhere after you opened them, and you changed them too. They are shown on every page that uses them.'),
+            _sdT('Not saved: {var:1}', names.join(', '))).then(function (choice) {
+            if (!choice) return false;
+            if (choice === 'mine') {
+                refusals.forEach(function (r) { _sharedBase[r.id] = r.seen; });
+                return true;
+            }
+            refusals.forEach(function (r) { delete _sharedDirty[r.id]; delete _sharedSnapshots[r.id]; });
+            return new Promise(function (done) {
+                prefetchShared(refusals.map(function (r) { return r.id; }), function () {
+                    if (selectedNode && !_sdAnyParent(selectedNode)) { selectedNode = null; selectedNodes = []; }
+                    _sdEditableInvalidate();
+                    render();
+                    done(true);
+                });
+            });
+        });
+    }
+
     // Push updated tree_json for each dirty shared component. Returns a
     // promise that settles when every push has been answered: the page save
     // that follows reads the widget trees on the server (a custom form's
     // fields come from there), so it must not overtake them. It is rejected
     // with _sdFormAnswersStop when the person kept the answers a push would
-    // delete: the save ends there.
+    // delete: the save ends there. The same with _sdChangedStop at the
+    // question about a component written elsewhere meanwhile.
     function _flushDirtyShared() {
         // A variant being edited is kept first: its props are on the nodes.
         _sdCoVarFinish();
@@ -107078,6 +107615,7 @@ const StyleDesigner = (function () {
         var token   = (typeof software_token !== 'undefined') ? software_token : '';
         var pending = [];
         var refused = [];   // pushes held back for the question about answers
+        var changed = [];   // pushes of components written elsewhere meanwhile
         // A content-level operator writes only a component opened to them,
         // through content_update: the server takes what their level allows
         // (as it does for a page) and answers with the tree it stored.
@@ -107105,13 +107643,18 @@ const StyleDesigner = (function () {
                 credentials: 'same-origin',
                 body: JSON.stringify({
                     action: 'shared_component', sub_action: contentLevel ? 'content_update' : 'update',
-                    id: sid, tree_json: currentJson, token: token,
+                    id: sid, tree_json: currentJson, token: token, base_hash: _sharedBase[sid] || '',
                     form_answers: _sdFormAnswersWord, form_answers_keep: _sdFormAnswersKeep
                 })
             }).then(function (r) { return r.json(); }).then(function (resp) {
                 if (resp && resp.code === 'form_answers') {
                     _sharedDirty[sid] = true;
                     refused.push(resp);
+                    return;
+                }
+                if (resp && resp.code === 'component_changed') {
+                    _sharedDirty[sid] = true;
+                    changed.push(resp);
                     return;
                 }
                 // Refused — a loop of nested components, for one: it stays
@@ -107121,6 +107664,7 @@ const StyleDesigner = (function () {
                     if (resp && resp.message) sdToast(esc(resp.message), 'error', 8000);
                     return;
                 }
+                if (resp.base_hash) _sharedBase[sid] = resp.base_hash;
                 // A content-level save may keep less than was sent; the
                 // editor then shows what was written instead.
                 if (contentLevel && typeof resp.tree_json === 'string') {
@@ -107149,6 +107693,12 @@ const StyleDesigner = (function () {
         });
         return Promise.all(pending).then(function () {
             if (redraw) { _sdEditableInvalidate(); render(); }
+            if (changed.length) {
+                return _sdSharedChangedAsk(changed).then(function (yes) {
+                    if (yes) return _flushDirtyShared();
+                    throw _sdChangedStop;
+                });
+            }
             if (!refused.length) return;
             return _sdFormAnswersAsk(refused).then(function (yes) {
                 if (yes) return _flushDirtyShared();

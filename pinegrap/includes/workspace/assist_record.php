@@ -39,6 +39,7 @@ function ws_assist_record_tile($kind, $values)
         'memory_read' => array('bi-bookmark', ''),
         'record_read' => array('bi-journal-text', ''),
         'looked'      => array('bi-search', ''),
+        'made'        => array('bi-image', 'teal'),
         'skipped'     => array('bi-skip-forward', ''),
         'proposed'    => array('bi-pencil', 'amber'),
         'rule'        => array('bi-bookmark-check', ''),
@@ -171,6 +172,14 @@ function ws_assist_record_sentence($line, $context)
 
             return array('text' => lang('Looked up'), 'detail' => ws_assist_reading_detail($values, (string) (($context['names'] ?? array())[(int) ($values['by'] ?? 0)] ?? '')));
 
+        // A picture or a design (assist_making.php): its name stays with the
+        // card, which asks the reader's right on the file.
+        case 'made':
+            $detail[] = ((string) ($values['thing'] ?? '') === 'design') ? lang('Design') : lang('Picture');
+            $detail[] = (string) ($values['id'] ?? '');
+
+            return array('text' => $place . (empty($values['changed']) ? lang('Made') : lang('Made thing changed')), 'detail' => $detail);
+
         case 'skipped':
             return array('text' => $place . lang('Skipped'), 'detail' => array(lang('not changed since the last look')));
 
@@ -197,6 +206,17 @@ function ws_assist_record_sentence($line, $context)
 
         case 'refused':
             $action = (string) ($values['action'] ?? '');
+
+            // A making tool names no record (assist_making.php).
+            if (in_array((string) ($values['tool'] ?? ''), array('made_folder', 'find_photos', 'draw_picture', 'draw_canvas', 'read_canvas', 'edit_canvas'), true)) {
+                return array('text' => lang('Outside its permission'), 'detail' => array(
+                    ((string) $values['tool'] === 'made_folder')
+                        ? (((string) ($values['why'] ?? '') === 'public') ? lang('wanted to save a file in a folder any visitor may open') : lang('wanted to save a file where the person the flow runs for may not'))
+                        : lang('wanted to make a picture or a design'),
+                    lang('not done'),
+                ));
+            }
+
             // A reading that is no record is named by what it reads.
             if (isset($values['reading'])) {
                 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_reading.php');
@@ -639,7 +659,7 @@ function ws_assist_record_data($job, $items, $changes, $reader, $now)
         'job_id'   => (int) $job['id'],
         'state'    => $state,
         'outcome'  => (string) ($job['outcome'] ?? ''),
-        'pill'     => ws_assist_card_pill($state, (string) ($job['outcome'] ?? ''), $counts),
+        'pill'     => ws_assist_card_pill($state, (string) ($job['outcome'] ?? ''), $counts, (int) ($job['proposed'] ?? 1) === 0),
         'title'    => (string) ($reader['assistant'] ?? ''),
         'figures'  => array(
             array('key' => 'looked', 'label' => lang('looked at'), 'value' => $number((int) $counts['looked'] + (int) $counts['skipped'])),
@@ -747,13 +767,14 @@ function ws_assist_records_of_run($viewer, $run, $graph)
         return array();
     }
 
+    // A box tried again has a job for each try, oldest first.
     $jobs = array();
+    $ids = array();
 
     foreach ((array) db_items("SELECT * FROM ws_assist_jobs WHERE run_id = '" . (int) $run['id'] . "' ORDER BY id") as $job) {
-        $jobs[(int) $job['step_id']] = $job;
+        $jobs[(int) $job['step_id']][] = $job;
+        $ids[] = (int) $job['id'];
     }
-
-    $ids = array_map('intval', array_column($jobs, 'id'));
     $items = array();
     $changes = array();
     $tokens = array();
@@ -786,9 +807,7 @@ function ws_assist_records_of_run($viewer, $run, $graph)
     $out = array();
 
     foreach ($steps as $step_id => $step) {
-        $job = $jobs[$step_id] ?? null;
-
-        if (!$job) {
+        if (empty($jobs[$step_id])) {
             $record = ws_assist_record_none($step, $edit);
 
             if ($record) {
@@ -798,21 +817,25 @@ function ws_assist_records_of_run($viewer, $run, $graph)
             continue;
         }
 
-        $reader = ws_assist_record_reader($viewer, $job, $edit);
-        $reader['sees'] = $sees;
-        // Alike for every job that runs for the reader, and for every other.
-        $mine = (int) ((int) $job['actor_id'] === (int) $viewer['id']);
-        $closed[$mine] = $closed[$mine] ?? ws_assist_card_closed($viewer, $job, $worked);
-        $reader['closed'] = $closed[$mine];
+        foreach ($jobs[$step_id] as $index => $job) {
+            $reader = ws_assist_record_reader($viewer, $job, $edit);
+            $reader['sees'] = $sees;
+            // Alike for every job that runs for the reader, and for every other.
+            $mine = (int) ((int) $job['actor_id'] === (int) $viewer['id']);
+            $closed[$mine] = $closed[$mine] ?? ws_assist_card_closed($viewer, $job, $worked);
+            $reader['closed'] = $closed[$mine];
 
-        $reader['tokens'] = in_array((string) $job['status'], array('queued', 'running', 'waiting'), true) && isset($tokens[(int) $job['id']])
-            ? $tokens[(int) $job['id']] : null;
+            $reader['tokens'] = in_array((string) $job['status'], array('queued', 'running', 'waiting'), true) && isset($tokens[(int) $job['id']])
+                ? $tokens[(int) $job['id']] : null;
 
-        $out[] = array(
-            'node_id' => (string) $step['node_id'],
-            'pass'    => (int) ($step['pass'] ?? 0),
-            'record'  => ws_assist_record_data($job, $items[(int) $job['id']] ?? array(), $changes[(int) $job['id']] ?? array(), $reader, $now),
-        );
+            $out[] = array(
+                'node_id' => (string) $step['node_id'],
+                'pass'    => (int) ($step['pass'] ?? 0),
+                // Which job of the box this is, 0 for its only one.
+                'job'     => (count($jobs[$step_id]) > 1) ? $index + 1 : 0,
+                'record'  => ws_assist_record_data($job, $items[(int) $job['id']] ?? array(), $changes[(int) $job['id']] ?? array(), $reader, $now),
+            );
+        }
     }
 
     return $out;

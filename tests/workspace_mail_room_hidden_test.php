@@ -72,6 +72,10 @@ function workspace_mail_room_hidden_test_readers()
 		'includes/fn/privacy_own_tables.php::pg_privacy_own_tables_where'  => array('id', 'id'),
 		// The channels tied to the person whose data is erased.
 		'includes/fn/privacy_workspace_names.php::pg_privacy_ws_names_scope' => array('by:the channels tied to the contact, account or current account erased'),
+		// Every channel's folder, to know a file moved out of them.
+		'includes/fn/privacy_mail_conversations.php::_pg_privacy_mail_files_kept' => array('key:folder_id'),
+		// The customer's own channels, for the line about a conversation.
+		'includes/fn/privacy_mail_conversations.php::_pg_privacy_mail_customer_lines' => array("by:the channels of the conversation's contact or account"),
 		'includes/fn/content_proposals.php::pg_content_proposals_channel_offered' => array('kinds'),
 		// The public channels a survey's low scores may be told in.
 		'includes/fn/feedback_surveys.php::pg_feedback_survey_choices'      => array('kinds'),
@@ -157,6 +161,7 @@ function workspace_mail_room_hidden_test_readers()
 		'includes/workspace/direct_move.php::ws_direct_move_conversation'  => array('id'),
 		'includes/workspace/digest.php::ws_digest_channels'                => array('kinds'),
 		'includes/workspace/customer.php::ws_customer_channels'            => array('by:the customer a channel is about (contact_id, customer_id), which a room never has'),
+		'includes/workspace/bell_words_ahead.php::ws_bell_words_approvals' => array('id'),
 		'includes/workspace/eras.php::ws_channel_floor'                    => array('id'),
 		'includes/workspace/eras.php::ws_live_messages_join_sql'           => array('id'),
 		'includes/workspace/eras.php::ws_cleared_approvals_close'          => array('id'),
@@ -187,7 +192,6 @@ function workspace_mail_room_hidden_test_readers()
 		// a parent ws_channels_for() lists (ws_notice_thread_rows()).
 		'includes/workspace/notice_places.php::ws_notice_apply'            => array('id'),
 		'includes/workspace/refs.php::ws_ref_search'                       => array('hidden'),
-		'includes/workspace/refs.php::ws_refs_resolve'                     => array('id'),
 		'includes/workspace/scheduled.php::ws_scheduled_execute'           => array('id'),
 		'includes/workspace/scheduled.php::ws_scheduled_fill'              => array('id'),
 		'includes/workspace/scheduled.php::ws_scheduled_lead'              => array('key:contact_id'),

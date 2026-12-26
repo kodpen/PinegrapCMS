@@ -5,7 +5,8 @@
  * Tests for the days the site's classic calendar page draws an event on
  * (get_calendar() in includes/fn/calendar.php): each of its days in the month
  * and in the week, once a day, its details read once a view; the upcoming
- * list and the rows of the calendar system widget keep one entry.
+ * list and the rows of the calendar system widget keep one entry. The
+ * calendars of the events drawn are read once for all of them.
  *
  * get_calendar() runs here as it is, in a namespace of its own whose stand-ins
  * answer its three queries and get_calendar_event() from an array.
@@ -34,12 +35,18 @@ if (!function_exists('PgClassicCalendar\get_calendar')) {
 			public static $first_day = 1;
 			public static $queries = 0;
 			public static $details = array();
+			public static $calendars_asked = array();
+			public static $calendars = array();
 		}
 		function result($rows) { site::$queries++; return new \ArrayObject(array("rows" => $rows)); }
 		function mysqli_query($con, $sql) {
 			return result((strpos($sql, "calendar_event_exceptions") !== false) ? site::$removed : site::$events);
 		}
-		function db_q($sql, $values = array()) { return result(array(array("calendar_id" => "3"))); }
+		function pg_calendar_ids_of_events($ids) {
+			site::$queries++;
+			site::$calendars_asked[] = $ids;
+			return site::$calendars + array_fill_keys($ids, array("3"));
+		}
 		function mysqli_fetch_assoc($result) {
 			$rows = $result["rows"];
 			$row = array_shift($rows);
@@ -87,6 +94,8 @@ function calendar_classic_page_view($events, $view, $date, $return = 'html', $fi
 	\PgClassicCalendar\site::$first_day = $first_day;
 	\PgClassicCalendar\site::$queries = 0;
 	\PgClassicCalendar\site::$details = array();
+	\PgClassicCalendar\site::$calendars_asked = array();
+	\PgClassicCalendar\site::$calendars = array();
 
 	return \PgClassicCalendar\get_calendar('', array(array('id' => '3', 'name' => 'Town')), $view, 'published', '', $date, '/event', '', $return);
 }
@@ -260,4 +269,108 @@ function test_calendar_classic_page_rows_of_the_widget_stay()
 	pg_assert_same(array(array('2', '2027-02-10', '2027-02-10')), array_map(function ($row) {
 		return array($row['id'], $row['event_start_date'], $row['event_end_date']);
 	}, $rows));
+}
+
+/**
+ * The upcoming list of these events with at most $number of them. They lie in
+ * 2099, so they are to come whatever day the test runs on.
+ */
+function calendar_classic_page_upcoming($events, $number, $return, $calendars = array(), $removed = array())
+{
+	calendar_classic_page_view($events, 'monthly', '02-01-2027', 'array', 1, $removed);
+	\PgClassicCalendar\site::$queries = 0;
+	\PgClassicCalendar\site::$details = array();
+	\PgClassicCalendar\site::$calendars_asked = array();
+	\PgClassicCalendar\site::$calendars = $calendars;
+
+	return \PgClassicCalendar\get_calendar('', array(array('id' => '3', 'name' => 'Town')), 'upcoming', 'published', '', '', '/event', $number, $return);
+}
+
+function test_calendar_classic_page_upcoming_reads_the_calendars_of_the_listed_events_once()
+{
+	$events = array();
+
+	for ($i = 40; $i >= 1; $i--) {
+		$events[] = calendar_classic_page_event((string) $i, '2099-03-' . sprintf('%02d', 1 + $i % 28) . ' 09:00:00', '2099-03-' . sprintf('%02d', 1 + $i % 28) . ' 10:00:00');
+	}
+
+	$rows = calendar_classic_page_upcoming($events, '3', 'array', array('28' => array('7', '3')));
+
+	pg_assert_same(array('28', '1', '29'), array_column($rows, 'id'), 'the first three, by start and then id');
+	pg_assert_same(array(array('7', '3'), array('3'), array('3')), array_column($rows, 'calendars'), 'in the order they were ticked');
+	pg_assert_same(array(array('28', '1', '29')), \PgClassicCalendar\site::$calendars_asked, 'nothing is read for the 37 not listed');
+	pg_assert_same(3, \PgClassicCalendar\site::$queries, 'the removed occurrences, the events, their calendars');
+
+	$html = calendar_classic_page_upcoming($events, '3', 'html', array('28' => array('7', '3')));
+
+	pg_assert_same(3, substr_count($html, 'href="/event?id='));
+	pg_assert_same(2, substr_count($html, '<p class="row_'), 'two days, the 1st and the 2nd');
+	pg_assert_same(2, substr_count($html, '</p>'));
+	pg_assert_contains('<span class="calendar_7 calendar_3"><a href="/event?id=28">', $html);
+}
+
+function test_calendar_classic_page_upcoming_without_a_number_lists_them_all()
+{
+	$events = array(
+		calendar_classic_page_event('1', '2099-03-02 09:00:00', '2099-03-02 10:00:00'),
+		calendar_classic_page_event('2', '2099-03-01 09:00:00', '2099-03-01 10:00:00'),
+	);
+
+	foreach (array('', '0', '5') as $number) {
+		pg_assert_same(array('2', '1'), array_column(calendar_classic_page_upcoming($events, $number, 'array'), 'id'), 'number ' . $number);
+	}
+}
+
+// The join gives a row for each calendar an event is in.
+function test_calendar_classic_page_an_event_of_two_calendars_is_listed_once()
+{
+	$event = calendar_classic_page_event('5', '2099-03-02 09:00:00', '2099-03-02 10:00:00');
+	$other = calendar_classic_page_event('6', '2099-03-02 09:00:00', '2099-03-02 10:00:00');
+
+	pg_assert_same(array('5', '6'), array_column(calendar_classic_page_upcoming(array($event, $other, $event, $other), '', 'array'), 'id'));
+}
+
+function test_calendar_classic_page_a_removed_occurrence_is_its_own_events_only()
+{
+	$weekly = array('recurrence_number' => '2', 'recurrence_type' => 'week');
+	$rows = calendar_classic_page_upcoming(array(
+		calendar_classic_page_event('5', '2099-03-02 09:00:00', '2099-03-02 10:00:00', $weekly),
+		calendar_classic_page_event('6', '2099-03-03 09:00:00', '2099-03-03 10:00:00', $weekly),
+	), '', 'array', array(), array(
+		array('calendar_event_id' => '6', 'recurrence_number' => '0'),
+		array('calendar_event_id' => '5', 'recurrence_number' => '1'),
+		array('calendar_event_id' => '6', 'recurrence_number' => '2'),
+	));
+	$shown = array();
+
+	foreach ($rows as $row) {
+		$shown[] = $row['id'] . ':' . $row['recurrence_number'];
+	}
+
+	pg_assert_same(array('5:0', '6:1', '5:2'), $shown);
+}
+
+function test_calendar_ids_of_events_are_read_together()
+{
+	$asked = array();
+	$fetch = function ($sql) use (&$asked) {
+		$asked[] = preg_replace('/\s+/', ' ', $sql);
+
+		return array(
+			array('calendar_event_id' => '4', 'calendar_id' => '7'),
+			array('calendar_event_id' => '9', 'calendar_id' => '1'),
+			array('calendar_event_id' => '4', 'calendar_id' => '3'),
+		);
+	};
+
+	pg_assert_same(array(4 => array('7', '3'), 9 => array('1')), pg_calendar_ids_of_events(array('4', '9', '4', '12'), $fetch), 'as the rows come, as texts');
+	pg_assert_same(1, count($asked));
+	pg_assert_contains('WHERE calendar_event_id IN (4,9,12)', $asked[0]);
+
+	$asked = array();
+	pg_assert_same(array(), pg_calendar_ids_of_events(array(), $fetch));
+	pg_assert_same(array(), $asked, 'no event, no query');
+
+	pg_calendar_ids_of_events(range(1, 2001), $fetch);
+	pg_assert_same(3, count($asked), 'a thousand ids at a time');
 }

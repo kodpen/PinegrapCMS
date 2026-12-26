@@ -614,6 +614,11 @@ function ws_talk_change_does($change)
     }
 
     if ($action === 'update') {
+        // Asked every time and taken back (ws_agent_undo_asked()).
+        if (!empty($change['takes_back'])) {
+            return lang('Writes the new values to this record. You can undo it for 7 days.');
+        }
+
         return !empty($change['lasting']) ? lang('Writes the new values to this record. This cannot be undone.') : lang('Writes the new values to this record.');
     }
 
@@ -813,6 +818,10 @@ function ws_talk_change_card($change, $icon)
         // never by "Apply all".
         'alone'       => !empty($change['alone']) || $bulk || $mcp,
         'confirm'     => ($status === 'pending') ? $confirm : '',
+        // The two answers of a change that is asked every time, in place of
+        // Apply and Dismiss.
+        'yes'         => (string) ($change['words']['apply'] ?? ''),
+        'no'          => (string) ($change['words']['dismiss'] ?? ''),
         // The person who applied a bulk change carries it on a slice at a
         // time while the card is open (ws_ai_bulk_step); the screens' tick
         // and the Workspace job finish what a closed one left.

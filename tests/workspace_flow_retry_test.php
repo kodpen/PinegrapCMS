@@ -139,7 +139,8 @@ function test_workspace_flow_retry_wired()
 	$wait = ws_flow_retry_test_source('ws_flow_retry_wait');
 
 	pg_assert_true(strpos($wait, "status = 'waiting'") !== false);
-	pg_assert_true(strpos($wait, "AND status = 'running'") !== false);
+	pg_assert_true(strpos($wait, "(\$from === 'waiting') ? 'waiting' : 'running'") !== false, 'from the state it was read in');
+	pg_assert_true(strpos($wait, 'ws_flow_step_same_wait($step, $from)') !== false);
 	pg_assert_true(strpos($wait, "effect = ''") !== false);
 
 	$ready = ws_flow_retry_test_source('ws_flow_retry_recheck');

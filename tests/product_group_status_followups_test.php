@@ -88,8 +88,8 @@ function test_product_group_status_rebuild_skips_disabled_product_keywords()
 	pg_assert_contains("'enabled' => \$row['enabled']", $body);
 
 	$skip = strpos($body, "(\$item['type'] == 'product') && ((string) \$item['enabled'] !== '1')");
-	$keyword_insert = strpos($body, 'INSERT INTO tag_cloud_keywords ');
-	$xref_insert = strpos($body, 'INSERT INTO tag_cloud_keywords_xref');
+	$keyword_insert = strpos($body, "pg_tag_cloud_insert_rows('tag_cloud_keywords',");
+	$xref_insert = strpos($body, "pg_tag_cloud_insert_rows('tag_cloud_keywords_xref',");
 
 	pg_assert_true($skip !== false, 'disabled product keywords skipped');
 	pg_assert_true($skip !== false && $keyword_insert !== false && $skip < $keyword_insert, 'skip comes before the keyword insert');

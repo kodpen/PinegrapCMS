@@ -97,7 +97,8 @@ function ws_assist_job_settings($job)
  *
  * @param array    $job         ws_assist_jobs row
  * @param string   $record_type
- * @param string   $action      read for a read, else the change's action
+ * @param string   $action      read for a read, make for the making tools
+ *                              (assist_making.php), else the change's action
  * @param int      $record_id   0 for a kind as a whole or a new record
  * @param string[] $fields      the names of the fields a change writes
  * @param string|null $area     for a reading that is no kind of record
@@ -129,6 +130,9 @@ function ws_assist_gate($job, $record_type, $action, $record_id, $fields = array
     $config = ws_assist_job_settings($job);
     $site = ws_assist_site_settings();
     $change = ($action !== 'read');
+    // Making a file is no change of a record: its area alone holds it, and
+    // the folder's upload right is asked as the file is saved.
+    $makes = ($action === 'make') && ($type === '') && ($area === 'makes');
 
     // An outside assistant is sent only what the site's "Content sent to
     // outside assistants" allows; what it may not read it may not change.
@@ -136,13 +140,15 @@ function ws_assist_gate($job, $record_type, $action, $record_id, $fields = array
         return 'off';
     }
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_form_complete.php');
+
     $facts = array(
         'may_read'     => ($id <= 0) || ($tag === '') || (ws_assist_record_ref($actor, $tag, $id) !== null),
-        'may_change'   => $change && (($id > 0) || ($action === 'create')) && ws_change_allowed($actor, $type, $id),
+        'may_change'   => $makes || ($change && (($id > 0) || ($action === 'create')) && ws_change_allowed($actor, $type, $id)),
         'never'        => ws_assist_never_has(array_merge((array) $site['never'], $config['never']), $type, $id),
         'kind_level'   => empty($area) ? ws_assist_area_level($config['areas'], $type, 'read') : (string) ($config['areas'][$area] ?? 'read'),
-        'action_level' => $change ? ws_assist_area_level($config['areas'], $type, $action) : 'read',
-        'inside'       => !$change || ws_assist_scope_reaches($config['scope'], $type, $action, $id, array_map('strval', (array) $fields)),
+        'action_level' => $makes ? (string) ($config['areas']['makes'] ?? 'off') : ($change ? ws_assist_area_level($config['areas'], $type, $action) : 'read'),
+        'inside'       => !$change || $makes || ws_assist_scope_reaches($config['scope'], $type, $action, $id, array_map('strval', (array) $fields)),
         'ceiling'      => (string) $site['ceiling'],
         'action'       => $change ? $action : 'read',
         'tier'         => $change ? ws_assist_change_tier($type, $action, array_map('strval', (array) $fields), $types) : WS_TIER_READ,
@@ -152,9 +158,14 @@ function ws_assist_gate($job, $record_type, $action, $record_id, $fields = array
         // Line seven: publishing and "May publish" (assist_page_new.php).
         'publishes'    => $change && function_exists('ws_assist_pn_publishes') && ws_assist_pn_publishes($type),
         'may_publish'  => !empty($config['publish']),
-        // A new product put on sale waits for a person (assist_record_new.php).
-        'person'       => $change && function_exists('ws_assist_rn_on_sale') && ws_assist_rn_on_sale($type, $action, array_map('strval', (array) $fields)),
+        // A new product put on sale waits for a person (assist_record_new.php),
+        // and so does a submission's status (change_form_complete.php).
+        'person'       => $change && ((function_exists('ws_assist_rn_on_sale') && ws_assist_rn_on_sale($type, $action, array_map('strval', (array) $fields)))
+            || ws_change_form_waits($type, $action, array_map('strval', (array) $fields))),
     );
+
+    // So does every field asked every time (agent_tiers.php).
+    $facts['person'] = $facts['person'] || ($change && ws_change_asks_always($type, $action, (array) $fields, $types));
 
     // An app agent's job: no more than the lower of its tier and this.
     return function_exists('ws_assist_agents_cap') ? ws_assist_agents_cap($job, ws_assist_gate_answer($facts), (int) $facts['tier']) : ws_assist_gate_answer($facts);
@@ -192,7 +203,14 @@ function ws_assist_job_tools($row, $types)
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_reading.php');
     $actor = ws_ai_viewer((int) $job['actor_id']);
 
-    return $actor ? array_merge($tools, ws_assist_reading_tools($row, $job, $actor)) : $tools;
+    if (!$actor) {
+        return $tools;
+    }
+
+    // The pictures and designs its box lets it make (assist_making.php).
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_making.php');
+
+    return array_merge($tools, ws_assist_reading_tools($row, $job, $actor), ws_assist_making_tools($job));
 }
 
 /**
@@ -729,9 +747,11 @@ function ws_assist_counts($items, $changes)
  * How a job ended, the first that fits: failed (the assistant could not be
  * reached or gave up), changed (a change applied), question, partial (a
  * limit or the time stopped it), rejected (proposals made, none applied:
- * dismissed, closed unanswered, or gone stale), nothing. Pure.
+ * dismissed, closed unanswered, or gone stale), changed again when it only
+ * made pictures or designs, nothing. Pure.
  *
- * @param array $counts ws_assist_counts() with failed and stopped (bool)
+ * @param array $counts ws_assist_counts() with failed and stopped (bool) and
+ *                      made (how many things it made)
  * @return string
  */
 function ws_assist_outcome($counts)
@@ -752,7 +772,11 @@ function ws_assist_outcome($counts)
         return 'partial';
     }
 
-    return ((int) $counts['proposed'] > 0) ? 'rejected' : 'nothing';
+    if ((int) $counts['proposed'] > 0) {
+        return 'rejected';
+    }
+
+    return ((int) ($counts['made'] ?? 0) > 0) ? 'changed' : 'nothing';
 }
 
 /**
@@ -1045,6 +1069,46 @@ function ws_assist_job($id)
 }
 
 /**
+ * Changes a job's config as it stands now: written only over the text it was
+ * read from, else read again, so two workers' changes both stay.
+ *
+ * @param int      $job_id
+ * @param callable $change the config, decoded => the config; may run again
+ * @return bool whether it stands as $change left it
+ */
+function ws_assist_config_change($job_id, $change)
+{
+    for ($try = 0; $try < 8; $try++) {
+        $had = db_value("SELECT config FROM ws_assist_jobs WHERE id = '" . (int) $job_id . "'");
+        $config = json_decode((string) $had, true);
+
+        if (!is_array($config)) {
+            return false;
+        }
+
+        $new = (string) json_encode($change($config), JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+
+        if ($new === (string) $had) {
+            return true;
+        }
+
+        if ($new === '') {
+            return false;
+        }
+
+        db_q("UPDATE ws_assist_jobs SET config = ? WHERE id = ? AND BINARY config = ?", array($new, (int) $job_id, (string) $had));
+
+        if ((int) mysqli_affected_rows(db::$con) === 1) {
+            return true;
+        }
+
+        usleep(20000 * ($try + 1));
+    }
+
+    return false;
+}
+
+/**
  * Adds a line to a job's log.
  *
  * @param int    $job_id
@@ -1135,13 +1199,12 @@ function ws_assist_item($job, $type, $record_id, $title, $status = '')
  * @param array $node   the box
  * @param array $actor  the run's actor (ws_change_viewer_for_id())
  * @param array $action ws_step_assist_check(), its instruction filled
- * @param bool  $routed an arrow leaves the box on failed
  */
-function ws_assist_job_start($run, $step, $node, $actor, $action, $routed)
+function ws_assist_job_start($run, $step, $node, $actor, $action)
 {
-    $fail = function ($said) use ($step, $routed) {
-        $end = ws_step_settlement(false, $routed);
-        ws_flow_step_settle($step, 'running', $end['status'], $end['outcome'], $said);
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/flow_retry.php');
+    $fail = function ($said, $refusal = '') use ($step) {
+        ws_flow_step_fail($step, 'running', $said, array(), $refusal);
     };
 
     if (!ws_assist_ready()) {
@@ -1207,6 +1270,35 @@ function ws_assist_job_start($run, $step, $node, $actor, $action, $routed)
         'box_title'    => mb_substr(trim((string) ($node['label'] ?? '')), 0, 160),
         'flow_name'    => $flow ? mb_substr((string) $flow['name'], 0, 160) : '',
     );
+    // A box tried again in the same run keeps what its earlier try made, so
+    // the run makes nothing twice (assist_making.php).
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_making.php');
+    $before = db_item("SELECT * FROM ws_assist_jobs WHERE run_id = '" . (int) $run['id'] . "' AND step_id = '" . (int) $step['id'] . "' ORDER BY id DESC LIMIT 1");
+    $before = is_array($before) ? $before : array('config' => '', 'outcome' => '');
+    $config += array_filter(array('made' => ws_assist_made_done(json_decode((string) $before['config'], true))));
+
+    // Tried again on its own: the job before is asked once more, as an
+    // answer it was storing while it failed may have come after, and the
+    // tries share one token budget.
+    if (!empty(ws_flow_earlier_kept($step)) && isset($before['id'])) {
+        $why = ws_flow_again_job($before);
+
+        if ($why !== '') {
+            $fail(trim(lang(array('string' => 'The assistant\'s job failed: {var:1}', 'vars' => (string) $before['error']))) . ' ' . ws_flow_again_sentence($why), null);
+            return;
+        }
+
+        if ((int) $config['token_budget'] > 0) {
+            $config['token_budget'] = min((int) $config['token_budget'], max(1, ws_flow_again_budget($before)));
+        }
+    }
+
+    // A list that failed on every record takes the same ones again: its
+    // cursor stands behind them.
+    if ($list && ((string) $before['outcome'] === 'failed') && ((int) ($before['cursor_from'] ?? 0) > 0)) {
+        $config['list_after'] = (int) $before['cursor_from'] - 1;
+    }
+
     $now = time();
 
     $written = db_q("INSERT INTO ws_assist_jobs (flow_id, run_id, step_id, node_id, channel_id, actor_id, assistant, mode, status, config, log, created_at, started_at, updated_at)
@@ -1323,7 +1415,7 @@ function ws_assist_step_wait($step, $job_id, $said)
 
     db("UPDATE ws_flow_run_steps SET effect = '" . e($key) . "', status = 'waiting', wait_event = '', wait_key = '" . e($key) . "',
             wake_at = '" . ($now + WS_FLOW_RECHECK) . "',
-            result = '" . e(ws_flow_result_pack($said)) . "'
+            result = '" . e(ws_flow_result_pack($said, ws_flow_earlier_kept($step))) . "'
         WHERE id = '" . (int) $step['id'] . "' AND status = 'running'");
 
     if ((int) mysqli_affected_rows(db::$con) !== 1) {
@@ -1523,6 +1615,11 @@ function ws_assist_start($row, $asker)
     $item = ((string) $job['mode'] === 'list') ? ws_assist_request_item($row) : null;
     $brief = ws_assist_brief(ws_person_name($asker['id']), $instruction, $memory, date('Y-m-d'), ws_ai_language_name());
 
+    // What it made before: a run tried again, the second assistant and the
+    // next record go on from it.
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_making.php');
+    $brief .= ws_assist_made_brief($config);
+
     // An answer to its question or a reply on its card: the job's brief and
     // that (assist_answers.php); the proposals waiting may be replaced.
     $follow = ws_assist_followup_brief($row, $job, $asker, $brief);
@@ -1622,6 +1719,12 @@ function ws_assist_tool_run($row, &$state, $name, $args)
 
         return array('error' => 'Outside the job\'s permission: this ' . (($action === 'read') ? 'record cannot be read' : 'change cannot be proposed') . ' in this job. Leave it and go on.');
     };
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_making.php');
+
+    if (in_array($name, ws_assist_making_names(), true)) {
+        return ws_assist_making_run($row, $state, $job, $name, $args);
+    }
 
     switch ($name) {
         case 'search_records':
@@ -2147,6 +2250,8 @@ function ws_assist_job_settle($job_id)
 
     $counts['stopped'] = in_array('stopped', array_column(ws_assist_log_lines((string) $job['log']), 'kind'), true);
     $counts['failed'] = ($list ? ws_assist_list_failed($items) : in_array($status, array('failed', 'cancelled'), true)) && !$counts['stopped'];
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_making.php');
+    $counts['made'] = count(ws_assist_made_done(json_decode((string) $job['config'], true)));
     $outcome = ws_assist_outcome($counts);
 
     // Each item's state from its changes.
@@ -2186,8 +2291,10 @@ function ws_assist_job_settle($job_id)
     ws_assist_log((int) $job['id'], 'ended', array('outcome' => $outcome));
 
     // "No card when there is nothing to do": the card of a job that ended
-    // on nothing is taken away; the run's record keeps what it looked at.
-    if (($outcome === 'nothing') && !empty(ws_assist_job_settings($job)['quiet_nothing'])) {
+    // on nothing is taken away; the run's record keeps what it looked at. A
+    // card that says why a made file was not saved stays.
+    if (($outcome === 'nothing') && !empty(ws_assist_job_settings($job)['quiet_nothing'])
+        && (ws_assist_card_unsaved(ws_assist_log_lines((string) db_value("SELECT log FROM ws_assist_jobs WHERE id = '" . (int) $job['id'] . "'"))) === '')) {
         ws_assist_card_remove($job);
     }
 
@@ -2223,10 +2330,12 @@ function ws_assist_card_remove($job)
 
 /**
  * The box of an ended job leaves on its outcome with its values; a run that
- * ended meanwhile lets the box go.
+ * ended meanwhile lets the box go. One whose job failed tries again with a
+ * job of its own while it is set to (ws_flow_step_fail()), unless the job
+ * changed something, or may have (ws_flow_again_job()).
  *
  * @param array $job ws_assist_jobs, ended
- * @return bool whether the box settled now
+ * @return bool whether the box settled, or waits for its next try, now
  */
 function ws_assist_step_settle($job)
 {
@@ -2259,15 +2368,31 @@ function ws_assist_step_settle($job)
     }
 
     $outcome = (string) $job['outcome'];
-    $failed = ($outcome === 'failed');
-    $end = $failed ? ws_step_settlement(false, ws_flow_outcome_routed(ws_flow_run_graph($run), $step['node_id'], 'failed')) : array('status' => 'done', 'outcome' => $outcome);
     $labels = array('changed' => lang('Made changes'), 'question' => lang('Has a question'), 'partial' => lang('Left unfinished'), 'rejected' => lang('Rejected'));
     $label = $labels[$outcome] ?? lang('Nothing to do');
-    $said = $failed
-        ? trim(lang(array('string' => 'The assistant\'s job failed: {var:1}', 'vars' => (string) $job['error'])))
-        : lang(array('string' => 'The assistant\'s job ended: {var:1}.', 'vars' => $label));
 
-    return ws_flow_step_settle($step, 'waiting', $end['status'], $end['outcome'], $said, ws_assist_result_data($job, $items));
+    if ($outcome === 'failed') {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/flow_retry.php');
+
+        return ws_flow_step_fail($step, 'waiting', trim(lang(array('string' => 'The assistant\'s job failed: {var:1}', 'vars' => (string) $job['error']))),
+            ws_assist_result_data($job, $items), function () use ($job) {
+                return ws_flow_again_sentence(ws_flow_again_job($job));
+            });
+    }
+
+    return ws_flow_step_settle($step, 'waiting', 'done', $outcome, lang(array('string' => 'The assistant\'s job ended: {var:1}.', 'vars' => $label)), ws_assist_result_data($job, $items));
+}
+
+/**
+ * Does a box still wait on the job it was read with? One that waits for its
+ * next try, or for that try's job, does not.
+ *
+ * @param array $step ws_flow_run_steps row, read while it waited
+ * @return bool
+ */
+function ws_assist_step_waits($step)
+{
+    return (int) db_value("SELECT COUNT(*) FROM ws_flow_run_steps WHERE id = '" . (int) $step['id'] . "' AND status = 'waiting'" . ws_flow_step_same_wait($step, 'waiting')) === 1;
 }
 
 /**
@@ -2297,18 +2422,20 @@ function ws_assist_recheck($step)
     }
 
     if (!$job) {
-        return ws_flow_step_settle($step, 'waiting', 'failed', 'failed', lang('The job of this box is gone.'));
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/flow_retry.php');
+
+        return ws_flow_step_fail($step, 'waiting', lang('The job of this box is gone.'), array(), ws_flow_again_sentence('unknown'));
     }
 
     // A queued job begins once its box is free; the look comes back later.
     if ((string) $job['status'] === 'queued') {
         ws_assist_queue_next((int) $job['flow_id'], (string) $job['node_id']);
 
-        if ((string) db_value("SELECT status FROM ws_flow_run_steps WHERE id = '" . (int) $step['id'] . "'") !== 'waiting') {
+        if (!ws_assist_step_waits($step)) {
             return true;
         }
 
-        db("UPDATE ws_flow_run_steps SET wake_at = '" . (time() + WS_FLOW_RECHECK) . "' WHERE id = '" . (int) $step['id'] . "' AND status = 'waiting'");
+        db("UPDATE ws_flow_run_steps SET wake_at = '" . (time() + WS_FLOW_RECHECK) . "' WHERE id = '" . (int) $step['id'] . "' AND status = 'waiting'" . ws_flow_step_same_wait($step, 'waiting'));
 
         return false;
     }
@@ -2345,7 +2472,7 @@ function ws_assist_recheck($step)
         ws_assist_job_settle((int) $job['id']);
     }
 
-    if ((string) db_value("SELECT status FROM ws_flow_run_steps WHERE id = '" . (int) $step['id'] . "'") !== 'waiting') {
+    if (!ws_assist_step_waits($step)) {
         return true;
     }
 
@@ -2353,7 +2480,7 @@ function ws_assist_recheck($step)
     $until = ($job && ((string) $job['status'] === 'waiting')) ? (int) $job['decide_until'] : $now + WS_FLOW_RECHECK;
 
     db("UPDATE ws_flow_run_steps SET wake_at = '" . max($now + 60, min($now + WS_FLOW_RECHECK, $until)) . "'
-        WHERE id = '" . (int) $step['id'] . "' AND status = 'waiting'");
+        WHERE id = '" . (int) $step['id'] . "' AND status = 'waiting'" . ws_flow_step_same_wait($step, 'waiting'));
     ws_assist_fallback_schedule((int) $job['id']);
 
     return false;

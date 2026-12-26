@@ -9,7 +9,7 @@ module: comments
   - none (null, '', '0', 0): a comment that answers none;
   - malformed (array, bool, sign, fraction, letters, over 10 digits): refusal `value`, never read as 0;
   - no such comment: `missing`;
-  - another thread (page_id, item_type, item_id; a non-value reads as '' / 0): `thread`;
+  - another thread (page_id, item_type, item_id; or a page the record left: [[comment-record-threads]]): `thread`;
   - not visible to the writer: `hidden`. Visible: published (`published = 1`, not a scheduled one), the writer's own of this session (`$_SESSION['software']['added_comments']`), anything for staff (`check_edit_access($folder_id)`) and the record's form editor.
 - Thread before visibility. Viewer: `array('staff' => bool, 'form_editor' => bool, 'own_ids' => int[])`; not an array is nobody.
 
