@@ -4,7 +4,7 @@ description: One job, one card (AT4): which proposals are the same, the newer in
 ---
 
 ## What went wrong?
-- One new product came as a card of its own and as a bulk card of one row (trial site, 2026-12-26). The second stayed open after the first was applied, and a proposal made again in a later answer stood beside the first. PR #NNN.
+- One new product came as a card of its own and as a bulk card of one row (trial site, 2026-12-26). The second stayed open after the first was applied, and a proposal made again in a later answer stood beside the first. PR #21651.
 
 ## When are two cards the same job?
 - `ws_change_twin_same()` in `includes/workspace/change_twins.php`; every card and every row of a bulk card is read into the same parts.
