@@ -17,3 +17,7 @@ description: A trial of what the shop's last PRs before 2026.11.0 named as not t
 - A payment left pending is finished by PayPal's message; the same message sent twice at once and a third time marks and mails once.
 - A fee recorded 8 days after the send: the link and the group's own welcome mail go, the form's commercial mail does not.
 - A transactional "custom form submitted" profile goes at the send, to somebody who never pays too.
+
+## "Send again" of an erasure's answer (#21068)?
+- Stood, in a browser, with a mail server that refused first: the data goes, the request stays open as "Answer not sent" with the address, and the site log names the mail without the address. A double press on a slow server, and two operators pressing in the same second, send one mail; the second operator reads "Another erasure is running now".
+- The audit trail has one erase line and one answer line for it; the request then holds "Deleted customer" and a hash.
