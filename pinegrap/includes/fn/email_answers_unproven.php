@@ -368,3 +368,69 @@ function pg_email_boxes_locked_note($user_id, array $locked, $held, $look = 'sit
 
     return ($block !== '') ? $block : '<p class="pg-confirm-address">' . h($line) . '</p>';
 }
+
+/**
+ * Takes the form out of a drawn block that has to stand inside another form:
+ * its button stays and names the form, which goes beside the outer one. Pure.
+ *
+ * @param string $html pg_email_boxes_locked_note()
+ * @return array 'inside', 'form' ('' where the block has none)
+ */
+function pg_email_note_apart($html)
+{
+    $html = (string) $html;
+
+    if (!preg_match('/<form\b([^>]*)>(.*?)(<button\b)([^>]*>.*?<\/button>)<\/form>/s', $html, $part)) {
+        return array('inside' => $html, 'form' => '');
+    }
+
+    return array(
+        'inside' => str_replace($part[0], $part[3] . ' form="pg-confirm-address-form"' . $part[4], $html),
+        'form' => '<form id="pg-confirm-address-form"' . $part[1] . '>' . $part[2] . '</form>');
+}
+
+/**
+ * Puts the note into a preferences tree, above the opt-in box and outside
+ * the line that holds it; after the messages where no place is found. Pure.
+ *
+ * @param array  $tree changed in place
+ * @param string $html
+ * @return void
+ */
+function pg_email_note_place(&$tree, $html)
+{
+    $new = array('type' => 'content', 'props' => array('contentType' => 'custom_html', 'html' => $html), 'children' => array());
+
+    // How many levels above the box this is, 0 when not found, -1 when placed.
+    $place = function (&$node) use (&$place, $new) {
+        if (_pg_member_control_name($node) === 'opt_in') {
+            return 1;
+        }
+
+        foreach ((isset($node['children']) && is_array($node['children'])) ? $node['children'] : array() as $i => $child) {
+            $level = is_array($child) ? $place($node['children'][$i]) : 0;
+
+            if ($level === 0) {
+                continue;
+            }
+
+            $holds = !in_array($node['type'] ?? '', array('row', 'loop_area'), true)
+                && !in_array(strtolower((string) ($node['props']['tag'] ?? '')), array('p', 'span', 'label', 'ul', 'ol', 'table', 'tbody', 'tr'), true)
+                && !preg_match('/(^|\s)(row|d-(inline-)?flex|input-group|list-group)(\s|$)/', (string) ($node['props']['cssClass'] ?? ''));
+
+            if (($level > 1) && $holds) {
+                array_splice($node['children'], $i, 0, array($new));
+
+                return -1;
+            }
+
+            return ($level > 0) ? $level + 1 : $level;
+        }
+
+        return 0;
+    };
+
+    if ($place($tree) !== -1) {
+        _pg_inject_html_after_messages($tree, $html);
+    }
+}

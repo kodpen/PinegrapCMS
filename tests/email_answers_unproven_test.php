@@ -198,3 +198,28 @@ function test_email_unproven_rows_stay_out_of_the_other_readers()
 	pg_assert_contains("(\$row['status'] ?? '') === 'pending'", _email_unproven_source('includes/workspace/contact_opt_in_undo.php'), 'the undo');
 	pg_assert_false(in_array('account_unproven', pg_consent_log_proving_sources(), true), 'the bounce block');
 }
+
+function test_email_unproven_note_stands_inside_the_widgets_form()
+{
+	$note = pg_email_note_apart('<div class="x"><div>Line</div><form method="post" action="/a"><input type="hidden" name="t" value="1"><button type="submit" class="b">Go</button></form></div>');
+	pg_assert_same('<div class="x"><div>Line</div><button form="pg-confirm-address-form" type="submit" class="b">Go</button></div>', $note['inside']);
+	pg_assert_same('<form id="pg-confirm-address-form" method="post" action="/a"><input type="hidden" name="t" value="1"></form>', $note['form']);
+	pg_assert_same(array('inside' => '<p>Line</p>', 'form' => ''), pg_email_note_apart('<p>Line</p>'));
+
+	$semantic = function ($tag, $children, $class = '', $name = '') {
+		return array('type' => 'semantic', 'props' => array('tag' => $tag, 'cssClass' => $class, '_attrs' => ($name === '') ? array() : array(array('name' => 'name', 'value' => $name))), 'children' => $children);
+	};
+	$line = $semantic('div', array($semantic('input', array(), '', 'opt_in'), $semantic('label', array())), 'form-check');
+
+	// Above the line of the box, in the card.
+	$tree = array('type' => 'root', 'children' => array($semantic('div', array($semantic('h4', array()), $line), 'card')));
+	pg_email_note_place($tree, 'NOTE');
+	pg_assert_same('NOTE', $tree['children'][0]['children'][1]['props']['html']);
+	pg_assert_same('form-check', $tree['children'][0]['children'][2]['props']['cssClass']);
+
+	// Never as a column of a row: above the row.
+	$tree = array('type' => 'root', 'children' => array($semantic('div', array($line), 'row')));
+	pg_email_note_place($tree, 'NOTE');
+	pg_assert_same('NOTE', $tree['children'][0]['props']['html']);
+	pg_assert_same('row', $tree['children'][1]['props']['cssClass']);
+}
