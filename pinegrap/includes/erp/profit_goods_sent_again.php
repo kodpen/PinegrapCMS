@@ -10,10 +10,13 @@
  *
  * - The units are those the order's lines hold as taken from stock
  *   (stock_taken, a set by its parts): a cancel that put them back lowers
- *   them, goods taken later for an order that waited raise them. A product
- *   whose stock is not tracked took none.
- * - The month is the one of the stock move; on a site without stock
- *   locations, which keeps no moves, the month of the order.
+ *   them, goods taken later for an order that waited raise them. The month is
+ *   the one of the stock move; on a site without stock locations, which keeps
+ *   no moves, the month of the order.
+ * - A product whose stock is not tracked took none: its units are those of the
+ *   order's line, as an ordinary sale without an invoice counts them
+ *   (erp_profit_order_lines()): in the month of the order, less the units
+ *   given back before they were sent, none on a cancelled order.
  * - Units a return brought back fit for sale come off in the month they were
  *   received. A unit thrown away, or never sent back, stays: its cost is
  *   here, so the goods lost leave the order out
@@ -87,8 +90,8 @@ function erp_profit_goods_sent_again($from, $to)
         foreach (array_chunk(array_keys($orders), 500) as $ids) {
             $part = array_intersect_key($orders, array_flip($ids));
             $units = erp_profit_goods_sent_again_taken($ids);
-            $taken += $units;
             $moves += erp_profit_goods_sent_again_moves($part, $units);
+            $taken += erp_profit_goods_sent_again_untracked($ids, $units);
             $back += erp_profit_goods_sent_again_back($ids);
         }
     }
@@ -124,6 +127,70 @@ function erp_profit_goods_sent_again_taken(array $ids)
                 'units' => ($taken[$order_id][$product_id]['units'] ?? 0) + (int) $row['units'],
                 'cost' => pg_stock_cost_number($row['cost']),
             );
+        }
+    }
+
+    return $taken;
+}
+
+/**
+ * The units of the products whose stock is not tracked, beside the ones taken
+ * from stock: what erp_profit_order_lines() counts of an order's line, a set
+ * by its parts. A product the order did take from stock was tracked then and
+ * is counted by that alone.
+ *
+ * @param int[] $ids   order ids, not empty
+ * @param array $taken erp_profit_goods_sent_again_taken()
+ * @return array $taken with order id => product id => units 0, cost, sold
+ *               (units), costless ('' or erp_profit_costless_kind())
+ */
+function erp_profit_goods_sent_again_untracked(array $ids, array $taken)
+{
+    $sets = pg_schema_has('order_item_components');
+    $lines = array();
+    $products = array();
+
+    foreach ((array) db_items("SELECT line.id, line.order_id, " . ($sets
+            ? "COALESCE(part.product_id, line.product_id) AS product_id, COALESCE(part.quantity, 1) AS each_set"
+            : "line.product_id, 1 AS each_set") . "
+        FROM order_items line
+        INNER JOIN orders ON orders.id = line.order_id" . ($sets ? "
+        LEFT JOIN order_item_components part ON part.order_item_id = line.id" : '') . "
+        LEFT JOIN products ON products.id = " . ($sets ? "COALESCE(part.product_id, line.product_id)" : "line.product_id") . "
+        WHERE line.order_id IN (" . implode(',', array_map('intval', $ids)) . ") AND line.product_id > 0 AND line.saved_for_later = 0
+            AND COALESCE(products.inventory, 0) <> 1 AND " . erp_order_billable_sql('orders.status')) as $row) {
+        if (!isset($taken[(int) $row['order_id']][(int) $row['product_id']])) {
+            $lines[(int) $row['order_id']][(int) $row['id']][] = $row;
+            $products[(int) $row['product_id']] = array('cost' => 0, 'costless' => '');
+        }
+    }
+
+    if (!$lines) {
+        return $taken;
+    }
+
+    foreach (array_chunk(array_keys($products), 500) as $chunk) {
+        foreach ((array) db_items("SELECT product_id, " . pg_stock_cost_sql('avg_cost', 'erp_product_costs') . " AS cost
+            FROM erp_product_costs WHERE product_id IN (" . implode(',', $chunk) . ")") as $row) {
+            $products[(int) $row['product_id']]['cost'] = pg_stock_cost_number($row['cost']);
+        }
+    }
+
+    foreach (erp_profit_costless_products(array_keys($products)) as $product_id => $kind) {
+        $products[$product_id]['costless'] = $kind;
+    }
+
+    // A gift card and what is paid on for the customer cost the shop nothing.
+    foreach (erp_profit_order_lines('', '', array_keys($lines)) as $line) {
+        if ($line['gift_card'] || $line['on_behalf'] || ($line['quantity'] <= 0)) {
+            continue;
+        }
+
+        foreach ($lines[$line['order_id']][$line['order_item_id']] ?? array() as $row) {
+            $product_id = (int) $row['product_id'];
+            $entry = $taken[$line['order_id']][$product_id] ?? ($products[$product_id] + array('units' => 0, 'sold' => 0));
+            $entry['sold'] += (int) round($line['quantity'] * max(1, (int) $row['each_set']));
+            $taken[$line['order_id']][$product_id] = $entry;
         }
     }
 
@@ -308,19 +375,20 @@ function erp_profit_goods_sent_again_left($units, array $moves, $at)
  * The line's figures. Above 0 is a cost. Pure but for the time zone.
  *
  * @param array  $orders   order id => id, order_number, order_date
- * @param array  $taken    erp_profit_goods_sent_again_taken()
+ * @param array  $taken    erp_profit_goods_sent_again_untracked()
  * @param array  $moves    erp_profit_goods_sent_again_moves()
  * @param array  $back     erp_profit_goods_sent_again_back()
  * @param int    $start    the period's first second
  * @param int    $end      its last
  * @param string $currency the books' currency code
  * @return array months ('Y-m' => amount), total, uncosted (products of an
- *               order without a cost, counted as nothing), orders (list of
- *               id, number, amount, uncosted; the period's, oldest first)
+ *               order without a cost, counted as nothing), zero_cost (services
+ *               and digital products among them, which need none), orders (list
+ *               of id, number, amount, uncosted; the period's, oldest first)
  */
 function erp_profit_goods_sent_again_fold(array $orders, array $taken, array $moves, array $back, $start, $end, $currency)
 {
-    $sent = array('months' => array(), 'total' => 0, 'uncosted' => 0, 'orders' => array());
+    $sent = array('months' => array(), 'total' => 0, 'uncosted' => 0, 'zero_cost' => 0, 'orders' => array());
     $step = pg_currency_minor_step($currency);
 
     foreach ($orders as $order_id => $order) {
@@ -339,6 +407,8 @@ function erp_profit_goods_sent_again_fold(array $orders, array $taken, array $mo
                 $entries[] = array('at' => $entry['at'], 'units' => -$fit);
             }
 
+            $entries[] = array('at' => (int) $order['order_date'], 'units' => $product['sold'] ?? 0);
+
             foreach ($entries as $entry) {
                 if (($entry['at'] >= $start) && ($entry['at'] <= $end)) {
                     $month = date('Y-m', $entry['at']);
@@ -349,7 +419,9 @@ function erp_profit_goods_sent_again_fold(array $orders, array $taken, array $mo
             $units = array_filter($units);
 
             if ($units && ($product['cost'] <= 0)) {
-                $uncosted++;
+                $costless = (string) ($product['costless'] ?? '');
+                $uncosted += ($costless === '') ? 1 : 0;
+                $sent['zero_cost'] += ($costless === 'service') ? 1 : 0;
                 continue;
             }
 

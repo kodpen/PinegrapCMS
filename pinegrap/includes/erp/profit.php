@@ -1418,7 +1418,7 @@ function erp_profit_report($from, $to, $options = array())
         'purchase_cost_lines' => $purchase_cost_lines,
         'estimated_lines' => $estimated_lines,
         'uncosted_lines' => array_sum(array_column($products, 'uncosted')) + $goods_lost['uncosted'] + $sent_again['uncosted'],
-        'zero_cost_lines' => $zero_cost_lines,
+        'zero_cost_lines' => $zero_cost_lines + $sent_again['zero_cost'],
         'goods_lost' => $goods_lost,
         'goods_sent_again' => $sent_again,
         'exchange_rows' => $exchange_rows,
@@ -1722,6 +1722,7 @@ function erp_profit_order_lines($from, $to, $ids = null)
 
             yield array(
                 'order_id' => (int) $order['id'],
+                'order_item_id' => (int) ($line['order_item_id'] ?? 0),
                 'account_id' => (int) ($order['erp_account_id'] ?? 0),
                 'contact_id' => (int) ($order['contact_id'] ?? 0),
                 'customer' => ($customer !== '') ? $customer : ('#' . (string) $order['order_number']),

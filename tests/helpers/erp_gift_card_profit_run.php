@@ -232,14 +232,17 @@ if (isset($shop['lost'])) {
             'sent' => $report['goods_sent_again'] ?? null, 'orders' => $report['orders'], 'products' => array_column($report['products'], 'cost', 'product_id'));
     }
 
-    $path = tempnam(sys_get_temp_dir(), 'pgt');
-    erp_profit_workbook($report, $path);
-    $zip = new ZipArchive();
-    $zip->open($path);
-    $out['workbook'] = (string) $zip->getFromName('xl/worksheets/sheet1.xml') . (string) $zip->getFromName('xl/sharedStrings.xml');
-    $out['workbook_months'] = (string) $zip->getFromName('xl/worksheets/sheet2.xml');
-    $zip->close();
-    unlink($path);
+    // The workbook of a shop with gift cards loads the whole module.
+    if (!array_filter(array_column($shop['products'] ?? array(), 'gift_card'))) {
+        $path = tempnam(sys_get_temp_dir(), 'pgt');
+        erp_profit_workbook($report, $path);
+        $zip = new ZipArchive();
+        $zip->open($path);
+        $out['workbook'] = (string) $zip->getFromName('xl/worksheets/sheet1.xml') . (string) $zip->getFromName('xl/sharedStrings.xml');
+        $out['workbook_months'] = (string) $zip->getFromName('xl/worksheets/sheet2.xml');
+        $zip->close();
+        unlink($path);
+    }
 
     $out['returns_screen'] = pg_return_goods_figures(strtotime($shop['lost'][0] . ' 00:00:00'), true, '', strtotime($shop['lost'][1] . ' 23:59:59'))['lost'];
     $out['api'] = erp_api_profit_report_present($report, 50);

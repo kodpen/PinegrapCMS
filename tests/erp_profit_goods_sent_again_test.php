@@ -165,10 +165,100 @@ function test_erp_profit_sent_again_without_a_known_cost()
 	pg_assert_same(array(1, 1), array($figures['lost']['invoices']['uncosted'], $figures['lost']['all']['uncosted']), 'the report says so, once');
 	pg_assert_same(1, count($figures['lost']['all']['sent']['orders']), 'and the order is named');
 
-	// Its stock is not tracked: nothing left the stock.
+	// A chair that waits for stock: nothing left yet.
 	$figures = erp_profit_sent_again_test_shop(array(), array(), array('stock_taken' => 0));
 	erp_profit_sent_again_test_same(array(100000, 60000, 0, 0, 40000, 40000), $figures, 'nothing taken');
 	pg_assert_same(array(), $figures['lost']['all']['sent']['orders']);
+}
+
+// The products of a shop that keeps no stock of its lamps (35.00 each).
+function erp_profit_sent_again_test_lamps()
+{
+	return array(
+		'products' => array(
+			array('id' => 1, 'name' => 'CHAIR'), array('id' => 2, 'name' => 'NEW', 'inventory' => 0), array('id' => 3, 'name' => 'SET', 'bundle' => 1, 'inventory' => 0),
+			array('id' => 5, 'name' => 'LAMP', 'inventory' => 0), array('id' => 6, 'name' => 'FITTING', 'inventory' => 0, 'shippable' => 0),
+		),
+		'erp_product_costs' => array(array('product_id' => 1, 'avg_cost' => 6000), array('product_id' => 5, 'avg_cost' => 3500)),
+	);
+}
+
+// Two chairs left the stock and three lamps no stock is kept of went with them.
+function test_erp_profit_sent_again_of_a_product_whose_stock_is_not_tracked()
+{
+	$lamps = erp_profit_sent_again_test_lamps();
+	$more = array('more_items' => array(array('id' => 13, 'order_id' => 2, 'product_id' => 5, 'quantity' => 3, 'price' => 0, 'stock_taken' => 0)));
+	$moved = array(
+		'stock_locations' => array(array('id' => 1)),
+		'stock_moves' => array(array('product_id' => 1, 'delta' => -2, 'reason' => 'checkout', 'ref' => '102', 'created_at' => erp_profit_sent_again_test_time('2026-05-20'))),
+	);
+	$figures = erp_profit_sent_again_test_shop(array(), $lamps + $more + $moved);
+
+	if ($figures === null) {
+		return;
+	}
+
+	erp_profit_sent_again_test_same(array(100000, 60000, 0, 22500, 17500, 17500), $figures, 'two chairs and three lamps');
+	$months = $figures['lost']['all']['months'];
+	pg_assert_same(array(10500, 12000), array($months['2026-04']['goods_sent_again'], $months['2026-05']['goods_sent_again']), 'the lamps in the month of the order, the chairs in that of their move');
+	pg_assert_same(array(0, 22500, -22500), array_slice($figures['order'][2], 0, 3), 'the order says the same');
+
+	// A return of a lamp that had not left, recorded without money.
+	$back = array(
+		'order_returns' => array(array('id' => 5, 'order_id' => 2, 'status' => 'refunded', 'received_at' => erp_profit_sent_again_test_time('2026-05-10'), 'refunded_at' => erp_profit_sent_again_test_time('2026-05-11'))),
+		'order_return_items' => array(array('id' => 7, 'return_id' => 5, 'order_item_id' => 13, 'quantity' => 1)),
+	);
+	$figures = erp_profit_sent_again_test_shop(array(), $lamps + $more + $back);
+	erp_profit_sent_again_test_same(array(100000, 60000, 0, 19000, 21000, 21000), $figures, 'one lamp taken back');
+	pg_assert_same(array(0, 19000, -19000), array_slice($figures['order'][2], 0, 3), 'the order says the same');
+
+	// Cancelled: the lamps are no sale's any more, as with an ordinary order.
+	erp_profit_sent_again_test_same(array(100000, 60000, 0, 0, 40000, 40000),
+		erp_profit_sent_again_test_shop(array('status' => 'cancelled'), $lamps + $more, array('stock_taken' => 0, 'stock_returned' => 2)), 'cancelled');
+
+	// An invoice by hand takes both over.
+	$invoice = array(
+		'erp_invoices' => array(array('id' => 22, 'issue_date' => '2026-05-02', 'currency' => 'EUR', 'grand_total' => 0, 'grand_total_base' => 0)),
+		'erp_invoice_items' => array(array('id' => 32, 'invoice_id' => 22, 'product_id' => 1, 'quantity' => 2), array('id' => 33, 'invoice_id' => 22, 'product_id' => 5, 'quantity' => 3)),
+	);
+	erp_profit_sent_again_test_same(array(100000, 82500, 0, 0, 17500, 17500), erp_profit_sent_again_test_shop(array('erp_invoice_id' => 22), $lamps + $more + $invoice), 'invoiced by hand');
+}
+
+function test_erp_profit_sent_again_untracked_without_a_known_cost()
+{
+	$lamps = erp_profit_sent_again_test_lamps();
+	$figures = erp_profit_sent_again_test_shop(array(), $lamps, array('product_id' => 2, 'stock_taken' => 0));
+
+	if ($figures === null) {
+		return;
+	}
+
+	erp_profit_sent_again_test_same(array(100000, 60000, 0, 0, 40000, 40000), $figures, 'no cost known');
+	pg_assert_same(array(1, 1), array($figures['lost']['invoices']['uncosted'], $figures['lost']['all']['uncosted']));
+	pg_assert_same(array(array('id' => 2, 'number' => '102', 'amount' => 0, 'uncosted' => 1)), $figures['lost']['all']['sent']['orders']);
+
+	// A service costs nothing and a gift card is no goods: neither is missing a cost.
+	$lamps['products'][] = array('id' => 7, 'name' => 'CARD', 'inventory' => 0, 'shippable' => 0, 'gift_card' => 1);
+
+	foreach (array(6 => 1, 7 => 0) as $product_id => $counted) {
+		$figures = erp_profit_sent_again_test_shop(array(), $lamps, array('product_id' => $product_id, 'stock_taken' => 0));
+		pg_assert_same(array(0, 0, $counted), array($figures['lost']['all']['uncosted'], $figures['lost']['all']['totals']['goods_sent_again'], $figures['lost']['all']['sent']['zero_cost']), 'product ' . $product_id);
+	}
+}
+
+// A set of two chairs from the stock and a lamp no stock is kept of.
+function test_erp_profit_sent_again_of_a_set_with_an_untracked_part()
+{
+	$parts = array('order_item_components' => array(
+		array('id' => 41, 'order_id' => 2, 'order_item_id' => 12, 'product_id' => 1, 'quantity' => 2, 'stock_taken' => 6),
+		array('id' => 42, 'order_id' => 2, 'order_item_id' => 12, 'product_id' => 5, 'quantity' => 1, 'stock_taken' => 0),
+	));
+	$figures = erp_profit_sent_again_test_shop(array(), erp_profit_sent_again_test_lamps() + $parts, array('product_id' => 3, 'quantity' => 3, 'stock_taken' => null));
+
+	if ($figures !== null) {
+		erp_profit_sent_again_test_same(array(100000, 60000, 0, 46500, -6500, -6500), $figures, 'three sets');
+		pg_assert_same(array(0, 46500, -46500), array_slice($figures['order'][2], 0, 3), 'the order says the same');
+	}
 }
 
 // A set costs what its parts do: two chairs and a cushion each.
