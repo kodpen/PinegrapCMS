@@ -22,7 +22,12 @@ module: withdrawal_page, withdrawal_online, withdrawal_receipt, guest_order_look
 
 ## Where is it switched on?
 - Site Settings › E-Commerce › Withdrawal online: `config_text` row `withdrawal_online`, no row is off. Refused while the legal period is 0, by the value the same save leaves. The card has the sentence for the shop's terms (`pg_withdrawal_online_terms()`).
-- `pg_withdrawal_online_on()` is what every link asks. Off, or the shop off: 404 "This page is not available."; `pg_withdrawal_signed_url()` gives ''.
+- `pg_withdrawal_online_on()` is what every link asks. Off: 404 "This page is not available."; `pg_withdrawal_signed_url()` gives ''.
+
+## Does the page answer while Commerce is off?
+- Yes, while an order placed before can still be withdrawn from (architect, 2026-12-26); without one 404. Only the page opens, with no link into the shop; staff answer as ever ([[shop-off-what-is-owed]]).
+- `pg_withdrawal_order_still_open()`: one query leaves out the orders delivered before the period began and those without the right, then `pg_withdrawal_order_state()` is asked of at most 100, the newest first. Kept in the `config_text` row `withdrawal_order_open`: a yes for the day, a no for an hour.
+- An order whose delivery was never recorded stays open, so a shop that records none keeps the page.
 - System Status has the tile "Withdrawal Online" while a shop in the EU that sells online has it off (`pg_withdrawal_online_wanted()`): a checkout page or an order of its own site; the till alone is none.
 - No API route: none of the E-Commerce card's switches has one.
 

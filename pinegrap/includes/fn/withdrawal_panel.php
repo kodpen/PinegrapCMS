@@ -396,7 +396,7 @@ function pg_withdrawal_delivery_html(array $statement, $ship_to_id, array $deliv
         } elseif (($ship_to_id > 0) && !$delivery['sent']) {
             $why = lang('Not sent yet, so there is nothing to come back. Do not send these goods; refund them on the order\'s screen, or cancel the order when the buyer keeps nothing of it.');
         } else {
-            $why = lang('No return can be opened for these. Settle them on the order\'s screen, then mark the statement as handled.');
+            $why = lang('These cannot be returned here. Settle them on the order\'s screen, then mark the statement as handled.');
         }
 
         return pg_withdrawal_card_html($title, $list . '
