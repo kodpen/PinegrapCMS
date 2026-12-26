@@ -52,8 +52,8 @@ function pg_panel_shared_component($request, $action)
     // page's merge (includes/designer_access.php checks both).
     $sub = isset($request['sub_action']) ? $request['sub_action'] : '';
     $_sc_read_only = array('list', 'usage_all', 'prefetch',
-                           'list_custom_forms', 'list_form_item_view_pages', 'list_product_groups',
-                           'list_calendars', 'list_calendar_event_pages', 'list_regions');
+                           'list_custom_forms', 'list_form_item_view_pages',
+                           'list_calendar_event_pages', 'list_regions', 'list_form_fields');
     require_once(PG_FUNCTIONS_DIR . '/includes/designer_access.php');
     if (((int)$user['role'] > 1) && !in_array($sub, $_sc_read_only, true) && ($sub !== 'content_update')) {
         respond(array('status' => 'error', 'message' => lang('Permission denied.')));
@@ -507,6 +507,7 @@ function pg_panel_shared_component($request, $action)
                      WHERE " . pg_form_page_sql('page') . "
                      ORDER BY custom_form_pages.form_name ASC, page.page_name ASC"
             );
+            $sc_form_rows = pg_designer_page_rows_open($sc_form_rows, $user);
             // Whether this person may turn the form's "Use as a collection"
             // switch from a Form List View or Form Item View widget
             // (pg_coll_switch_allowed(), checked again by the save).
@@ -567,7 +568,7 @@ function pg_panel_shared_component($request, $action)
             foreach (pg_sw_widget_pages('form_item_view', function ($cfg) use ($sc_iv_form_id) {
                 return $sc_iv_form_id <= 0 || (int)(isset($cfg['custom_form_page_id']) ? $cfg['custom_form_page_id'] : 0) === $sc_iv_form_id;
             }) as $sc_iv_p) $sc_iv_merged[(int)$sc_iv_p['page_id']] = $sc_iv_p;
-            respond(array('status' => 'success', 'pages' => array_values($sc_iv_merged)));
+            respond(array('status' => 'success', 'pages' => pg_designer_page_rows_open($sc_iv_merged, $user)));
             break;
 
         // ── LIST REGIONS ────────────────────────────────────────────────
@@ -598,7 +599,7 @@ function pg_panel_shared_component($request, $action)
                 $sc_ce_merged[(int)$sc_ce_p['page_id']] = $sc_ce_p;
             }
             foreach (pg_sw_widget_pages('calendar_event_view') as $sc_ce_p) $sc_ce_merged[(int)$sc_ce_p['page_id']] = $sc_ce_p;
-            respond(array('status' => 'success', 'pages' => array_values($sc_ce_merged)));
+            respond(array('status' => 'success', 'pages' => pg_designer_page_rows_open($sc_ce_merged, $user)));
             break;
 
         // ── LIST PRODUCT GROUPS ─────────────────────────────────────────
@@ -932,6 +933,10 @@ function pg_panel_shared_component($request, $action)
             if ($sc_ff_pid <= 0) {
                 respond(array('status' => 'error', 'message' => lang('Pass the custom form\'s page ID as form_id or page_id.')));
             }
+            $sc_ff_full = pg_designer_is_full($user);
+            // For a content role a form it does not read has no fields. Not
+            // read as page 0: fields without a page are kept under it.
+            $sc_ff_none = !$sc_ff_full && !pg_designer_form_read($sc_ff_pid, $user);
             // rss_field names a field's role (title / description /
             // media / category), wysiwyg says whether a text area holds
             // markup, office_use_only keeps staff fields off a public
@@ -949,7 +954,7 @@ function pg_panel_shared_component($request, $action)
                      . (pg_schema_has('form_fields', 'rules') ? ", rules" : "")
                      . (pg_coll_ready() ? ", collection_kind, reference_page_id" : "") . "
                      FROM form_fields
-                     WHERE page_id = '$sc_ff_pid'
+                     WHERE page_id = '$sc_ff_pid'" . ($sc_ff_none ? " AND 1 = 0" : "") . "
                      ORDER BY sort_order ASC, id ASC"
             );
             // A pick list's, radio button's or check box's choices as
@@ -975,6 +980,10 @@ function pg_panel_shared_component($request, $action)
                 $sc_ff_row['options'] = isset($sc_ff_by_field[(int)$sc_ff_row['id']]) ? $sc_ff_by_field[(int)$sc_ff_row['id']] : array();
             }
             unset($sc_ff_row);
+            if (!$sc_ff_full) {
+                $sc_ff_rows = array_filter($sc_ff_rows, function ($sc_ff_row) use ($sc_ff_pid) { return !pg_cf_field_drawn_hidden($sc_ff_pid, $sc_ff_row); });
+                respond(array('status' => 'success', 'fields' => pg_designer_form_fields_seen($sc_ff_rows), 'search_columns' => array()));
+            }
             // The columns of the record a list's search can read beside them.
             require_once(PG_FUNCTIONS_DIR . '/includes/fn/widgets_list_search.php');
             respond(array(
