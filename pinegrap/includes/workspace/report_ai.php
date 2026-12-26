@@ -484,7 +484,7 @@ function ws_report_ai_channel_passes($channel)
  */
 function ws_report_ai_scopes($owner)
 {
-    $app = ws_ai_app();
+    $app = ws_ai_tool_app();
 
     return api_effective_scopes((array) ($app['scopes'] ?? array()), $owner);
 }
