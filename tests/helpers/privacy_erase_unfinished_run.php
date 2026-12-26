@@ -96,6 +96,7 @@ function pg_error_throws($set = null) { $was = state::$throws; state::$throws = 
 function pg_db_refused() { return state::$refused; }
 function pg_config_text_save($name, $value) { if ($value === '') { unset(state::$kept[$name]); } else { state::$kept[$name] = $value; } return true; }
 function _pg_privacy_erase_apply_webhook_queue($where, array $fields, array $scope, $name) { step('webhook_queue:step'); }
+function pg_privacy_erase_flows_again(array $scope) { step('ws_events_in:step'); }
 function _pg_privacy_erase_unproven_requests(array $scope) { step('privacy_requests:step'); }
 function pg_consent_log_erasure(array $scope, array $marks)
 {
@@ -171,7 +172,7 @@ foreach (array(
 
 	if ($names === null) {
 		preg_match_all('/^function (\w+)\(/m', $source, $found);
-		$names = $found[1];
+		$names = array_diff($found[1], array('pg_privacy_erase_flows_again'));
 	}
 
 	foreach ($names as $name) {
@@ -304,7 +305,7 @@ $out = array('entries' => array());
 $mails = 0;
 $answer = function () use (&$mails) { $mails++; return true; };
 $tables = pg_privacy_erase_tables();
-$steps = array('webhook_queue:step', 'privacy_requests:step', 'consent_log:step');
+$steps = array('webhook_queue:step', 'privacy_requests:step', 'consent_log:step', 'ws_events_in:step');
 
 fresh();
 $whole = press($answer);

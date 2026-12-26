@@ -17,6 +17,10 @@ module: privacy, privacy_erase_state, comment_delete, activitypub_moderation
 - `fediverse` in the state, `pg_privacy_erase_fediverse_text()`: `listed` says that what the account sent after the erasure began is not in it; `none` says nothing; `''` (no list is known) says the account, if one was given, has to be erased by its own address.
 - Nothing is said when the account is typed again, and for an erasure a request asks for, which names no account.
 
+## What of an event announced while the erasure runs?
+- The webhooks' queue and what the flows hold (`pg_privacy_erase_flows_again()`: events, queued starts, runs) are read and written once more right before the contact and the account go (`pg_privacy_erase_steps()`, mark 3): afterwards nothing says who is meant.
+- The rows of the second look are not in the report's counts. A new queue that keeps what an event carried needs a step there too.
+
 ## In which order does a comment go?
 - Its bell rows and likes first, the comment last (`pg_comment_delete()`, `pg_ap_remove_comments()`): only the comment leads to them.
 

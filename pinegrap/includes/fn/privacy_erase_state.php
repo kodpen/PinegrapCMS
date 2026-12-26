@@ -248,10 +248,51 @@ function pg_privacy_erase_steps(array $scope, array $marks)
             require_once(PG_FUNCTIONS_DIR . '/includes/fn/consent_staff.php');
             pg_consent_log_erasure($scope, $marks);
         }, 1),
-        // Once more while the contact still says who is meant: one stopped
-        // after it has gone could not look for them.
+        // Once more while the contact still says who is meant, for the events
+        // announced meanwhile: one stopped after it has gone could not look
+        // for them.
         array('webhook_queue', $queue, 3),
+        array('ws_events_in', function () use ($scope) {
+            pg_privacy_erase_flows_again($scope);
+        }, 3),
     );
+}
+
+/**
+ * What the flows hold of the person, read and written once more: an event
+ * announced after their sections ran waits there with the name, and a flow
+ * would start from it later. Rows already emptied are not found again.
+ *
+ * @param array $scope  see pg_privacy_flow_scope()
+ */
+function pg_privacy_erase_flows_again(array $scope)
+{
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/privacy_flows.php');
+
+    $scope = pg_privacy_flow_scope(array_filter($scope, function ($key) {
+        return strpos((string) $key, 'flow_') !== 0;
+    }, ARRAY_FILTER_USE_KEY));
+    $work = pg_privacy_erase_work();
+    $scope['work'] = $work;
+
+    pg_privacy_erase_run($scope, true, pg_privacy_erase_flow_entries(pg_privacy_erase_tables()));
+
+    if ($work->failed) {
+        throw new RuntimeException('What the flows hold could not be written');
+    }
+}
+
+/**
+ * The entries found by what pg_privacy_flow_scope() lists. Pure.
+ *
+ * @param  array $tables  pg_privacy_erase_tables()
+ * @return string[]
+ */
+function pg_privacy_erase_flow_entries(array $tables)
+{
+    return array_keys(array_filter($tables, function (array $spec) {
+        return strpos((string) reset($spec['find']), 'flow_') === 0;
+    }));
 }
 
 /**

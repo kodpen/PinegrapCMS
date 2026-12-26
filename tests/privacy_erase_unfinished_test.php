@@ -138,7 +138,7 @@ function test_privacy_erase_each_section_may_fail()
 	$got = _privacy_erase_unfinished_run();
 	$tables = pg_privacy_erase_tables();
 
-	pg_assert_same(count($tables) + 3, count($got['entries'] ?? array()), 'every entry and the closing steps');
+	pg_assert_same(count($tables) + 4, count($got['entries'] ?? array()), 'every entry and the closing steps');
 	pg_assert_same(array(1, true), array($got['whole']['mails'], $got['whole']['whole']), 'a whole erasure, one answer');
 	pg_assert_same(count($tables), $got['whole']['entries'], 'each entry counted');
 	pg_assert_same(array(), array_intersect(array('partial', 'left_sections', 'finished', 'answer'), array_keys($got['whole']['entry'])), 'its line says neither partial nor finished');
@@ -493,4 +493,25 @@ function test_privacy_erase_kept_text_drops_the_lone_lists_last()
 	$got = $read($many);
 	pg_assert_same(array(array(), ''), array($got['ids'], $got['fediverse']), 'without its list the account is not known');
 	pg_assert_same('none', $read(array('fediverse' => 'none') + $many)['fediverse'], 'no account was given');
+}
+
+// An event announced while the erasure runs waits in the webhooks' queue and
+// with the flows, behind the sections that have been through them.
+function test_privacy_erase_looks_again_before_the_contact_goes()
+{
+	require_once PG_FUNCTIONS_DIR . '/includes/fn/privacy_erase_state.php';
+
+	$again = array();
+
+	foreach (pg_privacy_erase_steps(array(), array()) as $step) {
+		if ($step[2] === 3) {
+			$again[] = $step[0];
+		}
+	}
+
+	pg_assert_same(array('webhook_queue', 'ws_events_in'), $again);
+
+	$entries = pg_privacy_erase_flow_entries(pg_privacy_erase_tables());
+	pg_assert_same(array(), array_diff(array('ws_events_in', 'ws_scheduled_queue', 'ws_flow_runs_open', 'ws_flow_runs'), $entries), 'events, starts and runs');
+	pg_assert_false(in_array('contacts', $entries, true), 'nothing but what the flows hold');
 }
