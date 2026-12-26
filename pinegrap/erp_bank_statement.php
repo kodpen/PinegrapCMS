@@ -34,23 +34,6 @@ if ($statement === null) {
 $self = PATH . SOFTWARE_DIRECTORY . '/erp_bank_statement.php?id=' . $statement_id;
 $readonly = defined('USER_ERP_READONLY') && USER_ERP_READONLY;
 
-// The columns the form holds, as erp_bank_statement_build() takes them. A
-// date order or a decimal mark not chosen stays '' (erp_bank_mapping_check()).
-$posted_mapping = function () use ($statement) {
-    return array(
-        'header' => !empty($_POST['header']),
-        'date_order' => in_array($_POST['date_order'] ?? '', array('dmy', 'mdy'), true) ? $_POST['date_order'] : '',
-        'decimal' => in_array($_POST['decimal'] ?? '', array('comma', 'point'), true) ? $_POST['decimal'] : '',
-        'date' => (int) ($_POST['col_date'] ?? -1),
-        'description' => (int) ($_POST['col_description'] ?? -1),
-        'amount' => (int) ($_POST['col_amount'] ?? -1),
-        'debit' => (int) ($_POST['col_debit'] ?? -1),
-        'credit' => (int) ($_POST['col_credit'] ?? -1),
-        // The split shown on the screen, not one posted with the columns.
-        'separator' => erp_bank_csv_separator_key(erp_bank_statement_mapping($statement)['separator'] ?? 'auto'),
-    );
-};
-
 // The first lines as the choices read them, for the column card.
 $preview_html = function ($mapping, $rows) use ($statement) {
     // The currency stands once, in the title: four columns fit a phone then.
@@ -90,6 +73,23 @@ if ($_POST) {
     // record 1 and recorded the line there, an array column as column 1.
     pg_request_single_values(array('erp_action', 'header', 'date_order', 'decimal', 'col_date', 'col_description', 'col_amount', 'col_debit', 'col_credit',
         'separator', 'line_id', 'account_id', 'invoice_id', 'category_id'));
+
+    // The columns the form holds, as erp_bank_statement_build() takes them. A
+    // date order or a decimal mark not chosen stays '' (erp_bank_mapping_check()).
+    $posted_mapping = function () use ($statement) {
+        return array(
+            'header' => !empty($_POST['header']),
+            'date_order' => in_array($_POST['date_order'] ?? '', array('dmy', 'mdy'), true) ? $_POST['date_order'] : '',
+            'decimal' => in_array($_POST['decimal'] ?? '', array('comma', 'point'), true) ? $_POST['decimal'] : '',
+            'date' => (int) ($_POST['col_date'] ?? -1),
+            'description' => (int) ($_POST['col_description'] ?? -1),
+            'amount' => (int) ($_POST['col_amount'] ?? -1),
+            'debit' => (int) ($_POST['col_debit'] ?? -1),
+            'credit' => (int) ($_POST['col_credit'] ?? -1),
+            // The split shown on the screen, not one posted with the columns.
+            'separator' => erp_bank_csv_separator_key(erp_bank_statement_mapping($statement)['separator'] ?? 'auto'),
+        );
+    };
 
     $action = (string) ($_POST['erp_action'] ?? '');
 
