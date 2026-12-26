@@ -5,12 +5,12 @@ module: widgets_cart
 ---
 
 ## How does the cart estimate its tax?
-- The cart widget (includes/fn/widgets_cart.php) reads each active line's price, quantity, `tax_total`, `products.taxable`, `products.tax_rate` and recurring start, in the order of the ids, and asks `pg_cart_estimate_tax()` (pure, `tests/cart_tax_estimate_test.php`). `pg_cart_estimate_line_taxes()` gives each line's tax and the rate it was taken at.
+- `pg_cart_totals()` (includes/fn/widgets_cart.php; the cart page and the storefront API) reads each active line's price, quantity, `tax_total`, `products.taxable`, `products.tax_rate` and recurring start, in the order of the ids, and asks `pg_cart_estimate_tax()` (pure, `tests/cart_tax_estimate_test.php`). `pg_cart_estimate_line_taxes()` gives each line's tax and the rate it was taken at.
 - While every line the preview would tax (taxable product, effective rate above 0 at the shop's own rate) has a `tax_total`, the stored taxes are summed: the checkout took them on the buyer's address.
 - When any such line still has `tax_total` 0, the **whole cart** is previewed, each line at the rate its own address gives now ([[cart-tax-rate-of-today]]) or, while the order has no address, at the shop's own rate (`shop-own-tax-rate.md`), product rates first (`get_effective_tax_rate()`), once per rate on the sum of the lines (`pg_tax_by_rate()`). Not only the missing lines: the tax is taken once per rate over every line, a second batch would round twice.
 - The stored taxes must also still fit today's amounts: with `order_items.tax_rate` read as `charged_rate`, the lines of each charged rate must give their stored tax again through `pg_tax_by_rate()`; a line with a tax but no charged rate (NULL or 0) cannot be checked. Either miss means the whole-cart preview.
 - A rate other than the default one (the buyer's zone) stays trusted while the amounts are unchanged and the order's address still gives that rate. On a schema without the column the key is absent and the stored taxes are trusted as before.
-- Detection rather than clearing `tax_total` at every writer (cart, bundles, quantity limits, offers, donations): one missed writer would bring the stale figure back.
+- Detection rather than clearing `tax_total` at every writer: one missed writer would bring the stale figure back.
 - Tax off, or no address on the order and a shop with no rate: the stored sum (0 before any checkout).
 - A line the checkout charged at rate 0.000 (not NULL) with no tax, an exempt order or an address in no zone, is not untaxed: the cart showed the default rate's tax the checkout never charges (tax rates hunt). A line added later is NULL: preview.
 - A line charged later (recurring, starting later) is taxed alone, as `pg_order_line_taxes()` does, in the check and the preview; grouped, the check failed and the cart showed the preview (tax rates hunt).

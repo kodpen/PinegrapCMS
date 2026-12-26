@@ -1,0 +1,265 @@
+<?php
+/**
+ * Pinegrap - Enterprise Website Platform
+ *
+ * The cart over the storefront API: a cart token opens one cart and nothing
+ * else, whose cart a call opens, who the shop's own code takes for the buyer,
+ * and the answers as they are documented.
+ *
+ * @author      Erdal Güral (Kodpen)
+ * @link        https://kodpen.com
+ * @copyright   2017–2026 Kodpen
+ * @license     https://opensource.org/licenses/mit-license.html MIT License
+ */
+
+if (!defined('PG_TEST_RUNNER')) {
+	exit;
+}
+
+if (!defined('PG_API_ENTRY')) {
+	define('PG_API_ENTRY', true);
+}
+
+if (!defined('PG_INIT_LOADED')) {
+	define('PG_INIT_LOADED', true);
+}
+
+require_once(PG_FUNCTIONS_DIR . '/includes/api/schema.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/api/openapi.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/api/idempotency.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/api/resources/storefront_cart_shipping.php');
+
+function _storefront_cart_routes()
+{
+	$routes = array();
+
+	foreach (api_schema() as $route) {
+		if (strpos($route['id'], 'storefront.cart.') === 0) {
+			$routes[substr($route['id'], 16)] = $route;
+		}
+	}
+
+	return $routes;
+}
+
+function _storefront_cart_run()
+{
+	static $answers = null;
+
+	if ($answers === null) {
+		$answers = json_decode((string) shell_exec(escapeshellarg(PHP_BINARY) . ' ' . escapeshellarg(__DIR__ . '/helpers/storefront_cart_run.php')), true);
+	}
+
+	pg_assert_true(is_array($answers), 'the helper answered');
+
+	return $answers;
+}
+
+function test_storefront_cart_token_opens_one_cart_of_one_application()
+{
+	$order = array('id' => '12', 'reference_code' => 'AB12CD34EF', 'user_id' => '0', 'status' => 'incomplete', 'order_number' => '0', 'type' => 'online');
+	$token = api_storefront_cart_token(12, 'AB12CD34EF', 1000, 7, 'key');
+	$state = function ($token, $order, $app_id = 7, $now = 1000, $key = 'key') {
+		return api_storefront_cart_token_state($token, $order, $app_id, $now, $key);
+	};
+
+	pg_assert_same('ok', $state($token, $order));
+	pg_assert_same('invalid', $state($token, $order, 8), 'another application');
+	pg_assert_same('invalid', $state($token, $order, 7, 1000, 'other'), 'another key');
+	pg_assert_same('invalid', $state($token, $order, 7, 1000, ''), 'no key of the site\'s own');
+	pg_assert_same('invalid', $state(api_storefront_cart_token(12, 'AB12CD34EF', 1000, 7, ''), $order, 7, 1000, ''), 'signed without a key');
+	pg_assert_same('invalid', $state($token, null), 'no such order');
+	pg_assert_same('invalid', $state($token, array('id' => '13') + $order), 'another order with the same code');
+	pg_assert_same('invalid', $state($token, array('reference_code' => 'NEW') + $order), 'the code changed');
+	pg_assert_same('invalid', $state(api_storefront_cart_token(12, '', 1000, 7, 'key'), array('reference_code' => '') + $order), 'an order without a code');
+	pg_assert_same('invalid', $state($token, array('user_id' => '3') + $order), 'an account\'s cart, the code unchanged');
+
+	foreach (array('', 'ct1.12.1000.', substr($token, 0, -1), $token . "\n", str_replace('ct1.', 'cu1.', $token), str_replace('.1000.', '.1001.', $token), str_replace('ct1.12.', 'ct1.012.', $token), array($token)) as $other) {
+		pg_assert_same('invalid', $state($other, $order), json_encode($other));
+	}
+
+	pg_assert_same('ok', $state($token, $order, 7, 1000 + 30 * 86400));
+	pg_assert_same('expired', $state($token, $order, 7, 1001 + 30 * 86400));
+
+	// Placed, cancelled and a sale of the counter are told from a token that
+	// is not right, to who holds the right one alone.
+	foreach (array(array('status' => 'complete', 'order_number' => '5'), array('status' => 'cancelled'), array('order_number' => '5'), array('type' => 'local')) as $change) {
+		pg_assert_same('closed', $state($token, $change + $order, 7, 9000 + 30 * 86400), json_encode($change));
+		pg_assert_same('invalid', $state($token, $change + $order, 8), 'and not told to another application');
+	}
+}
+
+function test_storefront_cart_opens_for_its_guest_or_its_customer()
+{
+	$got = _storefront_cart_run();
+
+	pg_assert_same(1, $got['guest']);
+	pg_assert_same('401 cart_token_required', $got['none']);
+
+	foreach (array('other_order', 'no_order', 'other_app', 'wrong_code', 'account_cart_by_token') as $guess) {
+		pg_assert_same('401 cart_token_invalid', $got[$guess], $guess);
+	}
+
+	pg_assert_same(4, $got['customer'], 'the customer\'s newest cart, as on the website');
+	pg_assert_same('404 not_found', $got['customer_none']);
+	pg_assert_same(0, $got['customer_first_line'], 'a first line may start one');
+	pg_assert_same(6, $got['customer_empty'], 'one that waits for its first product is found again');
+}
+
+function test_storefront_cart_of_a_guest_becomes_the_customers()
+{
+	$got = _storefront_cart_run();
+
+	pg_assert_same(array(1, array(0, 0, 'AAA')), $got['rehearsed'], 'a rehearsal moves nothing');
+	pg_assert_same(array(2, 20, 'NEW1'), $got['joined'][1], 'the owner, and a new code');
+	pg_assert_same('401 cart_token_invalid', $got['joined'][2], 'the guest\'s token ends');
+	pg_assert_same('401 cart_token_invalid', $got['joined'][3], 'for another customer too');
+	pg_assert_same(1, $got['joined'][4], 'the customer\'s token opens it');
+	pg_assert_same(array(0, 0, 'BBB'), $got['empty_gives_way'][1], 'a cart without a product takes no customer from their own');
+	pg_assert_same(array(2, 3), $got['empty_joins_who_has_none']);
+}
+
+function test_storefront_cart_is_closed_once_ordered_and_while_it_is_paid()
+{
+	$got = _storefront_cart_run();
+
+	pg_assert_same('410 cart_closed 8123', $got['ordered'], 'the order\'s number');
+	pg_assert_same('401 cart_token_invalid', $got['ordered_guess']);
+	pg_assert_same('410 cart_closed', $got['cancelled']);
+	pg_assert_same('410 cart_closed', $got['counter']);
+	pg_assert_same(array('409 cart_being_paid', '409 cart_being_paid', 0), $got['being_paid'], 'and the customer is not written');
+	pg_assert_same('409 cart_being_paid', $got['found_paid'], 'a payment found taken completes no order from here');
+	pg_assert_same('409 cart_busy', $got['busy']);
+	pg_assert_same('410 cart_closed 8124', $got['ordered_meanwhile'], 'read again after the wait');
+	pg_assert_same('401 cart_token_invalid', $got['joined_meanwhile']);
+}
+
+function test_storefront_cart_changes_are_limited()
+{
+	$got = _storefront_cart_run();
+
+	pg_assert_same(array(120, '429 rate_limited'), $got['limit']);
+	pg_assert_same(0, $got['rehearsal_counted']);
+}
+
+// The buyer the shop's code reads: the shopper for the call alone, and a
+// customer whatever role the account has.
+function test_storefront_cart_runs_as_its_shopper_and_puts_all_back()
+{
+	$had = $_SESSION ?? null;
+	$_SESSION = array('ecommerce' => array('order_id' => 5, 'currency_id' => 2));
+	$before = pg_buyer();
+	$shopper = array('kind' => 'customer', 'user_id' => 9, 'contact_id' => 0, 'order_id' => 31, 'market_id' => 0);
+
+	$seen = pg_storefront_with_cart($shopper, function () {
+		return array($_SESSION['ecommerce'], pg_buyer(), pg_session_view_person(), pg_market_cart_place());
+	});
+
+	pg_assert_same(array('order_id' => 31), $seen[0], 'nothing of the session\'s own cart');
+	pg_assert_same(array(true, 9), array($seen[1]['signed_in'], $seen[1]['id']));
+	pg_assert_same(array(9, 3), array($seen[2]['id'], $seen[2]['role']), 'a member of staff shops as a customer');
+	pg_assert_same(0, $seen[3]['market_id'], 'the cart\'s market, not the one the calling server is in');
+	pg_assert_same(array('order_id' => 5, 'currency_id' => 2), $_SESSION['ecommerce']);
+	pg_assert_same($before, pg_buyer());
+
+	try {
+		pg_storefront_with_cart(array('user_id' => 0, 'order_id' => 0) + $shopper, function () { throw new RuntimeException(json_encode(array($_SESSION['ecommerce'], pg_buyer()['signed_in']))); });
+		pg_assert_true(false, 'thrown on');
+	} catch (RuntimeException $e) {
+		pg_assert_same('[[],false]', $e->getMessage(), 'a guest is nobody');
+	}
+
+	pg_assert_same(array('order_id' => 5, 'currency_id' => 2), $_SESSION['ecommerce'], 'after an answer that ends the handler too');
+	pg_assert_same($before, pg_buyer());
+
+	$_SESSION = $had ?? array();
+}
+
+// The rules of one customer ask pg_buyer(): one that read the constants
+// would price an API cart as the visitor's, who is nobody there.
+function test_storefront_cart_rules_ask_who_is_buying()
+{
+	foreach (array(
+		'ecommerce.php' => array('pg_offer_current_customer_orders_sql', 'pg_offer_customer_conditions_met', 'initialize_order', 'pg_erp_member_account'),
+		'customer_quantity_limit.php' => array('pg_customer_quantity_may_tell', 'pg_customer_quantity_check_order'),
+		'cart_product_changes.php' => array('pg_cart_priced_as'),
+		'cart_ended_notices.php' => array('pg_cart_list_prices_look'),
+	) as $file => $functions) {
+		$source = str_replace("\r\n", "\n", (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/' . $file));
+
+		foreach ($functions as $function) {
+			pg_assert_true(preg_match('/^function ' . $function . '\(.*?^}/ms', $source, $found) === 1, $function);
+			pg_assert_contains('pg_buyer()', $found[0], $function);
+			pg_assert_false(preg_match('/\bUSER_(ID|CONTACT_ID|LOGGED_IN)\b/', $found[0]) === 1, $function . ' reads no constant');
+		}
+	}
+}
+
+function test_storefront_cart_routes_say_what_they_take()
+{
+	$routes = _storefront_cart_routes();
+
+	pg_assert_same(array('create', 'get', 'lines.add', 'lines.update', 'lines.delete_post', 'coupon', 'coupon.delete_post', 'shipping_methods', 'shipping'), array_keys($routes));
+
+	foreach ($routes as $key => $route) {
+		pg_assert_same(array(true, false), array($route['cart_token'], $route['mcp']), $key);
+		pg_assert_same(($key === 'shipping_methods') ? 'storefront:read' : 'storefront:cart', $route['scope'], $key);
+		pg_assert_same(($route['method'] === 'POST') && ($key !== 'create'), !empty($route['dry_run']), $key . ' rehearses a change');
+		pg_assert_true(function_exists($route['handler']), $route['handler']);
+		pg_assert_same(array(), array_values(array_intersect(array('user_id', 'customer_id', 'contact_id', 'order_id', 'cart_id', 'price'), array_column($route['params'], 'name'))), $key . ' names no person, cart or price');
+	}
+
+	pg_assert_same(array('cart_token'), $routes['create']['idempotency_redact'], 'the token is kept in no record');
+	pg_assert_true(function_exists($routes['create']['idempotency_restore']));
+}
+
+function test_storefront_headers_are_documented_on_reads_too()
+{
+	$required = function ($route) { return array_column(api_openapi_shopper_headers($route), 'required', 'name'); };
+
+	pg_assert_same(array('Pinegrap-Cart-Token' => false, 'Pinegrap-Customer-Token' => false), $required(array('method' => 'GET', 'cart_token' => true)));
+	pg_assert_same(array('Pinegrap-Customer-Token' => true), $required(array('method' => 'GET', 'customer_token' => true)), 'a read of a customer\'s own data');
+	pg_assert_same(array(), $required(array('method' => 'GET')));
+
+	// Asked for every verb: before, only a write's headers were listed.
+	$source = str_replace("\r\n", "\n", (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/api/openapi.php'));
+	pg_assert_contains("\n\t\tforeach (api_openapi_shopper_headers(\$route) as \$header) {", $source);
+}
+
+function test_storefront_cart_answer_has_the_documented_keys()
+{
+	$schema = api_storefront_cart_schema();
+	$line = api_storefront_cart_line_present(array('id' => '4', 'product_id' => '70', 'product_name' => 'CHAIR', 'name' => 'Chair', 'quantity' => '3', 'price' => '29995',
+		'added_by_offer' => '0', 'saved_for_later' => '1', 'ship_to_id' => '0', 'notes' => 'STAFF'), '7424');
+
+	pg_assert_same(array_keys($schema['lines'][0]), array_keys($line));
+	pg_assert_same(array(3, 29995, 89985, 7424, true, null), array($line['quantity'], $line['unit_price'], $line['total'], $line['tax'], $line['saved_for_later'], $line['recipient_id']));
+
+	$row = array_fill_keys(array('ship_to_name', 'first_name', 'last_name', 'company', 'address_1', 'address_2', 'city', 'state', 'zip_code', 'country', 'phone_number', 'method_name'), 'x')
+		+ array('id' => '2', 'complete' => '0', 'shipping_method_id' => '6', 'packages' => 'STAFF');
+	$recipient = api_storefront_cart_recipient_present($row, 900);
+
+	pg_assert_same(array_keys($schema['recipients'][0]), array_keys($recipient));
+	pg_assert_same(array_keys($schema['recipients'][0]['address']), array_keys($recipient['address']));
+	pg_assert_same(array(null, null, null), array($recipient['shipping_method_id'], $recipient['shipping_method_name'], $recipient['shipping']), 'an unfinished recipient has no method');
+
+	$method = api_storefront_shipping_method_present(array('id' => '6', 'name' => 'Ground', 'description' => '5 &amp; <b>7</b> days', 'cost' => 290.35, 'original_cost' => 580.7, 'discounted' => true), 6);
+	pg_assert_same(array_keys(api_storefront_shipping_method_schema()), array_keys($method));
+	pg_assert_same(array(29035, 58070, '5 & 7 days', true), array($method['cost'], $method['original_cost'], $method['description'], $method['chosen']), 'a cent is not lost on the way');
+
+	$message = api_storefront_cart_message('warning', 'price_changed', 'The price of <b>A&amp;B</b> has changed.', 'lines.4');
+	pg_assert_same(array_keys($schema['messages'][0]), array_keys($message));
+	pg_assert_same('The price of A&B has changed.', $message['message']);
+}
+
+// The key of one shopper is not another's: by session, by cart, and by the
+// stated address for the call that has neither yet.
+function test_storefront_cart_idempotency_key_is_the_shoppers()
+{
+	$one = api_idempotency_scoped_key(array('id' => 7), 'k', 'cart:aa');
+	pg_assert_true(($one !== 'k') && ($one !== api_idempotency_scoped_key(array('id' => 7), 'k', 'cart:bb')));
+
+	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/api/storefront_session.php');
+	pg_assert_contains("return 'cart:' . hash('sha256', \$token);", $source);
+	pg_assert_contains("=== 'storefront.cart.create') && (\$address !== '') ? 'address:' . \$address : '';", $source);
+}

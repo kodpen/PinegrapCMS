@@ -20,6 +20,75 @@ if (!defined('PG_FUNCTIONS_DIR')) {
 	exit;
 }
 
+/**
+ * Why a product is not put in the cart in this quantity, asked before the
+ * write; what is asked with the line itself add_order_item() refuses. The
+ * site's button and the storefront API ask here.
+ *
+ * @param int|string $product_id '' for none
+ * @param int        $quantity
+ * @param int        $held the units of it the cart holds, counted with them
+ * @return array product (the row, null when it is not on sale), code ('',
+ *               closed, forms, unavailable, short, preorder or amount) and
+ *               message (HTML)
+ */
+function pg_add_to_cart_refusal($product_id, $quantity, $held = 0) {
+
+    // The stock rule of the catalogue's add (catalog_detail.php): a product
+    // that tracks stock with none left and no back orders, or a quantity past
+    // its stock, is refused here rather than written as a line the cart then
+    // takes out again.
+    $product = ($product_id !== '') ? db_item(
+        "SELECT id, name, short_description, selection_type, price, inventory, " . pg_stock_web_sql('products') . " AS inventory_quantity, backorder
+        FROM products
+        WHERE (id = '" . e($product_id) . "') AND (enabled = '1')") : null;
+    $answer = function ($code, $message) use (&$product) {
+        return array('product' => $product ?: null, 'code' => $code, 'message' => $message);
+    };
+
+    if (!$product) {
+        return $answer('', '');
+    }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/catalog_reach.php');
+
+    // What only pages closed to the visitor list is not there.
+    if (pg_catalog_product_closed($product_id)) {
+        return $answer('closed', lang('Sorry, that product could not be added. The product might no longer exist or might have recently been disabled.'));
+    }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_form_pieces.php');
+    $form_refusal = pg_product_form_add_refusal($product_id, $quantity);
+
+    if ($form_refusal !== '') {
+        return $answer('forms', h($form_refusal));
+    }
+
+    $stock_refusal = pg_cart_add_stock_refusal($product, (int) $quantity + (int) $held);
+
+    if ($stock_refusal === 'unavailable') {
+        return $answer('unavailable', lang(array('string' => 'Sorry, {var:1} is not currently available.', 'vars' => array(h(pg_product_store_name($product['short_description'], $product['name']))))));
+    }
+
+    if ($stock_refusal === 'short') {
+        return $answer('short', lang(array('string' => 'Not enough stock. Available: {var:1}', 'vars' => array((int) $product['inventory_quantity']))));
+    }
+
+    // A pre-order takes no more than its limit.
+    $preorder_refusal = pg_preorder_add_refusal($product_id, $quantity);
+
+    if ($preorder_refusal !== '') {
+        return $answer('preorder', $preorder_refusal);
+    }
+
+    // A donation without a price needs the amount box.
+    if (pg_catalog_product_open_amount($product)) {
+        return $answer('amount', lang('Please enter an amount.'));
+    }
+
+    return $answer('', '');
+}
+
 // Used by things like a myself upsell to add a product to the cart.  Only supports adding to myself
 // recipient for now.
 
@@ -70,47 +139,13 @@ function add_to_cart($request) {
     $form_name = is_string($request['form'] ?? null) ? $request['form'] : '';
     $notice = is_string($request['notice'] ?? null) ? $request['notice'] : '';
 
-    // The stock rule of the catalogue's add (catalog_detail.php): a product
-    // that tracks stock with none left and no back orders, or a quantity past
-    // its stock, is refused here rather than written as a line the cart then
-    // takes out again.
-    $stock_row = ($product_id !== '') ? db_item(
-        "SELECT name, short_description, selection_type, price, inventory, " . pg_stock_web_sql('products') . " AS inventory_quantity, backorder
-        FROM products
-        WHERE (id = '" . e($product_id) . "') AND (enabled = '1')") : null;
+    $check = pg_add_to_cart_refusal($product_id, $quantity);
 
-    require_once(PG_FUNCTIONS_DIR . '/includes/fn/catalog_reach.php');
-
-    // What only pages closed to the visitor list is not there.
-    if ($stock_row && pg_catalog_product_closed($product_id)) {
-        return error_response(lang('Sorry, that product could not be added. The product might no longer exist or might have recently been disabled.'));
+    if ($check['message'] !== '') {
+        return error_response($check['message']);
     }
 
-    if ($stock_row) {
-        require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_form_pieces.php');
-        $form_refusal = pg_product_form_add_refusal($product_id, $quantity);
-
-        if ($form_refusal !== '') {
-            return error_response(h($form_refusal));
-        }
-
-        $stock_refusal = pg_cart_add_stock_refusal($stock_row, $quantity);
-
-        if ($stock_refusal === 'unavailable') {
-            return error_response(lang(array('string' => 'Sorry, {var:1} is not currently available.', 'vars' => array(h(pg_product_store_name($stock_row['short_description'], $stock_row['name']))))));
-        }
-
-        if ($stock_refusal === 'short') {
-            return error_response(lang(array('string' => 'Not enough stock. Available: {var:1}', 'vars' => array((int) $stock_row['inventory_quantity']))));
-        }
-
-        // A pre-order takes no more than its limit.
-        $preorder_refusal = pg_preorder_add_refusal($product_id, $quantity);
-
-        if ($preorder_refusal !== '') {
-            return error_response($preorder_refusal);
-        }
-    }
+    $stock_row = $check['product'];
 
     // A donation is one unit of an amount: its price times the quantity, in
     // the cart's market (catalog_detail.php). One without a price needs the
@@ -118,10 +153,6 @@ function add_to_cart($request) {
     $donation_amount = 0;
 
     if ($stock_row && ($stock_row['selection_type'] === 'donation')) {
-        if (pg_catalog_product_open_amount($stock_row)) {
-            return error_response(lang('Please enter an amount.'));
-        }
-
         pg_market_cart_sync();
         $donation_amount = pg_market_cart_price($stock_row['price'], $product_id) * $quantity;
         $quantity = 1;

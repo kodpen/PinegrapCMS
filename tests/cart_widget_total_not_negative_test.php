@@ -22,6 +22,7 @@ function test_cart_widget_total_token_prints_the_held_total()
 {
 	$source = file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/widgets_cart.php');
 
-	pg_assert_contains("if (\$total_cents < 0) \$total_cents = 0;", $source, 'total held at zero');
+	pg_assert_contains("'total' => max(0, \$subtotal + pg_order_tax_added(\$include, \$tax) + \$shipping - \$discount),", $source, 'total held at zero');
+	pg_assert_contains("\$total_cents       = \$_pg_cart_totals['total'];", $source, 'and taken from there');
 	pg_assert_contains("'__cart_total'                 => \$fmt_money(\$total_cents),", $source, 'token prints the held total');
 }

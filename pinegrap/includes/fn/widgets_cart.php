@@ -1243,88 +1243,22 @@ function _render_system_widget_shopping_cart($tree_json, $widget_id, $cfg = arra
             $special_offer_code_value = (string)$order_row['special_offer_code'];
             $reference_code  = (string)$order_row['reference_code'];
         }
-        // Subtotal — live sum from order_items (in cents).
-        if (function_exists('get_order_subtotal')) {
-            $sub_cents = (int)get_order_subtotal();
+        // The amounts, as the storefront API gives them too.
+        $_pg_cart_totals = pg_cart_totals($order_id);
+        $sub_cents         = $_pg_cart_totals['subtotal'];
+        $discount_cents    = $_pg_cart_totals['discount'];
+        $shipping_cents    = $_pg_cart_totals['shipping'];
+        $tax_cents         = $_pg_cart_totals['tax'];
+        $total_cents       = $_pg_cart_totals['total'];
+        $_pg_tax_estimated = $_pg_cart_totals['tax_estimated'];
+        $_pg_include       = $_pg_cart_totals['tax_included'] ? 1 : 0;
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/tax_parts_lines.php');
+        $_pg_named_taxes   = pg_cart_tax_lines($order_id, $_pg_cart_totals['tax_lines'], $tax_cents, $_pg_cart_totals['estimate']);
+
+        // The amounts charged again, with the tax this page counts.
+        if (array_filter(array_column($_pg_cart_totals['tax_lines'], 'recurring'))) {
+            $_pg_cart_renewals = pg_renewal_notice_html(pg_renewal_order_lines($order_id, $_pg_cart_totals['line_taxes']));
         }
-        // Discount — apply_offers_to_cart writes the cents amount here.
-        if (isset($_SESSION['ecommerce']['order_discount'])) {
-            $discount_cents = (int)($_SESSION['ecommerce']['order_discount'] ?? 0);
-        }
-        // Shipping — sum across recipients' chosen methods (only meaningful
-        // after the visitor has completed the shipping step). The summary
-        // names it while it is above zero (has_shipping_charge).
-        $_pg_ship_sum = pg_order_shipping_sum($order_id);
-        if ($_pg_ship_sum > 0) $shipping_cents = $_pg_ship_sum;
-
-        // Tax — the stored line taxes (order_items.tax_total, written by the
-        // checkout's tax pass on the buyer's address) while every taxable
-        // line has one; else a PREVIEW over the whole cart on the shop's own
-        // rate (pg_shop_own_rate()), per product rate. A product added after the
-        // visitor once reached the checkout has tax_total 0, and the stored
-        // sum alone left it out of the tax. The order discount then comes
-        // off the tax as the checkout takes it (pg_cart_estimate_tax()): the
-        // stored taxes are of the lines before the discount, and the cart
-        // used to show the discount's tax share on top of what is charged.
-        // Stored taxes at a rate the order's address no longer gives
-        // (pg_cart_tax_lines_today()) are previewed again too.
-        // The lines go in the order of their ids, as the checkout reads
-        // them, so a minor unit left over by the spread lands alike.
-        $tax_cents = 0;
-        $_pg_include = 0;
-        $_pg_tax_lines = db_items(
-            "SELECT oi.id AS item_id, oi.price, oi.quantity, oi.tax_total, oi.recurring_start_date,
-                    oi.ship_to_id, p.taxable, p.tax_rate, p.recurring, p.start AS start_days, p.selection_type"
-             . (pg_schema_has('products', 'tax_class') ? ", p.tax_class" : "")
-             . (pg_schema_has('order_items', 'tax_rate') ? ", oi.tax_rate AS charged_rate" : "") . "
-             FROM order_items oi
-             LEFT JOIN products p ON oi.product_id = p.id
-             WHERE oi.order_id = '$oid_esc'" . pg_order_item_active_sql('oi') . "
-             ORDER BY oi.id ASC"
-        );
-        if (is_array($_pg_tax_lines)) {
-            $_pg_def_rate = ((!defined('ECOMMERCE_TAX') || ECOMMERCE_TAX == true) && function_exists('get_tax_rate_for_address'))
-                ? pg_shop_own_rate() : false;
-            // The rates the order's own address gives now: a zone's or a
-            // product's rate may have changed since the checkout.
-            if (function_exists('pg_tax_switched_on') && pg_tax_switched_on()) {
-                $_pg_tax_lines = pg_cart_tax_lines_today($_pg_tax_lines, $order_id);
-            }
-            // Without an address the preview is the shop's own rate, by class.
-            $_pg_include = pg_order_include_tax($order_id);
-            $_pg_tax_lines = pg_shop_own_rate_lines($_pg_tax_lines);
-            $_pg_estimate = array(
-                $_pg_def_rate,
-                $discount_cents,
-                date('Y-m-d'),
-                (defined('ECOMMERCE_CREDIT_DEBIT_CARD') && ECOMMERCE_CREDIT_DEBIT_CARD == true)
-                    && (defined('ECOMMERCE_PAYMENT_GATEWAY') && ECOMMERCE_PAYMENT_GATEWAY == 'ClearCommerce'),
-                pg_order_money_step((int) ($_SESSION['ecommerce']['order_id'] ?? 0)),
-                $_pg_include
-            );
-            $tax_cents = pg_cart_estimate_tax($_pg_tax_lines, ...$_pg_estimate);
-            if ($_pg_tax_lines) $_pg_tax_estimated = pg_cart_tax_is_estimate($_pg_tax_lines, ...$_pg_estimate);
-            require_once(PG_FUNCTIONS_DIR . '/includes/fn/tax_parts_lines.php');
-            $_pg_named_taxes = pg_cart_tax_lines($order_id, $_pg_tax_lines, $tax_cents, $_pg_estimate);
-
-            // The amounts charged again, with the tax this page counts.
-            if (array_filter(array_column($_pg_tax_lines, 'recurring'))) {
-                $_pg_line_taxes = array();
-                foreach (pg_cart_estimate_line_taxes($_pg_tax_lines, $_pg_def_rate, $_pg_estimate[2], $_pg_estimate[3], $_pg_estimate[4], $_pg_include) as $_k => $_line_tax) {
-                    $_pg_line_taxes[(int)$_pg_tax_lines[$_k]['item_id']] = $_line_tax;
-                }
-                $_pg_cart_renewals = pg_renewal_notice_html(pg_renewal_order_lines($order_id, $_pg_line_taxes));
-            }
-        }
-
-        // Surcharge — never computed in cart phase; checkout step adds it
-        // (e.g. payment-method surcharges like cash-on-delivery). Token
-        // remains exposed; default starter no longer renders the row.
-        $surcharge_cents = 0;
-
-        // Total — formula matches what submit_order.php writes to orders.total.
-        $total_cents = $sub_cents + pg_order_tax_added($_pg_include, $tax_cents) + $surcharge_cents + $shipping_cents - $discount_cents;
-        if ($total_cents < 0) $total_cents = 0;
 
         // ── Applied / eligible offers info ──────────────────────────────
         // Two sources of offer descriptions:
@@ -3087,6 +3021,85 @@ function pg_cart_estimate_tax($lines, $default_rate, $order_discount = 0, $today
     $charged = pg_order_charged_today_totals($order_lines, $order_discount, $today, $clearcommerce, $step, $include);
 
     return $charged['tax'] + $charged['later_tax'];
+}
+
+/**
+ * The amounts of the session's cart before the checkout, in minor units of
+ * the cart's own currency: the one place the cart page and the storefront API
+ * take them from. The orders row holds none of them until the order is placed.
+ *
+ *   subtotal   the lines
+ *   discount   the order discount apply_offers_to_cart() left in the session
+ *   shipping   of the recipients' chosen methods, 0 before the shipping step
+ *   tax        the stored line taxes (order_items.tax_total, written by the
+ *              checkout's tax pass) while every taxable line has one at a rate
+ *              the order's address still gives, else a preview over the whole
+ *              cart on that address or the shop's own rate, less the
+ *              discount's share (pg_cart_estimate_tax())
+ *   total      as submit_order() writes it, without gift cards and surcharge
+ *
+ * The lines are read in the order of their ids, as the checkout reads them, so
+ * a minor unit left over by the spread lands alike.
+ *
+ * @param int $order_id the session's order
+ * @return array the amounts above; tax_estimated, tax_included (the prices
+ *               hold it), line_taxes (line id => tax, rate), and tax_lines and
+ *               estimate, pg_cart_tax_lines()'s arguments
+ */
+function pg_cart_totals($order_id)
+{
+    $order_id = (int) $order_id;
+    $subtotal = (int) get_order_subtotal();
+    $discount = (int) ($_SESSION['ecommerce']['order_discount'] ?? 0);
+    $shipping = max(0, (int) pg_order_shipping_sum($order_id));
+    $lines = (array) db_items(
+        "SELECT oi.id AS item_id, oi.price, oi.quantity, oi.tax_total, oi.recurring_start_date,
+                oi.ship_to_id, p.taxable, p.tax_rate, p.recurring, p.start AS start_days, p.selection_type"
+         . (pg_schema_has('products', 'tax_class') ? ", p.tax_class" : "")
+         . (pg_schema_has('order_items', 'tax_rate') ? ", oi.tax_rate AS charged_rate" : "") . "
+         FROM order_items oi
+         LEFT JOIN products p ON oi.product_id = p.id
+         WHERE oi.order_id = '" . $order_id . "'" . pg_order_item_active_sql('oi') . "
+         ORDER BY oi.id ASC");
+    $default_rate = ((!defined('ECOMMERCE_TAX') || ECOMMERCE_TAX == true) && function_exists('get_tax_rate_for_address'))
+        ? pg_shop_own_rate() : false;
+
+    // The rates the order's own address gives now: a zone's or a product's
+    // rate may have changed since the checkout.
+    if (function_exists('pg_tax_switched_on') && pg_tax_switched_on()) {
+        $lines = pg_cart_tax_lines_today($lines, $order_id);
+    }
+
+    $include = pg_order_include_tax($order_id);
+    $lines = pg_shop_own_rate_lines($lines);
+    $estimate = array(
+        $default_rate,
+        $discount,
+        date('Y-m-d'),
+        (defined('ECOMMERCE_CREDIT_DEBIT_CARD') && ECOMMERCE_CREDIT_DEBIT_CARD == true)
+            && (defined('ECOMMERCE_PAYMENT_GATEWAY') && ECOMMERCE_PAYMENT_GATEWAY == 'ClearCommerce'),
+        pg_order_money_step($order_id),
+        $include,
+    );
+    $tax = pg_cart_estimate_tax($lines, ...$estimate);
+    $line_taxes = array();
+
+    foreach (pg_cart_estimate_line_taxes($lines, $default_rate, $estimate[2], $estimate[3], $estimate[4], $include) as $key => $line_tax) {
+        $line_taxes[(int) $lines[$key]['item_id']] = $line_tax;
+    }
+
+    return array(
+        'subtotal' => $subtotal,
+        'discount' => $discount,
+        'shipping' => $shipping,
+        'tax' => $tax,
+        'total' => max(0, $subtotal + pg_order_tax_added($include, $tax) + $shipping - $discount),
+        'tax_estimated' => $lines ? pg_cart_tax_is_estimate($lines, ...$estimate) : true,
+        'tax_included' => (bool) $include,
+        'line_taxes' => $line_taxes,
+        'tax_lines' => $lines,
+        'estimate' => $estimate,
+    );
 }
 
 /**

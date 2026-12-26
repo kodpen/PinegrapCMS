@@ -11,6 +11,10 @@
  *   'customer_token' => true  the route needs a signed-in customer in the
  *                             Pinegrap-Customer-Token header; its handler
  *                             asks api_storefront_customer().
+ *   'cart_token' => true      the route is about one cart: the guest's in the
+ *                             Pinegrap-Cart-Token header, or the signed-in
+ *                             customer's; its handler asks
+ *                             api_storefront_cart_open().
  *   'shopper_address' => true the route counts tries by address, and reads
  *                             the shopper's from Pinegrap-Shopper-Address.
  *
@@ -407,6 +411,176 @@ function api_storefront_routes() {
 				array('name' => 'answer', 'in' => 'body', 'type' => 'enum', 'values' => array('approved', 'changes'), 'required' => true),
 				array('name' => 'name', 'in' => 'body', 'type' => 'string', 'max_length' => 100, 'required' => true, 'description' => 'Who answers, as the customer typed it.'),
 				array('name' => 'note', 'in' => 'body', 'type' => 'string', 'max_length' => 5000, 'description' => 'What is to be changed. Required with answer changes.')
+			)
+		),
+
+		array(
+			'id'      => 'storefront.cart.create',
+			'method'  => 'POST',
+			'path'    => '/storefront/cart',
+			'scope'   => 'storefront:cart',
+			'handler' => 'api_storefront_cart_create',
+			'cart_token' => true,
+			'mcp'     => false,
+			'idempotency_redact'  => array('cart_token'),
+			'idempotency_restore' => 'api_storefront_cart_restore',
+			'status'  => array(201, 200),
+			'returns' => 'StorefrontCart',
+			'summary' => 'Start a cart',
+			'description' => 'Starts an empty cart and answers it with cart_token, which opens this cart and nothing else for thirty days. Send it as Pinegrap-Cart-Token beside the application\'s own credentials; it is told here once. With a customer token the customer\'s open cart is answered instead (200), the one the website shows them, or a new one of theirs; cart_token is null then, since the customer token opens it. With both headers a guest\'s cart becomes the customer\'s, its cart_token ends, and a cart without a product gives way to the customer\'s own; the other calls of the cart do the same.',
+			'details' => 'Give each shopper an Idempotency-Key of their own: the same key is the same cart. 409 cart_being_paid: the cart is being paid for. 409 cart_busy, with Retry-After: another change of it is under way. Every call of the cart may answer these two, and 410 cart_closed with order_number once the cart was ordered.',
+			'params'  => array(
+				array('name' => 'country', 'in' => 'body', 'type' => 'string', 'max_length' => 2, 'description' => 'Two letters, as DE: the country a new cart is priced for on a site that sells by market. Without it, or with a country in no market, the prices are the shop\'s own.')
+			)
+		),
+
+		array(
+			'id'      => 'storefront.cart.get',
+			'method'  => 'GET',
+			'path'    => '/storefront/cart',
+			'scope'   => 'storefront:cart',
+			'handler' => 'api_storefront_cart_get',
+			'cart_token' => true,
+			'mcp'     => false,
+			'returns' => 'StorefrontCart',
+			'summary' => 'Read the cart',
+			'description' => 'The cart as the website\'s cart page would show it now: lines, recipients with their shipping, the coupon, the offers applied and totals. Money is in minor units of currency. The cart is brought up to date first, by the page\'s own rules, and messages tells what that changed: price_changed, quantity_changed, out_of_stock, line_removed, line_not_shipped, reservation_changed, offer_ended. Show them to the shopper; each is told once. totals.tax is an estimate while tax_estimated is true, and is already in the prices where tax_included is true. A customer without an open cart is 404.',
+			'details' => 'totals are the lines without those saved_for_later; gift cards and a card surcharge are taken at the checkout. line.tax is the line\'s tax before the order discount.',
+			'params'  => array()
+		),
+
+		array(
+			'id'      => 'storefront.cart.lines.add',
+			'method'  => 'POST',
+			'path'    => '/storefront/cart/lines',
+			'scope'   => 'storefront:cart',
+			'handler' => 'api_storefront_cart_line_add',
+			'cart_token' => true,
+			'mcp'     => false,
+			'dry_run' => true,
+			'returns' => 'StorefrontCart',
+			'summary' => 'Put a product in the cart',
+			'description' => 'Adds the product to the line that has it, or a new line, and answers the cart. A customer without a cart gets one. The website\'s rules decide: 409 out_of_stock with available, the quantity left, counting what the cart holds already; 409 quantity_refused for a limit of the product; 404 for a product that is off sale or not shown to this shopper. A quantity under the product\'s minimum or over its maximum is set to it, and messages says so. 422 unsupported_cart: the product asks for more than a quantity, as a gift card\'s recipient, a form\'s answers or the date of an event.',
+			'details' => 'A cart takes 120 changes in ten minutes, then 429 with Retry-After. 409 sales_held: prices are being moved to another currency, try again in a few minutes.',
+			'params'  => array(
+				array('name' => 'product_id', 'in' => 'body', 'type' => 'int', 'min' => 1, 'required' => true, 'description' => 'The product itself; of a product with sizes or colours, the one chosen.'),
+				array('name' => 'quantity', 'in' => 'body', 'type' => 'int', 'min' => 1, 'max' => 999999999, 'default' => 1)
+			)
+		),
+
+		array(
+			'id'      => 'storefront.cart.lines.update',
+			'method'  => 'POST',
+			'also_accepts' => array('PATCH'),
+			'path'    => '/storefront/cart/lines/{id}',
+			'scope'   => 'storefront:cart',
+			'handler' => 'api_storefront_cart_line_update',
+			'cart_token' => true,
+			'mcp'     => false,
+			'dry_run' => true,
+			'returns' => 'StorefrontCart',
+			'summary' => 'Change the quantity of a cart line',
+			'description' => 'Sets the line\'s quantity and answers the cart. A raise is refused as an add of the units it brings: 409 out_of_stock with available, 409 quantity_refused. 409 offer_gift: an offer put the line in the cart and sets its quantity. 422 unsupported_cart: a donation has an amount, not a quantity. To take a line out, use POST /storefront/cart/lines/{id}/delete.',
+			'params'  => array(
+				array('name' => 'id', 'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true, 'description' => 'lines[].id of the cart.'),
+				array('name' => 'quantity', 'in' => 'body', 'type' => 'int', 'min' => 1, 'max' => 999999999, 'required' => true)
+			)
+		),
+
+		array(
+			'id'      => 'storefront.cart.lines.delete_post',
+			'method'  => 'POST',
+			'path'    => '/storefront/cart/lines/{id}/delete',
+			'scope'   => 'storefront:cart',
+			'handler' => 'api_storefront_cart_line_delete',
+			'cart_token' => true,
+			'mcp'     => false,
+			'dry_run' => true,
+			'returns' => 'StorefrontCart',
+			'summary' => 'Take a line out of the cart',
+			'description' => 'Removes the line, with its recipient when it was the last one there, and answers the cart. 409 offer_gift: an offer put it in the cart; it goes when the offer no longer applies.',
+			'params'  => array(
+				array('name' => 'id', 'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true, 'description' => 'lines[].id of the cart.')
+			)
+		),
+
+		array(
+			'id'      => 'storefront.cart.coupon',
+			'method'  => 'POST',
+			'path'    => '/storefront/cart/coupon',
+			'scope'   => 'storefront:cart',
+			'handler' => 'api_storefront_cart_coupon',
+			'cart_token' => true,
+			'mcp'     => false,
+			'dry_run' => true,
+			'returns' => 'StorefrontCart',
+			'summary' => 'Put a coupon on the cart',
+			'description' => 'Puts the code on the cart in place of the one it has, and answers the cart. A code whose conditions are not met yet stays on the cart and starts to count once they are; messages has coupon_not_met then. 409 coupon_invalid: unknown or expired; the cart keeps the code it had.',
+			'params'  => array(
+				array('name' => 'code', 'in' => 'body', 'type' => 'string', 'max_length' => 50, 'required' => true)
+			)
+		),
+
+		array(
+			'id'      => 'storefront.cart.coupon.delete_post',
+			'method'  => 'POST',
+			'path'    => '/storefront/cart/coupon/delete',
+			'scope'   => 'storefront:cart',
+			'handler' => 'api_storefront_cart_coupon_delete',
+			'cart_token' => true,
+			'mcp'     => false,
+			'dry_run' => true,
+			'returns' => 'StorefrontCart',
+			'summary' => 'Take the coupon off the cart',
+			'description' => 'Clears the code and answers the cart. An offer that needs no code stays.',
+			'params'  => array()
+		),
+
+		array(
+			'id'      => 'storefront.cart.shipping_methods',
+			'method'  => 'GET',
+			'path'    => '/storefront/cart/shipping-methods',
+			'scope'   => 'storefront:read',
+			'handler' => 'api_storefront_cart_shipping_methods',
+			'cart_token' => true,
+			'mcp'     => false,
+			'returns' => array('list' => 'StorefrontShippingMethod'),
+			'summary' => 'The shipping methods for an address',
+			'description' => 'The methods that carry this cart to the address, cheapest first, with what each costs now in the cart\'s currency; original_cost is the cost before an offer. chosen marks the one the recipient has. 409 address_undeliverable: none reaches the address, or a product may not go there; the message says which. 409 nothing_to_ship.',
+			'params'  => array(
+				array('name' => 'recipient_id', 'in' => 'query', 'type' => 'int', 'min' => 1, 'description' => 'recipients[].id. Optional while the cart goes to one recipient.'),
+				array('name' => 'country', 'in' => 'query', 'type' => 'string', 'max_length' => 50, 'description' => 'A country code of the store, as DE or TR. Without it the address the recipient has is used.'),
+				array('name' => 'state', 'in' => 'query', 'type' => 'string', 'max_length' => 50, 'description' => 'Required where the store lists the country\'s states.'),
+				array('name' => 'zip', 'in' => 'query', 'type' => 'string', 'max_length' => 50, 'description' => 'Required where the country asks for one.'),
+				array('name' => 'address_1', 'in' => 'query', 'type' => 'string', 'max_length' => 255, 'description' => 'Some methods do not go to a PO box.')
+			)
+		),
+
+		array(
+			'id'      => 'storefront.cart.shipping',
+			'method'  => 'POST',
+			'path'    => '/storefront/cart/shipping',
+			'scope'   => 'storefront:cart',
+			'handler' => 'api_storefront_cart_shipping',
+			'cart_token' => true,
+			'mcp'     => false,
+			'dry_run' => true,
+			'returns' => 'StorefrontCart',
+			'summary' => 'Choose the address and the shipping method',
+			'description' => 'Writes the recipient\'s address and shipping method, by the checks of the website\'s checkout, and answers the cart with the shipping in totals and the tax of that address. 409 address_undeliverable: no method reaches the address, or a product may not go there. 409 shipping_method_unavailable: the method does not serve it, or its live rate cannot be had now; read GET /storefront/cart/shipping-methods again. 409 nothing_to_ship.',
+			'params'  => array(
+				array('name' => 'recipient_id', 'in' => 'body', 'type' => 'int', 'min' => 1, 'description' => 'recipients[].id. Optional while the cart goes to one recipient.'),
+				array('name' => 'shipping_method_id', 'in' => 'body', 'type' => 'int', 'min' => 1, 'required' => true),
+				array('name' => 'first_name', 'in' => 'body', 'type' => 'string', 'max_length' => 50, 'required' => true),
+				array('name' => 'last_name', 'in' => 'body', 'type' => 'string', 'max_length' => 50, 'required' => true),
+				array('name' => 'company', 'in' => 'body', 'type' => 'string', 'max_length' => 50),
+				array('name' => 'address_1', 'in' => 'body', 'type' => 'string', 'max_length' => 255, 'required' => true),
+				array('name' => 'address_2', 'in' => 'body', 'type' => 'string', 'max_length' => 255),
+				array('name' => 'city', 'in' => 'body', 'type' => 'string', 'max_length' => 50, 'required' => true),
+				array('name' => 'country', 'in' => 'body', 'type' => 'string', 'max_length' => 50, 'required' => true, 'description' => 'A country code of the store, as DE or TR.'),
+				array('name' => 'state', 'in' => 'body', 'type' => 'string', 'max_length' => 50, 'description' => 'Required where the store lists the country\'s states.'),
+				array('name' => 'zip', 'in' => 'body', 'type' => 'string', 'max_length' => 50, 'description' => 'Required where the country asks for one.'),
+				array('name' => 'phone', 'in' => 'body', 'type' => 'string', 'max_length' => 50, 'description' => '4 to 15 digits with spaces, + - . / ( ) between them.')
 			)
 		)
 

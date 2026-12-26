@@ -8288,6 +8288,10 @@ function api_error_catalogue() {
 		'customer_token_invalid'   => array(401, 'The customer token or the refresh token is unknown, was given to another application, or its session has ended. Sign the customer in again.'),
 		'customer_token_expired'   => array(401, 'The customer token is past its hour: renew it with POST /storefront/customer/refresh. A refresh token past its thirty days answers the same: sign the customer in again.'),
 
+		'cart_token_required'      => array(401, 'The endpoint is about a cart. Send the guest\'s cart token in Pinegrap-Cart-Token, or a customer token in Pinegrap-Customer-Token.'),
+		'cart_token_invalid'       => array(401, 'The cart token opens no cart of this application, or its cart became a customer\'s, whose token opens it now. Start a new cart with POST /storefront/cart.'),
+		'cart_token_expired'       => array(401, 'The cart token is older than thirty days. Start a new cart with POST /storefront/cart.'),
+
 		'insufficient_scope'       => array(403, 'The application does not hold the permission this endpoint needs.'),
 		'job_token_invalid'        => array(403, 'X-Pinegrap-Job (MCP argument job) holds no token made for this assistant job and this application.'),
 		'job_ended'                => array(403, 'The assistant job the token was given for has ended; its token ended with it.'),
@@ -8310,6 +8314,7 @@ function api_error_catalogue() {
 
 		'method_not_allowed'       => array(405, 'The address exists but not with that verb.'),
 
+		'cart_closed'              => array(410, 'The cart is no longer open. order_number names the order it became; without it the cart was cancelled or removed. Start a new cart.'),
 		'since_too_old'            => array(410, 'since is older than the audit trail keeps, so deletes before it are not known. Read the lists whole again, then ask from the time of that read.'),
 
 		'idempotency_key_reused'   => array(409, 'The same Idempotency-Key was used for a different request.'),
@@ -8326,6 +8331,7 @@ function api_error_catalogue() {
 		'file_too_large'           => array(413, 'The upload is over the limit reported by /meta.'),
 
 		'tables_unanswered'        => array(422, 'The account has Data tables the call does not hand over or delete, or deletes ones others use without tables_delete_used, or tables_to is nobody who may get them. errors names each table; nothing was deleted.'),
+		'unsupported_cart'         => array(422, 'The product asks for more than the storefront API takes, as a form\'s answers, a gift card\'s recipient or an event\'s date. The website sells it.'),
 		'validation_failed'        => array(422, 'A parameter is missing, the wrong type or out of range. The field is named in the answer.'),
 		'booking_staff'            => array(422, 'The booking cannot be with that staff member: they take no bookings, do not give its service, or the caller may not hand it over. GET /bookings/slots with booking lists who it may go to.'),
 		'limit_reached'            => array(422, 'The assistant job has made as many changes as its flow box allows. Propose nothing more.'),

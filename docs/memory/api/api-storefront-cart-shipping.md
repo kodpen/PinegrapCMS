@@ -1,0 +1,30 @@
+---
+name: api-storefront-cart-shipping
+description: Shipping a cart over the storefront API: the methods for an address (GET /storefront/cart/shipping-methods), the choice (POST /storefront/cart/shipping), several recipients, what is not asked yet
+module: ship_to_choice
+---
+
+## Which code finds and writes the method?
+- `get_shipping_methods()` and `check_shipping_method()` (`shipping.php`), as the checkout. The write is `pg_ship_to_choice_write()` (`includes/fn/ship_to_choice.php`), shared with `express_order.php`, then `update_shipping_cost_for_ship_to()`.
+- `pg_ship_to_address_needs()` says whether a country asks for a state and a zip code; both doors ask it.
+- Handlers: `includes/api/resources/storefront_cart_shipping.php`. The scope of the list is `storefront:read`, of the choice `storefront:cart`; both need the cart's or the customer's token.
+
+## Which address is used?
+- The list takes one in the query, or the recipient's own when no `country` is sent. The choice takes a whole address and writes it with the method.
+- The tax in `totals` follows the recipients' addresses at once (`pg_cart_tax_lines_today()`); `tax_estimated` stays true until the checkout's tax pass.
+
+## What if the cart goes to several recipients?
+- The API adds every product for the buyer. A cart filled on the website may have more: each is in `recipients[]`, and `recipient_id` is then required (422).
+
+## What is refused?
+- 409 `address_undeliverable` (no method, or a product that may not go there, named), 409 `shipping_method_unavailable` (does not serve the address, or no live rate now), 409 `nothing_to_ship`.
+
+## What is not asked yet?
+- A requested arrival date: the recipient is sent "at once", also where the website's checkout asks for a date.
+- The address check of the US postal service and the page's custom shipping form.
+- Nothing is copied into the customer's address book.
+
+## Tests?
+- `tests/api_storefront_cart_test.php` (answers and routes), `tests/storefront_cart_totals_test.php` (two addresses), `tests/ship_to_choice_test.php` (the write).
+
+Related: docs/memory/api/api-storefront-cart.md, docs/memory/commerce/shipping-rate-paths.md

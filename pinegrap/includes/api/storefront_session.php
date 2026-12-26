@@ -462,23 +462,43 @@ function api_storefront_customer_required() {
 
 }
 
-// The session whose name an Idempotency-Key is kept under, so that two
-// shoppers behind one application who happen to use one key are never
-// answered with each other's answer (api_idempotency_scoped_key()). '' where
-// no valid token was sent; the route then refuses the call itself.
+// Whose name an Idempotency-Key is kept under, so that two shoppers behind
+// one application who happen to use one key are never answered with each
+// other's answer (api_idempotency_scoped_key()): the customer's session, else
+// the guest's cart. The call that starts a cart has neither and goes by the
+// address the application states. '' where nothing valid was sent; the route
+// then refuses the call itself.
 function api_storefront_key_shopper() {
 
-	$token = trim((string)api_header('Pinegrap-Customer-Token'));
 	$app = api_current_app();
 
-	if (($token === '') || !is_array($app)) {
+	if (!is_array($app)) {
 
 		return '';
 
 	}
 
-	$check = api_storefront_token_check($token, (int)$app['id']);
+	$token = trim((string)api_header('Pinegrap-Customer-Token'));
 
-	return ($check['error'] === '') ? (string)$check['row']['selector'] : '';
+	if ($token !== '') {
+
+		$check = api_storefront_token_check($token, (int)$app['id']);
+
+		return ($check['error'] === '') ? (string)$check['row']['selector'] : '';
+
+	}
+
+	$token = trim((string)api_header('Pinegrap-Cart-Token'));
+
+	if ($token !== '') {
+
+		// The token itself: only who holds it repeats its calls.
+		return 'cart:' . hash('sha256', $token);
+
+	}
+
+	$address = trim((string)api_header('Pinegrap-Shopper-Address'));
+
+	return ((api_current_route()['id'] ?? '') === 'storefront.cart.create') && ($address !== '') ? 'address:' . $address : '';
 
 }
