@@ -26,6 +26,7 @@ module: pack_line_state
 
 ## What is left?
 - With "Create a label only after the pack is checked" on, a pack closed short gets no label, also when only such units are missing (`pick-pack-label-gate.md`), and it raises the `pack_short` alert.
+- Before a parcel with a part of the units counts as a checked pack (read in the code, not tried): a checked pack accepts every line of a marketplace package still "Created" (`pg_pack_marketplace_accept()`), and a cash on delivery label collects the order's whole unpaid remainder on its first label (`pg_shipment_label_collect()`).
 - A line sold while its product was not counted records 0 taken and reads as a back order once counting is on (`arrived-goods-waiting-orders.md`).
 
 Tests: `tests/pack_line_state_test.php`.
