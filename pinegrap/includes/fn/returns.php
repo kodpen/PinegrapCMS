@@ -5759,6 +5759,8 @@ function pg_return_counter_received(array $order)
  */
 function pg_return_received(array $order)
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/erp_settled.php');
+
     $order_id = (int) $order['id'];
     $invoice_id = (int) ($order['erp_invoice_id'] ?? 0);
 
@@ -5772,9 +5774,8 @@ function pg_return_received(array $order)
         return array('received' => 0, 'closed' => 0, 'returned' => 0);
     }
 
-    $closed = (int) db_value("SELECT COALESCE(SUM(erp_settlements.amount), 0) FROM erp_settlements
-        INNER JOIN erp_account_transactions ON erp_account_transactions.id = erp_settlements.account_txn_id
-        WHERE (erp_settlements.invoice_id = '" . $invoice_id . "') AND (erp_account_transactions.doc_type = 'remainder')");
+    $closed = (int) db_value("SELECT " . pg_erp_settled_sql("e.invoice_id = '" . $invoice_id . "'
+        AND EXISTS (SELECT 1 FROM erp_account_transactions t WHERE t.id = e.account_txn_id AND t.doc_type = 'remainder')"));
     $returned = pg_order_erp_returned($order_id);
     $moved = (($returned > 0) && ($settled < (int) $order['total']) && pg_schema_has('erp_cash_transactions', 'order_id'))
         ? (int) db_value(pg_return_moved_money_sql($order_id, $invoice_id)) : 0;
@@ -5793,22 +5794,21 @@ function pg_return_received(array $order)
  */
 function pg_return_moved_money_sql($order_id, $invoice_id)
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/erp_settled.php');
+
     $order_id = (int) $order_id;
     $invoice_id = (int) $invoice_id;
 
-    return "SELECT COALESCE(SUM(cash.amount - (
-            SELECT COALESCE(SUM(put.amount), 0) FROM erp_settlements put
-            WHERE (put.account_txn_id = entry.id)
-                AND ((put.invoice_id = '" . $invoice_id . "') OR (put.created_at < (
+    return "SELECT COALESCE(SUM(cash.amount - " . pg_erp_settled_sql("(e.account_txn_id = entry.id)
+                AND ((e.invoice_id = '" . $invoice_id . "') OR (" . pg_erp_settled_since_sql() . " < (
                     SELECT MIN(back.created_at) FROM erp_invoices back
-                    WHERE (back.parent_invoice_id = '" . $invoice_id . "') AND (back.doc_type = 'return') AND (back.status <> 'cancelled'))))
-        )), 0)
+                    WHERE (back.parent_invoice_id = '" . $invoice_id . "') AND (back.doc_type = 'return') AND (back.status <> 'cancelled'))))") . "), 0)
         FROM erp_cash_transactions cash
         INNER JOIN erp_account_transactions entry ON (entry.doc_type = 'collection') AND (entry.doc_id = cash.id)
         WHERE (cash.direction = 'in') AND (cash.doc_type = 'collection')
             AND (cash.currency = (SELECT own.currency FROM erp_invoices own WHERE own.id = '" . $invoice_id . "'))
             AND ((cash.order_id = '" . $order_id . "')
-                OR ((cash.order_id = 0) AND EXISTS (SELECT 1 FROM erp_settlements tie WHERE (tie.account_txn_id = entry.id) AND (tie.invoice_id = '" . $invoice_id . "'))))
+                OR ((cash.order_id = 0) AND (" . pg_erp_settled_sql("(e.account_txn_id = entry.id) AND (e.invoice_id = '" . $invoice_id . "')") . " <> 0)))
             AND NOT EXISTS (SELECT 1 FROM erp_cash_transactions undone WHERE (undone.doc_type = 'cancel') AND (undone.doc_id = cash.id))";
 }
 

@@ -17008,6 +17008,8 @@ function pg_erp_overdue_badge_sql($today)
  */
 function pg_erp_overdue_amount_sql($today)
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/erp_settled.php');
+
     $today = pg_erp_overdue_day($today);
     $unit = defined('BASE_CURRENCY_CODE') ? pg_currency_minor_step((string) BASE_CURRENCY_CODE) : 1;
     // Whole units of a currency without decimals, unless the invoice was
@@ -17015,7 +17017,7 @@ function pg_erp_overdue_amount_sql($today)
     $step = ($unit > 1) ? 'IF(i.grand_total_base % ' . $unit . ' = 0, ' . $unit . ', 1)' : '1';
 
     return "SELECT COALESCE(SUM(ROUND(i.grand_total_base * (i.grand_total
-            - (SELECT COALESCE(SUM(s.amount), 0) FROM erp_settlements s WHERE s.invoice_id = i.id AND s.doc_date <= '" . $today . "')
+            - " . pg_erp_settled_sql('e.invoice_id = i.id', $today) . "
             - COALESCE(ret.returned, 0)) / i.grand_total / " . $step . ") * " . $step . "), 0)
         FROM erp_invoices i
         " . pg_erp_returns_join_sql($today) . "
@@ -17069,15 +17071,17 @@ function pg_erp_returns_join_sql($day)
  */
 function pg_erp_overdue_where_sql($today)
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/erp_settled.php');
+
     $today = pg_erp_overdue_day($today);
     $on_road = pg_order_cod_on_road_sql('i', $today);
 
     return "i.doc_type = 'invoice' AND i.direction = 'sales' AND i.status NOT IN ('draft', 'cancelled')
-          AND (i.status IN ('issued', 'partially_paid') OR EXISTS (SELECT 1 FROM erp_settlements s WHERE s.invoice_id = i.id AND s.doc_date > '" . $today . "')
+          AND (i.status IN ('issued', 'partially_paid') OR " . pg_erp_settled_after_sql('i.id', "'" . $today . "'") . "
             OR ret.last_return > '" . $today . "')
           AND i.issue_date <= '" . $today . "'
           AND IF(i.due_date = '0000-00-00', i.issue_date, i.due_date) < '" . $today . "'
-          AND i.grand_total - (SELECT COALESCE(SUM(s.amount), 0) FROM erp_settlements s WHERE s.invoice_id = i.id AND s.doc_date <= '" . $today . "') - COALESCE(ret.returned, 0) > 0"
+          AND i.grand_total - " . pg_erp_settled_sql('e.invoice_id = i.id', $today) . " - COALESCE(ret.returned, 0) > 0"
         . (($on_road !== '') ? ' AND NOT ' . $on_road : '');
 }
 

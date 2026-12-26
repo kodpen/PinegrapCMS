@@ -37,6 +37,7 @@ if (!defined('PG_ERP_ENTRY')) {
     exit;
 }
 
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/erp_settled.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/erp/fiscal_year.php');
 
 if (!defined('ERP_LATE_FEE_MAX_RATE')) {
@@ -524,7 +525,7 @@ function erp_late_fee_invoices($account_id, $charged, $as_of)
           AND i.status IN ('issued', 'partially_paid', 'paid') AND i.late_fee_through IS NULL
           AND i.issue_date <= '" . escape($as_of) . "' AND " . $due . " < '" . escape($as_of) . "'
           AND (i.status <> 'paid'
-            OR EXISTS (SELECT 1 FROM erp_settlements s WHERE s.invoice_id = i.id AND s.doc_date > '" . escape($since) . "' AND s.doc_date > " . $due . ")
+            OR " . pg_erp_settled_after_sql('i.id', "'" . escape($since) . "'", $due) . "
             OR EXISTS (SELECT 1 FROM erp_invoices r WHERE r.parent_invoice_id = i.id AND r.doc_type = 'return' AND r.status <> 'cancelled'
                 AND r.issue_date > '" . escape($since) . "' AND r.issue_date > " . $due . "))
         ORDER BY effective_due ASC, i.id ASC");

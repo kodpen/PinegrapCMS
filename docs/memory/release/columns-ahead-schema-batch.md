@@ -7,7 +7,6 @@ description: Tables and columns 2026.11.0 adds in one PR (#21213) before the job
 | Table and column | Approved | Reader |
 |---|---|---|
 | `erp_account_transactions.held_deposit` | poll 495 | #20387 |
-| `erp_settlements.changed_on`, unique `uniq_pair_day` for `uniq_pair` | poll 480 | #20511 |
 | `erp_invoice_items.unit_price_fine`, `erp_account_prices.price_fine`; `erp_product_costs.avg_cost_fine`, `last_cost_fine`, `erp_stock_moves.unit_cost_fine` | polls 512; 513 | #20596 |
 | `erp_cash_accounts.swift_code`, `routing_code` | poll 517 | #20607 |
 | `products.maximum_quantity_scope`, `maximum_quantity_days` | poll 521 | #20642 |
@@ -33,9 +32,6 @@ description: Tables and columns 2026.11.0 adds in one PR (#21213) before the job
 
 ## What happens to a column nothing reads when the version is cut?
 - It leaves the steps, the `CREATE TABLE` and `baseline.sql` before the release (`columns-ahead-of-their-readers.md`).
-
-## Does the wider unique key of erp_settlements change today's rule?
-- No. The one INSERT (`includes/erp/settlement.php`) does not name `changed_on`, so every row has the zero day and one pair of invoice and movement stays one row; the ON DUPLICATE KEY UPDATE still meets it.
 
 Tests: `tests/approved_columns_steps_test.php`.
 

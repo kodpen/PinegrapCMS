@@ -16,8 +16,8 @@
  * payment service, or a customer cancelled. Nothing is taken off by itself.
  *
  * An allocation is no money (settlement.php), so no movement is posted. One
- * dated in the closed period stays as it was filed, as everywhere else: the
- * note keeps standing and says why.
+ * dated in the closed period stays as it was filed, as everywhere else: what
+ * comes off it is dated the first open day (erp_settlement_write()).
  *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
@@ -28,6 +28,8 @@
 if (!defined('PG_ERP_ENTRY')) {
     exit;
 }
+
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/erp_settled.php');
 
 /** Orders a note looks at; the rest follow once these are settled. */
 if (!defined('ERP_REFUND_ELSEWHERE_SHOWN')) {
@@ -51,11 +53,10 @@ function erp_refund_elsewhere_rows(array $takes)
     foreach (empty($ids) ? array() : (array) db_items("SELECT s.id, s.invoice_id, s.account_txn_id, s.amount, s.doc_date,
             t.doc_type AS source_type, t.doc_id AS cash_id, t.currency, t.exchange_rate, c.cash_account_id,
             i.account_id, i.full_number, i.status
-        FROM erp_settlements s
+        FROM " . pg_erp_settlements_by_id_sql($ids) . " s
         INNER JOIN erp_account_transactions t ON t.id = s.account_txn_id AND t.doc_type = 'collection'
         INNER JOIN erp_cash_transactions c ON c.id = t.doc_id
-        INNER JOIN erp_invoices i ON i.id = s.invoice_id
-        WHERE s.id IN (" . implode(',', $ids) . ")") as $row) {
+        INNER JOIN erp_invoices i ON i.id = s.invoice_id") as $row) {
         $rows[(int) $row['id']] = $row;
     }
 
@@ -86,8 +87,7 @@ function erp_refund_elsewhere_lock(array $takes, array $tills = array(), $paymen
 /**
  * Lower the allocations, under erp_refund_elsewhere_lock() and inside the
  * caller's transaction: never more comes off than still stands there. A
- * bounced cheque's allocation, one of a cancelled invoice and one dated in
- * the closed period are left alone.
+ * bounced cheque's allocation and one of a cancelled invoice are left alone.
  *
  * @param array $takes
  * @param int   $created_by
@@ -102,7 +102,7 @@ function erp_refund_elsewhere_lower(array $takes, $created_by)
     foreach ($takes as $take) {
         $row = $rows[(int) $take['settlement']] ?? null;
 
-        if (($row === null) || ((string) $row['status'] === 'cancelled') || erp_locked((string) $row['doc_date'])
+        if (($row === null) || ((string) $row['status'] === 'cancelled')
             || (erp_cheque_allocation_refusal(erp_cheque_for_cash((int) $row['cash_id'])) !== '')) {
             continue;
         }
@@ -266,8 +266,8 @@ function erp_refund_elsewhere_pay(array $takes, $order_number, array $payment, $
  * @param int $invoice_id one invoice; 0: every invoice of the account
  * @return array rows with order_id, order_number, waits (true: a customer's
  *               cancel whose refund is still to be made), invoice_id,
- *               full_number, account_id, amount, currency, free (what a
- *               press takes off) and locked (why the rest is not)
+ *               full_number, account_id, amount (what a press takes off) and
+ *               currency
  */
 function erp_refund_elsewhere_notes($account_id, $invoice_id = 0)
 {
@@ -278,24 +278,23 @@ function erp_refund_elsewhere_notes($account_id, $invoice_id = 0)
         return array();
     }
 
-    $tie = "FROM erp_settlements s
+    $tie = "FROM " . pg_erp_settlements_sql(($invoice_id > 0) ? "e.invoice_id = '" . $invoice_id . "'" : "e.account_id = '" . $account_id . "'") . " s
         INNER JOIN erp_account_transactions t ON t.id = s.account_txn_id AND t.doc_type = 'collection'";
-    $where = ($invoice_id > 0) ? "s.invoice_id = '" . $invoice_id . "'" : "s.account_id = '" . $account_id . "'";
+    // Another invoice that still has money of the same receipt.
+    $other = "INNER JOIN erp_settlements m ON m.account_txn_id = s.account_txn_id AND m.invoice_id <> s.invoice_id
+                    AND " . pg_erp_settled_sql('e.invoice_id = m.invoice_id AND e.account_txn_id = m.account_txn_id') . " <> 0";
     $waits = "(o.status = 'cancelled' AND o.refund_status = 'manual_required' AND o.cancelled_by IN (0, o.user_id))";
 
     $orders = (array) db_items("SELECT o.id, o.order_number, " . $waits . " AS waits
         FROM (SELECT c.order_id AS id " . $tie . "
                 INNER JOIN erp_cash_transactions c ON c.id = t.doc_id AND c.order_id > 0
                 INNER JOIN erp_invoices i ON i.id = s.invoice_id AND i.order_id <> c.order_id
-                WHERE " . $where . "
             UNION SELECT n.order_id " . $tie . "
-                INNER JOIN erp_settlements m ON m.account_txn_id = s.account_txn_id AND m.invoice_id <> s.invoice_id
+                " . $other . "
                 INNER JOIN erp_invoices n ON n.id = m.invoice_id AND n.order_id > 0
-                WHERE " . $where . "
             UNION SELECT b.id " . $tie . "
-                INNER JOIN erp_settlements m ON m.account_txn_id = s.account_txn_id AND m.invoice_id <> s.invoice_id
-                INNER JOIN orders b ON b.erp_invoice_id = m.invoice_id
-                WHERE " . $where . ") x
+                " . $other . "
+                INNER JOIN orders b ON b.erp_invoice_id = m.invoice_id) x
         INNER JOIN orders o ON o.id = x.id
         WHERE o.refunded_amount > 0 OR (o.status = 'cancelled' AND o.refund_status = 'refunded') OR " . $waits . "
            OR EXISTS (SELECT 1 FROM erp_cash_transactions p WHERE p.order_id = o.id AND p.direction = 'out' AND p.doc_type = 'payment')
@@ -325,8 +324,6 @@ function erp_refund_elsewhere_notes($account_id, $invoice_id = 0)
                 'account_id' => $account_id,
                 'amount' => (int) array_sum(array_column($takes, 'amount')),
                 'currency' => $takes[0]['currency'],
-                'free' => (int) array_sum(array_column(pg_refund_elsewhere_open(array('takes' => $takes)), 'amount')),
-                'locked' => pg_refund_elsewhere_locked(array('takes' => $takes)),
             );
         }
     }
@@ -368,8 +365,7 @@ function erp_refund_elsewhere_html(array $notes, $on_account, $can_record, $form
 
     foreach ($notes as $note) {
         $amount = erp_money_out_currency($note['amount'], $note['currency']);
-        $vars = array(($note['free'] > 0) ? erp_money_out_currency($note['free'], $note['currency']) : $amount, $note['full_number']);
-        $locked_id = 'erp_refund_elsewhere_locked_' . (int) $note['order_id'] . '_' . (int) $note['invoice_id'];
+        $vars = array($amount, $note['full_number']);
         // On the account the number leads to the invoice; an invoice does not
         // link to itself. Put in after the escaping, in a mark's place.
         $in_text = array($amount, "\x01", $note['order_number']);
@@ -385,13 +381,11 @@ function erp_refund_elsewhere_html(array $notes, $on_account, $can_record, $form
                                 <div class="small">' . h($note['waits']
             ? lang('If the whole payment is given back, take this off the invoice; it then asks for it again.')
             : lang('The invoice still counts it as paid. Taken off, it asks for it again.')) . '</div>'
-            . (($note['locked'] !== '') ? '
-                                <div class="small" id="' . $locked_id . '">' . h($note['locked']) . '</div>' : '')
             . ($can_record ? '
-                                <button type="submit" form="' . h($form) . '" name="refund_elsewhere" value="' . (int) $note['order_id'] . ':' . (int) $note['invoice_id'] . ':' . (int) $note['free'] . '" class="pg-button pg-button-quiet pg-button-sm h-auto max-w-100 text-wrap text-start lh-sm py-2"' . (($note['free'] > 0) ? ' data-confirm-content="' . h(lang(array(
+                                <button type="submit" form="' . h($form) . '" name="refund_elsewhere" value="' . (int) $note['order_id'] . ':' . (int) $note['invoice_id'] . ':' . (int) $note['amount'] . '" class="pg-button pg-button-quiet pg-button-sm h-auto max-w-100 text-wrap text-start lh-sm py-2" data-confirm-content="' . h(lang(array(
                     'string' => 'Take {var:1} off invoice {var:2}? The invoice asks for it again; the balance of the account does not change.',
                     'vars' => $vars,
-                ))) . '"' : ' disabled aria-describedby="' . $locked_id . '"') . '><i class="bi bi-unlock" aria-hidden="true"></i>' . h(lang(array('string' => 'Take {var:1} off {var:2}', 'vars' => $vars))) . '</button>' : '') . '
+                ))) . '"><i class="bi bi-unlock" aria-hidden="true"></i>' . h(lang(array('string' => 'Take {var:1} off {var:2}', 'vars' => $vars))) . '</button>' : '') . '
                             </div>';
     }
 
@@ -448,7 +442,7 @@ function erp_refund_elsewhere_press($account_id, array $pressed, $created_by)
     list($order_id, $invoice_id, $seen) = $pressed;
 
     $read = function () use ($order_id, $invoice_id) {
-        return erp_refund_elsewhere_by_invoice(pg_refund_elsewhere_open(pg_refund_elsewhere_gone($order_id)))[$invoice_id] ?? array();
+        return erp_refund_elsewhere_by_invoice(pg_refund_elsewhere_gone($order_id)['takes'])[$invoice_id] ?? array();
     };
     $takes = $read();
     $error = '';
