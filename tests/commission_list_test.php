@@ -326,9 +326,9 @@ function test_commission_status_is_said_on_the_order()
  */
 function test_commission_list_exchange_order_names_the_first()
 {
-    pg_assert_same('', pg_commission_list_follows_note(array('order_number' => '1002')), 'any other order');
-    pg_assert_same('', pg_commission_list_follows_note(array('exchanged_order_number' => null)), 'the first order is gone');
-    pg_assert_contains('1001&lt;', pg_commission_list_follows_note(array('exchanged_order_number' => '1001<')), 'the first order, escaped');
+    pg_assert_same('', pg_commission_list_first_order(array('order_number' => '1002')), 'any other order');
+    pg_assert_same('', pg_commission_list_first_order(array('exchanged_order_number' => null)), 'the first order is gone');
+    pg_assert_contains('1001&lt;', pg_commission_list_first_order(array('exchanged_order_number' => '1001<')), 'the first order, escaped');
     pg_assert_same('', pg_commission_order_follows_sql(false), 'before the columns are there');
     pg_assert_contains('exchanged_order_number', pg_commission_order_follows_sql(true), 'the column the note reads');
 }
