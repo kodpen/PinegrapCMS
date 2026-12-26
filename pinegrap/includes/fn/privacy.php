@@ -245,6 +245,7 @@ function pg_consent_log_sources()
         'message',      // a stop word in a customer's SMS (includes/fn/sms_inbox.php)
         'notify',       // the site's "Notify me" block (site_push.php)
         'erasure',      // an erasure of personal data the person asked for (consent_staff.php)
+        'upgrade',      // an opt-in the upgrade matched with its confirmation (opt_in_confirmation.php)
     );
 }
 
