@@ -97,7 +97,9 @@ function ws_canvas_templates_settings_card($viewer, $form = null, &$all = null)
 {
     $all = '';
 
-    if (!function_exists('pg_file_versions_ready') || !pg_file_versions_ready()) {
+    pg_picture_load();
+
+    if (!pg_file_versions_ready()) {
         return '';
     }
 

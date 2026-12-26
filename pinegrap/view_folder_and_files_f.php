@@ -516,6 +516,8 @@ function pg_explorer_copy_folder($source_id, $target_parent_id, $user, &$errors,
         }
     }
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/picture_translation.php');
+
     // Files. A language's picture is not copied: it belongs to its source
     // through file_translation, and a copy would be a stray visible file.
     $files = db_items(

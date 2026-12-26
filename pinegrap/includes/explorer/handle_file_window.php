@@ -204,6 +204,9 @@ function pg_explorer_handle_file_get($type, $request, $user)
     $payload['content_too_large'] = false;
     $payload['content_not_utf8'] = false;
     $payload['on_disk'] = is_file($path);
+
+    pg_picture_load();
+
     // An MP4 or WebM the image editor saved opens again as its project
     // (pg_image_editor_animation_open()); any other video has nothing to edit.
     $payload['editor_project'] = $payload['on_disk'] && in_array($extension, pg_image_editor_clip_types(), true)
@@ -580,6 +583,8 @@ function pg_explorer_handle_file_save($type, $request, $user)
     $links_said = ($name !== (string) $file['name'])
         ? pg_explorer_file_renamed_links($request, $user, $file_id, (string) $file['name'], $name, $folder_id)
         : array('notes' => array(), 'warnings' => array());
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/picture_translation.php');
 
     // A new folder takes its languages' pictures along.
     pg_picture_tr_follow(array($file_id));

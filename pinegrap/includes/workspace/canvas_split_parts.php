@@ -65,7 +65,9 @@ function ws_canvas_split_site_fonts()
 
     $fonts = array();
 
-    if (function_exists('pg_schema_has') && function_exists('pg_image_editor_text_families') && pg_schema_has('style', 'style_custom_fonts')) {
+    pg_picture_load();
+
+    if (function_exists('pg_schema_has') && pg_schema_has('style', 'style_custom_fonts')) {
         $rows = db_values("SELECT DISTINCT style_custom_fonts FROM style WHERE style_custom_fonts != ''");
 
         foreach (is_array($rows) ? $rows : array() as $json) {

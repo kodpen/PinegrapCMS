@@ -137,6 +137,7 @@ function ws_talk_picture_refusal($role, $may_edit)
 function ws_talk_picture_draw($asker, $row, $args)
 {
     ws_ai_cards_load();
+    pg_picture_load();
     $channel = ((int) ($row['channel_id'] ?? 0) > 0) ? ws_channel((int) $row['channel_id']) : null;
     $window = ws_ai_made_window($row, $channel);
 
@@ -539,7 +540,9 @@ function ws_talk_picture_copy($file, $folder, $user)
     $source = function_exists('pg_file_local_copy') ? pg_file_local_copy((int) $file['id']) : '';
     $bytes = (($source !== '') && is_file($source)) ? @file_get_contents($source) : false;
 
-    if (($bytes === false) || !function_exists('pg_image_editor_canvas_file_add')) {
+    pg_picture_load();
+
+    if ($bytes === false) {
         return '';
     }
 
@@ -555,9 +558,9 @@ function ws_talk_picture_copy($file, $folder, $user)
 
     // The layers go with it: the copy opens in the Artifact Canvas as the
     // original does.
-    $doc = function_exists('pg_image_editor_canvas_open_doc') ? pg_image_editor_canvas_open_doc((int) $file['id']) : null;
+    $doc = pg_image_editor_canvas_open_doc((int) $file['id']);
 
-    if ($doc && function_exists('pg_image_editor_canvas_keep')) {
+    if ($doc) {
         pg_image_editor_canvas_keep($id, $doc, (int) $user['id'], 'agent', true);
     }
 

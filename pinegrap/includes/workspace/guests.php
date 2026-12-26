@@ -2003,7 +2003,9 @@ function ws_guest_messages($context, $after = 0, $limit = 80, $span = array(), &
     $canvases = (!empty($file_ids) && function_exists('ws_canvas_message_states')) ? ws_canvas_message_states($file_ids) : array();
     $pages = array();
 
-    if (!empty($file_ids) && function_exists('pg_file_versions_ready') && pg_file_versions_ready()) {
+    pg_picture_load();
+
+    if (!empty($file_ids) && pg_file_versions_ready()) {
         $pages = array_flip(array_map('intval', (array) db_values("SELECT DISTINCT file_id FROM file_versions
             WHERE file_id IN (" . implode(',', array_map('intval', $file_ids)) . ") AND format = 'html'")));
     }

@@ -1471,7 +1471,9 @@ try {
 // Image versions (includes/fn/image_editor.php): once a day the versions of
 // files deleted where no direct call took them along. A tick with nothing
 // due reads one small file.
-if (function_exists('pg_file_versions_sweep_due') && pg_file_versions_sweep_due()) {
+pg_picture_load();
+
+if (pg_file_versions_sweep_due()) {
 
     $file_versions_removed = pg_file_versions_sweep();
 

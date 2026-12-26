@@ -140,6 +140,8 @@ function pg_agent_guide_module_on($module) {
 			return defined('ERP_ENABLED') && (ERP_ENABLED == true);
 
 		case 'drawing_3d':
+			require_once(PG_FUNCTIONS_DIR . '/includes/fn/drawing_3d.php');
+
 			return pg_drawing_3d_offered();
 
 	}
