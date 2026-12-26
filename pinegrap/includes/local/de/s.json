@@ -2728,6 +2728,7 @@
     "Sent in the last 24 hours": "In den letzten 24 Stunden gesendet",
     "Sent notifications": "Gesendete Benachrichtigungen",
     "Sent now: {var:1}": "Jetzt gesendet: {var:1}",
+    "Sent on {{node.old_each.submitted}}. If it is answered already, finish this task.": "Gesendet am {{node.old_each.submitted}}. Ist sie schon beantwortet, schließen Sie diese Aufgabe ab.",
     "Sent once the delivery note is written.": "Gesendet, sobald der Lieferschein erstellt ist.",
     "Sent once to a new conversation's customer, at most once a day to an address.": "Einmal an den Kunden einer neuen Unterhaltung gesendet, höchstens einmal täglich an eine Adresse.",
     "Sent once to the customer of a new conversation, from the mailbox's address and the way answers are sent; not to a sender the checking server found forged, and at most once a day to the same address.": "Einmal an den Kunden einer neuen Unterhaltung gesendet, von der Adresse des Postfachs und auf dem Weg, auf dem Antworten gesendet werden; nicht an einen Absender, den der prüfende Server als gefälscht erkannt hat, und höchstens einmal täglich an dieselbe Adresse.",

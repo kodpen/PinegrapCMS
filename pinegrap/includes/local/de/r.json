@@ -2446,6 +2446,8 @@
     "Rewards earned: {var:1}": "Erhaltene Prämien: {var:1}",
     "Rewards kept": "Gültige Prämien",
     "Rework the quote": "Angebot überarbeiten",
+    "Rework the quote {{trigger.number}}": "Angebot {{trigger.number}} überarbeiten",
+    "Rework the quote {{trigger.number}}?": "Angebot {{trigger.number}} überarbeiten?",
     "Rewrite with AI": "Mit KI umschreiben",
     "Rewrites the whole page": "Schreibt die ganze Seite neu",
     "Rewritten by the editor": "Von der Redaktion umgeschrieben",
