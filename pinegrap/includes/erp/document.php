@@ -673,6 +673,13 @@ function erp_invoice_document_data($invoice_id, $source = null)
         if ($country_title !== '') {
             $titles[$doc_type] = $country_title;
         }
+
+        // In India the title follows why the goods were sold without tax.
+        $goods_title = $in_india ? (erp_india_invoice_titles(array($invoice_id))[$invoice_id] ?? '') : '';
+
+        if ($goods_title !== '') {
+            $titles[$doc_type] = ($goods_title === 'bill') ? lang('BILL OF SUPPLY') : lang('INVOICE-CUM-BILL OF SUPPLY');
+        }
     }
 
     $against_number = '';
