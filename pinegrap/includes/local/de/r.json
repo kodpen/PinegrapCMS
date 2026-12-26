@@ -3307,7 +3307,7 @@
     "results, privacy, data, record": "Befunde, Datenschutz, Daten, Akte",
     "results, scores, match report, won, lost, drawn": "Ergebnisse, Spielstände, Spielbericht, gewonnen, verloren, unentschieden",
     "results, test results, when, ready": "Befunde, Testergebnisse, wann, fertig",
-    "retention, ip address, how long, keep, period, delete, visitor records, daily summary, log, audit trail, firewall log, api log": "Aufbewahrung, IP-Adresse, wie lange, behalten, Zeitraum, löschen, Besucherdatensätze, Tageszusammenfassung, Protokoll, Audit-Trail, Firewall-Protokoll, API-Protokoll",
+    "retention, ip address, how long, keep, period, delete, visitor records, daily summary, log, audit trail, firewall log, api log, recycle bin, trash, deleted items": "Aufbewahrung, IP-Adresse, wie lange, behalten, Zeitraum, löschen, Besucherdatensätze, Tageszusammenfassung, Protokoll, Audit-Trail, Firewall-Protokoll, API-Protokoll, Papierkorb, Gelöschtes",
     "return, drop box, closed, after hours": "Rückgabe, Rückgabebox, geschlossen, außerhalb der Öffnungszeiten",
     "return, refund, exchange": "Rücksendung, Erstattung, Umtausch",
     "return, refund, exchange, money back": "Rücksendung, Erstattung, Umtausch, Geld zurück",
