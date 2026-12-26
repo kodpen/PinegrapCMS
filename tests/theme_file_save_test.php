@@ -41,7 +41,7 @@ function test_theme_file_validate_reads_the_folder()
 
 	pg_assert_contains('pg_theme_file_folder_refusal(', $source, 'the save checks the folder');
 	pg_assert_contains("lang('The folder you selected no longer exists. Please select another folder.')", $source, 'a deleted folder is named');
-	pg_assert_contains("lang('A folder in the recycle bin cannot be used here.')", $source, 'the bin is named');
+	pg_assert_contains("lang('A folder in the Recycle Bin cannot be used here.')", $source, 'the bin is named');
 }
 
 function test_theme_file_save_puts_the_file_back_on_a_failed_update()

@@ -109,7 +109,7 @@ function ws_canvas_save_refusal($found)
     }
 
     if (!empty($found['binned'])) {
-        return lang('That folder is in the recycle bin.');
+        return lang('That folder is in the Recycle Bin.');
     }
 
     if (empty($found['edit'])) {

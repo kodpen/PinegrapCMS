@@ -46,7 +46,7 @@
     "WARNING: This zone will be permanently deleted and removed from {var:1} shipping method{suffix:1}.": "ADVERTENCIA: Esta zona se eliminará de forma permanente y se quitará de {var:1} método(s) de envío.",
     "WARNING: This {var:1} will be permanently deleted.": "ADVERTENCIA: Se eliminará de forma permanente este elemento: {var:1}.",
     "WARNING: error_log files will be permanently deleted around Software. If you would like to continue with the deletion, please click OK. Otherwise, please click Cancel.": "ADVERTENCIA: Los archivos error_log se eliminarán de forma permanente en todo el software. Si desea continuar con la eliminación, haga clic en Aceptar. De lo contrario, haga clic en Cancelar.",
-    "WARNING: {var:1} item(s) in the recycle bin will be permanently deleted.": "ADVERTENCIA: {var:1} elemento(s) de la papelera se eliminarán de forma permanente.",
+    "WARNING: {var:1} item(s) in the Recycle Bin will be permanently deleted.": "ADVERTENCIA: {var:1} elemento(s) de la papelera se eliminarán de forma permanente.",
     "WARNING: {var:1} will be permanently removed from the selected order(s).": "ADVERTENCIA: Se quitará de forma permanente de los pedidos seleccionados: {var:1}.",
     "WCAG criterion (number and name)": "Criterio de las WCAG (número y nombre)",
     "WCAG level (A or AA)": "Nivel de las WCAG (A o AA)",

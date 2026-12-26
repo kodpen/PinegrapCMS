@@ -2813,7 +2813,9 @@ function ws_ai_proposed_words($text, $state)
         return rtrim((string) $text) . "\n\n" . lang('Nothing runs until you press Open as a flow on the card below and publish it.');
     }
 
-    return rtrim((string) $text) . "\n\n" . lang('Nothing is changed until you press Apply under the proposal.');
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_proposal_buttons.php');
+
+    return rtrim((string) $text) . "\n\n" . ws_ai_proposal_said($state, true);
 }
 
 /**
@@ -2845,7 +2847,9 @@ function ws_ai_proposed_line($state)
         return lang('I drafted the flow below. Nothing runs until you press Open as a flow on its card and publish it.');
     }
 
-    return lang('I propose it below. Nothing is changed until you press Apply under it.');
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_proposal_buttons.php');
+
+    return ws_ai_proposal_said($state);
 }
 
 /**

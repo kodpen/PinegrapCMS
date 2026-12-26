@@ -11,7 +11,7 @@ module: assistant_panel
 
 ## Which changes have no way back?
 - A deletion of a kind with no bin (`ws_change_bin_of()` answers ''). A page, a file, a product, a product group and a short link go to the Recycle Bin, a task to Deleted tasks, each where the site has that bin.
-- What leaves the site or is issued: an order's documents and its "shipped", a submission's reply and its tie to a contact, a move of a return, a booking, a campaign that is sent or stopped, a cancelled cart quote, a flow that is run, an e-mail answer sent, a call of another service.
+- What leaves the site or is issued: an order's documents and its "shipped", a cancelled order (it refunds the payment and e-mails the customer), a submission's reply and its tie to a contact, a move of a return, a booking, a campaign that is sent or stopped, a cancelled cart quote, a flow that is run, an e-mail answer sent, a call of another service.
 - Options removed from a product attribute: the products that came in them are not told apart again.
 - A kind or an action the catalogue does not know.
 - A new kind that sends or issues something is added to `ws_change_no_way_back_fields()`, or its action to `ws_change_no_way_back_actions()`.
@@ -20,7 +20,7 @@ module: assistant_panel
 - Its question names how many of its cards delete a record for good. `ws_talk_bulk()` answers with `gone`, only when there is one.
 
 ## Which button does an answer name?
-- The one on its cards: `ws_ai_proposal_buttons()` reads each proposal, and an asked card's word comes from `ws_change_asks_words()` ("Allow"). Cards with different buttons are told together: "until you press the button on each card (Apply, Allow)."
+- The one on its cards: `ws_ai_proposal_buttons()` in `ai_proposal_buttons.php` reads each proposal, and an asked card's word comes from `ws_change_asks_words()` ("Allow"). Cards with different buttons are told together: "until you press the button on each card (“Apply”, “Allow”)." A chain's steps have no button of their own: "until they are applied".
 - The question before a card with "Allow" has "Allow" on its button too.
 
 ## What is the bin called?

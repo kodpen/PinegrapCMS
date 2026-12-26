@@ -232,7 +232,7 @@ function ws_page_reach_check($viewer, $record, $values)
     ws_page_reach_load();
 
     if (ws_change_recycle_ready() && pg_recycle_is_inside($record['page_folder'])) {
-        return lang('This page is in the recycle bin.');
+        return lang('This page is in the Recycle Bin.');
     }
 
     $page_id = (int) $record['page_id'];

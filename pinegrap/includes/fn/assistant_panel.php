@@ -420,6 +420,8 @@ function pg_assistant_panel_words()
         // "Apply all (9)" under an answer's cards and its question.
         'apply_all'     => lang(array('string' => 'Apply all ({var:1})', 'vars' => '{n}')),
         'apply_ask'     => lang(array('string' => 'Apply {var:1} changes?', 'vars' => '{n}')),
+        'apply_gone'     => lang(array('string' => '{var:1} of them are deletions for good: nothing brings those records back.', 'vars' => '{n}')),
+        'apply_gone_one' => lang('One of them is a deletion for good: nothing brings that record back.'),
         'dismiss_all'   => lang('Dismiss all'),
         'bulk_title'    => lang(array('string' => '{var:1} changes are waiting', 'vars' => '{n}')),
         'bulk_does'     => lang('Decides the cards above at once. A card that asks on its own stays.'),

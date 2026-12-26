@@ -334,6 +334,7 @@ take('change_chain');
 take('change_chain_steps');
 take('change_chain_card');
 take('change_chain_apply');
+take('change_way_back');
 
 // Proposes the steps and stores them; the ids, or the refusal.
 function propose($steps, $asker = 1)
