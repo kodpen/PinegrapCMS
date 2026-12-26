@@ -1071,6 +1071,34 @@ function pg_stock_quantity_at($product_id, $location_id, $total)
 }
 
 /**
+ * pg_stock_quantity_at() of several products, their rows read once.
+ *
+ * @param array $totals      product id => products.inventory_quantity
+ * @param int   $location_id
+ * @return array product id => units; empty without locations
+ */
+function pg_stock_quantities_at(array $totals, $location_id)
+{
+    if (!$totals || !$location_id || !pg_stock_has_locations()) {
+        return array();
+    }
+
+    if (in_array((int) $location_id, pg_stock_closed_ids(pg_stock_locations()), true)) {
+        return array_fill_keys(array_keys($totals), 0);
+    }
+
+    $rows = pg_stock_rows_by_product(array_keys($totals));
+    $default_id = pg_stock_default_location();
+    $units = array();
+
+    foreach ($totals as $product_id => $total) {
+        $units[$product_id] = pg_stock_available_at($rows[$product_id] ?? array(), $location_id, $default_id, $total);
+    }
+
+    return $units;
+}
+
+/**
  * Change a product's units at a location by a delta worked out from what the
  * location holds, read again when a parallel writer moved the row between
  * the read and the guarded update.

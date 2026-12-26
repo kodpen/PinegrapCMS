@@ -327,12 +327,29 @@ function pg_bundle_part_rows(array $contents)
  */
 function pg_bundle_quantity_at($product_id, $location_id)
 {
-    if (!$location_id || !pg_stock_has_locations() || !pg_bundle_ids_among(array($product_id))) {
-        return null;
+    return pg_bundles_quantity_at(array($product_id), $location_id)[(int) $product_id] ?? null;
+}
+
+/**
+ * pg_bundle_quantity_at() of several products, their contents and the parts'
+ * stock read once.
+ *
+ * @param int[] $product_ids
+ * @param int   $location_id
+ * @return array product id => units; a product that is no bundle is left out
+ */
+function pg_bundles_quantity_at(array $product_ids, $location_id)
+{
+    $bundle_ids = ($location_id && pg_stock_has_locations()) ? array_keys(pg_bundle_ids_among($product_ids)) : array();
+
+    if (!$bundle_ids) {
+        return array();
     }
 
-    $components = pg_bundle_items($product_id);
+    $contents = pg_bundle_items_of($bundle_ids);
+    $rows = pg_bundle_part_rows($contents);
     $here = array();
+    $units = array();
 
     foreach (pg_stock_locations() as $location) {
         if (((int) $location['id'] === (int) $location_id) && !pg_stock_location_is_closed($location)) {
@@ -340,7 +357,11 @@ function pg_bundle_quantity_at($product_id, $location_id)
         }
     }
 
-    return pg_bundle_stock_by_location($components, pg_bundle_part_rows(array($components)), $here, pg_stock_default_location())[(int) $location_id] ?? 0;
+    foreach ($bundle_ids as $bundle_id) {
+        $units[$bundle_id] = pg_bundle_stock_by_location($contents[$bundle_id] ?? array(), $rows, $here, pg_stock_default_location())[(int) $location_id] ?? 0;
+    }
+
+    return $units;
 }
 
 /**

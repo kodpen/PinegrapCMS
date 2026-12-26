@@ -247,18 +247,47 @@ function pg_order_view_contents_fact(array $components, $quantity, $stock = true
 }
 
 /**
- * pg_order_view_contents_fact() of a stored order line.
+ * What an order screen asks of every line it draws, read once for the whole
+ * order: the components of its bundles and how many gift cards each line has.
+ * Its product forms are pg_order_form_parts()'s.
  *
- * @param int  $order_item_id
- * @param int  $quantity
- * @param bool $stock
- * @return string
+ * @param int $order_id
+ * @return array components (order_items.id => pg_pick_pack_bundle_components()
+ *               rows) and gift_cards (order_items.id => the highest piece
+ *               number); a line with none is left out of each
  */
-function pg_order_view_contents($order_item_id, $quantity, $stock = true)
+function pg_order_view_lines_read($order_id)
 {
-    $components = pg_pick_pack_bundle_components(array((int) $order_item_id));
+    $ids = array_map('intval', (array) db_values("SELECT id FROM order_items WHERE order_id = '" . (int) $order_id . "'"));
 
-    return pg_order_view_contents_fact($components[(int) $order_item_id] ?? array(), $quantity, $stock);
+    return array(
+        'components' => pg_pick_pack_bundle_components($ids),
+        'gift_cards' => pg_order_view_gift_card_pieces($ids),
+    );
+}
+
+/**
+ * The highest gift card piece stored for each of these order lines.
+ *
+ * @param int[] $order_item_ids
+ * @return array order_items.id => quantity_number; a line with no row is
+ *               left out
+ */
+function pg_order_view_gift_card_pieces(array $order_item_ids)
+{
+    $ids = array_filter(array_map('intval', $order_item_ids));
+    $pieces = array();
+
+    if (!$ids) {
+        return $pieces;
+    }
+
+    foreach ((array) db_items("SELECT order_item_id, MAX(quantity_number) AS pieces FROM order_item_gift_cards
+        WHERE order_item_id IN (" . implode(',', $ids) . ") GROUP BY order_item_id") as $row) {
+        $pieces[(int) $row['order_item_id']] = $row['pieces'];
+    }
+
+    return $pieces;
 }
 
 /**

@@ -308,7 +308,7 @@ class PgTestOneLocation
 
 		foreach (array(
 			'pg_bundle_backorder', 'pg_bundle_stock', 'pg_bundle_price', 'pg_bundle_items', 'pg_bundle_items_of', 'pg_bundle_ids_among', 'pg_bundle_ids_containing',
-			'pg_bundle_part_rows', 'pg_bundle_stock_now', 'pg_bundle_quantity_at', 'pg_bundle_rows_now', 'pg_bundle_refresh', 'pg_bundle_refresh_many',
+			'pg_bundle_part_rows', 'pg_bundle_stock_now', 'pg_bundle_quantity_at', 'pg_bundles_quantity_at', 'pg_bundle_rows_now', 'pg_bundle_refresh', 'pg_bundle_refresh_many',
 			'pg_bundle_refresh_for', 'pg_bundle_refresh_all', 'pg_bundle_refresh_due', 'pg_stock_web_places', 'pg_stock_web_places_changed', 'pg_shipping_method_save', 'pg_shipping_method_delete', 'pg_stock_rows_by_product', 'pg_stock_locations', 'pg_stock_locations_kept', 'pg_stock_locations_forget', 'pg_stock_default_location',
 			'pg_stock_transfer', 'pg_stock_locations_save', 'pg_stock_closed_refresh_bundles', 'pg_stock_web_moved', 'pg_stock_web_asked', 'pg_stock_web_row_quantity', 'pg_stock_web_quantities', 'pg_stock_web_sql', 'pg_stock_web_places_due',
 		) as $function) {
@@ -342,6 +342,8 @@ function test_bundle_one_location_transfer_tells_the_bundle_once()
 	pg_assert_same(array(6, 0), PgTestOneLocation::figure());
 	pg_assert_same(array(0, 6), array(PgTestOneLocationRun\pg_bundle_quantity_at(50, 7), PgTestOneLocationRun\pg_bundle_quantity_at(50, 9)), 'the till at one location');
 	pg_assert_same(null, PgTestOneLocationRun\pg_bundle_quantity_at(1, 7), 'a plain product is counted by its own rows');
+	pg_assert_same(array(50 => 6), PgTestOneLocationRun\pg_bundles_quantity_at(array(1, 50, 2, 50), 9), 'a list of products: only its bundles are answered');
+	pg_assert_same(array(), PgTestOneLocationRun\pg_bundles_quantity_at(array(1, 2), 9));
 }
 
 function test_bundle_one_location_transfer_to_a_closed_shelf_tells_it_once()
@@ -527,12 +529,12 @@ function test_bundle_one_location_source_pin_of_every_reader()
 
 		$source = (string) file_get_contents($path);
 
-		if ((strpos($source, 'pg_bundle_stock') === false) && (strpos($source, 'pg_bundle_quantity_at') === false)) {
+		if ((strpos($source, 'pg_bundle_stock') === false) && (strpos($source, '_quantity_at') === false)) {
 			continue;
 		}
 
 		foreach (pg_test_source_tokens(preg_replace('/^<\?php/', '', $source)) as $token) {
-			if (is_array($token) && ($token[0] === T_STRING) && preg_match('/^(pg_bundle_stock(_now|_by_location|_of_one_location)?|pg_bundle_quantity_at)$/', $token[1])) {
+			if (is_array($token) && ($token[0] === T_STRING) && preg_match('/^(pg_bundle_stock(_now|_by_location|_of_one_location)?|pg_bundles?_quantity_at)$/', $token[1])) {
 				$counts[$token[1]][substr($path, strlen($root) + 1)] = true;
 			}
 		}
@@ -547,12 +549,13 @@ function test_bundle_one_location_source_pin_of_every_reader()
 
 	pg_assert_same(array(
 		// The till and a saved line that comes back sell from one place.
-		'pg_bundle_quantity_at'           => array('includes/fn/bundles.php', 'includes/fn/ecommerce.php', 'includes/local_sale.php'),
+		'pg_bundle_quantity_at'           => array('includes/fn/bundles.php', 'includes/fn/ecommerce.php'),
 		'pg_bundle_stock'                 => array('includes/fn/bundles.php'),
 		// GET /inventory, the sets at each location beside the figure.
 		'pg_bundle_stock_by_location'     => array('includes/api/resources/inventory.php', 'includes/fn/bundles.php'),
 		'pg_bundle_stock_now'             => array('includes/fn/bundles.php'),
 		'pg_bundle_stock_of_one_location' => array('includes/fn/bundles.php'),
+		'pg_bundles_quantity_at'          => array('includes/fn/bundles.php', 'includes/local_sale.php'),
 	), $readers);
 
 	// Who reads the stored figure.

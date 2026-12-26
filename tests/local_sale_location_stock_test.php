@@ -61,8 +61,8 @@ function db_items($sql)
 	if (preg_match('/FROM stock_locations/', $sql)) {
 		return $GLOBALS['fake_locations'];
 	}
-	if (preg_match('/FROM product_stock WHERE product_id = \'7\'/', $sql)) {
-		return $GLOBALS['fake_rows'];
+	if (preg_match('/FROM product_stock WHERE product_id IN \(([\d,]+)\)/', $sql, $m) && in_array('7', explode(',', $m[1]), true)) {
+		return array_map(function ($row) { return array('product_id' => 7) + $row; }, $GLOBALS['fake_rows']);
 	}
 	if (preg_match('/FROM products\s+WHERE \(id IN \((\d+)\)\)/', $sql, $m)) {
 		return array(array('id' => $m[1], 'name' => 'CUP', 'short_description' => 'Cup', 'form' => '1', 'form_quantity_type' => 'One Form per Quantity',
@@ -76,7 +76,7 @@ function pg_preorder_wanted_refusal($product_id, $wanted) { return ''; }
 
 // Product 9 is a bundle whose parts at the default location make 3.
 function pg_bundles_ready() { return false; }
-function pg_bundle_quantity_at($product_id, $location_id) { return (((int) $product_id === 9) && ((int) $location_id === 4)) ? 3 : null; }
+function pg_bundles_quantity_at(array $ids, $location_id) { return (in_array(9, $ids, true) && ((int) $location_id === 4)) ? array(9 => 3) : array(); }
 
 function lang($text)
 {
@@ -92,6 +92,7 @@ function lang($text)
 
 require $pg_dir . '/includes/fn/stock_locations.php';
 require $pg_dir . '/includes/fn/stock_sales.php';
+require $pg_dir . '/includes/fn/stock_location_screens.php';
 require $pg_dir . '/includes/local_sale.php';
 require_once $pg_dir . '/includes/fn/product_form_pieces.php';
 
@@ -124,6 +125,17 @@ $GLOBALS['fake_locations'] = array(
 );
 $GLOBALS['fake_rows'] = array(array('location_id' => 4, 'quantity' => 2), array('location_id' => 6, 'quantity' => 10));
 pg_stock_has_locations(true);
+
+// The list the cart and the search read at once, as each row read alone.
+$many = array(
+	5 => $line,
+	'bundle' => array('id' => 9, 'inventory_quantity' => 40, 'bundle' => 1),
+	'plain' => array('id' => 7, 'inventory_quantity' => 12, 'bundle' => 0),
+	'no_rows' => array('id' => 8, 'inventory_quantity' => 6, 'bundle' => 0),
+	'again' => $line,
+	'no_product' => array('inventory_quantity' => 3),
+);
+$out['many'] = array(local_sale_products_stock($many), array_map('local_sale_product_stock', $many), local_sale_products_stock(array()));
 
 $out['located'] = array(
 	'add_5' => local_sale_stock_error($product, 5),
@@ -206,6 +218,19 @@ function test_local_sale_location_stock_without_locations_counts_the_total()
 	pg_assert_same(12, $plain['stock'], 'the line shows the total');
 }
 
+function test_local_sale_location_stock_many_rows_at_once()
+{
+	$many = local_sale_location_stock_test_result('many');
+
+	if ($many === null) {
+		return;
+	}
+
+	pg_assert_same(array(5 => 2, 'bundle' => 3, 'plain' => 2, 'no_rows' => 6, 'again' => 2, 'no_product' => 3), $many[0], 'each row under its own key');
+	pg_assert_same($many[1], $many[0], 'as each row read alone');
+	pg_assert_same(array(), $many[2], 'no row, no read');
+}
+
 // Issue #10815: the cart allowed 12 while completion took 2 from the
 // default location, leaving the stock 3 units too high.
 function test_local_sale_location_stock_counts_the_default_location()
@@ -224,14 +249,14 @@ function test_local_sale_location_stock_counts_the_default_location()
 }
 
 // The product search under the product box shows the units the cart may
-// take (local_sale_product_stock()), not the total of every location: a
+// take (local_sale_products_stock()), not the total of every location: a
 // product with none at the default location was listed "In stock: 5" and
 // then refused as out of stock.
 function test_local_sale_location_stock_search_list()
 {
 	$source = file_get_contents(dirname(__DIR__) . '/pinegrap/add_order.php');
 
-	pg_assert_contains("'inventory_quantity' => ((int) \$row['inventory'] === 1) ? local_sale_product_stock(\$row) : 0,", $source, 'the search counts what the till sells');
+	pg_assert_contains("'inventory_quantity' => \$stocks[\$key] ?? 0,", $source, 'the search counts what the till sells');
 }
 
 // The form's own limit read the total of every location: 150 pieces were
