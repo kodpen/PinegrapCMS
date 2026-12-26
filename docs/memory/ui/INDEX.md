@@ -212,6 +212,7 @@
 - contact-filter-keyboards.md: Contacts Advanced Filters: no address autofill, phone and web address keyboards, an unmasked e-mail box; the panel's permissive Inputmask email alias; Submitted Forms Referring URL keyboard
 - contact-form-checks.md: Create/Edit Contact save checks: date and rate refused, role 3 keeps a group, picture posted as file_id or image_url and drawn by pg_contact_image_address(), notes box, wording
 - contact-form-refused-save.md: Create Contact / Edit Contact: an empty contact is refused, every refusal comes back on the form with what was typed, Create opens with "Not asked yet", Edit's title without a hanging colon
+- contact-form-untouched-value.md: Edit Contact: a stored value nobody touched is refused by no check and not written; a contact without a membership date could not be saved (#21086)
 - contact-group-rules.md: Rule editor of a contact group filled by rules (Edit Contact Group, pg_audience_editor.js): switch, rows, pickers, live count, Refresh now, the save, list columns, contact card chips
 - contact-group-shared-form.md: The contact group create and edit screens share includes/forms/contact_group_form.php: what it holds, what stays in the screens, one required message, the list sorted on shown values
 - contact-groups-counted-together.md: Contacts and Create Campaign count the contacts of all their groups in one grouped read: what each count holds, its speed with 60 groups and with 30,000 contacts, what stays a query a group
