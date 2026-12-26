@@ -52,6 +52,7 @@ function pg_exact_columns()
         'membership_activations' => array('token_hash' => 'ascii_bin', 'refuse_hash' => 'ascii_bin'),
         'not_found_log' => array('path_key' => 'ascii_bin'),
         'oauth_clients' => array('client_id' => 'ascii_bin'),
+        'order_refund_attempts' => array('attempt_key' => 'ascii_bin'),
         'page_bundle' => array('status' => 'ascii_bin'),
         'page_bundle_item' => array('live_state' => 'ascii_bin', 'status' => 'ascii_bin', 'written_state' => 'ascii_bin'),
         'page_click_daily' => array('id' => 'ascii_bin', 'area' => 'ascii_bin', 'role' => 'ascii_bin', 'url' => 'utf8mb4_bin', 'label' => 'utf8mb4_bin'),

@@ -378,6 +378,7 @@ function upgrade_to_2026_11_0() {
 	upgrade_2026_11_0_address_columns_exact();  // 11.0.389
 	upgrade_2026_11_0_form_gives_waiting();     // 11.0.390
 	upgrade_2026_11_0_attribute_kinds();        // 11.0.391
+	upgrade_2026_11_0_refund_attempts();        // 11.0.393
 
 }
 
@@ -13607,5 +13608,42 @@ function upgrade_2026_11_0_attribute_kinds() {
 	db("UPDATE product_attributes SET role = 'quality' WHERE several = 1 AND role = 'choice'");
 
 	install_note(lang('A product attribute has room for a kind, a use and a meaning, and its options for a color, a picture and a number. The attributes already there work as before.'));
+
+}
+
+// 11.0.393 - The attempts to refund an order through its payment service
+// (includes/fn/order_refund_attempts.php). order_refund_attempts: one row a
+// request, committed before the service is asked. status is asked, done,
+// refused, unclear or checked; amount is in minor units of the order's
+// currency; attempt_key is the refund's own name at the service; details, JSON
+// of the lines and what the buyer is told, is NULL once the attempt is
+// settled; order_refund_id ties it to the row that booked the money. The
+// times are Unix seconds, 0 for not yet. Nothing is written for the refunds
+// there are.
+function upgrade_2026_11_0_refund_attempts() {
+
+	install_create_table('order_refund_attempts', "CREATE TABLE order_refund_attempts (
+		id               INT UNSIGNED NOT NULL AUTO_INCREMENT,
+		order_id         INT UNSIGNED NOT NULL DEFAULT 0,
+		return_id        INT UNSIGNED NOT NULL DEFAULT 0,
+		order_refund_id  INT UNSIGNED NOT NULL DEFAULT 0,
+		user_id          INT UNSIGNED NOT NULL DEFAULT 0,
+		checked_user_id  INT UNSIGNED NOT NULL DEFAULT 0,
+		created_at       INT UNSIGNED NOT NULL DEFAULT 0,
+		settled_at       INT UNSIGNED NOT NULL DEFAULT 0,
+		amount           INT NOT NULL DEFAULT 0,
+		payment_service  VARCHAR(40) COLLATE utf8mb4_unicode_ci NOT NULL DEFAULT '',
+		status           VARCHAR(20) COLLATE utf8mb4_unicode_ci NOT NULL DEFAULT 'asked',
+		reference        VARCHAR(190) COLLATE utf8mb4_unicode_ci NOT NULL DEFAULT '',
+		message          VARCHAR(255) COLLATE utf8mb4_unicode_ci NOT NULL DEFAULT '',
+		source           VARCHAR(20) COLLATE utf8mb4_unicode_ci NOT NULL DEFAULT '',
+		attempt_key      CHAR(40) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+		details          TEXT COLLATE utf8mb4_unicode_ci NULL,
+		PRIMARY KEY (id),
+		UNIQUE KEY uniq_attempt_key (attempt_key),
+		KEY idx_order_status (order_id, status)
+	) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci");
+
+	install_note(lang('Orders: a refund is written down before the payment service is asked, so none is sent twice after a lost answer. The refunds you already have stay as they are.'));
 
 }

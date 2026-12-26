@@ -9094,6 +9094,7 @@ function get_tables() {
 		'order_packs',
 		'order_preview_pages',
 		'order_receipt_pages',
+		'order_refund_attempts',
 		'order_report_filters',
 		'order_reports',
 		'order_return_items',

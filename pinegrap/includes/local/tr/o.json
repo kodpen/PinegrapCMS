@@ -3019,6 +3019,7 @@
     "Orders, products and customers are handled in the control panel. The journal, the staff directory and the conversations with customers are kept here.": "Siparişler, ürünler ve müşteriler kontrol panelinde yönetilir. Günce, personel rehberi ve müşterilerle görüşmeler burada durur.",
     "Orders, products, shipping and tax": "Siparişler, ürünler, kargo ve vergi",
     "Orders, returns and shipping": "Siparişler, iadeler ve kargo",
+    "Orders: a refund is written down before the payment service is asked, so none is sent twice after a lost answer. The refunds you already have stay as they are.": "Siparişler: bir iade, ödeme hizmetine sorulmadan önce kaydedilir; böylece yanıtı kaybolan bir iade ikinci kez gönderilmez. Mevcut iadeleriniz olduğu gibi kalır.",
     "Orders: personal fields anonymised": "Siparişler: kişisel alanlar anonimleştirilir",
     "Orders: {var:1}": "Siparişler: {var:1}",
     "Orders: {var:1}, form entries: {var:2}": "Siparişler: {var:1}, form kayıtları: {var:2}",
