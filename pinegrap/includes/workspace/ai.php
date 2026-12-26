@@ -1509,6 +1509,7 @@ function ws_ai_kick($budget = WS_AI_BUDGET)
         ws_ai_usage_request(0);
         // Closed: a line that came too late for it is asked now, and is the
         // next one answered (assistant_talk_added.php).
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assistant_talk_added.php');
         ws_talk_added_settle((int) $row['id']);
 
         if ($step === 'held') {
@@ -1774,9 +1775,8 @@ function ws_ai_step($row)
     }
 
     // What the person wrote meanwhile (assistant_talk_added.php).
-    if (function_exists('ws_talk_added_take')) {
-        ws_talk_added_take($row, $state);
-    }
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assistant_talk_added.php');
+    ws_talk_added_take($row, $state);
 
     // Pictures go as image_url parts, read now (ai_images.php).
     $messages = function_exists('ws_ai_images_messages') ? ws_ai_images_messages($row, $state) : $state['messages'];
@@ -8102,7 +8102,6 @@ require_once(PG_FUNCTIONS_DIR . '/includes/workspace/edit_hold.php');
 
 // "Think deeply" of a talk's writing box: the mark a request carries.
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assistant_talk_think.php');
-require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assistant_talk_added.php');
 
 // What the module asks of the kinds and tools without loading them. The tools
 // and kinds themselves are loaded by what runs an assistant

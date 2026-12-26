@@ -149,7 +149,9 @@ function ws_talk_ask($viewer, $channel, $message_id, $body, $skip = array())
 
     // Written while the assistant works: the open request takes the line in
     // (assistant_talk_added.php).
-    if (function_exists('ws_talk_added_join') && (ws_talk_added_join($viewer, $channel, $message_id, $assistant) > 0)) {
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assistant_talk_added.php');
+
+    if (ws_talk_added_join($viewer, $channel, $message_id, $assistant) > 0) {
         return $model ? array('agents' => array($assistant), 'models' => true) + $asked : array($assistant => true) + $asked;
     }
 

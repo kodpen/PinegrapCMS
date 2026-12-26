@@ -386,6 +386,7 @@ PHP
 
 function test_workspace_talk_added_marks_and_turns()
 {
+	require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assistant_talk_added.php');
 	$entry = array('id' => 5, 'taken' => 0, 'late' => 0, 'gone' => 0);
 	pg_assert_same('waiting', ws_talk_added_mark($entry, 'running'), 'open');
 	pg_assert_same('', ws_talk_added_mark($entry, 'cancelled'), 'stopped');
@@ -410,6 +411,7 @@ function test_workspace_talk_added_marks_and_turns()
 // and that the answer names what it took in.
 function test_workspace_talk_added_what_the_assistant_is_told()
 {
+	require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assistant_talk_added.php');
 	$line = ws_talk_added_line_told(array('id' => 63, 'created_at' => 0, 'text' => 'And the prices', 'place' => 'Orders'), array('Its files: one'));
 	$told = ws_talk_added_told(array($line, 'Second'));
 	pg_assert_contains("Orders\nAnd the prices\nIts files: one", $line, 'place, words, what it came with');

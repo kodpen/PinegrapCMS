@@ -194,6 +194,9 @@ function pg_design_ai_ask_joins($user, $agent, $args)
     $viewer = pg_design_ai_tab_viewer($user);
     $talk = pg_design_ai_tab_talk($viewer, $agent);
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bootstrap.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assistant_talk_added.php');
+
     return ($talk && ws_talk_added_open($viewer, $talk, $agent, 0, (int) $args['page_id'])) ? $talk : null;
 }
 
@@ -567,6 +570,9 @@ function pg_design_ai_tab_page($viewer, $talk, $page_id, $before = 0, $past = fa
     $lines = pg_design_ai_tab_lines($rows, (int) $talk['created_by'], $here, $floor, $by_question, $merged, pg_design_ai_tab_marks($channel_id));
 
     // Lines written while the assistant worked (assistant_talk_added.php).
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bootstrap.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assistant_talk_added.php');
+
     foreach (ws_talk_added_requests($channel_id, array_diff($questions, array_keys($present))) as $id => $held) {
         foreach ($lines as $index => $line) {
             $mark = ((int) $line['id'] === (int) $id) ? ws_talk_added_mark($held['entry'], $held['status']) : '';
@@ -664,6 +670,8 @@ function pg_design_ai_tab_added($user, $agent)
         return array();
     }
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bootstrap.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assistant_talk_added.php');
     ws_talk_added_open_now($viewer, $talk);
 
     return ws_talk_added_now($viewer, $talk);

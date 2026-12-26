@@ -276,7 +276,8 @@ function ws_talk_view_lines($viewer, $rows, $extras = true)
 
     // A line of the person's written while the assistant worked says whether
     // it was taken in (assistant_talk_added.php).
-    if ($extras && function_exists('ws_talk_added_marks')) {
+    if ($extras && $out) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assistant_talk_added.php');
         $out = ws_talk_added_marks($out, (int) (reset($rows)['channel_id'] ?? 0));
     }
 

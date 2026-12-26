@@ -244,6 +244,8 @@ function ws_talk_job_settle($row) {}
 function ws_talk_job_settled($row) {}
 function ws_talk_job_answered($row, $more) {}
 function ws_talk_work_tool($row, $name, $args, $result) {}
+// No line written meanwhile, unless the scenario brings the work file.
+if (!function_exists('ws_talk_work_file')) { function ws_talk_work_file($id) { return array(); } }
 function ws_assistant_writer($owner, $asker, $channel) { return $owner ? $owner : $asker; }
 function ws_talk_answer_send($writer, $channel, $row, $text, $options) { $GLOBALS['log'][] = 'line: ' . $text; return array('ok' => true, 'message_id' => 900); }
 function ws_ai_note_failed($row, $reason, $options) { if ($row['note_id'] > 0) { $GLOBALS['log'][] = 'note told'; } }

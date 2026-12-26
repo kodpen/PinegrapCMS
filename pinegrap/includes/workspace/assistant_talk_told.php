@@ -691,8 +691,14 @@ function ws_talk_told_turns($asker, $channel, $before = 0)
     }
 
     // A line taken in by an open request has none of its own.
-    foreach (function_exists('ws_talk_added_requests') ? ws_talk_added_requests((int) $channel['id'], array_diff($questions, array_keys($requests))) : array() as $id => $held) {
-        $requests[$id] = ws_talk_added_turn($held);
+    $bare = array_diff($questions, array_keys($requests));
+
+    if ($bare) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assistant_talk_added.php');
+
+        foreach (ws_talk_added_requests((int) $channel['id'], $bare) as $id => $held) {
+            $requests[$id] = ws_talk_added_turn($held);
+        }
     }
 
     $cards = array();

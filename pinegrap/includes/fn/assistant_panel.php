@@ -636,6 +636,7 @@ function pg_assistant_talk_open($user, $request)
 
     $page = $talk ? ws_talk_page($viewer, $talk, max(0, (int) ($request['before_id'] ?? 0))) : array('lines' => array(), 'earlier' => false);
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assistant_talk_added.php');
     $data['assistant'] = $key;
     $data['lines'] = $page['lines'];
     $data['earlier'] = $page['earlier'];
@@ -767,6 +768,7 @@ function pg_assistant_talk_send($user, $request)
     }
 
     // "Go on" asks on its own; any other line joins the work under way.
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assistant_talk_added.php');
     ws_talk_added_apart($claim !== 0);
     $sent = ws_handle_action('ws_send', array(
         'channel_id'   => $opened['channel_id'],
@@ -947,6 +949,7 @@ function pg_assistant_talk_attach($user, $request)
 
     $made = $sent['data'] ?? array();
     ws_talk_canvas_keep((int) ($made['message_id'] ?? 0), (int) $viewer['id'], $canvas['outline']);
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assistant_talk_added.php');
     $screen_text = ws_talk_screen_view_of_request($request, $place);
     ws_talk_screen_view_keep((int) ($made['message_id'] ?? 0), (int) $viewer['id'], $screen_text);
     ws_talk_added_screen_keep(array('id' => (int) $opened['channel_id']), (int) ($made['message_id'] ?? 0), (int) $viewer['id'], $screen_text);
@@ -1017,6 +1020,7 @@ function pg_assistant_talk_sync($user, $request)
         ws_talk_side_read($viewer, $talk);
     }
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assistant_talk_added.php');
     $open = ws_talk_added_open_now($viewer, $talk);
     // The pieces drawn in the background keep the talk read while they
     // wait: their lines follow the work list's (assistant_talk_pieces.php).

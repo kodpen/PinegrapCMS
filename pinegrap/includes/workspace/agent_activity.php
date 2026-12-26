@@ -1087,6 +1087,7 @@ function ws_agent_activity_retry_locked($viewer, $row, $agent, $rows, $channel_r
     }
 
     // The lines a talk's request held are told to the new one.
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assistant_talk_added.php');
     ws_talk_added_carry((int) $row['id'], $request_id);
 
     if (((string) $channel_row['kind'] === 'app') && ((string) $channel_row['door_kind'] === 'push')) {

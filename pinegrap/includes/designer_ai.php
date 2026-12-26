@@ -4101,6 +4101,8 @@ function pg_design_ai_ask($user, $args, $line = null)
     }
 
     // Closed meanwhile, the words ask on their own as below.
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bootstrap.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assistant_talk_added.php');
     $joined = $joins ? ws_talk_added_join(pg_design_ai_tab_viewer($user), $joins, (int) $line['message_id'], $agent, $page_id, array('node' => $node_id)) : 0;
 
     if ($joined > 0) {
