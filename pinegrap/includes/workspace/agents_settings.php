@@ -97,6 +97,11 @@ function ws_agents_settings_input($source)
         $input[$field] = is_scalar($value) ? (string) $value : '';
     }
 
+    // Under Poll the push address is hidden but still posted: choosing Poll clears it.
+    if ($input['door_kind'] === 'poll') {
+        $input['door_url'] = '';
+    }
+
     $hourly = is_array($source) ? ($source['hourly_max'] ?? null) : null;
     $input['hourly_max'] = ($hourly === null) ? null : (is_scalar($hourly) ? (string) $hourly : '');
 

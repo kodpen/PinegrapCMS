@@ -74,6 +74,10 @@ function test_settings_workspace_agents_names_read_alike()
 	);
 	pg_assert_same($fields, ws_agents_settings_input($fields), 'the dialog\'s fields');
 
+	$door = array('door_url' => 'https://hooks.example/x');
+	pg_assert_same('', ws_agents_settings_input($door + array('door_kind' => 'poll'))['door_url'], 'Poll clears the address the form still posts');
+	pg_assert_same('https://hooks.example/x', ws_agents_settings_input($door + array('door_kind' => 'push'))['door_url'], 'Push keeps it');
+
 	$odd = ws_agents_settings_input(array('handle' => array('x'), 'name' => 7));
 	pg_assert_same('', $odd['handle'], 'a list is no value');
 	pg_assert_same('7', $odd['name'], 'a scalar is kept as text');

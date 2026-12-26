@@ -8304,6 +8304,7 @@ function api_error_catalogue() {
 		'https_required'           => array(403, 'The site refuses API calls over plain HTTP.'),
 		'ip_not_allowed'           => array(403, 'The address the call came from is not on the application allow list.'),
 		'address_blocked'          => array(403, 'The firewall refused the address the call came from.'),
+		'exam_required'            => array(403, 'An agent sets its own door only after it has passed the site\'s security exam. Until then a person sets it.'),
 		'forbidden'                => array(403, 'The call is not allowed for a reason the other codes do not cover.'),
 
 		'not_found'                => array(404, 'No record with that id.'),
@@ -8327,6 +8328,7 @@ function api_error_catalogue() {
 
 		'file_too_large'           => array(413, 'The upload is over the limit reported by /meta.'),
 
+		'door_not_answered'        => array(422, 'The push address did not answer the trial knock with a 2xx; http_status is what it answered, 0 for nothing. Nothing was saved.'),
 		'tables_unanswered'        => array(422, 'The account has Data tables the call does not hand over or delete, or deletes ones others use without tables_delete_used, or tables_to is nobody who may get them. errors names each table; nothing was deleted.'),
 		'validation_failed'        => array(422, 'A parameter is missing, the wrong type or out of range. The field is named in the answer.'),
 		'booking_staff'            => array(422, 'The booking cannot be with that staff member: they take no bookings, do not give its service, or the caller may not hand it over. GET /bookings/slots with booking lists who it may go to.'),

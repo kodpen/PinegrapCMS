@@ -4475,6 +4475,7 @@
     "Nothing was removed": "Hiçbir şey kaldırılmadı",
     "Nothing was saved, because the panel was updated after this page was opened. Reload the page and make your changes again.": "Bu sayfa açıldıktan sonra panel güncellendiği için hiçbir şey kaydedilmedi. Sayfayı yenileyip değişikliklerinizi yeniden yapın.",
     "Nothing was saved, because the panel was updated after this page was opened. The settings below are the stored ones: make your changes again and save.": "Bu sayfa açıldıktan sonra panel güncellendiği için hiçbir şey kaydedilmedi. Aşağıdakiler kayıtlı ayarlardır: Değişikliklerinizi yeniden yapıp kaydedin.",
+    "Nothing was saved, because the trial knock failed. {var:1}": "Deneme dürtmesi başarısız olduğu için hiçbir şey kaydedilmedi. {var:1}",
     "Nothing was saved.": "Hiçbir şey kaydedilmedi.",
     "Nothing was saved. Your changes are still here.": "Hiçbir şey kaydedilmedi. Değişiklikleriniz burada duruyor.",
     "Nothing was saved: name at least one country to let in.": "Hiçbir şey kaydedilmedi: içeri alınacak en az bir ülke yazın.",

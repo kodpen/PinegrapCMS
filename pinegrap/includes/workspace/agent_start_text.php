@@ -36,7 +36,7 @@ function ws_agent_start_text($base, $way = '')
     $base = rtrim(trim((string) $base), '/');
 
     $chosen = array(
-        'computer' => "The person who set you up chose the first: on a computer, by a knock. Set it\nup, tell them what to enter, and until the site knocks wait as your\ninstructions say.\n",
+        'computer' => "The person who set you up chose the first: on a computer, by a knock. Set it\nup and tell them what to enter; once that guide says that you set the door\nyourself, do so and tell them it is done. Until the site knocks wait as your\ninstructions say.\n",
         'cloud'    => "The person who set you up chose the second: in the cloud, by polling.\n",
     );
     $chosen = isset($chosen[$way]) ? $chosen[$way] : '';
