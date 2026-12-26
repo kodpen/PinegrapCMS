@@ -1268,6 +1268,7 @@
 - settings-drawer-card-form.md: A settings drawer that edits a record (a department): fields and a named button joined to the settings form by its id, saved by the pane's Save
 - settings-ecommerce-giftcards-rewards.md: Site Settings › Ecommerce, the Gift cards, Rewards and Reference price rows opened (EC4): groups, the radio rows helper, the labels and help lines
 - settings-ecommerce-hunt.md: Bug hunt of Site Settings › Ecommerce folded rows (2026-12-18): Address autocomplete and Product feeds rows now say a broken state; what read clean, what was left
+- settings-ecommerce-lines-to-homes.md: Site Settings › Ecommerce, the lines that lead to what the shop sets on another screen: Closed periods and Rhythm settings (Customers Report), Delivery problem settings; who sees them, where they land [decision: here]
 - settings-ecommerce-programmes-feeds.md: Ecommerce settings, Affiliate, Referral and Product feeds rows opened (EC5): groups, the ticked group list and its filter, New address in a drawer, the two seller identities
 - settings-ecommerce-row-lines.md: Site Settings › Ecommerce, what each folded row says while closed: its line, its pill and when it asks for attention (Payment methods "None", "Connect … in Connections", Product feeds' last build)
 - settings-ecommerce-shipping-stock.md: Site Settings › Ecommerce, the Shipping, Address autocomplete and Stock locations rows opened (EC3): groups, the carriers' and label services' drawing, Add a location, the default as a list

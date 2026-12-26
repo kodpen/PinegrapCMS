@@ -294,7 +294,7 @@ function pg_confirm_address_open($token)
  * (pg_confirm_address_account()). After a press the line is the answer.
  *
  * @param int    $user_id   the account the screen shows
- * @param string $place     address | requests | privacy: where the block
+ * @param string $place     address | requests | privacy | preferences: where the block
  *                          stands, so the answer is read there
  * @param string $return_to the page to come back to, '' for this one
  * @param string $look      site (Bootstrap 5.3.8) | classic | panel
@@ -319,7 +319,7 @@ function pg_confirm_address_block($user_id, $place, $return_to = '', $look = 'si
 
     $classes = array(
         'site'    => array('small text-body-secondary mb-1', 'btn btn-sm btn-outline-secondary'),
-        'classic' => array('', 'software_input_submit_tiny_secondary'),
+        'classic' => array('', 'software_input_submit_small_secondary'),
         'panel'   => array('pg-field-help mb-3', 'pg-button pg-button-quiet'),
     );
     list($line_class, $button_class) = $classes[$look];

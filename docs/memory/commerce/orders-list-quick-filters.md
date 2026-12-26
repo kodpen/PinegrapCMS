@@ -17,7 +17,7 @@ module: order_list
 
 ## How does it work with the other filters?
 - Kept as `quick` in the screen's session (`?quick=to_ship`; `?quick=` is All), as the status select is. Its condition is added to `$sql_type`, so the list, the strip, Summary and the exports follow it.
-- The counts are of the period and the other filters without the quick one; they come out of the figures query (`orders-over-years-speed.md`).
+- The counts are of the period and the other filters without the quick one; they come out of the figures query (`orders-over-years-speed.md`), over more than 50,000 orders after the page (`orders-over-years-late-counts.md`).
 
 ## Where else is "To ship" counted?
 - The main menu's Orders row (MB3): a red count of the orders "To ship" keeps over every period and filter, hover "{var:1} order(s) to ship", and a "To ship" entry under All Orders while the count is above zero.

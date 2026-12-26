@@ -217,7 +217,7 @@ function ws_api_tasks_binned_list($viewer, $params)
         }
     }
 
-    $known = ws_api_tasks_known(array_map('intval', array_column($tasks, 'id')));
+    $known = ws_api_tasks_known($viewer, $tasks);
     $out = array();
 
     foreach ($tasks as $task) {

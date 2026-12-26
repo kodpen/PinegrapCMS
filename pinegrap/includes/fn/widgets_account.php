@@ -1072,8 +1072,9 @@ function _render_system_widget_email_preferences($tree_json, $widget_id, $cfg = 
     }
     $lists = array();
     if (!$viewer['sample'] || !$signed_in) {
-        $opt_in = (int)pg_email_opt_in_shown($contact_id, $email, $proven);
-        $lists  = pg_email_lists_drawn(pg_email_lists_shown($contact_id, $email, $proven), $opt_in);
+        $answers_where = pg_email_answers_where($signed_in ? $viewer['id'] : 0, $contact_id, $email, $proven);
+        $opt_in = (int)pg_email_opt_in_shown($answers_where);
+        $lists  = pg_email_lists_drawn(pg_email_lists_shown($answers_where), $opt_in);
     }
 
     // The lists the person may see, and whether they are on each.
@@ -1130,6 +1131,16 @@ function _render_system_widget_email_preferences($tree_json, $widget_id, $cfg = 
     pg_cf_link_labels($tree);
     _pg_inject_messages_node($tree, 'email_preferences');
 
+    // The boxes a member cannot use before the address is confirmed.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/email_answers_unproven.php');
+    $locked = array();
+    $note = array('inside' => '', 'form' => '');
+    if ($signed_in && !$viewer['sample'] && !$proven && $mode !== 'edit') {
+        $locked = pg_email_boxes_locked($answers_where === '', $opt_in === 1, array_column($groups, 'on', 'id'));
+        $note = pg_email_note_apart(pg_email_boxes_locked_note($viewer['id'], $locked, $answers_where === ''));
+        if ($note['inside'] !== '') pg_email_note_place($tree, $note['inside']);
+    }
+
     $split = _split_widget_tree($tree);
     $controls = _pg_acct_control_names($split['static_tree']);
     // The boxes drawn, and which of them stand ticked, for the save.
@@ -1164,6 +1175,7 @@ function _render_system_widget_email_preferences($tree_json, $widget_id, $cfg = 
     }
     $rendered = str_replace('<!--pg-loop-slot-->', $rows, trim(_render_tree_node($split['static_tree'], 0, 0)));
     $lf->remove();
+    $rendered = pg_email_boxes_lock($rendered, $locked);
     $rendered .= pg_email_preferences_drawn_field($drawn) . pg_email_preferences_script();
     $rendered = _pg_member_form_wrap($rendered, _pg_acct_software_path() . '/email_preferences.php', array(
         'id'          => $signed_in ? '' : $link_id,
@@ -1171,6 +1183,7 @@ function _render_system_widget_email_preferences($tree_json, $widget_id, $cfg = 
         'return_to'   => function_exists('get_request_uri') ? (string)get_request_uri() : '',
         'pg_controls' => $controls,
     ), 'pg-email-preferences-form');
+    $rendered .= $note['form'];
 
     return _pg_member_apply_tokens($rendered, array(
         '__site_name'      => h(_pg_member_site_name()),

@@ -236,7 +236,7 @@ function ws_contact_opt_in_answers($rows, $mark, $own = array())
     $mine = array();
 
     foreach ($rows as $row) {
-        if ((($row['channel'] ?? '') !== 'email') || (($row['purpose'] ?? '') !== 'marketing') || in_array((int) $row['id'], array_map('intval', (array) $own), true)) {
+        if ((($row['channel'] ?? '') !== 'email') || (($row['purpose'] ?? '') !== 'marketing') || (($row['status'] ?? '') === 'pending') || in_array((int) $row['id'], array_map('intval', (array) $own), true)) {
             continue;
         }
 
