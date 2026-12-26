@@ -201,9 +201,9 @@ function test_form_paid_link_gives_a_membership_to_the_accounts_contact()
 }
 
 // The press against small tables (tests/helpers/form_paid_link_consent_run.php).
-function _form_paid_link_press(array $rows, array $yes = array())
+function _form_paid_link_press(array $rows, array $yes = array(), array $more = array())
 {
-	$case = array('rows' => $rows, 'wait' => array('group' => 6, 'double_opt_in' => 0)) + ($yes ? array('yes' => $yes) : array());
+	$case = $more + array('rows' => $rows, 'wait' => array('group' => 6, 'double_opt_in' => 0)) + ($yes ? array('yes' => $yes) : array());
 	$out = (string) shell_exec(escapeshellarg(PHP_BINARY) . ' ' . escapeshellarg(__DIR__ . '/helpers/form_paid_link_consent_run.php') . ' ' . base64_encode(json_encode($case)) . ' 2>&1');
 	$answer = json_decode($out, true);
 	pg_assert_true(is_array($answer), $out);
@@ -220,13 +220,13 @@ function _form_paid_link_consent_cases()
 
 	return array(
 		'a held sign-up, the contact of the form' => array(array_merge($held, array('user VALUES (5, 0, 0)')),
-			array(80 => array('no, not asked', 'AB12')), array('80 9'), array(), array('80 pending')),
+			array(80 => array('no, not asked', 'AB12')), array('80 9'), array(), array('80 pending', '80 joined 9 at 0')),
 		'a held sign-up, a contact of its own' => array(array_merge($held, array("contacts (id, email_address, opt_in, opt_in_unasked) VALUES (70, 'marie@example.fr', 0, 1)", 'user VALUES (5, 70, 0)')),
-			array(70 => array('no, not asked', 'AB12'), 80 => array('no, not asked', '')), array('70 9'), array(), array('80 pending')),
+			array(70 => array('no, not asked', 'AB12'), 80 => array('no, not asked', '')), array('70 9'), array(), array('80 pending', '70 joined 9 at 0')),
 		'mail turned off, a contact of its own' => array(array_merge($refused, array('user VALUES (5, 70, 0)')),
-			array(70 => array('no', 'AB12')), array('70 9'), array('70 6 0'), array('70 denied')),
+			array(70 => array('no', 'AB12')), array('70 9'), array('70 6 0'), array('70 denied', '70 joined 9 at 0')),
 		'mail turned off, a new contact' => array(array_merge($refused, array('user VALUES (5, 0, 0)')),
-			array(70 => array('no', ''), 71 => array('no', 'AB12')), array('71 9'), array('70 6 0'), array('70 denied')),
+			array(70 => array('no', ''), 71 => array('no', 'AB12')), array('71 9'), array('70 6 0'), array('70 denied', '71 joined 9 at 0')),
 	);
 }
 
@@ -242,6 +242,44 @@ function test_form_paid_link_press_is_no_consent()
 
 		pg_assert_same(array('done', $case[1], $case[2], $case[3], $case[4]), array($after['answer'], $after['contacts'], $after['groups'], $after['lists'], $after['log']), $what);
 	}
+}
+
+// The site's group of members may be a mailing list, and the form's own one
+// with double opt-in: the payer joins it as a member with the e-mail as it
+// stood, no second mail asks, and only the press on the list's own mailed link
+// writes the yes, for the contact it was mailed for.
+function test_form_paid_link_members_group_as_the_list()
+{
+	$held = array("contacts (id, email_address, opt_in, opt_in_unasked) VALUES (80, 'marie@example.fr', 0, 1)", "consent_log VALUES (80, 'pending')");
+	$own = "contacts (id, email_address, opt_in, opt_in_unasked) VALUES (70, 'marie@example.fr', %d, %d)";
+	$off = array('no, not asked', '');
+	$waits = array('members_list' => 1, 'wait' => array('group' => 9, 'double_opt_in' => 1, 'opt_in_asked' => 1, 'opt_in_waits' => 1));
+	$yes = array('80 answer {"email:marketing":true}', '80 granted group:9');
+
+	foreach (array(
+		'the contact of the form' => array(array('user VALUES (5, 0, 0)'), false,
+			array(80 => array('no, not asked', 'AB12')), array('80 9'), array('80 joined 9 at 0')),
+		'the contact of the form, then the list\'s link' => array(array('user VALUES (5, 0, 0)'), true,
+			array(80 => array('yes', 'AB12')), array('80 9'), array_merge(array('80 joined 9 at 0'), $yes)),
+		'a contact of its own, then the list\'s link' => array(array(sprintf($own, 0, 1), 'user VALUES (5, 70, 0)'), true,
+			array(70 => array('no, not asked', 'AB12'), 80 => array('yes', '')), array('70 9', '80 9'), array('70 joined 9 at 0', '80 answer {"email:marketing":true}', '80 joined 9 at 1', '80 granted group:9')),
+		'a contact of its own that gets e-mail' => array(array(sprintf($own, 1, 0), 'user VALUES (5, 70, 0)'), false,
+			array(70 => array('yes', 'AB12'), 80 => $off), array('70 9'), array('70 joined 9 at 1')),
+	) as $what => $case) {
+		$after = _form_paid_link_press(array_merge($held, $case[0]), array(), array('confirm' => $case[1]) + $waits);
+
+		if (!empty($after['skipped'])) {
+			return;
+		}
+
+		pg_assert_same(array('done', $case[1] ? true : null, $case[2], $case[3], array_merge(array('80 pending'), $case[4])),
+			array($after['answer'], $after['confirmed'], $after['contacts'], $after['groups'], $after['log']), $what);
+	}
+
+	// The form's own double opt-in handed on would mail a second question.
+	$asked = _form_paid_link_press(array_merge($held, array('user VALUES (5, 0, 0)')),
+		array("array('group' => 0, 'offer' => 0, 'double_opt_in' => 0)" => "array('offer' => 0)"), $waits);
+	pg_assert_true(in_array('80 asked by mail', $asked['log'], true), 'a second question would show');
 }
 
 // The same press with a yes in the call shows it in every one of the tables.
