@@ -5367,7 +5367,7 @@ function pg_import_yes_no($value)
  * - opt_in, affiliate_approved: pg_import_yes_no(); empty or unknown is 0,
  *   an unknown one with a problem ("Evet" stored as 0 before, silently).
  * - expiration_date: pg_date_input_iso() (site order with / - , . or ISO);
- *   empty or unreadable is 0000-00-00 (no end), an unreadable one with a
+ *   empty, zeros only or unreadable is 0000-00-00 (no end), an unreadable one with a
  *   problem ("31.12.2026" was stored as no end, silently).
  * - a text cell longer than $max_length is cut there, with a problem (the
  *   non-strict session cut it without a word).
@@ -5402,7 +5402,9 @@ function pg_import_contact_value($column_name, $value, $max_length = 0, $heading
     }
 
     if ($column_name === 'expiration_date') {
-        if (($value === '') || ($value === '0000-00-00')) {
+        // A date of zeros only, with or without a time, is how other systems
+        // write "no end".
+        if (($value === '') || preg_match('~^0+(([-/.])0+\2 ?0+([ T][0:.]+)?)?$~D', $value)) {
             return array('value' => '0000-00-00', 'problem' => '');
         }
 
