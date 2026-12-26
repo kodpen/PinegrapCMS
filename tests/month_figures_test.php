@@ -84,9 +84,10 @@ function test_month_figures_refunded_part_of_a_total()
 function test_month_figures_screens_say_what_the_total_holds()
 {
 	$orders = _month_figures_source('view_orders.php');
-	pg_assert_contains("SUM(\" . pg_order_base_sql(pg_customer_value_order_refunded_sql('orders', pg_schema_has('orders', 'refunded_amount'))) . \")", $orders, 'orders list');
-	pg_assert_contains("SELECT f.id FROM (\$orders_filtered_sql) AS f", $orders, 'over the list\'s own filters');
-	pg_assert_contains('pg_order_list_refunded_note_html($filter_totals_minor, ', $orders, 'printed on the list');
+	$figures = _month_figures_source('includes/fn/order_list_figures.php');
+	pg_assert_contains("pg_order_base_sql(\$refunded) . \" AS refunded", $figures, 'orders list, beside the total of the same order');
+	pg_assert_contains("\$refunded = pg_customer_value_order_refunded_sql('orders', pg_schema_has('orders', 'refunded_amount'));", $figures, 'the refund kept on the order');
+	pg_assert_contains("pg_order_list_refunded_note_html(\$filter_totals_minor, \$list_figures['refunded'])", $orders, 'printed on the list');
 
 	$report = _month_figures_source('view_order_report.php');
 	pg_assert_contains("SUM(\" . pg_order_base_sql(pg_customer_value_order_refunded_sql('orders', pg_schema_has('orders', 'refunded_amount'))) . \")", $report, 'Order Report');
