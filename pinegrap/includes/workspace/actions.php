@@ -1020,13 +1020,13 @@ function ws_handle_action($action, $request)
             }
 
             if ($action === 'ws_flow_publish') {
-                $result = ws_flow_publish($viewer, $flow, array('draft_rev' => (int) ($request['draft_rev'] ?? 0)));
+                $result = ws_flow_publish($viewer, $flow, array('draft_rev' => (int) ($request['draft_rev'] ?? 0), 'web_address' => $request['web_address'] ?? ''));
             } elseif ($action === 'ws_flow_pause') {
                 $result = ws_flow_pause($viewer, $flow);
             } elseif ($action === 'ws_flow_resume') {
                 // The version it was paused at, not the draft
                 // (ws_flow_resume_check()).
-                $result = ws_flow_resume($viewer, $flow);
+                $result = ws_flow_resume($viewer, $flow, array('web_address' => $request['web_address'] ?? ''));
             } else {
                 $result = ws_flow_bin($viewer, $flow);
             }

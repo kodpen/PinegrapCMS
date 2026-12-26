@@ -382,6 +382,26 @@ function ws_flow_web_renew_check()
  */
 function ws_flow_web_renew($viewer, $flow)
 {
+    $renewed = ws_flow_web_renew_write((int) $flow['id']);
+
+    if ($renewed['ok']) {
+        log_activity(lang(array('string' => 'workspace flow ({var:1}) got a new web address', 'vars' => $flow['name'])), (string) ($_SESSION['sessionusername'] ?? ''));
+    }
+
+    return $renewed;
+}
+
+/**
+ * Writes the flow's new secret. No owner before knows this one, so the mark
+ * a take-over left goes with the old one (flow_web_known.php).
+ *
+ * @param int $flow_id
+ * @return array ok, error, status, field, url
+ */
+function ws_flow_web_renew_write($flow_id)
+{
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/flow_web_known.php');
+
     $checked = ws_flow_web_renew_check();
 
     if (!$checked['ok']) {
@@ -391,14 +411,14 @@ function ws_flow_web_renew($viewer, $flow)
     $secret = ws_flow_web_secret_new();
     list($cipher, $iv) = encrypt_string_with_iv($secret);
 
-    if (!pg_config_text_save(ws_flow_web_secret_name((int) $flow['id']), $cipher . ':' . $iv)) {
+    if (!pg_config_text_save(ws_flow_web_secret_name($flow_id), $cipher . ':' . $iv)) {
         return ws_flow_refusal(lang('The web address could not be saved.')) + array('url' => '');
     }
 
-    log_activity(lang(array('string' => 'workspace flow ({var:1}) got a new web address', 'vars' => $flow['name'])), (string) ($_SESSION['sessionusername'] ?? ''));
+    ws_flow_web_known_save($flow_id, '');
 
     return array('ok' => true, 'error' => '', 'status' => 200, 'field' => '',
-        'url' => ws_flow_web_url_of(URL_SCHEME . HOSTNAME_SETTING . PATH . SOFTWARE_DIRECTORY, (int) $flow['id'], $secret));
+        'url' => ws_flow_web_url_of(URL_SCHEME . HOSTNAME_SETTING . PATH . SOFTWARE_DIRECTORY, (int) $flow_id, $secret));
 }
 
 /**

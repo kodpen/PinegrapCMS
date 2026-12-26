@@ -906,7 +906,7 @@ function ws_api_flows_publish($params)
     ws_api_flows_ready();
 
     $flow = ws_api_flow_editable($viewer, $params['id']);
-    $data = array_key_exists('draft_rev', $params) ? array('draft_rev' => (int) $params['draft_rev']) : array();
+    $data = array('web_address' => $params['web_address'] ?? '') + (array_key_exists('draft_rev', $params) ? array('draft_rev' => (int) $params['draft_rev']) : array());
 
     $checked = ws_flow_publish_check($viewer, $flow, $data);
 
@@ -969,7 +969,8 @@ function ws_api_flows_resume($params)
     ws_api_flows_ready();
 
     $flow = ws_api_flow_editable($viewer, $params['id']);
-    $checked = ws_flow_resume_check($viewer, $flow);
+    $data = array('web_address' => $params['web_address'] ?? '');
+    $checked = ws_flow_resume_check($viewer, $flow, $data);
 
     if (!$checked['ok']) {
         ws_api_flow_refused($checked);
@@ -977,8 +978,8 @@ function ws_api_flows_resume($params)
 
     api_dry_run_stop('resumed', 'workspace_flow', array('id' => (int) $flow['id'], 'version' => (int) $checked['version']['n']));
 
-    $result = ws_api_as_owner(function () use ($viewer, $flow) {
-        return ws_flow_resume($viewer, $flow);
+    $result = ws_api_as_owner(function () use ($viewer, $flow, $data) {
+        return ws_flow_resume($viewer, $flow, $data);
     });
 
     if (!$result['ok']) {
@@ -2516,14 +2517,16 @@ function ws_api_flow_runs_now($params)
  * @param int    $flow_id
  * @param string $url         '' while it has none
  * @param bool   $starts_runs ws_flow_web_starts_runs()
- * @return array flow_id, url, starts_runs
+ * @param bool   $known       an owner before could read it (ws_flow_web_known())
+ * @return array flow_id, url, starts_runs, known_before
  */
-function ws_api_flow_web_address_present($flow_id, $url, $starts_runs)
+function ws_api_flow_web_address_present($flow_id, $url, $starts_runs, $known = false)
 {
     return array(
-        'flow_id'     => (int) $flow_id,
-        'url'         => ((string) $url !== '') ? (string) $url : null,
-        'starts_runs' => (bool) $starts_runs,
+        'flow_id'      => (int) $flow_id,
+        'url'          => ((string) $url !== '') ? (string) $url : null,
+        'starts_runs'  => (bool) $starts_runs,
+        'known_before' => (bool) $known,
     );
 }
 
@@ -2531,9 +2534,10 @@ function ws_api_flow_web_address_present($flow_id, $url, $starts_runs)
 function ws_api_flow_web_address_schema()
 {
     return array(
-        'flow_id'     => 'integer',
-        'url'         => 'string?',
-        'starts_runs' => 'boolean',
+        'flow_id'      => 'integer',
+        'url'          => 'string?',
+        'starts_runs'  => 'boolean',
+        'known_before' => 'boolean',
     );
 }
 
@@ -2563,7 +2567,9 @@ function ws_api_flows_web_address($params)
 
     $flow = ws_api_flow_editable($viewer, $params['id']);
 
-    api_ok(ws_api_flow_web_address_present((int) $flow['id'], ws_flow_web_address($flow), ws_api_flow_web_starts_runs($flow)));
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/flow_web_known.php');
+
+    api_ok(ws_api_flow_web_address_present((int) $flow['id'], ws_flow_web_address($flow), ws_api_flow_web_starts_runs($flow), ws_flow_web_known($flow) !== ''));
 }
 
 // A new secret ends the old address at once; the person's own, as reading it.

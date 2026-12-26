@@ -1874,7 +1874,9 @@
 
     // options.info: a notice with nothing to cancel (a link already made)
     // shows only its OK button; options.cancel names the other answer
-    // where it is a choice of its own, not a cancel.
+    // where it is a choice of its own, not a cancel. options.answers: the
+    // ways a yes may go, [{ value, label, help, fill }], each a button over
+    // its sentence in place of OK; the answer is the value of the one pressed.
     function ask(message, okLabel, danger, details, options) {
         var run = options && options.run;
 
@@ -1915,6 +1917,7 @@
 
             var ok = dialog.querySelector('[data-ws-ask-ok]');
             var cancel = dialog.querySelector('[data-ws-ask-cancel]');
+            var answers = (options && options.answers) || [];
 
             ok.textContent = okLabel || t('ok');
             ok.className = 'pg-button pg-button-sm ' + (danger ? 'pg-button-danger' : 'pg-button-fill');
@@ -1923,6 +1926,7 @@
 
             ok.disabled = false;
             ok.removeAttribute('aria-busy');
+            ok.hidden = answers.length > 0;
 
             var modal = pgUI.dialog.get(dialog);
             var answered = false;
@@ -1936,14 +1940,24 @@
                 detailBox.appendChild(notice);
             }
 
-            function finish() {
+            function finish(answer) {
                 answered = true;
                 // Not modal.hide(): Bootstrap drops a hide asked while the
                 // question is still opening, and a quick press would leave
                 // it over the screen.
                 pgUI.dialog.hide(dialog);
-                resolve(true);
+                resolve(answer || true);
             }
+
+            answers.forEach(function (answer) {
+                var part = detailBox.appendChild(el('div', 'mt-5'));
+                var press = part.appendChild(button('pg-button pg-button-sm ' + (answer.fill ? 'pg-button-fill' : 'pg-button-quiet'), answer.label));
+                var help = part.appendChild(el('p', 'pg-field-help mb-0', answer.help));
+
+                help.id = 'ws-ask-help-' + answer.value;
+                press.setAttribute('aria-describedby', help.id);
+                press.addEventListener('click', function () { finish(answer.value); });
+            });
 
             ok.onclick = function () {
                 var sent = run ? run() : null;

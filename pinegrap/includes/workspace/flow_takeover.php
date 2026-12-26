@@ -108,6 +108,11 @@ function ws_flow_take($viewer, $flow_id)
 
     ws_flow_runs_cancel_for_flow($flow, lang('Cancelled: the flow was taken over.'));
 
+    // Its web address is one the owner before could read: the new owner says
+    // what becomes of it before the flow goes live.
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/flow_web_known.php');
+    ws_flow_web_known_taken((int) $flow['id']);
+
     // The new owner needs no share of their own flow.
     if (ws_flow_shares_ready()) {
         db("DELETE FROM ws_flow_shares WHERE flow_id = '" . (int) $flow['id'] . "' AND target_type = 'user' AND target_id = '" . (int) $viewer['id'] . "'");

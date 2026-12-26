@@ -293,6 +293,7 @@
     "Make the draft flow": "Taslak akışı yap",
     "Make the electrics safe": "Elektriği güvene alın",
     "Make the field required only for some answers of another field.": "Bu alanı yalnızca başka bir alanın bazı cevaplarında zorunlu yapın.",
+    "Make the flow live again on the version it was paused at?": "Akış, duraklatıldığı sürümle yeniden yayına alınsın mı?",
     "Make the images and models that help clients see a design before it is built.": "Müşterilerin bir tasarımı yapılmadan önce görmesini sağlayan görselleri ve modelleri hazırlayın.",
     "Make the label": "Etiketi oluştur",
     "Make the label “{var:1}”": "“{var:1}” etiketini oluştur",
