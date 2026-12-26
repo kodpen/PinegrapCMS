@@ -6750,6 +6750,7 @@ function pg_design_ai_start($row, $asker)
             'proposals'  => array('tasks' => array(), 'changes' => array(), 'pages' => array()),
             'seen'       => array(),
             'request'    => (string) $row['note_text'],
+            'language'   => $language,
             'design'     => 1,
             'site'       => 1,
             'pages_read' => array(),
@@ -6771,6 +6772,7 @@ function pg_design_ai_start($row, $asker)
         'proposals' => array('tasks' => array(), 'changes' => array(), 'pages' => array()),
         'seen'      => array(),
         'request'   => (string) $row['note_text'],
+        'language'  => $language,
         'design'    => 1,
         // The first message carries the page: it counts as read.
         'pages_read' => array((int) $page['page_id'] => 1),

@@ -2230,6 +2230,9 @@ function ws_ai_step($row)
         $state['messages'][] = ws_ai_tool_message($call['id'], $result, '', ($name === 'read_3d_guide') ? 20000 : 12000);
     }
 
+    // Their English is not the answer's (ai_request_language.php).
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_request_language.php');
+    $state = ws_request_language_remind($state);
     ws_ai_file_parts_flush($state);
     ws_ai_save($row, $state, $steps + 1);
 
@@ -2585,7 +2588,7 @@ function ws_ai_final($row, $state, $model)
     $state['proposals'] = $settled['proposals'];
     $messages = function_exists('ws_ai_images_messages') ? ws_ai_images_messages($row, $state) : $state['messages'];
 
-    $messages[] = array('role' => 'user', 'content' => 'Write your final answer to the request now, as plain text in the language of the request, without calling any tool.'
+    $messages[] = array('role' => 'user', 'content' => 'Write your final answer to the request now, as plain text in ' . ($state['language'] ?? 'the language of the request') . ', without calling any tool.'
         . ws_ai_new_final_told($settled, !empty($state['propose_refused'])));
 
     $response = ws_ai_http('POST', '/chat/completions', array(
@@ -5146,7 +5149,7 @@ function ws_ai_system_prompt($row, $asker, $readable)
         '- Finish with one call of answer, or of fail when you cannot do the request.',
         '- A tool the request needs and you were not given is named by load_tools, which loads it for the next step.',
         '- ' . ws_ai_own_plans_rule(),
-        '- Write in the language of the request (on this site usually ' . ws_ai_language_name() . '), short and concrete, to the person who asked. ' . ws_writing_rules_short() . ' Do not repeat the request and add no titles such as "Answer": say what was asked for in a few sentences or a short list.',
+        '- Write in the language of the request, short and concrete, to the person who asked. ' . ws_writing_rules_short() . ' Do not repeat the request and add no titles such as "Answer": say what was asked for in a few sentences or a short list.',
         '- Mention people as <@user:ID> and records as tags such as <#order:ID>, <#product:ID> or <#task:ID>. A tag is shown with its name, so do not write the name again next to it. Use only IDs you have read; never make one up.',
         '- A screen you name (a Workspace section, a panel screen) is written as a Markdown link to the address you were given; never make up an address.',
         '- In a channel your answer is posted under the mention of the person who asked, so never open it with their name.',
@@ -5262,19 +5265,19 @@ function ws_ai_site_language_name()
 }
 
 /**
- * The language a request is written in, as far as its letters tell; the
- * panel's language otherwise.
+ * What stands after "Answer in" for a request: its own language, by name
+ * when its words tell (ws_request_language_told()); the panel's only for a
+ * job nobody wrote.
  *
  * @param string $text
+ * @param bool   $message a person sent it as a message, maybe without words
  * @return string
  */
-function ws_ai_request_language($text)
+function ws_ai_request_language($text, $message = false)
 {
-    if (preg_match('/[çğıöşüÇĞİÖŞÜ]/u', (string) $text)) {
-        return 'Turkish';
-    }
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_request_language.php');
 
-    return ws_ai_language_name();
+    return ws_request_language_told($text, $message, ws_ai_language_name());
 }
 
 /**
@@ -5813,7 +5816,7 @@ function ws_ai_briefing($row, $asker, $agent = 'ai')
         array_splice($text, -count($parts), 0, array(ws_ai_drawn_page_claude_told((int) $row['id']), ''));
     }
 
-    return array('ok' => true, 'error' => '', 'parts' => $parts, 'request' => $request_text, 'message' => $message, 'text' => ws_ai_briefing_text($text, ws_ai_request_language($request_text)));
+    return array('ok' => true, 'error' => '', 'parts' => $parts, 'request' => $request_text, 'message' => $message, 'text' => ws_ai_briefing_text($text, ws_ai_request_language($request_text, is_array($message))));
 }
 
 /**
@@ -5932,7 +5935,8 @@ function ws_ai_start($row)
     $message = $briefing['message'];
 
     $parts[] = '';
-    $parts[] = 'Answer in ' . ws_ai_request_language($request_text) . '.';
+    $language = ws_ai_request_language($request_text, is_array($message));
+    $parts[] = 'Answer in ' . $language . '.';
 
     $state = array(
         'messages'  => array(
@@ -5942,6 +5946,7 @@ function ws_ai_start($row)
         'proposals' => array('tasks' => array(), 'changes' => array()),
         'seen'      => array(),
         'request'   => $request_text,
+        'language'  => $language,
     );
 
     // The pictures of the asking message, the one it answers and those it
@@ -5968,7 +5973,7 @@ function ws_ai_start($row)
         if ($brief) {
             // The page comes after the request; the language it is answered
             // in is said again last, or the page's English wins.
-            $state['messages'][1]['content'] .= "\n" . $brief['text'] . "\n\nAnswer in " . ws_ai_request_language($request_text) . ', in one or two short paragraphs.';
+            $state['messages'][1]['content'] .= "\n" . $brief['text'] . "\n\nAnswer in " . $language . ', in one or two short paragraphs.';
             $state['pages_read'] = array($brief['page_id'] => 1);
             $state['css_read'] = array($brief['page_id'] => $brief['css_hash']);
             $state['design_page'] = $brief['page_id'];

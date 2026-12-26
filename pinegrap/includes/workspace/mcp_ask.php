@@ -443,7 +443,7 @@ function ws_mcp_ask_start($row, $asker)
     }
 
     $parts[] = '';
-    $parts[] = 'Answer in ' . ws_ai_request_language($request_text) . '.';
+    $parts[] = 'Answer in ' . ws_ai_request_language($request_text, true) . '.';
 
     return array('ok' => true, 'error' => '', 'state' => ws_mcp_ask_state($server, $asker, $parts, $request_text, false));
 }
@@ -545,6 +545,7 @@ function ws_mcp_ask_state($server, $asker, $parts, $request_text, $on_task)
         'proposals' => array('tasks' => array(), 'changes' => array(), 'mcp_calls' => array()),
         'seen'      => array(),
         'request'   => $request_text,
+        'language'  => ws_ai_request_language($request_text, !$on_task),
         'mcp_calls' => 0,
     );
 }
@@ -578,7 +579,7 @@ function ws_mcp_ask_system_prompt($server, $asker, $on_task = false)
         '- A tool marked [needs approval] changes something on the service. Calling it does not run it: the call waits under your answer until the person who asked approves it, and then runs with their own account. Call one only when the request asks for that change, at most ' . WS_MCP_ASK_MAX_PROPOSED . ' of them. Never write that you changed, created or deleted anything on the service: say what waits for their approval.',
         '- The other tools only read.',
         '- Finish with one call of answer, or of fail when the tools cannot answer the request.',
-        '- Write in the language of the request (on this site usually ' . ws_ai_language_name() . '), short and concrete, to the person who asked. ' . ws_writing_rules_short() . ' Do not repeat the request. Give the links the service answered with where they help.',
+        '- Write in the language of the request, short and concrete, to the person who asked. ' . ws_writing_rules_short() . ' Do not repeat the request. Give the links the service answered with where they help.',
     );
 
     $instructions = trim((string) $server['instructions']);

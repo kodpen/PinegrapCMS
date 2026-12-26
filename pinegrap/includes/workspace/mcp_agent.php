@@ -1341,9 +1341,10 @@ function ws_mcp_agent_request_text($row, $context, $earlier = null, $carried = f
  *
  * @param array  $context as ws_mcp_agent_context() answers it
  * @param string $text    ws_mcp_agent_request_text()
+ * @param string $said    the person's own words, for the answer's language
  * @return string
  */
-function ws_mcp_agent_preamble($context, $text)
+function ws_mcp_agent_preamble($context, $text, $said = '')
 {
     $channel = $context['channel'];
     $name = $channel ? (string) $channel['name'] : '';
@@ -1359,7 +1360,7 @@ function ws_mcp_agent_preamble($context, $text)
         ws_ai_briefing_head($context['asker'], 'agent', '@' . $context['server']['alias']),
         ws_ai_agent_place($kind, $name, $context['task'] ? ws_task_number($context['task']['id']) : ''),
         $text,
-        ws_ai_request_language($text)
+        ws_ai_request_language(($said !== '') ? $said : $text, !$context['task'])
     );
 }
 
@@ -1394,7 +1395,10 @@ function ws_mcp_agent_run($row, $timeout)
     $text = ws_mcp_agent_request_text($row, $context, $earlier, $conversation !== '');
 
     if (ws_mcp_agent_preamble_on($server)) {
-        $text = ws_mcp_agent_preamble($context, $text);
+        // On a task the labels and the title stand around the instruction.
+        $said = $context['task'] ? trim((string) $row['note_text']) : '';
+        $said = ($context['task'] && ($said === '')) ? $context['task']['title'] . ' ' . $context['task']['description'] : $said;
+        $text = ws_mcp_agent_preamble($context, $text, $said);
     }
 
     $arguments = array($tool['argument'] => $text);

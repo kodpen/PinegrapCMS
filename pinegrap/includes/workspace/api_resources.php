@@ -3218,7 +3218,7 @@ function ws_api_message_preamble($params)
         ws_ai_briefing_head($asker, 'agent', ($name !== '') ? $name : lang('Application')),
         $place,
         '',
-        ws_ai_request_language((string) $message['body'])
+        ws_ai_request_language((string) $message['body'], true)
     );
 
     api_ok(array('message_id' => (int) $message['id'], 'text' => $text));
