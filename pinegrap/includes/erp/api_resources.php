@@ -3350,6 +3350,9 @@ function erp_api_stock_level_present($row)
         // Units at locations closed to sale: in neither quantity nor low.
         'closed_quantity' => (int) ($row['closed_quantity'] ?? 0),
         'minimum' => $minimum,
+        // A set's minimum is bought as its parts; a part says what they need.
+        'bundle' => ((string) ($row['bundle'] ?? '0') === '1'),
+        'minimum_for_bundles' => (int) ($row['set_minimum'] ?? 0),
         // The Minimum stock screen's rule: on sale and at or under a minimum.
         'low' => erp_stock_level_low($row),
     );
@@ -3366,6 +3369,8 @@ function erp_api_stock_level_schema()
         'quantity' => 'integer',
         'closed_quantity' => 'integer',
         'minimum' => 'integer',
+        'bundle' => 'boolean',
+        'minimum_for_bundles' => 'integer',
         'low' => 'boolean',
     );
 }
@@ -3389,7 +3394,7 @@ function erp_api_stock_levels($params)
     $from = "FROM products p LEFT JOIN erp_stock_minimums m ON m.product_id = p.id";
 
     $page = erp_api_page("SELECT p.id, p.name AS product_sku, p.short_description AS product_name,
-            p.inventory_quantity, p.enabled, COALESCE(m.min_quantity, 0) AS min_quantity " . $from,
+            p.inventory_quantity, p.enabled, " . erp_stock_minimum_columns_sql() . " " . $from,
         $where, '', 'p.id', $params, $from);
 
     $out = array();

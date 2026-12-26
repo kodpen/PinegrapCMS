@@ -132,6 +132,7 @@ if (!$_POST || $plan_fill || $products_fill) {
         }
 
         if ($fresh || $products_fill) {
+            $product_ids = erp_stock_minimum_order_ids($product_ids);
             $product_split = erp_purchase_order_product_split($product_ids);
             $product_rest = $product_split['rest'];
         }

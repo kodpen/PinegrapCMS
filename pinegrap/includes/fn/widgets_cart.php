@@ -1199,6 +1199,8 @@ function _render_system_widget_shopping_cart($tree_json, $widget_id, $cfg = arra
     $sub_cents      = 0;
     $tax_cents      = 0;
     $_pg_named_taxes = array();
+    // Until the checkout took the tax on the buyer's address.
+    $_pg_tax_estimated = true;
     $surcharge_cents= 0;
     $discount_cents = 0;
     $shipping_cents = 0;
@@ -1295,6 +1297,7 @@ function _render_system_widget_shopping_cart($tree_json, $widget_id, $cfg = arra
                 $_pg_include
             );
             $tax_cents = pg_cart_estimate_tax($_pg_tax_lines, ...$_pg_estimate);
+            if ($_pg_tax_lines) $_pg_tax_estimated = pg_cart_tax_is_estimate($_pg_tax_lines, ...$_pg_estimate);
             require_once(PG_FUNCTIONS_DIR . '/includes/fn/tax_parts_lines.php');
             $_pg_named_taxes = pg_cart_tax_lines($order_id, $_pg_tax_lines, $tax_cents, $_pg_estimate);
         }
@@ -2336,7 +2339,8 @@ function _render_system_widget_shopping_cart($tree_json, $widget_id, $cfg = arra
         '__ship_to_key'                => '0',
         // Summary numbers (currency symbol included)
         '__cart_subtotal'              => $fmt_money($sub_cents),
-        '__cart_tax'                   => pg_order_tax_amount_html($order_id, $fmt_money($tax_cents), $tax_cents, true, $_pg_named_taxes),
+        '__cart_tax'                   => pg_cart_tax_estimate_html(
+            pg_order_tax_amount_html($order_id, $fmt_money($tax_cents), $tax_cents, true, $_pg_named_taxes), $_pg_tax_estimated && $tax_cents > 0),
         '__cart_surcharge'             => $fmt_money($surcharge_cents),
         '__cart_discount'              => $fmt_money($discount_cents),
         '__cart_shipping'              => pg_order_shipping_amount_html($order_id, $fmt_money($shipping_cents)),
@@ -2398,10 +2402,11 @@ function _render_system_widget_shopping_cart($tree_json, $widget_id, $cfg = arra
         // mentioned when the cart holds a shippable item AND the site charges
         // shipping; tax only when the site charges tax. Empty when neither
         // applies (all-digital cart on a tax-free site) — no filler sentence.
-        // A tax figure already on screen is the default-rate estimate, so
-        // the sentence says so rather than that tax is yet to come.
+        // A tax figure already on screen is called an estimate until the
+        // checkout took it on the buyer's address; the sentence is then
+        // silent about it.
         '__tax_shipping_notice'        => _pg_cart_tax_shipping_notice($has_shippable_item, $tax_cents > 0,
-            $_pg_cart_names_shipping && $shipping_cents > 0, $_pg_include),
+            $_pg_cart_names_shipping && $shipping_cents > 0, $_pg_include, $_pg_tax_estimated),
 
         // Offline-payment toggle. NOT a customer control — legacy gates it on
         // ECOMMERCE_OFFLINE_PAYMENT plus a logged-in user who is either staff
@@ -2816,6 +2821,29 @@ function pg_cart_line_today_rates($line, $address, $known, $order)
 }
 
 /**
+ * Whether the order's billing address is the buyer's own. Opening the express
+ * order page writes the shop's default country on the order before anybody
+ * typed an address: that country alone is nobody's.
+ *
+ * @param array  $order           billing_country, billing_state, billing_address_1, billing_city, billing_zip_code
+ * @param string $default_country the country the checkout's form starts with
+ * @return bool
+ */
+function pg_cart_billing_is_buyers($order, $default_country)
+{
+    $country = trim((string) ($order['billing_country'] ?? ''));
+
+    if ($country === '') return false;
+    if (strcasecmp($country, trim((string) $default_country)) !== 0) return true;
+
+    foreach (array('billing_state', 'billing_address_1', 'billing_city', 'billing_zip_code') as $field) {
+        if (trim((string) ($order[$field] ?? '')) !== '') return true;
+    }
+
+    return false;
+}
+
+/**
  * The cart's lines with the rates the order's own address gives now
  * (pg_cart_line_today_rates()), for pg_cart_estimate_tax().
  *
@@ -2828,7 +2856,7 @@ function pg_cart_tax_lines_today($lines, $order_id, $addresses = array())
 {
     $order_id = (int) $order_id;
     $with_vat = function_exists('pg_vat_order_ready') && pg_vat_order_ready();
-    $row = db_item("SELECT billing_country, billing_state, tax_exempt" . ($with_vat ? ", vat_id" : "")
+    $row = db_item("SELECT billing_country, billing_state, billing_address_1, billing_city, billing_zip_code, tax_exempt" . ($with_vat ? ", vat_id" : "")
         . " FROM orders WHERE id = '" . $order_id . "'");
 
     if (!is_array($row) || !$row || !$lines) return $lines;
@@ -2864,12 +2892,14 @@ function pg_cart_tax_lines_today($lines, $order_id, $addresses = array())
     );
     $mode = $order['mode'];
     $exempt_places = pg_checkout_exempt_places($mode, $order_id);
+    $buyers = pg_cart_billing_is_buyers($row, _eo_default_country());
 
     foreach ($lines as $key => $line) {
         $ship_to_id = (int) ($line['ship_to_id'] ?? 0);
         $own = ($ship_to_id > 0) ? ($recipients[$ship_to_id] ?? null) : $billing;
         $order['mode'] = pg_tax_mode_at($mode, $exempt_places, $own['country'] ?? '', $own['state'] ?? '');
         $lines[$key] = pg_cart_line_today_rates($line, ($own !== null) ? $own : $billing, $own !== null, $order) + $line;
+        $lines[$key]['has_address'] = $buyers || (($ship_to_id > 0) && ($own !== null));
     }
 
     return $lines;
@@ -2928,9 +2958,10 @@ function pg_cart_tax_lines_today($lines, $order_id, $addresses = array())
  * @param bool        $clearcommerce the gateway charges recurring lines itself
  * @param int         $step          the cart currency's smallest unit in hundredths (pg_order_line_taxes())
  * @param mixed       $include       whether the prices hold their tax (pg_order_include_tax())
+ * @param bool|null   $previewed     set to whether the taxes are the preview, not the checkout's
  * @return array  key => ['tax' => int minor units, 'rate' => float|null], in the order given
  */
-function pg_cart_estimate_line_taxes($lines, $default_rate, $today = null, $clearcommerce = false, $step = 1, $include = 0)
+function pg_cart_estimate_line_taxes($lines, $default_rate, $today = null, $clearcommerce = false, $step = 1, $include = 0, &$previewed = null)
 {
     $estimate = array();
     $preview = array();
@@ -2981,6 +3012,8 @@ function pg_cart_estimate_line_taxes($lines, $default_rate, $today = null, $clea
     foreach ($charged as $group) {
         if ((int) array_sum(pg_order_line_taxes($group['lines'], $step, $include)) !== $group['stored']) $untaxed = true;
     }
+
+    $previewed = $untaxed;
 
     if (!$untaxed) return $estimate;
 
@@ -3037,6 +3070,45 @@ function pg_cart_estimate_tax($lines, $default_rate, $order_discount = 0, $today
     $charged = pg_order_charged_today_totals($order_lines, $order_discount, $today, $clearcommerce, $step, $include);
 
     return $charged['tax'] + $charged['later_tax'];
+}
+
+/**
+ * Whether the tax pg_cart_estimate_tax() gives is still an estimate: the
+ * preview, or a tax no address of the buyer stands behind. It is not once
+ * the checkout's tax pass took every taxable line on the order's address and
+ * its taxes still fit the cart. Takes that function's arguments; pure.
+ *
+ * @param array $lines  as for pg_cart_estimate_tax(), with has_address where
+ *                      read (pg_cart_tax_lines_today())
+ * @return bool false for a cart with nothing taxable
+ */
+function pg_cart_tax_is_estimate($lines, $default_rate, $order_discount = 0, $today = null, $clearcommerce = false, $step = 1, $include = 0)
+{
+    $previewed = false;
+    pg_cart_estimate_line_taxes($lines, $default_rate, $today, $clearcommerce, $step, $include, $previewed);
+
+    foreach ((array) $lines as $line) {
+        if (empty($line['taxable'])) continue;
+        if ($previewed) return true;
+        if (isset($line['has_address']) && !$line['has_address']) return true;
+        // The tax pass writes the rate, 0 included, on every line it takes.
+        if (array_key_exists('charged_rate', $line) && (string) $line['charged_rate'] === '') return true;
+    }
+
+    return false;
+}
+
+/**
+ * The cart's tax with the word under it that it is an estimate.
+ *
+ * @param string $html      the tax as it is printed
+ * @param bool   $estimated
+ * @return string HTML; $html alone for a tax the checkout took
+ */
+function pg_cart_tax_estimate_html($html, $estimated)
+{
+    return $estimated ? '<span style="display: block; text-align: end">' . $html . '</span>'
+        . '<small class="pg-cart-tax-estimate" style="display: block; text-align: end">' . h(lang('Estimated, final at checkout')) . '</small>' : $html;
 }
 
 /**
@@ -5239,19 +5311,21 @@ function _pg_cart_shipping_starter_row($kind)
 // Neither applies (all-digital cart, tax-free site) → empty string, so the
 // bound element collapses instead of printing a disclaimer about nothing.
 //
-// When the totals already show a tax amount (the estimate at the site's
-// default rate), "tax will be calculated at checkout" contradicts the row
-// above it; the sentence then calls that figure an estimate instead. The
-// same for a stored shipping cost: it is the chosen method's.
+// When the totals already show a tax amount before the checkout took it,
+// "tax will be calculated at checkout" contradicts the row above it; the
+// sentence then calls that figure an estimate instead. A tax the checkout
+// took on the buyer's address is no longer spoken of. A stored shipping cost
+// is said to be the chosen method's.
 //
 // @param bool $has_shippable_item Cart contains at least one shippable item
 // @param bool $tax_shown          The totals show a tax amount
 // @param bool $shipping_shown     The totals show a shipping cost
 // @param mixed $include           The prices hold their tax: none is still to come
+// @param bool $tax_estimated      The checkout has not taken the tax yet (pg_cart_tax_is_estimate())
 // @return string                  Plain sentence (already lang()'d), or ''
-function _pg_cart_tax_shipping_notice($has_shippable_item, $tax_shown = false, $shipping_shown = false, $include = 0)
+function _pg_cart_tax_shipping_notice($has_shippable_item, $tax_shown = false, $shipping_shown = false, $include = 0, $tax_estimated = true)
 {
-    $tax_applies = !$include && (!defined('ECOMMERCE_TAX') || ECOMMERCE_TAX == true);
+    $tax_applies = $tax_estimated && !$include && (!defined('ECOMMERCE_TAX') || ECOMMERCE_TAX == true);
     $ship_applies = $has_shippable_item
                  && (!defined('ECOMMERCE_SHIPPING') || ECOMMERCE_SHIPPING == true);
 

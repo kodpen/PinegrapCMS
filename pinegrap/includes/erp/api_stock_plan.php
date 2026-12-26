@@ -38,15 +38,15 @@ function erp_api_stock_plan_states()
 }
 
 /**
- * The filters of GET /erp/stock-plan as conditions on erp_stock_plan sp.
- * Pure.
+ * The filters of GET /erp/stock-plan as conditions on erp_stock_plan sp. A
+ * product made a set since the night's plan is left out, as on the screen.
  *
  * @param array $params state, supplier_id, product_id
  * @return array
  */
 function erp_api_stock_plan_where(array $params)
 {
-    $where = array("p.inventory = '1'");
+    $where = array("p.inventory = '1'" . (pg_bundles_ready() ? " AND p.bundle = '0'" : ''));
 
     if (isset($params['state']) && in_array((string) $params['state'], erp_api_stock_plan_states(), true)) {
         $where[] = "sp.state = '" . (string) $params['state'] . "'";

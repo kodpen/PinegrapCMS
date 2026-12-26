@@ -27,7 +27,8 @@
  *                    (includes/fn/return_pieces.php)
  *   action=received  the goods' stock as well: fit_<line>, fit_into_<line>,
  *                    unfit_into_<line>, unfit_reason_<line>, a set's
- *                    part_<line>_<product> (pg_return_stock_posted())
+ *                    part_<line>_<product> and kept_<line>_<product>
+ *                    (pg_return_stock_posted())
  *   action=stock     the same fields of a return already received, with
  *                    stock_seen (pg_return_stock_seen())
  *   action=refund    refund_amount, refund_method (driver, manual or credit),
@@ -415,8 +416,18 @@ $output_lines = '';
 $return_lines = pg_return_tickets_lines(pg_return_pieces_lines($return['items'], $return_id), $return_id);
 $tickets_alone = pg_return_tickets_alone($state, $return_lines);
 
+// What each set held when it was sold, and where the goods go or went
+// (includes/fn/returns_stock.php).
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/returns_stock.php');
+$stock_read = pg_return_stock_lines($return);
+
 foreach ($return_lines as $item) {
     $output_pieces = '';
+    $contents_text = isset($stock_read[(int) $item['order_item_id']]) ? pg_return_stock_contents_text($stock_read[(int) $item['order_item_id']]) : '';
+
+    if ($contents_text !== '') {
+        $output_pieces .= '<div class="small fg-secondary">' . h($contents_text) . '</div>';
+    }
 
     foreach (pg_return_pieces_told($item) as $told) {
         $output_pieces .= '<div class="small fg-secondary">' . h($told) . '</div>';
@@ -477,11 +488,9 @@ $output_notify = pg_return_mail_tick_html(pg_return_mail_context($return_id) !==
 // A cancelled order's money does not go back with the return.
 $order_open = $order && pg_return_refund_order_open((string) $order['status']);
 
-// Where the goods go when they are back, or went (includes/fn/returns_stock.php).
-require_once(PG_FUNCTIONS_DIR . '/includes/fn/returns_stock.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/returns_stock_form.php');
 $stock_open = pg_return_stock_open($return);
-$stock_lines = ($stock_open || in_array('received', $actions, true)) ? pg_return_stock_lines($return) : array();
+$stock_lines = ($stock_open || in_array('received', $actions, true)) ? $stock_read : array();
 $stock_locations = pg_stock_has_locations() ? pg_stock_locations() : array();
 // The lines whose pieces carry their own texts and do not all come back.
 // A refused save shows the ticks as they were sent.
