@@ -12,6 +12,7 @@ description: What an ERP account owes as its credit limit weighs it, erp_credit_
 - `erp_credit_state()`: issuing an invoice (warning, refusal, the locked check), the draft's warning, Edit Account, the Accounts list.
 - `pg_local_order_credit()`: Create Order's "Collect later" and split payments, `POST /orders`. `erp_storefront_on_account_hold()` and `pg_erp_open_account()`: "Put it on my account" at checkout.
 - The SQL twin: the "Over their credit limit" filter, its count, the ERP Dashboard and the API's dashboard.
+- A list never asks an account at a time: it reads `erp_credit_held_select()` with its rows and hands them to `erp_credit_owed()` as `held_position` (the Accounts list, the API's accounts, "Account needs attention" on orders and pick waves).
 - The API's account, which the assistant reads too, answers `credit_owed` (null without a limit).
 
 ## What does a person read?

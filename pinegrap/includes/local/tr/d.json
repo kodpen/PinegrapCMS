@@ -822,6 +822,7 @@
     "Deposit held": "Tutulan depozito",
     "Deposit held and returned by the rules": "Depozito kurallara göre tutulur ve iade edilir",
     "Deposit held, to be given back: {var:1}. It covers no invoice.": "Tutulan, geri verilecek depozito: {var:1}. Hiçbir faturayı karşılamaz.",
+    "Deposit held: {var:1}": "Tutulan depozito: {var:1}",
     "Deposit left with this supplier, to be given back: {var:1}. It covers no invoice.": "Bu tedarikçide duran, geri verilecek depozito: {var:1}. Hiçbir faturayı karşılamaz.",
     "Deposit not paid": "Kapora ödenmedi",
     "Deposit of payment #{var:1} given back": "#{var:1} numaralı ödemenin depozitosu geri verildi",

@@ -17,6 +17,7 @@ if (!defined('PG_TEST_RUNNER')) {
 }
 
 require_once(__DIR__ . '/helpers/php_run.php');
+require_once(__DIR__ . '/helpers/source_reader.php');
 
 // Runs $steps on two accounts that owe the same two rents, 3 (the tenant) and
 // 4 (without a deposit), and a supplier, 5, who is owed 700. The store's
@@ -35,15 +36,17 @@ define('BASE_CURRENCY_SYMBOL', '£');
 define('ERP_FX_ENABLED', 1);
 define('ERP_FX_CURRENCIES', 'EUR');
 class db { public static $con = null; }
-$driver = class_exists('Pdo\\Sqlite') ? 'Pdo\\Sqlite' : 'PDO';
-$add_function = ($driver === 'PDO') ? 'sqliteCreateFunction' : 'createFunction';
-$pdo = new $driver('sqlite::memory:');
-$pdo->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
-$pdo->$add_function('IF', function ($a, $b, $c) { return $a ? $b : $c; });
-$pdo->$add_function('GREATEST', function (...$all) { return max($all); });
-$pdo->exec("CREATE TABLE erp_accounts (id INTEGER PRIMARY KEY, title, currency DEFAULT 'GBP', status DEFAULT 'active', credit_limit INTEGER DEFAULT 0, balance INTEGER DEFAULT 0, balance_fc INTEGER DEFAULT 0, balance_updated_at, updated_at)");
+// The books are read on one fixed day, whatever day the test runs on.
+define('TODAY', '2026-06-15');
+require $pg_dir . '/../tests/helpers/sqlite.php';
+$asked = array();
+$pdo = pg_test_sqlite(array(
+	'IF' => function ($a, $b, $c) { return $a ? $b : $c; },
+	'GREATEST' => function (...$all) { return max($all); },
+));
+$pdo->exec("CREATE TABLE erp_accounts (id INTEGER PRIMARY KEY, title, currency DEFAULT 'GBP', status DEFAULT 'active', credit_limit INTEGER DEFAULT 0, balance INTEGER DEFAULT 0, balance_fc INTEGER DEFAULT 0, balance_updated_at, updated_at, tax_number DEFAULT '', kind DEFAULT 'customer')");
 $pdo->exec("CREATE TABLE erp_cash_accounts (id INTEGER PRIMARY KEY, name, currency, is_active DEFAULT 1, kind DEFAULT 'bank', balance INTEGER DEFAULT 0, opening_balance INTEGER DEFAULT 0, updated_at)");
-$pdo->exec("CREATE TABLE erp_cash_transactions (id INTEGER PRIMARY KEY, cash_account_id INTEGER, doc_date, direction, amount INTEGER, currency, exchange_rate, exchange_rate_date, exchange_rate_source, amount_base INTEGER, account_id INTEGER, doc_type, doc_id INTEGER, payment_method, transfer_pair_id INTEGER, description, created_by, created_at, order_id INTEGER DEFAULT 0)");
+$pdo->exec("CREATE TABLE erp_cash_transactions (id INTEGER PRIMARY KEY, cash_account_id INTEGER, doc_date, direction, amount INTEGER, currency, exchange_rate, exchange_rate_date, exchange_rate_source, amount_base INTEGER, account_id INTEGER, doc_type, doc_id INTEGER, payment_method, transfer_pair_id INTEGER, description, created_by, created_at, order_id INTEGER DEFAULT 0, account_title DEFAULT '', account_tax_number DEFAULT '')");
 $pdo->exec("CREATE TABLE erp_account_transactions (id INTEGER PRIMARY KEY, account_id INTEGER, doc_date, kind, direction, amount INTEGER, currency, exchange_rate REAL, exchange_rate_date, exchange_rate_source, amount_base INTEGER, doc_type, doc_id INTEGER, description, created_by, created_at, held_deposit INTEGER NOT NULL DEFAULT 0)");
 $pdo->exec("CREATE TABLE erp_settlements (id INTEGER PRIMARY KEY, invoice_id INTEGER, account_txn_id INTEGER, account_id INTEGER, doc_date, amount INTEGER, amount_base INTEGER, created_by, created_at, UNIQUE (invoice_id, account_txn_id))");
 $pdo->exec("CREATE TABLE erp_invoices (id INTEGER PRIMARY KEY, account_id INTEGER, account_title DEFAULT '', direction, doc_type DEFAULT 'invoice', full_number, currency, exchange_rate REAL, exchange_rate_date DEFAULT '', exchange_rate_source DEFAULT '', issue_date, due_date, payment_date DEFAULT '', grand_total INTEGER, grand_total_base INTEGER, paid_total INTEGER DEFAULT 0, status DEFAULT 'issued', order_id INTEGER DEFAULT 0, parent_invoice_id INTEGER DEFAULT 0, is_internet_sale DEFAULT 0, supplier_invoice_no DEFAULT '', updated_at)");
@@ -53,9 +56,9 @@ $pdo->exec("INSERT INTO currencies (name, code) VALUES ('Euro', 'EUR')");
 $pdo->exec("INSERT INTO erp_accounts (id, title) VALUES (3, 'Tenant'), (4, 'Without'), (5, 'Supplier')");
 $pdo->exec("INSERT INTO erp_cash_accounts (id, name, currency) VALUES (1, 'Bank', 'GBP'), (2, 'Euros', 'EUR')");
 function sql($sql) { return preg_replace(array('/ FOR UPDATE| (FORCE|USE) INDEX ?\([^)]*\)/', '/\bIF\(/', '/HAVING (?=held_left|left_amount)/'), array('', '"IF"(', 'GROUP BY t.id HAVING '), $sql); }
-function db_items($sql) { return $GLOBALS['pdo']->query(sql($sql))->fetchAll(PDO::FETCH_ASSOC); }
+function db_items($sql) { $GLOBALS['asked'][] = $sql; return $GLOBALS['pdo']->query(sql($sql))->fetchAll(PDO::FETCH_ASSOC); }
 function db_item($sql) { $row = db_items($sql); return $row ? $row[0] : null; }
-function db_value($sql) { $value = $GLOBALS['pdo']->query(sql($sql))->fetchColumn(); return ($value === false) ? '' : $value; }
+function db_value($sql) { $GLOBALS['asked'][] = $sql; $value = $GLOBALS['pdo']->query(sql($sql))->fetchColumn(); return ($value === false) ? '' : $value; }
 function erp_query($sql)
 {
 	if (preg_match('/^INSERT INTO (\w+) SET(.*?)(ON DUPLICATE KEY UPDATE(.*))?$/s', $sql, $m)) {
@@ -99,17 +102,16 @@ function erp_invoice_returned_total($id) { return 0; }
 function erp_auto_receipt_rate($money, $placed, $paid, $known) { return array('exchange_rate' => $money['rate'], 'exchange_rate_date' => $paid, 'exchange_rate_source' => $money['source']); }
 require $pg_dir . '/includes/fn/order_currency.php';
 require $pg_dir . '/includes/fn/cash_rounding.php';
-require_once $pg_dir . '/includes/erp/held_deposit.php';
-foreach (array('money', 'fx', 'remainder', 'cash_rounding', 'home_figures', 'open_deposits', 'aging', 'held_money', 'late_fee', 'ledger', 'settlement', 'cash', 'credit') as $file) {
+foreach (array('held_deposit', 'money', 'fx', 'remainder', 'cash_rounding', 'home_figures', 'open_deposits', 'aging', 'held_money', 'late_fee', 'ledger', 'settlement', 'cash', 'credit') as $file) {
 	$code = preg_replace('/^<\?php/', '', (string) file_get_contents($pg_dir . '/includes/erp/' . $file . '.php'));
 	$code = preg_replace_callback('/^function (\w+)\(/m', function ($m) { return 'function ' . (function_exists($m[1]) ? 'real_' : '') . $m[1] . '('; }, $code);
-	eval(str_replace(array('mysqli_insert_id(db::$con)', 'function erp_store_credit_catch_up(', 'function erp_store_credit_withdraw_difference(', '__DIR__'),
-		array('mysqli_last()', 'function not_here_a(', 'function not_here_b(', var_export($pg_dir . '/includes/erp', true)), $code));
+	eval(str_replace(array('mysqli_insert_id(db::$con)', 'function erp_store_credit_catch_up(', 'function erp_store_credit_withdraw_difference(', "require_once(__DIR__ . '/held_deposit.php');", "date('Y-m-d')", '__DIR__'),
+		array('mysqli_last()', 'function not_here_a(', 'function not_here_b(', '', 'TODAY', var_export($pg_dir . '/includes/erp', true)), $code));
 }
 function erp_store_credit_catch_up($order, $invoice, $by = 0) { return true; }
 function erp_store_credit_withdraw_difference($ledger, $by, $left) { return true; }
 
-function day($ago) { return date('Y-m-d', strtotime('-' . $ago . ' days')); }
+function day($ago) { return date('Y-m-d', strtotime(TODAY . ' -' . $ago . ' days')); }
 function invoice($id, $account, $issued, $total, $currency = 'GBP', $direction = 'sales')
 {
 	erp_query("INSERT INTO erp_invoices (id, account_id, direction, full_number, currency, exchange_rate, issue_date, due_date, grand_total, grand_total_base) VALUES ($id, $account, '$direction', 'INV-$id', '$currency', 1, '" . day($issued) . "', '" . day($issued - 10) . "', $total, $total)");
@@ -320,4 +322,75 @@ function test_erp_held_deposit_stands_apart_on_the_statement()
 		array('credit', 50000, 115000), array('debit', 20000, 135000), array('debit', 25000, 160000)), 165000, 160000), $run['all'], 'the whole account');
 	pg_assert_same(array(100000, array(array('credit', 10000, 90000), array('debit', 100000, 190000), array('credit', 25000, 165000), array('', 0, 165000),
 		array('', 0, 115000), array('debit', 20000, 135000), array('debit', 25000, 160000)), 165000, 160000), $run['late'], 'from a day after the deposit came in');
+}
+
+// A list weighs many accounts: what they hold is read with their rows, never
+// with a query an account.
+function test_erp_held_deposit_is_read_with_the_rows_of_a_list()
+{
+	$run = erp_held_deposit_test_answers('erp_query("UPDATE erp_accounts SET credit_limit = 180000"); erp_account_refresh_balance(4); deposit(3, 50000, 75);
+		$one = erp_credit_warning(db_item("SELECT * FROM erp_accounts WHERE id = 3"));
+		$rows = db_items("SELECT erp_accounts.*" . erp_credit_held_select() . " FROM erp_accounts ORDER BY id"); $asked = array();
+		$listed = array_map("erp_credit_warning", $rows); $answers = array($listed[0] === $one, $one !== "", $listed[1] !== "", count($asked), array_map("intval", array_column($rows, "held_position")));');
+
+	if ($run === null) {
+		return;
+	}
+
+	pg_assert_same(array(true, true, true, 0, array(-50000, 0, 0)), $run);
+
+	require_once(PG_FUNCTIONS_DIR . '/includes/fn/account_attention.php');
+
+	pg_assert_contains('erp_credit_held_select(', pg_test_function_source('pg_orders_account_attention'), 'the orders of a pick wave');
+	pg_assert_contains('erp_credit_held_select(', pg_test_function_source('pg_erp_account_list_source'), 'the Accounts list');
+	pg_assert_contains("erp_credit_held_select('a')", pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/erp/api_resources.php'), 'the accounts of the API');
+}
+
+// The dashboard's overdue list names the deposit apart from the money that is
+// waiting for a document, and so does the API's answer of it.
+function test_erp_held_deposit_on_the_dashboard_overdue_list()
+{
+	$run = erp_held_deposit_test_answers('money(3, 10000, 50); deposit(3, 50000, 75);
+		$top = erp_aging_summary("sales", day(0))["top"]; foreach (array(3, 4) as $id) { $answers[$id] = array($top[$id]["total"], $top[$id]["unallocated"], $top[$id]["held_deposit"]); }');
+
+	if ($run === null) {
+		return;
+	}
+
+	pg_assert_same(array(200000, 10000, 50000), $run[3], 'overdue whole, the deposit in a figure of its own');
+	pg_assert_same(array(200000, 0, 0), $run[4], 'an account without one');
+
+	pg_assert_contains("\$account['held_deposit']", pg_test_read_source(PG_FUNCTIONS_DIR . '/erp_dashboard.php'), 'the screen names it');
+}
+
+// A part of a deposit set against an order's invoice is that order's money;
+// what stays held is not, when a return of the order asks what came in.
+function test_erp_held_deposit_is_not_the_money_of_a_return()
+{
+	$run = erp_held_deposit_test_answers('$moved = function () { return (int) db_value(pg_return_moved_money_sql(9, 30, true)); };
+		erp_query("ALTER TABLE erp_invoices ADD COLUMN created_at INTEGER DEFAULT 0");
+		eval(' . var_export(pg_test_function_source('pg_return_moved_money_sql'), true) . ');
+		$plain = money(3, 40000, 50, array("invoice_id" => 30))["cash_id"]; $id = deposit(3, 50000, 65); erp_held_deposit_set_against($id, 30, 20000);
+		erp_query("INSERT INTO erp_invoices (id, account_id, direction, doc_type, parent_invoice_id, currency, grand_total, status, created_at) VALUES (39, 3, \'sales\', \'return\', 30, \'GBP\', 30000, \'issued\', 9999999999)");
+		$answers["none"] = $moved(); erp_query("UPDATE erp_settlements SET amount = 25000 WHERE amount = 40000"); $answers["freed"] = $moved();');
+
+	if ($run === null) {
+		return;
+	}
+
+	pg_assert_same(array('none' => 0, 'freed' => 15000), $run, 'only what a return freed of ordinary money');
+	pg_assert_contains("pg_schema_has('erp_account_transactions', 'held_deposit')", pg_test_function_source('pg_return_received'));
+}
+
+// The dialog that gives a deposit back offers the tills its save takes the
+// money from, says so when there is none, and says who reads the description.
+function test_erp_held_deposit_dialog_offers_what_the_save_takes()
+{
+	$screen = pg_test_read_source(PG_FUNCTIONS_DIR . '/erp_receipt.php');
+	$dialog = substr($screen, $from = strpos($screen, '<dialog class="dialog" id="deposit_back_modal"'), strpos($screen, '</dialog>', $from) - $from);
+
+	pg_assert_contains('erp_receipt_tills_offered(', $screen);
+	pg_assert_contains('erp_receipt_no_till_hint(', $screen);
+	pg_assert_contains("lang('The customer or supplier reads this on their statement.')", $dialog);
+	pg_assert_contains('aria-describedby="back_description_help"', $dialog);
 }

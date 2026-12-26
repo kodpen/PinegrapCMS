@@ -463,11 +463,16 @@ if (!$readonly && !$no_allocation && $is_deposit && ($deposit['left'] > 0)) {
     $back_cheque_refusal = erp_held_deposit_give_back_refusal($receipt, $deposit['left'], date('Y-m-d'));
     $back_tills = '';
 
-    foreach ((array) db_items("SELECT id, name, currency FROM erp_cash_accounts WHERE is_active = 1 ORDER BY sort_order ASC, name ASC") as $till) {
-        if ((!erp_fx_enabled() && !$is_foreign) || (erp_receipt_till_currency_refusal($till['currency'], $currency, erp_base_currency()) === '')) {
-            $back_tills .= '<option value="' . (int) $till['id'] . '"' . (((int) $till['id'] === (int) $receipt['cash_account_id']) ? ' selected' : '') . '>' . h(erp_till_option_label($till['name'], $till['currency'], erp_base_currency(), erp_fx_enabled())) . '</option>';
-        }
+    // Only the tills the save takes the deposit's currency from.
+    $back_allowed = erp_fx_currency_allowed($currency);
+
+    foreach (erp_receipt_tills_offered((array) db_items("SELECT id, name, currency FROM erp_cash_accounts WHERE is_active = 1 ORDER BY sort_order ASC, name ASC"),
+        $currency, erp_base_currency(), erp_fx_enabled(), $back_allowed) as $till) {
+        $back_tills .= '<option value="' . (int) $till['id'] . '"' . (((int) $till['id'] === (int) $receipt['cash_account_id']) ? ' selected' : '') . '>' . h(erp_till_option_label($till['name'], $till['currency'], erp_base_currency(), erp_fx_enabled())) . '</option>';
     }
+
+    $back_no_till = ($back_tills !== '') ? '' : erp_receipt_no_till_hint($currency, erp_fx_enabled(), $back_allowed,
+        ((int) $user['role'] < 3) ? pg_settings_link('accounting', 'pgset-erp-currency') : '');
 
     $back_methods = '';
 
@@ -508,8 +513,10 @@ if (!$readonly && !$no_allocation && $is_deposit && ($deposit['left'] > 0)) {
                                     </label>
                                 </div>
                                 <div>
-                                    <label for="back_till" class="form-label">' . ($is_collection ? lang('Paid from') : lang('Till it goes into')) . '</label>
-                                    <select name="back_till" id="back_till" class="form-control" required>' . $back_tills . '</select>
+                                    ' . (($back_no_till !== '')
+                                        ? '<div class="form-label">' . ($is_collection ? lang('Paid from') : lang('Till it goes into')) . '</div>' . $back_no_till
+                                        : '<label for="back_till" class="form-label">' . ($is_collection ? lang('Paid from') : lang('Till it goes into')) . '</label>
+                                    <select name="back_till" id="back_till" class="form-control" required>' . $back_tills . '</select>') . '
                                 </div>
                                 <div>
                                     <label for="back_date" class="form-label">' . lang('Date') . '</label>
@@ -522,12 +529,13 @@ if (!$readonly && !$no_allocation && $is_deposit && ($deposit['left'] > 0)) {
                                 </div>
                                 <div>
                                     <label for="back_description" class="form-label">' . lang('Description') . '</label>
-                                    <input type="text" name="back_description" id="back_description" class="form-control" maxlength="255" autocomplete="off" />
+                                    <input type="text" name="back_description" id="back_description" class="form-control" maxlength="255" autocomplete="off" aria-describedby="back_description_help" />
+                                    <div class="form-text" id="back_description_help">' . lang('The customer or supplier reads this on their statement.') . '</div>
                                 </div>
                             </div>
                             <div class="dialog-footer">
                                 <button type="button" class="pg-button pg-button-quiet" data-bs-dismiss="dialog">' . lang('Close') . '</button>
-                                <button type="submit" class="pg-button pg-button-fill"><span class="pg-btn-label">' . ($is_collection ? lang('Give back') : lang('Record it given back')) . '</span></button>
+                                <button type="submit" class="pg-button pg-button-fill"' . (($back_no_till !== '') ? ' disabled aria-describedby="erp_receipt_no_till"' : '') . '><span class="pg-btn-label">' . ($is_collection ? lang('Give back') : lang('Record it given back')) . '</span></button>
                             </div>
                     </form>
             </dialog>');

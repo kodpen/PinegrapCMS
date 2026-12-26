@@ -866,6 +866,7 @@ function erp_api_dashboard_side_schema()
             'oldest_days' => 'integer',
             'total' => 'integer',
             'unallocated' => 'integer',
+            'held_deposit' => 'integer',
             'buckets' => erp_api_aging_buckets_schema(),
         )),
     );

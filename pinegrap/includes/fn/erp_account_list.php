@@ -548,7 +548,8 @@ function pg_erp_account_list_source($user, $params)
         'id' => 'erp_accounts.id',
         'id_order' => 'asc',
         'select' => pg_erp_account_list_card_sql() . ', erp_accounts.status, erp_accounts.currency, erp_accounts.balance, erp_accounts.balance_fc, '
-            . ($credit_ready ? 'erp_accounts.credit_limit, ' : '') . 'contacts.id AS live_contact_id',
+            . ($credit_ready ? 'erp_accounts.credit_limit, ' : '') . 'contacts.id AS live_contact_id'
+            . ($credit_ready ? erp_credit_held_select() : ''),
         'search' => pg_erp_account_list_search(array(
             'credit_ready' => $credit_ready,
             'separators' => erp_number_separators(),

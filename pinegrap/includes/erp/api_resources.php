@@ -169,7 +169,7 @@ function erp_api_log($what)
  */
 function erp_api_account_select($owner)
 {
-    return "SELECT a.*, " . erp_api_account_contact_email_sql((array) api_current_scopes(), (array) $owner) . " AS contact_email, a.updated_at AS _sort FROM erp_accounts a";
+    return "SELECT a.*, " . erp_api_account_contact_email_sql((array) api_current_scopes(), (array) $owner) . " AS contact_email, a.updated_at AS _sort" . erp_credit_held_select('a') . " FROM erp_accounts a";
 }
 
 /**

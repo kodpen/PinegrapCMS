@@ -37,7 +37,8 @@ require_once(__DIR__ . '/held_deposit.php');
  * takes its SQL twin, erp_credit_owed_sql(), over the same fragment.
  *
  * @param array $account  erp_accounts row: id, balance; held_position when the
- *                        caller has read it under a lock
+ *                        caller has read it, under a lock or with a list
+ *                        (erp_credit_held_select())
  * @return array  owed (kurus, base currency), deposit: the account's own money
  *                held apart (kurus, never negative)
  */
@@ -57,6 +58,18 @@ function erp_credit_owed($account)
 function erp_credit_owed_sql()
 {
     return '(erp_accounts.balance - ' . erp_held_deposit_position_sql('erp_accounts.id') . ')';
+}
+
+/**
+ * The column a list reads with its accounts for erp_credit_owed(), so that no
+ * row asks a query of its own: ', … AS held_position'.
+ *
+ * @param string $alias  the alias of erp_accounts
+ * @return string
+ */
+function erp_credit_held_select($alias = 'erp_accounts')
+{
+    return ', ' . erp_held_deposit_position_sql($alias . '.id') . ' AS held_position';
 }
 
 /**

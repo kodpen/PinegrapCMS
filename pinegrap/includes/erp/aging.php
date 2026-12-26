@@ -633,7 +633,12 @@ function erp_aging_summary($direction, $as_of, $top = 5)
     // ledger, which says what money is unallocated.
     $all = erp_aging_invoices('', $as_of);
 
-    return erp_aging_summary_fold($all, erp_aging_unallocated($all, $direction, $as_of), $direction, $top);
+    $account_ids = array_column(array_filter($all, function ($row) use ($direction) {
+        return ((string) $row['direction'] === (string) $direction) && ((int) $row['days'] > 0);
+    }), 'account_id');
+
+    return erp_aging_summary_fold($all, erp_aging_unallocated($all, $direction, $as_of), $direction, $top,
+        erp_held_deposit_sums(erp_held_deposit_rows($account_ids, $direction, $as_of)));
 }
 
 /**
@@ -641,16 +646,18 @@ function erp_aging_summary($direction, $as_of, $top = 5)
  *
  * Each overdue account carries the money it holds unallocated, beside its
  * total and never taken off it: a customer who paid without the receipt being
- * matched is not read as one who did not pay.
+ * matched is not read as one who did not pay. A deposit it has left stands in a
+ * figure of its own, as it covers nothing.
  *
  * @param array  $all          From erp_aging_invoices(), both directions
  * @param array  $unallocated  From erp_aging_unallocated()
  * @param string $direction    'sales' or 'purchase'
  * @param int    $top          How many overdue accounts to list
+ * @param array  $deposits     From erp_held_deposit_sums()
  * @return array  total_base, count, overdue_count, overdue_base, due_soon_count,
  *                due_soon_base, on_road_count (kept from overdue), buckets (key => kurus), top (account lines)
  */
-function erp_aging_summary_fold($all, $unallocated, $direction, $top)
+function erp_aging_summary_fold($all, $unallocated, $direction, $top, $deposits = array())
 {
     $rows = array();
 
@@ -689,7 +696,7 @@ function erp_aging_summary_fold($all, $unallocated, $direction, $top)
         }
     }
 
-    $summary['top'] = array_slice(erp_aging_by_account($overdue, $unallocated)['accounts'], 0, (int) $top, true);
+    $summary['top'] = array_slice(erp_aging_by_account($overdue, $unallocated, $deposits)['accounts'], 0, (int) $top, true);
 
     return $summary;
 }
