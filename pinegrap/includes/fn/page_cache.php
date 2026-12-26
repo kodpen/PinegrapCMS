@@ -162,6 +162,8 @@ function &pg_page_cache_personal_reasons()
  * Nor is looking at a calendar: last_calendar_view_url is the calendar page's
  * address, kept for the event page's way back (pg_sw_keep_calendar_address()).
  * The page that writes it and the one that prints it are never kept.
+ * Nor is a yes to marketing in the cookie notice: lead_journey, the visit it
+ * lets the site keep (pg_lead_session_store()), is a list no page prints.
  * Anything else (a sign-in, an order, a currency, an offer code, a liveform
  * notice, a guest pass, a stored URL id) makes it personal, and so does a
  * key added later that is not on this list.
@@ -176,6 +178,7 @@ function pg_page_cache_session_anonymous(array $session)
         'utm_source', 'utm_medium', 'utm_campaign', 'utm_term', 'utm_content', 'cookie_id',
         'wishlist_cookie', 'visit_start_timestamp', 'last_calendar_view_url',
     );
+    $allowed_lists = array('lead_journey');
 
     // Every session says which install it belongs to.
     unset($session[PG_SESSION_INSTALL_KEY]);
@@ -196,6 +199,10 @@ function pg_page_cache_session_anonymous(array $session)
         }
 
         foreach ($value as $software_key => $software_value) {
+            if (is_array($software_value) && in_array((string) $software_key, $allowed_lists, true)) {
+                continue;
+            }
+
             if (!in_array((string) $software_key, $allowed, true) || is_array($software_value) || is_object($software_value)) {
                 return false;
             }
@@ -490,8 +497,6 @@ function pg_page_cache_decide(array $r)
         $reason = 'maintenance';
     } elseif (isset($cookies[PG_PAGE_CACHE_MARKER])) {
         $reason = 'marker';
-    } elseif (isset($cookies['pg_consent'])) {
-        $reason = 'consent';
     } elseif (pg_sign_in_cookie_sent($cookies)) {
         $reason = 'signed_in';
     } elseif (!pg_page_cache_session_anonymous((isset($r['session']) && is_array($r['session'])) ? $r['session'] : array())) {
@@ -1121,10 +1126,6 @@ function pg_page_cache_serve_check(array $r)
 
     if (pg_sign_in_cookie_sent($cookies)) {
         return 'signed_in';
-    }
-
-    if (isset($cookies['pg_consent'])) {
-        return 'consent';
     }
 
     if (!empty($r['mobile'])) {

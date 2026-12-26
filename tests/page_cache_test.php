@@ -123,6 +123,8 @@ function test_page_cache_decide_lets_an_anonymous_page_through()
 {
 	pg_assert_same(array('cacheable' => true, 'reason' => ''), pg_page_cache_decide(page_cache_test_request()));
 	pg_assert_true(pg_page_cache_decide(page_cache_test_request(array('method' => 'HEAD')))['cacheable'], 'HEAD');
+	pg_assert_true(pg_page_cache_decide(page_cache_test_request(array('cookies' => array('pg_consent' => '1.a1.m0'))))['cacheable'], 'the cookie notice is answered');
+	pg_assert_same('', pg_page_cache_serve_check(page_cache_test_serve(array('cookies' => array('pg_consent' => '1.a1.m0')))), 'and the router serves the copy');
 	pg_assert_true(pg_page_cache_decide(page_cache_test_request(array('get' => array(), 'set_cookies' => array(), 'cookies' => array())))['cacheable'], 'home, first visit');
 }
 
@@ -142,7 +144,6 @@ function test_page_cache_decide_reasons()
 		// must not keep that page and hand it to everyone else.
 		'maintenance' => array('maintenance' => true),
 		'marker' => array('cookies' => array('pg_nc' => '1')),
-		'consent' => array('cookies' => array('pg_consent' => '1.a1.m0')),
 		'signed_in' => array('cookies' => array('software' => array('auth' => 'x'))),
 		'session' => array('session' => array('software' => array('token' => 'x'), 'ecommerce' => array('currency_id' => 2))),
 		'set_cookie' => array('set_cookies' => array('PHPSESSID', 'software[number_of_visits]')),
@@ -280,7 +281,6 @@ function test_page_cache_serve_check_bypass_reasons()
 		'authorization' => array('authorization' => true),
 		'marker' => array('cookies' => array('pg_nc' => '1')),
 		'signed_in' => array('cookies' => array('software' => array('auth' => 'x'))),
-		'consent' => array('cookies' => array('pg_consent' => 'a')),
 		'mobile' => array('mobile' => true),
 		'maintenance' => array('maintenance' => true),
 	);
