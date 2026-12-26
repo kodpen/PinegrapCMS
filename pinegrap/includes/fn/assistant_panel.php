@@ -995,9 +995,10 @@ function pg_assistant_talk_again($given)
  * @param array $request assistant, after_id, kind, id, view; drawing (the
  *                       piece this tab draws: piece, done, failed); look
  *                       (the screen's text, answering a look)
- * @return array a respond() answer: lines, running, work, held, waits, pieces; again (the lines its again names, read once more)
+ * @return array a respond() answer: lines, running, work, held, pieces; again (the lines its again names, read once more)
  *               (those this tab may take), context (once ended), look (a
- *               look waits for the screen's text)
+ *               look waits for the screen's text), waits (why its
+ *               assistant does not work on it yet, '' for nothing)
  */
 function pg_assistant_talk_sync($user, $request)
 {

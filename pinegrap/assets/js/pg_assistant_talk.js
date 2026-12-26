@@ -2062,8 +2062,8 @@
                 earlier = !!got.earlier;
                 running = !!got.running;
                 resting = !!got.resting;
-                held = got.held || "";
                 waitsFor = got.waits || "";
+                held = got.held || "";
                 previous = got.previous || null;
                 past = [];
                 pastRead = false;
@@ -2258,8 +2258,8 @@
                 if (pieces && got.pieces) {
                     pieces.take(got.pieces);
                 }
-                held = got.held || "";
                 waitsFor = got.waits || "";
+                held = got.held || "";
                 lookWanted = !!got.look && (typeof opts.look === "function");
                 if (context && got.context) {
                     context.set(got.context);
@@ -2330,8 +2330,8 @@
                 running = !!got.running;
                 resting = !!got.resting;
                 work = got.work || [];
-                held = got.held || "";
                 waitsFor = got.waits || "";
+                held = got.held || "";
 
                 takeQuestions(got);
                 if (cards) {
