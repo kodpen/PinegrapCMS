@@ -252,7 +252,7 @@ function test_api_users_routes_reach_a_handler_under_the_users_scope()
 		}
 	}
 
-	pg_assert_same(array('users.list', 'users.get', 'users.create', 'users.update', 'users.delete', 'users.delete_post'), $found);
+	pg_assert_same(array('users.list', 'users.get', 'users.create', 'users.update', 'users.own_contact', 'users.delete', 'users.delete_post'), $found);
 }
 
 // The role a write gives is strictly below the owner's: an administrator's

@@ -183,7 +183,7 @@ function _storefront_account_run()
 	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/order_completion.php');
 	$own = '';
 
-	foreach (array('pg_order_rights_orders_sql', 'pg_order_history_sql') as $name) {
+	foreach (array('pg_order_rights_contact_account_sql', 'pg_order_rights_sales_contact_id', 'pg_order_account_orders_sql', 'pg_order_rights_orders_sql', 'pg_order_history_sql') as $name) {
 		$start = strpos($source, "\nfunction " . $name . '(');
 		$own .= ($start === false) ? '' : substr($source, $start, strpos($source, "\n}\n", $start) - $start + 3);
 	}

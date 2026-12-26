@@ -1248,6 +1248,48 @@ function api_users_update($params) {
 
 }
 
+function api_users_own_contact($params) {
+
+	require_once(PG_FUNCTIONS_DIR . '/includes/fn/user_own_contact.php');
+
+	$app = api_current_app();
+
+	$owner = api_user_writer_or_fail();
+
+	// It makes a contact, as POST /customers does.
+	api_require_scope('customers:write');
+
+	$id = (int)$params['id'];
+
+	$row = api_user_writable_row_or_fail($id, $owner);
+
+	$given = array('contact_id' => 0);
+
+	if (pg_user_shared_contact($id) !== null) {
+
+		api_dry_run_stop('updated', 'user', array('id' => $id));
+
+		$given = pg_user_own_contact_give($id, (int)$owner['id']);
+
+	}
+
+	if ($given['contact_id'] < 1) {
+
+		api_fail(409, 'customer_not_shared', lang('No contact was created: no other account has this account\'s contact.'));
+
+	}
+
+	log_activity(lang(array(
+		'string' => 'User ({var:1}) was given a contact of its own through the API by the application {var:2} (key {var:3}): contact #{var:4} was left, contact #{var:5} was created.',
+		'vars'   => array($given['username'], $app['name'], $app['api_key'], $given['left_contact_id'], $given['contact_id'])
+	)), $owner['username']);
+
+	pg_announce('user.updated', api_user_event_payload($id, array('username' => $row['user_username'], 'email' => $row['user_email'], 'role' => $row['user_role'])));
+
+	api_user_answer($id);
+
+}
+
 function api_users_delete($params) {
 
 	require_once(PG_FUNCTIONS_DIR . '/includes/fn/user_write.php');
