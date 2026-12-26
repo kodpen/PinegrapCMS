@@ -4,7 +4,7 @@ description: GET /erp/stock/levels and POST /erp/stock/minimums: what low means 
 ---
 
 ## What does `low` mean on GET /erp/stock/levels?
-- True only for a product on sale (`enabled` 1) with a minimum set and its count at or under it: what the Minimum stock screen's Low badge, its Low filter, the ERP dashboard and the low stock notice count (#5656).
+- True for a product on sale (`enabled` 1) with its count at or under its own minimum, and for a part, on sale or not, at or under what the sets that hold it need (`minimum_for_bundles`); never for a set (`bundle` true). See `commerce/product-set-shown-whole.md`. It is what the Minimum stock screen's Low badge, its Low filter, the ERP dashboard and the low stock notice count (#5656).
 - `?low=1` filters by the same rule. The field stays a boolean; the ERP API ships first in 2026.11.0, so no released client read the older meaning (count at or under the minimum, sale state ignored).
 - Architect (2026-12-06): `low` follows the Minimum stock screen (#14008).
 
@@ -13,7 +13,7 @@ description: GET /erp/stock/levels and POST /erp/stock/minimums: what low means 
 - The SQL twin is `erp_stock_low_sql()`: the screen's Low filter, `erp_stock_low_products()`, `erp_stock_low_count()` and the API's `?low=1` read it. Change the two together; `tests/erp_stock_low_rule_test.php` holds them in step.
 
 ## Is a product off sale listed?
-- Yes, with `enabled: false`, its count and its minimum, and `low: false`.
+- Yes, with `enabled: false`, its count and its minimum, and `low: false` unless a set on sale needs more of it than is left.
 
 ## What about the catalogue's Recycle Bin?
 - A binned product is not listed at all, with or without `low` (`pg_catalog_bin_live_sql('p')` in the list query), as on the screen.

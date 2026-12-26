@@ -2132,6 +2132,7 @@
     "Its pages, shared components, e-mail designs, scripts and stylesheets are read once.": "Sayfaları, ortak bileşenleri, e-posta tasarımları, betikleri ve stil dosyaları bir kez okunur.",
     "Its parent is not a flex container; the {var} rows are hidden.": "Üst öğesi flex kapsayıcı değil; {var} satırları gizli.",
     "Its parent product ({var:1}) is not in the file.": "Üst ürünü ({var:1}) dosyada yok.",
+    "Its parts are bought": "Parçaları satın alınır",
     "Its parts look different.": "Parçaları farklı görünüyor.",
     "Its payment was made or is on its way, so its order stays. Please contact us about it.": "Ödemesi yapılmış veya yolda, bu yüzden siparişi kalıyor. Lütfen bu konuda bizimle iletişime geçin.",
     "Its payment was started, so the payment service is asked first: if the money was taken, the order stays.": "Ödemesi başlatılmış, bu yüzden önce ödeme hizmetine sorulur: para alındıysa sipariş kalır.",
