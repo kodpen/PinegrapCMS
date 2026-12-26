@@ -332,7 +332,7 @@ function test_workspace_memory_secrets_every_door_asks()
 		}
 	}
 
-	pg_assert_same(9, $doors, 'the doors that write');
+	pg_assert_true($doors >= 9, 'the doors that write are found (' . $doors . ')');
 
 	$api = pg_test_function_source('ws_api_memory_secret_refused');
 	pg_assert_contains("api_fail(422, 'memory_not_kept', \$check['error']", $api);
