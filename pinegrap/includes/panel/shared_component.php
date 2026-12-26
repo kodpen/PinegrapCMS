@@ -55,6 +55,7 @@ function pg_panel_shared_component($request, $action)
                            'list_custom_forms', 'list_form_item_view_pages', 'list_product_groups',
                            'list_calendars', 'list_calendar_event_pages', 'list_regions');
     require_once(PG_FUNCTIONS_DIR . '/includes/designer_access.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/design_base_version.php');
     if (((int)$user['role'] > 1) && !in_array($sub, $_sc_read_only, true) && ($sub !== 'content_update')) {
         respond(array('status' => 'error', 'message' => lang('Permission denied.')));
     }
@@ -111,7 +112,7 @@ function pg_panel_shared_component($request, $action)
             }
             $sc_ids_str = implode(',', $sc_ids);
             $rows = db_items(
-                "SELECT id, name, tree_json, system_region_config
+                "SELECT id, name, tree_json, system_region_config, SHA1(tree_json) AS base_hash
                      FROM shared_components
                      WHERE id IN ($sc_ids_str)"
             );
@@ -171,7 +172,8 @@ function pg_panel_shared_component($request, $action)
                 respond(array('status' => 'error', 'message' => lang('The operation failed.')));
             }
             pg_audit_record('create', 'shared_components', $sc_made['id']);
-            respond(array('status' => 'success', 'id' => $sc_made['id'], 'name' => $sc_made['name']));
+            respond(array('status' => 'success', 'id' => $sc_made['id'], 'name' => $sc_made['name'],
+                          'base_hash' => implode('', pg_shared_component_bases(array($sc_made['id'])))));
             break;
 
         // ── UPDATE (tree_json) ────────────────────────────────────────────
@@ -190,6 +192,12 @@ function pg_panel_shared_component($request, $action)
             // taking an UPDATE of no row for a save.
             if (!pg_shared_component_exists($sc_id)) {
                 respond(array('status' => 'error', 'message' => pg_shared_component_gone_message()));
+            }
+            // Written by another window since this one read it: asked about
+            // there, never written over (includes/fn/design_base_version.php).
+            $sc_stale = pg_shared_component_base_refusal($sc_id, isset($request['base_hash']) ? $request['base_hash'] : null);
+            if ($sc_stale !== null) {
+                respond($sc_stale);
             }
             // The tree may place other shared components, never this one —
             // directly or through them: that loop could not be drawn.
@@ -226,7 +234,7 @@ function pg_panel_shared_component($request, $action)
             if (function_exists('pg_tr_owner_saved')) {
                 pg_tr_owner_saved('shared', $sc_id);
             }
-            respond(array('status' => 'success'));
+            respond(array('status' => 'success', 'base_hash' => implode('', pg_shared_component_bases(array($sc_id)))));
             break;
 
         // ── CONTENT UPDATE (tree_json, content level) ────────────────────
@@ -249,6 +257,10 @@ function pg_panel_shared_component($request, $action)
             if (empty($sc_may[$sc_id])) {
                 respond(array('status' => 'error', 'message' => lang('You do not have access to edit this shared component.')));
             }
+            $sc_stale = pg_shared_component_base_refusal($sc_id, isset($request['base_hash']) ? $request['base_hash'] : null);
+            if ($sc_stale !== null) {
+                respond($sc_stale);
+            }
             $sc_stored = json_decode((string)db_value("SELECT tree_json FROM shared_components WHERE id = '$sc_id' LIMIT 1"), true);
             if (!is_array($sc_stored)) {
                 respond(array('status' => 'error', 'message' => lang('Not found.')));
@@ -262,7 +274,8 @@ function pg_panel_shared_component($request, $action)
             if (function_exists('pg_tr_owner_saved')) {
                 pg_tr_owner_saved('shared', $sc_id);
             }
-            respond(array('status' => 'success', 'tree_json' => $sc_merged));
+            respond(array('status' => 'success', 'tree_json' => $sc_merged,
+                          'base_hash' => implode('', pg_shared_component_bases(array($sc_id)))));
             break;
 
         // ── FROM DESIGNER REGION (designer) ──────────────────────────────

@@ -4411,6 +4411,7 @@
     "Nothing was saved, because the panel was updated after this page was opened. Reload the page and make your changes again.": "Bu sayfa açıldıktan sonra panel güncellendiği için hiçbir şey kaydedilmedi. Sayfayı yenileyip değişikliklerinizi yeniden yapın.",
     "Nothing was saved, because the panel was updated after this page was opened. The settings below are the stored ones: make your changes again and save.": "Bu sayfa açıldıktan sonra panel güncellendiği için hiçbir şey kaydedilmedi. Aşağıdakiler kayıtlı ayarlardır: Değişikliklerinizi yeniden yapıp kaydedin.",
     "Nothing was saved.": "Hiçbir şey kaydedilmedi.",
+    "Nothing was saved. Your changes are still here.": "Hiçbir şey kaydedilmedi. Değişiklikleriniz burada duruyor.",
     "Nothing was saved: name at least one country to let in.": "Hiçbir şey kaydedilmedi: içeri alınacak en az bir ülke yazın.",
     "Nothing was saved: the request was {var:1} and this server accepts at most {var:2} in one request. Choose a smaller file, or raise post_max_size and upload_max_filesize on the server.": "Hiçbir şey kaydedilmedi: istek {var:1} idi ve bu sunucu tek istekte en fazla {var:2} kabul ediyor. Daha küçük bir dosya seçin ya da sunucuda post_max_size ve upload_max_filesize değerlerini yükseltin.",
     "Nothing was saved: these are not country codes: {var:1}.": "Hiçbir şey kaydedilmedi: bunlar ülke kodu değil: {var:1}.",

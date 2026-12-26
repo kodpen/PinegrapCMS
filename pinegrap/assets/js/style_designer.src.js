@@ -320,6 +320,10 @@ const StyleDesigner = (function () {
     // restore prompt on a different page would offer the wrong layout.
     var AUTOSAVE_PREFIX = 'pinegrap_designer_autosave_v2:';
     function _autosaveKey() {
+        return _sdAutosavePageKey() + '~' + _sdAutosaveWin;
+    }
+    // What the entries of every window on the open page start with.
+    function _sdAutosavePageKey() {
         return AUTOSAVE_PREFIX + _sdAutosaveSid() + ':' + (_activeKey || 'p0');
     }
     // The design part of an autosave key: the design's id, 'new' before its
@@ -350,6 +354,7 @@ const StyleDesigner = (function () {
     var _sharedDirty      = {};  // id → true  — unsaved inline edits awaiting flush
     var _editingSharedSid = 0;   // sid of shared component currently being edited (0 = none)
     var _sdSharedContentReady = false;  // the schema can open components to content editors
+    var _sharedBase       = {};  // id → digest of the stored tree this window read or wrote (pg_shared_component_bases())
     var _sharedSnapshots  = {};  // id → JSON of the stored row (taken when the tree is first drawn or edited)
     var _sharedWarned     = {};  // id → true once the "editing a shared component" toast was shown
 
@@ -1287,6 +1292,12 @@ const StyleDesigner = (function () {
                             // snapshot of the old one (kept after a save) no
                             // longer says what is stored.
                             delete _sharedSnapshots[sid];
+                            // Written elsewhere since: an undo step taken
+                            // before does not bring the older tree back.
+                            if (_sharedBase[sid] && _sharedBase[sid] !== item.base_hash) {
+                                _sdUndoSteps(function (step) { if (step.shared) delete step.shared[sid]; });
+                            }
+                            _sharedBase[sid] = item.base_hash || '';
                             // Its ids count for the nodes added from now on.
                             if (parsed) _sdRaiseIdCounter(parsed);
                             _sharedCache[sid] = { name: item.name || '', tree: parsed, system_region_config: item.system_region_config || null,
@@ -76935,6 +76946,7 @@ const StyleDesigner = (function () {
                     var parsedTree = null;
                     try { parsedTree = JSON.parse(treeJson); } catch (e) {}
                     _sharedCache[newId] = { name: newName, tree: parsedTree };
+                    _sharedBase[newId] = resp.base_hash || '';
 
                     // Replace node in tree with shared_ref
                     saveState();
@@ -77358,6 +77370,7 @@ const StyleDesigner = (function () {
                 system_region_config: JSON.stringify(cfg),
                 autoNamed:            _swIsAutoName(resp.name || name)
             };
+            _sharedBase[newId] = resp.base_hash || '';
             cb(newId, resp.name || name);
         };
         xhr.onerror = function () { sdToast(_sdT('Network error — the API cannot be reached.'), 'error'); fail(); };
@@ -94064,6 +94077,7 @@ const StyleDesigner = (function () {
             var entry = { name: resp.name || name, tree: treeIn };
             if (cfg) { entry.system_region_config = JSON.stringify(cfg); entry.autoNamed = _swIsAutoName(entry.name); }
             _sharedCache[id] = entry;
+            _sharedBase[id] = resp.base_hash || '';
             return { id: id, name: entry.name };
         });
     }
@@ -98267,7 +98281,7 @@ const StyleDesigner = (function () {
     document.addEventListener('pg-design-theme-change', function () { _sdVarsFollowTheme(); });
 
     // ========================= AUTOSAVE =========================
-    // One entry per design and page in the browser's storage (_autosaveKey()),
+    // One entry per design, page and window in the browser's storage (_autosaveKey()),
     // written 2.5 s after an edit and removed once the server has the page.
     // The browser gives a site about 5 MB, and an entry holds the whole tree
     // with the design's CSS, so entries nobody can open again are removed
@@ -98279,6 +98293,16 @@ const StyleDesigner = (function () {
     // a reload does not bring back) is left this long: an editor still open
     // on that tab shows it in its Snapshots panel.
     var AUTOSAVE_ORPHAN_AGE = 24 * 60 * 60 * 1000;
+    // The newest entries kept when the editor starts: of one page, and in all.
+    var AUTOSAVE_PER_PAGE = 5;
+    var AUTOSAVE_TOTAL = 40;
+    // This opening of the editor, the last part of its entries' keys. New at
+    // every load, so a window reloaded without loading its work back does
+    // not write over it either.
+    var _sdAutosaveWin = Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
+    // The entries this window loaded, by key: { ts, at }. The save that
+    // stores the work removes them too (_sdAutosaveForget()).
+    var _sdAutosaveTaken = {};
 
     // The autosave entries in `store` (localStorage), as { key, ts }; ts is 0
     // for an entry that cannot be read.
@@ -98301,19 +98325,34 @@ const StyleDesigner = (function () {
     // the blank first tab of a design (new1) and the single-tree editor (p0).
     // Any other page key belongs to a tab a reload does not bring back.
     function _sdAutosaveReachable(key) {
-        var page = key.slice(key.lastIndexOf(':') + 1);
+        var page = key.slice(key.lastIndexOf(':') + 1).split('~')[0];
         return /^p\d+$/.test(page) || page === 'new1';
     }
 
+    // The entries of one page (_sdAutosavePageKey()), newest first: one for
+    // each window that left work there, and one from before windows had their
+    // own.
+    function _sdAutosaveOfPage(store, pageKey) {
+        return _sdAutosaveEntries(store).filter(function (e) {
+            return e.ts > 0 && (e.key === pageKey || e.key.indexOf(pageKey + '~') === 0);
+        }).sort(function (a, b) { return b.ts - a.ts; });
+    }
+
     // Removes the entries no editor will offer again: unreadable ones, any
-    // older than AUTOSAVE_MAX_AGE (the restore prompt refuses them too) and
-    // those of tabs that cannot be opened again once AUTOSAVE_ORPHAN_AGE old.
+    // older than AUTOSAVE_MAX_AGE (the restore prompt refuses them too),
+    // those of tabs that cannot be opened again once AUTOSAVE_ORPHAN_AGE old
+    // and the oldest beyond AUTOSAVE_PER_PAGE and AUTOSAVE_TOTAL.
     // Returns the number removed.
     function _sdAutosaveSweep(store, now) {
-        var gone = 0;
-        _sdAutosaveEntries(store).forEach(function (e) {
-            var age = now - e.ts;
-            if (!e.ts || age > AUTOSAVE_MAX_AGE || (!_sdAutosaveReachable(e.key) && age > AUTOSAVE_ORPHAN_AGE)) {
+        var gone = 0, left = 0, perPage = {};
+        _sdAutosaveEntries(store).sort(function (a, b) { return b.ts - a.ts; }).forEach(function (e) {
+            var age = now - e.ts, page = e.key.split('~')[0];
+            var old = !e.ts || age > AUTOSAVE_MAX_AGE || (!_sdAutosaveReachable(e.key) && age > AUTOSAVE_ORPHAN_AGE);
+            if (!old) {
+                perPage[page] = (perPage[page] || 0) + 1;
+                old = perPage[page] > AUTOSAVE_PER_PAGE || ++left > AUTOSAVE_TOTAL;
+            }
+            if (old) {
                 try { store.removeItem(e.key); gone++; } catch (err) {}
             }
         });
@@ -98336,13 +98375,22 @@ const StyleDesigner = (function () {
         return 'full';
     }
 
-    // After a save the server answered: removes the entries of the pages it
+    // After a save the server answered: removes this window's entries of the pages it
     // wrote (keys of the design as it was called when the save started, `sid`)
     // that are no newer than the save. An edit made while the request was
-    // on its way keeps its entry.
+    // on its way keeps its entry. An entry loaded here goes with them,
+    // unless the window it came from has written it again since.
     function _sdAutosaveForget(store, sid, pageKeys, before) {
         (pageKeys || []).forEach(function (pk) {
-            var key = AUTOSAVE_PREFIX + sid + ':' + pk;
+            var page = AUTOSAVE_PREFIX + sid + ':' + pk;
+            Object.keys(_sdAutosaveTaken).forEach(function (k) {
+                var took = _sdAutosaveTaken[k];
+                if ((k !== page && k.indexOf(page + '~') !== 0) || took.at > before) return;
+                var e = _sdAutosaveEntries(store).filter(function (one) { return one.key === k; })[0];
+                if (e && e.ts === took.ts) { try { store.removeItem(k); } catch (err) {} }
+                delete _sdAutosaveTaken[k];
+            });
+            var key = page + '~' + _sdAutosaveWin;
             var ts = -1;
             try {
                 var raw = store.getItem(key);
@@ -98384,20 +98432,13 @@ const StyleDesigner = (function () {
         var value;
         try {
             var nameEl = document.querySelector('[name="name"]');
-            value = JSON.stringify({
+            value = JSON.stringify(_sdUnsavedRecord({
                 tree: tree,
                 selectedNodeId: selectedNode ? selectedNode._id : null,
                 timestamp: Date.now(),
                 styleName: nameEl ? nameEl.value.trim() : '',
-                // v2: include the assets-panel state (CSS files, JS files,
-                // Google Fonts, theme overrides — everything that lives in
-                // the hidden form fields) and the shared-component cache.
-                // Earlier autosaves only captured `tree`, which silently
-                // dropped Styles-panel rules and font picks on restore.
-                assets: _snapshotAssetFields(),
-                shared: _snapshotShared(),
-                v: 2
-            });
+                v: 3
+            }));
         } catch(e) { return; }
         if ((!store || _sdAutosaveWrite(store, _autosaveKey(), value) !== 'ok') && !_sdAutosaveFullShown) {
             _sdAutosaveFullShown = true;
@@ -98405,24 +98446,59 @@ const StyleDesigner = (function () {
         }
     }
 
+    // Adds to a record (an autosave, a "Not saved" snapshot) what this window
+    // changed beside the page: the design's settings and the shared
+    // components, each with the version it started from. What it did not
+    // change is left out, so loading the record later puts nothing old over
+    // what was saved since, and a Publish of it is compared like the
+    // window's own would have been. A design never saved keeps every
+    // component: the rows its template made may be gone when it comes back.
+    function _sdUnsavedRecord(rec) {
+        var was = JSON.parse(_pgStyleStart() || '{}'), now = JSON.parse(_pgStyleJSON() || '{}');
+        rec.style = {}; rec.styleWas = {}; rec.shared = {}; rec.sharedBase = {};
+        rec.styleBase = _pgStyleBase();
+        Object.keys(now).forEach(function (n) {
+            if (now[n] !== was[n]) { rec.style[n] = now[n]; rec.styleWas[n] = was[n] || ''; }
+        });
+        var fresh = !(_design && _design.styleId);
+        Object.keys(_sharedCache).forEach(function (sid) {
+            var c = _sharedCache[sid];
+            if (!c || !c.tree || !(fresh || _sdSharedChanged(sid))) return;
+            rec.shared[sid] = JSON.stringify(c.tree);
+            rec.sharedBase[sid] = _sharedBase[sid] || '';
+        });
+        return rec;
+    }
+
+    // Puts back what a record or a snapshot holds beside its page; `shared`
+    // the components to put back.
+    function _sdRecordLay(rec, shared) {
+        if (rec.assets) _restoreAssetFields(rec.assets);
+        if (rec.style) {
+            _pgStyleFieldsSet(rec.style);
+            if (rec.styleBase) _pgStyleStartFrom(rec.styleWas || {}, rec.styleBase);
+        }
+        _restoreShared(shared);
+        Object.keys(rec.sharedBase || {}).forEach(function (sid) {
+            if (rec.sharedBase[sid] && shared && shared[sid]) _sharedBase[sid] = rec.sharedBase[sid];
+        });
+    }
+
     function checkAutosaveRestore(hasExistingTree) {
         var store = _sdAutosaveStore();
         if (store) _sdAutosaveSweep(store, Date.now());
         if (hasExistingTree) return;
+        // The sweep above left only entries that can be read.
+        var last = store ? _sdAutosaveOfPage(store, _sdAutosavePageKey())[0] : null;
+        if (!last) return;
         try {
-            var raw = localStorage.getItem(_autosaveKey());
-            if (!raw) return;
-            var record = JSON.parse(raw);
-            if (!record || !record.tree || !record.timestamp) return;
-            if ((Date.now() - record.timestamp) > 7 * 24 * 60 * 60 * 1000) {
-                localStorage.removeItem(_autosaveKey()); return;
-            }
+            var record = JSON.parse(store.getItem(last.key));
             var dateStr = window.PGWsDates.text(record.timestamp / 1000);
-            _showAutosavePrompt(dateStr + (record.styleName ? ' · "' + record.styleName + '"' : ''), record);
-        } catch(e) { try { localStorage.removeItem(_autosaveKey()); } catch(e2) {} }
+            _showAutosavePrompt(dateStr + (record.styleName ? ' · "' + record.styleName + '"' : ''), record, last.key);
+        } catch(e) {}
     }
 
-    function _showAutosavePrompt(label, record) {
+    function _showAutosavePrompt(label, record, key) {
         var overlay = document.createElement('div');
         overlay.className = 'sd-autosave-overlay';
         overlay.innerHTML =
@@ -98437,13 +98513,11 @@ const StyleDesigner = (function () {
         document.body.appendChild(overlay);
         overlay.querySelector('.sd-autosave-yes').addEventListener('click', function() {
             try {
-                // v2 autosaves carry asset fields (CSS/JS/Fonts hidden
-                // values) and the shared-component cache. Restore them
-                // BEFORE the tree replace + render so the canvas paints
-                // with the user's last known styles + cached shared
-                // content on the first frame.
-                if (record.assets) _restoreAssetFields(record.assets);
-                if (record.shared) _restoreShared(record.shared);
+                // The design's settings and the shared components come back
+                // BEFORE the tree replace + render, so the canvas paints
+                // with them on the first frame.
+                _sdRecordLay(record, record.shared);
+                _sdAutosaveTaken[key] = { ts: record.timestamp, at: Date.now() };
                 _replaceTreeWithPrefetch(record.tree, {
                     selectedNodeId: record.selectedNodeId
                 });
@@ -98451,7 +98525,7 @@ const StyleDesigner = (function () {
             overlay.remove();
         });
         overlay.querySelector('.sd-autosave-no').addEventListener('click', function() {
-            try { localStorage.removeItem(_autosaveKey()); } catch(e) {}
+            try { localStorage.removeItem(key); } catch(e) {}
             overlay.remove();
         });
     }
@@ -98466,9 +98540,11 @@ const StyleDesigner = (function () {
     }
 
     // vars: a design variables model kept with the snapshot ("Before
-    // clean-up"); Load puts it back into the Variables tab's input. Returns
-    // whether the snapshot is stored (the browser's storage may be full).
-    function saveSnapshot(name, vars) {
+    // clean-up"); Load puts it back into the Variables tab's input. own: only
+    // what this window changed is kept (_sdUnsavedRecord()), for work that a
+    // newer version takes off the canvas. Returns whether the snapshot is
+    // stored (the browser's storage may be full).
+    function saveSnapshot(name, vars, own) {
         var snaps = _loadSnapshots();
         var nameEl = document.querySelector('[name="name"]');
         // v2 snapshots also capture asset fields (Styles panel content,
@@ -98486,6 +98562,7 @@ const StyleDesigner = (function () {
             styleName: nameEl ? nameEl.value.trim() : ''
         });
         var id = snaps[snaps.length - 1].id;
+        if (own) { delete snaps[snaps.length - 1].assets; _sdUnsavedRecord(snaps[snaps.length - 1]); }
         if (vars) snaps[snaps.length - 1].vars = vars;
         while (snaps.length > MAX_SNAPSHOTS) snaps.shift();
         _saveSnapshots(snaps);
@@ -98807,27 +98884,22 @@ const StyleDesigner = (function () {
         });
         panel.querySelector('#sd-snap-close-btn').addEventListener('click', closePanel);
 
-        // Read the autosave record and surface it as a virtual snapshot at
-        // the top of the list. Lets the user restore an unsaved design
-        // through the same UI they use for explicit snapshots — and find it
-        // even if they accidentally dismissed the page-load prompt.
-        function _readAutosaveAsSnapshot() {
-            try {
-                var raw = localStorage.getItem(_autosaveKey());
-                if (!raw) return null;
-                var rec = JSON.parse(raw);
-                if (!rec || !rec.tree || !rec.timestamp) return null;
-                return {
-                    id: '__autosave__',
-                    name: _sdT('Autosave') + (rec.styleName ? ' · ' + rec.styleName : ''),
-                    tree: rec.tree,
-                    assets: rec.assets || null,
-                    shared: rec.shared || null,
-                    selectedNodeId: rec.selectedNodeId || null,
-                    timestamp: rec.timestamp,
-                    isAutosave: true
-                };
-            } catch (e) { return null; }
+        // The page's autosave entries as virtual snapshots at the top of the
+        // list, newest first: this window's and those other windows left.
+        // They load through the same rows as the snapshots, also when the
+        // page-load prompt was dismissed.
+        function _readAutosavesAsSnapshots() {
+            var store = _sdAutosaveStore();
+            return (store ? _sdAutosaveOfPage(store, _sdAutosavePageKey()) : []).map(function (e) {
+                var rec = null;
+                try { rec = JSON.parse(store.getItem(e.key)); } catch (err) {}
+                if (!rec) return null;
+                rec.id = e.key;
+                rec.name = _sdT('Autosave') + (rec.styleName ? ' · ' + rec.styleName : '');
+                rec.isAutosave = true;
+                rec.here = e.key === _autosaveKey();
+                return rec;
+            }).filter(Boolean);
         }
 
         // The revisions section: the rows the server answered, kept here so
@@ -98907,28 +98979,28 @@ const StyleDesigner = (function () {
 
         function renderList() {
             var snaps = _loadSnapshots();
-            var autosaveSnap = _readAutosaveAsSnapshot();
+            var autosaves = _readAutosavesAsSnapshots();
             var html = revisionsHtml();
             html += '<div class="sd-snap-sect"><span class="bi bi-camera me-1"></span>' + esc(_sdT('Local snapshots')) + '</div>' +
                 '<button type="button" class="sd-snap-new-btn" id="sd-snap-new"><span class="bi bi-plus-circle me-1"></span>' + esc(_sdT('New Snapshot')) + '</button>';
-            if (!snaps.length && !autosaveSnap) {
+            if (!snaps.length && !autosaves.length) {
                 html += '<div class="sd-snap-empty">' + esc(_sdT('There is no snapshot yet')) + '</div>';
             } else {
                 html += '<div class="sd-snap-list">';
-                // Autosave row pinned at the top — distinct icon + label so
+                // Autosave rows pinned at the top — distinct icon + label so
                 // the user knows it's the unsaved-work safety net, not a
                 // manual snapshot.
-                if (autosaveSnap) {
+                autosaves.forEach(function (autosaveSnap) {
                     html += '<div class="sd-snap-item sd-snap-item-autosave">' +
                         '<div class="sd-snap-info">' +
                             '<div class="sd-snap-name"><span class="bi bi-cloud-arrow-down me-1"></span>' + esc(autosaveSnap.name) + '</div>' +
-                            '<div class="sd-snap-date">' + window.PGWsDates.text(autosaveSnap.timestamp / 1000) + '</div>' +
+                            '<div class="sd-snap-date">' + window.PGWsDates.text(autosaveSnap.timestamp / 1000) + ' · ' + esc(autosaveSnap.here ? _sdT('this window') : _sdT('another window, or before a reload')) + '</div>' +
                         '</div>' +
                         '<div class="sd-snap-acts">' +
-                            '<button class="sd-snap-load" data-id="__autosave__">' + esc(_sdT('Load')) + '</button>' +
-                            '<button class="sd-snap-del bi bi-trash" data-id="__autosave__" title="' + esc(_sdT('Delete the autosave')) + '"></button>' +
+                            '<button class="sd-snap-load" data-id="' + esc(autosaveSnap.id) + '">' + esc(_sdT('Load')) + '</button>' +
+                            '<button class="sd-snap-del bi bi-trash" data-id="' + esc(autosaveSnap.id) + '" title="' + esc(_sdT('Delete the autosave')) + '"></button>' +
                         '</div></div>';
-                }
+                });
                 snaps.slice().reverse().forEach(function(snap) {
                     html += '<div class="sd-snap-item">' +
                         '<div class="sd-snap-info"><div class="sd-snap-name">' + esc(snap.name) + '</div>' +
@@ -98973,12 +99045,11 @@ const StyleDesigner = (function () {
                 b.addEventListener('click', function() {
                     var id = this.dataset.id;
                     // Resolve the snapshot record. Autosave is a virtual
-                    // entry pulled from a separate localStorage slot, so
-                    // we lookup by id sentinel rather than scanning the
-                    // snapshots array.
-                    var snap = (id === '__autosave__')
-                        ? _readAutosaveAsSnapshot()
-                        : _loadSnapshots().filter(function(s) { return s.id === id; })[0];
+                    // entry pulled from a localStorage slot of its own, whose
+                    // key is its id.
+                    var isAutosave = id.indexOf(AUTOSAVE_PREFIX) === 0;
+                    var snap = (isAutosave ? _readAutosavesAsSnapshots() : _loadSnapshots())
+                        .filter(function(s) { return s.id === id; })[0];
                     if (!snap) return;
                     var pageKey = _activeKey;
                     var go = function () {
@@ -98992,7 +99063,7 @@ const StyleDesigner = (function () {
                             return;
                         }
                         window.pgConfirm({
-                            title: id === '__autosave__' ? _sdT('Load the autosave?') : _sdT('Load the snapshot?'),
+                            title: isAutosave ? _sdT('Load the autosave?') : _sdT('Load the snapshot?'),
                             message: question,
                             confirmText: _sdT('Load'), cancelText: _sdT('Cancel'), variant: 'warning'
                         }).then(function (ok) { if (ok && _activeKey === pageKey) load(shared); });
@@ -99006,8 +99077,8 @@ const StyleDesigner = (function () {
                         // tree replace, so the first render paints with the
                         // snapshot's exact styles + components. Missing fields
                         // (older v1 snapshots) are no-ops — nothing breaks.
-                        if (snap.assets) _restoreAssetFields(snap.assets);
-                        _restoreShared(shared.shared);
+                        _sdRecordLay(snap, shared.shared);
+                        if (isAutosave) _sdAutosaveTaken[id] = { ts: snap.timestamp, at: Date.now() };
                         if (snap.vars) _sdVarsInputSet(snap.vars);
                         _replaceTreeWithPrefetch(cloneTree(snap.tree), {
                             selectedNodeId: snap.selectedNodeId || null
@@ -99027,11 +99098,9 @@ const StyleDesigner = (function () {
             panel.querySelectorAll('.sd-snap-del').forEach(function(b) {
                 b.addEventListener('click', function() {
                     var id = this.dataset.id;
-                    if (id === '__autosave__') {
-                        // The key now: another tab may open while it asks.
-                        var key = _autosaveKey();
+                    if (id.indexOf(AUTOSAVE_PREFIX) === 0) {
                         var drop = function () {
-                            try { localStorage.removeItem(key); } catch(e) {}
+                            try { localStorage.removeItem(id); } catch(e) {}
                             renderList();
                         };
                         if (typeof window.pgConfirm !== 'function') {
@@ -99414,6 +99483,8 @@ const StyleDesigner = (function () {
         if (pj) pj.value = JSON.stringify(pagesPayload);
         _sdFillFeatureStarters();
         _sdFillFormCollections(pj ? pj.form : null);
+        var styleWas = document.getElementById('sd-style-was');
+        if (styleWas) styleWas.value = _pgStyleWas();
         // The autosave stays until the server has the pages: a refused save
         // or a lost connection must not take the work with it
         // (_sdAutosaveForget() in _saveAjaxImpl()).
@@ -99514,7 +99585,8 @@ const StyleDesigner = (function () {
         _sdFormAnswersKeep = [];
         _flushDirtyShared().catch(function (err) {
             // Stopped at the question about answers: the component stays unsaved.
-            if (err !== _sdFormAnswersStop) throw err;
+            // So it does at the question about a newer version.
+            if (err !== _sdFormAnswersStop && err !== _sdChangedStop) throw err;
         }).then(function () {
             var left = Object.keys(_sharedDirty).filter(function (k) { return !!_sharedDirty[k]; }).length;
             if (left) {
@@ -99893,6 +99965,7 @@ const StyleDesigner = (function () {
         var _asChangedKeys = _pages.filter(function (p) { return !_pgSaveHold[p.key] && _pgPageDirty(p); }).map(function (p) { return p.key; });
         _sdFormAnswersWord = [];
         _sdFormAnswersKeep = [];
+        var _designWord = null;
         if (prepareFormData() === false) { _abandon(); return; }
         var _asSent = _pgSentMark();
         var _asHold = _pgSaveHold;
@@ -99914,6 +99987,7 @@ const StyleDesigner = (function () {
             _changedOn.pages = _changedOn.pages.filter(function (m) { return !_pgSaveHold[m.page.key]; });
             _pgTabsAfterSave(data);
             _pgKeepUnsaved(_changedOn);
+            _pgStyleAdopt(data, _asSent.style);
             _pgSaveHold = {};
             // Its record is written anew, whatever the browser holds of it.
             if (_refusedPages.indexOf(_pgActivePage()) !== -1) scheduleAutosave();
@@ -100000,12 +100074,25 @@ const StyleDesigner = (function () {
         var _send = function () {
             fd.set('form_answers', JSON.stringify(_sdFormAnswersWord));
             fd.set('form_answers_keep', JSON.stringify(_sdFormAnswersKeep));
+            // As the flush just left them.
+            fd.set('shared_bases', JSON.stringify(_sdSharedBasesHeld()));
+            if (_designWord) {
+                fd.set('design_choice', _designWord.choice);
+                fd.set('design_seen', _designWord.seen);
+            }
             return fetch(form.action, {
                 method: 'POST',
                 body: fd,
                 credentials: 'same-origin',
                 headers: { 'X-Requested-With': 'XMLHttpRequest', 'Accept': 'application/json' }
             }).then(_sdSaveReply).then(function (res) {
+                if (res.data && res.data.code === 'design_changed') {
+                    return _sdDesignChangedAsk(res.data).then(function (choice) {
+                        if (!choice) throw _sdChangedStop;
+                        _designWord = { choice: choice, seen: res.data.seen };
+                        return _send();
+                    });
+                }
                 if (!res.data || res.data.code !== 'form_answers') return res;
                 return _sdFormAnswersAsk([res.data]).then(function (yes) {
                     if (yes) return _send();
@@ -100034,6 +100121,11 @@ const StyleDesigner = (function () {
             // server refused it and stored nothing.
             if (err === _sdFormAnswersStop) {
                 sdToast(esc(_sdT('The page was not saved. No answer was deleted.')), 'info', 5000);
+                _abandon();
+                return;
+            }
+            if (err === _sdChangedStop) {
+                sdToast(esc(_sdT('Nothing was saved. Your changes are still here.')), 'info', 5000);
                 _abandon();
                 return;
             }
@@ -100252,6 +100344,146 @@ const StyleDesigner = (function () {
         });
         return JSON.stringify(o);
     }
+
+    // ── The design's settings and what others save meanwhile
+    // Every page of a design shares them, so another window may save them
+    // while this one is open. The save carries the version this window
+    // started from (`style_base`, the server's digests, sent back unread)
+    // and the values it changed since (`style_was`); the server keeps what
+    // changed elsewhere (includes/fn/design_base_version.php) and answers
+    // with it.
+
+    function _pgStyleBase(text) {
+        var el = document.getElementById('sd-style-base');
+        if (el && typeof text === 'string') el.value = text;
+        return el ? el.value : '';
+    }
+
+    // `text` with the digests of `names` taken from `from`. Pure.
+    function _pgStyleBaseWith(text, names, from) {
+        var old = {};
+        String(from).split(',').forEach(function (part) { old[part.split('=')[0]] = part; });
+        return String(text).split(',').map(function (part) {
+            var n = part.split('=')[0];
+            return (names.indexOf(n) !== -1 && old[n]) ? old[n] : part;
+        }).join(',');
+    }
+
+    // The settings as this window started from them: those of the last save,
+    // before one those the editor opened with, whose lists carry the rows
+    // it adds by itself (the framework's, User Styles). Nobody changed
+    // those, though _styleBaseline counts them as something to save.
+    function _pgStyleStart() {
+        return (_pgLeaveStart && _design && _design.styleId) ? _pgLeaveStart.style : _styleBaseline;
+    }
+
+    // The settings changed here, as they were before: JSON, '' when that is
+    // not known.
+    function _pgStyleWas() {
+        if (_styleBaseline === null) return '';
+        var was = JSON.parse(_pgStyleStart() || '{}'), now = JSON.parse(_pgStyleJSON() || '{}'), out = {};
+        Object.keys(now).forEach(function (n) { if (now[n] !== was[n]) out[n] = was[n] || ''; });
+        return JSON.stringify(out);
+    }
+
+    // Makes `was` (field => value) what this window started those settings
+    // from, at the digests of `base`.
+    function _pgStyleStartFrom(was, base) {
+        _pgStyleBase(_pgStyleBaseWith(_pgStyleBase(), Object.keys(was), base));
+        var put = function (text) { return JSON.stringify(Object.assign(JSON.parse(text || '{}'), was)); };
+        if (_styleBaseline !== null) _styleBaseline = put(_styleBaseline);
+        if (_pgLeaveStart) _pgLeaveStart.style = put(_pgLeaveStart.style);
+    }
+
+    // Puts values into the design's settings and shows them.
+    function _pgStyleFieldsSet(values) {
+        var f = document.getElementById('style_designer_form');
+        if (!f || !Object.keys(values).length) return;
+        var kinds = { style_custom_css: 'css', style_custom_js: 'js', style_custom_fonts: 'fonts' }, assets = {};
+        Object.keys(values).forEach(function (n) {
+            var v = String(values[n]);
+            if (kinds[n]) { assets[kinds[n]] = v; return; }
+            var el = f.querySelector('[name="' + n + '"]');
+            if (!el) return;
+            el.value = v;
+            if (n === 'name') el.dispatchEvent(new Event('input', { bubbles: true }));
+        });
+        if (Object.keys(assets).length) _restoreAssetFields(assets);
+        if ('style_meta_tags' in values) _sdMetaListRender('design');
+        _sdThemeRender();
+        document.dispatchEvent(new CustomEvent('pg-design-theme-change'));
+    }
+
+    // Takes in what a save says of the settings: their new version and the
+    // values that came from elsewhere. `sent` is the _pgStyleJSON() text of
+    // that save. A setting changed here again while the save ran keeps the
+    // version it started from, so the next save compares it. Undo steps do
+    // not bring back the lists from before.
+    function _pgStyleAdopt(data, sent) {
+        var d = data && data.design;
+        if (!d || typeof d.base !== 'string') return;
+        var before = _pgStyleBase(), values = d.values || {}, take = {}, held = {};
+        var was = JSON.parse(sent || '{}'), now = JSON.parse(_pgStyleJSON() || '{}');
+        Object.keys(values).forEach(function (n) {
+            if (now[n] === was[n]) take[n] = values[n]; else held[n] = was[n];
+        });
+        _pgStyleBase(d.base);
+        _pgStyleStartFrom(held, before);
+        if (!Object.keys(take).length) return;
+        if (_sdThemes()) {
+            _sdThemes().variables = d.variables || '';
+            if ('style_variables' in take) _sdThemeTry.variables = '';
+        }
+        _pgStyleFieldsSet(take);
+        var shown = JSON.parse(_pgStyleJSON()), start = {};
+        Object.keys(take).forEach(function (n) { start[n] = shown[n]; });
+        _pgStyleStartFrom(start, d.base);
+        _sdUndoSteps(function (step) {
+            if (!step.assets) return;
+            if ('style_custom_css' in take) step.assets.css = shown.style_custom_css;
+            if ('style_custom_js' in take) step.assets.js = shown.style_custom_js;
+            if ('style_custom_fonts' in take) step.assets.fonts = shown.style_custom_fonts;
+        });
+        _pgTabsRender();
+    }
+
+    // Every undo and redo step of every page.
+    function _sdUndoSteps(fn) {
+        [undoStack, redoStack].concat(_pages.map(function (p) { return p.undoStack; }), _pages.map(function (p) { return p.redoStack; }))
+            .forEach(function (steps) { (steps || []).forEach(function (step) { if (step && typeof step === 'object') fn(step); }); });
+    }
+
+    // What a save the person stopped at one of these questions ends with.
+    var _sdChangedStop = { changedElsewhere: true };
+
+    // The same things changed here and elsewhere: 'mine', 'theirs' (this
+    // window's changes go to History first) or null, nothing is saved.
+    function _sdChangedAsk(title, lines, said, name) {
+        return sdChoose({
+            title: title,
+            html: '<p>' + esc(said) + '</p><ul class="text-break">' + lines.map(function (l) { return '<li>' + esc(l) + '</li>'; }).join('') + '</ul>' +
+                  '<p class="mb-0">' + esc(_sdT('If you use the saved version, your own changes go to History first, as "{var:1}".', name)) + '</p>',
+            choices: [
+                { value: 'cancel', label: _sdT('Cancel'), variant: 'outline-secondary' },
+                { value: 'mine', label: _sdT('Replace it with mine'), variant: 'outline-danger' },
+                { value: 'theirs', label: _sdT('Use the saved version'), variant: 'primary' }
+            ]
+        }).then(function (choice) {
+            if (choice === 'theirs' && !saveSnapshot(name, null, true)) {
+                sdToast(esc(_sdT('The snapshot was not kept: this browser\'s storage for this site may be full. Delete older snapshots and try again.')), 'error', 0);
+                return null;
+            }
+            return (choice === 'mine' || choice === 'theirs') ? choice : null;
+        });
+    }
+
+    function _sdDesignChangedAsk(r) {
+        var nameEl = document.querySelector('[name="name"]');
+        var said = r.message + (r.at > 0 && r.by ? ' ' + _sdT('It was last saved by {var:1}, {var:2}.', [r.by, window.PGWsDates.text(r.at)]) : '');
+        return _sdChangedAsk(_sdT('The design was changed meanwhile'), Array.isArray(r.changed) ? r.changed : [], said,
+                             _sdT('Not saved: {var:1}', nameEl ? nameEl.value.trim() : ''));
+    }
+    // ── end of what others save meanwhile
 
     // ── What a draft's save puts on the site ──
     // A draft's layout waits (a new version, a release bundle's copy); the
@@ -103377,7 +103609,7 @@ const StyleDesigner = (function () {
                 said = _sdT('The page was changed meanwhile and is shown as it was last saved. You can edit it now.');
                 if (own) {
                     var name = _sdT('Not saved: {var:1}', p.page_name || '');
-                    if (!saveSnapshot(name)) {
+                    if (!saveSnapshot(name, null, true)) {
                         return { why: name, full: _sdT('The page was changed meanwhile, but this browser has no room to keep your unsaved changes in History. Delete older snapshots there, then press "Check again".') };
                     }
                     said += ' ' + _sdT('Your unsaved changes are in History, as "{var:1}".', name);
@@ -104866,6 +105098,7 @@ const StyleDesigner = (function () {
                 }
             });
         }
+        Object.keys((data && data.shared_bases) || {}).forEach(function (sid) { _sharedBase[sid] = data.shared_bases[sid]; });
         // The row ids the server handed out go onto the controls, so a
         // control renamed before the next save is still the same row and
         // keeps its submissions. The settings come back as the server
@@ -107018,12 +107251,49 @@ const StyleDesigner = (function () {
         });
     }
 
+    // The components this window holds as their rows are, by id: the version
+    // it knows, '' for one it has not learned. The save's answer names the
+    // new version of those the save itself wrote into.
+    function _sdSharedBasesHeld() {
+        var out = {};
+        Object.keys(_sharedCache).forEach(function (sid) {
+            if (_sharedCache[sid] && _sharedCache[sid].tree) out[sid] = _sharedBase[sid] || '';
+        });
+        return out;
+    }
+
+    // Components written elsewhere since this window read them: asked about
+    // together. Resolves true when the save can go on.
+    function _sdSharedChangedAsk(refusals) {
+        var names = refusals.map(function (r) { return r.name; });
+        return _sdChangedAsk(_sdT('A shared component was changed meanwhile'),
+            refusals.map(function (r) { return r.name + (r.at > 0 ? ' · ' + window.PGWsDates.text(r.at) : ''); }),
+            _sdT('These shared components were changed elsewhere after you opened them, and you changed them too. They are shown on every page that uses them.'),
+            _sdT('Not saved: {var:1}', names.join(', '))).then(function (choice) {
+            if (!choice) return false;
+            if (choice === 'mine') {
+                refusals.forEach(function (r) { _sharedBase[r.id] = r.seen; });
+                return true;
+            }
+            refusals.forEach(function (r) { delete _sharedDirty[r.id]; delete _sharedSnapshots[r.id]; });
+            return new Promise(function (done) {
+                prefetchShared(refusals.map(function (r) { return r.id; }), function () {
+                    if (selectedNode && !_sdAnyParent(selectedNode)) { selectedNode = null; selectedNodes = []; }
+                    _sdEditableInvalidate();
+                    render();
+                    done(true);
+                });
+            });
+        });
+    }
+
     // Push updated tree_json for each dirty shared component. Returns a
     // promise that settles when every push has been answered: the page save
     // that follows reads the widget trees on the server (a custom form's
     // fields come from there), so it must not overtake them. It is rejected
     // with _sdFormAnswersStop when the person kept the answers a push would
-    // delete: the save ends there.
+    // delete: the save ends there. The same with _sdChangedStop at the
+    // question about a component written elsewhere meanwhile.
     function _flushDirtyShared() {
         // A variant being edited is kept first: its props are on the nodes.
         _sdCoVarFinish();
@@ -107034,6 +107304,7 @@ const StyleDesigner = (function () {
         var token   = (typeof software_token !== 'undefined') ? software_token : '';
         var pending = [];
         var refused = [];   // pushes held back for the question about answers
+        var changed = [];   // pushes of components written elsewhere meanwhile
         // A content-level operator writes only a component opened to them,
         // through content_update: the server takes what their level allows
         // (as it does for a page) and answers with the tree it stored.
@@ -107061,13 +107332,18 @@ const StyleDesigner = (function () {
                 credentials: 'same-origin',
                 body: JSON.stringify({
                     action: 'shared_component', sub_action: contentLevel ? 'content_update' : 'update',
-                    id: sid, tree_json: currentJson, token: token,
+                    id: sid, tree_json: currentJson, token: token, base_hash: _sharedBase[sid] || '',
                     form_answers: _sdFormAnswersWord, form_answers_keep: _sdFormAnswersKeep
                 })
             }).then(function (r) { return r.json(); }).then(function (resp) {
                 if (resp && resp.code === 'form_answers') {
                     _sharedDirty[sid] = true;
                     refused.push(resp);
+                    return;
+                }
+                if (resp && resp.code === 'component_changed') {
+                    _sharedDirty[sid] = true;
+                    changed.push(resp);
                     return;
                 }
                 // Refused — a loop of nested components, for one: it stays
@@ -107077,6 +107353,7 @@ const StyleDesigner = (function () {
                     if (resp && resp.message) sdToast(esc(resp.message), 'error', 8000);
                     return;
                 }
+                if (resp.base_hash) _sharedBase[sid] = resp.base_hash;
                 // A content-level save may keep less than was sent; the
                 // editor then shows what was written instead.
                 if (contentLevel && typeof resp.tree_json === 'string') {
@@ -107105,6 +107382,12 @@ const StyleDesigner = (function () {
         });
         return Promise.all(pending).then(function () {
             if (redraw) { _sdEditableInvalidate(); render(); }
+            if (changed.length) {
+                return _sdSharedChangedAsk(changed).then(function (yes) {
+                    if (yes) return _flushDirtyShared();
+                    throw _sdChangedStop;
+                });
+            }
             if (!refused.length) return;
             return _sdFormAnswersAsk(refused).then(function (yes) {
                 if (yes) return _flushDirtyShared();
