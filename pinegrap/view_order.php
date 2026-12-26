@@ -3016,12 +3016,16 @@ if (!$_POST) {
         $output_workspace_button = ws_record_button($user, 'order', $id, lang('Order') . ' ' . $order_number, 'menu-item pg-link-body-emphasis');
     }
 
+    // Goods that arrived broken, were lost or were the wrong ones.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_send_again.php');
+    list($output_send_again_menu_item, $output_send_again_modal) = pg_order_send_again_panel($head_order, $liveform);
+
     // The bar keeps the everyday work (Mark as paid, Refund, Print, Cancel
     // Order); the payment provider's panel, the integrations and the
     // workspace go into the three-dots menu, so the bar never holds more
     // than four buttons beside the primary one.
     $toolbar_more = array_values(array_filter(array_merge(
-        array($output_send_cards_menu_item, $output_undo_paid_menu_item, $output_gateway_menu_item),
+        array($output_send_again_menu_item, $output_send_cards_menu_item, $output_undo_paid_menu_item, $output_gateway_menu_item),
         $output_parasut_menu_items,
         $output_erp_menu_items,
         array($output_workspace_button)
@@ -3243,6 +3247,7 @@ if (!$_POST) {
             (($status == 'cancelled') && ($order_cancellation_reason !== ''))
                 ? h(lang(array('string' => 'Cancellation reason: {var:1}', 'vars' => array($order_cancellation_reason))))
                 : '',
+            implode(' · ', pg_order_follow_head($head_order)),
         ),
         'actions' => pg_screen_toolbar(array(
                     'primary' => $output_mark_paid_button,
@@ -3348,6 +3353,7 @@ if (!$_POST) {
     ' .
         $output_payment_refund_modal .
         $output_cancel_modal .
+        $output_send_again_modal .
         $output_refund_modal .
         $output_erp_forms .
         $output_parasut_forms .
@@ -3717,6 +3723,28 @@ if (!$_POST) {
         }
 
         go(URL_SCHEME . HOSTNAME . OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/view_order.php?id=' . $id . '&send_to=' . urlencode($liveform->get_field_value('send_to')));
+
+    // if goods of the order are sent again
+    } elseif ($liveform->get_field_value('submit_send_again') == 'send') {
+
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_send_again_make.php');
+
+        $order_id = $id;
+        $send_again = pg_order_send_again_make(db_item("SELECT * FROM orders WHERE id = '" . $order_id . "'"), $_POST);
+
+        foreach ($send_again['errors'] as $send_again_field => $send_again_error) {
+            $liveform->mark_error($send_again_field, h($send_again_error));
+        }
+
+        if (!$send_again['errors']) {
+            $liveform->remove_form();
+            $order_id = $send_again['order_id'] ?: $send_again['before'];
+            $liveform->add_notice(($send_again['order_id'] < 1)
+                ? lang('The goods had already been sent again: this is the order that was made. No other was made.')
+                : (lang('The goods are sent again with this order.') . ' ' . ($send_again['mailed'] ? lang('The customer is told by e-mail.') : lang('The customer was not told: no e-mail could be sent.'))));
+        }
+
+        go(URL_SCHEME . HOSTNAME . OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/view_order.php?id=' . ($order_id ?: $id) . '&send_to=' . urlencode(is_scalar($_POST['send_to'] ?? null) ? (string) $_POST['send_to'] : ''));
 
     // if the operator sends the gift cards of an order that is not paid yet
     } elseif ($liveform->get_field_value('submit_send_gift_cards') == 'send') {

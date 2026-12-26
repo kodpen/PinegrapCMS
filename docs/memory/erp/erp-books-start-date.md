@@ -4,7 +4,7 @@ description: Accounting switched on in a shop that sold for years: the day the b
 ---
 
 ## Which orders are still to be invoiced?
-- One answer, `includes/erp/books_start.php`: a complete or exported order with no invoice here, placed on or after the day the books start, not marked "Invoiced outside Pinegrap". In PHP `erp_order_to_invoice()` and `erp_order_kept_out()`, in SQL `erp_order_to_invoice_sql('waiting' | 'before' | 'outside')`; a test holds the two together.
+- One answer, `includes/erp/books_start.php`: a complete or exported order with no invoice here, placed on or after the day the books start, not marked "Invoiced outside Pinegrap" and not goods sent again at no price (`sent_again`, `commerce/order-sent-again.md`). In PHP `erp_order_to_invoice()` and `erp_order_kept_out()`, in SQL `erp_order_to_invoice_sql('waiting' | 'before' | 'outside')`; a test holds the two together.
 - A new screen, report or job that counts or offers an order without an invoice asks there, never `erp_invoice_id = 0` alone.
 
 ## What is the day the books start?

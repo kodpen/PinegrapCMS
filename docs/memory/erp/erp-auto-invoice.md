@@ -16,7 +16,7 @@ description: An order's invoice issued on its own once it is paid or shipped (co
 - Not hooked: ShipWorks, API-created orders.
 
 ## Who decides?
-- `erp_auto_invoice_decision()` (pure, `includes/erp/order_bridge.php`, `tests/erp_auto_invoice_test.php`) answers '' or a reason: off, trigger, status (not complete/exported), counter_sale (`type = local`, invoiced at the till), marketplace (unless its switch is on), invoiced, invoiced_outside and before_books (`erp-books-start-date.md`), cancelled_before (left to the operator), below_minimum, no_tax_number, unpaid, tax_number_differs (held, bell: erp-order-tax-number-difference.md).
+- `erp_auto_invoice_decision()` (pure, `includes/erp/order_bridge.php`, `tests/erp_auto_invoice_test.php`) answers '' or a reason: off, trigger, status (unfinished), counter_sale (`type = local`, invoiced at the till), marketplace (unless its switch is on), invoiced, invoiced_outside, sent_again, before_books (`erp-books-start-date.md`), cancelled_before (the operator decides), below_minimum, no_tax_number, unpaid, tax_number_differs (held, bell: erp-order-tax-number-difference.md).
 - A filtered or kept-out order gets no bell row.
 - Paid is `paid_at > 0`, `erp_on_account = 1` or `total <= 0` (gift card or discount). Shipped asks for no payment.
 - The minimum compares the whole sale (`total + gift_card_discount`) in the home currency (`pg_order_base_amount()`, #12714); the tax number is the invoice's (`erp_auto_invoice_buyer_tax_number()`): the order's account, else the contact's, else the contact. Empty or 11111111111 is none.

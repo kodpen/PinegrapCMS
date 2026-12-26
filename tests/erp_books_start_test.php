@@ -110,7 +110,7 @@ function test_erp_books_start_sql_agrees_with_the_function()
 
 	$pdo = new PDO('sqlite::memory:');
 	$pdo->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
-	$pdo->exec('CREATE TABLE orders (id INTEGER, status TEXT, erp_invoice_id INTEGER, erp_invoiced_outside INTEGER, order_date INTEGER)');
+	$pdo->exec('CREATE TABLE orders (id INTEGER, status TEXT, erp_invoice_id INTEGER, erp_invoiced_outside INTEGER, order_date INTEGER, follows_kind TEXT)');
 	$start = 5000;
 	$orders = array();
 
@@ -118,34 +118,63 @@ function test_erp_books_start_sql_agrees_with_the_function()
 		foreach (array(0, 9) as $invoice) {
 			foreach (array(0, 1) as $outside) {
 				foreach (array(4999, 5000) as $day) {
-					$orders[] = array('id' => count($orders) + 1, 'status' => $status, 'erp_invoice_id' => $invoice, 'erp_invoiced_outside' => $outside, 'order_date' => $day);
+					foreach (array('', 'exchange', 'resend_lost') as $kind) {
+						$orders[] = array('id' => count($orders) + 1, 'status' => $status, 'erp_invoice_id' => $invoice, 'erp_invoiced_outside' => $outside, 'order_date' => $day, 'follows_kind' => $kind);
+					}
 				}
 			}
 		}
 	}
 
 	foreach ($orders as $order) {
-		$pdo->prepare('INSERT INTO orders VALUES (?, ?, ?, ?, ?)')->execute(array_values($order));
+		$pdo->prepare('INSERT INTO orders VALUES (?, ?, ?, ?, ?, ?)')->execute(array_values($order));
 	}
 
-	$facts = array('start' => $start, 'outside' => true);
+	$facts = array('start' => $start, 'outside' => true, 'resent' => true);
 	$read = function ($group) use ($pdo, $facts) {
 		return array_map('intval', $pdo->query('SELECT id FROM orders WHERE ' . erp_order_to_invoice_sql($group, 'orders', $facts) . ' ORDER BY id')->fetchAll(PDO::FETCH_COLUMN));
 	};
 	$expected = array('waiting' => array(), 'before' => array(), 'outside' => array());
+	$sent_again = 0;
 
 	foreach ($orders as $order) {
 		if (erp_order_to_invoice($order, $start)) {
 			$expected['waiting'][] = $order['id'];
 		} elseif (in_array($order['status'], array('complete', 'exported'), true) && ($order['erp_invoice_id'] === 0)) {
-			$expected[(erp_order_kept_out($order, $start) === 'before_books') ? 'before' : 'outside'][] = $order['id'];
+			$why = erp_order_kept_out($order, $start);
+
+			// Goods sent again are counted in no group.
+			if ($why === 'sent_again') {
+				$sent_again++;
+			} else {
+				$expected[($why === 'before_books') ? 'before' : 'outside'][] = $order['id'];
+			}
 		}
 	}
+
+	pg_assert_same(4, $sent_again);
 
 	foreach ($expected as $group => $ids) {
 		pg_assert_true(count($ids) > 0, $group);
 		pg_assert_same($ids, $read($group), $group);
 	}
+}
+
+// An order of goods sent again waits for no invoice; one given in exchange is
+// a sale with a price of its own and does.
+function test_erp_books_start_goods_sent_again_wait_for_no_invoice()
+{
+	foreach (array('resend_broken', 'resend_lost', 'resend_wrong', 'resend_other') as $kind) {
+		$order = erp_books_start_test_order(array('total' => '0', 'follows_kind' => $kind));
+		pg_assert_same('sent_again', erp_order_kept_out($order, 0), $kind);
+		pg_assert_false(erp_order_to_invoice($order, 0), $kind);
+		pg_assert_same('sent_again', erp_auto_invoice_decision('order_shipped', 'order_shipped', $order, ''), $kind);
+	}
+
+	$exchange = erp_books_start_test_order(array('follows_kind' => 'exchange'));
+	pg_assert_same('', erp_order_kept_out($exchange, 0));
+	pg_assert_same('', erp_auto_invoice_decision('order_shipped', 'order_shipped', $exchange, ''));
+	pg_assert_same('invoiced_outside', erp_order_kept_out(erp_books_start_test_order(array('follows_kind' => 'resend_lost', 'erp_invoiced_outside' => '1')), 0));
 }
 
 // Before the upgrade there is no column to name and nothing is kept out.
@@ -155,6 +184,7 @@ function test_erp_books_start_sql_before_the_upgrade()
 
 	foreach (array('waiting', 'before', 'outside') as $group) {
 		pg_assert_false(strpos(erp_order_to_invoice_sql($group, 'orders', $facts), 'erp_invoiced_outside') !== false, $group);
+		pg_assert_false(strpos(erp_order_to_invoice_sql($group, 'orders', $facts), 'follows_kind') !== false, $group);
 	}
 
 	pg_assert_contains('AND (1 = 0)', erp_order_to_invoice_sql('before', 'orders', $facts));
@@ -239,4 +269,12 @@ function test_erp_books_start_every_place_asks_the_one_answer()
 	$bridge = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/erp/order_bridge.php');
 	$writer = substr($bridge, strpos($bridge, 'function erp_invoice_from_order('), 2200);
 	pg_assert_true(strpos($writer, 'erp_order_is_outside(') < strpos($writer, 'erp_invoice_from_order_locked('), 'the writer asks under the order\'s lock, before it writes');
+}
+
+function test_the_screens_read_the_kind_that_keeps_an_order_out()
+{
+	foreach (array('includes/erp/order_flow.php', 'includes/fn/erp_waybill_list.php') as $file) {
+		$source = (string) file_get_contents(__DIR__ . '/../pinegrap/' . $file);
+		pg_assert_true(preg_match("/(?:SELECT|'select' =>)[^;]*pg_schema_has\\('orders', 'follows_kind'\\)[^;]*AS follows_kind/", $source) === 1, $file . ' reads orders.follows_kind');
+	}
 }
