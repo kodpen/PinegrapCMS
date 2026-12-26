@@ -13,7 +13,7 @@ priority: 8
 ## What did the owner fix?
 - One keeper a site, never two.
 - When duties are given it works out at once which rights they need and asks once; after that it never asks to do that work, since nobody is signed in when it runs.
-- It spends the site's allowance, not that of the person who set it up.
+- It spends the site's whole allowance, not that of the person who set it up. The most it may use is a setting, and every figure of this plan is that setting's default ("kullanabileceği maks. da ayardan belirlenebilir, senin söylediklerin varsayılan olur").
 - A repeating wake needs the person's permission; a single wake at a set time it sets by itself.
 - It knows that its memory must be cleaned; writing an article it knows the site's other articles and links them; it reaches 3D, the canvas and web search.
 - The plan is complete before any step starts, and counts next year's leaps.
