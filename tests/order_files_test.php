@@ -185,8 +185,8 @@ function test_order_files_are_read_without_the_functions_of_a_page()
 		function lang($text) { return is_array($text) ? $text["string"] : $text; }
 		function db_items($sql) {
 			if (strpos($sql, "FROM form_data") === false) return array(array("id" => 7, "product_name" => "SET", "short_description" => "Breakfast set"));
-			$row = array("order_item_id" => 7, "part_product_id" => 0, "part_code" => null, "file_id" => 5, "data" => "a.png", "answer_name" => "artwork", "field_name" => "artwork", "stored_id" => 5, "file_name" => "a.png", "attachment" => 1, "folder_id" => 1);
-			return array($row, array("part_product_id" => 9, "part_code" => "CUP") + $row, array("part_product_id" => 88) + $row);
+			$row = array("order_item_id" => 7, "part_product_id" => 0, "part_code" => null, "part_title" => null, "file_id" => 5, "data" => "a.png", "answer_name" => "artwork", "field_name" => "artwork", "stored_id" => 5, "file_name" => "a.png", "attachment" => 1, "folder_id" => 1);
+			return array($row, array("part_product_id" => 9, "part_code" => "CUP") + $row, array("part_product_id" => 88) + $row, array("part_product_id" => 89, "part_title" => "Blue mug") + $row);
 		}
 		require PG_FUNCTIONS_DIR . "/includes/fn/order_files.php";
 		echo json_encode(array_column(pg_order_file_rows(1), "field_name"), JSON_UNESCAPED_UNICODE);';
@@ -195,5 +195,5 @@ function test_order_files_are_read_without_the_functions_of_a_page()
 	$answer = (string) shell_exec(escapeshellarg(PHP_BINARY) . ' ' . escapeshellarg($file) . ' 2>&1');
 	unlink($file);
 
-	pg_assert_same('["artwork","CUP – artwork","A removed product – artwork"]', $answer);
+	pg_assert_same('["artwork","CUP – artwork","A removed product – artwork","Blue mug – artwork"]', $answer);
 }

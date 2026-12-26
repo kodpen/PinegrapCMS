@@ -133,12 +133,14 @@ function pg_order_file_rows($order_id)
 
     // Asked here too: get_file.php has no pg_schema_has().
     $parts = ((string) db_value("SHOW COLUMNS FROM form_data LIKE 'part_product_id'") !== '');
+    $titled = $parts && ((string) db_value("SHOW COLUMNS FROM order_item_components LIKE 'product_title'") !== '');
 
     $answers = (array) db_items(
         "SELECT
             form_data.order_item_id,
             " . ($parts ? 'form_data.part_product_id' : '0') . " AS part_product_id,
             part.name AS part_code,
+            " . pg_order_part_answer_title_sql('part', $titled) . " AS part_title,
             form_data.file_id,
             form_data.data,
             form_data.name AS answer_name,
@@ -186,7 +188,7 @@ function pg_order_file_rows($order_id)
         $field = ((string) $answer['answer_name'] !== '') ? (string) $answer['answer_name'] : (string) $answer['field_name'];
 
         if ((int) $answer['part_product_id'] > 0) {
-            $field = (((string) $answer['part_code'] !== '') ? $answer['part_code'] : lang('A removed product')) . ' – ' . $field;
+            $field = pg_order_part_name($answer['part_title'], $answer['part_code'], 'code') . ' – ' . $field;
         }
 
         $rows[] = array(

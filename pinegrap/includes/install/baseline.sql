@@ -4455,6 +4455,7 @@ CREATE TABLE `order_item_components` (
   `stock_taken` int(10) unsigned DEFAULT NULL,
   `stock_returned` int(10) unsigned DEFAULT NULL,
   `unit_price` bigint(20) NOT NULL DEFAULT 0,
+  `product_title` varchar(255) NOT NULL DEFAULT '',
   PRIMARY KEY (`id`),
   KEY `idx_order_item` (`order_item_id`),
   KEY `idx_order` (`order_id`)

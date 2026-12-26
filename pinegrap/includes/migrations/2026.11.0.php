@@ -415,7 +415,7 @@ function upgrade_to_2026_11_0() {
 	upgrade_2026_11_0_file_version_artifact();  // 11.0.426
 	upgrade_2026_11_0_ai_change_chains();       // 11.0.427
 	upgrade_2026_11_0_delivered_told();         // 11.0.428
-	upgrade_2026_11_0_form_data_part();         // 11.0.STEPNO
+	upgrade_2026_11_0_form_data_part();         // 11.0.434
 
 }
 
@@ -3659,7 +3659,8 @@ function upgrade_2026_11_0_product_bundles() {
 
 	// stock_taken: the units the sale took from the stock; stock_returned: those
 	// a cancel put back. NULL is not recorded. unit_price: the price of the part
-	// itself at the sale, 0 not kept.
+	// itself at the sale, 0 not kept. product_title: the name it was sold under,
+	// '' not kept.
 	install_create_table('order_item_components', "CREATE TABLE order_item_components (
 		id             INT UNSIGNED NOT NULL AUTO_INCREMENT,
 		order_id       INT UNSIGNED NOT NULL DEFAULT 0,
@@ -3670,6 +3671,7 @@ function upgrade_2026_11_0_product_bundles() {
 		stock_taken    INT UNSIGNED NULL DEFAULT NULL,
 		stock_returned INT UNSIGNED NULL DEFAULT NULL,
 		unit_price     BIGINT NOT NULL DEFAULT 0,
+		product_title  VARCHAR(255) NOT NULL DEFAULT '',
 		PRIMARY KEY (id),
 		KEY idx_order_item (order_item_id),
 		KEY idx_order (order_id)
@@ -15437,7 +15439,7 @@ function upgrade_2026_11_0_delivered_told() {
 
 }
 
-// 11.0.STEPNO - The answers of a bundle's parts. A part with a product form of
+// 11.0.434 - The answers of a bundle's parts. A part with a product form of
 // its own (a cup with a text engraved on it) is asked on the bundle's order
 // line, and part_product_id says which of the line's products an answer
 // belongs to; 0 is the line's own form, which every row so far is. Not read
@@ -15447,6 +15449,11 @@ function upgrade_2026_11_0_delivered_told() {
 // Added last and in place where the server can, else the table is copied
 // (install_heavy_tables()). No index: a line's answers are found by
 // order_item_id. A second run finds the column and does nothing.
+//
+// order_item_components.product_title is the name a part was sold under, as
+// order_items.product_title is the line's, so its answers and the contents
+// keep a name when the product is renamed or deleted. '' says it was not kept,
+// as for every bundle sold before the step; none is filled.
 function upgrade_2026_11_0_form_data_part() {
 
 	$columns = array(
@@ -15468,6 +15475,14 @@ function upgrade_2026_11_0_form_data_part() {
 		}
 
 	}
+
+	if (install_pass_spent() && install_table_exists('order_item_components') && !install_column_exists('order_item_components', 'product_title')) {
+
+		install_pause(lang(array('string' => 'The column {var:1} follows in the next pass', 'vars' => 'order_item_components.product_title')));
+
+	}
+
+	install_add_column('order_item_components', 'product_title', "VARCHAR(255) NOT NULL DEFAULT ''");
 
 	install_note(lang('Orders: an answer to a product form can belong to a product inside a bundle, and every page and print of the order shows it under that product. Orders so far stay as they are.'));
 

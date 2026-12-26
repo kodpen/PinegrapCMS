@@ -33,7 +33,7 @@ module: bundle_part_forms
 ## What must the next two PRs pass?
 - `pg_pfu_keep()` writes the part from `$field['part_product_id']`, and `pg_pfu_unit_in_line()` takes the pieces of the part in one set as `$each`. No caller gives either yet. `pg_pfu_drop_units_above()` counts by part already.
 
-## What is still open?
-- A part deleted from the catalog reads "A removed product": `order_item_components` keeps the id and pieces, no name. Proposed: a `product_title` column there, written when the sale keeps the contents. The architect decides.
+## What names a part that was renamed or deleted?
+- `order_item_components.product_title`, the name it was sold under: `order-line-product-title.md`. Its answers add "(no longer sold)" once it left the catalog.
 
 Related: [[product-bundle-parts-told]], [[personalised-goods-hunt]], [[cart-product-form-file-field]]

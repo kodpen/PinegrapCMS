@@ -892,7 +892,9 @@ function pg_pick_wave_order_codes(array $addresses)
  * and pack show them: each row shaped like an order line read with its
  * product (product_id, quantity per bundle unit, product_name, catalog_id,
  * code, short_description, image_name), with stock_taken (what the sale took,
- * null when not recorded) and stock_tracked. Lines with no rows are left out.
+ * null when not recorded) and stock_tracked. short_description is the name
+ * the part was sold under (pg_order_part_title_sql()), catalog_title the
+ * product's of today. Lines with no rows are left out.
  *
  * @param array $item_ids order_items.id
  * @return array order_items.id => rows, in the order they were written
@@ -908,7 +910,8 @@ function pg_pick_pack_bundle_components(array $item_ids)
 
     foreach (db_items(
         "SELECT order_item_components.order_item_id, order_item_components.product_id, order_item_components.quantity,
-            '' AS product_name, products.id AS catalog_id, products.name AS code, products.short_description, products.image_name,
+            '' AS product_name, products.id AS catalog_id, products.name AS code, " . pg_order_part_title_sql() . " AS short_description,
+            products.short_description AS catalog_title, products.image_name,
             " . (pg_schema_has('order_item_components', 'stock_taken') ? 'order_item_components.stock_taken' : 'NULL AS stock_taken') . ", products.inventory AS stock_tracked
         FROM order_item_components
         LEFT JOIN products ON products.id = order_item_components.product_id

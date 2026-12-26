@@ -16,6 +16,8 @@ if (!defined('PG_FUNCTIONS_DIR')) {
     exit;
 }
 
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_line_title.php');
+
 /**
  * The stored shipping form answers of a recipient, one row a value.
  *
@@ -141,7 +143,7 @@ function pg_recipient_city_line($district, $city)
  *               data, name, type, label and field_type ('' for a deleted
  *               field), file_name (NULL when the answer holds no file),
  *               part_product_id (the bundle's product the answer is about, 0
- *               for the line's own form) and part_code, and those of
+ *               for the line's own form), part_code and part_title, and those of
  *               pg_form_answer_text_sql()
  */
 function pg_recipient_line_rows($ship_to_id)
@@ -168,7 +170,8 @@ function pg_recipient_line_rows($ship_to_id)
             " . pg_form_answer_text_sql() . ",
             " . pg_pfu_order_file_name_sql() . " AS file_name,
             " . pg_form_data_part_column_sql() . ",
-            COALESCE(part.name, '') AS part_code
+            COALESCE(part.name, '') AS part_code,
+            " . pg_order_part_answer_title_sql('part', pg_form_data_part_ready() && pg_order_part_title_ready()) . " AS part_title
         FROM order_items
         INNER JOIN form_data ON form_data.order_item_id = order_items.id
         LEFT JOIN form_fields ON form_data.form_field_id = form_fields.id
@@ -183,7 +186,8 @@ function pg_recipient_line_rows($ship_to_id)
  * The product form answers as plain notes, "SKU (2): Label: answer", a rich
  * text answer as text. The number of the piece is written only for a line
  * answered more than once; an answer about a product inside a bundle has that
- * product's code after the line's, "SET / CUP (2): Label: answer".
+ * product's code after the line's, "SET / CUP (2): Label: answer", its name
+ * once the product is deleted.
  *
  * @param array $rows as pg_recipient_line_rows() returns them
  * @return string[]
@@ -206,7 +210,7 @@ function pg_recipient_line_notes($rows)
     foreach ($pieces as $forms) {
         foreach ($forms as $number => $form_rows) {
             $part = ((int) ($form_rows[0]['part_product_id'] ?? 0) > 0)
-                ? ' / ' . (((string) $form_rows[0]['part_code'] !== '') ? $form_rows[0]['part_code'] : lang('A removed product'))
+                ? ' / ' . pg_order_part_name($form_rows[0]['part_title'] ?? '', $form_rows[0]['part_code'] ?? '', 'code')
                 : '';
             $line = (string) $form_rows[0]['product_name'] . $part . ((count($forms) > 1) ? ' (' . $number . ')' : '');
 

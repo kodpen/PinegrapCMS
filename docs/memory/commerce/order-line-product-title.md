@@ -27,6 +27,10 @@ module: order_line_title
 
 ## What stays today's name?
 - A product with no name leaves the title empty: the line shows its code until the product is named.
-- The parts of a bundle (`order_item_components` has no title).
+
+## Which name does a part of a sold bundle show?
+- `order_item_components.product_title`, written once by `pg_bundle_take_stock()` at the sale, in the order's language; a rename or a deletion leaves it. Empty (sold before the column): today's name, else the code, else "A removed product".
+- `pg_order_part_title_sql()` reads it, `pg_order_part_name()` makes the text for every screen, paper, mail and API answer. A test fails when a query over `order_item_components` reads `products.short_description` itself.
+- It is a product's name, never a buyer's text: an erasure leaves it.
 
 Related: docs/memory/commerce/product-name-label.md, docs/memory/commerce/subscriptions-product-name.md

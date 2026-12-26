@@ -1173,20 +1173,6 @@ function pg_order_list_customer_html($text)
 }
 
 /**
- * A product's name (products.short_description) as plain text, unescaped. An
- * old name may carry a text editor's markup, which goes; any other "<" is
- * part of the name ("Cable <5 m", "<Şişli>") and stays, where strip_tags()
- * would drop it with everything after it. Pure.
- *
- * @param string|null $title
- * @return string
- */
-function pg_product_title_text($title)
-{
-    return trim((string) preg_replace('/<\/?(?:a|b|br|div|em|font|h[1-6]|i|img|li|ol|p|small|span|strong|sub|sup|u|ul)(?:\s[^<>]*)?\/?>/i', '', (string) $title));
-}
-
-/**
  * The Items cell: the first line's product and "+N more" for the others,
  * cut with an ellipsis when it is long.
  *
@@ -2029,15 +2015,16 @@ function pg_order_list_product_sql($product_id, $active, $bundles = false)
  * @param bool   $ready   order_item_components exists
  * @return string
  */
-function pg_order_list_bundle_name_sql($pattern, $ready)
+function pg_order_list_bundle_name_sql($pattern, $ready, $titled = false)
 {
     if (!$ready) {
         return '';
     }
 
     return ' OR (order_items.id IN (SELECT order_item_components.order_item_id FROM order_item_components'
-        . ' INNER JOIN products ON products.id = order_item_components.product_id'
-        . ' WHERE (products.name LIKE ' . $pattern . ') OR (products.short_description LIKE ' . $pattern . ')))';
+        . ($titled ? ' LEFT' : ' INNER') . ' JOIN products ON products.id = order_item_components.product_id'
+        . ' WHERE (products.name LIKE ' . $pattern . ') OR (products.short_description LIKE ' . $pattern . ')'
+        . ($titled ? ' OR (order_item_components.product_title LIKE ' . $pattern . ')' : '') . '))';
 }
 
 /**

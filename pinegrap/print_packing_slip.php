@@ -284,7 +284,7 @@ foreach ($order_items as $order_item) {
 
     foreach ($line_contents as $content_index => $content) {
         $output_contents .= '<li>' . pg_format_number($content['units'], 0) . ' × '
-            . pg_rtl_isolate(h(implode(' · ', array_filter(array($content['code'], $content['name']), 'strlen')) ?: lang('A removed product'))) . ($line_state[$content_index] ?? '') . '</li>';
+            . pg_rtl_isolate(h(implode(' · ', array_filter(array($content['code'], $content['name']), 'strlen')))) . ($line_state[$content_index] ?? '') . '</li>';
     }
 
     if ($output_contents !== '') {

@@ -131,3 +131,93 @@ function pg_order_line_titles_keep($order_id)
         }
     }
 }
+
+/**
+ * A product's name (products.short_description) as plain text, unescaped. An
+ * old name may carry a text editor's markup, which goes; any other "<" is
+ * part of the name ("Cable <5 m", "<Şişli>") and stays, where strip_tags()
+ * would drop it with everything after it. Pure.
+ *
+ * @param string|null $title
+ * @return string
+ */
+function pg_product_title_text($title)
+{
+    return trim((string) preg_replace('/<\/?(?:a|b|br|div|em|font|h[1-6]|i|img|li|ol|p|small|span|strong|sub|sup|u|ul)(?:\s[^<>]*)?\/?>/i', '', (string) $title));
+}
+
+/**
+ * Whether the upgrade has added order_item_components.product_title, the name
+ * a product inside a bundle was sold under (pg_bundle_take_stock()).
+ *
+ * @return bool
+ */
+function pg_order_part_title_ready()
+{
+    return pg_schema_has('order_item_components', 'product_title');
+}
+
+/**
+ * The SQL of the name of a product inside a sold bundle: the one the sale
+ * kept, else the product's name of today, NULL or '' where there is neither.
+ * It takes the place of products.short_description in a query that reads
+ * order_item_components; pg_order_part_name() makes the text of it.
+ *
+ * @param string    $part    the alias of order_item_components
+ * @param string    $product the alias of products
+ * @param bool|null $ready   whether the column is there; null asks, which
+ *                           get_file.php cannot (it has no pg_schema_has())
+ * @return string
+ */
+function pg_order_part_title_sql($part = 'order_item_components', $product = 'products', $ready = null)
+{
+    return (($ready === null) ? pg_order_part_title_ready() : $ready)
+        ? "COALESCE(NULLIF(" . $part . ".product_title, ''), " . $product . ".short_description)"
+        : $product . ".short_description";
+}
+
+/**
+ * pg_order_part_title_sql() for a query that starts from the answers of
+ * product forms (form_data), whose part_product_id names the product.
+ *
+ * @param string    $product the alias of the part's products row
+ * @param bool|null $ready   as in pg_order_part_title_sql()
+ * @return string
+ */
+function pg_order_part_answer_title_sql($product = 'part', $ready = null)
+{
+    return (($ready === null) ? pg_order_part_title_ready() : $ready)
+        ? "COALESCE((SELECT order_item_components.product_title FROM order_item_components
+            WHERE (order_item_components.order_item_id = form_data.order_item_id) AND (order_item_components.product_id = form_data.part_product_id)
+                AND (order_item_components.product_title != '')
+            ORDER BY order_item_components.id LIMIT 1), " . $product . ".short_description)"
+        : $product . ".short_description";
+}
+
+/**
+ * How every screen, paper, mail and answer of a placed order names a product
+ * inside a bundle, plain text: by the name it was sold under, else the
+ * product's of today, else its code, else "A removed product".
+ *
+ * @param mixed  $title pg_order_part_title_sql()
+ * @param mixed  $code  products.name, null for a deleted product
+ * @param string $with  'title' the name alone; 'both' the name with the code
+ *                      in brackets, for the staff; 'code' the code where
+ *                      there is one, beside lines that go by theirs
+ * @return string
+ */
+function pg_order_part_name($title, $code, $with = 'title')
+{
+    $title = pg_product_title_text($title);
+    $code = trim((string) $code);
+
+    if (($title === '') && ($code === '')) {
+        return lang('A removed product');
+    }
+
+    if (($title === '') || (($with === 'code') && ($code !== ''))) {
+        return $code;
+    }
+
+    return (($with === 'both') && ($code !== '')) ? $title . ' (' . $code . ')' : $title;
+}

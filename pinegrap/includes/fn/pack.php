@@ -1150,7 +1150,8 @@ function pg_pack_finish(array $address, $user_id)
 
 /**
  * Names of products to show beside a short pack's missing units: the name
- * its pack line shows, else the product's short description, else its code.
+ * its pack line shows (a deleted product's too), else the product's short
+ * description, else its code.
  *
  * @param array $ids   product ids
  * @param array $lines the pack's lines (pg_pack_read())
@@ -1171,7 +1172,7 @@ function pg_pack_product_names(array $ids, array $lines = array())
     }
 
     foreach (array_reverse($lines) as $line) {
-        if (isset($out[(int) $line['product_id']]) && ((string) $line['name'] !== '')) {
+        if (in_array((int) $line['product_id'], $ids, true) && ((string) $line['name'] !== '')) {
             $out[(int) $line['product_id']] = (string) $line['name'];
         }
     }

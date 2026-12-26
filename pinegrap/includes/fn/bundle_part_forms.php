@@ -23,6 +23,7 @@ if (!defined('PG_FUNCTIONS_DIR')) {
     exit;
 }
 
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_line_title.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_form_pieces.php');
 
 /**
@@ -218,11 +219,13 @@ function pg_order_form_parts($order_id)
 /**
  * What a part's product says today, for a SELECT with products joined.
  *
+ * @param string $title the SQL of its name: pg_order_part_title_sql() where
+ *                      the sale's contents are read
  * @return string
  */
-function pg_order_form_part_columns_sql()
+function pg_order_form_part_columns_sql($title = 'products.short_description')
 {
-    return "products.id AS catalog_id, products.name, products.short_description, products.form_name, products.form_quantity_type, "
+    return "products.id AS catalog_id, products.name, " . $title . " AS short_description, products.form_name, products.form_quantity_type, "
         . (pg_schema_has('products', 'recycled') ? 'products.recycled' : '0') . " AS recycled";
 }
 
@@ -241,7 +244,7 @@ function pg_order_form_part_contents(array $bundles)
 
     if (pg_schema_has('order_item_components')) {
         foreach ((array) db_items(
-            "SELECT order_item_components.order_item_id, order_item_components.product_id, order_item_components.quantity, " . $columns . "
+            "SELECT order_item_components.order_item_id, order_item_components.product_id, order_item_components.quantity, " . pg_order_form_part_columns_sql(pg_order_part_title_sql()) . "
             FROM order_item_components
             LEFT JOIN products ON products.id = order_item_components.product_id
             WHERE order_item_components.order_item_id IN (" . implode(',', array_map('intval', array_keys($bundles))) . ")
@@ -273,52 +276,26 @@ function pg_order_form_part_contents(array $bundles)
 }
 
 /**
- * The name of a part above its form, plain text: for the staff with its code,
- * for the buyer as the store names it, in the language of the page. A part
+ * The name of a part above its form, plain text (pg_order_part_name()): for
+ * the staff with its code, for the buyer in the language of the page. A part
  * that left the catalog says so.
  *
- * @param array $part  a row of pg_order_form_parts_ordered()
+ * @param array $part  a row of pg_order_form_parts_ordered(), or its title,
+ *                     code and gone
  * @param bool  $staff
  * @return string
  */
-function pg_order_part_name(array $part, $staff)
+function pg_order_part_form_name(array $part, $staff)
 {
-    $title = pg_product_title_text($part['title']);
+    $name = pg_order_part_name($part['title'], $part['code'], $staff ? 'both' : 'title');
 
-    if (($title === '') && ($part['code'] === '')) {
-        return lang('A removed product');
+    if ((trim($part['code']) === '') && (pg_product_title_text($part['title']) === '')) {
+        return $name;
     }
 
-    $name = $staff
-        ? pg_bundle_item_label(array('name' => $part['code'], 'short_description' => $title))
-        : (string) pg_tr_data_text(pg_product_store_name($title, $part['code']));
+    $name = $staff ? $name : (string) pg_tr_data_text($name);
 
     return $part['gone'] ? lang(array('string' => '{var:1} (no longer sold)', 'vars' => array($name))) : $name;
-}
-
-/**
- * The names of parts for the staff (pg_order_part_name()), for a reader of
- * many orders at once. No part, no query.
- *
- * @param int[] $parts product ids
- * @return array product id => plain text
- */
-function pg_order_part_names(array $parts)
-{
-    $parts = array_values(array_unique(array_filter(array_map('intval', $parts))));
-
-    if (!$parts) {
-        return array();
-    }
-
-    $names = array_fill_keys($parts, lang('A removed product'));
-
-    foreach ((array) db_items("SELECT " . pg_order_form_part_columns_sql() . " FROM products WHERE products.id IN (" . implode(',', $parts) . ")") as $row) {
-        $names[(int) $row['catalog_id']] = pg_order_part_name(array(
-            'title' => (string) $row['short_description'], 'code' => (string) $row['name'], 'gone' => !empty($row['recycled'])), true);
-    }
-
-    return $names;
 }
 
 /**
@@ -332,7 +309,7 @@ function pg_order_part_names(array $parts)
  */
 function pg_order_part_legend(array $part, $piece, $staff)
 {
-    $legend = pg_order_part_name($part, $staff);
+    $legend = pg_order_part_form_name($part, $staff);
 
     if ($staff) {
         $legend = lang('Form') . ': ' . $legend;
@@ -585,7 +562,7 @@ function pg_order_parts_unasked($order_id)
     $names = array();
 
     foreach ((array) db_items(
-        "SELECT order_item_components.order_item_id, products.id, products.name, products.short_description
+        "SELECT order_item_components.order_item_id, products.id, products.name, " . pg_order_part_title_sql() . " AS short_description
         FROM order_item_components
         INNER JOIN products ON products.id = order_item_components.product_id
         WHERE (order_item_components.order_id = '" . (int) $order_id . "')
@@ -597,8 +574,7 @@ function pg_order_parts_unasked($order_id)
                 WHERE (form_data.order_item_id = order_item_components.order_item_id)
                     AND (form_data.part_product_id = order_item_components.product_id))
         ORDER BY order_item_components.id") as $row) {
-        $names[(int) $row['order_item_id']][(int) $row['id']] = pg_bundle_item_label(array(
-            'name' => $row['name'], 'short_description' => pg_product_title_text($row['short_description'])));
+        $names[(int) $row['order_item_id']][(int) $row['id']] = pg_order_part_name($row['short_description'], $row['name'], 'both');
     }
 
     return $names;

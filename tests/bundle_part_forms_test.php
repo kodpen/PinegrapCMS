@@ -86,9 +86,11 @@ function test_bundle_part_forms_a_part_no_longer_sold_keeps_its_answers()
 	pg_assert_same(array(9, 5, 77), array_column($parts, 'product_id'));
 	pg_assert_same(array(true, true, true), array_column($parts, 'gone'));
 	pg_assert_same(array(2, 1, 3), array_column($parts, 'pieces'));
-	pg_assert_same(lang('A removed product'), pg_order_part_name($parts[0], true));
-	pg_assert_contains('P5', pg_order_part_name($parts[1], true));
-	pg_assert_true(pg_order_part_name($parts[1], true) !== pg_order_part_name(array('gone' => false) + $parts[1], true), 'nothing says it is no longer sold');
+	pg_assert_same(lang('A removed product'), pg_order_part_form_name($parts[0], true));
+	pg_assert_contains('P5', pg_order_part_form_name($parts[1], true));
+	pg_assert_same(lang(array('string' => '{var:1} (no longer sold)', 'vars' => array('Blue mug'))),
+		pg_order_part_form_name(array('title' => 'Blue mug', 'code' => '', 'gone' => true), true), 'a deleted part goes by the name it was sold under');
+	pg_assert_true(pg_order_part_form_name($parts[1], true) !== pg_order_part_form_name(array('gone' => false) + $parts[1], true), 'nothing says it is no longer sold');
 }
 
 function test_bundle_part_forms_no_answer_gives_no_part()
@@ -264,14 +266,15 @@ function test_bundle_part_forms_every_page_of_an_order_shows_them()
 function test_bundle_part_forms_the_api_names_the_part()
 {
 	$row = array('order_item_id' => '7', 'part_product_id' => '0', 'quantity_number' => '1', 'form_field_id' => '3', 'name' => 'text', 'label' => 'Text', 'data' => 'Own',
-		'file_id' => '0', 'file_name' => null, 'file_size' => null, 'file_type' => null, 'part_name' => null, 'part_title' => null);
-	$answers = api_order_item_answers_present(array($row, array('part_product_id' => '9', 'part_name' => 'CUP', 'part_title' => 'Cup', 'form_field_id' => '4', 'data' => 'Ada') + $row), 'https://shop.example/');
+		'file_id' => '0', 'file_name' => null, 'file_size' => null, 'file_type' => null, 'part_code' => null, 'part_title' => null);
+	$answers = api_order_item_answers_present(array($row, array('part_product_id' => '9', 'part_code' => 'CUP', 'part_title' => 'Cup', 'form_field_id' => '4', 'data' => 'Ada') + $row), 'https://shop.example/');
 
 	pg_assert_same(null, $answers[7][0]['part'], 'the line\'s own form');
 	pg_assert_same(9, $answers[7][1]['part']['product_id']);
 	pg_assert_same(array('Own', 'Ada'), array_column($answers[7], 'value'));
 	pg_assert_same('OrderAnswerPart?', api_order_schema()['items'][0]['answers'][0]['part']);
-	pg_assert_same(array('product_id', 'name'), array_keys(api_order_answer_part_schema()));
+	pg_assert_same(array('product_id', 'name', 'product_title'), array_keys(api_order_answer_part_schema()));
+	pg_assert_same(array('product_id' => 9, 'name' => 'CUP', 'product_title' => 'Cup'), $answers[7][1]['part']);
 }
 
 // -- the column ---------------------------------------------------------------

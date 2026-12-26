@@ -1008,8 +1008,10 @@ function api_order_marketplace_notes($notes) {
 // bundle has no shelf, so whoever packs from this answer needs its products.
 // quantity counts the whole line, as the pick list does: three in each of two
 // sold bundles is 6. name is the product's name today, as a line's
-// catalogue_name, null once the product is deleted. Empty for a line that is
-// not a bundle and for one sold before its contents were kept. Pure.
+// catalogue_name, null once the product is deleted, and so is description;
+// product_title is what the order's screens and papers call it, the name it was
+// sold under. Empty for a line that is not a bundle and for one sold before its
+// contents were kept. Pure.
 function api_order_item_components_present($rows, $units) {
 
 	$out = array();
@@ -1019,7 +1021,8 @@ function api_order_item_components_present($rows, $units) {
 		$out[] = array(
 			'product_id'  => (int)$row['product_id'],
 			'name'        => ($row['code'] === null) ? null : (string)$row['code'],
-			'description' => ($row['short_description'] === null) ? null : pg_product_title_text($row['short_description']),
+			'description' => ($row['catalog_title'] === null) ? null : pg_product_title_text($row['catalog_title']),
+			'product_title' => pg_order_part_name($row['short_description'], $row['code']),
 			'quantity'    => max(0, (int)$row['quantity']) * max(0, (int)$units)
 		);
 
@@ -1041,6 +1044,7 @@ function api_order_item_answers($order_id) {
 
 	$rows = api_rows("SELECT form_data.order_item_id, form_data.quantity_number,
 			" . pg_form_data_part_column_sql() . ", part.name AS part_code,
+			" . pg_order_part_answer_title_sql('part', pg_form_data_part_ready() && pg_order_part_title_ready()) . " AS part_title,
 			form_data.form_field_id, form_data.data, form_data.file_id,
 			IF(form_data.name = '', COALESCE(form_fields.name, ''), form_data.name) AS name,
 			form_fields.label,
@@ -1127,7 +1131,8 @@ function api_order_item_answers_present($rows, $base_url) {
 			'file'     => $file,
 			'part'     => ($part_id > 0) ? array(
 				'product_id' => $part_id,
-				'name'       => isset($row['part_code']) ? (string)$row['part_code'] : null
+				'name'       => isset($row['part_code']) ? (string)$row['part_code'] : null,
+				'product_title' => pg_order_part_name($row['part_title'] ?? '', $row['part_code'] ?? '')
 			) : null
 		);
 
@@ -1160,12 +1165,14 @@ function api_order_answer_schema() {
 }
 
 // The product inside a bundle an answer is about: name as in the line's
-// components, null once the product is deleted.
+// components, null once the product is deleted, product_title the name it was
+// sold under.
 function api_order_answer_part_schema() {
 
 	return array(
 		'product_id' => 'integer',
-		'name'       => 'string?'
+		'name'       => 'string?',
+		'product_title' => 'string'
 	);
 
 }
@@ -3019,6 +3026,7 @@ function api_order_schema() {
 				'product_id'  => 'integer',
 				'name'        => 'string?',
 				'description' => 'string?',
+				'product_title' => 'string',
 				'quantity'    => 'integer'
 			)),
 			'proof'          => 'OrderProofState?'

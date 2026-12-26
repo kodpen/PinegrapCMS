@@ -36,6 +36,7 @@ if (!defined('PG_FUNCTIONS_DIR')) {
 }
 
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/bundle_parts.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_line_title.php');
 
 // The most components one bundle holds, and the most of one component.
 define('PG_BUNDLE_MAX_ITEMS', 50);
@@ -1227,7 +1228,9 @@ function pg_bundle_part_unit_price($price, $order, $base = null)
  * Take a sold bundle line off its components' stock and keep the contents
  * it was sold with in order_item_components, each with its cost and its own
  * selling price, so a later edit of the bundle or of a part's price never
- * changes this order, its return or its invoice.
+ * changes this order, its return or its invoice. The name each was sold
+ * under, in the language the order was made in, is written here and never
+ * again: a part renamed or deleted since keeps it (pg_order_part_name()).
  *
  * Each tracked component with stock left goes down by its quantity per
  * bundle times the line's quantity (pg_stock_order_take(), as a plain line)
@@ -1263,6 +1266,8 @@ function pg_bundle_take_stock($order_item_id, $bundle_id, $quantity, $source, $l
     // The same for the prices of the catalogue, which nothing works out
     // later: such a sale keeps none.
     $priced = $prices && !pg_base_move_waits('catalogue');
+    $titled = pg_order_part_title_ready();
+    $language = $titled ? pg_auto_campaign_order_language($order_id) : '';
 
     foreach (pg_bundle_items($bundle_id) as $component) {
         $product_id = (int) $component['product_id'];
@@ -1275,9 +1280,15 @@ function pg_bundle_take_stock($order_item_id, $bundle_id, $quantity, $source, $l
             $values[] = $priced ? pg_bundle_part_unit_price($component['price'], $order) : 0;
         }
 
+        if ($titled) {
+            $values[] = pg_tr_in_language($language, function () use ($component) {
+                return pg_order_line_title_seen($component['short_description']);
+            });
+        }
+
         db_q(
-            "INSERT INTO order_item_components (order_id, order_item_id, product_id, quantity, unit_cost" . ($prices ? ', unit_price' : '') . ")
-            VALUES (?, ?, ?, ?, ?" . ($prices ? ', ?' : '') . ")",
+            "INSERT INTO order_item_components (order_id, order_item_id, product_id, quantity, unit_cost" . ($prices ? ', unit_price' : '') . ($titled ? ', product_title' : '') . ")
+            VALUES (?, ?, ?, ?, ?" . ($prices ? ', ?' : '') . ($titled ? ', ?' : '') . ")",
             $values);
 
         // The component row keeps what this sale took (stock_taken), so a
