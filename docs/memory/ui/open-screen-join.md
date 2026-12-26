@@ -36,8 +36,7 @@ module: assistant_panel, list_table
 - `user_account`, `contact_group`, `campaign`, `form`, `comment`, `short_link`, `menu_item`, `common_region`: done, `open-screen-site-records.md`.
 - Without a list and edit screen of this kind: `setting`, `file`, `folder` (File Manager), `translation_update`, `exchange_rates` and the Workspace's own kinds (tasks, notes, channels, tables), which its screen reads itself.
 
-## How many are done?
-- #21609: 8 screens, the list and the edit screen of 4 kinds. Left: the other 34 kinds of the table, most with a list and an edit screen, about 65 screens. More lists show a done kind and can join with their line: Duplicate Products, a contact's orders, Content Review.
-- `edit_comment.php` and `edit_user.php` use `form_opened_values.php` already; the others are read first.
+## What can still join?
+- More lists show a done kind and can join with their line: Duplicate Products, a contact's orders, Content Review.
 
 Related: docs/memory/ui/open-screen-follows-assistant.md, docs/memory/core/form-left-open-hunt.md, docs/memory/ui/list-table-overview.md
