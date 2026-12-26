@@ -26,6 +26,9 @@
 - agent-question-stack-top-bar.md: Plan agent-question-stack, the channel bar (CT1): tabs left and four chips right in one row in place of the share row, the catch-up, pinned and open items lines; widths and the phone
 - agent-question-stack-top-panel.md: Plan agent-question-stack, the channel bar's one panel behind every chip (CT1) and the news pill over the conversation (CT2); which memory files the bar makes stale
 - agent-question-stack.md: Plan (owner 2026-12-24): a channel's top rows as one bar of tabs and chips, and the agent questions waiting for the reader as a stack of cards above the message box; steps CT1-CT2, AQS1-AQS4
+- agent-security-test-screen.md: Screens of the plan agent-security-test in words: the "Security test" part of an application agent's drawer and the token card in a channel for a routine's address
+- agent-security-test-steps.md: Steps XM1-XM5 of the plan agent-security-test: the engine, the "Security test" part of the drawer, the door route a pass opens, the token card, the trial
+- agent-security-test.md: Plan (owner 2026-12-26): the security test of an application agent, three security jobs over the API with its own key; a pass lets it set its own door; steps XM1-XM5
 - application-access-redraw-connect.md: Screens of plans/application-access-redraw.md in words: New application in a window under the Step line, Connect with the token first (AR4), the agent's set-up and its one start text (AR5)
 - application-access-redraw-screens.md: Screens of plans/application-access-redraw.md in words: the list's Access column of area tiles (AR1), the permission picker as rails (AR2), the application's window and its tabs (AR3)
 - application-access-redraw.md: Plan (owner 2026-12-24): Application Access drawn again: area tiles in the list, a rail an area, windows instead of drawers, the token first, one agent start text; steps AR1-AR6

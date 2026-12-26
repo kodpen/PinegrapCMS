@@ -30,7 +30,7 @@ StyleDesigner.registerBlockFamily(function (kit) {
         'skiresort-conditions': ['pg-ski-board'],
         'skiresort-lifts':      ['pg-ski-board'],
         'skiresort-slope-map':  ['pg-ski-green', 'pg-ski-blue', 'pg-ski-red', 'pg-ski-black'],
-        'skiresort-snow':       ['pg-ski-board']
+        'skiresort-snow':       ['pg-ski-board', 'pg-progress-fill']
     };
 
     // An entrance the operator can change or remove in the Interactions
@@ -251,7 +251,7 @@ StyleDesigner.registerBlockFamily(function (kit) {
                 ]),
                 kit.h('span', depth, 'h4 fw-bold mb-0')
             ]),
-            kit.div('progress', _sdT('Depth Bar'), [
+            kit.div('progress pg-progress-fill', _sdT('Depth Bar'), [
                 kit.div('progress-bar w-' + percent, _sdT('Depth'))
             ], [
                 { name: 'role', value: 'progressbar' },

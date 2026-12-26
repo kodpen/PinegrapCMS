@@ -64,6 +64,20 @@ function pg_shop_part_open($part, $on = null)
 }
 
 /**
+ * An order's delivery date was changed, or the order restored: a shop that is
+ * switched off looks again whether one can still be withdrawn from
+ * (pg_withdrawal_order_still_open()).
+ *
+ * @return void
+ */
+function pg_shop_off_delivery_changed()
+{
+    if (pg_shop_off()) {
+        pg_config_text_save('withdrawal_order_open', '');
+    }
+}
+
+/**
  * Ends the request with an error screen while a part of the shop is closed
  * (pg_shop_part_open()).
  *

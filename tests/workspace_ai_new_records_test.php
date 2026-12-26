@@ -132,7 +132,8 @@ function test_ai_new_records_told_and_line()
 	pg_assert_same('', ws_ai_new_line(null, $settled(0), false, 0));
 	pg_assert_same('', ws_ai_new_line(0, $settled(0), true, 0));
 	pg_assert_same(lang('No proposal stands under this answer.'), ws_ai_new_line(3, $settled(0), false, 0));
-	pg_assert_contains('1', ws_ai_new_line(3, $settled(1), false, 0), 'the number that stands there');
+	pg_assert_same(lang('Not everything this answer names stands under it.'), ws_ai_new_line(3, $settled(1), false, 0), 'said without a count');
+	pg_assert_same('', ws_ai_new_line(2, $settled(1, array(), 1), false, 0), 'one card for two equal ones is nothing left out');
 	pg_assert_contains('Meeting', ws_ai_new_line(3, $settled(3, $left), false, 0), 'what is left out is named to the person');
 	pg_assert_contains('10', ws_ai_new_line(10, $settled(10), false, 10), 'the eleventh change is said');
 

@@ -251,10 +251,11 @@ function ws_runs_ai_flow($asker, $value)
  * Pinegrap AI and to the answering model assistant. Whether the person who
  * asked reads the run is decided before, by its access.
  *
- * @param array $run ws_flow_runs row
+ * @param array $run   ws_flow_runs row
+ * @param array $asker ws_ai_asker()
  * @return bool
  */
-function ws_runs_ai_run_reached($run)
+function ws_runs_ai_run_reached($run, $asker)
 {
     $channel_id = ws_flow_run_channel_id($run);
 
@@ -262,9 +263,7 @@ function ws_runs_ai_run_reached($run)
         return true;
     }
 
-    $channel = ws_channel($channel_id);
-
-    return is_array($channel) && $channel && ws_ai_loop_channel_told($channel);
+    return ws_ai_loop_channel_told(ws_channel($channel_id), $asker);
 }
 
 /**
@@ -352,8 +351,8 @@ function ws_runs_ai_read_flow_runs($asker, &$state, $args)
 
     // Each run with its own access, as the API's run list reads them; a run
     // of a channel closed to whoever answers is passed over.
-    $page = ws_flow_runs_list($asker, $flow, array('limit' => $limit), function ($run) {
-        return ws_runs_ai_run_reached($run);
+    $page = ws_flow_runs_list($asker, $flow, array('limit' => $limit), function ($run) use ($asker) {
+        return ws_runs_ai_run_reached($run, $asker);
     });
     $rows = (array) $page['rows'];
     $results = ws_flow_runs_results($asker, $rows);
@@ -408,7 +407,7 @@ function ws_runs_ai_channel_reached($asker, $channel)
         && ((string) ($channel['kind'] ?? '') !== 'direct')
         && !ws_channel_is_assistant_talk($channel)
         && !ws_channel_is_mailbox($channel)
-        && ws_ai_loop_channel_told($channel)
+        && ws_ai_loop_channel_told($channel, $asker)
         && ws_can_read_channel($asker, $channel);
 }
 
