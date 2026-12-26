@@ -518,11 +518,19 @@ function pg_tax_outside_countries(array $lines, array $billing, $site_country, c
 }
 
 /**
- * pg_tax_outside_countries() of an order on the site. The zones are those of
- * now, and an order does not keep the zone it was in: one placed before a
- * zone last lost a place (pg_store_tax_area_shrunk()) may have been taxed at
- * a zone's 0 and answers nothing. A counter sale and a marketplace order are
- * not taxed on the buyer's address, an exempt one has its own reason.
+ * The foreign countries a placed or an open order's lines went to without tax
+ * because no tax zone covered the address. The reason kept on the lines
+ * decides (pg_order_tax_reason_countries()), whatever became of the zones and
+ * the products since.
+ *
+ * An order without a reason on any line is older than the column, or has
+ * nothing to explain, and is asked by pg_tax_outside_countries(). The zones
+ * are then those of now, and an order does not keep the zone it was in: one
+ * placed before a zone last lost a place (pg_store_tax_area_shrunk()) may
+ * have been taxed at a zone's 0 and answers nothing.
+ *
+ * A counter sale and a marketplace order are not taxed on the buyer's
+ * address, an exempt one has its own reason.
  *
  * @param int $order_id
  * @return array ISO code => the country's name as the site stores it
@@ -543,37 +551,36 @@ function pg_vat_order_outside_countries($order_id)
     }
 
     // An open order was taxed for the page being drawn.
-    if (((string) $order['status'] === 'incomplete')
-        ? !pg_tax_switched_on()
-        : ((int) $order['order_date'] <= (int) pg_config_text(PG_TAX_AREA_SHRUNK))) {
+    $open = ((string) $order['status'] === 'incomplete');
+
+    if ($open && !pg_tax_switched_on()) {
         return array();
     }
 
-    $pickup = pg_schema_has('shipping_methods', 'stock_location_id');
-    $lines = (array) db_items(
-        "SELECT order_items.price, order_items.tax_rate, order_items.tax_total, order_items.ship_to_id,
-            " . (pg_schema_has('order_items', 'tax_country') ? 'order_items.tax_country' : "'' AS tax_country") . ",
-            products.taxable, products.tax_rate AS product_rate,
-            " . (pg_schema_has('products', 'tax_class') ? 'products.tax_class' : "'' AS tax_class") . ",
-            ship_tos.country AS ship_country, ship_tos.state AS ship_state,
-            " . ($pickup ? 'shipping_methods.stock_location_id' : '0') . " AS pickup
-        FROM order_items
-        LEFT JOIN products ON products.id = order_items.product_id
-        LEFT JOIN ship_tos ON ship_tos.id = order_items.ship_to_id" . ($pickup ? "
-        LEFT JOIN shipping_methods ON shipping_methods.id = ship_tos.shipping_method_id" : '') . "
-        WHERE order_items.order_id = '" . $order_id . "'" . pg_order_item_active_sql() . "
-        ORDER BY order_items.id");
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_tax_reason.php');
+
+    $lines = pg_orders_tax_reason_lines(array($order_id))[$order_id] ?? array();
+    $site_country = (string) pg_erp_store_country();
+    $countries = pg_order_tax_reason_countries($lines, (string) $order['billing_country'], $site_country);
+
+    if ($countries === null) {
+        if (!$open && ((int) $order['order_date'] <= (int) pg_config_text(PG_TAX_AREA_SHRUNK))) {
+            return array();
+        }
+
+        $countries = pg_tax_outside_countries(
+            $lines,
+            array('country' => $order['billing_country'], 'state' => $order['billing_state']),
+            $site_country,
+            function ($country, $state) {
+                return pg_tax_rate_for_buyer_address($country, $state, date('Y-m-d')) !== false;
+            }
+        );
+    }
 
     $names = array();
 
-    foreach (pg_tax_outside_countries(
-        $lines,
-        array('country' => $order['billing_country'], 'state' => $order['billing_state']),
-        (string) pg_erp_store_country(),
-        function ($country, $state) {
-            return pg_tax_rate_for_buyer_address($country, $state, date('Y-m-d')) !== false;
-        }
-    ) as $code) {
+    foreach ($countries as $code) {
         $names[$code] = (string) db_value("SELECT name FROM countries WHERE code = '" . e($code) . "'");
     }
 

@@ -283,12 +283,20 @@ function pg_visitor_pages_views($first, $last)
         return array();
     }
 
-    $rows = db_items("SELECT page_name, item_type, item_id, SUM(views) AS views
-        FROM visitor_content_hourly
-        WHERE stat_date >= '" . e($first) . "' AND stat_date <= '" . e($last) . "'
-        GROUP BY page_name, item_type, item_id
-        ORDER BY views DESC
-        LIMIT " . PG_VISITOR_PAGES_DEPTH);
+    // Grouped by the name's checksums and the name read by the first row of
+    // each group: with the name itself the temporary table is too wide for
+    // memory on a site with many pages.
+    $rows = db_items("SELECT first_row.page_name, first_row.item_type, first_row.item_id, ranked.total_views AS views
+        FROM (
+            SELECT MIN(id) AS first_id, SUM(views) AS total_views
+            FROM visitor_content_hourly
+            WHERE stat_date >= '" . e($first) . "' AND stat_date <= '" . e($last) . "'
+            GROUP BY " . pg_visitor_name_group_sql() . ", item_type, item_id
+            ORDER BY total_views DESC, first_id ASC
+            LIMIT " . PG_VISITOR_PAGES_DEPTH . "
+        ) AS ranked
+        INNER JOIN visitor_content_hourly AS first_row ON first_row.id = ranked.first_id
+        ORDER BY ranked.total_views DESC, ranked.first_id ASC");
 
     return is_array($rows) ? $rows : array();
 }

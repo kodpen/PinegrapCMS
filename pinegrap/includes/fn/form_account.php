@@ -280,24 +280,30 @@ function pg_form_account_no_link_text($mailed)
 }
 
 /**
- * Whether a kiosk's visitor may not open the page a form leads on to: it is
- * for those who signed in, and a form signs nobody in there. The form's own
+ * Whether a visitor may not open the page a form leads on to: it is for
+ * those who signed in, and a form signs nobody in in kiosk mode or on a site
+ * that does not say whether an address has an account. The form's own
  * message is shown instead of a sign-in screen, for a new account and for an
  * address that has one alike.
  *
- * @param int $page_id the form's next page
+ * @param int $page_id      the form's next page
+ * @param int $form_page_id
  * @return bool
  */
-function pg_form_account_page_shut($page_id)
+function pg_form_account_page_shut($page_id, $form_page_id)
 {
-    return pg_form_account_in_kiosk($_SESSION) && !USER_LOGGED_IN
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/account_opening.php');
+
+    return !USER_LOGGED_IN
+        && (pg_form_account_in_kiosk($_SESSION) || pg_account_opening_form_page_quiet($form_page_id))
         && !check_view_access((int) db_value("SELECT page_folder FROM page WHERE page_id = '" . (int) $page_id . "'"));
 }
 
 /**
  * The lines a form's confirmation message ends with after an account was
- * opened in kiosk mode: that it was, and that its link is in the e-mail. Told
- * once; '' outside a kiosk.
+ * opened in kiosk mode: that it was, and that its link is in the e-mail. On a
+ * site that does not say whether an address has an account, the one sentence
+ * of every address. Told once; '' elsewhere.
  *
  * @return string HTML
  */
@@ -311,6 +317,12 @@ function pg_form_account_message_html()
 
     $ids = array_keys($notes);
     $entry = pg_form_account_note('custom_form_auto_registration', (int) end($ids), true);
+
+    if (!empty($entry['one_answer'])) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/account_opening.php');
+
+        return '<p>' . h(pg_account_opening_sentence()) . '</p>';
+    }
 
     return (is_array($entry) && !empty($entry['link_mailed']))
         ? '<p>' . h(lang('We have created a new account for you on our site.')) . ' ' . h(pg_form_account_no_link_text(true)) . '</p>'

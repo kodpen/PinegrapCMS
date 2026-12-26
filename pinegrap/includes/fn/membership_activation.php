@@ -17,9 +17,7 @@ if (!defined('PG_FUNCTIONS_DIR')) {
     exit;
 }
 
-// How long the links of an activation e-mail are accepted, in seconds: as
-// long as a set password link (pg_set_password_link_live()).
-define('PG_MEMBERSHIP_ACTIVATION_TTL', 86400);
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/link_request.php');
 
 /**
  * An address as it is told to somebody it may not belong to: its first letter
@@ -72,29 +70,6 @@ function pg_membership_activation_route($allowed, $contact, $email, $proven)
 }
 
 /**
- * A link's token: 64 lower-case hex characters. Only its SHA-256 is stored.
- *
- * @return string
- */
-function pg_membership_activation_token()
-{
-    return bin2hex(random_bytes(32));
-}
-
-/**
- * The token of a request ($_GET or $_POST), '' when it holds none. Pure.
- *
- * @param mixed $source
- * @return string
- */
-function pg_membership_activation_token_in($source)
-{
-    $token = is_array($source) ? ($source['t'] ?? null) : null;
-
-    return (is_string($token) && (preg_match('/^[0-9a-f]{64}$/D', $token) === 1)) ? $token : '';
-}
-
-/**
  * The mark of a mailbox kept beside a pending activation, so the address the
  * e-mail went to is compared later without being kept. '' for no address.
  * Pure.
@@ -122,20 +97,10 @@ function pg_membership_activation_mailbox($email)
  */
 function pg_membership_activation_link_state($pending, $token, $now)
 {
-    $token = (string) $token;
+    $state = (is_array($pending) && ((int) ($pending['user_id'] ?? 0) > 0)) ? 'invalid' : pg_link_request_state($pending, $token, $now);
 
-    if (!is_array($pending) || ($token === '') || ((int) ($pending['user_id'] ?? 0) > 0) || ((int) ($pending['expires_at'] ?? 0) <= (int) $now)) {
-        return 'invalid';
-    }
-
-    $hash = hash('sha256', $token);
-
-    if (((string) ($pending['refuse_hash'] ?? '') !== '') && hash_equals((string) $pending['refuse_hash'], $hash)) {
-        return 'refuse';
-    }
-
-    if (((string) ($pending['token_hash'] ?? '') === '') || !hash_equals((string) $pending['token_hash'], $hash)) {
-        return 'invalid';
+    if ($state !== 'confirm') {
+        return $state;
     }
 
     // The contact's address changed since the e-mail went out: the mailbox
@@ -279,20 +244,19 @@ function pg_membership_activation_follow()
 }
 
 /**
- * Deletes the requests whose links are too old. A row with an account waits
- * for staff and has no end. Runs with each request and once a day
- * (membership_job.php).
+ * Deletes the requests whose links are too old, those of a sign-up with them
+ * (pg_link_request_sweep()). A row with an account waits for staff and has
+ * no end. Runs with each request and once a day (membership_job.php).
  *
  * @return void
  */
 function pg_membership_activation_sweep()
 {
-    if (!pg_membership_activation_ready()) {
-        return;
+    if (pg_membership_activation_ready()) {
+        pg_membership_activation_follow();
     }
 
-    pg_membership_activation_follow();
-    db_q("DELETE FROM membership_activations WHERE (user_id = 0) AND (expires_at <= ?)", array(time()));
+    pg_link_request_sweep();
 }
 
 /**
@@ -322,7 +286,7 @@ function pg_membership_activation_save($contact_id, array $request, $token, $ref
         VALUES (?, 0, ?, ?, ?, ?, ?, ?, ?, ?)",
         array(
             (int) $contact_id, (string) $request['email'], (string) $request['first_name'], (string) $request['username'], $data,
-            hash('sha256', (string) $token), hash('sha256', (string) $refuse), $now, $now + PG_MEMBERSHIP_ACTIVATION_TTL));
+            hash('sha256', (string) $token), hash('sha256', (string) $refuse), $now, $now + PG_LINK_REQUEST_TTL));
 
     return ($result !== false) && (mysqli_affected_rows(db::$con) === 1);
 }
@@ -353,7 +317,7 @@ function pg_membership_activation_read($row)
         LIMIT 1") : null;
 
     if (!is_array($contact) || !$contact || ((int) $contact['user_id'] > 0) || (trim((string) $contact['member_id']) === '')) {
-        pg_membership_activation_forget($row['id']);
+        pg_link_request_forget('membership_activations', $row['id']);
 
         return null;
     }
@@ -367,7 +331,7 @@ function pg_membership_activation_read($row)
         db_q("UPDATE IGNORE membership_activations SET contact_id = ? WHERE id = ?", array($contact_id, (int) $row['id']));
 
         if (mysqli_affected_rows(db::$con) !== 1) {
-            pg_membership_activation_forget($row['id']);
+            pg_link_request_forget('membership_activations', $row['id']);
 
             return null;
         }
@@ -393,14 +357,7 @@ function pg_membership_activation_read($row)
  */
 function pg_membership_activation_by_token($token)
 {
-    if (((string) $token === '') || !pg_membership_activation_ready()) {
-        return null;
-    }
-
-    $hash = hash('sha256', (string) $token);
-
-    return pg_membership_activation_read(db_item(
-        "SELECT * FROM membership_activations WHERE token_hash = '" . $hash . "' OR refuse_hash = '" . $hash . "' LIMIT 1"));
+    return pg_membership_activation_read(pg_link_request_row('membership_activations', $token));
 }
 
 /**
@@ -428,30 +385,12 @@ function pg_membership_activation_waiting($contact_id)
     $account = db_item("SELECT user_username, user_email FROM user WHERE user_id = '" . $row['user_id'] . "'");
 
     if (!is_array($account) || !$account) {
-        pg_membership_activation_forget($row['id']);
+        pg_link_request_forget('membership_activations', $row['id']);
 
         return null;
     }
 
     return $row + array('account_name' => (string) $account['user_username'], 'account_email' => (string) $account['user_email']);
-}
-
-/**
- * Spends both links of a request. Of two presses at once only one gets true.
- *
- * @param array  $row
- * @param string $token
- * @return bool
- */
-function pg_membership_activation_claim(array $row, $token)
-{
-    $hash = hash('sha256', (string) $token);
-    $result = db_q(
-        "UPDATE membership_activations SET token_hash = NULL, refuse_hash = NULL
-        WHERE (id = ?) AND (user_id = 0) AND (expires_at > ?) AND ((token_hash = ?) OR (refuse_hash = ?))",
-        array($row['id'], time(), $hash, $hash));
-
-    return ($result !== false) && (mysqli_affected_rows(db::$con) === 1);
 }
 
 /**
@@ -464,15 +403,6 @@ function pg_membership_activation_claim(array $row, $token)
 function pg_membership_activation_wait($id, $user_id)
 {
     db_q("UPDATE membership_activations SET user_id = ? WHERE id = ?", array((int) $user_id, (int) $id));
-}
-
-/**
- * @param int $id
- * @return void
- */
-function pg_membership_activation_forget($id)
-{
-    db_q("DELETE FROM membership_activations WHERE id = ?", array((int) $id));
 }
 
 /*
@@ -508,44 +438,6 @@ function pg_membership_activation_contact($number, $last_name, $email)
 }
 
 /**
- * The entrance page of a site's own layout without the password boxes of its
- * sign-up form: each with its label, and the element around the two when
- * nothing else stands in it. The sign-in form and any other form stay. Pure.
- *
- * @param string $html
- * @return string
- */
-function pg_membership_activation_form_html($html)
-{
-    $changed = preg_replace_callback('/<form\b.*?<\/form>/is', function ($match) {
-        $form = $match[0];
-
-        if (preg_match('/\bname=["\']member_id["\']/i', $form) !== 1) {
-            return $form;
-        }
-
-        foreach (array('password', 'password_verify', 'password_hint') as $name) {
-            if (preg_match('/<input\b[^>]*\bname=["\']' . $name . '["\'][^>]*>/i', $form, $input) !== 1) {
-                continue;
-            }
-
-            $form = str_replace($input[0], '<!--pg-gone-->', $form);
-
-            if (preg_match('/\bid=["\']([^"\']+)["\']/i', $input[0], $id) === 1) {
-                $form = (string) preg_replace('/<label\b[^>]*\bfor=["\']' . preg_quote($id[1], '/') . '["\'][^>]*>.*?<\/label>\s*/is', '', $form, 1);
-            }
-
-            $form = (string) preg_replace('/<(div|p|li)\b[^>]*>\s*<!--pg-gone-->\s*<\/\1>\s*/i', '', $form, 1);
-            $form = str_replace('<!--pg-gone-->', '', $form);
-        }
-
-        return $form;
-    }, (string) $html);
-
-    return is_string($changed) ? $changed : (string) $html;
-}
-
-/**
  * What a checked entrance form leads to. The work of a request that ends
  * with the sentence is done after the answer went out, so neither the words
  * nor the time of the answer tell what matched.
@@ -555,9 +447,11 @@ function pg_membership_activation_form_html($html)
  * @param string     $email    the typed address
  * @param array|null $provider the pending record of a provider sign-in that
  *                             vouched for that address
+ * @param bool       $known    the address has an account, which the site
+ *                             does not say: the address is told
  * @return array pg_member_activate()'s answer
  */
-function pg_membership_activation_request($form, array $opts, $email, $provider)
+function pg_membership_activation_request($form, array $opts, $email, $provider, $known = false)
 {
     $out = array('ok' => false, 'user_id' => 0, 'contact_id' => 0, 'sent' => false);
 
@@ -569,7 +463,8 @@ function pg_membership_activation_request($form, array $opts, $email, $provider)
 
     $number = (string) $form->get_field_value('member_id');
     $contact = pg_membership_activation_contact($number, (string) $form->get_field_value('last_name'), $email);
-    $route = pg_membership_activation_route(pg_membership_activation_allowed($number), $contact, $email, is_array($provider));
+    $allowed = pg_membership_activation_allowed($number);
+    $route = $known ? 'none' : pg_membership_activation_route($allowed, $contact, $email, is_array($provider));
 
     // The password is chosen after the link; one a site's own layout still
     // asks for here is not read.
@@ -583,6 +478,10 @@ function pg_membership_activation_request($form, array $opts, $email, $provider)
 
     // The provider's record is spent with the request.
     unset($_SESSION['software']['google_membership_pending']);
+
+    if ($known && $allowed) {
+        register_shutdown_function('pg_email_confirmation_tried', $email);
+    }
 
     if ($route !== 'none') {
         $request = array(
@@ -634,37 +533,6 @@ function pg_membership_activation_data($form, array $opts, $vouched)
 }
 
 /**
- * Lets the answer reach the visitor before the work that follows it.
- *
- * @return void
- */
-function pg_membership_activation_answer_out()
-{
-    if (session_status() === PHP_SESSION_ACTIVE) {
-        session_write_close();
-    }
-
-    pg_ignore_user_abort(true);
-
-    if (function_exists('fastcgi_finish_request')) {
-        fastcgi_finish_request();
-
-        return;
-    }
-
-    if (!headers_sent() && ((int) ob_get_length() === 0)) {
-        header('Content-Length: 0');
-        header('Connection: close');
-    }
-
-    while ((ob_get_level() > 0) && @ob_end_flush()) {
-        continue;
-    }
-
-    flush();
-}
-
-/**
  * Keeps the request and mails its links; runs after the answer. At most five
  * e-mails a day to one contact: past that the last request stays.
  *
@@ -675,7 +543,7 @@ function pg_membership_activation_answer_out()
  */
 function pg_membership_activation_send($route, array $contact, array $request)
 {
-    pg_membership_activation_answer_out();
+    pg_link_request_answer_out();
     pg_membership_activation_sweep();
 
     $contact_id = (int) $contact['id'];
@@ -686,8 +554,8 @@ function pg_membership_activation_send($route, array $contact, array $request)
     }
 
     $to = ($route === 'typed') ? trim($request['email']) : trim((string) $contact['email_address']);
-    $token = pg_membership_activation_token();
-    $refuse = pg_membership_activation_token();
+    $token = pg_link_request_token();
+    $refuse = pg_link_request_token();
     $request['data']['sent_to'] = pg_membership_activation_mailbox($to);
 
     if (!pg_membership_activation_save($contact_id, $request, $token, $refuse)) {
@@ -721,61 +589,6 @@ function pg_membership_activation_send($route, array $contact, array $request)
  */
 
 /**
- * The password typed on the confirmation page. Marks the form.
- *
- * @param object $form     password, password_verify, password_hint
- * @param bool   $optional a member who signs in with a provider may leave it
- *                         empty
- * @return bool
- */
-function pg_membership_activation_password_ok($form, $optional)
-{
-    pg_liveform_single_values($form, array('password', 'password_verify', 'password_hint'));
-
-    $password = (string) $form->get_field_value('password');
-    $hint = (string) $form->get_field_value('password_hint');
-
-    if (!$optional || ($password !== '') || ((string) $form->get_field_value('password_verify') !== '')) {
-        $form->validate_required_field('password', lang('New Password is required.'));
-        $form->validate_required_field('password_verify', lang('Please type new password again.'));
-
-        if (!$form->check_form_errors()) {
-            if ($password !== (string) $form->get_field_value('password_verify')) {
-                $form->mark_error('password', lang('The two passwords you entered did not match.'));
-                $form->mark_error('password_verify');
-            } else {
-                $refusal = pg_password_refusal($password, (STRONG_PASSWORD == true), lang('The password you entered does not meet the requirements. Please enter a different password.'));
-
-                if ($refusal !== '') {
-                    $form->mark_error('password', $refusal);
-                    $form->mark_error('password_verify');
-                }
-            }
-        }
-    }
-
-    pg_member_text_lengths($form, array('password_hint' => 'password_hint'));
-
-    if (($hint !== '') && ($password !== '') && (mb_strpos(mb_strtolower($hint), mb_strtolower($password)) !== false)) {
-        $form->mark_error('password_hint', lang('Your password hint cannot contain your password.'));
-        $form->assign_field_value('password_hint', '');
-    }
-
-    return !$form->check_form_errors();
-}
-
-/**
- * Whether the request's address belongs to an account by now.
- *
- * @param string $email
- * @return bool
- */
-function pg_membership_activation_address_used($email)
-{
-    return (int) db_value("SELECT COUNT(*) FROM user WHERE (" . pg_email_address_sql('user_email', $email) . ") OR (" . pg_email_address_sql('user_username', $email) . ")") > 0;
-}
-
-/**
  * The confirmation: opens the account and activates the membership, or, for a
  * contact without an address on file, opens the account and lets it wait for
  * staff. The caller has checked the link and the password.
@@ -789,7 +602,7 @@ function pg_membership_activation_confirm(array $row, $token, $form)
 {
     $out = array('ok' => false, 'user_id' => 0, 'contact_id' => 0, 'waits' => false);
 
-    if (pg_membership_activation_address_used($row['email']) || pg_email_blocked($row['email']) || !pg_membership_activation_claim($row, $token)) {
+    if (pg_link_request_address_known($row['email']) || pg_email_blocked($row['email']) || !pg_link_request_claim('membership_activations', $row['id'], $token)) {
         return $out;
     }
 
@@ -819,7 +632,7 @@ function pg_membership_activation_confirm(array $row, $token, $form)
     }
 
     $activated = pg_member_activate_write($form, $opts, $row['contact_id'], $row['email']);
-    pg_membership_activation_forget($row['id']);
+    pg_link_request_forget('membership_activations', $row['id']);
 
     return $activated + $out;
 }
@@ -833,11 +646,11 @@ function pg_membership_activation_confirm(array $row, $token, $form)
  */
 function pg_membership_activation_refuse(array $row, $token)
 {
-    if (!pg_membership_activation_claim($row, $token)) {
+    if (!pg_link_request_claim('membership_activations', $row['id'], $token)) {
         return false;
     }
 
-    pg_membership_activation_forget($row['id']);
+    pg_link_request_forget('membership_activations', $row['id']);
     pg_membership_activation_bell('membership_refused', $row['contact_id']);
     log_activity(pg_log_lang(array('string' => 'a membership activation was refused by e-mail (contact {var:1})', 'vars' => array($row['contact_id']))), 'UNKNOWN');
 
@@ -999,7 +812,7 @@ function pg_membership_activation_staff($contact_id, $confirmed)
         return lang('No account waits for this membership any more.');
     }
 
-    pg_membership_activation_forget($row['id']);
+    pg_link_request_forget('membership_activations', $row['id']);
 
     if (mysqli_affected_rows(db::$con) !== 1) {
         return lang('No account waits for this membership any more.');

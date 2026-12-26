@@ -248,8 +248,15 @@
   color: var(--pg-fg-body);
   font-family: var(--pg-font-mono);
 }
-.pg-assistant-command span {
+.pg-assistant-command span:not(.pg-pill) {
   color: var(--pg-fg-2);
+}
+/* The assistants named with "@" that are not set up: the mark at the end. */
+.pg-assistant-names .pg-assistant-command {
+  align-items: center;
+}
+.pg-assistant-names .pg-pill {
+  margin-left: auto;
 }
 .pg-assistant-problem {
   margin: 6px 4px 0;

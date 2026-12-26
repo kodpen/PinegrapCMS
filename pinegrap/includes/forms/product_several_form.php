@@ -35,10 +35,8 @@ define('PG_PRODUCT_SEVERAL_SHORT', 12);
  */
 function pg_product_several_option_html($option, $ticked, $setting, $single = 0)
 {
-    $unit = (($option['id'] !== '') && ($setting['kind'] === PG_ATTRIBUTE_KIND_NUMBER) && ($setting['unit'] !== '')) ? ' ' . $setting['unit'] : '';
-
     return '<li><label class="pg-several-option"><input ' . (($single > 0) ? 'type="radio" class="radio" name="several_options[' . $single . ']"' : 'type="checkbox" class="pg-checkbox" name="several_options[]"')
-        . ' value="' . (($option['id'] === '') ? '' : (int) $option['id']) . '"' . ($ticked ? ' checked' : '') . ' /><span>' . h($option['label'] . $unit) . '</span>' . pg_product_attribute_dot($setting['kind'], $option) . '</label></li>';
+        . ' value="' . (($option['id'] === '') ? '' : (int) $option['id']) . '"' . ($ticked ? ' checked' : '') . ' /><span>' . h(pg_product_attribute_value_text($setting, $option['label'])) . '</span>' . pg_product_attribute_dot($setting['kind'], $option) . '</label></li>';
 }
 
 /**

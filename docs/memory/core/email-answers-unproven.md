@@ -16,7 +16,7 @@ module: email_answers_unproven
 | E-mail Preferences, signed in | when the account confirmed the address (`pg_email_account_proven()`) |
 | Signed link of a mail, one-click unsubscribe | yes, for that visit; a no is the whole address's |
 | Membership activation | yes: the link mailed to it, or the provider |
-| Registration, Site API sign-up | no |
+| Registration, Site API sign-up | no; the page behind a sign-up's link: yes ([[sign-up-link-page]]) |
 | My Account Profile, affiliate form, change of address | ask nothing; they only carry a refusal |
 | Checkout, signed in | when the account confirmed the billing address; a guest never ([[checkout-marketing-boxes]]) |
 | Custom forms | own contact only; a double opt-in by its link |

@@ -53,7 +53,8 @@ function erp_quote_template_scopes()
 /**
  * The fields a template keeps of a line, with the type each is read back
  * as. An offer and the source line belong to the moment a document was
- * made, so a template leaves them out.
+ * made, so a template leaves them out. A price finer than a hundredth has
+ * unit_price_fine beside them (erp_price_fine_of()).
  *
  * @return array  key => 'int' | 'float' | 'string'
  */
@@ -105,6 +106,8 @@ function erp_quote_template_line($line)
         }
     }
 
+    $out += erp_price_fine_of($line, 'unit_price');
+
     if ($out['unit_code'] === '') {
         $out['unit_code'] = 'C62';
     }
@@ -138,7 +141,7 @@ function erp_quote_template_line_refusal(array $line, $row_no)
         return array('name' => 'quantity', 'error' => lang(array('string' => 'Line {var:1} needs a quantity greater than zero.', 'vars' => (int) $row_no)));
     }
 
-    if ((float) ($line['unit_price'] ?? 0) < 0) {
+    if (erp_price_exact($line, 'unit_price')[0] === '-') {
         return array('name' => 'unit_price', 'error' => lang(array('string' => 'Line {var:1}: the unit price cannot be negative.', 'vars' => (int) $row_no)));
     }
 
@@ -269,10 +272,11 @@ function erp_quote_template_fill_prices(array $lines, $template_currency, $quote
     $result['empty_prices'] = true;
 
     foreach ($lines as $index => $line) {
-        if ((int) ($line['unit_price'] ?? 0) !== 0) {
+        if (erp_price_exact($line, 'unit_price') !== '0') {
             $result['emptied']++;
         }
         $result['lines'][$index]['unit_price'] = 0;
+        unset($result['lines'][$index]['unit_price_fine']);
     }
 
     return $result;

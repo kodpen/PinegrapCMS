@@ -25,6 +25,8 @@ if (!defined('PG_ERP_ENTRY')) {
     exit;
 }
 
+require_once(PG_FUNCTIONS_DIR . '/includes/erp/price_box.php');
+
 /** Blank rows shown when there is nothing to show yet. */
 if (!defined('ERP_INVOICE_FORM_BLANK_ROWS')) {
     define('ERP_INVOICE_FORM_BLANK_ROWS', 4);
@@ -45,7 +47,7 @@ function erp_invoice_form_unit_codes()
  * One line of the form as a display row.
  *
  * Every value is a string ready for an input: what the operator typed, or the
- * stored figure written the way erp_kurus() and erp_fx_rate_in() read it back.
+ * stored figure written the way erp_price_typed() and erp_fx_rate_in() read it back.
  *
  * @param array $source  A posted lines[n] array or an erp_invoice_items row
  * @param bool  $stored  true when $source is a database row
@@ -76,7 +78,7 @@ function erp_invoice_form_line($source, $stored = false)
             'quantity' => $trim_number($source['quantity'] ?? 0, 4),
             'unit_code' => (string) ($source['unit_code'] ?? 'C62'),
             // '' is a price left to be typed, not one of 0.
-            'unit_price' => (($source['unit_price'] ?? 0) === '') ? '' : number_format(((int) ($source['unit_price'] ?? 0)) / 100, 2, '.', ''),
+            'unit_price' => (($source['unit_price'] ?? 0) === '') ? '' : erp_price_box_text(erp_price_exact($source, 'unit_price')),
             'offer_id' => (int) ($source['offer_id'] ?? 0),
             'offer_discount_rate' => ((float) ($source['offer_discount_rate'] ?? 0) > 0) ? $trim_number($source['offer_discount_rate'], 3) : '',
             'discount_rate' => ((float) ($source['discount_rate'] ?? 0) > 0) ? $trim_number($source['discount_rate'], 3) : '',
@@ -87,6 +89,7 @@ function erp_invoice_form_line($source, $stored = false)
             'source_line' => $tie['key'],
             'replacement' => $tie['answer'],
             'picked' => $picked,
+            'on_behalf' => isset($source['on_behalf']) ? (empty($source['on_behalf']) ? '0' : '1') : '',
         );
     }
 
@@ -106,7 +109,61 @@ function erp_invoice_form_line($source, $stored = false)
         'withholding_rate' => trim((string) ($source['withholding_rate'] ?? '')),
         'source_line' => trim((string) ($source['source_line'] ?? '')),
         'replacement' => trim((string) ($source['replacement'] ?? '')),
+        // '' is a line that does not say whether it is marked, not one that
+        // is not (erp_invoice_form_on_behalf()).
+        'on_behalf' => trim((string) ($source['on_behalf'] ?? '')),
     );
+}
+
+/**
+ * Every display row with its mark "Paid on the customer's behalf" said: a
+ * row that says nothing (a quote or a template written before the field was
+ * there, a row the server filled from a product) is unmarked on a document
+ * saved before and has its product's mark on a new one, as saving it without
+ * the field would give it (erp_on_behalf_fill()). Pure.
+ *
+ * @param array $lines     Display rows, see erp_invoice_form_line()
+ * @param array $products  product id => marked or not, empty for a stored document
+ * @return array
+ */
+function erp_invoice_form_on_behalf($lines, $products)
+{
+    foreach ($lines as $index => $line) {
+        $said = (string) ($line['on_behalf'] ?? '');
+        $lines[$index]['on_behalf'] = ($said !== '')
+            ? (($said === '0') ? '0' : '1')
+            : (empty($products[(int) ($line['product_id'] ?? 0)]) ? '0' : '1');
+    }
+
+    return $lines;
+}
+
+/**
+ * The switch of a line that is paid on the customer's behalf, and the
+ * sentence erp_invoice_editor.js shows under it while the line is sold and
+ * its tax boxes are off. The hidden box says "not marked": an unchecked
+ * switch sends nothing, and a line that says nothing keeps its stored mark.
+ *
+ * @param int|string $index
+ * @param array      $line  Display row, see erp_invoice_form_line()
+ * @return string  HTML, '' until the site's update has run
+ */
+function erp_invoice_form_line_on_behalf($index, $line)
+{
+    if (!erp_on_behalf_ready()) {
+        return '';
+    }
+
+    $name = h('lines[' . $index . '][on_behalf]');
+    $id = h('line_on_behalf_' . $index);
+
+    return '
+                    <input type="hidden" name="' . $name . '" value="0" />
+                    <div class="form-field mt-3">
+                        <div class="switch"><input type="checkbox" role="switch" id="' . $id . '" name="' . $name . '" value="1"' . (erp_on_behalf_marked($line) ? ' checked' : '') . ' aria-describedby="erp_on_behalf_hint" data-erp-on-behalf /></div>
+                        <label class="small" for="' . $id . '">' . h(lang('Paid on the customer\'s behalf')) . '</label>
+                    </div>
+                    <div class="form-text small mt-1 d-none" data-erp-on-behalf-note>' . h(lang('No tax on this line: the customer pays back what was paid on their behalf.')) . '</div>';
 }
 
 /**
@@ -227,7 +284,7 @@ function erp_invoice_form_terms_discount($discount_rate, $terms)
 
     // An own price wins over a discount on the same row: the terms then put
     // nothing in the discount box.
-    if (($discount_rate === '') || !is_array($terms) || ((int) ($terms['price'] ?? 0) > 0)) {
+    if (($discount_rate === '') || !is_array($terms) || erp_account_terms_own_price($terms)) {
         return '';
     }
 
@@ -444,7 +501,7 @@ function erp_invoice_form_line_row($liveform, $index, $line, $withholding_shown 
                     'type' => 'text', 'id' => $id('description'), 'name' => $name('description'),
                     'value' => $line['description'],
                     'class' => 'form-control form-control-sm', 'maxlength' => '255', 'autocomplete' => 'off',
-                    'aria-label' => lang('Description'))) . $task_hint . erp_invoice_form_line_question($liveform, $index, $line) . '</td>
+                    'aria-label' => lang('Description'))) . $task_hint . erp_invoice_form_line_on_behalf($index, $line) . erp_invoice_form_line_question($liveform, $index, $line) . '</td>
                 <td>' . $liveform->output_field(array(
                     'type' => 'text', 'id' => $id('quantity'), 'name' => $name('quantity'),
                     'value' => $line['quantity'],
@@ -458,8 +515,8 @@ function erp_invoice_form_line_row($liveform, $index, $line, $withholding_shown 
                 <td>' . $liveform->output_field(array(
                     'type' => 'text', 'id' => $id('unit_price'), 'name' => $name('unit_price'),
                     'value' => $line['unit_price'],
-                    'class' => 'form-control form-control-sm text-end', 'maxlength' => '15', 'inputmode' => 'decimal', 'autocomplete' => 'off',
-                    'aria-label' => lang('Unit price'))) . '</td>
+                    'class' => 'form-control form-control-sm text-end', 'maxlength' => '24', 'inputmode' => 'decimal', 'autocomplete' => 'off',
+                    'aria-label' => lang('Unit price')) + erp_price_box_attributes()) . '</td>
                 <td' . ($campaign_shown ? '' : ' class="d-none"') . '>
                     <input type="hidden" name="' . h($name('offer_id')) . '" value="' . (int) $line['offer_id'] . '" data-erp-offer-id />
                     ' . $liveform->output_field(array(
@@ -640,6 +697,8 @@ function erp_invoice_form_currency($posted, $fx_on, $stored, $base)
  */
 function erp_invoice_form_cards($liveform, $options = array())
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/erp/on_behalf_form.php');
+
     $lines = isset($options['lines']) ? (array) $options['lines'] : erp_invoice_form_lines($liveform);
     // A quote (includes/erp/quotes.php) is always a sale and runs until a
     // date rather than falling due on one. A purchase order
@@ -724,6 +783,7 @@ function erp_invoice_form_cards($liveform, $options = array())
     // marked as such, as a pick in the open page marks it.
     $terms_account_id = $is_purchase || $is_order ? 0 : (int) $liveform->get_field_value('account_id');
     $ordered = erp_invoice_form_ordered($options['stored'] ?? null);
+    $lines = erp_invoice_form_on_behalf($lines, empty($options['stored']) ? erp_on_behalf_products(array_column($lines, 'product_id')) : array());
     $output_rows = '';
     foreach (array_values($lines) as $index => $line) {
         $line['ordered'] = $ordered[strtolower((string) ($line['source_line'] ?? ''))] ?? array();
@@ -776,6 +836,7 @@ function erp_invoice_form_cards($liveform, $options = array())
          data-text-repriced="' . h(lang('Lines repriced for the new account: {var:1}.')) . '"
          data-text-reprice-differing="' . h(lang('Lines that keep a price or discount other than the new account\'s terms: {var:1}.')) . '"
          data-decimal-mark="' . h(erp_number_separators()['decimal']) . '"
+         data-thousands-mark="' . h(erp_price_box_marks()['thousands']) . '"
          data-text-max-lines="' . lang(array('string' => 'An invoice can carry at most {var:1} lines.', 'vars' => ERP_MANUAL_MAX_LINES)) . '">' . ($columns
         // The columns split only from 2xl: the lines table needs about
         // 1,060px and scrolled sideways in an lg:col-8 at 1280px.
@@ -875,6 +936,8 @@ function erp_invoice_form_cards($liveform, $options = array())
         <div class="card-body">
             <div class="form-text mt-0 mb-3"><span id="erp_barcode_hint">' . lang('Scan a barcode or type a SKU and press Enter: the product lands on a line, or its quantity goes up by one.') . '</span>' . (($withholding_shown || erp_turkish_features())
                 ? ' <span id="erp_withholding_hint">' . lang('The buyer pays part of the VAT to the tax office: pick the withholding code on each line it applies to.') . ' ' . lang(array('string' => '{var:1}: {var:2}', 'vars' => array(lang('Withholding'), lang('Withholding code and the share of the VAT the buyer pays to the tax office.')))) . '</span>'
+                : '') . (erp_on_behalf_ready()
+                ? ' <span id="erp_on_behalf_hint">' . h(lang(array('string' => '{var:1}: {var:2}', 'vars' => array(lang('Paid on the customer\'s behalf'), erp_on_behalf_help())))) . '</span>'
                 : '') . '</div>
             <div class="table-responsive">
                 <table class="table table-sm align-middle mb-0" data-erp-lines-table style="min-width:66rem">
@@ -948,7 +1011,7 @@ function erp_invoice_form_cards($liveform, $options = array())
     </div>
     <div class="col-12 order-3 position-sticky" style="bottom:0; z-index:3;">' . ((string) ($options['save_bar'] ?? '')) . '</div>' : '') . '
     </div>
-    <script src="' . OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/assets/js/pg_typed_amount.js?v=' . @filemtime(PG_FUNCTIONS_DIR . '/assets/js/pg_typed_amount.js') . '"></script>
+    ' . trim(erp_price_box_scripts()) . '
     <script src="' . OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/assets/js/erp_invoice_editor.js?v=' . @filemtime(PG_FUNCTIONS_DIR . '/assets/js/erp_invoice_editor.js') . '"></script>';
 }
 
@@ -1228,12 +1291,19 @@ function erp_invoice_form_read($liveform, $user, $stored = null)
             // One value per field: one posted as an array is not given,
             // rather than a line described as "Array".
             $line = pg_request_row_values($line);
-            // erp_kurus() drops letters, so 'abc' would save as a price of 0.
             if (!erp_typed_price_ok($line['unit_price'] ?? '')) {
                 return $fail('lines[' . $index . '][unit_price]', lang(array('string' => 'Line {var:1}: enter the unit price as a number.', 'vars' => $index + 1)));
             }
-            if (($refusal = erp_price_decimals_refusal(lang(array('string' => 'Line {var:1}: unit price', 'vars' => $index + 1)), $line['unit_price'] ?? '', $currency, true)) !== '') {
+            $price_label = lang(array('string' => 'Line {var:1}: unit price', 'vars' => $index + 1));
+            if (($refusal = erp_price_decimals_refusal($price_label, $line['unit_price'] ?? '', $currency, true, ERP_PRICE_DECIMALS)) !== '') {
                 return $fail('lines[' . $index . '][unit_price]', $refusal);
+            }
+            $price = erp_price_typed($line['unit_price'] ?? '');
+            $pair = erp_price_pair($price);
+            $fine = ($pair['fine'] !== 0) ? array('unit_price_fine' => $pair['fine']) : array();
+            // Until the site's update has run there is no column for it.
+            if ($fine && !erp_invoice_lines_have_fine_price()) {
+                return $fail('lines[' . $index . '][unit_price]', lang(array('string' => '{var:1}: {var:2} has more than two decimals. Enter the price of 100 or 1,000 and divide the quantity by it.', 'vars' => array($price_label, erp_price_text($price, '')))));
             }
             // Another product than the order's: a draft may wait for the
             // answer, an issue may not.
@@ -1246,7 +1316,7 @@ function erp_invoice_form_read($liveform, $user, $stored = null)
                 'description' => (string) ($line['description'] ?? ''),
                 'quantity' => $number($line['quantity'] ?? '', 'erp_quantity_in'),
                 'unit_code' => (string) ($line['unit_code'] ?? 'C62'),
-                'unit_price' => erp_kurus($line['unit_price'] ?? '', $currency),
+                'unit_price' => $pair['price'],
                 'offer_id' => (int) ($line['offer_id'] ?? 0),
                 'offer_discount_rate' => $number($line['offer_discount_rate'] ?? '', 'erp_fx_rate_in'),
                 'discount_rate' => $number($line['discount_rate'] ?? '', 'erp_fx_rate_in'),
@@ -1255,7 +1325,16 @@ function erp_invoice_form_read($liveform, $user, $stored = null)
                 'withholding_code' => trim((string) ($line['withholding_code'] ?? '')),
                 'withholding_rate' => $number($line['withholding_rate'] ?? '', 'erp_fx_rate_in'),
                 'source_line' => $tie['source_line'],
-            );
+            ) + $fine;
+        }
+
+        // A line's mark is said only when the form said it: without the
+        // field the server keeps the stored one (erp_on_behalf_fill()).
+        foreach (array_values($posted_lines) as $index => $line) {
+            $said = is_array($line) ? ($line['on_behalf'] ?? '') : '';
+            if (is_string($said) && trim($said) !== '') {
+                $lines[$index]['on_behalf'] = empty(trim($said)) ? 0 : 1;
+            }
         }
     }
 

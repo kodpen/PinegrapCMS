@@ -1345,7 +1345,7 @@ else if (isset($_GET['rss']) && $_GET['rss'] == 'true')
                             $sql_join
                             WHERE
                                 (forms.page_id = '" . escape($custom_form_page_id) . "')
-                                " . pg_form_list_view_complete_sql(false) . "
+                                " . pg_form_list_view_complete_sql(false) . pg_form_list_view_attendees_sql($custom_form_page_id) . "
                                 $sql_where
                                 $sql_viewer_filter
                                 " . ($rss_extra['where'] ?? '') . "
@@ -1549,7 +1549,7 @@ else if (isset($_GET['rss']) && $_GET['rss'] == 'true')
                             WHERE
 
                                 forms.page_id = '" . escape($custom_form_page_id) . "'
-                                " . pg_form_list_view_complete_sql(false) . "
+                                " . pg_form_list_view_complete_sql(false) . pg_form_list_view_attendees_sql($custom_form_page_id) . "
 
                                 $sql_filters
                                 " . ($rss_extra['where'] ?? '') . "

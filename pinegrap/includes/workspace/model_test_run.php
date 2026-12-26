@@ -172,8 +172,10 @@ function ws_model_test_is_run($run, $token, $user_id)
 
 /**
  * What keeps a test from running now, or from going on: the assistant
- * cannot be called, its monthly tokens are spent, or it is set otherwise
- * than when the run began.
+ * cannot be called, or it is set otherwise than when the run began. Its
+ * monthly token limit does not: a person starts a test, and an assistant
+ * that cannot be tested cannot work. What a test spends is counted in the
+ * month all the same (ws_model_test_spend()).
  *
  * @param array|null $agent the raw row
  * @param array|null $run
@@ -193,9 +195,7 @@ function ws_model_test_refusal($agent, $run = null)
         return lang(array('string' => '{var:1} has no model to answer with.', 'vars' => (string) $agent['name']));
     }
 
-    $missing = ws_model_agent_missing($agent);
-
-    return ($missing !== '') ? $missing : ws_agent_token_refusal($agent);
+    return ws_model_agent_missing($agent);
 }
 
 /**
@@ -283,6 +283,14 @@ function ws_model_test_go_on($agent, $user_id, $token)
 
         $refused = ws_model_test_refusal($agent, $run);
 
+        // A service at fault over the picture alone: whether it answers at
+        // all shows at the next job.
+        if (($refused === '') && ($run['tries'] >= WS_MODEL_TEST_TRIES) && isset($left[(string) key($left)]['picture']) && (($run['http'] ?? 0) >= 500)) {
+            $run['done'][(string) key($left)] = 'no_picture';
+            $run['tries'] = 0;
+            continue;
+        }
+
         if (($refused === '') && ($run['tries'] >= WS_MODEL_TEST_TRIES)) {
             $refused = ($run['error'] !== '') ? $run['error'] : lang(array('string' => '{var:1} did not answer in time.', 'vars' => (string) $agent['name']));
         }
@@ -312,7 +320,14 @@ function ws_model_test_go_on($agent, $user_id, $token)
             return $stop($turn['refused']);
         }
 
+        // Refused for what it carries: a model that takes no picture.
+        if (($turn['error'] !== '') && isset($left[$key]['picture']) && in_array($turn['http'], array(400, 404, 413, 415, 422), true)) {
+            $turn['error'] = '';
+            $turn['end'] = 'no_picture';
+        }
+
         $run['error'] = $turn['error'];
+        $run['http'] = $turn['http'];
 
         if ($turn['error'] === '') {
             if (ws_model_error_clears($agent)) {
@@ -324,7 +339,7 @@ function ws_model_test_go_on($agent, $user_id, $token)
             $run['job'] = $turn['job'];
 
             if ($turn['end'] !== '') {
-                $run['done'][$key] = ws_model_test_judge($key, array('calls' => $turn['job']['calls'], 'end' => $turn['end'], 'text' => $turn['text']));
+                $run['done'][$key] = ($turn['end'] === 'no_picture') ? 'no_picture' : ws_model_test_judge($key, array('calls' => $turn['job']['calls'], 'end' => $turn['end'], 'text' => $turn['text']));
                 $run['job'] = null;
             }
         }
@@ -407,12 +422,13 @@ function &ws_model_test_now()
  * @param array $run
  * @return array job (as it goes on), end (how the job ended, '' while it goes
  *               on), text (the model's own words), error (the service's),
- *               refused (why the run may not go on)
+ *               http (the status it was answered with), refused (why the
+ *               run may not go on)
  */
 function ws_model_test_turn($agent, $run)
 {
     $now = &ws_model_test_now();
-    $now = array('run' => $run, 'job' => $run['job'], 'end' => '', 'text' => '', 'error' => '', 'refused' => '');
+    $now = array('run' => $run, 'job' => $run['job'], 'end' => '', 'text' => '', 'error' => '', 'http' => 0, 'refused' => '');
     $now['job']['turns']++;
 
     $row = array(
@@ -461,6 +477,33 @@ function ws_model_test_step_ends($row)
 }
 
 /**
+ * Counts what one answer of a test spent in the assistant's month, as it
+ * comes: a test cut short or failed has counted what it spent until then.
+ * Called under the assistant's test lock.
+ *
+ * @param int   $id
+ * @param mixed $json the provider's answer
+ */
+function ws_model_test_spend($id, $json)
+{
+    $usage = ws_ai_usage_tokens($json);
+    $spent = (int) $usage['in'] + (int) $usage['out'];
+
+    if ($spent <= 0) {
+        return;
+    }
+
+    $name = 'ws_model_test_spent_' . (int) $id;
+    $month = ws_agent_month_start(time());
+    $text = json_encode(array('month' => $month, 'tokens' => ws_agent_test_tokens(pg_config_text($name), $month) + $spent));
+
+    if (pg_config_text_save($name, $text)) {
+        $kept = &pg_config_texts_kept();
+        $kept[$name] = $text;
+    }
+}
+
+/**
  * ws_ai_response_problem() for a test: a failed call is the run's to try
  * again and holds none of the assistant's requests back. The words the
  * model wrote are kept as it wrote them, before the loop puts any right.
@@ -472,10 +515,18 @@ function ws_model_test_step_ends($row)
 function ws_model_test_problem($agent, $response)
 {
     $now = &ws_model_test_now();
+    ws_model_test_spend((int) $agent['id'], $response['json'] ?? null);
     $problem = ws_model_response_problem($agent, $response, false);
+
+    // "The image does not match" reads like a call the service could not
+    // read, whose answer is asked for again.
+    if (($problem === 'format') && ($now['job']['key'] === 'picture') && ($now['job']['turns'] === 1)) {
+        $problem = 'error';
+    }
 
     if ($problem === 'error') {
         $now['error'] = ws_model_http_error($agent, $response);
+        $now['http'] = (int) ($response['http'] ?? 0);
         return $problem;
     }
 

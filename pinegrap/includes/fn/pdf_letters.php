@@ -220,10 +220,10 @@ function erp_pdf_letters_part($path)
         '/^ship_to\./' => 'delivery_address',
         '/^lines\.\d+\.(description|product_code)$/' => 'lines',
         '/^movements\.\d+\.description$/' => 'movements',
-        '/^(invoice|waybill)\.notes$/' => 'notes',
+        '/^(invoice|waybill|receipt)\.notes$/' => 'notes',
         '/^(invoice|waybill)\.(carrier_title|plate|driver_name)$/' => 'transport',
         '/^(invoice|waybill)\.(full_number|order_number|against_number|invoice_number|supplier_invoice_no|web_address)$/' => 'other',
-        '/^signature\.signer_name$/' => 'other',
+        '/^(signature\.signer_name|receipt\.(full_number|payment_method)|documents\.\d+\.(number|their_number))$/' => 'other',
         '/^seller\./' => 'seller',
     );
 
@@ -330,7 +330,7 @@ function erp_pdf_letters_own(array $texts, array $templates)
 /**
  * erp_pdf_letters() of a stored document, read as it would be drawn now.
  *
- * @param string       $type     invoice | waybill | quote | purchase_order | reconciliation
+ * @param string       $type     invoice | waybill | quote | purchase_order | receipt | reconciliation
  * @param int          $id       the document, the account for a reconciliation letter
  * @param array        $options  the letter's options
  * @param string|false $html     the rendering, when the caller has it already
@@ -356,6 +356,13 @@ function erp_pdf_letters_of($type, $id, $options = array(), $html = null)
         return erp_pdf_letters($html ?? erp_quote_html($id), function () use ($id) {
             return erp_invoice_document_data(0, erp_quote_document_source(erp_quote($id)));
         });
+    }
+
+    if ($type === 'receipt') {
+        require_once(PG_FUNCTIONS_DIR . '/includes/erp/receipt_paper.php');
+        $paper = erp_receipt_paper($id);
+
+        return ($paper === null) ? array() : erp_receipt_paper_letters($paper);
     }
 
     if ($type === 'purchase_order') {
@@ -516,6 +523,33 @@ function erp_pdf_letters_api_warn($type, $id, $name, $options = array())
 }
 
 /**
+ * A paper marked to be read from right to left (pg_pdf_rtl_mirror_attr()) as
+ * the browser lays it out so: the PDF turns the finished page round, here the
+ * page's direction and the sides its stylesheet names are turned. Pure.
+ *
+ * @param string $html
+ * @return string
+ */
+function erp_document_mirrored_page($html)
+{
+    if (!preg_match('/<html\b[^>]*\sdata-pg-mirror\b/i', (string) $html)) {
+        return (string) $html;
+    }
+
+    $html = preg_replace('/<html\b/i', '$0 dir="rtl"', (string) $html, 1);
+
+    return preg_replace_callback('~<style\b.*?</style>~is', function ($style) {
+        $css = preg_replace_callback('/\b(text-align:\s*|(?:margin|padding|border)-)(left|right)\b/', function ($side) {
+            return $side[1] . (($side[2] === 'left') ? 'right' : 'left');
+        }, $style[0]);
+
+        return preg_replace('/\b((?:margin|padding):\s*)([^\s;}]+) ([^\s;}]+) ([^\s;}]+) ([^\s;}]+)/', '$1$2 $5 $4 $3', $css)
+            // A line keeps the order of its own letters, on the side it is read from.
+            . '<style>body { text-align: right; } div, p, td, th, caption { unicode-bidi: plaintext; }</style>';
+    }, $html);
+}
+
+/**
  * A document's HTML with the browser's print opened over it. Pure.
  *
  * @param string $html
@@ -523,6 +557,7 @@ function erp_pdf_letters_api_warn($type, $id, $name, $options = array())
  */
 function erp_document_print_page($html)
 {
+    $html = erp_document_mirrored_page($html);
     $script = "<script>window.addEventListener('load', function () { window.print(); });</script>";
     $end = strripos((string) $html, '</body>');
 

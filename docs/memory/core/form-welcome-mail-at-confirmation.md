@@ -14,7 +14,7 @@ module: form_join_mail, form_submitted_mail, form_subscription, mail
 
 ## Which submissions bring their form's commercial mail at the press?
 - `pg_form_submitted_mail_due()` (`includes/fn/form_submitted_mail.php`, pure): the contact's complete submissions of a form with double opt-in and the link's group, sent within `pg_fs_ttl()`, not held. A `g=0` link: the form whose quiz was not passed and whose e-mail question got a yes.
-- None for: a no to the form's question, a group opted out of, a record staff typed in or asked the confirmation for later, a fee paid later than the link's 7 days after the send.
+- None for: a no to the form's question, a group opted out of, a record staff typed in or asked the confirmation for later, a record whose fee is owed (its campaigns start at the payment). A paid record counts from its payment.
 - Never twice: judged by a campaign of that profile to that address since the submission (`pg_form_submitted_mail_made()`), under a `GET_LOCK`. An opt-in that was on at the send had its mail then. Two submissions of one form before one press bring one mail.
 - It runs after the answer (`pg_form_submitted_mail_later()`): a mail that fails is logged and the press keeps its page. The list's welcome mail goes as well, as with single opt-in.
 

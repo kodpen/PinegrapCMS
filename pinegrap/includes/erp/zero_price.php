@@ -42,7 +42,7 @@ function erp_zero_price_lines($lines)
         if ((int) $line['line_total'] === 0) {
             $found[] = array(
                 'description' => trim((string) ($line['description'] ?? '')),
-                'product_id' => ((float) ($line['unit_price'] ?? 0) == 0) ? (int) ($line['product_id'] ?? 0) : 0,
+                'product_id' => (erp_price_exact($line, 'unit_price') === '0') ? (int) ($line['product_id'] ?? 0) : 0,
             );
         }
     }

@@ -151,7 +151,7 @@ function test_form_address_limit_custom_form_asks_once()
 	}
 
 	pg_assert_true(strpos($source, "if (\$form_address_outcome === 'hold') {") < strpos($source, 'create_member_user('), 'before the account');
-	pg_assert_true(preg_match('/if \(\$form_address_outcome === \'\'\) \{\s*create_auto_email_campaigns\(/', $source) === 1, 'the campaigns');
+	pg_assert_true(preg_match('/if \(\(\$form_address_outcome === \'\'\) && \(\$form_fee === null\)\) \{\s*create_auto_email_campaigns\(/', $source) === 1, 'the campaigns');
 	pg_assert_true(preg_match('/if \(\$form_address_outcome === \'\'\) \{\s*pg_feedback_heard\(/', $source) === 1, 'the surveys');
 	pg_assert_contains("'address_held'   => (\$form_address_outcome !== '')", $source, 'the event');
 	pg_assert_contains("'address_held'                  => (\$form_address_outcome === 'hold')", $source, 'the e-mails');

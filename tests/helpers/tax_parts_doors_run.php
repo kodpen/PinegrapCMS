@@ -32,6 +32,7 @@ $case += array('include' => 0, 'step' => 1, 'currency' => 'CAD', 'certificates' 
 date_default_timezone_set('UTC');
 define('PG_FUNCTIONS_DIR', dirname(__DIR__, 2) . '/pinegrap');
 define('PG_INIT_LOADED', true);
+define('PG_TAX_AREA_SHRUNK', 'tax_area_shrunk_at');
 define('DB_CONNECTED', true);
 define('ECOMMERCE', true);
 define('ECOMMERCE_TAX', (bool) $case['tax']);
@@ -41,7 +42,7 @@ define('ERP_ENABLED', false);
 
 $tables = array(
 	'config_text' => 'name, value',
-	'countries' => 'id INTEGER, code, default_selected INTEGER',
+	'countries' => "id INTEGER, code, name DEFAULT '', default_selected INTEGER",
 	'states' => 'id INTEGER, country_id INTEGER, code, name',
 	'tax_zones' => 'id INTEGER, tax_rate',
 	'tax_zones_countries_xref' => 'tax_zone_id INTEGER, country_id INTEGER',
@@ -51,7 +52,8 @@ $tables = array(
 	'contact_tax_exemptions' => 'contact_id INTEGER, country, state, valid_until',
 	'orders' => "id INTEGER, user_id INTEGER, contact_id INTEGER, status, type, order_date INTEGER, tax_exempt INTEGER, vat_id, vat_checked_at, vat_request_id, billing_country, billing_state, prices_include_tax INTEGER, transaction_id, payment_method, order_number,
 		discount INTEGER DEFAULT 0, tax INTEGER DEFAULT 0, shipping INTEGER DEFAULT 0, surcharge INTEGER DEFAULT 0, installment_charges INTEGER DEFAULT 0, total INTEGER DEFAULT 0, refunded_amount INTEGER DEFAULT 0, refund_status DEFAULT '', billing_address_1 DEFAULT '', billing_city DEFAULT '', billing_zip_code DEFAULT ''",
-	'ship_tos' => 'id INTEGER, order_id INTEGER, country, state, shipping_cost INTEGER DEFAULT 0',
+	'ship_tos' => 'id INTEGER, order_id INTEGER, country, state, shipping_cost INTEGER DEFAULT 0, shipping_method_id INTEGER DEFAULT 0',
+	'shipping_methods' => 'id INTEGER, stock_location_id INTEGER',
 	'products' => 'id INTEGER, taxable INTEGER, tax_rate, tax_class, selection_type, recurring INTEGER, start INTEGER',
 	'order_items' => "id INTEGER, order_id INTEGER, ship_to_id INTEGER, product_id INTEGER, price INTEGER, quantity INTEGER, tax INTEGER DEFAULT 0, tax_total INTEGER DEFAULT 0, tax_rate, tax_country, recurring_payment_period DEFAULT '', recurring_start_date DEFAULT '', saved_for_later INTEGER DEFAULT 0",
 	'applied_gift_cards' => 'order_id INTEGER, code, amount INTEGER, old_balance INTEGER, new_balance INTEGER',
@@ -121,6 +123,11 @@ function _eo_default_country() { return ''; }
 function pg_config_text($name)
 {
 	global $case;
+
+	// When a tax zone last lost a place.
+	if ($name === 'tax_area_shrunk_at') {
+		return (string) ($case['shrunk'] ?? '');
+	}
 
 	return ((($name === 'ecommerce_prices_include_tax') && $case['include']) || (($name === 'ecommerce_tax_by_country') && $case['by_country'])) ? '1' : '';
 }
@@ -272,6 +279,12 @@ foreach ($case['steps'] as $step) {
 				$place = ((int) $row['ship_to_id'] > 0) ? array($row['country'], $row['state']) : array($order['billing_country'], $order['billing_state']);
 				$answer[$row['id']] = pg_order_tax_reason_renewal($order, $row['product_id'], $row['ship_to_id'], $place, $row['tax_rate'], date('Y-m-d'));
 			}
+			break;
+
+		// The countries of "No tax: delivered to", for tests/papers_tax_reason_test.php.
+		case 'outside':
+			$statements = 0;
+			$answer = array_keys(pg_vat_order_outside_countries(50));
 			break;
 
 		case 'left':

@@ -19,7 +19,7 @@ module: product_view_pictures
 - A row whose picture left the product goes, on every save of the screen.
 
 ## Who else keeps the binding true?
-- `pg_product_view_pictures_keep($id, $images, $moved, $exec)`, called by `pg_product_images_write()` (API, Workspace, fetched pictures) and by the product import. A new writer of a product's pictures calls it. `$moved` is old name => new name: an address that became a file keeps its option.
+- `pg_product_view_pictures_keep($id, $images, $moved, $exec)`, called by `pg_product_images_write()`, the one writer of a product's pictures ([[product-pictures-order-alt]]). `$moved` is old name => new name: an address that became a file keeps its option.
 - An Undo of a Workspace change of `images` brings the pictures back, not the binding.
 - All copies carry it: Duplicate, a group's copy, the bulk copy (sandbox, 2026-12-26). The bulk copy's "Product Attribute" offers no view: one option would replace all its pictures.
 
@@ -33,7 +33,7 @@ module: product_view_pictures
 - `attributes[].image` of a product: the address as `images` has it, else null. `read_record` of a product: `image`, a file name (`ws_pr_options_read()`). Read only: `__options` stays ids alone, or every change would compare as changed.
 
 ## What does it cost?
-- Edit Product: 121 queries with 6 attributes and with 16, 58 options and 30 pictures; 122 before this. The API: 10 for 1 product and for 51 (sandbox, 2026-12-26).
+- Edit Product: 122 queries with 3 pictures and with 33 (sandbox, 2026-12-26). The API: 10 for 1 product and for 51 (sandbox, 2026-12-26).
 
 ## Test?
 - `tests/edit_product_attribute_kinds_test.php`.

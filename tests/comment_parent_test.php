@@ -238,7 +238,7 @@ function test_comment_parent_add_comment_wiring()
 	comment_parent_test_has('last_modified_timestamp$sql_review_column$sql_parent_column)', $add, 'the column after the review column');
 	comment_parent_test_has('UNIX_TIMESTAMP()$sql_review_value$sql_parent_value)', $add, 'the value after the review value');
 
-	pg_assert_same(2, substr_count($add, 'pg_comment_parent_mail_line($comment_parent)'), 'both staff e-mails name the parent');
+	pg_assert_same(2, substr_count($add, 'pg_comment_parent_mail_line(pg_comment_parent_told($comment_parent, $page_id))'), 'both staff e-mails name the parent');
 }
 
 // The staff e-mail sent when a scheduled comment is published (job.php)
@@ -263,7 +263,7 @@ function test_comment_parent_published_mail_names_the_parent()
 	comment_parent_test_has('message$parent_column', $function, 'read with the comment');
 	comment_parent_test_has("\$parent = (!empty(\$comment['parent_id'])) ? pg_comment_parent_row(\$comment['parent_id']) : null;", $function, 'the parent is read only for a reply');
 
-	$display = strpos($function, "lang('Display Name') . ': ' . \$comment['name'] . \"\\n\" . \"\\n\" . pg_comment_parent_mail_line(\$parent) . pg_comment_label_line_start(\$comment_label, lang(array('info' => ''))) . ': ' . \$comment['message']");
+	$display = strpos($function, "lang('Display Name') . ': ' . \$comment['name'] . \"\\n\" . \"\\n\" . pg_comment_parent_mail_line(pg_comment_parent_told(\$parent, \$comment['page_id'])) . pg_comment_label_line_start(\$comment_label, lang(array('info' => ''))) . ': ' . \$comment['message']");
 
 	pg_assert_true($display !== false, 'the line sits between the display name and the comment, as in add_comment.php');
 }

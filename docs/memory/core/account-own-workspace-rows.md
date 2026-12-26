@@ -6,7 +6,7 @@ module: user_write, privacy_own_tables, user_left_behind
 
 ## Which rows go with an account, at a deletion and at an erasure?
 - Architect (2026-12-26): both take all of the person's own rows. The list is `pg_user_doors_close_queries()` (`includes/fn/user_write.php`), run by `pg_user_doors_close()` from `pg_user_delete()` and from the erasure's account step; `tests/privacy_engine_hunt_test.php` holds the two together.
-- By `user_id`: `ws_profiles`, `ws_inbox`, `ws_mail_reads`, `ws_mail_reminders`, `ws_message_hides`, `ws_assistant_memory_choices`, `ws_canvas_consents`, `ws_department_members`, `ws_holiday_feeds`. By target: `ws_flow_shares` and `ws_wtable_shares` with `target_type = 'user'`.
+- By `user_id`: `ws_profiles`, `ws_inbox`, `ws_mail_reads`, `ws_mail_reminders`, `ws_message_hides`, `ws_assistant_memory_choices`, `ws_canvas_consents`, `ws_department_members`, `ws_holiday_feeds`, `ws_time_rates`. By target: `ws_flow_shares` and `ws_wtable_shares` with `target_type = 'user'`.
 - They run after `ws_channels_user_deleted()`: leaving reads the profile and can still write an inbox line for the account.
 
 ## Which look like theirs and stay?

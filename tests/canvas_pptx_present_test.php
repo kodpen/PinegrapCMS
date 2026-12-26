@@ -97,7 +97,8 @@ function test_canvas_pptx_present_door()
 
 	$rows = (string) file_get_contents(PG_FUNCTIONS_DIR . '/view_folder_and_files_f.php');
 
-	pg_assert_contains("'pptx_canvas' => (\$type === 'pptx') && pg_explorer_office_copy_allowed(\$file) && !pg_files_include_erp_document(array(\$file['id'])),", $rows, 'a row offers the menu door under the same rule');
+	pg_assert_contains("'pptx_canvas' => (\$type === 'pptx') && pg_explorer_office_copy_allowed(\$file) && !isset(pg_explorer_erp_presentations()[(int) \$file['id']]),", $rows, 'a row offers the menu door under the same rule');
+	pg_assert_contains("SELECT id FROM files WHERE (erp_doc_type != '') AND ((name LIKE '%.pptx') OR (type = 'pptx'))", $rows, 'the presentations the ERP module keeps are read once for a list');
 	pg_assert_contains("if (item.pptx_canvas && !item.erp) {", $folders, 'the right-click menu offers Edit in Artifact Canvas for it');
 	pg_assert_contains("api({ type: 'explorer_office_preview', id: item.id, canvas_door: 1 }", $folders, 'and opens it through the same door');
 }

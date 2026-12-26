@@ -1314,7 +1314,10 @@ function pg_tr_render_finalize($content)
 
             // A Design Canvas picture drawn in this language in place of the
             // source's (includes/fn/picture_translation.php); the links are
-            // root-relative by now.
+            // root-relative by now. That one file is loaded, not the family:
+            // every translated page comes by here.
+            require_once(PG_FUNCTIONS_DIR . '/includes/fn/picture_translation.php');
+
             return pg_picture_tr_page_pass($content, $current);
         });
 

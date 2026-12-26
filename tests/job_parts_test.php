@@ -196,6 +196,10 @@ define("PG_FUNCTIONS_DIR", sys_get_temp_dir() . "/pgjob" . getmypid());
 $GLOBALS["seen"] = array("ran" => array(), "log" => array(), "sql" => array(), "after" => null);
 class db { public static $con = null; }
 db::$con = (object) array("n" => 1);
+// Never opened, it answers as a closed one: PHP 8 throws, PHP 7 warns and
+// returns null.
+class closed_connection extends mysqli { public $n = 1; public function __construct() {} }
+set_error_handler(function ($type, $message) { if (error_reporting() & $type) { $GLOBALS["seen"]["warnings"][] = $message; } return true; });
 function lang($p) { return strtr($p["string"], array("{var:1}" => $p["vars"][0], "{var:2}" => $p["vars"][1])); }
 function pg_db_guard_reopen() { if ($GLOBALS["case"] === "full") { return false; } db::$con = (object) array("n" => db::$con->n + 1); return true; }
 function pg_db_guard_unavailable() { exit; }
@@ -221,7 +225,7 @@ foreach (array("one", "two", "three") as $name) {
 	try {
 		$GLOBALS["seen"]["ran"][] = $name;
 		$GLOBALS["seen"]["con"][$name] = db::$con->n;
-		if ($name === "two") { $GLOBALS["line"] = __LINE__; output_error("Query failed."); }
+		if ($name === "two") { if ($case === "closed") { db::$con = new closed_connection(); } $GLOBALS["line"] = __LINE__; output_error("Query failed."); }
 	} catch (Throwable $thrown) {
 		pg_job_part_failed($thrown);
 	}
@@ -276,6 +280,34 @@ function test_job_parts_failed_part_gives_back_its_connection()
 
 	pg_assert_same(array('one', 'two'), $seen['ran'] ?? $seen, 'no part without a connection');
 	pg_assert_same('two', $seen['stop']);
+}
+
+// The number of a failed query is named only when there is one.
+function test_job_parts_mysql_number_only_when_there_is_one()
+{
+	pg_assert_same(' (MySQL 1054)', pg_job_errno_note(1054));
+	pg_assert_same('', pg_job_errno_note(0), 'no error');
+	pg_assert_same('', pg_job_errno_note(null), 'a closed connection on PHP 7');
+	pg_assert_same('', pg_job_errno_note(false));
+}
+
+// A part that closed its own connection and then failed.
+function test_job_parts_closed_connection_leaves_no_empty_number()
+{
+	if (!class_exists('mysqli')) {
+		return;
+	}
+
+	$seen = job_parts_test_run('closed');
+
+	if ($seen === null) {
+		return;
+	}
+
+	pg_assert_same(array('one', 'two', 'three'), $seen['ran'] ?? $seen, 'the next part runs');
+	pg_assert_contains('Query failed.', $seen['log'][0]['message']);
+	pg_assert_same(false, strpos($seen['log'][0]['message'], 'MySQL'), 'no number to name');
+	pg_assert_same(array(), $seen['warnings'] ?? array(), 'no warning');
 }
 
 // The job's own answer names the part, escaped on a web run.

@@ -142,13 +142,14 @@ function pg_email_answers_kept(array $rows, $user_id)
  */
 function pg_email_answers_rows($email)
 {
-    $token = pg_privacy_person_token($email);
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/person_marks.php');
+    $marked = pg_person_marks_sql($email);
 
-    if (($token === '') || !pg_consent_log_ready()) {
+    if (($marked === '') || !pg_consent_log_ready()) {
         return array();
     }
 
-    $rows = db_items("SELECT id, created_at, user_id, channel, purpose, status, source FROM consent_log WHERE (person_token = '" . e($token) . "') AND (channel = 'email')");
+    $rows = db_items("SELECT id, created_at, user_id, channel, purpose, status, source FROM consent_log WHERE (" . $marked . ") AND (channel = 'email')");
 
     return is_array($rows) ? $rows : array();
 }
@@ -331,10 +332,11 @@ function pg_email_refused_since($contact_id, $email, $since)
         return false;
     }
 
-    $token = pg_privacy_person_token($email);
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/person_marks.php');
+    $marked = pg_person_marks_sql($email);
     $rows = db_items(
         "SELECT DISTINCT contact_id, user_id, source FROM consent_log
-        WHERE ((contact_id = '" . (int) $contact_id . "')" . (($token !== '') ? " OR (person_token = '" . e($token) . "')" : '') . ")
+        WHERE ((contact_id = '" . (int) $contact_id . "')" . (($marked !== '') ? " OR (" . $marked . ")" : '') . ")
             AND (channel = 'email') AND (status = 'refused') AND (created_at > '" . (int) $since . "')");
 
     foreach (is_array($rows) ? $rows : array() as $row) {

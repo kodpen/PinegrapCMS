@@ -22,7 +22,7 @@ module: privacy
 - Sign-up: `pg_member_consent_answers()` for `pg_member_register()` / `pg_member_activate()`; the entrances set `sms_opt_in_asked` for a widget post whose tree asks it (`pg_member_widget_asks_opt_in(.., 'opt_in_sms')`).
 - Preferences: a widget post that lists `opt_in_sms` in `pg_controls`, or a legacy post with `opt_in_sms_shown=1`; a custom layout without the box posts neither, so its silence is no refusal.
 - Custom form: `sms-consent-custom-form.md`.
-- Checkout: `pg_consent_checkout_sms_answers()` passed to `pg_consent_log_checkout()`, so in the same call and branch as the e-mail answer (contact updated, not ghosting). Only with a posted `opt_in_sms_shown=1` (the table row and layouts print it inside the box; widgets only while the tree still draws `opt_in_sms`, `_eo_tree_asks_opt_in($tree, 'opt_in_sms')`) and a billing phone that is a mobile number.
+- Checkout: `pg_consent_checkout_sms_answers()` passed to `pg_consent_log_checkout()`, in the same call as the e-mail answer, contact updated or not ([[checkout-consent-always-kept]]), not ghosting. Only with a posted `opt_in_sms_shown=1` (the table row and layouts print it inside the box; widgets only while the tree still draws `opt_in_sms`, `_eo_tree_asks_opt_in($tree, 'opt_in_sms')`) and a billing phone that is a mobile number.
 
 ## What is not done yet?
 - The number a checkout answer is for is the order's billing phone; `contacts.mobile_phone` is not filled from it, so step 10's sender must pick the number (open there).

@@ -33,7 +33,7 @@ require_once(PG_FUNCTIONS_DIR . '/includes/workspace/model_responses.php');
 // The calls made through the stand-in: sent (method, url, raw, body), the
 // answers as the loop reads them, the error sentences, whether the file was
 // loaded before and after. null where no process can be started.
-function workspace_model_responses_test_run($calls, $answers, $agent = array())
+function workspace_model_responses_test_run($calls, $answers, $agent = array(), $think = false)
 {
 	if (!function_exists('proc_open') || !defined('PHP_BINARY') || (PHP_BINARY === '')) {
 		return null;
@@ -42,7 +42,7 @@ function workspace_model_responses_test_run($calls, $answers, $agent = array())
 	$agent += array('provider' => 'openai', 'model' => 'm-1', 'name' => 'Helper', 'door_url' => '', 'key_plain' => 'stand-in-key-000');
 	$process = proc_open(escapeshellarg(PHP_BINARY) . ' -d display_errors=stderr -d error_reporting=-1 ' . escapeshellarg(__DIR__ . '/helpers/model_call_run.php'), array(array('pipe', 'r'), array('pipe', 'w'), array('pipe', 'w')), $pipes);
 	pg_assert_true(is_resource($process));
-	fwrite($pipes[0], (string) json_encode(array('agent' => $agent, 'calls' => $calls, 'answers' => $answers)));
+	fwrite($pipes[0], (string) json_encode(array('agent' => $agent, 'calls' => $calls, 'answers' => $answers, 'think' => $think)));
 	fclose($pipes[0]);
 	$said = (string) stream_get_contents($pipes[1]);
 	$errors = (string) stream_get_contents($pipes[2]);
@@ -350,6 +350,65 @@ function test_workspace_model_responses_refusals_in_either_order()
 	pg_assert_same(3, count($run['sent']));
 }
 
+/**
+ * "Think deeply": the reasoning's effort goes with the tools, the thought
+ * comes back with the next call, and a model that refuses the setting is
+ * asked without it, whichever fault it names first.
+ */
+function test_workspace_model_responses_think()
+{
+	$sampling = array('status' => 400, 'body' => array('error' => array('message' => "Unsupported parameter: 'temperature' is not supported with this model.", 'param' => 'temperature', 'code' => 'unsupported_parameter')));
+	$effort = array('status' => 400, 'body' => array('error' => array('message' => "Unsupported parameter: 'reasoning.effort' is not supported with this model.", 'param' => 'reasoning.effort', 'code' => 'unsupported_parameter')));
+	$sealed = array('status' => 400, 'body' => array('code' => 'invalid-argument', 'error' => 'Could not decrypt the provided encrypted_content.'));
+	$calls = array(
+		workspace_model_responses_test_payload(array(array('role' => 'user', 'content' => 'Go.'))),
+		workspace_model_responses_test_payload(array(array('role' => 'tool', 'tool_call_id' => 'c1', 'content' => 'Done'))),
+	);
+	$first = workspace_model_responses_test_answer(array(
+		workspace_model_responses_test_reasoning('rs_1', 'sealed-1'),
+		workspace_model_responses_test_call('c1', 'read_record', '{}'),
+	));
+	$last = workspace_model_responses_test_answer(array(workspace_model_responses_test_words('Fine.')));
+
+	foreach (array('openai', 'xai') as $provider) {
+		$agent = array('provider' => $provider);
+		$run = workspace_model_responses_test_run($calls, array($first, $last), $agent, true);
+
+		if ($run === null) {
+			return;
+		}
+
+		foreach ($run['sent'] as $sent) {
+			pg_assert_contains('/responses', $sent['url']);
+			pg_assert_same(array('effort' => 'high'), $sent['body']['reasoning'], $provider);
+			pg_assert_same(3000 + WS_MODEL_THINK_ROOM, $sent['body']['max_output_tokens'], $provider);
+			pg_assert_same(2, count($sent['body']['tools']), $provider);
+		}
+
+		pg_assert_contains('sealed-1', $run['sent'][1]['raw']);
+		pg_assert_same(array(true, 0), array($run['think'], $run['dropped']), $provider . ': thought through');
+
+		foreach (array(array($effort, $sampling), array($sampling, $effort)) as $refusals) {
+			$run = workspace_model_responses_test_run(array($calls[0]), array_merge($refusals, array($last)), $agent, true);
+			$body = $run['sent'][2]['body'];
+
+			pg_assert_same(3, count($run['sent']), $provider);
+			pg_assert_true(!isset($body['reasoning']) && !isset($body['temperature']), $provider);
+			pg_assert_same(3000, $body['max_output_tokens'], $provider);
+			pg_assert_same('Fine.', $run['answers'][0]['choices'][0]['message']['content'] ?? null, $provider);
+			pg_assert_same(array(false, 1), array($run['think'], $run['dropped']), $provider . ': not said to be thought through');
+		}
+
+		// Reasoning that can not be read costs the thought, not the setting.
+		$run = workspace_model_responses_test_run($calls, array($first, $sealed, $last), $agent, true);
+		pg_assert_same(array('effort' => 'high'), $run['sent'][2]['body']['reasoning'], $provider);
+		pg_assert_same(array(true, 0), array($run['think'], $run['dropped']), $provider);
+
+		$run = workspace_model_responses_test_run(array($calls[0]), array($last), $agent);
+		pg_assert_true(!isset($run['sent'][0]['body']['reasoning']), $provider . ': an ordinary question');
+	}
+}
+
 function test_workspace_model_responses_refused_model()
 {
 	$advice = lang('Choose a model that the provider serves in its Responses API.');
@@ -374,14 +433,15 @@ function test_workspace_model_responses_refused_model()
 
 // The bodies of the providers asked another way, as they were sent before
 // the Responses API was written: a change here changes what running
-// assistants send.
+// assistants send. The picture is the data URL the loop writes; Anthropic's
+// body holds it as its image block.
 function test_workspace_model_chat_and_anthropic_bodies_byte_for_byte()
 {
 	$body = array(
 		'model'    => 'gpt-oss',
 		'messages' => array(
 			array('role' => 'system', 'content' => 'You are helpful.'),
-			array('role' => 'user', 'content' => array(array('type' => 'text', 'text' => 'Find order 5: ğ/é'), array('type' => 'image_url', 'image_url' => array('url' => 'https://site.example/a.png')))),
+			array('role' => 'user', 'content' => array(array('type' => 'text', 'text' => 'Find order 5: ğ/é'), array('type' => 'image_url', 'image_url' => array('url' => 'data:image/png;base64,AAAA')))),
 			array('role' => 'assistant', 'content' => 'Looking.', 'tool_calls' => array(array('id' => 'call_1', 'type' => 'function', 'function' => array('name' => 'read_record', 'arguments' => '{"id":5}')))),
 			array('role' => 'tool', 'tool_call_id' => 'call_1', 'content' => 'Order 5: paid'),
 		),
@@ -389,15 +449,15 @@ function test_workspace_model_chat_and_anthropic_bodies_byte_for_byte()
 		'tool_choice' => 'required', 'temperature' => 0.2, 'reasoning_effort' => 'low', 'max_tokens' => 3000, 'stream' => false,
 	);
 	$sent = array(
-		'alibaba'    => 'f75a5b06068483bce8403a7fb6390da955392834',
-		'anthropic'  => '2d447b64590bed328abb6770269381cef6279db3',
-		'azure'      => 'db7c6d8c37f7db0496b7ea0eae64f7c0c3483aa2',
-		'custom'     => 'd5b30860f0432969f4b221408fdf45dac60d31ea',
-		'deepseek'   => 'f75a5b06068483bce8403a7fb6390da955392834',
-		'gemini'     => 'd5b30860f0432969f4b221408fdf45dac60d31ea',
-		'mistral'    => 'd5b30860f0432969f4b221408fdf45dac60d31ea',
-		'openrouter' => 'd5b30860f0432969f4b221408fdf45dac60d31ea',
-		'perplexity' => 'db7c6d8c37f7db0496b7ea0eae64f7c0c3483aa2',
+		'alibaba'    => 'b07e1b5627088bb23d7bf01fa44e897d2a84fa74',
+		'anthropic'  => 'f75bbbea578de5865b400b4115a9fa9321c02f60',
+		'azure'      => 'c020ec7217347a673caeeeda2c59b4a3785d3f42',
+		'custom'     => '5526a659d2c2772291db75a72c3f713b1dc814fa',
+		'deepseek'   => 'b07e1b5627088bb23d7bf01fa44e897d2a84fa74',
+		'gemini'     => '5526a659d2c2772291db75a72c3f713b1dc814fa',
+		'mistral'    => '5526a659d2c2772291db75a72c3f713b1dc814fa',
+		'openrouter' => '5526a659d2c2772291db75a72c3f713b1dc814fa',
+		'perplexity' => 'c020ec7217347a673caeeeda2c59b4a3785d3f42',
 	);
 
 	foreach ($sent as $provider => $sum) {

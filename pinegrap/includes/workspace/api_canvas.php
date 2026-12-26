@@ -519,6 +519,8 @@ function ws_api_canvas_present($message, $made = null, $raw_times = false)
         return null;
     }
 
+    pg_picture_load();
+
     $versions = ($doc === $made) ? array() : pg_file_versions_rows($file_id);
     $agents = array();
 
@@ -611,6 +613,8 @@ function ws_api_canvases_create($params)
     }
 
     $agent = ws_api_canvas_agent($channel);
+
+    pg_picture_load();
 
     // The document lives in the file's versions: without the table there is
     // no canvas to keep, only a blank picture.
@@ -894,6 +898,9 @@ function ws_api_canvas_edit_target($viewer, $id)
 
     $agent = ws_api_canvas_agent($channel);
     $doc = ((int) $message['file_id'] > 0) ? ws_canvas_open_doc((int) $message['file_id']) : null;
+
+    pg_picture_load();
+
     $newest = $doc ? pg_file_versions_newest((int) $message['file_id']) : null;
 
     if (!$doc || !$newest) {
@@ -1022,6 +1029,8 @@ function ws_api_canvas_edited_doc($target, $edited)
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/canvas_edit.php');
     $doc = ws_canvas_edit_doc_object($edited);
 
+    pg_picture_load();
+
     if ($doc === null) {
         api_fail_validation(pg_image_editor_canvas_layers_why_text(pg_image_editor_canvas_unkept_why($doc)), 'operations');
     }
@@ -1050,6 +1059,8 @@ function ws_api_canvas_edit_keep($viewer, $target, $doc)
     $message = $target['message'];
 
     $why = '';
+
+    pg_picture_load();
 
     if (!pg_image_editor_canvas_keep((int) $message['file_id'], $doc, (int) $viewer['id'], 'agent', false, $target['version'], $why)) {
         ws_api_canvas_keep_failed((int) $message['file_id'], $target['version'], $why);
@@ -1084,6 +1095,8 @@ function ws_api_canvas_edit_keep($viewer, $target, $doc)
  */
 function ws_api_canvas_keep_failed($file_id, $version, $why)
 {
+    pg_picture_load();
+
     $newest = pg_file_versions_newest((int) $file_id);
     $now = $newest ? (int) $newest['version_no'] : 0;
 

@@ -97,6 +97,8 @@ function pg_stock_taken_ready() { return true; }
 function pg_cod_event_on() { return false; }
 function pg_order_is_cod_sql() { return '(0 = 1)'; }
 function pg_audit() {}
+function pg_audit_ready() { return false; }
+function pg_preorder_address_ready() { return false; }
 function pg_log_lang($text) { return lang($text); }
 function pg_return_period_days_of($delivered) { return array('days' => 14, 'legal' => pg_return_add_days($delivered, 14), 'last' => pg_return_add_days($delivered, 14)); }
 function pg_order_gift_card_redeemed_sql() { return '0'; }

@@ -104,7 +104,8 @@ function test_booking_resources_no_other_file_names_the_tables()
 	}
 
 	sort($found);
-	pg_assert_same(array('includes/fn/booking_resource_settings.php', 'includes/fn/booking_resources.php'), $found);
+
+	pg_assert_same(array('includes/fn/booking_resource_settings.php', 'includes/fn/booking_resource_take.php', 'includes/fn/booking_resources.php'), $found);
 }
 
 function test_booking_resources_needs_from_rows()

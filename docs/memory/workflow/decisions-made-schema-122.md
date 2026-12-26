@@ -17,7 +17,7 @@ description: Decisions made, schema part 122 (2026-12-26): an order line keeps t
 - It tells apart at least: goods exempt or at a rate of 0 by the product; a zone of 0 %; an address in no tax zone; an order sold as Tax-Exempt; the reverse charge of a confirmed VAT id. The codes are held in code, no reader compares a literal.
 - The line's comparison "the row already holds this tax" (`pg_order_line_tax_held()`, #21140) takes the reason in, with the rule of rate and country: a column the database lacks is no difference, NULL is. A test has a row that differs in the reason alone.
 - An order from before the column stays as it is: no backfill, a paper for it keeps the invoice's title.
-- First readers: the title of a paper for a seller in India (`plans/named-tax-parts-india.md`); then the line "No tax: delivered to …" for orders that carry the reason.
+- First readers: the title of a paper for a seller in India (`commerce/papers-follow-the-tax-reason.md`); then the line "No tax: delivered to …" for orders that carry the reason.
 
 ## Which column does order_refund_attempts get beside those of part 113? (architect, 2026-12-26)
 - `details` TEXT NULL, JSON: what the refund was for (the lines with quantities and their source, an order or an invoice; whether the buyer is told; the shop's sentence; whether the booking is cancelled too). No amount: the sum stays in `amount`.
@@ -25,4 +25,4 @@ description: Decisions made, schema part 122 (2026-12-26): an order line keeps t
 - Emptied in the UPDATE that settles the attempt. It can hold a sentence a person typed: the erase, export and inventory lists know it. One function writes it and one reads it.
 - The table is created in the open version, so the column stands in its CREATE.
 
-Related: docs/memory/workflow/decisions-made-schema-113.md, docs/memory/plans/named-tax-parts-india.md, docs/memory/commerce/no-tax-outside-the-tax-area.md, docs/memory/commerce/buyer-pays-no-tax-hunt.md
+Related: docs/memory/workflow/decisions-made-schema-113.md, docs/memory/commerce/papers-follow-the-tax-reason.md, docs/memory/commerce/no-tax-outside-the-tax-area.md, docs/memory/commerce/buyer-pays-no-tax-hunt.md

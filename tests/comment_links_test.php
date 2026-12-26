@@ -158,7 +158,7 @@ function test_comment_links_site_path()
 function test_comment_links_panel_wiring()
 {
 	$source = comment_links_test_source('edit_comment.php');
-	pg_assert_contains('pg_comment_site_path(get_page_name($page_id), $row)', $source, 'edit_comment.php: the shared address');
+	pg_assert_contains('pg_comment_site_path(get_page_name(pg_comment_read_elsewhere($row)[0] ?? $page_id), $row)', $source, 'edit_comment.php: the shared address');
 	pg_assert_contains('href="\' . h(OUTPUT_PATH . $comment_path . \'#c-\' . $comment_id)', $source, 'edit_comment.php: the link is escaped');
 
 	$source = comment_links_test_source('includes/fn/comment_list_edit.php');

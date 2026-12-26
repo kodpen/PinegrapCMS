@@ -7,7 +7,7 @@ module: base_move_catalogue
 ## Which amounts are converted?
 Rows as in the count, `base-currency-amounts-catalogue.md`; the rule is the owner's (`workflow/decisions-made-product-293.md`), the list the architect's.
 - A product's price, compare price and extra shipping fee; the base and the differences of variant rules, not their multipliers.
-- An account's own prices; a booking's fee and deposit.
+- An account's own prices, both columns as one price (`price`, `price_fine`): a finer one keeps four decimals and never becomes 0; a currency without decimals gets whole units. A booking's fee and deposit.
 - An offer's amounts and thresholds and the lower bounds in its tier text, not percentages.
 - The fees of shipping methods, zones and tables and their "over this amount" thresholds; a package's cost.
 - In a marketplace's price rules the fixed amount and a step that is an amount; a listing's own price and floor, the robot's price and the last lost one.

@@ -20,3 +20,7 @@ module: form_payment_step
 
 ## What was left, and why?
 - PayTR returns the visitor to the form page (no checkout page row for a form), which shows the confirmation message, not a next page the form names.
+
+## What does the return address opened a second time show?
+- The paid form's confirmation again (#21447): the open payment is forgotten once paid, so its confirmation address and the service's return mode are kept in the session (`software.form_payment_paid.<page id>`, `pg_form_payment_paid_url()`). No second capture, no second mail. Before, a visitor who had paid read "The payment could not be found."
+- The booking deposit needs none of this: its open payment is kept until the widget has shown the closing words.

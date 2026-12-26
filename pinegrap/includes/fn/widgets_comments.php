@@ -5340,8 +5340,9 @@ function _pg_comments_widget_email($tree, $widget_id, $cfg, $ctx)
     // published and in the same thread.
     $parent = null;
 
-    if ($read['parent'] !== null) {
-        $check = pg_comment_parent_ok(_pg_comments_row_int($read['parent'], 'id'), $read['parent'], $thread_page, $type, $item, array());
+    if (pg_comment_parent_told($read['parent'], $thread_page) !== null) {
+        $check = pg_comment_parent_ok(_pg_comments_row_int($read['parent'], 'id'), $read['parent'], $thread_page, $type, $item,
+            array('left_pages' => array(_pg_comments_row_int($read['parent'], 'page_id') => array('staff' => false))));
 
         // Under a product only a verified purchase shows.
         if ($check['accept'] && ($check['parent_id'] > 0) && (!$review || (_pg_comments_row_int($read['parent'], 'verified_order_id') > 0))) {
@@ -5818,6 +5819,8 @@ function _render_system_widget_comments($tree_json, $widget_id, $cfg = array(), 
         ? array('form_editor_user_id' => $record['form']['form_editor_user_id'], 'form_editor_username' => $record['form']['form_editor_username'])
         : null;
     $viewer = pg_comments_viewer($audience['staff'], $audience['session'] ? $record_form : null, !$audience['session']);
+    // A record that left other pages is shown with their threads.
+    $viewer = pg_comments_viewer_left($viewer, $page_id, $record, $audience['session']);
     $staff = $is_staff = $audience['staff'];
     $signed_in = $audience['signed_in'];
     $user_id = $audience['session'] ? $as['id'] : 0;
@@ -6048,9 +6051,13 @@ function _render_system_widget_comments($tree_json, $widget_id, $cfg = array(), 
         $proven_email = pg_proven_email_address($user_id, $email);
 
         // The sample account of a Preview watches nothing.
+        if ($record !== null) {
+            require_once(PG_FUNCTIONS_DIR . '/includes/fn/comment_record_threads.php');
+        }
+
         if ($signed_in && !$as['sample']) {
             $who = "(user_id = '" . $user_id . "')" . (($proven_email !== '') ? " || " . pg_email_address_sql('email_address', $proven_email) : '');
-            $is_watcher = ((int) db_value("SELECT COUNT(*) FROM watchers WHERE (" . $who . ") AND (page_id = '" . $page_id . "')" . pg_comments_thread_sql($post_thread)) > 0);
+            $is_watcher = ($record !== null) ? pg_comment_record_watches($page_id, $record['form'], $who) : ((int) db_value("SELECT COUNT(*) FROM watchers WHERE (" . $who . ") AND (page_id = '" . $page_id . "')" . pg_comments_thread_sql($post_thread)) > 0);
 
             // A submitter who is mailed anyway is not asked to watch, as on
             // the classic block.
@@ -6067,7 +6074,9 @@ function _render_system_widget_comments($tree_json, $widget_id, $cfg = array(), 
         // block counts them.
         $editor_counted = ($record !== null) && ((string) $record['form']['form_editor_username'] !== '') && ($staff || $record_editor);
         $submitter_counted = $submitter_mailed && ($submitter_email !== '');
-        $watcher_count = (int) db_value("SELECT COUNT(*) FROM watchers WHERE (page_id = '" . $page_id . "')" . pg_comments_thread_sql($post_thread))
+        $watcher_count = (($record !== null)
+                ? pg_comment_record_watcher_count($page_id, $record['form'], $audience['session'])
+                : (int) db_value("SELECT COUNT(*) FROM watchers WHERE (page_id = '" . $page_id . "')" . pg_comments_thread_sql($post_thread)))
             + ($editor_counted ? 1 : 0) + ($submitter_counted ? 1 : 0);
     }
 
@@ -6182,6 +6191,12 @@ function _render_system_widget_comments($tree_json, $widget_id, $cfg = array(), 
     $own_send_to = pg_comments_widget_page_url($path, $params, array(), array(), '');
 
     foreach ($drawn as $entry) {
+        // A comment written on a page the record left: who edits it and sees
+        // it waiting is asked of that page.
+        $row_page = _pg_comments_row_int($entry['row'], 'page_id') ?: $page_id;
+        $row_staff = !empty(pg_comments_viewer_on($viewer, $row_page)['staff']);
+        $row_state['is_staff'] = $env['is_staff'] = $row_staff;
+        $row_state['sees_pending'] = $env['sees_pending'] = $row_staff || $form_editor;
         $like = pg_comments_widget_like_row($entry['row'], $likes_on, $like_user, $liked_ids);
         $own_ok = ($own_user > 0) && (pg_comment_own_refusal(array(
             'user_id' => $own_user,
@@ -6204,7 +6219,7 @@ function _render_system_widget_comments($tree_json, $widget_id, $cfg = array(), 
         if ($can_reply && (!$questions || ((_pg_comments_row_text($entry['row'], 'kind') === 'question') && !isset($answered_ids[$entry['id']])))) {
             $check = pg_comment_parent_ok($entry['id'], array(
                 'id' => $entry['id'],
-                'page_id' => $page_id,
+                'page_id' => $row_page,
                 'item_type' => _pg_comments_row_text($entry['row'], 'item_type'),
                 'item_id' => _pg_comments_row_int($entry['row'], 'item_id'),
                 'published' => _pg_comments_row_text($entry['row'], 'published'),
@@ -6384,7 +6399,7 @@ function _render_system_widget_comments($tree_json, $widget_id, $cfg = array(), 
             $fixed[] = pg_comments_watcher_label('', $submitter_email, $shown($submitter_email));
         }
 
-        $listed = db_items(
+        $listed = ($record !== null) ? pg_comment_record_watchers_listed($page_id, $record['form']) : db_items(
             "SELECT
                 watchers.id,
                 watchers.email_address,

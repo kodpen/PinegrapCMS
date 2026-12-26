@@ -3,7 +3,7 @@
  * Pinegrap - Enterprise Website Platform
  *
  * Tests for the stack of agent questions over the message box
- * (assets/js/workspace.js): how high it may stand, which question comes to
+ * (assets/js/pg_question_stack.js, workspace.js): how high it may stand, which question comes to
  * the front after a look or an answer, what its keys do and what it leaves to
  * the channel bar's chip, run under node; that one press answers once; and
  * the phone's form of it, a line and a sheet from the bottom.
@@ -20,11 +20,19 @@ if (!defined('PG_TEST_RUNNER')) {
 
 require_once(__DIR__ . '/helpers/source_reader.php');
 
+// The channel's screen: workspace.js with the stack it shares with a talk
+// (pg_question_stack.js).
+function workspace_question_cards_test_source()
+{
+	return (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/pg_question_stack.js')
+		. "\n" . (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/workspace.js');
+}
+
 // The answers of one pure function for each list of arguments; null when it
 // is not found, false when node is missing.
 function workspace_question_cards_test_js($function, $calls, $file = 'workspace.js')
 {
-	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/' . $file);
+	$source = ($file === 'workspace.js') ? workspace_question_cards_test_source() : (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/' . $file);
 
 	if (!preg_match('/^    function ' . $function . '\([^)]*\) \{.*?^    \}$/ms', $source, $found)) {
 		return null;
@@ -135,7 +143,7 @@ function test_workspace_question_words_are_sent_by_enter_alone()
 		}
 	}
 
-	$js = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/workspace.js');
+	$js = workspace_question_cards_test_source();
 	pg_assert_same(3, preg_match_all('/= wordsField\(/', $js), 'the poll, the question\'s box and the stack share one field');
 	pg_assert_contains("querySelectorAll('input, textarea, button.ws-poll-send-button')", $js, 'the field is off while the answer is on its way');
 }
@@ -157,7 +165,7 @@ function test_workspace_question_cards_take_the_questions_off_the_chip()
 
 function test_workspace_question_cards_answer_once_and_by_the_boxs_own_call()
 {
-	$js = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/workspace.js');
+	$js = workspace_question_cards_test_source();
 
 	pg_assert_contains("            if (questionsBusy[item.poll_id]) {\n                return;", $js, 'one answer is on its way at a time');
 	pg_assert_contains('stack.quietUntil = Date.now() + 400;', $js, 'the second press of a double click meets the next card');
@@ -187,7 +195,7 @@ function test_workspace_question_cards_sheet_fits_the_screen_and_the_keyboard()
 
 function workspace_question_cards_test_method($name)
 {
-	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/workspace.js');
+	$source = workspace_question_cards_test_source();
 
 	return preg_match('/^        ' . $name . ': function \(.*?^        \},?$/ms', $source, $found) ? $found[0] : '';
 }
@@ -208,7 +216,7 @@ function test_workspace_question_cards_are_asked_for_on_a_phone_too()
 // answers it at every width.
 function test_workspace_question_cards_open_as_a_sheet_on_a_phone()
 {
-	$js = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/workspace.js');
+	$js = workspace_question_cards_test_source();
 	$sheet = workspace_question_cards_test_method('openQuestionSheet');
 
 	pg_assert_contains("el('dialog', 'drawer drawer-bottom ws-qs-sheet pg-round')", $sheet);

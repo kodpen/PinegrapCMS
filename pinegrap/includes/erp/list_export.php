@@ -255,19 +255,23 @@ function erp_list_export_stock_plan(array $cells, array $row)
  * shows a dash, which keeps its text.
  *
  * @param array $cells The row's cells.
- * @param array $row   The row of erp_account_price_rows(), with its 'net' (kurus).
+ * @param array $row   The row of erp_account_price_rows(), with its 'net' (an
+ *                     exact price). A price finer than a hundredth is written
+ *                     as a plain number, which keeps every decimal.
  *
  * @return array
  */
 function erp_list_export_account_price(array $cells, array $row)
 {
-    $price = (int) ($row['price'] ?? 0);
     $rate = round((float) ($row['discount_rate'] ?? 0), 3);
+    $written = function ($price) {
+        return erp_price_is_fine($price) ? array('number', $price) : array('money', (int) erp_price_pair($price)['price']);
+    };
 
     return pg_list_cells_export($cells, array(
         'list_price' => array('money', (int) ($row['list_price'] ?? 0)),
-        'price' => array('money', ($price > 0) ? $price : false),
-        'net' => array('money', isset($row['net']) ? (int) $row['net'] : false),
+        'price' => erp_account_terms_own_price($row) ? $written(erp_price_exact($row, 'price')) : array('money', false),
+        'net' => isset($row['net']) ? $written((string) $row['net']) : array('money', false),
         'discount' => array('number', ($rate > 0) ? $rate : false),
     ));
 }

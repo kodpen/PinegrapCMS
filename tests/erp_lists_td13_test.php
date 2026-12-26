@@ -2,9 +2,8 @@
 /**
  * Pinegrap - Enterprise Website Platform
  *
- * The ERP lists (accounts, invoices, delivery notes, tills, incoming
- * e-invoices, account sync) on the list table driver, printed whole in
- * browser mode; the drawer opened by a row button; the aging report a plain
+ * The ERP lists (invoices, tills, incoming e-invoices, account sync) on the
+ * list table driver, printed whole in browser mode; the drawer opened by a row button; the aging report a plain
  * report table; the bulk ids of the account sync screen.
  *
  * @author      Erdal Güral (Kodpen)
@@ -33,7 +32,6 @@ function test_erp_lists_td13_printed()
 {
 	$files = array(
 		'erp_invoices' => 'erp_invoices.php',
-		'erp_waybills' => 'erp_waybills.php',
 		'erp_cash' => 'erp_cash.php',
 		'erp_inbox' => 'erp_inbox.php',
 	);
@@ -76,7 +74,7 @@ function test_erp_lists_td13_drawer_button()
 	pg_assert_contains("closest('button[data-erp-drawer-id]')", $script, 'the script listens to the button');
 
 	// Invoices puts the actions of a counter payment to record before it.
-	foreach (array('includes/fn/erp_account_list.php' => '', 'erp_invoices.php' => '$output_counter_actions . ', 'erp_waybills.php' => '') as $file => $before) {
+	foreach (array('includes/fn/erp_account_list.php' => '', 'erp_invoices.php' => '$output_counter_actions . ', 'includes/fn/erp_waybill_list.php' => '') as $file => $before) {
 		pg_assert_contains("'actions' => pg_list_cell(" . $before . "erp_drawer_button(\$id)),", erp_lists_td13_source($file), $file . ': Quick look in the actions column');
 	}
 }

@@ -52,8 +52,8 @@ function pg_panel_shared_component($request, $action)
     // page's merge (includes/designer_access.php checks both).
     $sub = isset($request['sub_action']) ? $request['sub_action'] : '';
     $_sc_read_only = array('list', 'usage_all', 'prefetch',
-                           'list_custom_forms', 'list_form_item_view_pages', 'list_product_groups',
-                           'list_calendars', 'list_calendar_event_pages', 'list_regions');
+                           'list_custom_forms', 'list_form_item_view_pages',
+                           'list_calendar_event_pages', 'list_regions', 'list_form_fields');
     require_once(PG_FUNCTIONS_DIR . '/includes/designer_access.php');
     if (((int)$user['role'] > 1) && !in_array($sub, $_sc_read_only, true) && ($sub !== 'content_update')) {
         respond(array('status' => 'error', 'message' => lang('Permission denied.')));
@@ -129,7 +129,7 @@ function pg_panel_shared_component($request, $action)
             $sc_ids = pg_designer_components_read($sc_ids, $user);
             $sc_ids_str = $sc_ids ? implode(',', $sc_ids) : '0';
             $rows = db_items(
-                "SELECT id, name, tree_json, system_region_config
+                "SELECT id, name, tree_json, system_region_config, SHA1(tree_json) AS base_hash
                      FROM shared_components
                      WHERE id IN ($sc_ids_str)"
             );
@@ -178,6 +178,7 @@ function pg_panel_shared_component($request, $action)
             if (strpos($sc_cat, 'import:') !== 0) $sc_cat = '';
             $sc_cat = mb_substr($sc_cat, 0, 100);
             // The name gets a suffix when taken: "Hero [1]", "Hero [2]", ...
+            require_once(PG_FUNCTIONS_DIR . '/includes/fn/design_base_version.php');
             $sc_made = pg_shared_component_insert(array(
                 'name' => $sc_name,
                 'description' => $sc_desc,
@@ -189,7 +190,8 @@ function pg_panel_shared_component($request, $action)
                 respond(array('status' => 'error', 'message' => lang('The operation failed.')));
             }
             pg_audit_record('create', 'shared_components', $sc_made['id']);
-            respond(array('status' => 'success', 'id' => $sc_made['id'], 'name' => $sc_made['name']));
+            respond(array('status' => 'success', 'id' => $sc_made['id'], 'name' => $sc_made['name'],
+                          'base_hash' => implode('', pg_shared_component_bases(array($sc_made['id'])))));
             break;
 
         // ── UPDATE (tree_json) ────────────────────────────────────────────
@@ -208,6 +210,13 @@ function pg_panel_shared_component($request, $action)
             // taking an UPDATE of no row for a save.
             if (!pg_shared_component_exists($sc_id)) {
                 respond(array('status' => 'error', 'message' => pg_shared_component_gone_message()));
+            }
+            // Written by another window since this one read it: asked about
+            // there, never written over (includes/fn/design_base_version.php).
+            require_once(PG_FUNCTIONS_DIR . '/includes/fn/design_base_version.php');
+            $sc_stale = pg_shared_component_base_refusal($sc_id, isset($request['base_hash']) ? $request['base_hash'] : null);
+            if ($sc_stale !== null) {
+                respond($sc_stale);
             }
             // The tree may place other shared components, never this one —
             // directly or through them: that loop could not be drawn.
@@ -248,7 +257,7 @@ function pg_panel_shared_component($request, $action)
             if (function_exists('pg_tr_owner_saved')) {
                 pg_tr_owner_saved('shared', $sc_id);
             }
-            respond(array('status' => 'success'));
+            respond(array('status' => 'success', 'base_hash' => implode('', pg_shared_component_bases(array($sc_id)))));
             break;
 
         // ── CONTENT UPDATE (tree_json, content level) ────────────────────
@@ -271,6 +280,11 @@ function pg_panel_shared_component($request, $action)
             if (empty($sc_may[$sc_id])) {
                 respond(array('status' => 'error', 'message' => lang('You do not have access to edit this shared component.')));
             }
+            require_once(PG_FUNCTIONS_DIR . '/includes/fn/design_base_version.php');
+            $sc_stale = pg_shared_component_base_refusal($sc_id, isset($request['base_hash']) ? $request['base_hash'] : null);
+            if ($sc_stale !== null) {
+                respond($sc_stale);
+            }
             $sc_stored = json_decode((string)db_value("SELECT tree_json FROM shared_components WHERE id = '$sc_id' LIMIT 1"), true);
             if (!is_array($sc_stored)) {
                 respond(array('status' => 'error', 'message' => lang('Not found.')));
@@ -284,7 +298,8 @@ function pg_panel_shared_component($request, $action)
             if (function_exists('pg_tr_owner_saved')) {
                 pg_tr_owner_saved('shared', $sc_id);
             }
-            respond(array('status' => 'success', 'tree_json' => $sc_merged));
+            respond(array('status' => 'success', 'tree_json' => $sc_merged,
+                          'base_hash' => implode('', pg_shared_component_bases(array($sc_id)))));
             break;
 
         // ── FROM DESIGNER REGION (designer) ──────────────────────────────
@@ -513,6 +528,7 @@ function pg_panel_shared_component($request, $action)
                      WHERE " . pg_form_page_sql('page') . "
                      ORDER BY custom_form_pages.form_name ASC, page.page_name ASC"
             );
+            $sc_form_rows = pg_designer_page_rows_open($sc_form_rows, $user);
             // Whether this person may turn the form's "Use as a collection"
             // switch from a Form List View or Form Item View widget
             // (pg_coll_switch_allowed(), checked again by the save).
@@ -573,7 +589,7 @@ function pg_panel_shared_component($request, $action)
             foreach (pg_sw_widget_pages('form_item_view', function ($cfg) use ($sc_iv_form_id) {
                 return $sc_iv_form_id <= 0 || (int)(isset($cfg['custom_form_page_id']) ? $cfg['custom_form_page_id'] : 0) === $sc_iv_form_id;
             }) as $sc_iv_p) $sc_iv_merged[(int)$sc_iv_p['page_id']] = $sc_iv_p;
-            respond(array('status' => 'success', 'pages' => array_values($sc_iv_merged)));
+            respond(array('status' => 'success', 'pages' => pg_designer_page_rows_open($sc_iv_merged, $user)));
             break;
 
         // ── LIST REGIONS ────────────────────────────────────────────────
@@ -604,7 +620,7 @@ function pg_panel_shared_component($request, $action)
                 $sc_ce_merged[(int)$sc_ce_p['page_id']] = $sc_ce_p;
             }
             foreach (pg_sw_widget_pages('calendar_event_view') as $sc_ce_p) $sc_ce_merged[(int)$sc_ce_p['page_id']] = $sc_ce_p;
-            respond(array('status' => 'success', 'pages' => array_values($sc_ce_merged)));
+            respond(array('status' => 'success', 'pages' => pg_designer_page_rows_open($sc_ce_merged, $user)));
             break;
 
         // ── LIST PRODUCT GROUPS ─────────────────────────────────────────
@@ -938,6 +954,10 @@ function pg_panel_shared_component($request, $action)
             if ($sc_ff_pid <= 0) {
                 respond(array('status' => 'error', 'message' => lang('Pass the custom form\'s page ID as form_id or page_id.')));
             }
+            $sc_ff_full = pg_designer_is_full($user);
+            // For a content role a form it does not read has no fields. Not
+            // read as page 0: fields without a page are kept under it.
+            $sc_ff_none = !$sc_ff_full && !pg_designer_form_read($sc_ff_pid, $user);
             // rss_field names a field's role (title / description /
             // media / category), wysiwyg says whether a text area holds
             // markup, office_use_only keeps staff fields off a public
@@ -955,7 +975,7 @@ function pg_panel_shared_component($request, $action)
                      . (pg_schema_has('form_fields', 'rules') ? ", rules" : "")
                      . (pg_coll_ready() ? ", collection_kind, reference_page_id" : "") . "
                      FROM form_fields
-                     WHERE page_id = '$sc_ff_pid'
+                     WHERE page_id = '$sc_ff_pid'" . ($sc_ff_none ? " AND 1 = 0" : "") . "
                      ORDER BY sort_order ASC, id ASC"
             );
             // A pick list's, radio button's or check box's choices as
@@ -981,6 +1001,10 @@ function pg_panel_shared_component($request, $action)
                 $sc_ff_row['options'] = isset($sc_ff_by_field[(int)$sc_ff_row['id']]) ? $sc_ff_by_field[(int)$sc_ff_row['id']] : array();
             }
             unset($sc_ff_row);
+            if (!$sc_ff_full) {
+                $sc_ff_rows = array_filter($sc_ff_rows, function ($sc_ff_row) use ($sc_ff_pid) { return !pg_cf_field_drawn_hidden($sc_ff_pid, $sc_ff_row); });
+                respond(array('status' => 'success', 'fields' => pg_designer_form_fields_seen($sc_ff_rows), 'search_columns' => array()));
+            }
             // The columns of the record a list's search can read beside them.
             require_once(PG_FUNCTIONS_DIR . '/includes/fn/widgets_list_search.php');
             respond(array(

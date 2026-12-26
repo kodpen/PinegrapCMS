@@ -7,7 +7,7 @@ module: event_ticket_kinds
 ## Which products does an event sell?
 - One function answers: `pg_event_ticket_kinds($event_id)` (`includes/fn/event_ticket_kinds.php`): the rows of `calendar_event_products` in `sort_order` or, with none, the event's own product taking one place. `pg_event_ticket_kinds_prime($ids)` reads all a list of events asks (rows, pieces sold, products offered) in 4 queries, for one event or sixty. Nothing else reads `calendar_events.product_id` for it (a test lists the files that name the column).
 - `product_id` stays the first kind. Every write goes through `pg_event_ticket_kinds_save()`: Edit and Create Event, Duplicate (`pg_event_ticket_kinds_copy()`) and a deleted product (`pg_event_ticket_kinds_forget_product()`: the next kind moves up). The API and the Workspace create events without a product.
-- The file is loaded by `require_once` in each function that calls it, never by `functions.php`.
+- The file is loaded by `require_once` in each function that calls it, never by `functions.php`. A load inside an `if` serves that `if` alone: every call outside it needs its own (the cart without a reservation failed on it; a test reads all callers).
 - An event with one product, one place a piece and no most per date has no row and stays as it was; saving it writes none.
 
 ## How is a date's count shared?
@@ -25,7 +25,7 @@ module: event_ticket_kinds
 - A series that shares its places sells in the cart until its last date closes (`pg_event_sale_closed_for_line()`).
 
 ## What does the site offer with several kinds?
-- Until the reserve form lists the kinds (plan step TT2): the first kind on sale that takes a place (`pg_event_ticket_kind_offered()`). A product switched off, deleted or in the Recycle Bin is passed over; sold tickets stay valid.
+- A row a kind with a quantity each: `event-ticket-kinds-site.md`. A product switched off, deleted or in the Recycle Bin is passed over; sold tickets stay valid.
 - `GET /calendars/events` gives `reservations.ticket_kinds` and `close_minutes`, read only.
 
 ## How is the form posted?

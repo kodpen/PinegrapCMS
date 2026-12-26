@@ -230,6 +230,7 @@ function test_workspace_assist_limits_report()
 
 	// No card when there is nothing to do: a quiet list posts after it finds a record;
 	// a job that ended on nothing takes its card away.
-	pg_assert_contains("if ((\$outcome === 'nothing') && !empty(ws_assist_job_settings(\$job)['quiet_nothing']))", workspace_assist_limits_test_source('ws_assist_job_settle'));
+	pg_assert_contains("if ((\$outcome === 'nothing') && !empty(ws_assist_job_settings(\$job)['quiet_nothing'])", workspace_assist_limits_test_source('ws_assist_job_settle'));
+	pg_assert_contains('&& (ws_assist_card_unsaved(', workspace_assist_limits_test_source('ws_assist_job_settle'), 'a card that says why a made file was not saved stays');
 	pg_assert_contains('deleted_at', workspace_assist_limits_test_source('ws_assist_card_remove'));
 }

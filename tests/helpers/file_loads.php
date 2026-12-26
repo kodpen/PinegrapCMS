@@ -27,9 +27,9 @@ define('FILE_LOADS_LOOKED', 4);
 
 // What a PHP file declares, loads and names, by the function it stands in
 // ('' outside functions, class::method for a method): 'declared' name => true,
-// 'loads' function => list of array(blocks, path under pinegrap/), 'names'
-// function => list of array(name, blocks, how many loads stand before it, how
-// it is used, line). A name is a call, a constant, a class or a string that
+// 'loads' function => list of array(blocks, path under pinegrap/, whether a
+// return stands before it), 'names' function => list of array(name, blocks, how
+// many loads stand before it, how it is used, line, whether a return does). A name is a call, a constant, a class or a string that
 // could be a callback; PHP's own are left out. 'begins' the names put together
 // of a string and something else: array(its beginning, blocks, loads before,
 // how, line, its end). The blocks it stands in are kept, so that what one
@@ -61,6 +61,11 @@ function file_loads_read($path)
 	$lists = array();
 	$class = '';
 	$class_ends = -1;
+	// Whether the function may have ended before this line; what a function
+	// inside it returns ends only that one.
+	$ended = false;
+	$once = false;
+	$inner = null;
 	$looks = '(?:function_exists|is_callable|class_exists|defined)\\($';
 	$at_once = '(?:call_user_func|call_user_func_array|function_exists|is_callable|class_exists|defined|constant|array_map|register_shutdown_function|set_error_handler|set_exception_handler|spl_autoload_register|ob_start)\\($';
 
@@ -70,6 +75,11 @@ function file_loads_read($path)
 				$function = $pending;
 				$pending = null;
 				$ends = count($blocks);
+				$ended = false;
+				$once = false;
+				$inner = null;
+			} elseif ($inner === true) {
+				$inner = count($blocks);
 			}
 
 			// "Load it unless it is there" leaves it loaded after the block.
@@ -79,6 +89,7 @@ function file_loads_read($path)
 
 		if ($token === '}') {
 			array_pop($blocks);
+			$inner = ($inner === count($blocks)) ? null : $inner;
 
 			if (count($blocks) === $ends) {
 				$function = '';
@@ -110,6 +121,11 @@ function file_loads_read($path)
 		}
 
 		$own = ($pending !== null) ? $pending : $function;
+
+		// A loader that keeps in a static that it ran may return at once.
+		$once = $once || (($token[0] === T_STATIC) && ($function !== ''));
+		$ended = $ended || (($token[0] === T_RETURN) && ($inner === null) && !$once);
+		$inner = (($token[0] === T_FUNCTION) && ($function !== '') && ($inner === null)) ? true : $inner;
 		$before = $tokens[$at - 1] ?? null;
 		$member = is_array($before) && in_array($before[0], array(T_OBJECT_OPERATOR, T_DOUBLE_COLON), true);
 
@@ -143,8 +159,8 @@ function file_loads_read($path)
 
 			// A loader that walks a list of files loads all of them.
 			if (($file === '') && ($own !== '')) {
-				$out['loads'][$own] = array_merge($out['loads'][$own] ?? array(), array_map(function ($path) use ($blocks) {
-					return array(array_slice($blocks, 0, 1), ltrim($path, '/'));
+				$out['loads'][$own] = array_merge($out['loads'][$own] ?? array(), array_map(function ($path) use ($blocks, $ended) {
+					return array(array_slice($blocks, 0, 1), ltrim($path, '/'), $ended);
 				}, $lists[$own] ?? array()));
 			}
 
@@ -167,7 +183,7 @@ function file_loads_read($path)
 					$load = preg_replace('~[^/]+/\.\./~', '', $load, 1);
 				}
 
-				$out['loads'][$own][] = array($blocks, $load);
+				$out['loads'][$own][] = array($blocks, $load, $ended);
 			}
 		} elseif (($token[0] === T_STRING) && !$member && !(is_array($before) && in_array($before[0], array(T_FUNCTION, T_CLASS, T_INTERFACE, T_TRAIT, T_CONST), true))) {
 			$name = strtolower($token[1]);
@@ -178,7 +194,7 @@ function file_loads_read($path)
 			}
 
 			if (!isset($own_names[$name])) {
-				$out['names'][$own][] = array($name, $blocks, count($out['loads'][$own] ?? array()), FILE_LOADS_CALLED, $token[2]);
+				$out['names'][$own][] = array($name, $blocks, count($out['loads'][$own] ?? array()), FILE_LOADS_CALLED, $token[2], $ended);
 			}
 		} elseif (($token[0] === T_CONSTANT_ENCAPSED_STRING) && preg_match('~^.(/?includes/[a-z0-9_/]+\.php).$~', $token[1], $string)) {
 			$lists[$own][] = $string[1];
@@ -207,7 +223,7 @@ function file_loads_read($path)
 				$how = preg_match('/if\(!function_exists\($/', $text) ? FILE_LOADS_ASKED : (preg_match('/' . $looks . '/i', $text) ? FILE_LOADS_LOOKED : ($given ? FILE_LOADS_GIVEN : FILE_LOADS_KEPT));
 
 				if (!isset($own_names[strtolower($string[1])])) {
-					$out['names'][$own][] = array(strtolower($string[1]), $blocks, count($out['loads'][$own] ?? array()), $how, $token[2]);
+					$out['names'][$own][] = array(strtolower($string[1]), $blocks, count($out['loads'][$own] ?? array()), $how, $token[2], $ended);
 				}
 			}
 		}
@@ -287,6 +303,15 @@ function file_loads_take_out($file, $load = null)
 	unset($GLOBALS['file_loads']['reach'], $GLOBALS['file_loads']['index']);
 }
 
+// Read strictly: a function that may return before its load leaves nothing
+// loaded for the lines after its call. Off, it counts as loading.
+function file_loads_strict($on)
+{
+	file_loads_index();
+	$GLOBALS['file_loads']['strict'] = $on;
+	unset($GLOBALS['file_loads']['index'], $GLOBALS['file_loads']['calls']);
+}
+
 // Every PHP file of the product but data/, vendor/ and the language files.
 function file_loads_files()
 {
@@ -323,6 +348,7 @@ function file_loads_index()
 		return $index;
 	}
 
+	$strict = !empty($GLOBALS['file_loads']['strict']);
 	$index = array('homes' => array(), 'sites' => array(), 'loaded_by' => array(), 'loaders' => array(), 'begins' => array(), 'defines' => array());
 
 	foreach (file_loads_files() as $file) {
@@ -340,7 +366,7 @@ function file_loads_index()
 			foreach ($loads as $at => $load) {
 				$index['loaded_by'][$load[1]][] = array($file, (string) $function, $load[0], $at, PHP_INT_MAX);
 
-				if (($function !== '') && file_loads_holds($load[0], array_slice($load[0], 0, 1))) {
+				if (($function !== '') && !($strict && $load[2]) && file_loads_holds($load[0], array_slice($load[0], 0, 1))) {
 					$index['loaders'][$function][$load[1]] = $load[1];
 				}
 			}
@@ -353,7 +379,7 @@ function file_loads_index()
 		foreach ($read['names'] as $function => $names) {
 			foreach ($names as $at => $named) {
 				if (isset($index['homes'][$named[0]])) {
-					$index['sites'][$named[0]][] = array($file, (string) $function, $named[1], $named[2], $at, $named[3]);
+					$index['sites'][$named[0]][] = array($file, (string) $function, $named[1], $named[2], $at, $named[3], $named[5]);
 				}
 			}
 		}
@@ -395,7 +421,7 @@ function file_loads_index()
 	for ($round = 0; $round < 2; $round++) {
 		foreach ($index['loaders'] as $loader => $paths) {
 			foreach ($index['sites'][$loader] ?? array() as $site) {
-				if (($site[1] !== '') && ($site[1] !== $loader) && ($site[5] === FILE_LOADS_CALLED) && file_loads_holds($site[2], array_slice($site[2], 0, 1))) {
+				if (($site[1] !== '') && ($site[1] !== $loader) && ($site[5] === FILE_LOADS_CALLED) && !($strict && $site[6]) && file_loads_holds($site[2], array_slice($site[2], 0, 1))) {
 					$index['loaders'][$site[1]] = ($index['loaders'][$site[1]] ?? array()) + $paths;
 				}
 			}
