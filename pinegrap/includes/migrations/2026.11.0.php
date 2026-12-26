@@ -404,6 +404,7 @@ function upgrade_to_2026_11_0() {
 	upgrade_2026_11_0_ws_time_rates();          // 11.0.415
 	upgrade_2026_11_0_list_reader_indexes();    // 11.0.416
 	upgrade_2026_11_0_opt_in_confirmation();    // 11.0.417
+	upgrade_2026_11_0_contact_binding_text();   // 11.0.418
 
 }
 
@@ -14516,6 +14517,56 @@ function upgrade_2026_11_0_opt_in_confirmation() {
 	} else {
 
 		install_skipped(lang('Contacts: no opt-in waits for a confirmation'));
+
+	}
+
+}
+
+// 11.0.418 - The contact binding of a form field is plain text:
+// form_fields.contact_field, VARCHAR(32) DEFAULT NULL. As a list of values it
+// did not hold opt_in_sms and stored it as ''. The bindings are the list of
+// pg_cf_contact_fields(), which every save checks. Stored values and the
+// collation stay. A designed form saved before has its binding in its layout:
+// the rows that lost it get it from there.
+function upgrade_2026_11_0_contact_binding_text() {
+
+	$column = install_table_exists('form_fields') ? db_item("SHOW FULL COLUMNS FROM `form_fields` WHERE Field = 'contact_field'") : null;
+
+	if (!is_array($column) || !$column) {
+
+		install_skipped(lang(array('string' => '{var:1} does not exist, skipped', 'vars' => 'form_fields.contact_field')));
+
+		return;
+
+	}
+
+	if (stripos((string) $column['Type'], 'enum(') !== 0) {
+
+		install_skipped(lang(array('string' => '{var:1} already exists', 'vars' => 'form_fields.contact_field VARCHAR')));
+
+	} else {
+
+		if (install_pass_spent()) {
+
+			install_pause(lang(array('string' => 'The column {var:1} follows in the next pass', 'vars' => 'form_fields.contact_field')));
+
+		}
+
+		$collation = (string) ($column['Collation'] ?? '');
+
+		install_modify_column('form_fields', 'contact_field', "VARCHAR(32)"
+			. ((preg_match('/^\w+$/', $collation) === 1) ? ' COLLATE ' . $collation : '')
+			. " DEFAULT NULL");
+
+	}
+
+	require_once(PG_FUNCTIONS_DIR . '/includes/fn/form_binding_fill.php');
+
+	$filled = pg_form_binding_fill('opt_in_sms');
+
+	if ($filled > 0) {
+
+		install_ran(lang(array('string' => 'Forms: {var:1} question{suffix:1} connected to SMS Opt-In in the design took that connection again. Answers sent before are not recorded as consent.', 'vars' => array($filled), 'suffix' => array(($filled === 1) ? '' : 's'))));
 
 	}
 
