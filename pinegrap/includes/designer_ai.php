@@ -591,7 +591,7 @@ function pg_design_ai_style_of($node)
  * @param array  $tree    pg_design_ai_tree()
  * @param string $node_id '' for the whole page
  * @param array  $opts    max_html: cut the HTML at this many bytes (0: never)
- * @return array html, outline, css, islands, root_id, node_id, found
+ * @return array html, outline, css, css_hash, islands, root_id, node_id, found
  */
 function pg_design_ai_view($tree, $node_id = '', $opts = array())
 {
@@ -640,6 +640,7 @@ function pg_design_ai_view($tree, $node_id = '', $opts = array())
         'html'    => $html,
         'outline' => $ctx->outline,
         'css'     => $ctx->css,
+        'css_hash' => pg_design_ai_css_hash($ctx->css),
         'islands' => $ctx->islands,
         'root_id' => (string) $tree['_id'],
         'node_id' => $found ? (($node_id !== '') ? (string) $node_id : (string) $tree['_id']) : '',
@@ -2220,6 +2221,47 @@ function pg_design_ai_css_of_node($node)
 }
 
 /**
+ * The hash of a page's CSS: what an operation that takes its place carries
+ * (css_hash), so CSS nobody read is never thrown away.
+ *
+ * @param string $css
+ * @return string
+ */
+function pg_design_ai_css_hash($css)
+{
+    return substr(hash('sha256', trim(str_replace("\r\n", "\n", (string) $css))), 0, 32);
+}
+
+/**
+ * Puts changed CSS into the page's CSS block, what stands around it in the
+ * block untouched; makes the block when the page has none.
+ *
+ * @param array  $tree
+ * @param string $css
+ * @return array the tree
+ */
+function pg_design_ai_css_put($tree, $css)
+{
+    foreach ((array) $tree['children'] as $i => $child) {
+        if (!is_array($child) || empty($child['props']['_aiCss'])) {
+            continue;
+        }
+
+        $html = (string) ($child['props']['html'] ?? '');
+        $then = pg_design_ai_css_of_node($child);
+        $at = ($then !== '') ? strpos($html, $then, (int) stripos($html, '<style')) : false;
+
+        if ($at !== false) {
+            $tree['children'][$i]['props']['html'] = substr_replace($html, $css, $at, strlen($then));
+
+            return $tree;
+        }
+    }
+
+    return pg_design_ai_css_set($tree, $css);
+}
+
+/**
  * Sets (or with '' removes) the page's CSS block. The block is a custom_html
  * node at the top of the page holding one <style> element, so the editor's
  * canvas, its preview and the site draw it with no change of their own.
@@ -2280,7 +2322,7 @@ function pg_design_ai_css_set($tree, $css)
  */
 function pg_design_ai_op_names()
 {
-    return array('update', 'set_props', 'replace', 'replace_text', 'replace_text_many', 'insert', 'remove', 'move', 'page', 'css', 'page_details', 'design_details', 'place_component', 'bind_list', 'move_to_variables');
+    return array('update', 'set_props', 'replace', 'replace_text', 'replace_text_many', 'insert', 'remove', 'move', 'page', 'css_add', 'css', 'page_details', 'design_details', 'place_component', 'bind_list', 'move_to_variables');
 }
 
 /**
@@ -2326,12 +2368,25 @@ function pg_design_ai_apply_ops($tree, $ops)
     _pg_dai_id_floor(-1);
     _pg_dai_id_floor($max);
 
+    // The page's own CSS as it came: only who read it takes its place.
+    $css_node = pg_design_ai_css_node_find($tree);
+    $css_then = $css_node ? pg_design_ai_css_of_node($css_node) : '';
+
     foreach (array_values($ops) as $i => $op) {
         if (!is_array($op)) {
             $out['error'] = 'Each operation is an object with "op".';
             $out['code'] = 'design_op_invalid';
             $out['op'] = $i;
             return $out;
+        }
+
+        if (($css_then !== '') && is_string($op['op'] ?? null) && (strtolower($op['op']) === 'css')) {
+            require_once(PG_FUNCTIONS_DIR . '/includes/fn/designer_ai_css.php');
+            $refused = is_scalar($op['css_hash'] ?? '') ? pg_design_ai_css_refusal($op, $css_then) : null;
+
+            if ($refused) {
+                return array('error' => $refused['error'], 'code' => $refused['code'], 'op' => $i) + $out;
+            }
         }
 
         $step = _pg_dai_op($work, $op);
@@ -2347,6 +2402,11 @@ function pg_design_ai_apply_ops($tree, $ops)
         $out['lines'][] = $step['line'];
 
         $name = strtolower((string) ($op['op'] ?? ''));
+
+        // From here on the page's CSS is the proposal's own.
+        if ($name === 'css') {
+            $css_then = '';
+        }
 
         if ($name === 'replace_text_many') {
             $out['hits'] = array_merge($out['hits'], $step['hits']);
@@ -2633,7 +2693,7 @@ function pg_design_ai_op_fields($op)
         $op[$key] = implode(' ', $words);
     }
 
-    foreach (array('op', 'node', 'parent', 'before', 'after', 'index', 'text', 'classes', 'add_classes', 'remove_classes', 'style', 'html', 'css', 'name', 'find', 'replace', 'match_case', 'whole_word', 'regex', 'block', 'component', 'library', 'variant', 'finding') as $key) {
+    foreach (array('op', 'node', 'parent', 'before', 'after', 'index', 'text', 'classes', 'add_classes', 'remove_classes', 'style', 'html', 'css', 'css_hash', 'name', 'find', 'replace', 'match_case', 'whole_word', 'regex', 'block', 'component', 'library', 'variant', 'finding') as $key) {
         if (isset($op[$key]) && !is_scalar($op[$key])) {
             return array('op' => $op, 'error' => $key . ': a string, not a list or an object.');
         }
@@ -2684,6 +2744,12 @@ function _pg_dai_op($tree, $op)
         if (($id === '') || !isset($index[$id])) {
             return $fail('node: no node ' . ($id !== '' ? $id : '(empty)') . ' on the page.', 'design_node_unknown');
         }
+
+        $css_node = pg_design_ai_css_node_find($tree);
+
+        if ($css_node && ((string) $css_node['_id'] === $id)) {
+            return $fail('node: ' . $id . ' is the page\'s own CSS, not an element: add rules with css_add.', 'design_keep_inside');
+        }
     }
 
     foreach (array('html') as $key) {
@@ -2731,6 +2797,7 @@ function _pg_dai_op($tree, $op)
 
             return $check['ok'] ? $done($tree, pg_design_ai_details_step($check)) : $fail($check['error']);
 
+        case 'css_add':
         case 'css':
             $clean = pg_design_ai_clean_css(isset($op['css']) ? (string) $op['css'] : '');
 
@@ -2739,6 +2806,22 @@ function _pg_dai_op($tree, $op)
 
             if (substr_count($bare, '{') !== substr_count($bare, '}')) {
                 return $fail('css: the braces do not match - every { needs its }. Write the whole CSS again.');
+            }
+
+            if ($name === 'css_add') {
+                require_once(PG_FUNCTIONS_DIR . '/includes/fn/designer_ai_css.php');
+                $css_node = pg_design_ai_css_node_find($tree);
+                $added = pg_design_ai_css_add($css_node ? pg_design_ai_css_of_node($css_node) : '', $clean['css']);
+
+                if ($added['error'] !== '') {
+                    return $fail($added['error']);
+                }
+
+                if (strlen($added['css']) > PG_DESIGN_AI_MAX_CSS) {
+                    return $fail('css: the page\'s CSS holds at most ' . PG_DESIGN_AI_MAX_CSS . ' bytes, and with these rules it would be ' . strlen($added['css']) . '.');
+                }
+
+                return $done(pg_design_ai_css_put($tree, $added['css']), 'css_add: rules added to the page CSS (now ' . strlen($added['css']) . ' bytes)', $clean['dropped']);
             }
 
             $tree = pg_design_ai_css_set($tree, $clean['css']);
@@ -4570,9 +4653,13 @@ function pg_design_ai_proposal_create($args)
 
     $summary = trim(preg_replace('/\s+/u', ' ', (string) ($args['summary'] ?? '')));
     $summary = mb_substr($summary, 0, 1000);
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/designer_ai_css.php');
+    $css_nodes = array(pg_design_ai_css_node_find($base), pg_design_ai_css_node_find($result['tree']));
     $steps = array('lines' => $result['lines'], 'dropped' => $result['dropped'], 'removed' => $result['removed'],
         'words' => pg_design_ai_word_changes($base, $result['tree']), 'hits' => $result['hits'], 'placed' => $result['placed'],
         'bound' => $result['bound'], 'moved' => $result['moved'], 'site' => $result['site'],
+        // The rules of the page's own CSS that go, change and are added.
+        'css' => pg_design_ai_css_steps($css_nodes[0] ? pg_design_ai_css_of_node($css_nodes[0]) : '', $css_nodes[1] ? pg_design_ai_css_of_node($css_nodes[1]) : ''),
         // Links, files, bound data and components the change leaves
         // unfinished: the proposal's line on its card.
         'check' => pg_design_ai_check($base, pg_design_ai_photo_filled_tree($result['tree'], $result['place'])));
@@ -4658,6 +4745,7 @@ function pg_design_ai_proposal_present($row, $with_ops = false, $page = null)
         // Before and after of the words it changes; none on a proposal made
         // before they were kept.
         'words'       => isset($steps['words']) ? array_values((array) $steps['words']) : array(),
+        'css'         => array(),
         'whole_page'  => false,
         'error'       => (string) $row['error'],
         'decided_by'  => (int) $row['decided_by'],
@@ -4693,6 +4781,12 @@ function pg_design_ai_proposal_present($row, $with_ops = false, $page = null)
         'pictures'    => $pictures,
         'picture'     => $pictures ? $pictures[0] : null,
     );
+
+    // The rules of the page's own CSS that go, change and are added.
+    if (!empty($steps['css'])) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/designer_ai_css.php');
+        $out['css'] = pg_design_ai_css_present($steps['css']);
+    }
 
     // A shared component: its name, the pages that show it, and the editor
     // opened on the component alone.
@@ -4802,6 +4896,34 @@ function pg_design_ai_apply_target_page($row)
     }
 
     return $target;
+}
+
+/**
+ * A kept proposal's operations as they run on a tree. One that takes the
+ * place of the page's CSS and was kept without the CSS it was written
+ * against (css_hash) counts as written against the page it was made for;
+ * on another one it is refused as changed.
+ *
+ * @param array $row  design_proposals row
+ * @param array $ops
+ * @param array $tree
+ * @return array
+ */
+function pg_design_ai_ops_kept($row, $ops, $tree)
+{
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/designer_ai_css.php');
+
+    if (pg_design_ai_hash($tree) === (string) $row['base_hash']) {
+        return pg_design_ai_css_ops_read($ops, $tree);
+    }
+
+    foreach ((array) $ops as $i => $op) {
+        if (is_array($op) && (($op['op'] ?? '') === 'css') && empty($op['css_hash'])) {
+            $ops[$i]['css_hash'] = 'unknown';
+        }
+    }
+
+    return $ops;
 }
 
 /**
@@ -4921,7 +5043,12 @@ function pg_design_ai_apply_plan($user, $row, $target)
         }
     }
 
-    $result = pg_design_ai_apply_ops($tree, $ops);
+    $result = pg_design_ai_apply_ops($tree, pg_design_ai_ops_kept($row, $ops, $tree));
+
+    // The page's CSS is not the one the proposal takes the place of.
+    if (!$result['ok'] && ($result['code'] === 'design_page_changed')) {
+        return $fail(lang('The page\'s CSS was changed after this proposal was made, so nothing was replaced; ask again.'), 'stale', $editor ? '' : 'page css changed');
+    }
 
     if (!$result['ok']) {
         return $editor ? $fail(lang('The proposal no longer fits the page as it is now; ask again.') . ' (' . $result['error'] . ')', 'stale')
@@ -6243,9 +6370,10 @@ function pg_design_ai_tools($row = null)
             'page_id' => $page,
             'node'    => $node,
         ), array('page_id', 'node')),
-        $tool('page_css', 'Set the CSS of this page alone: colours, glows, gradients, animations, hover effects. Replaces the CSS it had; empty removes it.', array(
+        $tool('page_css', 'Add rules to the CSS of this page alone: colours, glows, gradients, animations, hover effects. What stands stays; a rule with the selector of a standing one changes that rule.', array(
             'page_id' => $page,
             'css'     => array('type' => 'string'),
+            'replace' => array('type' => 'boolean', 'description' => 'true: css takes the place of all the page\'s CSS (empty removes it); only after you read it whole.'),
         ), array('page_id', 'css')),
         $tool('page_rewrite', 'Rewrite the whole page with new HTML, only when the request asks to design the page again. Keep the <pg-keep> parts that should stay.', array(
             'page_id' => $page,
@@ -6367,7 +6495,7 @@ function pg_design_ai_tools_guide()
         '- A request for what the site lacks (a members area, a blog, a shop, sign-in pages, a contact page with a form, a page of its own) is done, never refused: add_site_part for the pages the site needs to work, add_page, add_form with its fields, add_folder with who may open it, add_capability for what a site does beyond its pages (' . implode(', ', array_keys(pg_site_capability_items())) . ': "a page where members post recipes" is a forum or add_form with access registration). They are added as draft tabs when applied.',
         '- A photo for the page: find_photos, then place_photo with its id; a drawing of your own: draw_illustration. Each fills a picture element (node; also one of new_pictures) or adds a new picture beside or inside an element (node and where), in one call; a picture you write in html takes class img-fluid. Both are saved only when applied. When neither can be had, propose no image in its place and say why.',
         '- Prefer page_set and page_css: they are the smallest changes. When a tool answers with an error or a warning, fix that call and call it again.',
-        '- A look the request describes (neon, glass, retro, minimal...) needs real CSS: give the element a class of your own with page_set (add_classes "neon-nav"), then write its rules with page_css, for example .neon-nav{background:#0b0b1a;border-bottom:2px solid #ff2bd6;box-shadow:0 2px 18px rgba(255,43,214,.6)} .neon-nav .navbar-brand{color:#39ff14;text-shadow:0 0 6px #39ff14,0 0 14px #39ff14}. page_css replaces the page CSS, so send every rule the page needs in one call. A class nobody defines does nothing.',
+        '- A look the request describes (neon, glass, retro, minimal...) needs real CSS: give the element a class of your own with page_set (add_classes "neon-nav"), then write its rules with page_css, for example .neon-nav{background:#0b0b1a;border-bottom:2px solid #ff2bd6;box-shadow:0 2px 18px rgba(255,43,214,.6)} .neon-nav .navbar-brand{color:#39ff14;text-shadow:0 0 6px #39ff14,0 0 14px #39ff14}. page_css adds to the page CSS: send only new or changed rules, in one call. A class nobody defines does nothing.',
         '- In html: keep data-pg="ID" on every element you keep, leave it off new ones, and put each <pg-keep data-pg="ID"></pg-keep> you keep where it belongs; a <pg-keep> left out is removed. No <script>, event handlers, <iframe>, <form> or <style> (use page_css).',
     );
 }
@@ -6387,17 +6515,18 @@ function pg_design_ai_ops_guide()
         'replace'   => '{"op":"replace","node":"ID","html":"…"}: rewrites it, inside too.',
         'replace_text' => '{"op":"replace_text","find":"…","replace":"…"}: words wherever shown; + "node", "match_case", "whole_word".',
         'replace_text_many' => '{"op":"replace_text_many","pairs":[{"find":"…","replace":"…"}]}; "regex":true.',
-        'insert'    => '{"op":"insert","parent":"ID","index":0,"html":"…"} (or "before"/"after":"ID"): new elements.',
+        'insert'    => '{"op":"insert","parent":"ID","index":0,"html":"…"} (or "before"/"after":"ID").',
         'remove'    => '{"op":"remove","node":"ID"}.',
         'move'      => '{"op":"move","node":"ID","before":"ID"} (or "after", "parent" + "index").',
-        'page'      => '{"op":"page","html":"<body class=\\"…\\">…</body>"}: redo the whole page.',
-        'css'       => '{"op":"css","css":"…"}: page CSS, replaced; "" removes it.',
+        'page'      => '{"op":"page","html":"<body class=\\"…\\">…</body>"}: whole page.',
+        'css_add'   => '{"op":"css_add","css":"…"}: adds to the page CSS.',
+        'css'       => '{"op":"css","css":"…","css_hash":"…"}: replaces all; css_hash as read.',
         'page_details' => '{"op":"page_details","title":"…"}; description, address, keywords, meta_tags, search, sitemap, noindex, nofollow.',
         'design_details' => '{"op":"design_details","name":"…"}, meta_tags.',
         'place_component' => '{"op":"place_component","block":"…","after":"ID"} (or component, library; variant, fields).',
         'bind_list' => '{"op":"bind_list","node":"ID","collection":"Blog posts","fields":{"ID":"title"},"filters":[{"field":"category","operator":"is equal to","value":"news"}],"order":{"field":"submitted_date_and_time","direction":"desc"},"max_results":6}: the list\'s first item ("item") repeated for each record (forms.list names the collections and fields); the Studio applies it.',
         'move_to_variables' => '{"op":"move_to_variables","values":[{"value":"#1a73e8","variable":"brand"},{"value":"18px","name":"Card text"}]}: a colour, font size or font the inline styles repeat becomes a built-in variable (brand … danger, size_base, font_heading, font_body) or a new own colour or size; empty values lists the repeated ones; the Studio applies it.',
-        'html'      => 'In html: keep data-pg="ID" on each element you keep, none on new ones, each <pg-keep data-pg="ID"></pg-keep> (one left out is removed). No <script>, event handlers, <iframe>, <form>, <style> (use css).',
+        'html'      => 'In html: keep data-pg="ID" on each element you keep, none on new ones, each <pg-keep data-pg="ID"></pg-keep> (one left out is removed). No <script>, event handlers, <iframe>, <form>, <style>.',
     );
 }
 
@@ -6449,10 +6578,10 @@ function pg_design_ai_framework_line($page)
 {
     // A design without Bootstrap (custom, or a moved classic style).
     if (!pg_design_framework_has($page['framework'], 'bootstrap')) {
-        return 'The page is a custom design without a CSS framework: Bootstrap classes do nothing there, so style it with the css operation and your own class names.';
+        return 'The page is a custom design without a CSS framework: Bootstrap classes do nothing there, so style it with css_add and your own class names.';
     }
 
-    return 'The page is built on Bootstrap 5.3 with Bootstrap Icons (class "bi bi-…"): use their classes for layout, spacing, colour and components, and the css operation for what they cannot do (glows, gradients, animations, custom fonts from the design).';
+    return 'The page is built on Bootstrap 5.3 with Bootstrap Icons (class "bi bi-…"): use their classes for layout, spacing, colour and components, and css_add for what they cannot do (glows, gradients, animations, custom fonts from the design).';
 }
 
 /**
@@ -6647,6 +6776,8 @@ function pg_design_ai_start($row, $asker)
         'design'    => 1,
         // The first message carries the page: it counts as read.
         'pages_read' => array((int) $page['page_id'] => 1),
+        // Its CSS stands there whole.
+        'css_read'   => array((int) $page['page_id'] => $view['css_hash']),
     ));
 }
 
@@ -6695,6 +6826,11 @@ function pg_design_ai_brief($view, $node, $request, $language, $asked = '')
     if ((string) $view['css'] !== '') {
         $parts[] = 'The page\'s own CSS:';
         $parts[] = pg_ai_data_block('page css', $view['css']);
+
+        // Claude sends it with a css operation; the page tools keep it.
+        if ((string) $asked === '') {
+            $parts[] = 'css_hash: ' . (string) ($view['css_hash'] ?? '');
+        }
     } else {
         $parts[] = 'The page\'s own CSS: (none)';
     }
@@ -7087,6 +7223,13 @@ function pg_design_ai_tool_run($row, &$state, $name, $args, $asker)
             ), pg_design_ai_tools_guide()));
         }
 
+        // What of its CSS the answer gives (ws_ai_answer_shaped() cuts it).
+        if ($view['css'] !== '') {
+            require_once(PG_FUNCTIONS_DIR . '/includes/fn/designer_ai_css.php');
+            $css_node = pg_design_ai_css_node_find($tree);
+            pg_design_ai_css_read_note($state, $key, $view['css'], $css_node ? pg_design_ai_css_of_node($css_node) : '', ws_ai_answer_shaped('read_page', $args, $out));
+        }
+
         return $out;
     }
 
@@ -7145,7 +7288,12 @@ function pg_design_ai_tool_run($row, &$state, $name, $args, $asker)
 
         $op = pg_design_ai_picture_op($args, $drawn['url']);
     } else {
-        $op = pg_design_ai_tool_op($name, $args);
+        if ($name === 'page_css') {
+            require_once(PG_FUNCTIONS_DIR . '/includes/fn/designer_ai_css.php');
+            $op = pg_design_ai_css_tool_op($state, $key, $tree, $args);
+        } else {
+            $op = pg_design_ai_tool_op($name, $args);
+        }
 
         if (in_array($name, pg_design_ai_photo_op_names(), true)) {
             $op = pg_design_ai_photo_call($tree, $op, $earlier, $asker);
@@ -7157,7 +7305,15 @@ function pg_design_ai_tool_run($row, &$state, $name, $args, $asker)
     }
 
     if (isset($op['error'])) {
-        return array('error' => $op['error']);
+        return array('error' => $op['error']) + (($name === 'page_css') ? array('nothing_changed' => true) : array());
+    }
+
+    // What takes the place of all the page's CSS takes that of the request's
+    // own rules before it too.
+    if (($op['op'] ?? '') === 'css') {
+        $earlier = array_values(array_filter($earlier, function ($one) {
+            return !in_array($one['op'] ?? '', array('css', 'css_add'), true);
+        }));
     }
 
     $ops = $earlier;
@@ -7239,8 +7395,9 @@ function pg_design_ai_tool_run($row, &$state, $name, $args, $asker)
         $out['warning'] = 'These classes are neither Bootstrap classes nor defined in the page CSS, so they change nothing yet: ' . implode(', ', array_slice($unknown, 0, 12)) . '. Define them with page_css, or use Bootstrap classes.';
     }
 
-    // Page CSS for classes no element of the page carries draws nothing.
-    $orphans = pg_design_ai_orphan_classes($result['tree'], $page['framework']);
+    // Page CSS for classes no element of the page carries draws nothing. A
+    // rule the page had before is not this change's.
+    $orphans = array_values(array_diff(pg_design_ai_orphan_classes($result['tree'], $page['framework']), pg_design_ai_orphan_classes($tree, $page['framework'])));
 
     if (!empty($orphans)) {
         $out['warning'] = trim((isset($out['warning']) ? $out['warning'] . ' ' : '') . 'The page CSS styles classes no element of the page has, so those rules draw nothing: ' . implode(', ', array_slice($orphans, 0, 12)) . '. Put the classes on elements with page_set add_classes, or write the rules for classes the page has (see read_page).');
@@ -7248,7 +7405,7 @@ function pg_design_ai_tool_run($row, &$state, $name, $args, $asker)
 
     // Once the page CSS is there: a Bootstrap utility class of the same
     // element that outweighs it.
-    $clashes = pg_design_ai_clashes($result['tree']);
+    $clashes = array_values(array_diff(pg_design_ai_clashes($result['tree']), pg_design_ai_clashes($tree)));
 
     if (!empty($clashes)) {
         $out['warning'] = trim((isset($out['warning']) ? $out['warning'] . ' ' : '') . 'Bootstrap utility classes are declared with !important and win over the page CSS: ' . implode('; ', $clashes) . '. Take them off with page_set remove_classes, or add !important to those page_css rules.');
@@ -8204,7 +8361,7 @@ function pg_design_ai_orphan_classes($tree, $framework)
  * @param array  $row   ws_ai_requests
  * @param string $body  the message as stored (tags as tokens)
  * @param int    $tries earlier attempts: less of the page on each
- * @return array|null page_id, text
+ * @return array|null page_id, text, css_hash ('' when its CSS is not whole)
  */
 function pg_design_ai_channel_brief($row, $body, $tries = 0)
 {
@@ -8253,9 +8410,11 @@ function pg_design_ai_channel_brief($row, $body, $tries = 0)
 
         $lines[] = '';
         $lines[] = 'Its CSS:';
-        $lines[] = ($view['css'] !== '') ? mb_substr($view['css'], 0, 1500) : '(none yet)';
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/designer_ai_css.php');
+        $css = pg_design_ai_css_extract($view['css'], 1500);
+        $lines[] = $css;
 
-        return array('page_id' => (int) $page['page_id'], 'text' => implode("\n", $lines));
+        return array('page_id' => (int) $page['page_id'], 'text' => implode("\n", $lines), 'css_hash' => ($css === $view['css']) ? $view['css_hash'] : '');
     }
 
     return null;
@@ -8405,9 +8564,6 @@ function pg_design_ai_tool_op($name, $args)
 
         case 'page_remove':
             return array('op' => 'remove', 'node' => $node);
-
-        case 'page_css':
-            return array('op' => 'css', 'css' => (string) ($args['css'] ?? ''));
 
         case 'page_rewrite':
             return array('op' => 'page', 'html' => $html);

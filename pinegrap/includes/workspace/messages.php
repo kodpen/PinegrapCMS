@@ -431,7 +431,7 @@ function ws_message_payloads($viewer, $rows, $options = array())
         }
     }
 
-    $extra += ws_message_files_read($rows);
+    $extra += ws_message_files_read($rows, $viewer);
     $out = array();
 
     foreach ($rows as $row) {
@@ -445,15 +445,20 @@ function ws_message_payloads($viewer, $rows, $options = array())
  * What the file cards of a page of messages are drawn from, one query a
  * kind: the files' names as they are stored, the newest version of the
  * pictures that are canvases, the messages whose canvas has parts, and the
- * recordings. ws_message_payload() reads for itself what it is not given.
+ * recordings; for a reader also what the cards of live pages and joined
+ * canvases take (canvas_card.php). ws_message_payload() reads for itself
+ * what it is not given.
  *
- * @param array[] $rows ws_messages rows
- * @return array file_names (file id => name, none for a file that is gone),
- *               canvas_states, canvas_parts (by message id), voices
+ * @param array[]    $rows   ws_messages rows
+ * @param array|null $viewer who reads them; null leaves the cards out
+ * @return array file_names (file id => name, none for a file that is gone; a
+ *               canvas's part too), canvas_states, canvas_parts (by message
+ *               id), voices, and for a reader cards (ws_canvas_cards_read())
  */
-function ws_message_files_read($rows)
+function ws_message_files_read($rows, $viewer = null)
 {
     $files = array();
+    $htmls = array();
     $pictures = array();
     $recordings = array();
 
@@ -472,22 +477,42 @@ function ws_message_files_read($rows)
         } elseif ($kind === 'audio') {
             $recordings[] = $file_id;
         }
+
+        if (strtolower((string) pathinfo((string) $row['file_name'], PATHINFO_EXTENSION)) === 'html') {
+            $htmls[(int) $row['id']] = $file_id;
+        }
     }
 
     $names = array();
+    $parts = function_exists('ws_canvas_part_rows_map') ? ws_canvas_part_rows_map(array_keys($files)) : array();
+    // The messages of a joined canvas, whose either file may be its drawing.
+    $joined = array_intersect_key($files, $parts);
+    $wanted = array_values($files);
+
+    foreach ($joined as $id => $file_id) {
+        $pictures[] = $file_id;
+        $pictures[] = (int) ($parts[$id]['drawing'] ?? 0);
+        $wanted[] = (int) ($parts[$id]['drawing'] ?? 0);
+    }
 
     if ($files) {
-        foreach ((array) db_items("SELECT id, name FROM files WHERE id IN (" . implode(',', array_unique($files)) . ")") as $file) {
+        foreach ((array) db_items("SELECT id, name FROM files WHERE id IN (" . implode(',', array_unique($wanted)) . ")") as $file) {
             $names[(int) $file['id']] = (string) $file['name'];
         }
     }
 
-    return array(
+    $read = array(
         'file_names'    => $names,
         'canvas_states' => function_exists('ws_canvas_card_states') ? ws_canvas_card_states($pictures) : array(),
-        'canvas_parts'  => function_exists('ws_canvas_part_rows_map') ? ws_canvas_part_rows_map(array_keys($files)) : array(),
+        'canvas_parts'  => $parts,
         'voices'        => function_exists('ws_voice_panels_present') ? ws_voice_panels_present($recordings) : array(),
     );
+
+    if (is_array($viewer) && function_exists('ws_canvas_cards_read')) {
+        $read['cards'] = ($htmls || $joined) ? ws_canvas_cards_read($viewer, $htmls, $joined, $parts) : array();
+    }
+
+    return $read;
 }
 
 /**
@@ -795,10 +820,10 @@ function ws_message_payload($viewer, $row, $refs, $people, $task_cards, $extra =
                 // An agent's live page (page_card.php): its card instead of
                 // the file line; null for any other file.
                 'page'     => (($extension === 'html') && function_exists('ws_page_card'))
-                    ? ws_page_card($id, (int) $row['file_id'], $can_post, $viewer) : null,
+                    ? ws_page_card($id, (int) $row['file_id'], $can_post, $viewer, $extra['cards'] ?? null) : null,
                 // A canvas with a drawing and a page (canvas_card.php): the
                 // joined card instead of either part's own; null otherwise.
-                'joined'   => (function_exists('ws_canvas_joined_card') && (!isset($extra['canvas_parts']) || !empty($extra['canvas_parts'][$id]))) ? ws_canvas_joined_card($row, $can_post, $viewer) : null,
+                'joined'   => (function_exists('ws_canvas_joined_card') && (!isset($extra['canvas_parts']) || !empty($extra['canvas_parts'][$id]))) ? ws_canvas_joined_card($row, $can_post, $viewer, $extra) : null,
                 'image'    => ($kind === 'image'),
                 'kind'     => $kind,
                 'ext'      => $extension,

@@ -176,7 +176,8 @@ function test_workspace_agent_shown_wiring()
 	$dir = PG_FUNCTIONS_DIR . '/includes/workspace/';
 	$api = (string) file_get_contents($dir . 'api_resources.php');
 
-	pg_assert_true(substr_count($api, 'ws_api_agent_own_app()') >= 2, 'the edit and the delete routes let an agent\'s key at its own messages');
+	pg_assert_contains('ws_api_agent_own_app()', (string) file_get_contents($dir . 'api_assistant_tools.php'));
+	pg_assert_true(substr_count($api, '$as_app = ws_api_message_own_writer(') === 2, 'the edit and the delete routes let an agent\'s key at its own messages');
 	pg_assert_contains('ws_agent_request_state($row)', (string) file_get_contents($dir . 'claude.php'), 'the line under a message names the agent');
 	pg_assert_contains('ws_agent_assistants()', (string) file_get_contents($dir . 'delegation.php'));
 	pg_assert_contains('ws_agent_picker_entries(', (string) file_get_contents($dir . 'app_handles.php'));

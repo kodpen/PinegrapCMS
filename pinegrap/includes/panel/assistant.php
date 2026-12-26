@@ -6,6 +6,8 @@
  *
  *   pg_panel_assistant_panel_state  the column open or shut for the session
  *   pg_panel_assistant_talk_plans   "Read my plans" on or off for the session
+ *   pg_panel_assistant_leaves       what the person allowed the assistant for
+ *                                   good, and one of them taken back
  *   pg_panel_assistant_talk_open    the talk as the column first draws it
  *   pg_panel_assistant_talk_send    a line into the talk
  *   pg_panel_assistant_talk_attach  a file into the talk ("+")
@@ -111,6 +113,13 @@ function pg_panel_assistant_talk_plans($request, $action)
 
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_own_plans.php');
     respond(array('status' => 'success', 'data' => array('on' => ws_ai_own_plans_keep_switch(!empty($request['on']), (int) $user['id']))));
+}
+
+function pg_panel_assistant_leaves($request, $action)
+{
+    pg_panel_assistant_session();
+    validate_token();
+    respond(pg_assistant_panel_leaves(pg_panel_assistant_gate(), $request));
 }
 
 function pg_panel_assistant_talk_open($request, $action)

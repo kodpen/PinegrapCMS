@@ -3263,13 +3263,7 @@ function ws_api_messages_update($params)
     $viewer = ws_api_viewer();
     $message = ws_api_message_or_404($viewer, $params['id']);
 
-    // An agent's own key changes the agent's own messages (agent_shown.php);
-    // any other caller only the person's.
-    $as_app = function_exists('ws_api_agent_own_app') ? ws_api_agent_own_app() : 0;
-
-    if ($as_app <= 0) {
-        ws_api_own_words_only();
-    }
+    $as_app = ws_api_message_own_writer($viewer, $message);
 
     // The checks ws_message_edit() makes, made first so that a dry run meets
     // the same refusals.
@@ -3289,9 +3283,9 @@ function ws_api_messages_update($params)
 
     $row = ws_message($message['id']);
 
-    // A tag the edit adds asks as in a new message: an agent's own edit
-    // wakes only the registry's agents it names.
-    ws_api_assistants_carry_on(ws_message_ask_added($viewer, ws_channel($message['channel_id']), $message['id'], (string) $message['body'], (string) $row['body'], $as_app > 0));
+    // A tag the edit adds asks as in a new message: an application's edit,
+    // a connection's too, wakes only the registry's agents it names.
+    ws_api_assistants_carry_on(ws_message_ask_added($viewer, ws_channel($message['channel_id']), $message['id'], (string) $message['body'], (string) $row['body'], !ws_api_device_writes_as_person(api_current_device())));
 
     api_ok(ws_api_message_present($viewer, $row, ws_refs_resolve($viewer, ws_tokens($row['body']))) + ws_api_mention_notice($result));
 }
@@ -3301,11 +3295,7 @@ function ws_api_messages_delete($params)
     ws_api_direct_reads_open();
     $viewer = ws_api_viewer();
     $message = ws_api_message_or_404($viewer, $params['id']);
-    $as_app = function_exists('ws_api_agent_own_app') ? ws_api_agent_own_app() : 0;
-
-    if ($as_app <= 0) {
-        ws_api_own_words_only();
-    }
+    $as_app = ws_api_message_own_writer($viewer, $message, true);
 
     $checked = ws_message_delete_check($viewer, $message, $as_app);
 
@@ -5380,11 +5370,9 @@ function ws_api_messages_ack_request($params)
 }
 
 /**
- * The message pinned to the top of a channel (pins.php) is set from the
- * person's own app: the channel then says who pinned it, so like a change
- * to their words it comes from a team devices session only. The pin bar is
- * drawn from the channel's state, which reaches that session alone
- * (ws_api_sync_channel_state()).
+ * The message whose pin is closed for the person alone (pins.php): their own
+ * view, so like a change to their words it comes from a team devices session
+ * only.
  *
  * @param array $viewer
  * @param int   $id the message's
@@ -5394,7 +5382,7 @@ function ws_api_pin_target($viewer, $id)
 {
     $message = ws_api_message_or_404($viewer, $id);
 
-    ws_api_own_words_only(lang('Only the person\'s own team devices session (POST /auth/login) can pin a message, take the pin off or close it; an application key or an OAuth connection cannot do it for them.'));
+    ws_api_own_words_only(lang('Only the person\'s own team devices session (POST /auth/login) can close the pinned message for them; an application key or an OAuth connection cannot do it for them.'));
 
     if (!ws_pins_ready()) {
         api_fail(503, 'service_unavailable', lang('The database has to be updated first.'));
@@ -5414,9 +5402,14 @@ function ws_api_pin_target($viewer, $id)
 function ws_api_messages_pin($params)
 {
     $viewer = ws_api_viewer();
-    $target = ws_api_pin_target($viewer, $params['id']);
-    $message = $target['message'];
-    $channel = $target['channel'];
+    $message = ws_api_message_or_404($viewer, $params['id']);
+    ws_api_message_own_writer($viewer, $message);
+    $by = ws_api_writer_shown();
+    $channel = ws_channel($message['channel_id']);
+
+    if (!ws_pins_ready()) {
+        api_fail(503, 'service_unavailable', lang('The database has to be updated first.'));
+    }
 
     if (ws_channel_is_thread($channel)) {
         api_fail_validation(lang('A discussion has no message pinned to the top.'));
@@ -5444,7 +5437,7 @@ function ws_api_messages_pin($params)
     ));
 
     if ($changes) {
-        $result = ws_channel_pin_message($viewer, $channel, $on ? (int) $message['id'] : 0);
+        $result = ws_channel_pin_message($viewer, $channel, $on ? (int) $message['id'] : 0, 0, $by['name'], $by['asked']);
 
         if (!$result['ok']) {
             api_fail_validation($result['error']);
@@ -6995,13 +6988,23 @@ function ws_api_task_note_or_404($task, $note_id)
 }
 
 /**
- * Changing or deleting a note is the person's own word: from their team
- * devices session only (ws_api_own_words_only()), so the routes are no MCP
- * tools.
+ * Whose note the caller may change or delete: the person's own from their
+ * team devices session, an application's own with its key. A note does not
+ * keep which OAuth connection wrote it, so a connection changes none.
+ *
+ * @return int the application whose notes alone they are, 0 for the person's
  */
 function ws_api_task_note_own_words()
 {
-    ws_api_own_words_only(lang('Only the person\'s own team devices session (POST /auth/login) can change or delete their notes; an application key or an OAuth connection cannot do it for them.'));
+    $app_id = ws_api_key_own_app();
+
+    if ($app_id > 0) {
+        return $app_id;
+    }
+
+    ws_api_own_words_only(lang('Only the person\'s own team devices session (POST /auth/login) can change or delete their notes; an OAuth connection cannot do it for them, and an application key changes only the notes it wrote itself.'));
+
+    return 0;
 }
 
 function ws_api_task_notes_update($params)
@@ -7010,11 +7013,11 @@ function ws_api_task_notes_update($params)
     $task = ws_api_task_or_404($viewer, $params['id']);
     $note = ws_api_task_note_or_404($task, $params['note_id']);
 
-    ws_api_task_note_own_words();
+    $as_app = ws_api_task_note_own_words();
 
     // The checks ws_task_note_edit() makes, made first so that a dry run
     // meets the same refusals.
-    $checked = ws_task_note_edit_check($viewer, $note, (string) $params['text']);
+    $checked = ws_task_note_edit_check($viewer, $note, (string) $params['text'], $as_app);
 
     if (!$checked['mine']) {
         api_fail(403, 'forbidden', $checked['error']);
@@ -7026,7 +7029,7 @@ function ws_api_task_notes_update($params)
 
     api_dry_run_stop('updated', 'workspace_task_note', array('id' => (int) $note['id'], 'task_id' => (int) $task['id']));
 
-    $result = ws_task_note_edit($viewer, $task, $note, (string) $params['text']);
+    $result = ws_task_note_edit($viewer, $task, $note, (string) $params['text'], $as_app);
 
     if (!$result['ok']) {
         api_fail_validation($result['error'], 'text');
@@ -7041,9 +7044,9 @@ function ws_api_task_notes_delete($params)
     $task = ws_api_task_or_404($viewer, $params['id']);
     $note = ws_api_task_note_or_404($task, $params['note_id']);
 
-    ws_api_task_note_own_words();
+    $as_app = ws_api_task_note_own_words();
 
-    $checked = ws_task_note_delete_check($viewer, $note);
+    $checked = ws_task_note_delete_check($viewer, $note, $as_app);
 
     if (!$checked['ok']) {
         api_fail(403, 'forbidden', $checked['error']);
@@ -7051,7 +7054,7 @@ function ws_api_task_notes_delete($params)
 
     api_dry_run_stop('deleted', 'workspace_task_note', array('id' => (int) $note['id'], 'task_id' => (int) $task['id']));
 
-    $result = ws_task_note_delete($viewer, $task, $note);
+    $result = ws_task_note_delete($viewer, $task, $note, $as_app);
 
     if (!$result['ok']) {
         api_fail(403, 'forbidden', $result['error']);
@@ -8421,8 +8424,9 @@ function ws_api_change_refused($result, $change = null)
  */
 function ws_api_proposal_decision_gate($change)
 {
-    // A field asked every time is a person's press too (agent_tiers.php).
-    if (ws_change_row_asks_always($change)) {
+    // A field asked every time is a person's press too (agent_tiers.php), one
+    // somebody allowed an assistant for good as well.
+    if (ws_change_row_asks_always($change) || ws_agent_undo_asked($change)) {
         ws_api_own_words_only(lang('Only the person\'s own team devices session (POST /auth/login) can apply or set aside this change; an application key or an OAuth connection cannot.'));
     }
 

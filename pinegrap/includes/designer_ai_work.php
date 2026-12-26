@@ -249,6 +249,14 @@ function pg_design_ai_work_line_of($name, $args, $result, $where = '')
                 $line['kind'] = 'talk';
                 $line['where'] = '';
 
+                // One line, once the side read has ended.
+                if ($name === 'read_aside') {
+                    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_side_read.php');
+                    $aside = ws_side_read_line($result);
+
+                    return $aside ? $aside + $line : null;
+                }
+
                 if (($name === 'read_page_as_visitor') && $ok) {
                     $line['of'] = mb_substr((string) ($result['page'] ?? ''), 0, 100);
                 }

@@ -5,6 +5,7 @@ description: The date an ERP exchange difference carries: the day the debt was s
 
 ## Which date does an exchange difference carry?
 - The day the debt was settled, never the day somebody typed it (architect, 2026-12-24): the latest of the invoice's own date and the dates of the movements that closed it (receipt, return, closed remainder). `erp_fx_settled_day()` (`includes/erp/fx.php`), pure.
+- A deposit set against the invoice pays from the day it was set, not the day it came in (#21606): the difference stood in a month in which the invoice was still open.
 - Money that came before the invoice gives the invoice's date, money after it gives its own. A movement made once the invoice was covered closed nothing and moves no date.
 - An account whose movements in a currency came to zero: the day of its last movement in it (`erp-fx-square-account.md`).
 - Before, an invoice's difference took today's date: a receipt of November typed in December put its gain in December's profit.

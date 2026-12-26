@@ -378,14 +378,15 @@ function ws_canvas_kept_answer($pictures, $why)
  * The canvas document a file was drawn from, while the file still holds
  * those pixels (not changed outside since); null for any other picture.
  *
- * @param int $file_id
+ * @param int         $file_id
+ * @param string|null $stored  the file's name as stored, '' when it is gone; null reads it
  * @return object|null decoded as objects
  */
-function ws_canvas_open_doc($file_id)
+function ws_canvas_open_doc($file_id, $stored = null)
 {
     pg_picture_load();
 
-    return pg_image_editor_canvas_open_doc($file_id);
+    return pg_image_editor_canvas_open_doc($file_id, $stored);
 }
 
 /**

@@ -56,6 +56,7 @@ function ai_prompt_rules_test_builders()
 {
 	return array(
 		'includes/workspace/ai.php'              => array('ws_ai_system_prompt', 'assistant'),
+		'includes/workspace/ai_side_read.php'    => array('ws_side_read_system', 'assistant'),
 		'includes/workspace/assist_jobs.php'     => array('ws_assist_system_prompt', 'assistant'),
 		'includes/workspace/digest_ai.php'       => array('ws_digest_ai_system_prompt', 'assistant'),
 		'includes/workspace/assist_notes.php'    => array('ws_assist_notes_rule_messages', 'writer'),

@@ -608,7 +608,7 @@ function ws_ai_posts_caller($asker, $scope)
 {
     ws_report_ai_api_load();
 
-    $app = ws_ai_app();
+    $app = ws_ai_tool_app();
 
     if (!$app || !api_has_scope((array) ($app['scopes'] ?? array()), $scope)) {
         return array('error' => ws_ai_posts_scope_refusal($scope, false), 'lacks' => 'app');
@@ -897,6 +897,43 @@ function ws_ai_posts_write($caller, $home, $values, $live = false)
         'panel'   => (string) api_form_submission_preview(null, false, (int) ($made['id'] ?? 0))['url'],
         'address' => !empty($made['visible']) ? (string) ($made['url'] ?? '') : '',
     );
+}
+
+/**
+ * Whether a new post may be written in a home, for a request that is a dry
+ * run: the checks of ws_ai_posts_save(), without the write. The form route
+ * run inside such a request stops above its own write, as whether a request
+ * is one is read once (api_dry_run_requested()); in any other request it
+ * would write, so nothing is asked there.
+ *
+ * @param array $viewer
+ * @param array $caller ws_ai_posts_all_homes() caller, unused for article pages
+ * @param array $home   ws_ai_posts_all_homes() home
+ * @param mixed $values name => value
+ * @return string '' or the refusal
+ */
+function ws_ai_posts_check($viewer, $caller, $home, $values)
+{
+    if ($home['kind'] === 'page') {
+        return ws_ai_post_pages_check($viewer, $home, $values)['error'];
+    }
+
+    if (!api_dry_run_requested()) {
+        return '';
+    }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/api/resources/forms.php');
+
+    $input = ws_ai_posts_draft_input((int) $home['home'], $values, $home['__fields']);
+
+    if (is_string($input)) {
+        return $input;
+    }
+
+    unset($input['id']);
+    $done = ws_ai_posts_route_run('forms.submission_create', array('id' => (int) $home['home']), $input, $caller);
+
+    return ($done['status'] === 200) ? '' : ws_ai_posts_refusal($done, 'The draft was not written');
 }
 
 /**
