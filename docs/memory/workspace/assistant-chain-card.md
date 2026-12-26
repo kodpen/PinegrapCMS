@@ -10,7 +10,7 @@ description: The data of a chain's card (ws_change_chain_card): head, steps, mar
 - `can_apply`, `can_try`, `can_leave`: the presses this reader may make now; all false for anyone but the person who asked.
 
 ## What does a step carry?
-- `position`, `change_id`, `type`, `type_label`, `action`, `action_label`, `record_html`, `record_label`, `fields` (label, from, to, html), `reason`, `warning`, `error`, `made_html`, `chosen`, `can_undo`.
+- `position`, `change_id`, `type`, `type_label`, `action`, `action_label`, `record_html`, `record_label`, `fields` (label, from, to, html), `reason`, `warning`, `error`, `made_html`, `chosen`, `can_undo`, `found` (what the look after applying found, or null: `assistant-looks-after-apply.md`).
 - `state`: waiting, running, done, failed, left, undone. `already`: the record was there before the step ran.
 - `marks` (key, text): "Cannot be undone", "E-mails the customer" (also a form step that completes a submission whose form writes to its visitor), "Calls the carrier", "Sent to the provider". `after`, `after_text`: the steps it waits for.
 - `choices` (key, form, label, off, on): what the person sets at the press, with its count of people. `money` of the card: position, amount and where, of a step that gives money back. Both only for the person who asked.

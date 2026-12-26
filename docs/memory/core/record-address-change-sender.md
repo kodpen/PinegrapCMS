@@ -6,7 +6,7 @@ module: record_sender
 
 ## What happens when staff change the e-mail address of a form record?
 - Architect (2026-12-25): staff say whether the account that sent the record keeps seeing it. The address is the connect-to-contact e-mail field (`form_fields.contact_field = 'email_address'`), the account `forms.user_id`.
-- Edit Submitted Form draws "This account no longer sees the record" under the field, unticked, once the typed address differs (letter case, spaces and the spelling of the domain aside); the old address typed back takes it away. Only for whoever manages the form's records, never on the site's record page, and not when no living account sent the record.
+- Edit Submitted Form draws "This account no longer sees the record" under the field, unticked, once the typed address differs (letter case, spaces and the spelling of the domain aside); the old address typed back takes it away. Only for whoever manages the form's records, never on the site's record page, and not when no living account sent the record: then the Account card gives it to one ([[record-given-to-an-account]]).
 - The account is named with its contact's name for a person who may open the account (`pg_can_open_user()`), else by the user name alone.
 
 ## Where does the record go when it is ticked?

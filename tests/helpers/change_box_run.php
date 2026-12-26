@@ -126,6 +126,7 @@ function ws_change_write($viewer, $type, $action, $record, $values, $as_job = fa
 	return array('ok' => true, 'error' => '');
 }
 
+function ws_step_change_kept($action) { return array(); }
 function ws_step_change_told($owner, $action) { return array('name' => 'Contact #5', 'text' => 'Change it'); }
 function ws_step_change_ask_text($change, $flow, $owner, $starter, $room) { return $change; }
 function ws_notify($id, $kind, $data) { }

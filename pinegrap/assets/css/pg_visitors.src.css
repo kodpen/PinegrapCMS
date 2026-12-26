@@ -184,6 +184,42 @@
     text-align: start;
   }
 
+  /* A part that comes after the page: the waiting mark and its word, or the
+     sentence of a refusal with "Try again". */
+  .pg-visitors-later-line {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: center;
+    gap: .5rem;
+    margin: 0;
+    padding: .375rem 0;
+    font-size: .875rem;
+    color: var(--pg-fg-2);
+  }
+
+  .pg-visitors-later-line[hidden] {
+    display: none;
+  }
+
+  /* The mark stays beside its text where the text takes two lines. */
+  .pg-visitors-later-line[data-pg-visitors-wait] {
+    flex-wrap: nowrap;
+  }
+
+  .pg-visitors-later-line .spinner-border {
+    flex: none;
+    width: 1em;
+    height: 1em;
+    border-width: .125em;
+  }
+
+  .pg-visitors-later.is-section {
+    display: grid;
+    align-content: center;
+    min-height: 12rem;
+  }
+
   /* ── Tiles and change ───────────────────────────────────────────────── */
 
   .pg-visitors-tiles {

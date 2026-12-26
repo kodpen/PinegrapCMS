@@ -18,12 +18,25 @@
 #                                                   config.php and clears the
 #                                                   skip-worktree mark
 #
+# A made-up key with the shape of a Pinegrap licence key in the environment
+# variable PINEGRAP_LICENSE_KEY is saved in the new site
+# (tools/sandbox_license_key.php), which sends no request without one. The
+# real key never goes there: it is a network secret of the cloud environment,
+# whose proxy puts it on the requests. In case one is put there by mistake the
+# value is never printed, and this script never expands the variable: bash -x
+# would show it.
+#
 # @author      Erdal Güral (Kodpen)
 # @link        https://kodpen.com
 # @copyright   2017–2026 Kodpen
 # @license     https://opensource.org/licenses/mit-license.html MIT License
 
 set -euo pipefail
+
+# Everything started below (MariaDB, PHP's server, the installer's requests)
+# runs without the licence key, so no error page, phpinfo() or log of the site
+# can hold it. The one step that saves it exports the variable again.
+export -n PINEGRAP_LICENSE_KEY
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 WEB_ROOT="$ROOT/pinegrap"
@@ -239,6 +252,15 @@ if [ "$TABLE_COUNT" -lt 50 ]; then
 	printf '%s' "$RESPONSE" > /tmp/pinegrap-install.html
 	exit 2
 fi
+
+say "Saving the licence key"
+
+# In a subshell, so that the variable is back in the environment for this one
+# command alone.
+(
+	export PINEGRAP_LICENSE_KEY
+	exec php "$ROOT/tools/sandbox_license_key.php"
+) || echo "No licence key was saved; the site works without it." >&2
 
 say "Ready"
 

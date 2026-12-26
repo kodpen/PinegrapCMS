@@ -1249,6 +1249,7 @@ function _expand_system_widgets($html, $mode = 'preview', $email = false)
             // widget's; the comments and their settings are the page's.
             if ($region_type === 'comments') {
                 if (!$tree_json) return '<!-- pg-system-widget:' . $sid . ' has no tree_json (designer never saved) -->';
+                pg_widget_load('comments');
                 return _render_system_widget_comments($tree_json, $sid, $cfg, $mode);
             }
 
@@ -4169,7 +4170,8 @@ function pg_designer_save_page($style_id, $page, $user, $dry_run = false)
     // page's id lets the warnings ask that once a widget is found, and a
     // page saved with the pages that name it is marked
     // (pg_designer_mark_comment_email_pages()).
-    if ($vt['ok'] && function_exists('pg_comments_save_warnings')) {
+    if ($vt['ok']) {
+        pg_widget_load('comments');
         $cw_tree = json_decode(!empty($vt['cleaned_json']) ? $vt['cleaned_json'] : $tree_raw, true);
         $cw_on   = array_key_exists('pg_comments', $page) && in_array($page['pg_comments'], array(1, '1', true), true);
         foreach (pg_comments_save_warnings($cw_tree, $cw_on, $name, $page_id, !empty($page['comments_email_page'])) as $w) $warnings[] = $w;
@@ -9168,6 +9170,8 @@ function _pg_tpl_builtin_load($file)
     $tpl = _pg_tpl_include($file);
     if (!is_array($tpl) || empty($tpl['pages']) || !is_array($tpl['pages'])) return null;
     if (!_pg_tpl_requirement_met(isset($tpl['requires']) ? $tpl['requires'] : '')) return null;
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/withdrawal_links.php');
+    $tpl = pg_withdrawal_template_footer($tpl);
     $tpl['builtin'] = true;
     return _pg_tpl_normalize($tpl, $id);
 }
@@ -12348,9 +12352,9 @@ function pg_designer_preview_widgets($page_id, $widgets, $comment_settings = arr
     // around this request are neither read nor cleared; the comment settings
     // the editor holds for the page.
     $saved_ctx      = pg_sw_render_context(array('email' => false, 'page_id' => $page_id));
-    $saved_comments = function_exists('pg_comments_widget_pages') ? pg_comments_widget_pages(array()) : null;
+    $saved_comments = pg_comments_widget_pages(array());
     $saved_preview  = null;
-    $preview_set    = function_exists('pg_comments_preview_page') && $page_id > 0
+    $preview_set    = $page_id > 0
         && is_array($comment_settings) && !empty($comment_settings);
     if ($preview_set) {
         $saved_preview = pg_comments_preview_page(array('page_id' => $page_id, 'columns' => pg_comment_editor_columns($comment_settings)));
@@ -12434,7 +12438,7 @@ function pg_designer_preview_widgets($page_id, $widgets, $comment_settings = arr
         pg_error_throws($saved_throw);
         pg_sw_preview_overrides(array());
         pg_sw_render_context($saved_ctx);
-        if (is_array($saved_comments)) pg_comments_widget_pages($saved_comments);
+        pg_comments_widget_pages($saved_comments);
         if ($preview_set) {
             pg_comments_preview_page(array());
             if (is_array($saved_preview)) pg_comments_preview_page($saved_preview);

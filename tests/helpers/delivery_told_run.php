@@ -81,6 +81,7 @@ function db($sql)
 
 function delivery_told_run_affected() { return $GLOBALS['affected']; }
 
+function pg_shop_off_delivery_changed() {}
 function pg_schema_has($table, $column = '')
 {
 	return !in_array($table, array('order_returns', 'order_packs', 'order_item_components'), true) && !(($column === 'delivered_told_at') && !empty($GLOBALS['input']['before_upgrade']));
@@ -108,6 +109,7 @@ function pg_order_refunded_in_full($order) { return ((int) $order['refunded_amou
 function pg_order_cancellation_mails_customer($order) { return $order['type'] !== 'marketplace'; }
 function pg_person_name($first, $last) { return trim($first . ' ' . $last); }
 
+function pg_withdrawal_shipping_mail_ending($order_id) { return function () { return ''; }; }
 function pg_shipping_default_carrier() { return ''; }
 function pg_transliterate_to_ascii($text) { return (string) $text; }
 function get_shipping_tracking_url() { return ''; }

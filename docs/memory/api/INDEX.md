@@ -303,7 +303,7 @@
 - connections-registry-rows.md: Every row of the registry of outside services by group: the place of its setting (Site Settings card or screen) and how its state is read, and the services that show no state, with why
 - connections-registry.md: Registry of outside services (pg_connections_registry()): a row, the count rule, the figure (96 + 12 MCP connectors), the difference from the census's 79, adding a service [decision: here]
 - design-proposal-apply.md: POST /design/proposals/{id}/apply: an application applies its own words-only proposal; which ones, the 409 codes, the dry run, the activity line, taking it back
-- design-proposals-reader.md: Who reads a page proposal over the Site API and MCP (design.proposals.list, .get, .apply, pending_proposals): the application that made it and who may read where it was left
+- design-proposals-reader.md: Who reads a page proposal over the Site API and MCP (design.proposals.list, .get, .apply, pending_proposals): the application that sent it and who may read where it was left
 - design-replace-text.md: The proposal operation replace_text: an agent changes a page's words without the element's whole text; what it reads, letter case, whole word, the refusal design_text_not_found, the dry run's steps [decision: here]
 - event-subscription-permissions-in-force.md: An application's event subscriptions are never sent more than its own calls may read: asked at queueing and at sending, the Events tab line, the bell line [decision: here]
 - external-api-authorization.md: External API authorization: app scopes x owner scopes, write implies read, where a new scope goes, what failed sign-ins do, the removed apps.php model; role-3 rows in api-user-role-rows
@@ -390,6 +390,7 @@
 - workspace-task-timer-notes-approvals-api.md: GB6 API/MCP: task timer start and stop, a task note changed or deleted (own words), task_id on approvals, waiting_approval on a task, series on the update (ws_recurrence_moved)
 - workspace-thread-approval-api.md: The API routes (#9794) that conclude or rename a discussion and take back or close an approval request: the panel function each runs, the check it shares for the dry run, who may and the refusals
 - xero-connection.md: Xero connected (#12069): the site's own app, provider and purpose, the organisation read from /connections, the four accounts, the sealed service entry, when Xero is called, Disconnect [decision: decisions-made-product-250.md]
+- xero-one-piece-item.md: A line Xero is sent as one instead of its quantity goes on a second untracked item of the product, code "<SKU> (pg-<id>-sum)": which lines, its code, its pairing, credit notes
 - xero-page-hunt.md: Bug hunt of Xero's Connections page (2026-12-06): the Status organisation line, Connection details and its three forms; the three faults fixed, what read clean
 - xero-service-facts.md: What Xero asks of the accounting sync (2026-11): sign-in, tokens, scopes, app tiers, Custom Connections closing, limits, sale records, Idempotency-Key
 - xero-sync-driver.md: Xero's accounting sync driver: what each queued row becomes (invoice, payment, credit note, void), contacts and items, Idempotency-Key, limit headers

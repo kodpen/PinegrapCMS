@@ -282,7 +282,7 @@ function ws_channel_briefing($viewer, $channel, $membership)
     }
 
     if (is_array($decision) && ($decisions_week > 0)) {
-        $excerpt = ws_plain_excerpt($viewer, $decision['body'], 90);
+        $excerpt = ws_plain_excerpt($viewer, ws_rows_as_read($viewer, array($decision))[0]['body'], 90);
         $readings[] = ($decisions_week === 1)
             ? lang(array('string' => 'A decision was written down this week: “{var:1}”', 'vars' => $excerpt))
             : lang(array('string' => '{var:1} decisions were written down this week; the latest: “{var:2}”', 'vars' => array($decisions_week, $excerpt)));
@@ -963,6 +963,7 @@ function ws_recap_transcript($viewer, $channel, $since_id, $limit, $chars)
         return array();
     }
 
+    $rows = ws_rows_as_read($viewer, $rows);
     $tokens = array();
 
     foreach ($rows as $row) {

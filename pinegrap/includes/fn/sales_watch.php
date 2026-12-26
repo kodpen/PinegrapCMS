@@ -778,6 +778,7 @@ function pg_sales_watch_closed_sentence($label, array $result)
  */
 function pg_sales_watch_still_for_sale_counts($cut, $account_id)
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_follow_counts.php');
     $counts = array();
 
     foreach ((array) db_items(
@@ -792,7 +793,7 @@ function pg_sales_watch_still_for_sale_counts($cut, $account_id)
             AND (orders.order_date < '" . ((int) $cut * 3600) . "')
             AND " . (((int) $account_id > 0)
                 ? "(marketplace_order_map.account_id = '" . (int) $account_id . "')"
-                : "(orders.type = 'online') AND (orders.status <> 'incomplete')") . "
+                : "(orders.type = 'online') AND (orders.status <> 'incomplete')" . pg_order_own_sale_sql()) . "
             AND ((order_items.product_id = 0)
                 OR ((products.enabled = 1) AND ((products.inventory = 0) OR (products.inventory_quantity > 0) OR (products.backorder = 1))))
         GROUP BY hour") as $row) {
@@ -908,6 +909,8 @@ function pg_sales_watch_channel_list()
  */
 function pg_sales_watch_norm_read($cut)
 {
+    // An exchange or goods sent again is no order the shop sold.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_follow_counts.php');
     $from = ((int) $cut - (8 * 168) - 26) * 3600;
     $to = (int) $cut * 3600;
 
@@ -920,7 +923,7 @@ function pg_sales_watch_norm_read($cut)
             (order_date >= '" . $from . "')
             AND (order_date < '" . $to . "')
             AND (type = 'online')
-            AND (status <> 'incomplete')
+            AND (status <> 'incomplete')" . pg_order_own_sale_sql() . "
         GROUP BY hour");
 
     foreach ((array) $rows as $row) {
@@ -952,7 +955,7 @@ function pg_sales_watch_norm_read($cut)
             (order_date >= '" . $norm_from . "')
             AND (order_date < '" . $to . "')
             AND (type = 'online')
-            AND (status <> 'incomplete')");
+            AND (status <> 'incomplete')" . pg_order_own_sale_sql());
 
     $data['carts'] = (int) db_value(
         "SELECT COUNT(*)
@@ -1048,6 +1051,7 @@ function pg_sales_watch_check($now)
         $earliest = min($earliest, $channel['end']);
     }
     $since = $earliest - (12 * 3600);
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_follow_counts.php');
 
     if (!empty($settings['orders_stopped'])) {
 
@@ -1059,7 +1063,7 @@ function pg_sales_watch_check($now)
             WHERE
                 (order_date > '" . $since . "')
                 AND (type = 'online')
-                AND (status <> 'incomplete')") as $row) {
+                AND (status <> 'incomplete')" . pg_order_own_sale_sql()) as $row) {
             $times['site'][] = (int) $row['order_date'];
         }
 
@@ -1124,7 +1128,7 @@ function pg_sales_watch_check($now)
             WHERE
                 (order_date > '" . ($now - (12 * 3600)) . "')
                 AND (type = 'online')
-                AND (status <> 'incomplete')") as $row) {
+                AND (status <> 'incomplete')" . pg_order_own_sale_sql()) as $row) {
             $completed[] = (int) $row['order_date'];
         }
 
@@ -1695,6 +1699,7 @@ function pg_sales_watch_price_judge(array $rows, $start, $now, $cost, $units, $n
 function pg_sales_watch_price_flagged($now, $share)
 {
     $now = (int) $now;
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_follow_counts.php');
     $since = $now - (PG_SALES_WATCH_PRICE_HOURS * 3600);
     $start = $since - (PG_SALES_WATCH_PRICE_DAYS * 86400);
     $active = function_exists('pg_order_item_active_sql') ? pg_order_item_active_sql() : '';
@@ -1709,7 +1714,7 @@ function pg_sales_watch_price_flagged($now, $share)
         WHERE
             (orders.order_date > '" . $since . "')
             AND (orders.type IN ('online', 'marketplace'))
-            AND (orders.status <> 'incomplete')
+            AND (orders.status <> 'incomplete')" . pg_order_own_sale_sql() . "
             AND (order_items.product_id > 0)" . $active . "
         GROUP BY order_items.product_id
         HAVING units >= 5
@@ -1745,7 +1750,7 @@ function pg_sales_watch_price_flagged($now, $share)
             (orders.order_date > '" . $start . "')
             AND (orders.order_date <= '" . $since . "')
             AND (orders.type IN ('online', 'marketplace'))
-            AND (orders.status <> 'incomplete')
+            AND (orders.status <> 'incomplete')" . pg_order_own_sale_sql() . "
             AND (order_items.product_id IN (" . $ids . "))" . $active . "
         GROUP BY order_items.product_id") as $row) {
         $norm[(int) $row['product_id']] = (float) $row['units'] * PG_SALES_WATCH_PRICE_HOURS / (PG_SALES_WATCH_PRICE_DAYS * 24);

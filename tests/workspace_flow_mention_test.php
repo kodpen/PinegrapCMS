@@ -179,3 +179,11 @@ function test_workspace_flow_mention_kept_after_the_composer_only()
 	pg_assert_contains('ws_flow_mention_recent(', $after, 'once a minute a person');
 	pg_assert_contains("empty(\$viewer['member'])", $after, 'a team member only');
 }
+
+function test_workspace_flow_mention_picker_only_where_a_mention_starts_one()
+{
+	pg_assert_same(array(), ws_flow_mention_picker(null), 'no channel');
+	pg_assert_same(array(), ws_flow_mention_picker(array('id' => 3, 'kind' => 'public', 'archived_at' => 5)), 'an archived channel');
+	pg_assert_same(array(), ws_flow_mention_picker(array('id' => 3, 'kind' => 'dm', 'archived_at' => 0)), 'a direct talk');
+	pg_assert_contains("insert: '@' + name + ' '", (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/workspace.js'), 'written as the text the server reads');
+}

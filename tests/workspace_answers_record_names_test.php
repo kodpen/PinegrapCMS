@@ -438,7 +438,8 @@ function test_workspace_answers_record_names_every_request_field()
 	// tags; the Workspace's own things; states of the request.
 	$words = array('status', 'channel.name', 'channel.kind', 'message.text', 'message.body', 'message.reply_to_text', 'message.transcript', 'message.reply_to_transcript',
 		'message.files[].name', 'message.files[].kind', 'message.files[].api_url', 'note.title', 'note.body', 'design.node_id', 'design.scope', 'task.number', 'wake.kind', 'wake.note',
-		'requested_by.name', 'requested_by.app_handle', 'requested_by.app_name', 'error', 'progress.text');
+		'requested_by.name', 'requested_by.app_handle', 'requested_by.app_name', 'error', 'progress.text',
+		'poll.question', 'poll.options[].label', 'poll.options[].description');
 	// Held by test_workspace_answers_record_names_request().
 	$named = array('design.page_name', 'task.title', 'task.description', 'task.status', 'task.priority', 'task.assignees[]', 'task.notes[]',
 		'task.earlier[].assistant', 'task.earlier[].asked_by', 'task.earlier[].instruction', 'task.earlier[].answer', 'task.earlier[].error');

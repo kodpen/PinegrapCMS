@@ -1892,6 +1892,9 @@ function pg_order_complete_lines($order_id, array $lines, array $order)
                     $pretty_urls);
 
                 if ($submitted_form_id) {
+                    // Record lists and pages show the form, updated or new.
+                    pg_page_cache_mark_dirty();
+
                     $forms[$quantity_number] = array(
                         'id' => $submitted_form_id,
                         'type' => 'updated');
@@ -1914,6 +1917,8 @@ function pg_order_complete_lines($order_id, array $lines, array $order)
                         $product_form_quantity_number);
 
                     if ($created_form_id) {
+                        pg_page_cache_mark_dirty();
+
                         $submitted_form_id = $created_form_id;
 
                         $forms[$quantity_number] = array(
@@ -1957,6 +1962,11 @@ function pg_order_complete_lines($order_id, array $lines, array $order)
     }
 
     pg_stock_oversold_warn($order_id, $actor, (string) ($order['order_number'] ?? ''), $places_short);
+
+    // A ticket kind or a pre-order that is full now, an offer that ended
+    // with its last use: pages the page cache keeps say otherwise.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/page_cache_sale.php');
+    pg_page_cache_order_sold($order_id, $lines);
 
     return array('reward_points' => $reward_points, 'contact_groups' => $contact_groups, 'tickets' => $tickets, 'access_waits' => $access_waits);
 }
@@ -2297,7 +2307,12 @@ function pg_order_complete_receipt($order_id, $order_number, array $receipt, $cu
 
     $bcc_email_addresses = pg_order_receipt_bcc_list(ECOMMERCE_EMAIL_ADDRESS, $product_addresses);
 
-    foreach (pg_order_receipt_copies($customer_email, $bcc_email_addresses, $has_account || $one_answer) as $receipt_copy) {
+    // The customer's copy may carry the link that opens the order's
+    // withdrawal page, so it goes to the customer alone.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/withdrawal_links.php');
+    $apart = $has_account || $one_answer || pg_withdrawal_online_on();
+
+    foreach (pg_order_receipt_copies($customer_email, $bcc_email_addresses, $apart) as $receipt_copy) {
         pg_order_receipt_audience($receipt_copy['audience']);
 
         // The renderers name the account this completion opened, never one
@@ -3111,7 +3126,8 @@ function pg_order_folder_access_revoked($rights, $expiration_date, $private_days
  * An order's lines that grant private access, with the units each still
  * holds: the line's quantity less what refunded returns gave back. Lines
  * saved for later are left out, and so are those sold on pre-order that have
- * not opened yet (pg_preorder_files_open()): they gave nothing so far.
+ * not opened yet (pg_preorder_files_open()): they gave nothing so far. Goods
+ * sent again gave nothing either.
  *
  * @param int $order_id
  * @return array rows: order_item_id, quantity (still held), grant_private_access,
@@ -3119,6 +3135,7 @@ function pg_order_folder_access_revoked($rights, $expiration_date, $private_days
  */
 function pg_order_folder_access_lines($order_id)
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_follow_counts.php');
     $order_id = (int) $order_id;
 
     $lines = db_items(
@@ -3130,10 +3147,11 @@ function pg_order_folder_access_lines($order_id)
             products.private_days,
             products.send_to_page
         FROM order_items
+        INNER JOIN orders ON orders.id = order_items.order_id
         INNER JOIN products ON products.id = order_items.product_id
         WHERE
             (order_items.order_id = '$order_id')
-            AND (products.grant_private_access = '1')" . pg_preorder_access_open_sql() . pg_order_item_active_sql() . "
+            AND (products.grant_private_access = '1')" . pg_order_gave_sql() . pg_preorder_access_open_sql() . pg_order_item_active_sql() . "
         ORDER BY order_items.id ASC");
 
     $returned = pg_credit_points_order_refunded($order_id)['returned'];
@@ -5046,6 +5064,9 @@ function pg_order_complete_line_comments(array $line, array $variable_fields, ar
             pg_comment_refresh_record_info($page_id, $item_type, $item_id);
         }
 
+        // The comment is published at once.
+        pg_page_cache_mark_dirty();
+
         send_comment_email_to_administrators($comment_id);
 
         pg_comment_announce($comment_id);
@@ -5345,18 +5366,20 @@ function pg_order_rights_orders_sql($user_id)
 /**
  * The SQL condition on orders matching what an account was given: its site
  * orders and every counter sale of its contact, also one whose rights another
- * account of the contact holds. It dates a course and holds up the end of a
- * folder access the account has; it shows no order
- * (pg_order_rights_orders_sql()).
+ * account of the contact holds, but no goods sent again, which gave nothing.
+ * It dates a course and holds up the end of a folder access the account has;
+ * it shows no order (pg_order_rights_orders_sql()).
  *
  * @param int $user_id
  * @return string
  */
 function pg_order_given_orders_sql($user_id)
 {
-    return pg_order_account_orders_sql($user_id, pg_schema_has('orders', 'type')
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_follow_counts.php');
+
+    return '(' . pg_order_account_orders_sql($user_id, pg_schema_has('orders', 'type')
         ? (int) db_value("SELECT user_contact FROM user WHERE user_id = '" . (int) $user_id . "' LIMIT 1")
-        : 0);
+        : 0) . pg_order_gave_sql() . ')';
 }
 
 /**

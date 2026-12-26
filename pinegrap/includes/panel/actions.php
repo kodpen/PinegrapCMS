@@ -133,6 +133,8 @@ function pg_panel_actions()
         'assistant_talk_filled' => array('file' => 'assistant.php', 'handler' => 'pg_panel_assistant_talk_filled', 'exempt' => true, 'token' => true, 'write' => true),
         'assistant_screen' => array('file' => 'assistant.php', 'handler' => 'pg_panel_assistant_screen', 'exempt' => true, 'token' => true, 'write' => true),
         'assistant_talk_piece' => array('file' => 'assistant.php', 'handler' => 'pg_panel_assistant_talk_piece', 'exempt' => true, 'token' => true, 'write' => true),
+        // The open canvas takes an assistant's operations and says how they went.
+        'assistant_talk_canvas' => array('file' => 'assistant.php', 'handler' => 'pg_panel_assistant_talk_canvas', 'exempt' => true, 'token' => true, 'write' => true),
         // The assistants an @ list names that are not set up on the site.
         'assistant_setup' => array('file' => 'assistant.php', 'handler' => 'pg_panel_assistant_setup', 'exempt' => true, 'token' => true, 'write' => false),
         // An assistant's pieces and "Draw again" in a channel.
@@ -453,7 +455,7 @@ function pg_panel_actions()
         'ws_task_tick', 'ws_task_item_add', 'ws_task_item_task', 'ws_task_note_add',
         'ws_task_note_edit', 'ws_task_note_delete',
         'ws_task_recurrence_end', 'ws_channel_claude', 'ws_ai_draft_accept',
-        'ws_ai_draft_dismiss', 'ws_ai_change_apply', 'ws_ai_chain_step', 'ws_ai_change_dismiss', 'ws_assist_decide_all', 'ws_assist_diff', 'ws_assist_change_edit', 'ws_assist_stop', 'ws_assist_answer', 'ws_assist_undo_run', 'ws_assist_rule_add', 'ws_agent_change_undo', 'ws_agent_card', 'ws_channel_activity',
+        'ws_ai_draft_dismiss', 'ws_ai_change_apply', 'ws_ai_chain_step', 'ws_ai_change_dismiss', 'ws_assist_decide_all', 'ws_assist_diff', 'ws_assist_change_edit', 'ws_assist_stop', 'ws_assist_answer', 'ws_assist_undo_run', 'ws_assist_rule_add', 'ws_agent_change_undo', 'ws_ai_found_fix', 'ws_agent_card', 'ws_channel_activity',
         'ws_ai_bulk_step', 'ws_ai_design_apply', 'ws_ai_design_revert',
         'ws_ai_design_dismiss', 'ws_claude_kick', 'ws_ai_kick', 'ws_mcp_agent_kick',
         'ws_mcp_agent_cancel', 'ws_agent_feedback', 'ws_channel_ai', 'ws_channel_voice', 'ws_voice_kick',
@@ -476,7 +478,7 @@ function pg_panel_actions()
         'ws_flow_assist_trial',
         'ws_flow_template_save', 'ws_flow_template_update', 'ws_flow_template_bin',
         'ws_flow_quick_setup', 'ws_flow_quick_check',
-        'ws_flow_shares', 'ws_flow_share_set', 'ws_flow_share_remove', 'ws_flow_web_address', 'ws_flow_variable_set',
+        'ws_flow_shares', 'ws_flow_share_set', 'ws_flow_share_remove', 'ws_flow_web_address', 'ws_flow_variable_set', 'ws_flow_approvers',
         'ws_flow_from_draft', 'ws_flow_draft_graph', 'ws_flow_draft_view', 'ws_flow_embed_config', 'ws_flow_editor_config', 'ws_flow_scheduled_copy',
         'ws_flow_scheduled_edit',
         'ws_channel_customer', 'ws_channel_customer_history',

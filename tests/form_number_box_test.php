@@ -361,3 +361,106 @@ function test_form_number_box_step_goes_on_after_a_pause()
 	pg_assert_contains('3 field(s)', implode("\n", $out[3]), 'the last pass tells what all of them did');
 	pg_assert_contains('page-2, page-3', implode("\n", $out[3]), 'and names the designs met before the pause');
 }
+
+function test_form_summary_counted_by_reads_the_address()
+{
+	pg_assert_same(array(12 => 34, 15 => 34), pg_form_summary_sums('12-34,15-34'));
+	pg_assert_same('12-34,15-34', pg_form_summary_sums_text(array(12 => 34, 15 => 34)));
+	pg_assert_same('', pg_form_summary_sums_text(array()));
+
+	foreach (array('', null, array('12-34'), '12', '12-', '12-0', '12-34,', "12-34\n", '12-34 OR 1', '-1-2') as $bad) {
+		pg_assert_same(array(), pg_form_summary_sums($bad), json_encode($bad));
+	}
+}
+
+function test_form_summary_weighted_sums()
+{
+	$numbers = pg_form_number_answers(form_number_box_test_rows(array(array('4'), array('0.1'), array('0.2'), array('lots'))), false);
+	$pairs = array(
+		array('answer' => 'Fish', 'number' => '4', 'answers' => '1'), array('answer' => 'Fish', 'number' => '', 'answers' => '2'),
+		array('answer' => 'Meat', 'number' => '0.1', 'answers' => '1'), array('answer' => 'Meat', 'number' => '0.2', 'answers' => '1'), array('answer' => 'Meat', 'number' => 'lots', 'answers' => '3'),
+	);
+	$once = array(array('number' => '4', 'answers' => '1'), array('number' => '', 'answers' => '2'), array('number' => '0.1', 'answers' => '1'), array('number' => '0.2', 'answers' => '1'), array('number' => 'lots', 'answers' => '3'));
+	$got = pg_form_summary_weighted($pairs, $once, $numbers);
+
+	pg_assert_same(array(array('answer' => 'Fish', 'answers' => 4.0), array('answer' => 'Meat', 'answers' => 0.3)), $got['rows']);
+	pg_assert_same(array(4.3, 1, 2, 3), array($got['total'], $got['places'], $got['empty'], $got['unread']), 'empty and unread count 0 and are told apart');
+}
+
+// Guests 2, 4 and none; two chose fish and one of them meat beside it.
+function form_summary_counted_test_summary($sums, &$log, $type = 'check box')
+{
+	$log = array();
+	$fields = array(
+		array('id' => '3', 'name' => 'dish', 'label' => 'Dish', 'type' => $type, 'office_use_only' => '0', 'rules' => ''),
+		form_number_box_test_field(array('id' => '5', 'page_id' => null)),
+		array('id' => '6', 'name' => 'phone', 'label' => 'Phone', 'type' => 'text box', 'office_use_only' => '0', 'rules' => ''),
+	);
+	$run = function ($sql, $params) use ($fields, &$log) {
+		$log[] = $sql;
+
+		foreach (array(
+			'FROM form_fields' => $fields,
+			'FROM form_field_options' => array(array('form_field_id' => '3', 'label' => 'Meat', 'value' => 'meat'), array('form_field_id' => '3', 'label' => 'Fish', 'value' => 'fish')),
+			'COUNT(*) AS total' => array(array('total' => '3')),
+			'GROUP BY form_data.form_field_id' => array(array('field_id' => '3', 'answers' => '3')),
+			'GROUP BY answer, number' => array(array('answer' => 'fish', 'number' => '2', 'answers' => '1'), array('answer' => 'fish', 'number' => '', 'answers' => '1'), array('answer' => 'meat', 'number' => '4', 'answers' => '1'), array('answer' => 'meat', 'number' => '2', 'answers' => '1')),
+			'GROUP BY number' => array(array('number' => '2', 'answers' => '1'), array('number' => '4', 'answers' => '1'), array('number' => '', 'answers' => '1')),
+		) as $pattern => $rows) {
+			if (strpos($sql, $pattern) !== false) {
+				return $rows;
+			}
+		}
+
+		if (strpos($sql, 'GROUP BY answer') !== false) {
+			return (end($params) === '5') ? form_number_box_test_rows(array(array('2'), array('4')))
+				: array(array('answer' => 'fish', 'answers' => '2'), array('answer' => 'meat', 'answers' => '2'));
+		}
+
+		return array();
+	};
+
+	return pg_form_summary(array('role' => 3), 44, array('run' => $run, 'rules' => true, 'kinds' => array(), 'comma' => false, 'sums' => $sums,
+		'filter' => array('tables' => 'forms', 'condition' => '(page.page_folder IN (?))', 'params' => array(12))));
+}
+
+function test_form_summary_choice_counted_by_people()
+{
+	$answers = form_summary_counted_test_summary(array(), $log);
+	$plain = count($log);
+	pg_assert_false(isset($answers['fields'][0]['counted_by']));
+	pg_assert_same(array(2, 2), array_column($answers['fields'][0]['options'], 'count'));
+
+	$entry = form_summary_counted_test_summary(array(3 => 5), $log)['fields'][0];
+	pg_assert_same($plain + 2, count($log), 'two queries more: the pairs, and each submission once; the box is read once');
+	pg_assert_same(array('meat', 'fish'), array_column($entry['options'], 'value'), 'most people first');
+	pg_assert_true(($entry['options'][0]['count'] == 6) && ($entry['options'][1]['count'] == 2));
+	pg_assert_same(array(1.0, 0.3333), array_column($entry['options'], 'share'), 'of the six people, not of both dishes added up');
+	pg_assert_same(array(1, 0, 3), array($entry['empty'], $entry['unread'], $entry['answers']));
+
+	foreach ($log as $sql) {
+		if (strpos($sql, 'counted_by') !== false) {
+			pg_assert_contains('(page.page_folder IN (?))', $sql, 'the viewer\'s folders and the filters narrow it');
+			pg_assert_contains("forms.complete = '1'", $sql);
+		}
+	}
+
+	form_summary_counted_test_summary(array(3 => 5), $radio, 'radio button');
+	pg_assert_same(1, count(array_filter($radio, function ($sql) { return strpos($sql, 'counted_by') !== false; })), 'one answer a submission: one query');
+
+	$html = pg_form_summary_card_body($entry, '');
+	pg_assert_contains('<option value="5" selected>Sum of Guests</option>', $html);
+	pg_assert_contains('6 · 100%', $html);
+	pg_assert_contains('1 answer counted as 0: the number was left empty.', $html);
+
+	foreach (array(array(3 => 6), array(3 => 99), array(5 => 5), array(99 => 5)) as $sums) {
+		pg_assert_false(isset(form_summary_counted_test_summary($sums, $log)['fields'][0]['counted_by']), 'only a number box of the form counts a choice: ' . json_encode($sums));
+		pg_assert_same(0, count(array_filter($log, function ($sql) { return strpos($sql, 'counted_by') !== false; })));
+	}
+}
+
+function test_form_summary_no_select_without_a_number_box()
+{
+	pg_assert_same('', pg_form_summary_count_select(array('id' => 3, 'boxes' => array())));
+	pg_assert_contains('Sum of &lt;b&gt;', pg_form_summary_count_select(array('id' => 3, 'boxes' => array(5 => '<b>'))));
+}

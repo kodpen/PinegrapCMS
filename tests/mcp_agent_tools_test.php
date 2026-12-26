@@ -30,6 +30,7 @@ require_once(PG_FUNCTIONS_DIR . '/includes/mcp/tools.php');
 function mcp_agent_tools_test_names()
 {
 	return array(
+		'workspace_polls_vote',
 		'workspace_agent_instructions_get',
 		'workspace_agent_door_get',
 		'workspace_agent_requests_list',

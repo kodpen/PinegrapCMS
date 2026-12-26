@@ -357,11 +357,23 @@ function ws_change_card_told($type, $action, $list, $record_id = 0)
         return $out;
     }
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_record_title.php');
+    $form_id = ws_change_is_submission($type) ? ws_change_form_id_of(array('record_id' => $record_id), array_column((array) $list, 'to', 'name')) : 0;
+
     foreach (array_slice(array_values((array) $list), 0, WS_CHANGE_TOLD_FIELDS) as $item) {
         $name = (string) ($item['name'] ?? '');
         $field = ws_change_field($kind, $name);
 
         if ($field === null) {
+            continue;
+        }
+
+        // A submission's answers by their labels, as its card's rows.
+        if (ws_change_is_submission($type) && ($field[0] === 'answers')) {
+            foreach (ws_change_answer_rows((string) $action, $item, $form_id) as $answer) {
+                $out[] = array('field' => $name, 'label' => $answer['label']) + (($action === 'update') ? array('from' => $answer['from']) : array()) + array('to' => $answer['to']);
+            }
+
             continue;
         }
 
@@ -452,7 +464,8 @@ function ws_change_bulk_told($bulk, $spec, $sample)
  * change.
  *
  * @param array[] $rows ws_changes_input() rows
- * @return array[] type, action, id, fields
+ * @return array[] type, action, id, fields; on, a chain's step on a record
+ *                 an earlier step makes
  */
 function ws_change_cards_fields_told($rows)
 {
@@ -464,7 +477,7 @@ function ws_change_cards_fields_told($rows)
             'action' => (string) $row['action'],
             'id'     => (int) $row['record_id'],
             'fields' => ws_change_card_told((string) $row['type'], (string) $row['action'], $row['fields'], (int) $row['record_id']),
-        );
+        ) + ((((int) $row['record_id'] === 0) && !empty($row['chain']['on'])) ? array('on' => 'step:' . (int) $row['chain']['on']) : array());
     }
 
     return $out;

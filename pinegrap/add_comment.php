@@ -654,6 +654,7 @@ if (
 
 // Staff's answer in a customer's conversation carries the site's name when
 // none was typed (includes/fn/comments.php).
+pg_widget_load('comments');
 $name_by_site = ($item_type == 'submitted_form') && pg_comment_signed_by_site(
     pg_comment_is_conversation($item_type, $comment_record, $form_item_view['submitter_security'] ?? 0),
     pg_comments_widget_name_mode(
@@ -862,8 +863,10 @@ $result = db_q($query, array((string) $page_id, (string) $item_id, (string) $ite
 // get new comment's id
 $comment_id = mysqli_insert_id(db::$con);
 
-// A published review of a product changes its rating at once.
+// A published review of a product changes its rating at once, and a guest's
+// comment is seen by the next visitor as a signed-in one's is.
 if ($published == '1') {
+    pg_page_cache_mark_dirty();
     pg_review_comment_changed($item_type, $item_id);
 }
 

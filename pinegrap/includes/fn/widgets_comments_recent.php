@@ -1492,7 +1492,7 @@ function _render_system_widget_comments_recent($tree, $widget_id, $cfg, $mode = 
         return '';
     }
 
-    $background = function_exists('pg_seo_rendering') && pg_seo_rendering();
+    $background = pg_seo_rendering();
     $as = pg_preview_as_viewer();
     $audience = pg_comments_widget_audience(false, $background, false, _pg_acct_signed_in());
     // A Preview widget draws for the visitor the operator chose; the sample

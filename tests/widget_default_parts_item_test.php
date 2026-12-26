@@ -320,6 +320,7 @@ function test_widget_parts_item_blocks_placed_beats_pushed()
 		_pitem_node('loop_area', array('source' => 'order.return_deliveries'), array()),
 		_pitem_node('semantic', array('tag' => 'a', '_bindings' => array('href' => '__legal_contract_url'))),
 		_pitem_node('semantic', array('tag' => 'a', '_bindings' => array('href' => '__legal_kvkk_url'))),
+		_pitem_node('semantic', array('tag' => 'a', '_bindings' => array('href' => '__withdrawal_online_url'))),
 	)));
 	pg_assert_same($flat, pg_sw_default_parts_apply($flat, 'order_view'), 'no main loop');
 }
@@ -348,7 +349,7 @@ function test_widget_parts_item_editor_twin()
 		. $cut("\n    var SW_DEFAULT_LOOP_TAILS = {", "\n    };\n");
 	foreach (array('_sdDefaultParts', '_sdPartTokenOf', '_sdPartHost', '_sdPartEl', '_sdPartWhen', '_sdPartOrderTimeline', '_sdPartOrderStatusBadge',
 		'_sdPartPlaced', '_sdPartValue', '_sdPartItemLegend', '_sdPartItemLine', '_sdPartOrderItemForm', '_sdPartOrderItemGiftCard',
-		'_sdMainLoop', '_sdDefaultLoopTails', '_sdDefaultTails', '_sdPartOrderCard', '_sdPartOrderReturns', '_sdPartOrderReturnMoves', '_sdPartOrderReturnMoveSubmit', '_sdPartOrderReturnForm', '_sdPartSentence', '_sdPartOrderReturnQtyCell', '_sdPartOrderReturnReason', '_sdPartOrderReturnSubmit', '_sdPartOrderCancelForm', '_sdPartOrderCancelSubmit', '_sdPartOrderReturnsList', '_sdPartOrderLegalLink', '_sdPartOrderLegal', '_sdPartOrderLegalKvkk') as $fn) {
+		'_sdMainLoop', '_sdDefaultLoopTails', '_sdDefaultTails', '_sdPartOrderCard', '_sdPartOrderReturns', '_sdPartOrderReturnMoves', '_sdPartOrderReturnMoveSubmit', '_sdPartOrderReturnForm', '_sdPartSentence', '_sdPartOrderReturnQtyCell', '_sdPartOrderReturnReason', '_sdPartOrderReturnSubmit', '_sdPartOrderCancelForm', '_sdPartOrderCancelSubmit', '_sdPartOrderReturnsList', '_sdPartOrderLegalLink', '_sdPartOrderLegal', '_sdPartOrderWithdrawal', '_sdPartOrderLegalKvkk') as $fn) {
 		$src .= $cut("\n    function " . $fn . '(', "\n    }\n");
 	}
 	$tree = _pitem_tree(array(

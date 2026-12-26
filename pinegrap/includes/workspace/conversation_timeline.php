@@ -66,6 +66,7 @@ function ws_conversation_timeline($viewer, $channel, $limit = null)
         $total = ws_conversation_timeline_total($total, count($hidden), count($rows));
     }
 
+    $rows = ws_rows_as_read($viewer, $rows);
     $out = array('items' => array(), 'people' => array(), 'total' => $total, 'cut' => ($total > count($rows)), 'now' => time());
 
     if (empty($rows)) {
@@ -492,7 +493,7 @@ function ws_conversation_timeline_tools($viewer, $rows, $bodies = array(), $refs
     }
 
     // Approvals: their outcome, and while open how many said yes.
-    $approvals = (array) db_items("SELECT id, message_id, title, outcome FROM ws_approvals WHERE message_id IN (" . $in . ")");
+    $approvals = ws_titles_as_read($viewer, (array) db_items("SELECT id, message_id, title, outcome FROM ws_approvals WHERE message_id IN (" . $in . ")"));
 
     if (!empty($approvals)) {
         $counts = array();

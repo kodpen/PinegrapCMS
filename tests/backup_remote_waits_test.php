@@ -31,7 +31,7 @@ function backup_waits_test_source($file, $name)
 
 // The weekly run on test.shop.example. Returns the steps it took, null when
 // PHP cannot be started again.
-function backup_waits_test_run($owner, $type, $config)
+function backup_waits_test_run($owner, $type, $config, $arrives = true)
 {
 	if (!function_exists('exec') || !defined('PHP_BINARY') || (PHP_BINARY === '')) {
 		return null;
@@ -66,7 +66,7 @@ function pg_backup_settings() { return array('backup_keep' => 4, 'backup_remote_
 function pg_backup_settings_ready() { return true; }
 function pg_backup_prune($keep) { $GLOBALS['steps'][] = 'prune here'; }
 function pg_backup_remote_config() { return array($GLOBALS['type'], $GLOBALS['config']); }
-function pg_backup_remote_send($file, $type, $config) { $GLOBALS['steps'][] = 'send'; return array('ok' => true, 'error' => ''); }
+function pg_backup_remote_send($file, $type, $config) { $GLOBALS['steps'][] = 'send'; return array('ok' => $GLOBALS['arrives'], 'error' => ''); }
 function pg_backup_remote_record($sent) { $GLOBALS['steps'][] = 'record'; }
 function pg_backup_cloud_folder_record($type, $config) { }
 function pg_backup_s3_prune($config, $keep) { $GLOBALS['steps'][] = 'prune there'; return array('ok' => true, 'deleted' => array()); }
@@ -94,6 +94,7 @@ PHP;
 		. '$owner = ' . var_export((string) $owner, true) . ";\n"
 		. '$type = ' . var_export((string) $type, true) . ";\n"
 		. '$config = ' . var_export($config, true) . ";\n"
+		. '$arrives = ' . var_export($arrives, true) . ";\n"
 		. '$functions = ' . var_export($functions, true) . ";\n"
 		. $script . "\n");
 
@@ -143,6 +144,20 @@ function test_backup_remote_copy_goes_on_where_it_is_this_sites()
 		}
 
 		pg_assert_same($sent, array_values(array_intersect($run['steps'], $sent)), $case[3] . ': ' . implode(' | ', $run['steps']));
+	}
+}
+
+function test_backup_remote_copy_that_failed_deletes_nothing_there()
+{
+	foreach (array('s3', 'ftp', 'gdrive', 'onedrive', 'dropbox') as $type) {
+		$run = backup_waits_test_run('test.shop.example', $type, array('folder' => ''), false);
+
+		if ($run === null) {
+			pg_assert_true(true, 'PHP cannot be started again here');
+			return;
+		}
+
+		pg_assert_same(array('send', 'record'), array_values(array_intersect($run['steps'], array('send', 'record', 'prune there'))), $type . ': ' . implode(' | ', $run['steps']));
 	}
 }
 

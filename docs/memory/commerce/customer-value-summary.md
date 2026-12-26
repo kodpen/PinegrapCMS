@@ -5,7 +5,7 @@ module: customer_values
 ---
 
 ## Which orders count, and who is the customer?
-- `pg_customer_value_order_counts()`: status `complete` or `exported`, no `cancelled_at`, not refunded in full (`refunded_amount >= total` with a refund). A free order counts.
+- `pg_customer_value_order_counts()`: status `complete` or `exported`, no `cancelled_at`, not refunded in full (`refunded_amount >= total` with a refund). A free order counts. Exchanges: [[order-follows-counts]].
 - An order with no date (`order_date` 0) is left out: the walk reads `order_date > 0` as the pass's `total` counts.
 - `pg_customer_value_order_amount()`: `total - refunded_amount`, never below 0, minor units.
 - `pg_customer_value_order_unit()`: the base currency; only a `type = 'marketplace'` order takes its `currency_code` (a web order's code is only what the visitor saw, `refund-amounts-base-currency.md`). An order in another unit leaves the figures, counted in `apart` per unit.
