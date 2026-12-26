@@ -36,8 +36,6 @@ function shell_calls_listed_test_product()
 function shell_calls_listed_test_libraries()
 {
 	return array(
-		'includes/phpmailer/class.phpmailer.php: popen' => array(2, 'the sendmail path and the sender'),
-		'includes/phpmailer/class.phpmailer.php: mail' => array(1, 'the sender as the fifth argument'),
 		'includes/phpmailer/src/PHPMailer.php: popen' => array(2, 'the sendmail path and the sender'),
 		'includes/phpmailer/src/PHPMailer.php: mail' => array(1, 'the sender as the fifth argument'),
 	);
