@@ -1352,6 +1352,7 @@
     "Only a signed-in visitor is recognised. The form is shown while the message is empty or no page is chosen.": "Yalnızca oturum açmış ziyaretçi tanınır. İleti boşken ya da sayfa seçilmemişken form gösterilir.",
     "Only a spreadsheet or a document is made here.": "Burada yalnızca bir tablo ya da belge oluşturulur.",
     "Only a style edited as code can be opened in the Page Design Studio.": "Sayfa Tasarım Stüdyosu'nda yalnızca kodla düzenlenen bir stil açılabilir.",
+    "Only a submission that is stored already is answered or tied to a contact.": "Yalnızca kayıtlı bir gönderim yanıtlanır veya bir kişiye bağlanır.",
     "Only a submitted form brings a customer in.": "Müşteriyi yalnızca gönderilen bir form getirir.",
     "Only a support mailbox's conversations have a priority.": "Yalnızca destek posta kutusunun konuşmalarının önceliği olur.",
     "Only a table fits: this table has no number column.": "Yalnızca tablo uyar: bu tabloda sayı sütunu yok.",

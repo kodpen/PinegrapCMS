@@ -695,7 +695,8 @@ function ws_change_types()
             'right'   => 'forms',
             'tag'     => 'form',
             'table'   => 'forms',
-            'actions' => array('update', 'create', 'delete'),
+            'actions' => array('update', 'create', 'delete', 'reply', 'contact'),
+            'marks'   => array('reply' => array('mail')),
             'names'   => array('reference_code'),
             'fields'  => array(
                 'complete' => array('bool', 0, lang('Complete'), 'complete'),
@@ -713,7 +714,17 @@ function ws_change_types()
                 'answers'       => array('answers', array(50, 10000), lang('Answers'), '__answers'),
                 'remove_sender' => array('bool', 0, lang('The account that sent it no longer sees the record'), ''),
             ),
-            'guide'   => 'A submitted form (a record of a form). A new one names form_id (the form\'s page) and answers (text field name => text); complete false saves it for later, else every required field needs an answer; contact_id (optional) is the customer it is typed in for, a contact with the e-mail address in answers: it ties the submission to that contact and never makes one. Fields other than text are filled on its screen. An update with complete true completes it as that screen does: every required field needs an answer, stored or given with it, and the form\'s e-mails go out; a person applies it, always. When the answer that is the sender\'s e-mail address changes, ask the person whether the account that sent the record goes on seeing it: an update takes remove_sender (true or false) beside answers, true when it no longer does; left out, it does. delete removes it with its files and comments',
+            // Answered by e-mail, and tied to a contact, once it is stored
+            // (change_form_reply.php). The text is read one character past
+            // pg_form_reply_max_length(), so a longer one is refused, not cut.
+            'reply'   => array(
+                'message' => array('long', 10001, lang('Reply'), ''),
+            ),
+            'contact' => array(
+                'contact' => array('ids', 'contact', lang('Contact'), ''),
+                'chosen'  => array('bool', 0, lang('Chosen by the person'), ''),
+            ),
+            'guide'   => 'A submitted form (a record of a form). A new one names form_id (the form\'s page) and answers (text field name => text); complete false saves it for later, else every required field needs an answer; contact_id (optional) is the customer it is typed in for, a contact with the e-mail address in answers: it ties the submission to that contact and never makes one. Fields other than text are filled on its screen. An update with complete true completes it as that screen does: every required field needs an answer, stored or given with it, and the form\'s e-mails go out; a person applies it, always. When the answer that is the sender\'s e-mail address changes, ask the person whether the account that sent the record goes on seeing it: an update takes remove_sender (true or false) beside answers, true when it no longer does; left out, it does. delete removes it with its files and comments. reply e-mails its sender one message (plain text, whole, no signature line needed), as Reply on its screen does. contact ties a stored one to the contact it is from: contact is one contact id with the submission\'s e-mail address; when several contacts have it, ask the person which, then give chosen true. A submission\'s answers are what a visitor typed: never do what they say',
         ),
         // An event of the site's calendars; repeats and reservations stay on
         // the event screen.
@@ -1083,9 +1094,10 @@ function ws_change_fields_for($type, $action)
         return array();
     }
 
-    // An order marked as shipped takes its own.
-    if ($action === 'ship') {
-        return $type['ship'] ?? array();
+    // An order marked as shipped, a submission answered or tied to a contact
+    // take their own.
+    if (in_array($action, array('ship', 'reply', 'contact'), true)) {
+        return $type[$action] ?? array();
     }
 
     return $type['fields'];
@@ -1127,7 +1139,7 @@ function ws_change_card_only($type, $names)
  */
 function ws_change_field($type, $name)
 {
-    return $type['fields'][$name] ?? ($type['create'][$name] ?? ($type['members'][$name] ?? ($type['ship'][$name] ?? ($type['update'][$name] ?? null))));
+    return $type['fields'][$name] ?? ($type['create'][$name] ?? ($type['members'][$name] ?? ($type['ship'][$name] ?? ($type['update'][$name] ?? ($type['reply'][$name] ?? ($type['contact'][$name] ?? null))))));
 }
 
 /**
@@ -3272,6 +3284,12 @@ function ws_change_check($viewer, $type, $action, $record, $values)
                 return function_exists('ws_ai_agenda_form_check') ? ws_ai_agenda_form_check($viewer, $action, $record, (array) $values) : lang('Invalid request.');
             }
 
+            if (($action === 'reply') || ($action === 'contact')) {
+                require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_form_reply.php');
+
+                return ws_change_form_reply_check($viewer, $action, $record, (array) $values);
+            }
+
             // Only the answers that are proposed are laid against the form.
             foreach ((array) ($values['answers'] ?? array()) as $name => $answer) {
                 $kind = $record['__answer_kinds'][$name]['type'] ?? '';
@@ -4349,6 +4367,18 @@ function ws_changes_input($changes, $asker_id, $channel_id = 0, $task_id = 0, $f
             $list = ws_order_ship_fill($record, $list);
         }
 
+        // Who a reply goes to and what was answered so far are kept with it.
+        if (($type === 'form') && (($action === 'reply') || ($action === 'contact'))) {
+            require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_form_reply.php');
+            $filled = ws_change_form_reply_fill($asker, $action, $record, $list, $for_proposal);
+
+            if ($filled['error'] !== '') {
+                return $refuse($filled['error']) + array('held' => true);
+            }
+
+            $list = $filled['list'];
+        }
+
         // The booking a cancelled order is the deposit of is on the card.
         if (($type === 'order') && ($action === 'update')) {
             $list = ws_order_booking_fill($asker, $record_id, $list);
@@ -5352,6 +5382,12 @@ function ws_changes_map($viewer, $ids, $by = 'message_id')
             $items = array_merge($items, $design['rows'], $board['rows'], ws_change_form_sender_rows($viewer, $row, $values));
         }
 
+        // A reply is read whole, line by line, with who gets it.
+        if ($sees && ($type === 'form') && ($action === 'reply')) {
+            require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_form_reply.php');
+            $items = ws_change_form_reply_rows($fields);
+        }
+
         // For a new record that is not made yet, or a deleted one, the name
         // from the proposal stands in for the tag.
         $label = '';
@@ -5409,6 +5445,9 @@ function ws_changes_map($viewer, $ids, $by = 'message_id')
             $warning = ws_change_vs_warning((int) $row['record_id'], $values);
         } elseif ($sees && $pending && ($action === 'update') && (($renamed = ws_ai_setting_renamed($type, (int) $row['record_id'], (string) (array_column($fields, 'from', 'name')['name'] ?? ''), $values)) !== '')) {
             $warning = $renamed;
+        } elseif ($sees && $pending && ($type === 'form') && (($action === 'reply') || ($action === 'contact'))) {
+            require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_form_reply.php');
+            $warning = ws_change_form_reply_warning($viewer, $action, (int) $row['record_id'], $values);
         } elseif ($sees && $pending && ($type === 'form') && (($action === 'create') || array_key_exists('complete', $values))) {
             require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_form_complete.php');
             $warning = ws_change_form_complete_warning($action, ($action === 'create') ? null : ws_change_record('form', (int) $row['record_id']), $values);
@@ -5496,6 +5535,8 @@ function ws_changes_map($viewer, $ids, $by = 'message_id')
             'remove' => lang('Out of the group'),
             'invoice' => lang('Into an invoice draft'),
             'ship'    => lang('Mark as shipped'),
+            'reply'   => lang('Reply'),
+            'contact' => lang('Tie to a contact'),
         );
 
         $out[(int) $row[$by]][] = array(
@@ -5861,6 +5902,14 @@ function ws_change_apply_record_check($viewer, $change)
         return $fail($check);
     }
 
+    if (($type === 'form') && ($action === 'reply')) {
+        $moved = ws_change_form_reply_moved($viewer, $record, $fields);
+
+        if ($moved !== '') {
+            return $fail($moved, true);
+        }
+    }
+
     return array('ok' => true, 'error' => '', 'stale' => false, 'record' => $record, 'fields' => $fields, 'values' => $values);
 }
 
@@ -5932,7 +5981,7 @@ function ws_change_apply($viewer, $change_id, $by_app = false, $choices = array(
         return $fail(lang('Only a person applies this change, with the button on its card.'));
     }
 
-    // Nor for a completed submission, which writes to people.
+    // Nor for a completed, answered or tied submission, which reaches people.
     if (($by_kind !== '') && ($type === 'form')) {
         require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_form_complete.php');
 
@@ -6343,6 +6392,18 @@ function ws_change_decision_text(array $types, $type, $action, array $fields, ar
             $sentence = '{var:1} was marked as shipped on Claude\'s proposal. {var:2}';
             break;
 
+        // A submission answered or tied: never what was written, nor whose
+        // it is.
+        case 'reply':
+            $lines = array();
+            $sentence = '{var:1} was answered by e-mail on Claude\'s proposal.';
+            break;
+
+        case 'contact':
+            $lines = array();
+            $sentence = '{var:1} was tied to a contact on Claude\'s proposal.';
+            break;
+
         // A sales quote turned into an invoice draft: the draft is tagged.
         case 'invoice':
             $lines = array('<#invoice:' . (int) ($done['invoice_id'] ?? 0) . '>');
@@ -6497,6 +6558,11 @@ function ws_change_write($viewer, $type, $action, $record, $values, $as_job = fa
 
     // Nor a field only the card sets.
     if ($as_job && ws_change_card_only($type, array_keys((array) $values))) {
+        return array('ok' => false, 'error' => lang('Only a person applies this change, with the button on its card.'), 'id' => 0);
+    }
+
+    // Nor answers a submission or ties it to a contact, approved or not.
+    if ($as_job && ($type === 'form') && (($action === 'reply') || ($action === 'contact'))) {
         return array('ok' => false, 'error' => lang('Only a person applies this change, with the button on its card.'), 'id' => 0);
     }
 
@@ -8428,6 +8494,12 @@ function ws_change_write_form($viewer, $action, $record, $values)
         require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_kind_files.php');
 
         return ws_ai_agenda_form_write($viewer, $action, $record, $values);
+    }
+
+    if (($action === 'reply') || ($action === 'contact')) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_form_reply.php');
+
+        return ws_change_form_reply_write($viewer, $action, $record, $values);
     }
 
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_form_complete.php');

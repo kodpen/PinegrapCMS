@@ -345,6 +345,12 @@ function ws_change_chain_later($asker, $type, $action, $fields, $kind, $named, $
         return array('ok' => false, 'error' => $error, 'row' => array());
     };
 
+    // The card shows who a reply goes to, and a new submission takes its
+    // contact as it is made.
+    if (($type === 'form') && in_array($action, array('reply', 'contact'), true)) {
+        return $refuse(lang('Only a submission that is stored already is answered or tied to a contact.'));
+    }
+
     if (in_array($action, array('create', 'delete'), true) || !in_array($action, $kind['actions'], true)) {
         return $refuse(lang(array('string' => 'A {var:1} takes the actions {var:2}.', 'vars' => array($type, implode(', ', array_diff($kind['actions'], array('create', 'delete')))))));
     }
