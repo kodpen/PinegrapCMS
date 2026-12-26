@@ -235,6 +235,7 @@ function pg_consent_log_sources()
         'signup',       // registration and membership forms
         'checkout',     // express order, order preview
         'account',      // My Account preferences
+        'account_unproven', // the same by an account that has not confirmed its address
         'unsubscribe',  // the link in an e-mail
         'panel',        // set by staff on the contact (consent_staff.php)
         'import',       // brought in with a contact list
@@ -678,7 +679,8 @@ function pg_consent_log_answers(array $person, array $answers, $source)
  * The consent sources whose writes prove the address belongs to the person:
  * a signed-in person's own account, or staff in the panel. Only these (and
  * the double opt-in confirmation, pg_fs_confirm()) lift a bounce or
- * complaint block. A public form, a checkout, a sign-up, an import, the API,
+ * complaint block. An account that has not confirmed its address, a public
+ * form, a checkout, a sign-up, an import, the API,
  * İYS and the cookie banner record consent but never clear. Pure.
  *
  * @return string[]

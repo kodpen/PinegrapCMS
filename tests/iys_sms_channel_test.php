@@ -101,7 +101,7 @@ function test_iys_sms_push_rows_query()
 	$rows = iys_sms_test_function_source('includes/iys/client.php', 'pg_iys_push_rows');
 	pg_assert_contains("consent_log.channel IN ('email', 'sms')", $rows);
 	pg_assert_contains("(consent_log.source NOT IN ('iys', 'erasure', 'upgrade'))", $rows);
-	pg_assert_contains("((consent_log.channel <> 'email') OR (consent_log.source NOT IN ('panel', 'api')))", $rows, 'a push says the recipient answered on the site');
+	pg_assert_contains("((consent_log.channel <> 'email') OR (consent_log.source NOT IN ('panel', 'api', 'account_unproven')))", $rows, 'a push says the recipient answered on the site');
 	pg_assert_contains("(consent_log.purpose = 'marketing')", $rows);
 
 	$push = iys_sms_test_function_source('includes/iys/client.php', 'pg_iys_push');
