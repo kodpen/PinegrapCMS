@@ -5,7 +5,7 @@ description: shipping_state on GET /orders, GET /orders/{id} and each shipment: 
 
 ## What does shipping_state say?
 - `not_shipped`, `partially_shipped`, `shipped`, `delivered`, `returned` (every parcel came back): the word of the panel's Shipping pill, read only. `null` where the panel draws no pill: nothing goes to an address (a counter sale, a download), a cancelled order of which nothing left, a shipment without a line.
-- On the order, in the list and alone, and on each shipment for its own address. MCP reads it with the order. No filter by it.
+- (#21454) On the order, in the list and alone, and on each shipment for its own address. MCP reads it with the order. No filter by it.
 - The rule is `pg_order_view_states()` (`commerce/order-shipped-from-facts.md`), read for many orders at once by `pg_orders_shipping_states()`; `api_order_shipping_state()` writes the fixed value.
 
 ## Why is it there?

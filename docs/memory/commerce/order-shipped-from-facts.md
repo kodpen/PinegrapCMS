@@ -5,7 +5,7 @@ module: order_view, order_list
 ---
 
 ## When does an address read Shipped, Partially shipped or Delivered?
-- A recorded shipped quantity below the line's wins over "has a parcel".
+- A recorded shipped quantity below the line's wins over "has a parcel" (#21454).
 - Partially shipped: units are left to ship, and a numbered parcel left (a bought label once it moved, `units-to-send.md`) or a shipped quantity is above zero.
 - Shipped: nothing is left, by a parcel or by full quantities. A line with nothing typed went with its address's parcel; without one it is left to ship.
 - Delivered: every parcel is delivered (one made good aside: `parcel-not-collected-hunt.md`) and no quantity is left to ship; a typed 0 is left (#3574).
