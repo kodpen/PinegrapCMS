@@ -1716,7 +1716,7 @@ function erp_stock_move_cost_texts($move, array $costless = array())
         return array('unit' => '—', 'total' => lang('Cost not known'));
     }
 
-    return array('unit' => erp_money_out((int) $move['unit_cost']), 'total' => erp_money_out((int) $move['cost_total']));
+    return array('unit' => erp_money_out((int) $move['unit_cost']), 'total' => erp_money_out(pg_round_to_step((int) $move['cost_total'], erp_home_unit())));
 }
 
 /**
@@ -1762,6 +1762,24 @@ function erp_stock_costed_products()
 function erp_stock_supplier_note($count)
 {
     return lang(array('string' => 'Left out of the stock value: {var:1} product(s) whose count is the supplier\'s', 'vars' => (int) $count));
+}
+
+/**
+ * A stock value as it is printed: a unit cost may hold a fraction, an amount in
+ * a currency without decimals does not. The two parts add up to the total. For
+ * one product, and for the exact sums of several. As it is for a unit of 1. Pure.
+ *
+ * @param array $worth  erp_stock_worth(), or total and closed
+ * @param int   $unit   the base currency's smallest unit (erp_home_unit())
+ * @return array the same, with sale
+ */
+function erp_stock_worth_whole(array $worth, $unit)
+{
+    $worth['total'] = pg_round_to_step($worth['total'], $unit);
+    $worth['closed'] = pg_round_to_step($worth['closed'], $unit);
+    $worth['sale'] = $worth['total'] - $worth['closed'];
+
+    return $worth;
 }
 
 /**
