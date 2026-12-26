@@ -1622,6 +1622,8 @@
                 option.classList.toggle("is-active", at === active);
             });
             list.setAttribute("aria-activedescendant", options[active].id);
+            // A long list scrolls: the chosen row is in sight.
+            options[active].scrollIntoView({block: "nearest"});
         }
 
         // The canvas's stage keeps the focus where it is, so a press there

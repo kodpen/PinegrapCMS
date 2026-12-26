@@ -1511,6 +1511,7 @@
     "Removed": "Kaldırıldı",
     "Removed after {var:1} days": "{var:1} gün sonra silindi",
     "Removed an element": "Bir öğeyi kaldırdı",
+    "Removed assistant": "Kaldırılmış asistan",
     "Removed category": "Silinmiş kategori",
     "Removed from the account, and can be added again later: {var:1}.": "Hesaptan kaldırılanlar (daha sonra yeniden eklenebilir): {var:1}.",
     "Removed from this group. It is now in no group, and only the All Products view will show it.": "Bu gruptan çıkarıldı. Artık hiçbir grupta değil; yalnızca Tüm Ürünler görünümünde çıkar.",

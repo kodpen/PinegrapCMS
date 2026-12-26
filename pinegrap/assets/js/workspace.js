@@ -32177,6 +32177,16 @@
                     }
                 };
 
+                // The model assistants a person can talk with, asked in a
+                // note by the tag of their application.
+                var noteModels = function () {
+                    (BOOT.models || []).forEach(function (model) {
+                        if (!needle || foldText(model.handle.slice(1)).indexOf(needle) === 0 || foldText(model.name).indexOf(needle) !== -1) {
+                            items.push({ label: model.name, meta: model.handle, avatar: model.avatar, icon: 'bi-cpu', token: model.token, shown: model.handle });
+                        }
+                    });
+                };
+
                 // Other services' MCP servers, by their alias: written as
                 // text, and Pinegrap AI answers with the server's tools, or
                 // the server's own agent answers. Drawn with the avatar it
@@ -32189,9 +32199,10 @@
                     });
                 };
 
-                // In a note @ asks Claude; people are tagged with #.
+                // In a note @ asks an assistant; people are tagged with #.
                 if (self.notesMode) {
                     noteAssistants();
+                    noteModels();
                     self.drawPicker(items);
                     return;
                 }
@@ -41823,13 +41834,14 @@
 
         // ── Claude in the note ──
 
-        // The tags that ask an assistant in a note: Claude's and Pinegrap
-        // AI's, whichever are connected.
+        // The tags that ask an assistant in a note: Claude's, Pinegrap AI's
+        // and the model assistants', whichever are connected.
         function assistantTokens() {
-            return [BOOT.claude && BOOT.claude.token, BOOT.ai && BOOT.ai.token].filter(function (token) { return !!token; });
+            return [BOOT.claude && BOOT.claude.token, BOOT.ai && BOOT.ai.token].concat((BOOT.models || []).map(function (model) { return model.token; })).filter(function (token) { return !!token; });
         }
 
-        // Pinegrap AI answers only while a screen carries its work on.
+        // Pinegrap AI and a model assistant answer only while a screen
+        // carries their work on.
         function kickAiFromNote() {
             if (aiKicking || (Date.now() - aiKickAt) < 4000) {
                 return;
@@ -41884,7 +41896,7 @@
 
             claudeWaiting = waiting.length > 0;
 
-            var aiWaiting = waiting.filter(function (request) { return request.agent === 'ai'; });
+            var aiWaiting = waiting.filter(function (request) { return (request.agent === 'ai') || (String(request.agent).indexOf('model:') === 0); });
 
             if (aiWaiting.length) {
                 kickAiFromNote();
@@ -41893,11 +41905,14 @@
             if (line) {
                 line.classList.toggle('d-none', !claudeWaiting);
 
-                // Only Pinegrap AI on it: its own words on the line.
+                // Pinegrap AI or a model assistant alone on it: named on the
+                // line.
                 var words = line.querySelector('.ws-nb-claude-words');
 
                 if (words) {
-                    words.textContent = (aiWaiting.length && aiWaiting.length === waiting.length) ? t('notes_ai_waiting') : t('notes_claude_waiting');
+                    words.textContent = (aiWaiting.length && aiWaiting.length === waiting.length)
+                        ? (aiWaiting[0].name ? t('notes_model_waiting', aiWaiting[0].name) : t('notes_ai_waiting'))
+                        : t('notes_claude_waiting');
                 }
             }
 

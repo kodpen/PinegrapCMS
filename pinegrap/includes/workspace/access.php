@@ -1346,25 +1346,135 @@ function ws_unread_hidden_condition($ready, $user_id, $alias = '')
 // here, so the panel frame finds it without the module.
 
 /**
- * The assistants a person has a talk with, by the tag ws_ai_requests.agent
- * uses: Pinegrap AI and Claude. Pure.
+ * The two assistants the product itself brings, by the tag
+ * ws_ai_requests.agent uses: Pinegrap AI and Claude. Read only where a model
+ * assistant has no part; what lists a talk's assistants asks
+ * ws_talk_assistants(). Pure.
  *
  * @return string[]
  */
-function ws_talk_assistants()
+function ws_talk_assistants_own()
 {
     return array('ai', 'claude');
 }
 
 /**
- * Is the tag one of ws_talk_assistants()? Pure.
+ * The assistants a person can talk with, by the tag ws_ai_requests.agent
+ * uses: Pinegrap AI, Claude, then every active model assistant whose test
+ * holds ("model:<id>"). The one list the Assistant column, the Workspace's
+ * Assistants group, a note's question and the daily digest read. The two
+ * first are listed whether or not they are switched on
+ * (ws_talk_assistant_on()).
+ *
+ * @return string[]
+ */
+function ws_talk_assistants()
+{
+    return array_merge(ws_talk_assistants_own(), array_keys(ws_talk_model_rows()));
+}
+
+/**
+ * The model assistants a person can talk with, by handle. One query, and
+ * none while no model assistant passed its test (ws_model_test_passed());
+ * read anew when a running request asks its rights again.
+ *
+ * @return array[] "model:<id>" => id, handle, name, avatar, app_id
+ */
+function ws_talk_model_rows()
+{
+    static $rows = null;
+    static $read_at = 0;
+
+    $asks = (int) ($GLOBALS['ws_person_asks'] ?? 0);
+
+    if (($rows !== null) && ($read_at === $asks)) {
+        return $rows;
+    }
+
+    $rows = array();
+    $read_at = $asks;
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/model_test.php');
+
+    if (!ws_model_test_passed('') || !pg_schema_has('ws_agents', 'door_secret_sealed')) {
+        return $rows;
+    }
+
+    foreach ((array) db_items("SELECT id, handle, name, avatar, app_id FROM ws_agents
+        WHERE kind = 'model' AND status = 'active' AND app_id > 0 ORDER BY handle") as $row) {
+        $key = 'model:' . (int) $row['id'];
+
+        if (ws_model_test_passed($key)) {
+            $rows[$key] = $row;
+        }
+    }
+
+    return $rows;
+}
+
+/**
+ * The model assistant a talk's tag names. Pure.
+ *
+ * @param string $assistant ws_channels.assistant
+ * @return int ws_agents.id; 0 for any other tag
+ */
+function ws_talk_model_id($assistant)
+{
+    return preg_match('/^model:([1-9][0-9]{0,9})$/D', (string) $assistant, $match) ? (int) $match[1] : 0;
+}
+
+/**
+ * Is the tag one a talk may carry: Pinegrap AI's, Claude's or a model
+ * assistant's? Says nothing of whether it can be asked now
+ * (ws_talk_assistant_on()): the talk of a removed one keeps its tag. Pure.
  *
  * @param string $assistant
  * @return bool
  */
 function ws_talk_assistant_known($assistant)
 {
-    return in_array((string) $assistant, ws_talk_assistants(), true);
+    return in_array((string) $assistant, ws_talk_assistants_own(), true) || (ws_talk_model_id($assistant) > 0);
+}
+
+/**
+ * Why the talk of a model assistant takes no new line: '' while it can be
+ * asked, and for the two others, whose talk closes with them.
+ *
+ * @param string $assistant ws_channels.assistant
+ * @return string
+ */
+function ws_talk_closed_reason($assistant)
+{
+    $id = ws_talk_model_id($assistant);
+
+    if (($id === 0) || ws_talk_assistant_on($assistant)) {
+        return '';
+    }
+
+    $row = pg_schema_has('ws_agents', 'door_secret_sealed')
+        ? db_item("SELECT status, app_id FROM ws_agents WHERE id = '" . $id . "' AND kind = 'model'") : null;
+
+    return ws_talk_closed_sentence($row ? (array) $row : null);
+}
+
+/**
+ * The sentence of ws_talk_closed_reason() from the assistant's row. Pure but
+ * for lang().
+ *
+ * @param array|null $row status, app_id; null for one that was removed
+ * @return string
+ */
+function ws_talk_closed_sentence($row)
+{
+    if (!$row) {
+        return lang('This assistant was removed. The conversation stays here to read; nothing new can be asked.');
+    }
+
+    if (((string) $row['status'] !== 'active') || ((int) $row['app_id'] <= 0)) {
+        return lang('This assistant is switched off. The conversation stays here to read; nothing new can be asked.');
+    }
+
+    return lang('This assistant has to pass its test again. The conversation stays here to read; nothing new can be asked until then.');
 }
 
 /**
@@ -1398,17 +1508,22 @@ function ws_channel_is_assistant_talk($channel)
 }
 
 /**
- * Is the assistant switched on in Site Settings: Pinegrap AI's or Claude's
- * own switch on the config row. Read here rather than through the module's
- * ws_ai_config() / ws_claude_config(), which the panel frame does not load.
+ * Can the assistant be asked now: Pinegrap AI's or Claude's own switch on
+ * the config row, or a model assistant's place in ws_talk_model_rows(). The
+ * switches are read here rather than through the module's ws_ai_config() /
+ * ws_claude_config(), which the panel frame does not load.
  *
- * @param string $assistant ai | claude
+ * @param string $assistant ai | claude | model:<id>
  * @return bool
  */
 function ws_talk_assistant_on($assistant)
 {
     static $row = null;
     static $read_at = 0;
+
+    if (ws_talk_model_id($assistant) > 0) {
+        return isset(ws_talk_model_rows()[(string) $assistant]);
+    }
 
     $column = array('ai' => 'ws_ai_enabled', 'claude' => 'ws_claude_enabled')[(string) $assistant] ?? '';
 
@@ -1512,7 +1627,8 @@ function ws_assistants_off_note()
  *
  * @param bool $team    the reader is of the team
  * @param bool $may_use ws_user_may_use_assistants() of the reader
- * @param bool $on      ws_talk_assistant_on() of the talk's assistant
+ * @param bool $on      ws_talk_assistant_on() of the talk's assistant; true
+ *                      for a model assistant's, whose talk stays readable
  * @param bool $by_app  an application calls
  * @param bool $own     the reader is the talk's one person
  * @return bool
@@ -1596,15 +1712,18 @@ function ws_talk_can_read($rights, $channel)
     $answering = ((int) ($channel['id'] ?? 0) > 0) && (ws_talk_answer_reach() === (int) $channel['id']);
     $by_app = !$answering && !ws_direct_api_caller_passes($app, $own_session, ws_talk_api_reach());
     $me = (int) $rights['id'];
+    $assistant = (string) ($channel['assistant'] ?? '');
 
     return ws_talk_read_verdict(!empty($rights['member']), ws_user_may_use_assistants($me),
-        ws_talk_assistant_on((string) ($channel['assistant'] ?? '')), $by_app,
+        (ws_talk_model_id($assistant) > 0) || ws_talk_assistant_on($assistant), $by_app,
         // Its person made it and is its one member.
         ($me > 0) && ((int) ($channel['created_by'] ?? 0) === $me) && (bool) ws_channel_membership((int) $channel['id'], $me));
 }
 
 /**
  * May this person write in the talk with an assistant (ws_can_post_channel())?
+ * Nobody writes in one whose assistant cannot be asked any more
+ * (ws_talk_closed_reason()).
  *
  * @param array $rights
  * @param array $channel ws_channels row of kind assistant
@@ -1612,5 +1731,6 @@ function ws_talk_can_read($rights, $channel)
  */
 function ws_talk_can_post($rights, $channel)
 {
-    return ws_talk_post_verdict(ws_talk_can_read($rights, $channel), (int) ($channel['archived_at'] ?? 0) > 0);
+    return ws_talk_post_verdict(ws_talk_can_read($rights, $channel) && ws_talk_assistant_on((string) ($channel['assistant'] ?? '')),
+        (int) ($channel['archived_at'] ?? 0) > 0);
 }

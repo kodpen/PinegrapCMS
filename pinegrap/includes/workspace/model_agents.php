@@ -1252,6 +1252,14 @@ function ws_model_channel_allowed($agent, $channel)
         return false;
     }
 
+    // A person's talk needs no row: it asks its own assistant while that one
+    // can be asked, and never another (assistant_talk_ask.php).
+    if (($channel['kind'] ?? '') === 'assistant') {
+        $value = 'model:' . (int) $agent['id'];
+
+        return ((string) ($channel['assistant'] ?? '') === $value) && ws_talk_assistant_on($value);
+    }
+
     // A discussion follows its channel (threads.php) in what closes it; the
     // assistant's row is the discussion's own, else its channel's
     // (ws_agent_reach_row()).
@@ -1348,8 +1356,14 @@ function ws_model_agent_missing($agent)
         return lang('Its key is missing or cannot be read on this server any more: paste it again.');
     }
 
-    if (((int) $agent['app_id'] <= 0) || !ws_claude_app((int) $agent['app_id'])) {
+    $app = ((int) $agent['app_id'] > 0) ? ws_claude_app((int) $agent['app_id']) : null;
+
+    if (!$app) {
         return lang('It has no application to write through: choose one on its card.');
+    }
+
+    if ((string) ($app['status'] ?? '') !== 'active') {
+        return lang('The application it writes through is not active.');
     }
 
     return '';
@@ -1557,7 +1571,7 @@ function ws_model_agent_steps($agent, $budget)
         $row = db_item("SELECT * FROM ws_ai_requests WHERE agent = '" . $value . "' AND status IN ('sent', 'running')" . $free . " ORDER BY id LIMIT 1");
 
         if (!is_array($row)) {
-            $row = db_item("SELECT * FROM ws_ai_requests WHERE agent = '" . $value . "' AND status = 'queued'" . $free . " ORDER BY id LIMIT 1");
+            $row = db_item("SELECT * FROM ws_ai_requests WHERE agent = '" . $value . "' AND status = 'queued'" . $free . ws_talk_queue_free_sql() . " ORDER BY id LIMIT 1");
 
             if (!is_array($row)) {
                 $status = 'idle';
